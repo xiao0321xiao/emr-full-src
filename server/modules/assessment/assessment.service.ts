@@ -14,7 +14,6 @@ import {
   assessmentTaskRecords,
   userSessions,
   assessmentCodes,
-  appSettings,
   hisExaminationRequests,
   clinicRecords,
 } from '@server/database/schema';
@@ -38,80 +37,37 @@ export class AssessmentService {
 
   constructor(@Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
 
-  /** 本地同步的专属码影子数据（assessment_codes 直写被平台库拒绝时落在 app_settings）。 */
-  private async loadSyncedCode(
-    code: string,
-  ): Promise<{ settingId: string; data: Record<string, any> } | null> {
-    const rows = await this.db
-      .select({ id: appSettings.id, value: appSettings.settingValue })
-      .from(appSettings)
-      .where(eq(appSettings.settingKey, `__emr_code__:${code}`))
-      .limit(1);
-    if (rows.length === 0) return null;
-    try {
-      return { settingId: rows[0].id, data: JSON.parse(rows[0].value) as Record<string, any> };
-    } catch {
-      return null;
-    }
-  }
-
-  private async loadSyncedCodes(): Promise<Array<{ settingId: string; data: Record<string, any> }>> {
-    const rows = await this.db
-      .select({ id: appSettings.id, value: appSettings.settingValue })
-      .from(appSettings)
-      .where(like(appSettings.settingKey, '__emr_code__:%'));
-    const out: Array<{ settingId: string; data: Record<string, any> }> = [];
-    for (const row of rows) {
-      try {
-        out.push({ settingId: row.id, data: JSON.parse(row.value) as Record<string, any> });
-      } catch {
-        // 跳过损坏的 JSON
-      }
-    }
-    return out;
-  }
-
   async create(dto: CreateAssessmentRequest, appUserToken?: string): Promise<string> {
+    /* 双签回写走同一 POST：带 id 且不带量表键时只更新签名，不再走新建流程。
+       签名暂存在 assessments.reliability 的 signatures 子对象里，
+       无需平台新增列即可持久化，后续若开列可无痛迁移。 */
+    if (!dto.scaleKey && dto.id) {
+      return this.updateSignatures(dto.id, {
+        testerName: dto.testerName,
+        reviewerName: dto.reviewerName,
+      });
+    }
     // 校验测评码（如果提供）：必须为 active 状态
     let codeId: string | undefined;
-    let syncedCodeSettingId: string | undefined;
-    let syncedCodeData: Record<string, any> | undefined;
-    let codeRow: Record<string, any> | undefined;
     if (dto.assessmentCode) {
-      const rows = await this.db
+      const codeRow = await this.db
         .select()
         .from(assessmentCodes)
         .where(eq(assessmentCodes.code, dto.assessmentCode))
         .limit(1);
-      codeRow = rows[0] as Record<string, any> | undefined;
-      if (!codeRow) {
-        const synced = await this.loadSyncedCode(dto.assessmentCode);
-        if (synced) {
-          syncedCodeSettingId = synced.settingId;
-          syncedCodeData = synced.data;
-          codeRow = {
-            code: synced.data.code,
-            status: synced.data.status,
-            expiresAt: synced.data.expires_at ? new Date(synced.data.expires_at) : undefined,
-            scaleKey: synced.data.scale_key,
-            scaleName: synced.data.scale_name,
-            patientName: synced.data.patient_name,
-            patientKey: synced.data.patient_key,
-          };
-        }
-      }
-      if (!codeRow) {
+      if (codeRow.length === 0) {
         throw new BadRequestException('测评码不存在');
       }
-      codeId = codeRow.id;
-      if (codeRow.status === 'completed' || codeRow.status === 'used') {
+      const code = codeRow[0];
+      codeId = codeRow[0].id;
+      if (code.status === 'completed' || code.status === 'used') {
         throw new ConflictException('该测评码已完成测评，不可重复作答');
       }
-      if (codeRow.status !== 'active') {
+      if (code.status !== 'active') {
         throw new ConflictException('该测评码已失效');
       }
       // 检查是否过期
-      if (codeRow.expiresAt && codeRow.expiresAt.getTime() < Date.now()) {
+      if (code.expiresAt && code.expiresAt.getTime() < Date.now()) {
         throw new ConflictException('该测评码已过期');
       }
     }
@@ -238,24 +194,8 @@ export class AssessmentService {
     }
 
     // 标记测评码为已使用
-    if (syncedCodeSettingId) {
-      const updatedData = {
-        ...(syncedCodeData || {}),
-        status: 'completed',
-        used_at: new Date().toISOString(),
-        assessment_id: row.id,
-      };
-      await this.db
-        .update(appSettings)
-        .set({ settingValue: JSON.stringify(updatedData) })
-        .where(eq(appSettings.id, syncedCodeSettingId));
-      codeRow = {
-        ...(codeRow || {}),
-        status: 'completed',
-        usedAt: new Date(),
-        assessmentId: row.id,
-      };
-    } else if (codeId) {
+    let codeRow: typeof assessmentCodes.$inferSelect | undefined;
+    if (codeId) {
       const [updated] = await this.db
         .update(assessmentCodes)
         .set({
@@ -265,7 +205,7 @@ export class AssessmentService {
         })
         .where(eq(assessmentCodes.id, codeId))
         .returning();
-      codeRow = updated as Record<string, any> | undefined;
+      codeRow = updated;
     }
 
     // 回写病历辅助检查（his_examination_requests）
@@ -301,25 +241,11 @@ export class AssessmentService {
       .where(eq(assessmentCodes.code, code))
       .limit(1);
 
-    let row = rows[0] as Record<string, any> | undefined;
-    if (!row) {
-      const synced = await this.loadSyncedCode(code);
-      if (!synced) {
-        throw new NotFoundException('测评码不存在');
-      }
-      const data = synced.data;
-      row = {
-        code: data.code,
-        status: data.status,
-        expiresAt: data.expires_at ? new Date(data.expires_at) : undefined,
-        usedAt: data.used_at ? new Date(data.used_at) : undefined,
-        assessmentId: data.assessment_id,
-        scaleKey: data.scale_key,
-        scaleName: data.scale_name,
-        patientName: data.patient_name,
-        patientKey: data.patient_key,
-      };
+    if (rows.length === 0) {
+      throw new NotFoundException('测评码不存在');
     }
+
+    const row = rows[0];
     const isExpired = row.expiresAt && row.expiresAt.getTime() < Date.now();
     const isUsed = row.status === 'completed' || row.status === 'used';
 
@@ -358,51 +284,23 @@ export class AssessmentService {
       .where(eq(assessmentCodes.batchId, batchId));
 
     const now = Date.now();
-    const items: GetAssessmentBatchItem[] = [];
-    let patientName: string | undefined;
+    const items: GetAssessmentBatchItem[] = rows.map((row) => {
+      const isCompleted = row.status === 'completed' || row.status === 'used';
+      const isExpired = !isCompleted && row.expiresAt && row.expiresAt.getTime() < now;
+      const status: GetAssessmentBatchItem['status'] = isCompleted
+        ? 'completed'
+        : isExpired
+          ? 'expired'
+          : 'active';
+      return {
+        code: row.code,
+        scaleKey: row.scaleKey,
+        scaleName: row.scaleName,
+        status,
+      };
+    });
 
-    if (rows.length > 0) {
-      for (const row of rows) {
-        const isCompleted = row.status === 'completed' || row.status === 'used';
-        const isExpired = !isCompleted && row.expiresAt && row.expiresAt.getTime() < now;
-        const status: GetAssessmentBatchItem['status'] = isCompleted
-          ? 'completed'
-          : isExpired
-            ? 'expired'
-            : 'active';
-        items.push({
-          code: row.code,
-          scaleKey: row.scaleKey,
-          scaleName: row.scaleName,
-          status,
-        });
-        if (!patientName && row.patientName) patientName = row.patientName;
-      }
-    } else {
-      /* 本地同步码影子表回退 */
-      const syncedRows = (await this.loadSyncedCodes()).filter(
-        (entry) => entry.data.batch_id === batchId,
-      );
-      for (const entry of syncedRows) {
-        const data = entry.data;
-        const isCompleted = data.status === 'completed' || data.status === 'used';
-        const expiresAt = data.expires_at ? new Date(data.expires_at).getTime() : 0;
-        const isExpired = !isCompleted && expiresAt > 0 && expiresAt < now;
-        const status: GetAssessmentBatchItem['status'] = isCompleted
-          ? 'completed'
-          : isExpired
-            ? 'expired'
-            : 'active';
-        items.push({
-          code: data.code,
-          scaleKey: data.scale_key,
-          scaleName: data.scale_name,
-          status,
-        });
-        if (!patientName && data.patient_name) patientName = data.patient_name;
-      }
-    }
-
+    const patientName = rows.map((r) => r.patientName).find((n) => n) ?? undefined;
     const allCompleted = items.length > 0 && items.every((i) => i.status === 'completed');
     return { items, patientName, allCompleted };
   }
@@ -726,6 +624,7 @@ export class AssessmentService {
   }
 
   private mapToResponse(row: typeof assessments.$inferSelect): GetAssessmentResponse {
+    const signatures = this.readSignatures(row.reliability);
     return {
       id: row.id,
       scaleKey: row.scaleKey,
@@ -747,7 +646,63 @@ export class AssessmentService {
       durationMs: row.durationMs ?? 0,
       clinicRecordId: row.clinicRecordId ?? undefined,
       createdAt: row.createdAt.toISOString(),
+      ...(signatures.testerName ? { testerName: signatures.testerName } : {}),
+      ...(signatures.reviewerName ? { reviewerName: signatures.reviewerName } : {}),
     };
+  }
+
+  /** 从 reliability JSON 的 signatures 子对象读取双签，兼容未开列的历史数据 */
+  private readSignatures(reliability: unknown): { testerName?: string; reviewerName?: string } {
+    const sig = (reliability as { signatures?: { testerName?: unknown; reviewerName?: unknown } } | null)
+      ?.signatures;
+    const pick = (value: unknown): string | undefined =>
+      typeof value === 'string' && value.trim() ? value.trim() : undefined;
+    return { testerName: pick(sig?.testerName), reviewerName: pick(sig?.reviewerName) };
+  }
+
+  /**
+   * 回写测评记录的双签：写入 reliability.signatures，不动其余字段。
+   * 空字符串表示清除该签名。无需数据库新增列，平台开列后可平滑迁移。
+   */
+  private async updateSignatures(
+    id: string,
+    patch: { testerName?: string; reviewerName?: string },
+  ): Promise<string> {
+    const safeId = this.safeUuid(id);
+    if (!safeId) {
+      throw new BadRequestException('测评记录 id 非法');
+    }
+    const [row] = await this.db
+      .select({ reliability: assessments.reliability })
+      .from(assessments)
+      .where(and(eq(assessments.id, safeId), isNull(assessments.deletedAt)))
+      .limit(1);
+    if (!row) {
+      throw new NotFoundException('测评记录不存在或已删除');
+    }
+    const base =
+      row.reliability && typeof row.reliability === 'object' && !Array.isArray(row.reliability)
+        ? { ...(row.reliability as Record<string, unknown>) }
+        : {};
+    const prev =
+      base.signatures && typeof base.signatures === 'object' && !Array.isArray(base.signatures)
+        ? { ...(base.signatures as Record<string, unknown>) }
+        : {};
+    const apply = (key: 'testerName' | 'reviewerName', value?: string) => {
+      if (value === undefined) return;
+      const trimmed = value.trim();
+      if (trimmed) prev[key] = trimmed;
+      else delete prev[key];
+    };
+    apply('testerName', patch.testerName);
+    apply('reviewerName', patch.reviewerName);
+    if (Object.keys(prev).length > 0) base.signatures = prev;
+    else delete base.signatures;
+    await this.db
+      .update(assessments)
+      .set({ reliability: base })
+      .where(eq(assessments.id, safeId));
+    return safeId;
   }
 
   async search(
@@ -782,9 +737,10 @@ export class AssessmentService {
     ]);
 
     const total = Number(countResult[0]?.count ?? 0);
-    const items: AssessmentRecord[] = rows.map((row) => ({
-      id: row.id,
-      scaleKey: row.scaleKey,
+    const items: AssessmentRecord[] = rows.map((row) => {
+      const signatures = this.readSignatures(row.reliability);
+      return {
+      id: row.id,      scaleKey: row.scaleKey,
       scaleName: row.scaleName,
       userName: row.userName,
       gender: row.gender,
@@ -802,7 +758,10 @@ export class AssessmentService {
       reliability: (row.reliability ?? null) as ReliabilityResult | null,
       durationMs: row.durationMs ?? 0,
       createdAt: row.createdAt.toISOString(),
-    }));
+      ...(signatures.testerName ? { testerName: signatures.testerName } : {}),
+      ...(signatures.reviewerName ? { reviewerName: signatures.reviewerName } : {}),
+      };
+    });
 
     return {
       items,

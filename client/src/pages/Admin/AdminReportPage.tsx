@@ -39,8 +39,8 @@ const AdminReportPage: React.FC = () => {
   const persistSignatures = (tester: string | null, reviewer: string | null) => {
     if (!id) return;
     void saveAssessmentSignatures(id, {
-      testerName: tester ?? undefined,
-      reviewerName: reviewer ?? undefined,
+      testerName: tester ?? '',
+      reviewerName: reviewer ?? '',
     }).catch((e) => logger.error('回写双签名失败', e));
   };
 

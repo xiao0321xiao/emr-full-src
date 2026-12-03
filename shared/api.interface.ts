@@ -38,6 +38,8 @@ export interface ReliabilityResult {
 }
 
 export interface CreateAssessmentRequest {
+  /** 仅回写双签时传记录 id，其余字段可省略 */
+  id?: string;
   scaleKey: string;
   scaleName: string;
   userName: string;
