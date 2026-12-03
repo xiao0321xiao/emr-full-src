@@ -93,6 +93,18 @@ async function fallbackAssessmentsByIdentity(record: ClinicRecord): Promise<Clin
     });
 }
 
+function normalizeGenderLabel_(value?: string): string {
+  const s = String(value || '').trim();
+  if (/男/.test(s)) return '男';
+  if (/女/.test(s)) return '女';
+  return '';
+}
+
+function parseAgeNumber_(value?: number | string): number | null {
+  const n = Number(String(value == null ? '' : value).replace(/[^\d.]/g, ''));
+  return Number.isFinite(n) ? Math.round(n) : null;
+}
+
 const ClinicRecordPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
@@ -134,6 +146,17 @@ const ClinicRecordPage = () => {
     const day = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000;
     return Math.round(Math.abs(day - visitDay));
   }, [visitDay]);
+
+  const candidateProfileIssues = useCallback((candidate: ClinicAssessmentResult): string[] => {
+    const issues: string[] = [];
+    const recordGender = normalizeGenderLabel_(record?.gender);
+    const candidateGender = normalizeGenderLabel_(candidate.gender);
+    if (recordGender && candidateGender && recordGender !== candidateGender) issues.push('性别不一致');
+    const recordAge = parseAgeNumber_(record?.age);
+    const candidateAge = parseAgeNumber_(candidate.age);
+    if (recordAge !== null && candidateAge !== null && recordAge !== candidateAge) issues.push(`年龄不一致（病历${recordAge}岁/报告${candidateAge}岁）`);
+    return issues;
+  }, [record?.gender, record?.age]);
 
   const sortedLinkCandidates = useMemo(() => {
     return [...linkCandidates].sort((a, b) => {
@@ -1377,7 +1400,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
           <DialogHeader>
             <DialogTitle>关联历史测评报告</DialogTitle>
             <DialogDescription>
-              仅列出与本病历患者同名、且尚未关联任何病历的测评，按与就诊日期的接近程度排序并标注相差天数。请核对量表与日期后手动选择，系统不会按姓名自动绑定。
+              仅列出与本病历患者同名、且尚未关联任何病历的测评，按与就诊日期的接近程度排序并标注相差天数。请核对性别、年龄、量表与日期后手动选择，系统不会按姓名自动绑定。
             </DialogDescription>
           </DialogHeader>
           <div className="max-h-[420px] overflow-y-auto space-y-2 pr-1">
@@ -1388,6 +1411,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
             ) : (
               sortedLinkCandidates.map((candidate) => {
                 const gap = candidateDayGap(candidate.createdAt);
+                const profileIssues = candidateProfileIssues(candidate);
                 return (
                 <div key={candidate.id} className="flex items-center justify-between gap-3 p-3 bg-[#f7fafc] rounded-md">
                   <div className="min-w-0">
@@ -1395,6 +1419,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                     <div className="text-xs text-[#718096] mt-0.5 flex flex-wrap items-center gap-3">
                       <span>标准分：{candidate.totalScore ?? '-'}</span>
                       <span>{candidate.resultLevel || '-'}</span>
+                      <span>性别：{normalizeGenderLabel_(candidate.gender) || '-'} · 年龄：{parseAgeNumber_(candidate.age) !== null ? `${parseAgeNumber_(candidate.age)}岁` : '-'}</span>
                       {candidate.createdAt ? (
                         <span>{new Date(candidate.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })}</span>
                       ) : null}
@@ -1402,6 +1427,9 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                         <span className={gap <= 1 ? 'text-[#2f855a] font-medium' : gap <= 7 ? 'text-[#718096]' : 'text-[#b7791f]'}>
                           {gap === 0 ? '同日' : gap === 1 ? '相差1天' : `相差${gap}天`}
                         </span>
+                      ) : null}
+                      {profileIssues.length > 0 ? (
+                        <span className="text-[#c53030] font-medium">{profileIssues.join('；')}</span>
                       ) : null}
                     </div>
                   </div>
@@ -1692,3 +1720,4 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
 };
 
 export default ClinicRecordPage;
+

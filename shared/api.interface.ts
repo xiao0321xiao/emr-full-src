@@ -278,6 +278,8 @@ export interface ClinicAssessmentResult {
   resultDiagnosis: string;
   resultSuggestion: string;
   factorScores: Record<string, number>;
+  gender?: string;
+  age?: number | string;
   createdAt: string;
   /** 是否由医生在病历页手动关联；仅这类报告允许取消关联 */
   linkedManually?: boolean;
