@@ -13,15 +13,7 @@ import {
   DialogDescription,
 } from '@client/src/components/ui/dialog';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
-
-/* 线上应用挂在 /app/<appId> 子路径下，整页跳转必须补上 basename，
-   否则登录成功后会被带到站点根目录的 /hospital。 */
-const CLIENT_BASE_PATH = (process.env.CLIENT_BASE_PATH || '/').replace(/\/+$/, '');
-const resolveAppUrl = (target: string): string => {
-  if (!target.startsWith('/') || !CLIENT_BASE_PATH) return target;
-  if (target === CLIENT_BASE_PATH || target.startsWith(CLIENT_BASE_PATH + '/')) return target;
-  return `${CLIENT_BASE_PATH}${target}`;
-};
+import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 
 interface HisLoginDialogProps {
   open: boolean;
