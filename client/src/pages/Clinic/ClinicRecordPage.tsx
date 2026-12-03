@@ -343,7 +343,8 @@ const ClinicRecordPage = () => {
       await loadAssessments(record, true);
     } catch (err) {
       logger.warn('关联历史测评失败', err);
-      toast.error('关联失败，请核对姓名后重试');
+      const msg = (err as { response?: { data?: { message?: string } } })?.response?.data?.message;
+      toast.error(msg || '关联失败，请核对姓名后重试');
     } finally {
       setLinkingId(null);
     }
@@ -1343,7 +1344,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                   <button
                     type="button"
                     onClick={() => void handleLinkAssessment(candidate.id)}
-                    disabled={linkingId === candidate.id}
+                    disabled={Boolean(linkingId)}
                     className="flex items-center gap-1 px-3 py-1.5 text-[12px] bg-blue-600 text-white rounded-md hover:bg-blue-700 disabled:opacity-60 whitespace-nowrap"
                   >
                     <Link2 className="w-3.5 h-3.5" />
