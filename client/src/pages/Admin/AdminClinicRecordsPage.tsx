@@ -268,6 +268,13 @@ const AdminClinicRecordsPage: React.FC = () => {
           </div>
           <div className="flex items-center gap-2">
             <button
+              onClick={() => navigate('/admin/clinic/pending-assessments')}
+              className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-[#2b6cb0] bg-[#ebf8ff] border border-[#90cdf4] rounded-lg hover:border-[#3182ce] hover:bg-[#e6f6ff] transition-all"
+            >
+              <Link2 className="w-4 h-4" />
+              <span className="hidden md:inline whitespace-nowrap">待关联报告</span>
+            </button>
+            <button
               onClick={() => navigate('/admin/dashboard')}
               className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
