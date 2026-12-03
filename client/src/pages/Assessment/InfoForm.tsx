@@ -38,9 +38,10 @@ interface InfoFormProps {
   readOnly?: boolean;
   /** 提交按钮文案：患者自助为“开始答题”，医护评定为“开始评定” */
   startLabel?: string;
+  backLabel?: string;
 }
 
-export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, onBack, settings, readOnly, startLabel = '开始答题' }) => {
+export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, onBack, settings, readOnly, startLabel = '开始答题', backLabel = '返回首页' }) => {
   const [formData, setFormData] = useState<UserInfo>(userInfo);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -364,7 +365,7 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
               className="w-full sm:w-auto"
             >
               <Home className="h-4 w-4" />
-              返回首页
+              {backLabel}
             </Button>
             <Button
               type="submit"

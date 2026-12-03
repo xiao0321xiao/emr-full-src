@@ -121,11 +121,12 @@ export async function searchAssessments(
 }
 
 export async function getAssessmentsByClinicRecordId(
-  clinicRecordId: string
+  clinicRecordId: string,
+  force = false
 ): Promise<ClinicAssessmentResult[]> {
   try {
     const response = await axiosForBackend({
-      url: `/api/assessments/by-clinic-record/${clinicRecordId}`,
+      url: `/api/assessments/by-clinic-record/${clinicRecordId}${force ? '?force=1' : ''}`,
       method: 'GET',
     });
     return response.data;
@@ -241,6 +242,18 @@ export async function adminDeleteAssessment(id: string): Promise<void> {
     logger.error('删除测评记录失败', error);
     throw error;
   }
+}
+
+/** 病历页重新测量：删除该病历下指定量表旧记录后再重新作答 */
+export async function deleteClinicAssessmentForRedo(
+  id: string,
+  clinicRecordId: string,
+): Promise<boolean> {
+  const response = await axiosForBackend({
+    url: `/api/assessments/${encodeURIComponent(id)}/redo?clinicRecordId=${encodeURIComponent(clinicRecordId)}`,
+    method: 'DELETE',
+  });
+  return Boolean((response.data as { deleted?: boolean })?.deleted);
 }
 
 export async function adminGetAssessment(

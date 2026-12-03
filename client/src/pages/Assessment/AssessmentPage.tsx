@@ -396,18 +396,20 @@ export const AssessmentPage: React.FC = () => {
      [scale, navigate, clinicRecordId, batchState, assessmentCode, isDoctorOrdered],
   );
 
+  const staffExitUrl = staffMode && clinicRecordId ? `/clinic/record/${clinicRecordId}` : '/';
+
   const handleBackHome = useCallback(() => {
     if (phase === 'quiz' && answers.some((a) => a !== undefined)) {
       setShowConfirmDialog(true);
     } else {
-      navigate('/');
+      navigate(staffExitUrl);
     }
-  }, [phase, answers, navigate]);
+  }, [phase, answers, navigate, staffExitUrl]);
 
   const confirmBackHome = useCallback(() => {
     setShowConfirmDialog(false);
-    navigate('/');
-  }, [navigate]);
+    navigate(staffExitUrl);
+  }, [navigate, staffExitUrl]);
 
   if (!scale) {
     return (
@@ -621,6 +623,7 @@ export const AssessmentPage: React.FC = () => {
           settings={settings ?? undefined}
           readOnly={infoReadOnly}
           startLabel={staffMode ? '开始评定' : '开始答题'}
+          backLabel={staffMode ? '返回病历' : '返回首页'}
         />
       )}
 
@@ -674,9 +677,9 @@ export const AssessmentPage: React.FC = () => {
       <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>确认返回首页</DialogTitle>
+            <DialogTitle>{staffMode ? '确认返回病历' : '确认返回首页'}</DialogTitle>
             <DialogDescription>
-              确定要返回首页吗？当前作答进度将丢失。
+              {staffMode ? '确定要返回病历查看页吗？当前评定进度将丢失。' : '确定要返回首页吗？当前作答进度将丢失。'}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

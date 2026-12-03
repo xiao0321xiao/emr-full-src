@@ -22537,6 +22537,44 @@ const SCALE_ALIASES: Record<string, string[]> = {
  * 门诊辅助检查专用的扩充量表（仅用于开单/选择，不提供在线测评）
  * 覆盖精神科临床常用但尚未实现完整在线测评的主流量表。
  */
+// 同一量表在历史清单里存在“中文版/18项/父母版/简写”重复条目时，直接复用已有完整题本，
+ // 避免同一套题被标成“暂无题本，需外部施测”。
+if (scales.panss) {
+  scales['panss-cn'] = {
+    ...scales.panss,
+    key: 'panss-cn',
+    name: '阳性与阴性症状量表中文版（PANSS-CN）（他评）',
+  };
+}
+if (scales.bprs) {
+  scales['bprs-18'] = {
+    ...scales.bprs,
+    key: 'bprs-18',
+    name: '简明精神病评定量表18项（BPRS-18）（他评）',
+  };
+}
+if (scales.conners) {
+  scales['conners-parent'] = {
+    ...scales.conners,
+    key: 'conners-parent',
+    name: 'Conners儿童行为量表父母版（Conners）（他评）',
+  };
+}
+if (scales.ucla) {
+  scales['ucla-ls'] = {
+    ...scales.ucla,
+    key: 'ucla-ls',
+    name: 'UCLA孤独量表（UCLA-LS）（自评）',
+  };
+}
+
+if (scales.cssrs) {
+  scales['c-ssrs'] = {
+    ...scales.cssrs,
+    key: 'c-ssrs',
+    name: '哥伦比亚自杀严重程度评定量表（C-SSRS）（他评）',
+  };
+}
 const EXTRA_EXAM_SCALES: ScaleForExam[] = [
 
   // ===== 人格与人格障碍 =====
@@ -23179,7 +23217,7 @@ export const SCALE_LIST_FOR_EXAM: ScaleForExam[] = [
       price,
       popularity,
       assessor: scale.assessor ?? getScaleAssessor(scale.name),
-      ...(scale.questions && scale.questions.length > 0 ? {} : { noQuestions: true as const }),
+      ...((scale.questions && scale.questions.length > 0) || (scale.items && scale.items.length > 0) ? {} : { noQuestions: true as const }),
       ...(scale.coverImage ? { coverImage: scale.coverImage } : {}),
       ...(aliases ? { aliases } : {}),
     };

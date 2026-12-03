@@ -832,6 +832,18 @@ export class AssessmentService {
     return Array.from(keys);
   }
 
+  // 医师在病历页点“重新测量”时，删除该量表在本病历下的旧作答，再重新作答
+  async deleteForClinicRecord(id: string, clinicRecordId: string): Promise<boolean> {
+    if (!this.isValidUuid(id) || !this.isValidUuid(clinicRecordId)) {
+      throw new BadRequestException('测评记录或病历标识无效');
+    }
+    const deleted = await this.db
+      .delete(assessments)
+      .where(and(eq(assessments.id, id), eq(assessments.clinicRecordId, clinicRecordId)))
+      .returning({ id: assessments.id });
+    return deleted.length > 0;
+  }
+
   async findByClinicRecordId(clinicRecordId: string): Promise<ClinicAssessmentResult[]> {
     if (!this.isValidUuid(clinicRecordId)) {
       return [];

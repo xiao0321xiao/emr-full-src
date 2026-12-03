@@ -408,6 +408,12 @@ const CombinedReportPage: React.FC = () => {
   const [aiText, setAiText] = useState('');
   const [aiGenerating, setAiGenerating] = useState(false);
   const [aiError, setAiError] = useState('');
+  // 逐项结果解读：每个量表单独一段 AI 解读，避免套用库内固定分级文案
+  const aiScaleCacheKey = `${aiCacheKey}_scales`;
+  const [aiScaleTexts, setAiScaleTexts] = useState<Record<string, string>>({});
+  const [aiScaleGenerating, setAiScaleGenerating] = useState(false);
+  const aiScaleTextsRef = useRef<Record<string, string>>({});
+  const aiScaleGeneratingRef = useRef(false);
 
   useEffect(() => {
     if (!ids.length) return;
@@ -418,6 +424,21 @@ const CombinedReportPage: React.FC = () => {
       /* localStorage 不可用时忽略缓存 */
     }
   }, [aiCacheKey, ids.length]);
+
+  useEffect(() => {
+    if (!ids.length) return;
+    try {
+      const raw = localStorage.getItem(aiScaleCacheKey);
+      if (!raw) return;
+      const parsed = JSON.parse(raw) as Record<string, string>;
+      if (parsed && typeof parsed === 'object') {
+        aiScaleTextsRef.current = parsed;
+        setAiScaleTexts(parsed);
+      }
+    } catch {
+      /* 缓存损坏时忽略，等待重新生成 */
+    }
+  }, [aiScaleCacheKey, ids.length]);
 
   // 各量表得分与分级颜色，供概览条形图使用
   const scoreBars = useMemo(
@@ -439,18 +460,21 @@ const CombinedReportPage: React.FC = () => {
     [displayRecords],
   );
 
-  // 因子雷达图：取因子数最多的一条记录（≥3 个数值因子才绘制）
-  const radarData = useMemo(() => {
-    let best: { name: string; items: Array<{ key: string; value: number }> } | null = null;
+  // 因子雷达图：每个量表各画各的，挂在该量表“结果解读”下面（≥3 个数值因子才绘制）
+  const radarByRecordId = useMemo(() => {
+    const map: Record<string, { name: string; items: Array<{ key: string; value: number }> }> = {};
     for (const r of displayRecords) {
       const items = Object.entries(r.factorScores || {})
         .filter(([, v]) => typeof v === 'number' && Number.isFinite(v))
         .map(([key, v]) => ({ key, value: Number(v) }));
-      if (items.length >= 3 && (!best || items.length > best.items.length)) {
-        best = { name: r.scaleName || scales[r.scaleKey]?.name || r.scaleKey, items };
+      if (items.length >= 3) {
+        map[r.id] = {
+          name: r.scaleName || scales[r.scaleKey]?.name || r.scaleKey,
+          items,
+        };
       }
     }
-    return best;
+    return map;
   }, [displayRecords]);
 
   const generateAiAnalysis = async () => {
@@ -508,16 +532,79 @@ const CombinedReportPage: React.FC = () => {
     }
   };
 
+  // 每个量表单独生成 AI 结果解读；不套用库内固定分级文案，逐项缓存随打印/导出保留
+  const generateScaleInterpretations = async (force = false): Promise<void> => {
+    if (aiScaleGeneratingRef.current || displayRecords.length === 0) return;
+    aiScaleGeneratingRef.current = true;
+    setAiScaleGenerating(true);
+    const cache: Record<string, string> = { ...aiScaleTextsRef.current };
+    const queue = displayRecords.filter((r) => force || !cache[r.id]);
+    let failed = 0;
+    const worker = async (): Promise<void> => {
+      for (;;) {
+        const r = queue.shift();
+        if (!r) return;
+        try {
+          const cfg = scales[r.scaleKey];
+          const levels = cfg?.scoreRule?.levels ?? [];
+          const max = levels.length ? Math.max(...levels.map((l) => Number(l.max))) : '';
+          const total = Number(r.totalScore ?? 0);
+          const hit = levels.find((l) => total >= Number(l.min) && total <= Number(l.max));
+          const factors = Object.entries(r.factorScores || {})
+            .filter(([, v]) => typeof v === 'number')
+            .map(([k, v]) => `${k}=${v}`)
+            .join('、');
+          const message =
+            `患者：${firstRecord?.gender || '-'}，${firstRecord?.age ? `${firstRecord.age}岁` : '-'}。\n` +
+            `量表：${r.scaleName || cfg?.name || r.scaleKey}\n` +
+            `总分：${total}${max ? `/${max}` : ''}；分级：${hit?.level || r.resultLevel || '未分级'}\n` +
+            `${factors ? `因子分：${factors}\n` : ''}` +
+            '请写一段面向医师和患者的结果解读，150-250字。先说明本次分数与给定分级（必须沿用，不得自行改判），再结合因子点出主要症状维度及功能影响，' +
+            '最后给2-3条可执行建议。只依据给出的数据，不做确定性诊断，不推荐具体药物和剂量；' +
+            '如提示重度、自伤自杀或精神病性症状，明确建议尽快面诊。不要输出标题，不要重复题目内容。';
+          const res = await aiChat({
+            system:
+              '你是精神科临床心理测评报告助手，负责把单个量表的结果写成规范、克制、可用于病历的中文解读。' +
+              '不得编造未提供的分数或症状，不替代临床诊断。',
+            message,
+            temperature: 0.3,
+            maxTokens: 1200,
+          });
+          const cleaned = cleanDocMarkdown(stripThink(res.reply || '')).trim();
+          if (!cleaned) throw new Error('模型未返回内容');
+          cache[r.id] = cleaned;
+          aiScaleTextsRef.current = { ...cache };
+          setAiScaleTexts({ ...cache });
+        } catch (err) {
+          failed += 1;
+          logger.warn('单量表 AI 解读生成失败', err);
+        }
+      }
+    };
+    try {
+      await Promise.all([worker(), worker()]);
+      try {
+        localStorage.setItem(aiScaleCacheKey, JSON.stringify(cache));
+      } catch {
+        /* 本机缓存不可用时仅当前会话有效 */
+      }
+      if (failed > 0) toast.error(`${failed} 个量表的 AI 解读生成失败，可稍后重试`);
+    } finally {
+      aiScaleGeneratingRef.current = false;
+      setAiScaleGenerating(false);
+    }
+  };
+
   // 医生开具的综合报告：首次打开且无缓存时自动生成一次，医师员无需手动点击；失败可点按钮重试
   const autoAiTriedRef = useRef(false);
   useEffect(() => {
     if (autoAiTriedRef.current) return;
     if (loading || !displayRecords.length) return;
     if (from !== 'clinic' || !clinicRecordId) return;
-    if (aiText) return;
     autoAiTriedRef.current = true;
-    void generateAiAnalysis();
-    // 仅在首屏数据就绪时触发一次，generateAiAnalysis 内部已处理并发与错误
+    if (!aiText) void generateAiAnalysis();
+    void generateScaleInterpretations();
+    // 仅在首屏数据就绪时触发一次，generateAiAnalysis / generateScaleInterpretations 内部已处理并发与错误
   }, [loading, from, clinicRecordId, displayRecords.length, aiText]);
 
   const patientName = patientNameParam || firstRecord?.userName || '患者';
@@ -817,6 +904,15 @@ const CombinedReportPage: React.FC = () => {
               {aiGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
               {aiGenerating ? 'AI 分析中…' : aiText ? '重新生成 AI 分析' : 'AI 综合分析'}
             </button>
+            <button
+              onClick={() => void generateScaleInterpretations(true)}
+              disabled={aiScaleGenerating}
+              title="为每个量表单独生成 AI 结果解读，替换固定分级文案"
+              className="flex items-center gap-1 px-3 py-1.5 text-[13px] border border-emerald-300 text-emerald-700 bg-emerald-50 rounded-lg hover:bg-emerald-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              {aiScaleGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
+              {aiScaleGenerating ? '逐项解读生成中…' : '重新生成逐项解读'}
+            </button>
           </div>
         </div>
         {records.length > 1 && (
@@ -1012,7 +1108,7 @@ const CombinedReportPage: React.FC = () => {
                     textAlignLast: 'justify',
                   }}
                 >
-                  姓　名：
+                  姓{'\u3000'}名：
                 </span>
                 <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{patientName || ''}</span>
               </div>
@@ -1025,7 +1121,7 @@ const CombinedReportPage: React.FC = () => {
                     textAlignLast: 'justify',
                   }}
                 >
-                  性　别：
+                  性{'\u3000'}别：
                 </span>
                 <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{gender || ''}</span>
               </div>
@@ -1038,7 +1134,7 @@ const CombinedReportPage: React.FC = () => {
                     textAlignLast: 'justify',
                   }}
                 >
-                  年　龄：
+                  年{'\u3000'}龄：
                 </span>
                 <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{age || ''}</span>
               </div>
@@ -1140,8 +1236,10 @@ const CombinedReportPage: React.FC = () => {
                   record.resultDiagnosis ||
                   record.resultLevel ||
                   '-';
-                // 解读正文：分级解读优先，其次重算诊断，最后库内旧值；显隐与内容同一闸门，避免旧值为空时漏掉重算/分级解读
+                // 解读正文：优先 AI 逐项解读，生成失败/未完成时回退库内分级解读或重算诊断
+                const aiScaleText = (aiScaleTexts[record.id] || '').trim();
                 const diagnosisText =
+                  aiScaleText ||
                   getLevelInterpretation(record.scaleKey, displayTotal ?? 0) ||
                   recalcRecord?.resultDiagnosis ||
                   record.resultDiagnosis ||
@@ -1217,7 +1315,7 @@ const CombinedReportPage: React.FC = () => {
                               background: '#fff',
                             }}
                           >
-                            医嘱时间：{record.createdAt ? formatDate(record.createdAt) : '-'}　　本地完成时间：{completedAtText}　　用　　时：{duration}
+                            医嘱时间：{record.createdAt ? formatDate(record.createdAt) : '-'}{'\u3000\u3000'}本地完成时间：{completedAtText}{'\u3000\u3000'}用{'\u3000\u3000'}时：{duration}
                           </td>
                         </tr>
                       </tbody>
@@ -1394,9 +1492,34 @@ const CombinedReportPage: React.FC = () => {
                         color: '#1a202c',
                         marginTop: '12px',
                         marginBottom: '4px',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '6px',
                       }}
                     >
                       结果解读
+                      {(aiScaleTexts[record.id] || aiScaleGenerating) && (
+                        <span
+                          style={{
+                            fontSize: '10px',
+                            fontWeight: 500,
+                            color: '#2b6cb0',
+                            border: '1px solid #bee3f8',
+                            borderRadius: '3px',
+                            padding: '0 5px',
+                            lineHeight: '18px',
+                            whiteSpace: 'nowrap',
+                            flexShrink: 0,
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            minWidth: '48px',
+                            height: '18px',
+                          }}
+                        >
+                          {aiScaleTexts[record.id] ? 'AI生成' : 'AI生成中…'}
+                        </span>
+                      )}
                     </div>
                     {diagnosisText && (
                       <div
@@ -1424,6 +1547,77 @@ const CombinedReportPage: React.FC = () => {
                         建议：{recalcRecord?.resultSuggestion || record.resultSuggestion}
                       </div>
                     )}
+                    {/* 本量表因子剖面图：紧跟本量表结果解读，不再汇总到 AI 分析区 */}
+                    {(() => {
+                      const radar = radarByRecordId[record.id];
+                      if (!radar) return null;
+                      const size = 160;
+                      const cx = size / 2;
+                      const cy = size / 2 + 4;
+                      const radius = 48;
+                      const n = radar.items.length;
+                      const maxV = Math.max(...radar.items.map((it) => Math.abs(it.value))) || 1;
+                      const pt = (i: number, r: number) => {
+                        const ang = -Math.PI / 2 + (i * 2 * Math.PI) / n;
+                        return [cx + Math.cos(ang) * r, cy + Math.sin(ang) * r];
+                      };
+                      const polygon = radar.items
+                        .map((it, i) => {
+                          const r = (Math.max(0, Math.abs(it.value)) / maxV) * radius;
+                          return pt(i, r).join(',');
+                        })
+                        .join(' ');
+                      return (
+                        <div
+                          className="chart-block"
+                          data-export-keep-together="true"
+                          style={{ marginTop: '10px', breakInside: 'avoid', pageBreakInside: 'avoid' }}
+                        >
+                          <div style={{ fontSize: '13px', fontWeight: 600, color: '#2d3748', marginBottom: '4px' }}>
+                            {radar.name} 因子剖面
+                          </div>
+                          <svg
+                            width={size + 144}
+                            height={size + 36}
+                            viewBox={`-72 0 ${size + 144} ${size + 36}`}
+                            style={{ display: 'block', maxWidth: '100%' }}
+                            xmlns="http://www.w3.org/2000/svg"
+                          >
+                            {[0.25, 0.5, 0.75, 1].map((k) => (
+                              <polygon
+                                key={k}
+                                points={radar.items.map((_, i) => pt(i, radius * k).join(',')).join(' ')}
+                                fill="none"
+                                stroke="#e2e8f0"
+                                strokeWidth={1}
+                              />
+                            ))}
+                            {radar.items.map((_, i) => {
+                              const [x, y] = pt(i, radius);
+                              return <line key={`axis-${i}`} x1={cx} y1={cy} x2={x} y2={y} stroke="#e2e8f0" strokeWidth={1} />;
+                            })}
+                            <polygon points={polygon} fill="rgba(49,130,206,0.22)" stroke="#3182ce" strokeWidth={1.5} />
+                            {radar.items.map((it, i) => {
+                              const [lx, ly] = pt(i, radius + 24);
+                              const label = it.key.length > 5 ? `${it.key.slice(0, 5)}…` : it.key;
+                              return (
+                                <text
+                                  key={`label-${i}`}
+                                  x={lx}
+                                  y={ly}
+                                  fontSize="10.5"
+                                  fill="#4a5568"
+                                  textAnchor={Math.abs(lx - cx) < 6 ? 'middle' : lx > cx ? 'start' : 'end'}
+                                  dominantBaseline="middle"
+                                >
+                                  {label}
+                                </text>
+                              );
+                            })}
+                          </svg>
+                        </div>
+                      );
+                    })()}
                   </div>
                 );
               })}
@@ -1485,71 +1679,7 @@ const CombinedReportPage: React.FC = () => {
                 </div>
               )}
 
-              {/* 因子雷达图 */}
-              {radarData && radarData.items.length >= 3 && (() => {
-                const size = 460;
-                const cx = size / 2;
-                const cy = size / 2 + 4;
-                const radius = 150;
-                const n = radarData.items.length;
-                const maxV = Math.max(...radarData.items.map((it) => Math.abs(it.value))) || 1;
-                const pt = (i: number, r: number) => {
-                  const ang = -Math.PI / 2 + (i * 2 * Math.PI) / n;
-                  return [cx + Math.cos(ang) * r, cy + Math.sin(ang) * r];
-                };
-                const polygon = radarData.items
-                  .map((it, i) => {
-                    const r = (Math.max(0, Math.abs(it.value)) / maxV) * radius;
-                    return pt(i, r).join(',');
-                  })
-                  .join(' ');
-                return (
-                  <div style={{ marginTop: '12px' }}>
-                    <div style={{ fontSize: '13px', fontWeight: 600, color: '#2d3748', marginBottom: '4px' }}>
-                      {radarData.name} 因子剖面
-                    </div>
-                    <svg
-                      width={size}
-                      height={size + 44}
-                      viewBox={`0 0 ${size} ${size + 44}`}
-                      style={{ display: 'block', maxWidth: '100%' }}
-                      xmlns="http://www.w3.org/2000/svg"
-                    >
-                      {[0.25, 0.5, 0.75, 1].map((k) => (
-                        <polygon
-                          key={k}
-                          points={radarData.items.map((_, i) => pt(i, radius * k).join(',')).join(' ')}
-                          fill="none"
-                          stroke="#e2e8f0"
-                          strokeWidth={1}
-                        />
-                      ))}
-                      {radarData.items.map((_, i) => {
-                        const [x, y] = pt(i, radius);
-                        return <line key={`axis-${i}`} x1={cx} y1={cy} x2={x} y2={y} stroke="#e2e8f0" strokeWidth={1} />;
-                      })}
-                      <polygon points={polygon} fill="rgba(49,130,206,0.22)" stroke="#3182ce" strokeWidth={1.5} />
-                      {radarData.items.map((it, i) => {
-                        const [lx, ly] = pt(i, radius + 28);
-                        const label = it.key.length > 7 ? `${it.key.slice(0, 7)}…` : it.key;
-                        return (
-                          <text
-                            key={`label-${i}`}
-                            x={lx}
-                            y={ly}
-                            fontSize="10.5"
-                            fill="#4a5568"
-                            textAnchor={Math.abs(lx - cx) < 6 ? 'middle' : lx > cx ? 'start' : 'end'}
-                            dominantBaseline="middle"
-                          >
-                            {label}
-                          </text>
-                        );
-                      })}
-                    </svg>
-                  </div>
-                );
-              })()}
+              {/* 因子雷达图已下沉到每个量表结果解读下方，此处不再重复绘制 */}
             </div>
           )}
 

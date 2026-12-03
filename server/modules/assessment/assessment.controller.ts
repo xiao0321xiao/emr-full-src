@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, Param, Req, Query } from '@nestjs/common';
+import { Controller, Post, Get, Delete, Body, Param, Req, Query } from '@nestjs/common';
 import type { Request } from 'express';
 import { AssessmentService } from './assessment.service';
 import type {
@@ -42,6 +42,18 @@ export class AssessmentController {
       pageNum,
       pageSizeNum,
     );
+  }
+
+  @Delete(':id/redo')
+  async deleteForRedo(
+    @Param('id') id: string,
+    @Query('clinicRecordId') clinicRecordId?: string,
+  ): Promise<{ deleted: boolean }> {
+    if (!clinicRecordId) {
+      return { deleted: false };
+    }
+    const deleted = await this.assessmentService.deleteForClinicRecord(id, clinicRecordId);
+    return { deleted };
   }
 
   @Get('by-clinic-record/:clinicRecordId')
