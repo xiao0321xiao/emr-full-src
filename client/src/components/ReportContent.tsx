@@ -1259,7 +1259,13 @@ const ReportContent: React.FC<ReportContentProps> = ({
       if (sortedFactors.length >= 1) {
         const topNames = sortedFactors.map((f) => `「${f.name}」`).join('和');
         const desc = sortedFactors[0].desc.replace(/[。．.；;，,、\s]+$/u, '');
-        if (desc) {
+        // 各因子得分接近时不虚指“相对突出”，避免与维度表数值矛盾
+        const scoresGap =
+          sortedFactors.length >= 2 ? sortedFactors[0].score - sortedFactors[1].score : Infinity;
+        const tieThreshold = Math.max(0.5, sortedFactors[0].score * 0.1);
+        if (scoresGap <= tieThreshold) {
+          parts.push('从各维度来看，各维度得分较为接近，未见某一维度明显突出。');
+        } else if (desc) {
           parts.push(
             `从各维度来看，${topNames}维度得分相对突出，主要表现为${desc}。`,
           );
@@ -3453,6 +3459,25 @@ const ReportContent: React.FC<ReportContentProps> = ({
             }}
           >
             <p style={{ margin: 0 }}>{safeResultSuggestion}</p>
+          </div>
+        </div>
+      )}
+
+      {/* 9.1 题本来源标注（仅补齐题本的外部公开版量表显示） */}
+      {scale.sourceNote && (
+        <div className="report-section">
+          <div style={sectionTitleStyle}>题本来源</div>
+          <div
+            style={{
+              fontSize: '13px',
+              lineHeight: '1.8',
+              textIndent: '2em',
+              marginBottom: '20px',
+              textAlign: 'justify',
+              color: '#4a5568',
+            }}
+          >
+            <p style={{ margin: 0 }}>{scale.sourceNote}</p>
           </div>
         </div>
       )}
