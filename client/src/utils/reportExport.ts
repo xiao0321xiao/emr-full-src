@@ -634,7 +634,13 @@ const buildResultInterpretation = (
   if (topFactors.length >= 1) {
     const topNames = topFactors.map((f) => `「${f.name}」`).join('和');
     const desc = topFactors[0].desc.replace(/[。．.；;，,、\s]+$/u, '');
-    if (desc) {
+    // 与报告页同口径：各因子得分接近时不虚指“相对突出”
+    const scoresGap =
+      topFactors.length >= 2 ? topFactors[0].score - topFactors[1].score : Infinity;
+    const tieThreshold = Math.max(0.5, topFactors[0].score * 0.1);
+    if (scoresGap <= tieThreshold) {
+      parts.push('从各维度来看，各维度得分较为接近，未见某一维度明显突出。');
+    } else if (desc) {
       parts.push(`从各维度来看，${topNames}维度得分相对突出，主要表现为${desc}。`);
     } else {
       parts.push(`从各维度来看，${topNames}维度得分相对较高，建议重点关注。`);

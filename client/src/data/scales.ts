@@ -1,3 +1,5 @@
+import { RECOVERED_SCALE_BANKS } from './scales-recovered';
+
 export interface ScaleFactor {
   index?: number[];
   count?: number;
@@ -110,6 +112,8 @@ export interface ScaleConfig {
   noItemBank?: boolean;
   /** 评定角色；缺省时按名称由 getScaleAssessor 判定 */
   assessor?: ScaleAssessor;
+  /** 题本来源与计分口径标注（仅对外部公开版补录量表显示，报告页「题本来源」段展示） */
+  sourceNote?: string;
 }
 
 export const SCALE_CATEGORIES = [
@@ -18747,6 +18751,9 @@ export const scales: Record<string, ScaleConfig> = {
     remark: '注：社会支持评定量表（Social Support Rating Scale, SSRS）由肖水源编制，是评估社会支持水平的经典工具，包括客观支持、主观支持和对支持的利用度三个维度，共10个项目。得分越高表示社会支持水平越高。良好的社会支持是心理健康的重要保护因素。本测评结果仅供参考，不能替代专业诊断。',
     specialReport: 'default',
   },
+
+  // ===== 按公开版逐条补齐题本（原目录条目无题本）=====
+  ...RECOVERED_SCALE_BANKS,
 };
 const SCALE_PRICE_BY_CATEGORY: Record<string, number> = {
   mood: 80,
