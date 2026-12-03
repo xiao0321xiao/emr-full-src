@@ -58,6 +58,7 @@ export class AssessmentController {
     @Query('gender') gender?: string,
     @Query('age') age?: string,
     @Query('scales') scales?: string,
+    @Query('code') code?: string,
   ): Promise<GetCompletedScaleKeysResponse> {
     const scaleKeys = scales
       ? scales.split(',').map((s) => s.trim()).filter(Boolean)
@@ -68,6 +69,7 @@ export class AssessmentController {
       gender,
       age,
       scaleKeys,
+      code,
     });
     return { scaleKeys: keys };
   }

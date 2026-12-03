@@ -4,7 +4,7 @@ import { ErrorBoundary } from 'react-error-boundary';
 import { Home, ChevronRight, CheckCircle2, Loader2, AlertTriangle, AlertCircle, RotateCcw } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
-import { scales, type ScaleConfig, SCALE_LIST_FOR_EXAM } from '@client/src/data/scales';
+import { scales, type ScaleConfig, type ScaleAssessor, SCALE_LIST_FOR_EXAM, getScaleAssessor, SCALE_ASSESSOR_LABEL } from '@client/src/data/scales';
 import { PSYCHOLOGICAL_ASSESSMENT_SCALES } from '@client/src/data/clinic';
 import { createAssessment, getAssessmentCode, getCompletedScaleKeys } from '@client/src/api/index';
 import { getClinicRecord } from '@client/src/api/clinic';
@@ -247,6 +247,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
           gender: genderParam,
           age: ageParam,
           scaleKeys: scaleKeyList,
+          code: assessmentCode || undefined,
         });
         if (cancelled) return;
         setCompletedScaleKeys(new Set(res?.scaleKeys ?? []));
@@ -267,7 +268,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
     clinicRecordId || nameParam || genderParam || ageParam || departmentParam || educationParam,
   );
 
-  type TaskScaleItem = { scale: ScaleConfig; hasQuestions: boolean; completed: boolean; noItemBank: boolean };
+  type TaskScaleItem = { scale: ScaleConfig; hasQuestions: boolean; completed: boolean; noItemBank: boolean; assessor: ScaleAssessor };
 
   const scaleItems: TaskScaleItem[] = useMemo(() => {
     const result: TaskScaleItem[] = [];
@@ -293,7 +294,8 @@ const ClinicAssessmentTaskInner: React.FC = () => {
         }
         const completed = completedScaleKeys.has(s.key);
         const noItemBank = Boolean(enhanced.noItemBank) || (enhanced.questions?.length ?? 0) === 0;
-        result.push({ scale: enhanced, hasQuestions: !noItemBank, completed, noItemBank });
+        const assessor = enhanced.assessor ?? getScaleAssessor(enhanced.name);
+        result.push({ scale: enhanced, hasQuestions: !noItemBank, completed, noItemBank, assessor });
       } else {
         logger.warn(`[ClinicAssessmentTask] 未找到量表："${key}"`);
       }
@@ -301,26 +303,47 @@ const ClinicAssessmentTaskInner: React.FC = () => {
     return result;
   }, [scaleKeyList, completedScaleKeys]);
 
-  // 无本地题本的标准量表：不参与在线作答，只提示需外部施测/医师录入
+  // 无本地题本的自评量表：不参与在线作答，只提示需外部施测/医师录入
   const blockedScaleItems = useMemo(
-    () => scaleItems.filter((it) => it.noItemBank),
+    () => scaleItems.filter((it) => it.noItemBank && it.assessor === 'self'),
     [scaleItems],
   );
   const answerableScaleItems = useMemo(
     () => scaleItems.filter((it) => !it.noItemBank),
     [scaleItems],
   );
-  const pendingScaleItems = useMemo(
-    () => answerableScaleItems.filter((it) => !it.completed),
+  // 患者扫码页只列患者自评量表；医师/护士/知情者他评量表一律由病历页专门入口完成
+  const patientAnswerableItems = useMemo(
+    () => answerableScaleItems.filter((it) => it.assessor === 'self'),
     [answerableScaleItems],
   );
-  const completedScaleItems = useMemo(
-    () => scaleItems.filter((it) => it.completed),
+  const clinicianScaleItems = useMemo(
+    () => answerableScaleItems.filter((it) => it.assessor !== 'self'),
+    [answerableScaleItems],
+  );
+  const clinicianNoBankItems = useMemo(
+    () => scaleItems.filter((it) => it.noItemBank && it.assessor !== 'self'),
     [scaleItems],
   );
-  // 全部量表都已完成（需要等已完成列表加载完毕再判断）
+  const allClinicianItems = useMemo(
+    () => [...clinicianScaleItems, ...clinicianNoBankItems],
+    [clinicianScaleItems, clinicianNoBankItems],
+  );
+  const pendingScaleItems = useMemo(
+    () => patientAnswerableItems.filter((it) => !it.completed),
+    [patientAnswerableItems],
+  );
+  const completedScaleItems = useMemo(
+    () => patientAnswerableItems.filter((it) => it.completed),
+    [patientAnswerableItems],
+  );
+  const clinicianPendingItems = useMemo(
+    () => allClinicianItems.filter((it) => !it.completed),
+    [allClinicianItems],
+  );
+  // 全部患者可答量表都已完成（需要等已完成列表加载完毕再判断）
   const allCompleted = clinicRecordId && completedScalesLoaded
-    ? answerableScaleItems.length > 0 && pendingScaleItems.length === 0
+    ? patientAnswerableItems.length > 0 && pendingScaleItems.length === 0
     : false;
 
   const validScales = pendingScaleItems.map((it) => it.scale);
@@ -529,15 +552,21 @@ const ClinicAssessmentTaskInner: React.FC = () => {
     );
   }
 
-  // 全部量表都已完成
+  // 全部患者可答量表都已完成
   if (allCompleted) {
     return (
       <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center p-6">
         <div className="bg-white rounded-lg shadow-sm p-8 max-w-md text-center">
           <CheckCircle2 className="w-12 h-12 text-emerald-500 mx-auto mb-3" />
-          <h2 className="text-lg font-bold text-[#1a202c] mb-2">该患者已完成全部量表</h2>
+          <h2 className="text-lg font-bold text-[#1a202c] mb-2">该患者已完成全部自评量表</h2>
           <p className="text-sm text-[#4a5568] mb-6">
-            本次开具的 {answerableScaleItems.length} 个量表均已完成测评。如需重新测评，请联系医生开具新的测评单。
+            本次开具的 {patientAnswerableItems.length} 个患者自评量表均已完成测评。
+            {clinicianPendingItems.length > 0 && (
+              <span className="block mt-2 text-amber-700">
+                另有 {clinicianPendingItems.length} 个医师/护士他评量表（{clinicianPendingItems.map((it) => it.scale.name).join('、')}）需由医生或护士在病历页「医师/护士评定」入口完成。
+              </span>
+            )}
+            {!clinicianPendingItems.length && '如需重新测评，请联系医生开具新的测评单。'}
             {isDoctorOrdered && '检查结果需经 AI 综合分析，请联系医师打印或导出综合报告单。'}
           </p>
           <Button onClick={() => navigate('/')}>
@@ -549,8 +578,30 @@ const ClinicAssessmentTaskInner: React.FC = () => {
     );
   }
 
+  // 本单全部是医师/护士他评量表：患者扫码页不提供作答入口
+  if (patientAnswerableItems.length === 0 && allClinicianItems.length > 0) {
+    return (
+      <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center p-6">
+        <div className="bg-white rounded-lg shadow-sm p-8 max-w-md text-center">
+          <AlertCircle className="w-12 h-12 text-amber-500 mx-auto mb-3" />
+          <h2 className="text-lg font-bold text-[#1a202c] mb-2">本单量表需由医师/护士评定</h2>
+          <p className="text-sm text-[#4a5568] mb-3">
+            本次开具的 {allClinicianItems.length} 个量表（{allClinicianItems.map((it) => `${it.scale.name}·${SCALE_ASSESSOR_LABEL[it.assessor]}`).join('、')}）为他评量表，患者本人不能作答。
+          </p>
+          <p className="text-sm text-[#4a5568] mb-6">
+            请医生或护士登录后在门诊病历页的「医师/护士评定」入口完成评定。
+          </p>
+          <Button onClick={() => navigate('/')}>
+            <Home className="w-4 h-4 mr-2" />
+            返回首页
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
   // 本次开具的量表全部没有本地题本：不做在线作答，提示外部施测后由医师录入
-  if (answerableScaleItems.length === 0 && blockedScaleItems.length > 0) {
+  if (patientAnswerableItems.length === 0 && blockedScaleItems.length > 0) {
     return (
       <div className="min-h-screen bg-[#f7fafc] flex items-center justify-center p-6">
         <div className="bg-white rounded-lg shadow-sm p-8 max-w-md text-center">
@@ -648,6 +699,23 @@ const ClinicAssessmentTaskInner: React.FC = () => {
                        <AlertCircle className="w-5 h-5 text-amber-500 flex-shrink-0" />
                        <div className="flex-1 min-w-0 text-amber-700">
                          {item.scale.name}
+                       </div>
+                     </div>
+                   ))}
+                 </div>
+               )}
+               {clinicianPendingItems.length > 0 && (
+                 <div className="pt-2 mt-2 border-t border-slate-200">
+                   <div className="text-xs text-amber-600 mb-2">以下量表为医师/护士他评，须在病历页专门入口完成，患者无需作答</div>
+                   {clinicianPendingItems.map((item) => (
+                     <div
+                       key={item.scale.key}
+                       className="flex items-center gap-3 p-2 bg-amber-50 rounded text-sm"
+                     >
+                       <AlertCircle className="w-5 h-5 text-amber-500 flex-shrink-0" />
+                       <div className="flex-1 min-w-0 text-amber-700">
+                         {item.scale.name}
+                         <span className="ml-1 text-xs text-amber-500">（{SCALE_ASSESSOR_LABEL[item.assessor]}）</span>
                        </div>
                      </div>
                    ))}

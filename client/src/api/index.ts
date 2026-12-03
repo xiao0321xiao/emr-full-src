@@ -137,7 +137,7 @@ export async function getAssessmentsByClinicRecordId(
 
 export async function getCompletedScaleKeys(
   clinicRecordId: string,
-  identity?: { userName?: string; gender?: string; age?: string; scaleKeys?: string[] }
+  identity?: { userName?: string; gender?: string; age?: string; scaleKeys?: string[]; code?: string }
 ): Promise<GetCompletedScaleKeysResponse> {
   try {
     const params = new URLSearchParams();
@@ -146,6 +146,7 @@ export async function getCompletedScaleKeys(
     if (identity?.gender) params.set('gender', identity.gender);
     if (identity?.age) params.set('age', identity.age);
     if (identity?.scaleKeys?.length) params.set('scales', identity.scaleKeys.join(','));
+    if (identity?.code) params.set('code', identity.code);
     const query = params.toString();
     const response = await axiosForBackend({
       url: `/api/assessments/completed-scales${query ? `?${query}` : ''}`,

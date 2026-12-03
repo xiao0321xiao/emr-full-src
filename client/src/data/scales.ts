@@ -9048,9 +9048,9 @@ export const scales: Record<string, ScaleConfig> = {
       ],
     },
     factors: {
-      家庭支持: { index: [0, 1, 2, 3], count: 4, desc: '来自家庭成员的支持和帮助程度' },
-      朋友支持: { index: [4, 5, 6, 7], count: 4, desc: '来自朋友和同伴的支持和帮助程度' },
-      其他支持: { index: [8, 9, 10, 11], count: 4, desc: '来自老师、同事、邻居等其他社会关系的支持程度' },
+      家庭支持: { index: [0, 1, 2, 3], count: 4, maxScore: 28, positive: true, desc: '来自家庭成员的支持和帮助程度' },
+      朋友支持: { index: [4, 5, 6, 7], count: 4, maxScore: 28, positive: true, desc: '来自朋友和同伴的支持和帮助程度' },
+      其他支持: { index: [8, 9, 10, 11], count: 4, maxScore: 28, positive: true, desc: '来自老师、同事、邻居等其他社会关系的支持程度' },
     },
     remark: '领悟社会支持量表（Perceived Social Support Scale, PSSS）由Zimet等人编制，是评估个体主观感受到的社会支持水平的常用工具。它包含家庭支持、朋友支持和其他支持三个维度。领悟社会支持对心理健康和压力应对具有重要的保护作用。本测评仅供自我了解参考。',
     specialReport: 'default',
@@ -9165,7 +9165,7 @@ export const scales: Record<string, ScaleConfig> = {
       ],
     },
     factors: {
-      主观幸福感: { index: [0, 1, 2, 3, 4], count: 5, desc: '反映整体的主观幸福感水平，包括积极情绪、活力和生活意义感' },
+      主观幸福感: { index: [0, 1, 2, 3, 4], count: 5, maxScore: 25, positive: true, desc: '反映整体的主观幸福感水平，包括积极情绪、活力和生活意义感' },
     },
     remark: 'WHO-5幸福指数由世界卫生组织（WHO）推荐，是一个简短有效的主观幸福感测量工具。它包含5个条目，从积极情绪、活力、生活意义等维度评估幸福感。WHO-5不仅可以用于幸福感评估，也可以作为抑郁筛查的辅助工具。本测评仅供自我了解参考。',
     specialReport: 'default',
