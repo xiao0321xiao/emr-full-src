@@ -25,6 +25,8 @@ export interface AssessmentRecord {
   testerName?: string;
   /** 复核人签名人，旧记录可能缺失 */
   reviewerName?: string;
+  /** 关联的门诊病历 ID（患者扫码/医师开单时写入），旧记录可能缺失 */
+  clinicRecordId?: string;
   createdAt: string;
 }
 
