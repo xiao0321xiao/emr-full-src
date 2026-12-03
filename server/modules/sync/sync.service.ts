@@ -142,6 +142,15 @@ const CATEGORIES: Record<string, CategoryConfig> = {
         ? sql`SELECT * FROM doc_records WHERE doc_id LIKE 'EMRTPL_%' AND deleted_at IS NULL AND _updated_at > ${sinceIso} ORDER BY _created_at`
         : sql`SELECT * FROM doc_records WHERE doc_id LIKE 'EMRTPL_%' AND deleted_at IS NULL ORDER BY _created_at`,
   },
+  /* 真实患者文书单独同步到本地病历库，避免和 EMRTPL_ 模板混在同一张表。 */
+  emr_docs: {
+    tableLabel: 'doc_records (patient docs)',
+    importTableName: 'doc_records',
+    buildQuery: (sinceIso) =>
+      sinceIso
+        ? sql`SELECT * FROM doc_records WHERE doc_id NOT LIKE 'EMRTPL_%' AND deleted_at IS NULL AND _updated_at > ${sinceIso} ORDER BY _created_at`
+        : sql`SELECT * FROM doc_records WHERE doc_id NOT LIKE 'EMRTPL_%' AND deleted_at IS NULL ORDER BY _created_at`,
+  },
   departments: {
     tableLabel: 'his_departments',
     importTableName: 'his_departments',
