@@ -326,6 +326,32 @@ export class ClinicService {
     return this.mapRow(rows[0]);
   }
 
+  /**
+   * 仅返回该病历里「已转患者作答」的量表 key。
+   *
+   * 患者扫码作答时通常未登录，读病历详情会被 NeedLogin 拒绝（403），
+   * 导致转作答标记丢失、他评量表在患者端仍被判成他评。这里单独开一个
+   * 只吐 key、不含病历正文的只读接口供患者端使用。
+   */
+  async getSelfScaleKeys(id: string): Promise<string[]> {
+    const rows = await this.db
+      .select({ signatureHidden: clinicRecords.signatureHidden })
+      .from(clinicRecords)
+      .where(eq(clinicRecords.id, id))
+      .limit(1);
+    if (rows.length === 0) return [];
+    const hidden = Array.isArray(rows[0].signatureHidden) ? rows[0].signatureHidden : [];
+    const prefix = 'scale-self:';
+    return Array.from(
+      new Set(
+        hidden
+          .filter((v): v is string => typeof v === 'string' && v.startsWith(prefix))
+          .map((v) => v.slice(prefix.length).trim())
+          .filter(Boolean),
+      ),
+    );
+  }
+
   async listByUser(
     userId: string,
     params: ClinicRecordListParams,

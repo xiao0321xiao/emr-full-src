@@ -1561,6 +1561,11 @@ const ClinicConsultPage = () => {
       if (record.gender) params.set('gender', record.gender);
       if (record.age) params.set('age', String(record.age));
       if (record.department) params.set('department', record.department);
+      // 患者端多为未登录访问，读不到病历详情（403），把「转患者作答」的量表直接带进链接
+      const selfKeysForUrl = readScaleSelfKeys(
+        record as { scaleSelfKeys?: string[]; signatureHidden?: string[] } | null,
+      );
+      if (selfKeysForUrl.length > 0) params.set('self', selfKeysForUrl.join(','));
       const scaleUrl = resolveShareUrl(`/clinic/assessment-task?${params.toString()}`);
       const { renderToStaticMarkup } = await import('react-dom/server');
       qrSvg = renderToStaticMarkup(
@@ -6749,6 +6754,11 @@ const ClinicConsultPage = () => {
                            if (record.gender) scaleParams.set('gender', record.gender);
                            if (record.age) scaleParams.set('age', String(record.age));
                            if (record.department) scaleParams.set('department', record.department);
+                           // 未登录患者读不到病历详情（403），把「转患者作答」标记直接带进链接
+                           const selfKeysForQr = readScaleSelfKeys(
+                             record as { scaleSelfKeys?: string[]; signatureHidden?: string[] } | null,
+                           );
+                           if (selfKeysForQr.length > 0) scaleParams.set('self', selfKeysForQr.join(','));
                            const scaleUrl = resolveShareUrl(`/clinic/assessment-task?${scaleParams.toString()}`);
                            return (
                              <div className="mt-2 pt-2 border-t border-[#bee3f8]/60 flex items-center gap-2">

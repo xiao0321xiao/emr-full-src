@@ -8,7 +8,7 @@ import { scales, type ScaleConfig, type ScaleAssessor, SCALE_LIST_FOR_EXAM, getS
 import { PSYCHOLOGICAL_ASSESSMENT_SCALES, decodeAuxExamScalesFromText, extractScaleKeysFromText, readScaleSelfKeys } from '@client/src/data/clinic';
 import { getClinicDepartmentDisplay } from '@client/src/data/departments-extra';
 import { createAssessment, getAssessmentCode, getCompletedScaleKeys } from '@client/src/api/index';
-import { getClinicRecord } from '@client/src/api/clinic';
+import { getClinicRecord, getSelfScaleKeys } from '@client/src/api/clinic';
 import { fallbackAssessmentsByIdentity } from '@client/src/utils/clinic-assessment-fallback';
 import { calculateScore } from '@client/src/utils/scoring';
 import { evaluateReliability } from '@client/src/utils/reliability';
@@ -129,6 +129,12 @@ const ClinicAssessmentTaskInner: React.FC = () => {
   const ageParam = searchParams.get('age') || '';
   const departmentParam = searchParams.get('department') || '';
   const educationParam = searchParams.get('education') || '';
+  // 患者端通常未登录，读病历详情会被拒（403），所以「转患者作答」的 key 由链接自带
+  const selfParam = searchParams.get('self') || '';
+  const selfParamKeys = useMemo(
+    () => selfParam.split(',').map((s) => s.trim()).filter(Boolean),
+    [selfParam],
+  );
   const scaleKeyList = useMemo(
     () =>
       scaleKeysParam
@@ -146,7 +152,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
   const [completedScalesLoaded, setCompletedScalesLoaded] = useState<boolean>(false);
   const [clinicRecordNo, setClinicRecordNo] = useState<string>('');
   // 医生手工「转患者作答」的量表 key（含他评量表），这些量表在患者端按自评处理
-  const [selfAssignedKeys, setSelfAssignedKeys] = useState<string[]>([]);
+  const [selfAssignedKeys, setSelfAssignedKeys] = useState<string[]>(selfParamKeys);
 
   const [userInfo, setUserInfo] = useState<UserInfo>({
     userName: nameParam,
@@ -235,7 +241,14 @@ const ClinicAssessmentTaskInner: React.FC = () => {
           setClinicRecordNo(rec.recordNo || '');
           // 医生点过「转患者作答」的量表 key 存在 scale-self:* 标记里，
           // 只读 scaleSelfKeys 字段会漏掉，导致检查单算“待自评”、患者端却判成他评不让答。
-          setSelfAssignedKeys(readScaleSelfKeys(rec as { scaleSelfKeys?: string[]; signatureHidden?: string[] }));
+          setSelfAssignedKeys((prev) =>
+            Array.from(
+              new Set([
+                ...prev,
+                ...readScaleSelfKeys(rec as { scaleSelfKeys?: string[]; signatureHidden?: string[] }),
+              ]),
+            ),
+          );
           setUserInfo((prev) => ({
             ...prev,
             userName: prev.userName || rec.patientName || '',
@@ -297,6 +310,20 @@ const ClinicAssessmentTaskInner: React.FC = () => {
       cancelled = true;
     };
   }, [clinicRecordId, nameParam, genderParam, ageParam, scaleKeyList]);
+
+  // 未登录患者读不到病历详情，改走只吐 key 的公开接口补「转患者作答」标记
+  useEffect(() => {
+    if (!clinicRecordId) return;
+    let cancelled = false;
+    (async () => {
+      const keys = await getSelfScaleKeys(clinicRecordId);
+      if (cancelled || keys.length === 0) return;
+      setSelfAssignedKeys((prev) => Array.from(new Set([...prev, ...keys])));
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [clinicRecordId]);
 
   // 判断是否为只读模式：有病历ID或已传入个人信息时，信息表单只读
   const hasPrefilledInfo = Boolean(

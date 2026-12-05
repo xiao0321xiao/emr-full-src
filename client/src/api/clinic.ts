@@ -88,6 +88,21 @@ export async function getClinicRecord(id: string): Promise<ClinicRecord | null> 
   return normalizeClinicRecord(res.data);
 }
 
+/**
+ * 患者端（未登录）取「已转患者作答」的量表 key。
+ * 详情接口需要登录、患者扫码时拿不到，这里走只吐 key 的公开接口。
+ */
+export async function getSelfScaleKeys(id: string): Promise<string[]> {
+  if (!UUID_REGEX.test(id)) return [];
+  try {
+    const res = await axiosForBackend.get(`/api/clinic/records/${id}/self-scales`);
+    const keys = (res.data as { keys?: unknown })?.keys;
+    return Array.isArray(keys) ? keys.map((k) => String(k)).filter(Boolean) : [];
+  } catch {
+    return [];
+  }
+}
+
 export async function listMyClinicRecords(params: {
   page: number;
   pageSize: number;
