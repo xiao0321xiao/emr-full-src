@@ -39,6 +39,14 @@ export interface ReliabilityResult {
   details: string;
   /** 历史记录缺失时按答案与总答题时长补算，非原始实时采集 */
   backfilled?: boolean;
+  /** AI 可靠性复核（在规则评估之外再跑一遍语义/一致性判断） */
+  ai?: {
+    score: number;
+    level: 'high' | 'medium' | 'low';
+    comment: string;
+    at: string;
+    model?: string;
+  };
 }
 
 export interface CreateAssessmentRequest {
@@ -280,6 +288,10 @@ export interface ClinicAssessmentResult {
   resultDiagnosis: string;
   resultSuggestion: string;
   factorScores: Record<string, number>;
+  /** 逐题作答（选项索引），用于结果复核 */
+  answers?: number[];
+  /** 未换算标准分前的粗分（SDS/SAS 等） */
+  rawScore?: number | null;
   gender?: string;
   age?: number | string;
   /** 作答可靠性；低可靠或检测到连续相同选项时不参与“高置信”勾选 */
@@ -732,6 +744,8 @@ export interface ClinicRecord {
   familyHistory: string;
   physicalExam: ClinicPhysicalExam;
   auxiliaryExam: string;
+  /** 医生手工「转患者作答」的量表 key */
+  scaleSelfKeys?: string[];
   auxiliaryExamSpecialtyExams?: ClinicSpecialtyExamItem[];
   diagnoses: ClinicDiagnosisItem[];
   preliminaryImpressions?: ClinicPreliminaryImpressionItem[];
@@ -774,6 +788,8 @@ export interface CreateClinicRecordRequest {
   familyHistory: string;
   physicalExam: ClinicPhysicalExam;
   auxiliaryExam: string;
+  /** 医生手工「转患者作答」的量表 key */
+  scaleSelfKeys?: string[];
   auxiliaryExamSpecialtyExams?: ClinicSpecialtyExamItem[];
   diagnoses: ClinicDiagnosisItem[];
   preliminaryImpressions?: ClinicPreliminaryImpressionItem[];
@@ -804,6 +820,8 @@ export interface UpdateClinicRecordRequest {
   presentIllness?: string;
   pastHistory?: string;
   personalHistory?: string;
+  /** 医生手工「转患者作答」的量表 key */
+  scaleSelfKeys?: string[];
   familyHistory?: string;
   physicalExam?: ClinicPhysicalExam;
   auxiliaryExam?: string;
@@ -2580,6 +2598,8 @@ export interface CreateHisSurgeryRequestRequest {
   requestNo?: string;
   remark?: string;
   autoSubmit?: boolean;
+  /** 本地 JSON 数据源没有服务端默认值时，由前端显式落草稿状态，避免列表状态为空 */
+  status?: HisSurgeryStatus;
 }
 
 export interface UpdateHisSurgeryRequestRequest {

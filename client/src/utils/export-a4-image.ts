@@ -156,6 +156,18 @@ export interface ExportA4ImageOptions {
    * 仅当调用方显式传 true 时才合并长图。
    */
   mergeToLongImage?: boolean;
+  /**
+   * 末页是否允许向下页边距借高度（默认允许）。
+   * 病历/检查单等末页只有签名或公章时会占满一页空白，借 20mm 可把签名收进前一页；
+   * 但综合报告这类需要与打印件逐页一致的文档应传 false，否则会出现
+   * 「导出 3 页、打印 4 页」的分页差异。
+   */
+  allowLastPageBorrow?: boolean;
+  /**
+   * 页脚左下角机构名。传入后页脚改为「左下机构名 + 右下页码」，
+   * 与打印件 @page 页边距盒一致；不传则保持原来的居中页码。
+   */
+  footerLeftText?: string;
 }
 
 const renderNodeToPng = async (
@@ -252,7 +264,11 @@ const renderLongNodeToPng = async (
   const logicalHeight = height / pixelRatio;
 
   if (height <= MAX_SINGLE_SHOT_PX) {
-    return renderNodeToPng(node, baseOptions);
+    return renderNodeToPng(node, {
+      ...baseOptions,
+      width: width / pixelRatio,
+      height: height / pixelRatio,
+    });
   }
 
   const segmentHeightPx = SEGMENT_HEIGHT_PX / pixelRatio;
@@ -273,7 +289,8 @@ const renderLongNodeToPng = async (
 
       const segDataUrl = await renderNodeToPng(node, {
         ...baseOptions,
-        height: segH * pixelRatio,
+        width: width / pixelRatio,
+        height: segH,
       });
       segments.push(segDataUrl);
 
@@ -288,8 +305,48 @@ const renderLongNodeToPng = async (
   return stitchSegmentsToLongImage(segments, width, height);
 };
 
-const downloadDataUrl = (dataUrl: string, fileName: string): void => {
-  const link = document.createElement('a');
+/**
+ * 门诊病历末页只有签名/公章放不下时，做一次轻微纵向压缩。
+ * 只压缩正文行距、段间距和列表内边距，字号与 42mm 公章尺寸保持不变，
+ * 避免把整块签名区推成只盖一个章的空白第二页。
+ */
+const compactClinicSignatureOverflow = async (node: HTMLElement): Promise<void> => {
+  if (!node.querySelector('.signatures-wrap, .per-sig-stamp')) return;
+
+  const widthPx = node.getBoundingClientRect().width;
+  if (widthPx <= 0) return;
+  const pxPerMm = widthPx / (PAGE_WIDTH_MM - PAGE_PADDING_MM * 2);
+  // 允许正文占用下页边距，公章仍完整落在纸张内
+  const maxHeightPx = (PAGE_HEIGHT_MM - PAGE_PADDING_MM * 2 + PAGE_PADDING_MM) * pxPerMm;
+
+  const overflow = node.scrollHeight - maxHeightPx;
+  if (overflow <= 0 || overflow > 160) return;
+
+  const applyCompact = async (lineHeight: string): Promise<void> => {
+    node.querySelectorAll<HTMLElement>('.section').forEach((el) => {
+      el.style.setProperty('margin-bottom', '0px', 'important');
+    });
+    node.querySelectorAll<HTMLElement>('.indent-list > div, .neuro-item, .number-list > div').forEach((el) => {
+      el.style.setProperty('padding-top', '0px', 'important');
+      el.style.setProperty('padding-bottom', '0px', 'important');
+    });
+    node.querySelectorAll<HTMLElement>('.section-body').forEach((el) => {
+      el.style.setProperty('line-height', lineHeight, 'important');
+    });
+    node.querySelectorAll<HTMLElement>('.signatures-row').forEach((el) => {
+      el.style.setProperty('margin-top', '0px', 'important');
+    });
+    await waitForLayoutStable();
+  };
+
+  // 先轻微压缩；不够再逐级收紧，最多三档，避免把正文挤得过密
+  for (const lineHeight of ['1.25', '1.18', '1.12']) {
+    await applyCompact(lineHeight);
+    if (node.scrollHeight <= maxHeightPx + 2) return;
+  }
+};
+
+const downloadDataUrl = (dataUrl: string, fileName: string): void => {  const link = document.createElement('a');
   link.download = fileName;
   link.href = dataUrl;
   document.body.appendChild(link);
@@ -433,82 +490,40 @@ const isRangeAllWhite = (
   return true;
 };
 
-/**
- * 测量长图中实际内容的左右边界（排除左右纯白区域）
- * 返回 { contentLeft, contentRight, contentWidth }
- */
 const measureContentWidth = (
   img: HTMLImageElement,
   threshold: number,
-): { contentLeft: number; contentRight: number; contentWidth: number } => {
+): { contentLeft: number; contentWidth: number } => {
   const canvas = document.createElement('canvas');
   canvas.width = img.naturalWidth;
   canvas.height = img.naturalHeight;
   const ctx = canvas.getContext('2d');
-  if (!ctx) {
-    return {
-      contentLeft: 0,
-      contentRight: img.naturalWidth,
-      contentWidth: img.naturalWidth,
-    };
-  }
+  if (!ctx) return { contentLeft: 0, contentWidth: img.naturalWidth };
   ctx.fillStyle = '#ffffff';
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   ctx.drawImage(img, 0, 0);
-
-  const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
-  const data = imageData.data;
+  const data = ctx.getImageData(0, 0, canvas.width, canvas.height).data;
   const width = canvas.width;
   const height = canvas.height;
-
   const isColumnAllWhite = (x: number): boolean => {
     for (let y = 0; y < height; y += 2) {
       const idx = (y * width + x) * 4;
-      const a = data[idx + 3];
-      if (a === 0) continue;
-      const r = data[idx];
-      const g = data[idx + 1];
-      const b = data[idx + 2];
-      const brightness = (r + g + b) / 3;
-      if (brightness < threshold) {
-        return false;
-      }
+      if (data[idx + 3] === 0) continue;
+      const brightness = (data[idx] + data[idx + 1] + data[idx + 2]) / 3;
+      if (brightness < threshold) return false;
     }
     return true;
   };
-
-  // 从左往右扫，找到第一列非全白
   let contentLeft = 0;
   for (let x = 0; x < width; x += 1) {
-    if (!isColumnAllWhite(x)) {
-      contentLeft = x;
-      break;
-    }
+    if (!isColumnAllWhite(x)) { contentLeft = x; break; }
   }
-
-  // 从右往左扫，找到第一列非全白
   let contentRight = width;
   for (let x = width - 1; x >= 0; x -= 1) {
-    if (!isColumnAllWhite(x)) {
-      contentRight = x + 1;
-      break;
-    }
+    if (!isColumnAllWhite(x)) { contentRight = x + 1; break; }
   }
-
-  // 极端情况：全白图
-  if (contentLeft >= contentRight) {
-    return {
-      contentLeft: 0,
-      contentRight: width,
-      contentWidth: width,
-    };
-  }
-
-  return {
-    contentLeft,
-    contentRight,
-    contentWidth: contentRight - contentLeft,
-  };
+  if (contentLeft >= contentRight) return { contentLeft: 0, contentWidth: width };
+  return { contentLeft, contentWidth: contentRight - contentLeft };
 };
 
 const measureContentTop = (
@@ -564,7 +579,7 @@ const collectKeepTogetherRanges = (
   const scrollTop = node.scrollTop || 0;
   const ranges = Array.from(
     node.querySelectorAll<HTMLElement>(
-      '.chart-block, .report-keep-together, .report-footer, .report-header, [data-export-keep-together]',
+      '.chart-block, .report-keep-together, .report-footer, .report-header, .signatures-wrap, [data-export-keep-together]',
     ),
   )
     .map((el) => {
@@ -573,8 +588,48 @@ const collectKeepTogetherRanges = (
       const end = Math.round((rect.bottom - nodeRect.top + scrollTop) * pixelRatio);
       return { start, end };
     })
-    .filter((range) => range.end - range.start > 20)
-    .sort((a, b) => a.start - b.start);
+    .filter((range) => range.end - range.start > 20);
+
+  // 小标题不许单独留在页底（标题在上一页、内容全在下一页）：
+  // 把标题和紧随其后的内容开头绑成一个不可切范围。
+  const headingEls = Array.from(
+    node.querySelectorAll<HTMLElement>('.print-section-title, .print-title, [data-export-keep-with-next]'),
+  );
+  for (const el of headingEls) {
+    const rect = el.getBoundingClientRect();
+    const next = el.nextElementSibling as HTMLElement | null;
+    const nextTop = next ? next.getBoundingClientRect().top : rect.bottom;
+    const start = Math.round((rect.top - nodeRect.top + scrollTop) * pixelRatio);
+    const end =
+      Math.round((Math.max(rect.bottom, nextTop) - nodeRect.top + scrollTop) * pixelRatio) +
+      Math.round(56 * pixelRatio);
+    if (end - start > 20) ranges.push({ start, end });
+  }
+
+  // 落款签名块（主试人/报告日期等）单独被切到下一页时，末页只剩两行签名，
+  // 看起来像半张空白纸。把它紧邻其上的内容块绑成同一段不可切范围，
+  // 一起翻页（Total 页数不变，但末页至少有实质内容）。
+  const tailEls = Array.from(node.querySelectorAll<HTMLElement>('.report-signature-tail'));
+  for (const el of tailEls) {
+    const rect = el.getBoundingClientRect();
+    const sigStart = Math.round((rect.top - nodeRect.top + scrollTop) * pixelRatio);
+    const sigEnd = Math.round((rect.bottom - nodeRect.top + scrollTop) * pixelRatio);
+    if (sigEnd <= sigStart) continue;
+    let attachStart: number | null = null;
+    let attachEnd = -1;
+    for (const range of ranges) {
+      // 只吸附高度不超过一屏三分之一的近邻块，避免把整段正文一起推到下一页
+      if (range.end > sigStart || sigStart - range.end > 320) continue;
+      if ((range.end - range.start) / pixelRatio > 220) continue;
+      if (range.end > attachEnd) {
+        attachEnd = range.end;
+        attachStart = range.start;
+      }
+    }
+    if (attachStart !== null) ranges.push({ start: attachStart, end: sigEnd });
+  }
+
+  ranges.sort((a, b) => a.start - b.start);
 
   // 合并重叠范围：例如 chart-block 套在 report-keep-together 里时，取外层整段
   const merged: KeepTogetherRange[] = [];
@@ -614,6 +669,22 @@ const collectSafeCutLines = (
     });
   });
 
+  // 段落自动换行后，一个 div 内部仍有很多行。只取块级元素边界会导致
+  // 找不到靠近页底的切点时退回“按像素硬切”，把一行字拦腰截断。
+  // 用 Range 拿到每个文本行盒的底边，作为真正的行级安全切点。
+  const textWalker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
+  const lineRange = document.createRange();
+  let textNode = textWalker.nextNode();
+  while (textNode) {
+    if (textNode.nodeValue && textNode.nodeValue.trim()) {
+      lineRange.selectNodeContents(textNode);
+      Array.from(lineRange.getClientRects()).forEach((rect) => {
+        addY(rect.bottom);
+      });
+    }
+    textNode = textWalker.nextNode();
+  }
+
   const blockSelector = 'p, div, section, article, h1, h2, h3, h4, h5, h6, ul, ol, li, blockquote, pre';
   const blocks = node.querySelectorAll<HTMLElement>(blockSelector);
 
@@ -621,7 +692,7 @@ const collectSafeCutLines = (
   // 否则会把“标准分/严重程度/图例”拆到下一页，出现页首孤立文字。
   const keepTogetherBlocks = Array.from(
     node.querySelectorAll<HTMLElement>(
-      '.chart-block, .report-keep-together, .report-footer, .report-header, [data-export-keep-together]',
+      '.chart-block, .report-keep-together, .report-footer, .report-header, .signatures-wrap, [data-export-keep-together]',
     ),
   );
   const isInsideKeepTogether = (el: HTMLElement): boolean =>
@@ -664,6 +735,7 @@ const sliceLongImageByBlankRows = (
   safeCutLines: number[] = [],
   originY = 0,
   keepRanges: KeepTogetherRange[] = [],
+  lastPageExtraHeight = 0,
 ): SliceResult => {
   const canvas = document.createElement('canvas');
   canvas.width = img.naturalWidth;
@@ -690,6 +762,16 @@ const sliceLongImageByBlankRows = (
 
   while (currentStart < height) {
     const idealEnd = currentStart + pageContentHeight;
+
+    // 最后一页允许向下借用 A4 下页边距（默认 20mm），避免正文只剩一两行时
+    // 把签名/公章整块推到空白第二页，同时保证内容不越过纸张底边。
+    const lastPageLimit = currentStart + pageContentHeight + lastPageExtraHeight;
+    if (height <= lastPageLimit) {
+      if (!isRangeAllWhite(data, width, currentStart, height, blankThreshold)) {
+        pages.push({ startY: currentStart, endY: height });
+      }
+      break;
+    }
 
     if (idealEnd >= height) {
       if (!isRangeAllWhite(data, width, currentStart, height, blankThreshold)) {
@@ -778,21 +860,18 @@ const composeA4Pages = async (
   slices: { startY: number; endY: number }[],
   _longWidth: number,
   overlayImages?: OverlayImage[],
+  footerLeftText?: string,
 ): Promise<string[]> => {
   const results: string[] = [];
   const totalPages = slices.length;
   const contentMaxW = A4_WIDTH_PX_AT_2X - PADDING_PX_AT_2X * 2;
 
-  // 测量实际内容宽度（去掉左右留白）
-  const { contentLeft, contentWidth } = measureContentWidth(
-    longImg,
-    BLANK_ROW_BRIGHTNESS,
-  );
-
-  // 用实际内容宽度计算 scale
-  const scale = contentWidth > contentMaxW ? contentMaxW / contentWidth : 1;
-  const drawW = contentWidth * scale;
-  const offsetX = Math.round((A4_WIDTH_PX_AT_2X - drawW) / 2);
+  // 先测出实际内容宽度，再统一缩放到 A4 正文宽度；横向固定从 20mm 处起排。
+  // 不能按图片原始宽度直接等比，否则 html-to-image 多倍采样后的空白边会被算进去。
+  const { contentLeft, contentWidth } = measureContentWidth(longImg, BLANK_ROW_BRIGHTNESS);
+  const scale = contentWidth > 0 ? contentMaxW / contentWidth : 1;
+  const drawW = contentMaxW;
+  const offsetX = PADDING_PX_AT_2X;
 
   // 预加载叠加图片
   let overlayImgElements: HTMLImageElement[] = [];
@@ -886,12 +965,25 @@ const composeA4Pages = async (
     outCtx.fillStyle = '#94a3b8';
     outCtx.textBaseline = 'alphabetic';
 
-    outCtx.textAlign = 'center';
-    outCtx.fillText(
-      `第 ${i + 1} 页 共 ${totalPages} 页`,
-      A4_WIDTH_PX_AT_2X / 2,
-      A4_HEIGHT_PX_AT_2X - FOOTER_BOTTOM,
-    );
+    // 打印件页脚是「左下机构名 + 右下页码」（@page 页边距盒），导出图片必须同版式，
+    // 否则同一份报告打印出来有机构名、导出图上没有。
+    if (footerLeftText) {
+      outCtx.textAlign = 'left';
+      outCtx.fillText(footerLeftText, PADDING_PX_AT_2X, A4_HEIGHT_PX_AT_2X - FOOTER_BOTTOM);
+      outCtx.textAlign = 'right';
+      outCtx.fillText(
+        `第 ${i + 1} 页 共 ${totalPages} 页`,
+        A4_WIDTH_PX_AT_2X - PADDING_PX_AT_2X,
+        A4_HEIGHT_PX_AT_2X - FOOTER_BOTTOM,
+      );
+    } else {
+      outCtx.textAlign = 'center';
+      outCtx.fillText(
+        `第 ${i + 1} 页 共 ${totalPages} 页`,
+        A4_WIDTH_PX_AT_2X / 2,
+        A4_HEIGHT_PX_AT_2X - FOOTER_BOTTOM,
+      );
+    }
 
     results.push(outCanvas.toDataURL('image/png'));
   }
@@ -1002,7 +1094,9 @@ const hidePrintOnlyElements = (node: HTMLElement): {
   });
 
   const exportHideFooterEls: HTMLElement[] = [];
-  node.querySelectorAll<HTMLElement>('.export-hide-footer, .report-footer-static').forEach((el) => {
+  // .print-hide / .print:hidden 是屏幕专用元素（工具条、报告内容开关、AI 校对清单等），
+  // 导出图片走的是屏幕 DOM，若不在这里显式隐藏，这些控件会一起被截图带进 A4 图里。
+  node.querySelectorAll<HTMLElement>('.export-hide-footer, .report-footer-static, .print-hide, .print\\:hidden').forEach((el) => {
     exportHideFooterEls.push(el);
     (el as HTMLElement & { _origDisplay?: string })._origDisplay = el.style.display;
     el.style.display = 'none';
@@ -1245,6 +1339,7 @@ export async function exportA4PagedImages(
       safeCutLines,
       originY,
       keepRanges,
+      options.allowLastPageBorrow === false ? 0 : PADDING_PX_AT_2X,
     );
 
     if (sliceResult.pages.length === 0) {
@@ -1252,7 +1347,7 @@ export async function exportA4PagedImages(
     }
 
     setProgress('正在合成 A4 页面...');
-    const pageDataUrls = await composeA4Pages(longImg, sliceResult.pages, sliceResult.longWidth, options.overlayImages);
+    const pageDataUrls = await composeA4Pages(longImg, sliceResult.pages, sliceResult.longWidth, options.overlayImages, options.footerLeftText);
 
     const totalPages = pageDataUrls.length;
     const shouldMerge = options.mergeToLongImage === true
@@ -1370,6 +1465,18 @@ export async function exportHtmlAsA4Images(
 
     const body = document.createElement('div');
     body.innerHTML = html;
+
+    // 打印模板里 .print-paper 自带 20mm 内边距；导出容器本身已经按 A4 正文宽度
+    // （210mm - 左右各 20mm）收敛。若不去掉模板内边距，会变成 40mm 双层留白，
+    // 导出图的左右与上下页边距都会明显大于打印/显示页。
+    body.querySelectorAll<HTMLElement>('.print-paper, .a4-report-page').forEach((el) => {
+      el.style.setProperty('padding', '0', 'important');
+      el.style.setProperty('max-width', 'none', 'important');
+      el.style.setProperty('width', '100%', 'important');
+      el.style.setProperty('margin', '0', 'important');
+      el.style.setProperty('min-height', 'auto', 'important');
+    });
+
     container.appendChild(body);
 
     overlay.appendChild(container);
@@ -1392,6 +1499,9 @@ export async function exportHtmlAsA4Images(
     } catch (_e) { /* noop */ }
 
     htmlCanvasSwaps = replaceCanvasesInNode(container);
+
+    await waitForLayoutStable();
+    await compactClinicSignatureOverflow(container);
 
     walkAndInlineStyles(container);
 
@@ -1444,6 +1554,7 @@ export async function exportHtmlAsA4Images(
       safeCutLines,
       originY,
       keepRanges,
+      options.allowLastPageBorrow === false ? 0 : PADDING_PX_AT_2X,
     );
 
     if (sliceResult.pages.length === 0) {
@@ -1451,7 +1562,7 @@ export async function exportHtmlAsA4Images(
     }
 
     setProgress('正在合成 A4 页面...');
-    const pageDataUrls = await composeA4Pages(longImg, sliceResult.pages, sliceResult.longWidth, options.overlayImages);
+    const pageDataUrls = await composeA4Pages(longImg, sliceResult.pages, sliceResult.longWidth, options.overlayImages, options.footerLeftText);
 
     const totalPages = pageDataUrls.length;
     const shouldMerge = options.mergeToLongImage === true

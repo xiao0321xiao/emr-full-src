@@ -56,7 +56,6 @@ import type {
    TaskParticipantListResponse,
   ClinicRecordListResponse,
   ClinicRecord,
-  CreateClinicRecordRequest,
   UpdateClinicRecordRequest,
   BatchDeleteClinicRecordsRequest,
   BatchDeleteClinicRecordsResponse,
@@ -623,15 +622,6 @@ export class AdminController {
       patientName,
       department,
     });
-  }
-
-  @Post('clinic/records')
-  async createClinicRecord(
-    @Req() req: Request,
-    @Body() dto: CreateClinicRecordRequest,
-  ): Promise<{ id: string }> {
-    await this.validateToken(req);
-    return this.clinicService.createForAdmin(dto);
   }
 
   @Get('clinic/records/:id')

@@ -49,9 +49,6 @@
 - 打印窗口统一用 `client/src/utils/print-window.ts` 的 `openPrintWindow(html, title)`：新窗口 + 顶部工具条（打印/关闭）+ document.write + fonts.ready + 图片 decode + 300ms延时后print；门诊病历/住院证/手术申请单/手术记录四处均调用，禁止本地 window.open 后同步 print
 - 前台签名 URL 优先级：本地内置签名（SIGNATURE_MAP）优先于 doctorList.signatureData（外部 CDN），避免外部图加载失败导致签名不可见
 - 纸张居中查看：iframe 模式下纸张容器 padding 须为 0（iframe 内部 print-page 已有 20mm padding），否则双重 padding 导致 iframe 向右溢出、视觉上整体偏右
-- 打印/文书内的 U+3000 全角空格是有意的中文排版字符，禁止 lint 自动修复或转义为 {'\\u3000'}，改动会破坏版式（用户两次明确强调）
-- 禁止对远程存量 lint 报错做全量自动修复：现存约 165 个（以 no-irregular-whitespace 为主，另有 fetch/其它规则）均属远程既有代码、与本次同步无关；auto-upgrade 等同步提交不跑全量 lint。仓库只有 .githooks/pre-commit（无 pre-push），rebase 重放与 git push 不触发钩子；正常 commit 遇 OOM 或存量拦截时用 git commit --no-verify
-- git 同步前若本地无远程跟踪引用，先 git fetch origin sprint/default；本地 auto-upgrade 与远程业务 commit 分叉且改动文件不相交时，用 git rebase origin/sprint/default 线性化（fast-forward push），不要 merge
 
 ## 后端接口
 

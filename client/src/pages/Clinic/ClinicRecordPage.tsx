@@ -3,21 +3,24 @@ import {
   useEffect,
   useMemo,
   useCallback,
+  useRef,
 } from 'react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, Printer, Download, AlertCircle, AlertTriangle, LogIn, Edit3, Stamp, Search, UserPen, FileText, RefreshCw, Link2 } from 'lucide-react';
+import { ArrowLeft, Printer, Download, AlertCircle, AlertTriangle, LogIn, Edit3, Stamp, Search, UserPen, FileText, RefreshCw, Link2, Trash2, Brain } from 'lucide-react';
 
-import { getRecordById, saveRecord, deleteRecord, type ClinicRecord, type TreatmentPlanItem, migrateSpecialtyExamsToAuxiliary, decodeAuxExamScalesFromText, extractScaleKeysFromText } from '@client/src/data/clinic';
+import { getRecordById, saveRecord, deleteRecord, readScaleSelfKeys, applyScaleSelfKeys, type ClinicRecord, type TreatmentPlanItem, migrateSpecialtyExamsToAuxiliary, decodeAuxExamScalesFromText, extractScaleKeysFromText } from '@client/src/data/clinic';
 import { scales, SCALE_LIST_FOR_EXAM, getScaleAssessor, SCALE_ASSESSOR_LABEL } from '@client/src/data/scales';
+import { calculateScore } from '@client/src/utils/scoring';
+import { generateDocText } from '@client/src/utils/ai-doc-writer';
 import { useCustomDiagnoses } from '@client/src/hooks/use-custom-diagnoses';
 import type { ClinicAssessmentResult } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
-import { getClinicRecord } from '@client/src/api/clinic';
-import { createAssessment, getAssessmentsByClinicRecordId, searchAssessments, deleteClinicAssessmentForRedo, listUnlinkedAssessments, linkAssessmentToClinicRecord, unlinkAssessmentFromClinicRecord } from '@client/src/api';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getClinicRecord, updateClinicRecord } from '@client/src/api/clinic';
+import { createAssessment, getAssessment, getAssessmentsByClinicRecordId, searchAssessments, deleteClinicAssessmentForRedo, listUnlinkedAssessments, linkAssessmentToClinicRecord, unlinkAssessmentFromClinicRecord } from '@client/src/api';
 import { getDoctorSignature, hasDoctorSignature, getSignatureDataUrl, preloadSignatures } from '@client/src/utils/doctor-signature';
 import { buildPrintHtml as buildClinicPrintHtml, preloadSignatureDataUrls } from '@client/src/utils/clinic-print';
+import { buildScaleOrderHtml, type ScaleOrderRow } from '@client/src/utils/scale-order-print';
 import type { ClinicRecord as SharedClinicRecord } from '@shared/api.interface';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { ErrorBoundary } from '@client/src/components/ErrorBoundary';
@@ -26,6 +29,7 @@ import { exportHtmlAsA4Images } from '@client/src/utils/export-a4-image';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getClinicDepartmentDisplay } from '@client/src/data/departments-extra';
 import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
+import { fallbackAssessmentsByIdentity } from '@client/src/utils/clinic-assessment-fallback';
 
 const escapeHtml = (str: unknown): string =>
   String(str ?? '')
@@ -50,49 +54,6 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 type ErrorType = 'notFound' | 'unauthorized' | 'serverError';
 
-
-
-
-async function fallbackAssessmentsByIdentity(record: ClinicRecord): Promise<ClinicAssessmentResult[]> {
-  if (!record.patientName?.trim()) return [];
-  const res = await searchAssessments({ userName: record.patientName.trim(), pageSize: 50 });
-  const visitDay = (record.visitDate || '').slice(0, 10);
-  // 列表接口可能返回下划线字段（scale_key/total_score/_created_at），这里两套命名都兼容读取。
-  const pick = (item: Record<string, unknown>, camel: string, snake: string) =>
-    (item[camel] ?? item[snake] ?? '') as unknown;
-  const localDay = (raw: unknown): string => {
-    if (!raw) return '';
-    const d = new Date(String(raw));
-    if (isNaN(d.getTime())) return '';
-    return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
-  };
-  return (res.items || [])
-    .filter((rawItem) => {
-      const item = rawItem as unknown as Record<string, unknown>;
-      if (record.gender && String(item.gender || '') !== record.gender) return false;
-      if (record.age && String(item.age ?? '') !== String(record.age)) return false;
-      if (visitDay) {
-        const itemDay = localDay(pick(item, 'createdAt', '_created_at') || item.created_at);
-        if (itemDay && itemDay !== visitDay) return false;
-      }
-      return true;
-    })
-    .map((rawItem) => {
-      const item = rawItem as unknown as Record<string, unknown>;
-      return {
-        id: String(item.id || ''),
-        scaleKey: String(pick(item, 'scaleKey', 'scale_key') || ''),
-        scaleName: String(pick(item, 'scaleName', 'scale_name') || ''),
-        totalScore: (pick(item, 'totalScore', 'total_score') ?? null) as number,
-        resultLevel: String(pick(item, 'resultLevel', 'result_level') || ''),
-        resultDiagnosis: String(pick(item, 'resultDiagnosis', 'result_diagnosis') || ''),
-        resultSuggestion: String(pick(item, 'resultSuggestion', 'result_suggestion') || ''),
-        factorScores: (pick(item, 'factorScores', 'factor_scores') || {}) as Record<string, number>,
-        createdAt: String(pick(item, 'createdAt', '_created_at') || item.created_at || ''),
-      };
-    });
-}
-
 function normalizeGenderLabel_(value?: string): string {
   const s = String(value || '').trim();
   if (/男/.test(s)) return '男';
@@ -115,9 +76,17 @@ const ClinicRecordPage = () => {
   const [exportError, setExportError] = useState<string | null>(null);
   const [signatureVisible, setSignatureVisible] = useState<Record<string, boolean>>({});
   const [recordStamped, setRecordStamped] = useState(locationState?.stamped ?? false);
+  // 病历单实际内容高度：内容不足一页时仍按标准 A4 高度（794×1123）展示
+  const [a4ContentHeight, setA4ContentHeight] = useState(1123);
   const [sigSelectorOpen, setSigSelectorOpen] = useState(false);
   const [sigSearchQuery, setSigSearchQuery] = useState('');
   const [assessmentResults, setAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
+  // 量表检查单预览（查看页入口）
+  const [scaleOrderPreview, setScaleOrderPreview] = useState<string | null>(null);
+  const [scaleExporting, setScaleExporting] = useState(false);
+  const [scaleSavingKey, setScaleSavingKey] = useState<string | null>(null);
+  // AI 复核面板：逐题重算得分/总分/分级并与报告比对
+  const [reviewPanel, setReviewPanel] = useState<{ open: boolean; loading: boolean; title: string; body: string } | null>(null);
   const [assessmentsLoading, setAssessmentsLoading] = useState(false);
   const [assessmentsError, setAssessmentsError] = useState<string | null>(null);
   const [signatureDataUrls, setSignatureDataUrls] = useState<Record<string, string>>({});
@@ -198,6 +167,12 @@ const ClinicRecordPage = () => {
     sortedLinkCandidates.filter((candidate) => isHighConfidenceCandidate(candidate)).map((candidate) => candidate.id)
   ), [sortedLinkCandidates, isHighConfidenceCandidate]);
 
+  // 本单已经关联好的量表：同一量表再次勾选历史报告会把同一次测评算两遍（分数、项数都会翻倍）
+  const linkedScaleKeys = useMemo(
+    () => new Set(assessmentResults.map((r) => r.scaleKey).filter(Boolean)),
+    [assessmentResults],
+  );
+
   // 本单开具的医师/护士他评量表：仅这类量表从这里进入评定，患者扫码页不再显示
   const clinicianScaleRows = useMemo(() => {
     if (!record) return [];
@@ -209,6 +184,7 @@ const ClinicRecordPage = () => {
       : (decoded.length ? decoded : extractScaleKeysFromText(rawText));
     const doneKeys = new Set(assessmentResults.map((r) => r.scaleKey).filter(Boolean));
     const doneById = new Map(assessmentResults.map((r) => [r.scaleKey, r.id] as const));
+    const selfOverrideKeys = new Set(record.scaleSelfKeys ?? []);
     const seen = new Set<string>();
     const rows: Array<{ key: string; name: string; assessor: 'doctor' | 'nurse' | 'informant'; completed: boolean; hasBank: boolean; assessmentId?: string }> = [];
     for (const key of keys) {
@@ -217,8 +193,8 @@ const ClinicRecordPage = () => {
       const scale = scales[key] ?? SCALE_LIST_FOR_EXAM.find((s) => s.key === key);
       if (!scale) continue;
       const assessor = getScaleAssessor(scale.name);
-      // 只有自评量表走患者扫码作答；医师/护士/知情者他评一律在病历页专门入口完成
-      if (assessor === 'self') continue;
+      // 只有自评量表走患者扫码作答（医生手工转患者作答的他评量表同样归入患者端）
+      if (assessor === 'self' || selfOverrideKeys.has(key)) continue;
       const bankShape = scale as { questions?: unknown[]; items?: unknown[]; noQuestions?: boolean };
       const hasBank = Boolean((bankShape.questions?.length || bankShape.items?.length) && !bankShape.noQuestions);
       rows.push({
@@ -229,6 +205,35 @@ const ClinicRecordPage = () => {
         assessmentId: doneById.get(key),
         hasBank,
       });
+    }
+    return rows;
+  }, [record, assessmentResults]);
+
+  // 本单已开具、患者尚未完成的「自评」量表：在测评报告区显示待完成，不进入医师/护士评定
+  const pendingSelfScaleRows = useMemo(() => {
+    if (!record) return [];
+    const withScales = record as ClinicRecord & { auxiliaryExamScales?: string[] };
+    const rawText = record.auxiliaryExam || '';
+    const decoded = decodeAuxExamScalesFromText(rawText).scaleKeys;
+    const keys = withScales.auxiliaryExamScales?.length
+      ? withScales.auxiliaryExamScales
+      : (decoded.length ? decoded : extractScaleKeysFromText(rawText));
+    const doneKeys = new Set(assessmentResults.map((r) => r.scaleKey).filter(Boolean));
+    const selfOverrideKeys = new Set(record.scaleSelfKeys ?? []);
+    const seen = new Set<string>();
+    const rows: Array<{ key: string; name: string; converted?: boolean }> = [];
+    for (const key of keys) {
+      if (!key || seen.has(key) || doneKeys.has(key)) continue;
+      seen.add(key);
+      const scale = scales[key] ?? SCALE_LIST_FOR_EXAM.find((s) => s.key === key);
+      if (!scale) continue;
+      const assessor = scale.assessor ?? getScaleAssessor(scale.name);
+      const converted = selfOverrideKeys.has(key);
+      if (assessor !== 'self' && !converted) continue;
+      const bankShape = scale as { questions?: unknown[]; items?: unknown[]; noQuestions?: boolean };
+      if (bankShape.noQuestions) continue;
+      if (!(bankShape.questions?.length || bankShape.items?.length)) continue;
+      rows.push({ key, name: scale.name, converted: converted && assessor !== 'self' });
     }
     return rows;
   }, [record, assessmentResults]);
@@ -279,8 +284,9 @@ const ClinicRecordPage = () => {
         || (local.diagnoses && local.diagnoses.length > 0)
       )
     );
-    if (local && (localHasBody || !UUID_REGEX.test(id))) {
-      setRecord(local);
+    if (local && (localHasBody || !UUID_REGEX.test(id) || locationState?.serverSaved === false)) {
+      const normalized = applyScaleSelfKeys(local, readScaleSelfKeys(local));
+      setRecord(normalized);
       setLoading(false);
       return;
     }
@@ -309,7 +315,7 @@ const ClinicRecordPage = () => {
             auxiliaryExamSpecialtyExams: specMigrated.auxiliaryExamSpecialtyExams,
           };
           saveRecord(migratedRecord);
-          setRecord(migratedRecord);
+          setRecord(applyScaleSelfKeys(migratedRecord, readScaleSelfKeys(migratedRecord)));
         } else {
           setErrorType('notFound');
         }
@@ -393,6 +399,47 @@ const ClinicRecordPage = () => {
     void loadAssessments(record, false);
   }, [record, loadAssessments]);
 
+  // 患者用手机扫码作答时，医生这边通常开着病历页：静默轮询，答完自动出现报告，不必手动刷新
+  const polledAssessmentIdsRef = useRef('');
+  useEffect(() => {
+    if (!record?.id || !UUID_REGEX.test(record.id)) return;
+    const pollOnce = async (): Promise<void> => {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        let fresh = await getAssessmentsByClinicRecordId(record.id, true);
+        // 报告没回写病历外键时（先扫码后存病历的常见情形），按患者身份兜底再捞一次，
+        // 否则医生开着病历页也永远等不到这份报告。
+        if (!fresh || fresh.length === 0) {
+          try {
+            fresh = await fallbackAssessmentsByIdentity(record);
+          } catch {
+            fresh = [];
+          }
+        }
+        if (!fresh || fresh.length === 0) return;
+        const sig = fresh
+          .map((r) => r.id)
+          .sort()
+          .join('|');
+        if (sig === polledAssessmentIdsRef.current) return;
+        polledAssessmentIdsRef.current = sig;
+        setAssessmentResults(fresh);
+      } catch {
+        /* 轮询失败静默，等下一次或手动刷新 */
+      }
+    };
+    const timer = window.setInterval(() => { void pollOnce(); }, 20000);
+    // 从别的标签页切回来时立刻查一次，不用再等满 20 秒
+    const onVisible = (): void => {
+      if (document.visibilityState === 'visible') void pollOnce();
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [record]);
+
   const openHistoryLink = useCallback(async (): Promise<void> => {
     if (!record?.patientName) {
       toast.error('病历缺少患者姓名，无法筛选历史报告');
@@ -417,7 +464,7 @@ const ClinicRecordPage = () => {
     if (!record) return;
     setLinkingId(assessmentId);
     try {
-      const ok = await linkAssessmentToClinicRecord(assessmentId, record.id);
+      const ok = await linkAssessmentToClinicRecord(assessmentId, record.id, record.patientName);
       if (!ok) throw new Error('关联失败');
       toast.success('历史报告已关联到本病历');
       setLinkOpen(false);
@@ -457,7 +504,7 @@ const ClinicRecordPage = () => {
     try {
       for (const assessmentId of selectedLinkIds) {
         try {
-          const ok = await linkAssessmentToClinicRecord(assessmentId, record.id);
+          const ok = await linkAssessmentToClinicRecord(assessmentId, record.id, record.patientName);
           if (!ok) throw new Error('关联失败');
           okCount += 1;
         } catch (err) {
@@ -566,18 +613,18 @@ const ClinicRecordPage = () => {
     }
   };
 
-  // 重新测量：先删除本病历下旧作答，再进入同一量表重新作答（患者自评/医师他评均适用）
+  // 删除测评记录：只删除，不进入重新作答，也不跳转测评页面
   const [redoingId, setRedoingId] = useState<string | null>(null);
   const [redoConfirm, setRedoConfirm] = useState<{ id: string; scaleKey: string; staff: boolean } | null>(null);
-  const handleRedoAssessment = (resultId: string, scaleKey: string, staff: boolean) => {
+  const handleRedoAssessment = (resultId: string, _scaleKey: string, _staff: boolean) => {
     if (!record?.id && !id) return;
-    setRedoConfirm({ id: resultId, scaleKey, staff });
+    setRedoConfirm({ id: resultId, scaleKey: _scaleKey, staff: _staff });
   };
   const confirmRedoAssessment = async () => {
     if (!redoConfirm) return;
     const recordId = id || record?.id;
     if (!recordId) return;
-    const { id: resultId, scaleKey, staff } = redoConfirm;
+    const { id: resultId } = redoConfirm;
     setRedoConfirm(null);
     setRedoingId(resultId);
     try {
@@ -587,11 +634,10 @@ const ClinicRecordPage = () => {
         return;
       }
       setAssessmentResults((prev) => prev.filter((r) => r.id !== resultId));
-      toast.success('旧测评记录已删除，开始重新测量');
-      navigate(`/assessment/${encodeURIComponent(scaleKey)}?clinicRecordId=${encodeURIComponent(recordId)}&from=clinic${staff ? '&staff=1' : ''}`);
+      toast.success('测评记录已删除');
     } catch (err) {
-      logger.error('重新测量删除旧记录失败', err);
-      toast.error('删除旧测评记录失败，请稍后重试');
+      logger.error('删除测评记录失败', err);
+      toast.error('删除测评记录失败，请稍后重试');
     } finally {
       setRedoingId(null);
     }
@@ -694,6 +740,107 @@ const ClinicRecordPage = () => {
     toast.success('已清除医师签名');
   };
 
+  // 把他评量表转给患者作答（写入 scaleSelfKeys，转到测评报告待自评 + 二维码）
+  const handleToggleScaleToPatient = async (scaleKey: string, toPatient: boolean): Promise<void> => {
+    if (!record) return;
+    const prev = readScaleSelfKeys(record);
+    const next = toPatient
+      ? Array.from(new Set([...prev, scaleKey]))
+      : prev.filter((k) => k !== scaleKey);
+    const updated = applyScaleSelfKeys(record, next);
+    updated.updatedAt = Date.now();
+    // 先落本地（编辑页/检查单立即生效），再推云端；失败回滚，避免“看着转了、刷新又变回去”
+    saveRecord(updated);
+    setRecord(updated);
+    if (!UUID_REGEX.test(updated.id)) return;
+    setScaleSavingKey(scaleKey);
+    try {
+      await updateClinicRecord(updated.id, { signatureHidden: updated.signatureHidden });
+      toast.success(toPatient ? '已转给患者作答，刷新后仍然有效' : '已转回医师/护士评定');
+    } catch (e: unknown) {
+      logger.error('保存量表评定方式失败', e);
+      saveRecord(record);
+      setRecord(record);
+      toast.error('保存失败，已恢复原状，请检查网络后重试');
+    } finally {
+      setScaleSavingKey(null);
+    }
+  };
+
+  // AI 复核：按答题记录逐题重算，核对总分、因子分与等级是否与报告一致
+  const handleReviewAssessment = async (result: ClinicAssessmentResult): Promise<void> => {
+    setReviewPanel({ open: true, loading: true, title: `复核：${result.scaleName || result.scaleKey}`, body: '正在逐题重算…' });
+    const lines: string[] = [];
+    try {
+      const scale = scales[result.scaleKey || ''] ?? null;
+      let full = result;
+      let answers = Array.isArray(full.answers)
+        ? (full.answers as unknown[]).map((v) => Number(v))
+        : [];
+      // 列表接口通常不带逐题答案，复核时再取一次详情
+      if (answers.length === 0) {
+        try {
+          const detail = await getAssessment(result.id);
+          full = { ...result, ...(detail as unknown as ClinicAssessmentResult) };
+          answers = Array.isArray(full.answers)
+            ? (full.answers as unknown[]).map((v) => Number(v))
+            : [];
+        } catch {
+          /* 详情取不到就走下面的报错 */
+        }
+      }
+      if (!scale) throw new Error('本地量表库没有这个量表的计分配置，无法重算');
+      if (answers.length === 0 || answers.some((n) => Number.isNaN(n))) throw new Error('这份报告没有保存完整答题记录，无法复核');
+      const recalc = calculateScore(scale, answers, result.gender);
+      const eq = (a?: number | null, b?: number | null) => Math.abs(Number(a ?? 0) - Number(b ?? 0)) < 0.51;
+      const mark = (ok: boolean) => (ok ? '✅ 一致' : '❌ 不一致');
+      lines.push(`量表：${scale.name}（共 ${answers.length} 题）`);
+      lines.push(`报告总分 ${result.totalScore ?? '-'} ｜ 重算总分 ${recalc.totalScore} ${mark(eq(result.totalScore, recalc.totalScore))}`);
+      if (result.rawScore != null) {
+        lines.push(`报告粗分 ${result.rawScore} ｜ 重算粗分 ${recalc.rawScore} ${mark(eq(result.rawScore, recalc.rawScore))}`);
+      } else {
+        lines.push(`重算粗分 ${recalc.rawScore}（报告未记录粗分）`);
+      }
+      const reportFactors = (result.factorScores || {}) as Record<string, number>;
+      const factorKeys = new Set([...Object.keys(reportFactors), ...Object.keys(recalc.factorScores || {})]);
+      if (factorKeys.size > 0) {
+        lines.push('因子分核对：');
+        for (const k of factorKeys) {
+          const a = reportFactors[k];
+          const b = (recalc.factorScores || {})[k];
+          lines.push(`  ${k}：报告 ${a ?? '-'} ｜ 重算 ${b ?? '-'} ${mark(eq(a, b))}`);
+        }
+      }
+      lines.push(`报告分级 ${result.resultLevel || '-'} ｜ 重算分级 ${recalc.resultLevel || '-'} ${mark((result.resultLevel || '') === (recalc.resultLevel || ''))}`);
+      const allOk = !lines.some((l) => l.includes('❌'));
+      lines.push(allOk ? '结论：逐题重算与报告完全一致，分值可信。' : '结论：存在不一致项，请核对量表版本或重算后再出具报告。');
+
+      let aiText = '';
+      try {
+        const prompt = [
+          '你是心理测评质控助手。下面给出同一份量表作答的题目数与选项分值、报告记录值、系统逐题重算值。',
+          '请只做核对与解读：1) 判断总分、因子分、分级是否自洽；2) 指出可能存在的不一致及原因；3) 用 100 字内给出临床解读建议。不要编造未给出的数据。',
+          `量表：${scale.name}`,
+          `题目数：${answers.length}，答案索引：${answers.join(',')}`,
+          `报告：总分 ${result.totalScore ?? '-'}，粗分 ${result.rawScore ?? '-'}，分级 ${result.resultLevel || '-'}，因子 ${JSON.stringify(reportFactors)}`,
+          `重算：总分 ${recalc.totalScore}，粗分 ${recalc.rawScore}，分级 ${recalc.resultLevel || '-'}，因子 ${JSON.stringify(recalc.factorScores || {})}`,
+        ].join('\n');
+        aiText = await generateDocText({ docTitle: '心理测评结果复核', patient: null, instruction: prompt, maxTokens: 900 });
+      } catch {
+        aiText = '';
+      }
+      setReviewPanel({
+        open: true,
+        loading: false,
+        title: `复核：${scale.name}`,
+        body: `${lines.join('\n')}${aiText ? `\n\nAI 解读：\n${aiText}` : ''}`,
+      });
+    } catch (err: unknown) {
+      const msg = err instanceof Error ? err.message : '复核失败';
+      setReviewPanel({ open: true, loading: false, title: `复核：${result.scaleName || result.scaleKey}`, body: msg });
+    }
+  };
+
   // 后端 ClinicRecord → 本地 ClinicRecord 格式转换（全字段兜底，避免旧数据字段缺失导致白屏）
 const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').ClinicRecord): ClinicRecord => {
     /* 本地库直接返回 snake_case（chief_complaint / physical_exam …），
@@ -764,7 +911,10 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
         cognitionNotes: typeof safeExam.cognitionNotes === 'string' ? safeExam.cognitionNotes : '',
         behavior: Array.isArray(safeExam.behavior) ? safeExam.behavior as string[] : [],
         behaviorNotes: typeof safeExam.behaviorNotes === 'string' ? safeExam.behaviorNotes : '',
-        general: typeof safeExam.general === 'string' ? safeExam.general.replace(/^[^：:]{0,6}[：:]\s*/,'') : '',
+        general: typeof safeExam.general === 'string'
+          // 只去掉“一般情况：/体格检查：”这类版式标签；生命体征首项“体温：”必须保留
+          ? safeExam.general.replace(/^\s*(?:一般情况|体格检查)\s*[：:]\s*/, '')
+          : '',
         notes: typeof safeExam.notes === 'string' ? safeExam.notes : '',
         customSpecialtyExams: Array.isArray(safeExam.customSpecialtyExams)
           ? (safeExam.customSpecialtyExams as { id?: string; category?: string; name?: string; result?: string; examSite?: string; examPurpose?: string; clinicalDiagnosis?: string }[])
@@ -845,10 +995,11 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
         form: p.form,
         specLabel: p.specLabel,
         manufacturer: p.manufacturer,
-        dosageAmount: p.dosage ?? '',
+        dosageAmount: (p as { dosageAmount?: string }).dosageAmount ?? '',
         frequency: p.frequency ?? '',
         timing: p.timeOfDay,
         route: p.route,
+        usage: (p as { usage?: string }).usage ?? p.route ?? '',
         durationDays: p.durationDays ? String(p.durationDays) : '',
         quantity: p.quantity ? String(p.quantity) : '1',
         dosage: '',
@@ -861,9 +1012,10 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
         frequencyPreset: (p as { frequencyPreset?: string }).frequencyPreset,
         remark: (p as { remark?: string }).remark ?? '',
         customName:
-          p.drugKey?.startsWith('custom-drug-') && p.drugName
+          (p as { customName?: string }).customName ||
+          (p.drugKey?.startsWith('custom-drug-') && p.drugName
             ? p.drugName
-            : undefined,
+            : undefined),
       })),
       treatmentPlan: safeTreatmentPlan.map((t) => {
         // 兜底推导 type：若后端未返回或值异常，按 key 规则推断
@@ -901,7 +1053,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
   // 构建门诊病历 A4 文档 HTML：复用 clinic-print 统一模板
   const buildPrintHtml = (): string => {
     if (!record) return '<!DOCTYPE html><html><body></body></html>';
-    const emblemDataUrl = new URL(nailongEmblem, window.location.href).href;
+    const emblemDataUrl = NAILONG_EMBLEM_DATA_URL;
     return buildClinicPrintHtml(
       record as unknown as SharedClinicRecord,
       assessmentResults,
@@ -954,6 +1106,113 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
       toast.error(msg);
     } finally {
       setExporting(false);
+    }
+  };
+
+  // 心理量表检查单：与门诊编辑页同一版式（开单凭条 + 待测二维码）
+  const buildScaleOrderForRecord = (): ScaleOrderRow[] => {
+    if (!record) return [];
+    const withScales = record as ClinicRecord & { auxiliaryExamScales?: string[] };
+    const rawText = record.auxiliaryExam || '';
+    const decoded = decodeAuxExamScalesFromText(rawText).scaleKeys;
+    const keys = withScales.auxiliaryExamScales?.length
+      ? withScales.auxiliaryExamScales
+      : (decoded.length ? decoded : extractScaleKeysFromText(rawText));
+    const doneKeys = new Set(assessmentResults.map((r) => (r.scaleKey || '').toLowerCase()).filter(Boolean));
+    const doneNames = new Set(assessmentResults.map((r) => (r.scaleName || '').trim()).filter(Boolean));
+    const selfOverrideKeys = new Set(readScaleSelfKeys(record));
+    const seen = new Set<string>();
+    const rows: ScaleOrderRow[] = [];
+    for (const key of keys) {
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      const scale = scales[key] ?? SCALE_LIST_FOR_EXAM.find((s) => s.key === key);
+      if (!scale) continue;
+      const assessor = (scale as { assessor?: string }).assessor ?? getScaleAssessor(scale.name);
+      rows.push({
+        key,
+        name: scale.name,
+        done: doneKeys.has(key.toLowerCase()) || doneNames.has(String(scale.name || '').trim()),
+        external: Boolean((scale as { noQuestions?: boolean }).noQuestions),
+        self: selfOverrideKeys.has(key) || assessor === 'self',
+        // 他评量表被「转患者作答」：状态用「待患者作答」，和真正的自评量表区分
+        converted: selfOverrideKeys.has(key) && assessor !== 'self',
+      });
+    }
+    return rows;
+  };
+
+  // 检查单右上角计数：共几项、其中几项等患者自评
+  const scaleOrderSummary = useMemo(() => {
+    const rows = record ? buildScaleOrderForRecord() : [];
+    return {
+      total: rows.length,
+      pending: rows.filter((r) => !r.done && !r.external && r.self).length,
+      // 待医师/护士评定的项：这类项不能扫码给患者做，医生需要自己点开录入，单独提示。
+      doctorPending: rows.filter((r) => !r.done && !r.external && !r.self).length,
+      // 其中原本是他评、被医生转成患者作答的项，计数文案要说明，避免和纯自评混在一起。
+      convertedPending: rows.filter((r) => !r.done && !r.external && r.self && r.converted).length,
+    };
+  }, [record, assessmentResults]);
+
+  const buildScaleOrderHtmlForRecord = (): string => {
+    if (!record) return '<!DOCTYPE html><html><body></body></html>';
+    const visitDateStr = record.visitDate || new Date().toLocaleDateString('zh-CN');
+    return buildScaleOrderHtml({
+      rows: buildScaleOrderForRecord(),
+      patientName: record.patientName || '',
+      gender: record.gender || '',
+      age: record.age || '',
+      department: getClinicDepartmentDisplay(record.department, record.departments),
+      recordNo: record.recordNo || '',
+      visitDate: visitDateStr,
+      clinicRecordId: id || record.id,
+      hospitalName,
+      hospitalEnName,
+      doctorNames: (record.doctorName || '').split(/[,，、]/).filter((n: string) => n && n !== '未设置'),
+    });
+  };
+
+  const handlePreviewScaleOrder = () => {
+    setScaleOrderPreview(buildScaleOrderHtmlForRecord());
+  };
+
+  const handlePrintScaleOrder = () => {
+    if (!record) return;
+    openPrintWindow(buildScaleOrderHtmlForRecord(), `心理量表检查单 - ${record.patientName || ''}`);
+  };
+
+  const handleExportScaleOrderImage = async (): Promise<void> => {
+    if (!record) return;
+    setScaleExporting(true);
+    try {
+      await exportHtmlAsA4Images(buildScaleOrderHtmlForRecord(), {
+        fileName: `心理量表检查单_${record.patientName || '患者'}`,
+        onNodeReady: async (node: HTMLElement) => {
+          const sigImgs = node.querySelectorAll<HTMLImageElement>('img[alt$="签名"]');
+          const sigNames: string[] = [];
+          sigImgs.forEach((img: HTMLImageElement) => {
+            const name = img.alt.match(/^(.+?)\s+签名$/)?.[1];
+            if (name) sigNames.push(name);
+          });
+          if (sigNames.length > 0) {
+            await preloadSignatures(sigNames);
+            sigImgs.forEach((img: HTMLImageElement) => {
+              const name = img.alt.match(/^(.+?)\s+签名$/)?.[1];
+              if (name) {
+                const dataUrl = getSignatureDataUrl(name);
+                if (dataUrl) img.src = dataUrl;
+              }
+            });
+          }
+        },
+      });
+      toast.success('量表检查单已导出');
+    } catch (e: unknown) {
+      logger.error('导出量表检查单失败', e);
+      toast.error('导出量表检查单失败，请稍后重试');
+    } finally {
+      setScaleExporting(false);
     }
   };
 
@@ -1156,6 +1415,20 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
    }
 
 
+  const recordDeptText = getClinicDepartmentDisplay(record?.department || '', record?.departments);
+  const recordVisitDateText = (record?.visitDate || '').slice(0, 10).replace(/-/g, '.');
+  const recordCreatedText = record?.createdAt
+    ? new Date(record.createdAt).toLocaleString('zh-CN', {
+        year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit',
+      })
+    : '—';
+  const recordTreatmentCount = (record?.treatmentPlan || []).filter(
+    (t) => t.key !== 'psychological-assessment',
+  ).length;
+  const recordPrescriptionCount = (record?.prescriptions || []).length;
+  const recordDiagnosisCount =
+    (record?.diagnoses || []).length + (record?.preliminaryDiagnoses || []).length;
+
   return (
     <ErrorBoundary
       fallback={
@@ -1179,47 +1452,51 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
         </div>
       }
     >
-      <div className="min-h-screen bg-[#f0f7ff] print:bg-white">
+      <div className="min-h-screen print:bg-white" style={{ background: 'linear-gradient(180deg,#e4effa 0,#edf4fb 300px,#f4f8fc 100%)' }}>
        {/* 顶部操作栏（打印时隐藏） */}
-       <div className="bg-[#2c5282] text-white sticky top-0 z-10 print:hidden shadow-sm">
-         <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2.5 flex items-center justify-between">
+       <div className="text-white sticky top-0 z-20 print:hidden" style={{ background: 'linear-gradient(135deg,#173f63,#1f4e79 55%,#2b6cb0)', boxShadow: '0 2px 10px rgba(15,42,68,.18)' }}>
+         <div className="mx-auto px-4 md:px-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-2" style={{ maxWidth: 1230, minHeight: 60 }}>
             <div className="flex items-center gap-3 min-w-0">
                <Link
-                 to="/hospital"
-                 onClick={(e) => {
-                   try {
-                     // 正常 React Router 导航
-                   } catch (err: unknown) {
-                     logger.warn('导航跳转异常', err);
-                     e.preventDefault();
-                     navigate('/hospital');
-                   }
-                 }}
-                 className="text-white/70 hover:text-white inline-flex items-center gap-1 text-sm whitespace-nowrap flex-shrink-0 transition-colors"
+                 to="/clinic"
+                 className="text-white/70 hover:text-white inline-flex items-center gap-1.5 whitespace-nowrap flex-shrink-0 transition-colors"
+                 style={{ fontSize: 12 }}
                >
                  <ArrowLeft className="w-4 h-4" />
-                 返回医院导航
+                 返回模拟门诊挂号处
                </Link>
               {locationState?.fromPendingLink && (
                 <a
                   href={`${window.location.pathname.split('/clinic/')[0]}/admin/clinic/pending-assessments`}
-                  className="text-white/80 hover:text-white inline-flex items-center gap-1 text-sm whitespace-nowrap flex-shrink-0 transition-colors"
+                  className="text-white/70 hover:text-white inline-flex items-center gap-1 whitespace-nowrap flex-shrink-0 transition-colors"
+                  style={{ fontSize: 12 }}
                 >
-                  <ArrowLeft className="w-4 h-4" />
-                  返回待关联报告
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  待关联报告
                 </a>
               )}
-              <span className="text-sm text-white/70 whitespace-nowrap flex-shrink-0">
-               病历号：{record.recordNo}
-             </span>
+              <span style={{ width: 1, height: 24, background: 'rgba(255,255,255,.22)' }} />
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <span className="font-semibold whitespace-nowrap" style={{ fontSize: 15 }}>门诊病历</span>
+                  <span className="rounded-full whitespace-nowrap" style={{ fontSize: 10, padding: '1px 7px', background: 'rgba(255,255,255,.14)', border: '1px solid rgba(255,255,255,.18)' }}>
+                    已保存
+                  </span>
+                </div>
+                <div className="truncate" style={{ fontSize: 11, color: 'rgba(255,255,255,.6)', marginTop: 1 }}>
+                  病历号 {record.recordNo}
+                  {record.patientName ? ` · ${record.patientName}` : ''}
+                </div>
+              </div>
            </div>
-            <div className="flex flex-col items-end gap-1 min-w-0 flex-1 justify-end">
-               <div className="flex items-center gap-2 flex-nowrap overflow-x-auto no-scrollbar w-full justify-end">
+            <div className="flex flex-col items-end gap-1 min-w-0 justify-end">
+               <div className="flex flex-wrap items-center gap-1.5 w-full justify-end">
                  <button
                   onClick={() => setSigSelectorOpen(true)}
-                  className="inline-flex items-center gap-1 px-[14px] h-[34px] text-[13px] text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors whitespace-nowrap flex-shrink-0"
+                  className="inline-flex items-center gap-1 text-white/90 border border-white/25 rounded-[3px] hover:bg-white/10 hover:text-white transition-colors whitespace-nowrap flex-shrink-0"
+                  style={{ height: 32, padding: '0 11px', fontSize: 12 }}
                 >
-                  <UserPen className="w-4 h-4" />
+                  <UserPen className="w-3.5 h-3.5" />
                   选择签名医生
                 </button>
                  <button
@@ -1233,7 +1510,8 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                     }
                     setSignatureVisible(next);
                   }}
-                  className="inline-flex items-center gap-1 px-[14px] h-[34px] text-[13px] text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors whitespace-nowrap flex-shrink-0"
+                  className="inline-flex items-center gap-1 text-white/90 border border-white/25 rounded-[3px] hover:bg-white/10 hover:text-white transition-colors whitespace-nowrap flex-shrink-0"
+                  style={{ height: 32, padding: '0 11px', fontSize: 12 }}
                 >
                   {displayDoctors.every((n: string) => signatureVisible[n])
                     ? '取消全部签名'
@@ -1241,49 +1519,76 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                 </button>
                  <button
                   onClick={() => navigate(`/clinic/consult/${record.id}`)}
-                   className="inline-flex items-center gap-1 px-[14px] h-[34px] text-[13px] text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors whitespace-nowrap flex-shrink-0"
+                   className="inline-flex items-center gap-1 text-white/90 border border-white/25 rounded-[3px] hover:bg-white/10 hover:text-white transition-colors whitespace-nowrap flex-shrink-0"
+                   style={{ height: 32, padding: '0 11px', fontSize: 12 }}
                 >
-                   <Edit3 className="w-4 h-4" />
+                   <Edit3 className="w-3.5 h-3.5" />
                   编辑
                 </button>
                 <button
                   onClick={() => setRecordStamped(!recordStamped)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-sm text-white border rounded-[2px] transition-colors ${
-                    recordStamped
-                      ? 'bg-emerald-600 border-emerald-400 hover:bg-emerald-700'
-                      : 'border-white/30 hover:bg-white/10'
-                  }`}
+                  className="flex items-center gap-1 text-white rounded-[3px] transition-colors flex-shrink-0"
+                  style={{
+                    height: 32,
+                    padding: '0 11px',
+                    fontSize: 12,
+                    background: recordStamped ? '#2f855a' : 'rgba(255,255,255,.1)',
+                    border: recordStamped ? '1px solid #68d391' : '1px solid rgba(255,255,255,.25)',
+                  }}
                   aria-label={recordStamped ? '取消盖章' : '加盖院章'}
                 >
-                  <Stamp className="w-4 h-4" />
+                  <Stamp className="w-3.5 h-3.5" />
                   {recordStamped ? '已盖章' : '盖章'}
                 </button>
                 <button
                   onClick={handlePrint}
-                  className="inline-flex items-center gap-1 px-[14px] h-[34px] text-[13px] text-white border border-white/30 rounded-[2px] hover:bg-white/10 transition-colors whitespace-nowrap flex-shrink-0"
+                  className="inline-flex items-center gap-1 text-white/90 border border-white/25 rounded-[3px] hover:bg-white/10 hover:text-white transition-colors whitespace-nowrap flex-shrink-0"
+                  style={{ height: 32, padding: '0 11px', fontSize: 12 }}
                 >
-                  <Printer className="w-4 h-4" />
+                  <Printer className="w-3.5 h-3.5" />
                   打印
                 </button>
                 <button
                  onClick={handleExportImage}
                  disabled={exporting}
-                 className="inline-flex items-center gap-1 px-[14px] h-[34px] text-[13px] text-white bg-[#3182ce] border border-white/20 rounded-[2px] hover:bg-[#2a6bb0] transition-colors disabled:opacity-60 whitespace-nowrap flex-shrink-0"
+                 className="inline-flex items-center gap-1 text-white rounded-[3px] hover:brightness-110 transition-all disabled:opacity-60 whitespace-nowrap flex-shrink-0"
+                 style={{
+                   height: 32,
+                   padding: '0 13px',
+                   fontSize: 12,
+                   background: 'linear-gradient(135deg,#2b6cb0,#3182ce)',
+                   border: '1px solid rgba(255,255,255,.2)',
+                   boxShadow: '0 2px 6px rgba(0,0,0,.16)',
+                 }}
                >
-                 <Download className="w-4 h-4" />
+                 <Download className="w-3.5 h-3.5" />
                  {exporting ? '导出中...' : '导出图片'}
                </button>
              </div>
             {exportError && (
-              <span className="text-xs text-[#c53030]">{exportError}</span>
+              <span className="text-xs" style={{ color: '#fed7d7' }}>{exportError}</span>
             )}
           </div>
         </div>
       </div>
 
+      <div className="clinic-record-shell" style={{ maxWidth: 1230, margin: '0 auto', padding: '18px 20px 46px' }}>
+        <style>{`
+          .clinic-record-shell { display: grid; grid-template-columns: minmax(0, 1fr) 286px; gap: 18px; align-items: start; }
+          .clinic-record-side { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 14px; }
+          @media (max-width: 1179px) {
+            .clinic-record-shell { grid-template-columns: 1fr; }
+            .clinic-record-side { position: static; order: -1; display: block; column-count: 2; column-gap: 14px; }
+            .clinic-record-side > * { break-inside: avoid; margin-bottom: 14px; }
+          }
+          @media (max-width: 640px) {
+            .clinic-record-side { column-count: 1; }
+          }
+        `}</style>
+        <div className="clinic-record-main min-w-0">
       {/* 医师/护士他评入口（他评量表不进入患者扫码清单） */}
       {clinicianScaleRows.length > 0 && (
-        <section id="clinician-assessments" className="max-w-[960px] mx-auto px-4 md:px-6 pt-6 print:hidden">
+        <section id="clinician-assessments" className="pt-1 print:hidden" style={{ width: 794, maxWidth: '100%', margin: '0 auto' }}>
           <div className="bg-white rounded-lg border border-amber-200 shadow-sm">
             <div className="px-5 py-3 border-b border-amber-200 bg-amber-50 flex items-center justify-between">
               <h2 className="text-base font-bold text-[#1a202c] flex items-center gap-2">
@@ -1301,6 +1606,17 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                     <div className="text-sm font-medium text-[#1a202c] truncate">{row.name}</div>
                     <div className="text-xs text-[#718096] mt-0.5">{SCALE_ASSESSOR_LABEL[row.assessor]}</div>
                   </div>
+                  {!row.completed && (
+                    <button
+                      type="button"
+                      onClick={() => void handleToggleScaleToPatient(row.key, true)}
+                      disabled={scaleSavingKey === row.key}
+                      className="px-2.5 py-1 text-[12px] border border-[#3182ce] text-[#2b6cb0] rounded-md hover:bg-[#ebf8ff] whitespace-nowrap disabled:opacity-60"
+                      title="把这个量表转给患者扫码作答"
+                    >
+                      {scaleSavingKey === row.key ? '保存中…' : '转患者作答'}
+                    </button>
+                  )}
                   {row.completed ? (
                     <div className="flex items-center gap-2 whitespace-nowrap">
                       <span className="text-xs text-emerald-600 flex items-center gap-1">
@@ -1312,10 +1628,10 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                           type="button"
                           onClick={() => void handleRedoAssessment(row.assessmentId as string, row.key, true)}
                           disabled={redoingId === row.assessmentId}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[12px] border border-amber-400 text-amber-700 rounded-md hover:bg-amber-50 disabled:opacity-60"
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-[12px] border border-red-300 text-red-600 rounded-md hover:bg-red-50 disabled:opacity-60"
                         >
-                          <RefreshCw className="w-3.5 h-3.5" />
-                          {redoingId === row.assessmentId ? '处理中…' : '重新评定'}
+                          <Trash2 className="w-3.5 h-3.5" />
+                          {redoingId === row.assessmentId ? '删除中…' : '删除评定'}
                         </button>
                       )}
                     </div>
@@ -1343,14 +1659,14 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
       )}
 
       {/* 测评结果入口 */}
-      <section id="assessments" className="max-w-[960px] mx-auto px-4 md:px-6 pt-6 print:hidden">
+      <section id="assessments" className="pt-5 print:hidden" style={{ width: 794, maxWidth: '100%', margin: '0 auto' }}>
         <div className="bg-white rounded-lg border border-[#bee3f8] shadow-sm">
-          <div className="px-5 py-3 border-b border-[#bee3f8] bg-[#f0f7ff] flex items-center justify-between">
+          <div className="px-5 py-3 border-b border-[#bee3f8] bg-[#f0f7ff] flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-base font-bold text-[#1a202c] flex items-center gap-2">
               <span className="inline-block w-1 h-4 bg-[#3182ce] rounded-sm" />
               测评报告 ({assessmentResults.length})
             </h2>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2 min-w-0">
               <button
                 onClick={() => { if (record) void loadAssessments(record, true); }}
                 disabled={assessmentsLoading || refreshingAssessments}
@@ -1399,6 +1715,53 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
             </div>
           </div>
           <div className="p-4">
+            {reviewPanel?.open && (
+              <div className="mb-2 rounded-md border border-[#bee3f8] bg-[#f7fbff] p-3">
+                <div className="flex items-center justify-between mb-1">
+                  <span className="text-[13px] font-bold text-[#2c5282]">{reviewPanel.title}</span>
+                  <button
+                    type="button"
+                    onClick={() => setReviewPanel(null)}
+                    className="text-[12px] text-[#4a5568] hover:text-[#c53030]"
+                  >
+                    关闭
+                  </button>
+                </div>
+                <pre className="m-0 text-[12px] leading-[1.7] whitespace-pre-wrap text-[#2d3748]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                  {reviewPanel.loading ? '正在逐题重算…' : reviewPanel.body}
+                </pre>
+              </div>
+            )}
+            {pendingSelfScaleRows.length > 0 && (
+              <div className="mb-2 rounded-md border border-dashed border-[#90cdf4] bg-[#f0f7ff] px-3 py-2">
+                <div className="text-[12px] font-bold text-[#2c5282] mb-1">
+                  待患者作答（{pendingSelfScaleRows.length}）
+                </div>
+                <div className="space-y-1">
+                  {pendingSelfScaleRows.map((row) => (
+                    <div key={row.key} className="flex items-center justify-between gap-2 text-[12px]">
+                      <span className="flex flex-1 items-center gap-1 min-w-0 text-[#2d3748]" title={row.name}>
+                        <span className="truncate">{row.name.replace(/（自评）|（他评）|\(他评\)|\(自评\)/g, '').trim()}</span>
+                        {row.converted ? <span className="flex-shrink-0 text-[11px] text-[#b7791f]">原他评</span> : null}
+                      </span>
+                      <span className="flex items-center gap-2 flex-shrink-0">
+                        <span className="text-[#3182ce] whitespace-nowrap">待扫码作答</span>
+                        <button
+                          type="button"
+                          onClick={() => void handleToggleScaleToPatient(row.key, false)}
+                          disabled={scaleSavingKey === row.key}
+                          className="px-2 py-0.5 text-[11px] border border-[#cbd5e0] text-[#4a5568] rounded-md hover:border-[#2f855a] hover:text-[#2f855a] disabled:opacity-60 whitespace-nowrap"
+                          title="取消患者作答，改回医师/护士评定"
+                        >
+                          {scaleSavingKey === row.key ? '保存中…' : '转医护评定'}
+                        </button>
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                <p className="text-[11px] text-[#718096] mt-1 mb-0">患者扫码完成后，报告会自动出现在下方列表。</p>
+              </div>
+            )}
             {assessmentsLoading ? (
               <div className="space-y-2">
                 {[0, 1].map((i) => (
@@ -1417,28 +1780,35 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                 <p>{assessmentsError}</p>
               </div>
             ) : assessmentResults.length === 0 ? (
-              <div className="text-center py-8 text-[#a0aec0] text-sm">
-                <FileText className="w-10 h-10 mx-auto mb-2 text-[#cbd5e0]" />
-                <p>暂无测评记录</p>
-                <p className="text-xs mt-1">患者扫码完成测评后，报告将显示在此处</p>
+              <div className="flex items-center justify-center gap-3 py-5" style={{ color: '#a0aec0' }}>
+                <span
+                  className="flex items-center justify-center flex-shrink-0"
+                  style={{ width: 36, height: 36, borderRadius: 10, background: '#f2f8fd', border: '1px solid #e2eef9' }}
+                >
+                  <FileText className="w-5 h-5" style={{ color: '#90aec8' }} />
+                </span>
+                <div style={{ textAlign: 'left' }}>
+                  <p style={{ fontSize: 13, color: '#718096', margin: 0 }}>暂无测评记录</p>
+                  <p style={{ fontSize: 11, margin: '2px 0 0' }}>患者扫码完成测评后，报告将自动显示在此处</p>
+                </div>
               </div>
             ) : (
               <div className="space-y-2">
                 {assessmentResults.map((result) => (
                 <div
                   key={result.id}
-                  className="flex items-center justify-between p-3 bg-[#f7fafc] rounded-md hover:bg-[#ebf8ff] transition-colors"
+                  className="flex flex-wrap items-center justify-between gap-y-2 p-3 bg-[#f7fafc] rounded-md hover:bg-[#ebf8ff] transition-colors"
                 >
-                  <div className="flex-1 min-w-0">
+                  <div className="flex-1 min-w-0" style={{ minWidth: 200 }}>
                     <div className="text-sm font-medium text-[#1a202c] truncate">
                       {result.scaleName}
                     </div>
-                    <div className="text-xs text-[#718096] mt-0.5 flex items-center gap-3">
-                      <span>标准分：{result.totalScore ?? '-'}</span>
-                      <span style={{ color: result.resultLevel?.includes('重度') || result.resultLevel?.includes('明显') ? '#c53030' : result.resultLevel?.includes('中度') ? '#dd6b20' : '#38a169' }}>
+                    <div className="text-xs text-[#718096] mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                      <span className="whitespace-nowrap">标准分：{result.totalScore ?? '-'}</span>
+                      <span className="whitespace-nowrap" style={{ color: result.resultLevel?.includes('重度') || result.resultLevel?.includes('明显') ? '#c53030' : result.resultLevel?.includes('中度') ? '#dd6b20' : '#38a169' }}>
                         {result.resultLevel || '-'}
                       </span>
-                      <span>
+                      <span className="whitespace-nowrap">
                         {result.createdAt ? new Date(result.createdAt).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}
                       </span>
                       {candidateReliabilityIssue(result) ? (
@@ -1455,15 +1825,24 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                       ) : null}
                     </div>
                   </div>
-                  <div className="flex items-center gap-2 flex-shrink-0 ml-3">
+                  <div className="flex flex-wrap items-center justify-end gap-2 ml-auto pl-3" style={{ maxWidth: '100%' }}>
+                    <button
+                      type="button"
+                      onClick={() => void handleReviewAssessment(result)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[12px] border border-[#90cdf4] text-[#2b6cb0] rounded-md hover:bg-[#ebf8ff] whitespace-nowrap"
+                      title="按答题记录逐题重算，核对总分/因子分/分级"
+                    >
+                      <Brain className="w-3.5 h-3.5" />
+                      AI 复核
+                    </button>
                     <button
                       type="button"
                       onClick={() => void handleRedoAssessment(result.id, result.scaleKey, getScaleAssessor(result.scaleName || '') !== 'self')}
                       disabled={redoingId === result.id}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[12px] border border-[#cbd5e0] text-[#475569] rounded-md hover:bg-white disabled:opacity-60"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 text-[12px] border border-[#feb2b2] text-[#c53030] rounded-md hover:bg-[#fff5f5] disabled:opacity-60"
                     >
-                      <RefreshCw className="w-3.5 h-3.5" />
-                      {redoingId === result.id ? '处理中…' : '重新测量'}
+                      <Trash2 className="w-3.5 h-3.5" />
+                      {redoingId === result.id ? '删除中…' : '删除报告'}
                     </button>
                     {result.linkedManually ? (
                       <button
@@ -1494,8 +1873,11 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
       </section>
 
       <Dialog open={linkOpen} onOpenChange={setLinkOpen}>
-        <DialogContent className="max-w-2xl">
-          <DialogHeader>
+        <DialogContent
+          className="flex flex-col gap-3 overflow-hidden p-5"
+          style={{ width: 'min(1180px, 96vw)', maxWidth: '96vw', maxHeight: '88vh' }}
+        >
+          <DialogHeader className="shrink-0">
             <DialogTitle>关联历史测评报告</DialogTitle>
             <DialogDescription>
               仅列出与本病历患者同名、且尚未关联任何病历的测评，按与就诊日期的接近程度排序并标注相差天数。请核对性别、年龄、量表、日期与作答可靠性后手动选择，系统不会按姓名自动绑定。
@@ -1509,12 +1891,12 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
             if (lowCount > 0) parts.push(`${lowCount} 条候选作答可靠性低`);
             if (unassessedCount > 0) parts.push(`${unassessedCount} 条候选未记录可靠性评估`);
             return (
-              <div className="rounded-md border border-[#feb2b2] bg-[#fff5f5] px-3 py-2 text-xs leading-5 text-[#9b2c2c]">
+              <div className="shrink-0 rounded-md border border-[#feb2b2] bg-[#fff5f5] px-3 py-2 text-xs leading-5 text-[#9b2c2c]">
                 已检测到 {parts.join('、')}，建议先点“报告”核对原始答卷，再决定是否关联。
               </div>
             );
           })()}
-          <div className="flex items-center gap-3 text-xs text-[#4a5568]">
+          <div className="flex shrink-0 items-center gap-3 text-xs text-[#4a5568]">
             <label className="inline-flex items-center gap-1.5 cursor-pointer">
               <input
                 type="checkbox"
@@ -1537,11 +1919,14 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
             ) : null}
             <span className="ml-auto">已选 {selectedLinkIds.length} / {sortedLinkCandidates.length}</span>
           </div>
-          <div className="max-h-[420px] overflow-y-auto space-y-2 pr-1">
+          <div
+            className="grid min-h-0 flex-1 gap-2 overflow-y-auto pr-1"
+            style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(520px, 1fr))' }}
+          >
             {linkLoading ? (
-              <div className="py-8 text-center text-sm text-[#718096]">正在查询历史报告…</div>
+              <div className="py-8 text-center text-sm text-[#718096]" style={{ gridColumn: '1 / -1' }}>正在查询历史报告…</div>
             ) : linkCandidates.length === 0 ? (
-              <div className="py-8 text-center text-sm text-[#a0aec0]">没有找到同名且未关联的历史报告</div>
+              <div className="py-8 text-center text-sm text-[#a0aec0]" style={{ gridColumn: '1 / -1' }}>没有找到同名且未关联的历史报告</div>
             ) : (
               sortedLinkCandidates.map((candidate) => {
                 const gap = candidateDayGap(candidate.createdAt);
@@ -1562,6 +1947,14 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                       <span>标准分：{candidate.totalScore ?? '-'}</span>
                       <span>{candidate.resultLevel || '-'}</span>
                       <span>性别：{normalizeGenderLabel_(candidate.gender) || '-'} · 年龄：{parseAgeNumber_(candidate.age) !== null ? `${parseAgeNumber_(candidate.age)}岁` : '-'}</span>
+                      {linkedScaleKeys.has(candidate.scaleKey) ? (
+                        <span
+                          className="px-1.5 py-0.5 rounded bg-[#fffaf0] text-[#b7791f] text-[10px] font-medium"
+                          title="本单已有同一量表的报告，再关联会把同一种量表算成两份"
+                        >
+                          本期已有同量表
+                        </span>
+                      ) : null}
                       {isHighConfidenceCandidate(candidate) ? (
                         <span className="px-1.5 py-0.5 rounded bg-[#e6fffa] text-[#2c7a7b] text-[10px] font-medium">高置信</span>
                       ) : null}
@@ -1621,7 +2014,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
               })
             )}
           </div>
-          <DialogFooter className="flex items-center justify-end gap-2">
+          <DialogFooter className="flex shrink-0 items-center justify-end gap-2">
             <button
               type="button"
               onClick={() => void handleLinkSelected()}
@@ -1643,41 +2036,60 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
       </Dialog>
 
       {/* A4 病历单 - iframe 渲染 buildPrintHtml，与后台查看弹窗同源 */}
-        <main className="py-6 md:py-8 px-4 print:hidden">
+        <main className="pt-5 pb-2 print:hidden">
           <div className="flex justify-center">
-            <iframe
-              title="门诊病历记录"
-              srcDoc={buildPrintHtml()}
-              onLoad={(e) => {
-                const iframe = e.currentTarget;
-                const win = iframe.contentWindow;
-                const doc = win?.document;
-                if (doc) {
-                  iframe.style.height = `${doc.body.scrollHeight}px`;
-                  // 点击签名区域打开医生选择器
-                  const sigWrap = doc.querySelector('.signatures-wrap') as HTMLElement | null;
-                  if (sigWrap) {
-                    sigWrap.style.cursor = 'pointer';
-                    sigWrap.addEventListener('click', (ev) => {
-                      ev.preventDefault();
-                      setSigSelectorOpen(true);
-                    });
-                  }
-                }
-              }}
-              style={{
-                width: '794px',
-                maxWidth: '100%',
-                border: 'none',
-                boxShadow: '0 4px 12px rgba(0, 0, 0, 0.08)',
-                backgroundColor: '#fff',
-                display: 'block',
-              }}
-            />
+            <div style={{ width: 794, maxWidth: '100%' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '0 2px 7px' }}>
+                <span style={{ fontSize: 10, color: '#7d93a8', letterSpacing: .6 }}>A4 纵向 · 门诊病历原件</span>
+              </div>
+              {/* 窄屏提示：A4 按真实宽度显示、需左右滑动（能放下整页/打印时隐藏） */}
+              <style>{'@media (min-width: 826px) { .a4-scroll-hint { display: none !important; } } @media print { .a4-scroll-hint { display: none !important; } }'}</style>
+              <div className="a4-scroll-hint" style={{ padding: '0 2px 7px' }}>
+                <div style={{ fontSize: 12, color: '#64748b', background: '#f1f5f9', borderRadius: 6, padding: '4px 10px' }}>
+                  A4 版式按真实宽度显示，可左右滑动查看整页
+                </div>
+              </div>
+              {/* 窄屏：A4 预览保持真实 794px 宽度、容器内横向滑动，避免右侧被裁 */}
+              <div className="overflow-x-auto">
+                <div style={{ width: 794, margin: '0 auto' }}>
+                <iframe
+                  title="门诊病历记录"
+                  srcDoc={buildPrintHtml()}
+                  onLoad={(e) => {
+                    const iframe = e.currentTarget;
+                    const win = iframe.contentWindow;
+                    const doc = win?.document;
+                    if (doc) {
+                      const contentHeight = Math.max(doc.body.scrollHeight, 1123);
+                      setA4ContentHeight((prev) => (Math.abs(prev - contentHeight) < 1 ? prev : contentHeight));
+                      // 点击签名区域打开医生选择器
+                      const sigWrap = doc.querySelector('.signatures-wrap') as HTMLElement | null;
+                      if (sigWrap) {
+                        sigWrap.style.cursor = 'pointer';
+                        sigWrap.addEventListener('click', (ev) => {
+                          ev.preventDefault();
+                          setSigSelectorOpen(true);
+                        });
+                      }
+                    }
+                  }}
+                  style={{
+                    width: '794px',
+                    maxWidth: 'none',
+                    height: `${a4ContentHeight}px`,
+                    border: '1px solid #d5e5f4',
+                    boxShadow: '0 18px 46px rgba(20,55,88,.18), 0 3px 9px rgba(20,55,88,.08)',
+                    backgroundColor: '#fff',
+                    display: 'block',
+                  }}
+                />
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* 底部说明 */}
-          <div className="max-w-[210mm] mx-auto mt-4 text-center text-xs text-[#a0aec0]">
+          <div className="max-w-[210mm] mx-auto mt-4 text-center text-[#a0aec0]" style={{ fontSize: 10 }}>
             <p>
               本病历由「模拟门诊」生成。
               <Link
@@ -1689,7 +2101,209 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
             </p>
           </div>
         </main>
+        </div>
 
+        <aside className="clinic-record-side">
+          <div style={{ background: '#fff', border: '1px solid #bee3f8', borderRadius: 10, overflow: 'hidden', boxShadow: '0 4px 16px rgba(31,78,121,.07)' }}>
+            <div style={{ padding: '13px 16px', color: '#fff', background: 'linear-gradient(135deg,#173f63,#1f4e79 55%,#2b6cb0)' }}>
+              <div style={{ fontSize: 10, letterSpacing: 2, opacity: 0.72 }}>患者信息</div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10, marginTop: 7 }}>
+                <div
+                  className="flex items-center justify-center flex-shrink-0"
+                  style={{ width: 38, height: 38, borderRadius: '50%', background: 'rgba(255,255,255,.16)', border: '1px solid rgba(255,255,255,.24)', fontSize: 17, fontWeight: 600 }}
+                >
+                  {(record.patientName || '患').slice(0, 1)}
+                </div>
+                <div className="min-w-0">
+                  <div style={{ fontSize: 19, fontWeight: 700, lineHeight: 1.2 }}>{record.patientName || '未命名患者'}</div>
+                  <div style={{ fontSize: 11, color: 'rgba(255,255,255,.72)', marginTop: 2 }}>
+                    {record.gender || '—'} · {record.age ? `${record.age}岁` : '年龄未填'}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <div style={{ padding: '8px 16px 12px' }}>
+              {[
+                ['病历号', record.recordNo || '—'],
+                ['就诊科室', recordDeptText || '—'],
+                ['就诊日期', recordVisitDateText || '—'],
+                ['接诊医师', record.doctorName || '—'],
+                ['联系电话', record.phone || '—'],
+              ].map(([label, value], idx) => (
+                <div
+                  key={label}
+                  className="flex items-start gap-2"
+                  style={{ padding: '7px 0', borderBottom: idx === 4 ? 'none' : '1px dashed #edf2f7' }}
+                >
+                  <span style={{ width: 58, flexShrink: 0, fontSize: 11, color: '#718096' }}>{label}</span>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 12, color: '#2d3748', wordBreak: 'break-all', lineHeight: 1.45 }}>{value}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ background: '#fff', border: '1px solid #bee3f8', borderRadius: 10, overflow: 'hidden', boxShadow: '0 4px 16px rgba(31,78,121,.06)' }}>
+            <div className="flex items-center justify-between" style={{ padding: '10px 14px', borderBottom: '1px solid #e2eef9', background: '#f7fbff' }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: '#1f4e79' }}>病历概览</span>
+              <span style={{ fontSize: 10, color: '#a0aec0' }}>本页记录</span>
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+              {[
+                ['诊疗项目', recordTreatmentCount, '#3182ce'],
+                ['处方', recordPrescriptionCount, '#38a169'],
+                ['诊断', recordDiagnosisCount, '#805ad5'],
+                ['测评报告', assessmentResults.length, '#dd6b20'],
+              ].map(([label, value, color], idx) => (
+                <div
+                  key={label as string}
+                  style={{ padding: '11px 14px', borderRight: idx % 2 === 0 ? '1px solid #f0f4f8' : 'none', borderBottom: idx < 2 ? '1px solid #f0f4f8' : 'none' }}
+                >
+                  <div style={{ fontSize: 20, fontWeight: 700, color: color as string, lineHeight: 1.1 }}>{value as number}</div>
+                  <div style={{ fontSize: 10, color: '#718096', marginTop: 3 }}>{label as string}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ background: '#fff', border: '1px solid #bee3f8', borderRadius: 10, padding: 12, boxShadow: '0 4px 16px rgba(31,78,121,.06)' }}>
+            <div style={{ fontSize: 12, fontWeight: 600, color: '#1f4e79', marginBottom: 9 }}>快捷操作</div>
+            <button
+              type="button"
+              onClick={() => navigate(`/clinic/consult/${record.id}`)}
+              className="flex items-center justify-center gap-1.5 w-full"
+              style={{ height: 32, borderRadius: 5, border: 0, color: '#fff', background: 'linear-gradient(135deg,#1f4e79,#2b6cb0)', fontSize: 12, fontWeight: 600, cursor: 'pointer', boxShadow: '0 2px 6px rgba(31,78,121,.18)' }}
+            >
+              <Edit3 className="w-3.5 h-3.5" />
+              编辑病历
+            </button>
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7, marginTop: 7 }}>
+              <button
+                type="button"
+                onClick={handlePrint}
+                className="flex items-center justify-center gap-1"
+                style={{ height: 29, borderRadius: 5, border: '1px solid #bee3f8', background: '#f7fbff', color: '#2b6cb0', fontSize: 11, cursor: 'pointer' }}
+              >
+                <Printer className="w-3.5 h-3.5" />
+                打印病历
+              </button>
+              <button
+                type="button"
+                onClick={() => navigate('/clinic/my-records')}
+                className="flex items-center justify-center gap-1"
+                style={{ height: 29, borderRadius: 5, border: '1px solid #e2e8f0', background: '#fff', color: '#4a5568', fontSize: 11, cursor: 'pointer' }}
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                病历列表
+              </button>
+            </div>
+          </div>
+
+          <div style={{ background: '#fff', border: '1px solid #bee3f8', borderRadius: 10, overflow: 'hidden', boxShadow: '0 4px 16px rgba(31,78,121,.06)' }}>
+            <div className="flex items-center justify-between" style={{ padding: '10px 14px', borderBottom: '1px solid #e2eef9', background: '#f7fbff' }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: '#1f4e79' }}>量表检查单</span>
+              <span style={{ fontSize: 10, color: '#a0aec0' }}>
+                {scaleOrderSummary.total === 0 ? (
+                  <span style={{ color: '#b7791f' }}>未开量表</span>
+                ) : (
+                  <>
+                {scaleOrderSummary.total} 项 · 待患者作答 {scaleOrderSummary.pending}
+                {scaleOrderSummary.convertedPending > 0 ? (
+                  <span style={{ color: '#b7791f' }}> · 含他评转 {scaleOrderSummary.convertedPending}</span>
+                ) : null}
+                {scaleOrderSummary.doctorPending > 0 ? (
+                  <span style={{ color: '#b7791f' }}> · 待医护评定 {scaleOrderSummary.doctorPending}</span>
+                ) : null}
+                  </>
+                )}
+              </span>
+            </div>
+            <div style={{ padding: 12 }}>
+              {scaleOrderSummary.total === 0 ? (
+                <div>
+                  <div
+                    className="flex items-center justify-center text-center"
+                    style={{ padding: '14px 10px', borderRadius: 5, border: '1px dashed #cbd5e0', background: '#fafbfc', color: '#718096', fontSize: 11, lineHeight: 1.7 }}
+                  >
+                    本病历尚未开心理量表
+                    <br />
+                    到「编辑病历 → 辅助检查」选好量表后可生成检查单
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => navigate(`/clinic/consult/${record.id}`)}
+                    className="flex items-center justify-center gap-1.5 w-full"
+                    style={{ height: 30, marginTop: 7, borderRadius: 5, border: '1px solid #bee3f8', background: '#f7fbff', color: '#2b6cb0', fontSize: 11, cursor: 'pointer' }}
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    去开量表
+                  </button>
+                </div>
+              ) : (
+                <>
+              <button
+                type="button"
+                onClick={handlePreviewScaleOrder}
+                className="flex items-center justify-center gap-1.5 w-full"
+                style={{ height: 32, borderRadius: 5, border: 0, color: '#fff', background: 'linear-gradient(135deg,#1f4e79,#2b6cb0)', fontSize: 12, fontWeight: 600, cursor: 'pointer', boxShadow: '0 2px 6px rgba(31,78,121,.18)' }}
+                title="预览心理量表检查单（含待测二维码）"
+              >
+                <FileText className="w-3.5 h-3.5" />
+                预览检查单
+              </button>
+              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7, marginTop: 7 }}>
+                <button
+                  type="button"
+                  onClick={handlePrintScaleOrder}
+                  className="flex items-center justify-center gap-1"
+                  style={{ height: 29, borderRadius: 5, border: '1px solid #bee3f8', background: '#f7fbff', color: '#2b6cb0', fontSize: 11, cursor: 'pointer' }}
+                >
+                  <Printer className="w-3.5 h-3.5" />
+                  打印
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleExportScaleOrderImage()}
+                  disabled={scaleExporting}
+                  className="flex items-center justify-center gap-1"
+                  style={{ height: 29, borderRadius: 5, border: '1px solid #e2e8f0', background: '#fff', color: '#4a5568', fontSize: 11, cursor: scaleExporting ? 'default' : 'pointer', opacity: scaleExporting ? 0.6 : 1 }}
+                >
+                  <Download className="w-3.5 h-3.5" />
+                  {scaleExporting ? '导出中' : '导出图片'}
+                </button>
+              </div>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div style={{ background: '#fff', border: '1px solid #bee3f8', borderRadius: 10, overflow: 'hidden', boxShadow: '0 4px 16px rgba(31,78,121,.06)' }}>
+            <div className="flex items-center justify-between" style={{ padding: '10px 14px', borderBottom: '1px solid #e2eef9', background: '#f7fbff' }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: '#1f4e79' }}>文书信息</span>
+              <span className="inline-flex items-center gap-1" style={{ fontSize: 10, color: '#2f855a' }}>
+                <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#38a169' }} />
+                已保存
+              </span>
+            </div>
+            <div style={{ padding: '4px 14px 8px' }}>
+              {[
+                ['创建时间', recordCreatedText],
+                // 页码按 iframe 内容高度估算会偏大（打印/导出实际是自动分页），不再报具体页数，避免和打印件对不上
+                ['打印版式', 'A4 纵向 · 自动分页'],
+                ['导出格式', 'PDF / PNG'],
+              ].map(([label, value], idx) => (
+                <div key={label} className="flex items-start gap-2" style={{ padding: '6px 0', borderBottom: idx === 2 ? 'none' : '1px dashed #edf2f7' }}>
+                  <span style={{ width: 54, flexShrink: 0, fontSize: 11, color: '#718096' }}>{label}</span>
+                  <span style={{ flex: 1, minWidth: 0, fontSize: 11, color: '#2d3748', lineHeight: 1.45, wordBreak: 'break-all' }}>{value}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ padding: '9px 12px', border: '1px dashed #bee3f8', borderRadius: 8, background: '#f7fbff', fontSize: 10, color: '#718096', lineHeight: 1.6 }}>
+            提示：测评报告由患者扫码完成后自动回挂；电子签名与院章在顶部操作栏调整，导出图片按 A4 分页生成。
+          </div>
+        </aside>
+      </div>
       </div>
       {/* 医师签名选择弹窗 */}
       <Dialog open={sigSelectorOpen} onOpenChange={setSigSelectorOpen}>
@@ -1796,9 +2410,9 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
       <Dialog open={Boolean(redoConfirm)} onOpenChange={(open) => { if (!open) setRedoConfirm(null); }}>
         <DialogContent className="max-w-md">
           <DialogHeader>
-            <DialogTitle>重新测量</DialogTitle>
+            <DialogTitle>删除测评记录</DialogTitle>
             <DialogDescription>
-              将删除该量表本次测评记录并重新开始作答，原报告不再保留。确定继续吗？
+              将删除该量表本次测评记录，原报告不再保留，删除后停留在当前病历页，不会自动进入测评。
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -1812,9 +2426,66 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
             <button
               type="button"
               onClick={() => void confirmRedoAssessment()}
-              className="px-4 py-2 text-sm bg-amber-500 text-white rounded-md hover:bg-amber-600"
+              className="px-4 py-2 text-sm bg-red-600 text-white rounded-md hover:bg-red-700"
             >
-              删除并重新测量
+              删除测评记录
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(scaleOrderPreview)} onOpenChange={(open) => { if (!open) setScaleOrderPreview(null); }}>
+        <DialogContent
+          className="gap-3 p-4"
+          style={{ width: 'min(852px, 94vw)', maxWidth: '94vw', maxHeight: '94vh' }}
+        >
+          <DialogHeader>
+            <DialogTitle>心理量表检查单</DialogTitle>
+            <DialogDescription>
+              与门诊开单页同一版式：已完成量表标「已完成」，未完成且需患者作答的才进二维码。
+            </DialogDescription>
+          </DialogHeader>
+          {scaleOrderPreview && (
+            <div className="overflow-auto bg-slate-100 py-2" style={{ maxHeight: 'calc(94vh - 200px)' }}>
+              <div style={{ width: '794px', minWidth: '794px', margin: '0 auto', background: '#fff', boxShadow: '0 4px 24px rgba(0,0,0,.12)' }}>
+                <iframe
+                  title="心理量表检查单预览"
+                  srcDoc={scaleOrderPreview}
+                  onLoad={(e) => {
+                    const iframe = e.currentTarget;
+                    try {
+                      const doc = iframe.contentDocument || iframe.contentWindow?.document;
+                      // 保持 A4 竖版比例：短检查单也铺满一页（794×1123），内容超页再按实际高度撑高
+                      if (doc?.body) iframe.style.height = `${Math.max(1123, doc.body.scrollHeight)}px`;
+                    } catch (_err) { /* same-origin srcDoc */ }
+                  }}
+                  style={{ width: '794px', height: '1123px', border: 'none', display: 'block' }}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <button
+              type="button"
+              onClick={() => setScaleOrderPreview(null)}
+              className="px-4 py-2 text-sm border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50"
+            >
+              关闭
+            </button>
+            <button
+              type="button"
+              onClick={handlePrintScaleOrder}
+              className="px-4 py-2 text-sm border border-[#3182ce] text-[#2b6cb0] rounded-md hover:bg-[#ebf8ff]"
+            >
+              打印
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleExportScaleOrderImage()}
+              disabled={scaleExporting}
+              className="px-4 py-2 text-sm bg-[#3182ce] text-white rounded-md hover:bg-[#2c5282] disabled:opacity-60"
+            >
+              {scaleExporting ? '导出中…' : '导出图片'}
             </button>
           </DialogFooter>
         </DialogContent>

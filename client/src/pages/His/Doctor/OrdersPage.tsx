@@ -737,6 +737,10 @@ export default function OrdersPage() {
           frequency: s.frequency && s.frequency !== '-' ? s.frequency : undefined,
           route: s.route && s.route !== '-' ? s.route : undefined,
           doctorName: doctorName || undefined,
+          remark:
+            [s.specification && `规格：${s.specification}`, s.manufacturer && `厂家：${s.manufacturer}`]
+              .filter(Boolean)
+              .join('；') || undefined,
         });
       } catch (err) {
         logger.error(`AI 医嘱「${s.content}」保存失败`, err);
@@ -2006,9 +2010,15 @@ export default function OrdersPage() {
                         <span className="text-xs border border-slate-200 rounded px-1.5 py-0.5 text-slate-600">{s.category}</span>
                         <span className="text-sm text-slate-800 break-all">{s.content}</span>
                       </div>
-                      {(s.dosage || s.frequency || s.route) && (
+                      {(s.specification || s.manufacturer || s.dosage || s.frequency || s.route) && (
                         <div className="text-xs text-slate-500 mt-1">
-                          {[s.dosage && `剂量：${s.dosage}`, s.frequency && `频次：${s.frequency}`, s.route && `用法：${s.route}`]
+                          {[
+                            s.specification && `规格：${s.specification}`,
+                            s.manufacturer && `厂家：${s.manufacturer}`,
+                            s.dosage && `剂量：${s.dosage}`,
+                            s.frequency && `频次：${s.frequency}`,
+                            s.route && `用法：${s.route}`,
+                          ]
                             .filter(Boolean).join('　')}
                         </div>
                       )}

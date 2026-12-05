@@ -1,11 +1,12 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
-import { getAssessment, adminGetAssessment } from '@client/src/api';
+import { getAssessment, adminGetAssessment, saveAssessmentReliability } from '@client/src/api';
+import { getClinicRecord } from '@client/src/api/clinic';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
 import { exportNodeToDocx } from '@client/src/utils/export-html-to-docx';
 import { replaceSvgWithPng } from '@client/src/utils/svg-to-png';
-import { Printer, Image, FileText, ArrowLeft, Loader2, Sparkles } from 'lucide-react';
+import { Printer, Image, FileText, ArrowLeft, Loader2, Sparkles, ShieldCheck, Activity } from 'lucide-react';
 import { aiChat } from '@client/src/api/ai';
 import { stripThink, cleanDocMarkdown } from '@client/src/utils/ai-parse';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -16,6 +17,7 @@ import { getDoctorSignature, preloadSignatures } from '@client/src/utils/doctor-
 import { scales } from '@client/src/data/scales';
 import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import { calculateScore } from '@client/src/utils/scoring';
+import { buildBackfilledReliability } from '@client/src/utils/reliability-backfill';
 import hospitalEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
 const PAGE_PADDING_MM = 20;
@@ -24,6 +26,77 @@ const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN_NAME = 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL';
 const REPORT_TITLE = '心理测评结果报告单';
 const FOOTER_LEFT = '奶龙国第一人民医院 · 临床心理测评中心';
+
+/** AI 校对问题：必须写明在哪（量表/板块）、错在哪个字段、怎么改 */
+type AiAuditFix = 'regenerate_analysis' | 'regenerate_interpret' | 'manual';
+
+interface AiAuditIssue {
+  where: string;
+  field: string;
+  problem: string;
+  fix: AiAuditFix;
+}
+
+/** AI 校对结果（本机缓存，随报告展示“AI 已校对”状态） */
+interface AiAuditState {
+  at: string;
+  ok: boolean;
+  issues: AiAuditIssue[];
+  comment?: string;
+  model?: string;
+  /** 一键修正执行时间；有值时说明按建议重生成过正文 */
+  fixedAt?: string;
+}
+
+/** 兼容旧缓存：把字符串问题归一成带位置的条目 */
+function normalizeAuditIssues(raw: unknown): AiAuditIssue[] {
+  if (!Array.isArray(raw)) return [];
+  return raw
+    .map((v): AiAuditIssue | null => {
+      if (typeof v === 'string') {
+        const text = v.trim();
+        if (!text) return null;
+        return { where: '报告正文', field: '—', problem: text, fix: 'manual' };
+      }
+      if (v && typeof v === 'object') {
+        const o = v as Record<string, unknown>;
+        const problem = String(o.problem ?? o.text ?? o.issue ?? '').trim();
+        if (!problem) return null;
+        const fixRaw = String(o.fix ?? '');
+        const fix: AiAuditFix = fixRaw === 'regenerate_analysis' || fixRaw === 'regenerate_interpret'
+          ? fixRaw
+          : 'manual';
+        return {
+          where: String(o.where ?? o.location ?? '报告正文').trim() || '报告正文',
+          field: String(o.field ?? '—').trim() || '—',
+          problem,
+          fix,
+        };
+      }
+      return null;
+    })
+    .filter((v): v is AiAuditIssue => Boolean(v));
+}
+
+/** 从模型回复里抠出第一个 JSON 对象/数组，容忍前后夹带的说明文字 */
+function pickJsonBlock(raw: string): string {
+  const text = String(raw || '').replace(/```json/gi, '```');
+  const fenced = text.match(/```([\s\S]*?)```/);
+  const body = fenced ? fenced[1] : text;
+  const startObj = body.indexOf('{');
+  const startArr = body.indexOf('[');
+  let start = -1;
+  let end = -1;
+  if (startArr >= 0 && (startObj < 0 || startArr < startObj)) {
+    start = startArr;
+    end = body.lastIndexOf(']');
+  } else if (startObj >= 0) {
+    start = startObj;
+    end = body.lastIndexOf('}');
+  }
+  if (start < 0 || end <= start) return '';
+  return body.slice(start, end + 1);
+}
 
 function formatDate(iso: string): string {
   if (!iso) return '';
@@ -80,6 +153,11 @@ function getScaleShortName(scaleKey: string): string {
   if (!cfg) return '';
   const m = cfg.name.match(/[（(]([A-Za-z0-9\-]+)[）)]/);
   return m ? m[1] : '';
+}
+
+/** 报告页展示用名称：去掉「（自评）/（他评）」，与检查单、病历、咨询记录、患者端口径一致 */
+function dispScaleName(name?: string): string {
+  return (name || '').replace(/[（(](?:自评|他评)[）)]/g, '').trim();
 }
 
 const SCALE_JUDGE_STANDARDS: Record<string, string> = {
@@ -184,6 +262,50 @@ function recalcAssessment(record: GetAssessmentResponse) {
   } catch {
     return null;
   }
+}
+
+// 报告统一口径：老记录可能没落 totalScore/rawScore，有答案时先按最新算法重算，
+// 得分条与 AI 提示词都走这里，避免表格显示 59 分而条形图/AI 文本写着 0 分。
+interface EffectiveScore {
+  total: number;
+  raw: number;
+  max: number;
+  level: string;
+  diagnosis: string;
+  factors: string;
+}
+
+function effectiveScore(record: GetAssessmentResponse): EffectiveScore {
+  const recalc = recalcAssessment(record);
+  const cfg = (scales as Record<string, { scoreRule?: { levels?: Array<{ min: number; max: number; level?: string; diagnosis?: string }> } } | undefined>)[record.scaleKey];
+  const levels = cfg?.scoreRule?.levels ?? [];
+  const total = Number(
+    typeof recalc?.totalScore === 'number' && Number.isFinite(recalc.totalScore)
+      ? recalc.totalScore
+      : record.totalScore ?? 0,
+  );
+  const raw = Number(
+    typeof recalc?.rawScore === 'number' && Number.isFinite(recalc.rawScore)
+      ? recalc.rawScore
+      : record.rawScore ?? 0,
+  );
+  const max = levels.length ? Math.max(...levels.map((l) => Number(l.max))) : 0;
+  const hit = levels.find((l) => total >= Number(l.min) && total <= Number(l.max));
+  const factorSource = (recalc?.factorScores && Object.keys(recalc.factorScores).length > 0
+    ? recalc.factorScores
+    : record.factorScores) || {};
+  const factors = Object.entries(factorSource)
+    .filter(([, v]) => typeof v === 'number' && Number.isFinite(v as number))
+    .map(([k, v]) => `${k}=${v}`)
+    .join('、');
+  return {
+    total,
+    raw,
+    max,
+    level: recalc?.resultLevel || hit?.level || record.resultLevel || '',
+    diagnosis: recalc?.resultDiagnosis || hit?.diagnosis || record.resultDiagnosis || '',
+    factors,
+  };
 }
 
 function getScl90FactorRows(record: GetAssessmentResponse): Scl90FactorRow[] {
@@ -348,6 +470,30 @@ const CombinedReportPage: React.FC = () => {
   const outpatientNo = searchParams.get('outpatientNo') || '';
   const applyDoctor = searchParams.get('applyDoctor') || '';
 
+  // 从病历页进来的综合报告：患者身份以病历为准，避免历史测评记录姓名/年龄错挂时报告单张冠李戴
+  const [clinicPatient, setClinicPatient] = useState<{ name: string; gender: string; age: string; outpatientNo: string } | null>(null);
+  useEffect(() => {
+    if (from !== 'clinic' || !clinicRecordId) return;
+    let alive = true;
+    void getClinicRecord(clinicRecordId)
+      .then((rec) => {
+        if (!alive || !rec) return;
+        setClinicPatient({
+          name: String(rec.patientName || '').trim(),
+          gender: String(rec.gender || '').trim(),
+          age: String(rec.age ?? '').trim(),
+          // 病历里的“病历号”就是本次门诊号：报告单门诊号栏不能空着
+          outpatientNo: String(rec.recordNo || '').trim(),
+        });
+      })
+      .catch(() => {
+        /* 取不到病历就沿用测评记录里的信息 */
+      });
+    return () => {
+      alive = false;
+    };
+  }, [from, clinicRecordId]);
+
   const ids = useMemo(() => idsParam.split(',').filter(Boolean), [idsParam]);
 
   const [records, setRecords] = useState<GetAssessmentResponse[]>([]);
@@ -403,6 +549,60 @@ const CombinedReportPage: React.FC = () => {
   const firstRecord = records[0];
   const displayRecords = records.filter((r) => selectedRecordIds.includes(r.id));
 
+  const [reliabilitySaving, setReliabilitySaving] = useState(false);
+
+  const overallReliability = useMemo(() => {
+    const assessed = displayRecords
+      .map((r) => r.reliability)
+      .filter((v): v is NonNullable<GetAssessmentResponse['reliability']> =>
+        Boolean(v && typeof v === 'object' && !Array.isArray(v) && v.level));
+    const missing = displayRecords.length - assessed.length;
+    if (assessed.length === 0) {
+      return { level: null as string | null, score: 0, count: 0, missing, backfilled: false };
+    }
+    const score = Math.round(
+      assessed.reduce((sum, r) => sum + (typeof r.score === 'number' ? r.score : 0), 0) / assessed.length,
+    );
+    const hasLow = assessed.some((r) => r.level === 'low');
+    const hasMedium = assessed.some((r) => r.level === 'medium');
+    const level = hasLow ? 'low' : hasMedium ? 'medium' : 'high';
+    return { level, score, count: assessed.length, missing, backfilled: assessed.some((r) => r.backfilled) };
+  }, [displayRecords]);
+
+  const handleBackfillAllReliability = async () => {
+    if (reliabilitySaving) return;
+    const targets = displayRecords.filter(
+      (r) => !r.reliability || typeof r.reliability !== 'object' || !r.reliability.level,
+    );
+    if (targets.length === 0) return;
+    setReliabilitySaving(true);
+    let saved = 0;
+    const patches: Record<string, NonNullable<GetAssessmentResponse['reliability']>> = {};
+    try {
+      for (const r of targets) {
+        const next = buildBackfilledReliability(r.answers, r.durationMs);
+        if (!next) continue;
+        try {
+          const ok = await saveAssessmentReliability(r.id, next);
+          if (ok) {
+            saved += 1;
+            patches[r.id] = next;
+          }
+        } catch (err) {
+          logger.warn('综合报告补算可靠性失败', r.id, err);
+        }
+      }
+      if (saved > 0) {
+        setRecords((prev) => prev.map((r) => (patches[r.id] ? { ...r, reliability: patches[r.id] } : r)));
+        toast.success(`已补算 ${saved} 份量表的可靠性评估`);
+      } else {
+        toast.error('缺少答题记录或答题时长，无法补算可靠性评估');
+      }
+    } finally {
+      setReliabilitySaving(false);
+    }
+  };
+
   // ===== AI 综合分析（医生端）：结果缓存到本机，打印/导出时随报告保留 =====
   const aiCacheKey = `combined_ai_${ids.join('_')}`;
   const [aiText, setAiText] = useState('');
@@ -446,15 +646,14 @@ const CombinedReportPage: React.FC = () => {
       displayRecords.map((r) => {
         const cfg = scales[r.scaleKey];
         const levels = cfg?.scoreRule?.levels ?? [];
-        const max = levels.length ? Math.max(...levels.map((l) => Number(l.max))) : 0;
-        const total = Number(r.totalScore ?? 0);
+        const { total, max, level } = effectiveScore(r);
         const hit = levels.find((l) => total >= Number(l.min) && total <= Number(l.max));
         return {
-          name: r.scaleName || cfg?.name || r.scaleKey,
+          name: dispScaleName(r.scaleName || cfg?.name || r.scaleKey),
           total,
           max: max > 0 ? max : total || 1,
           color: hit?.color || '#3182ce',
-          level: hit?.level || r.resultLevel || '',
+          level: level || hit?.level || '',
         };
       }),
     [displayRecords],
@@ -469,7 +668,7 @@ const CombinedReportPage: React.FC = () => {
         .map(([key, v]) => ({ key, value: Number(v) }));
       if (items.length >= 3) {
         map[r.id] = {
-          name: r.scaleName || scales[r.scaleKey]?.name || r.scaleKey,
+          name: dispScaleName(r.scaleName || scales[r.scaleKey]?.name || r.scaleKey),
           items,
         };
       }
@@ -484,18 +683,11 @@ const CombinedReportPage: React.FC = () => {
     try {
       const lines = displayRecords.map((r) => {
         const cfg = scales[r.scaleKey];
-        const levels = cfg?.scoreRule?.levels ?? [];
-        const max = levels.length ? Math.max(...levels.map((l) => Number(l.max))) : '';
-        const total = Number(r.totalScore ?? 0);
-        const hit = levels.find((l) => total >= Number(l.min) && total <= Number(l.max));
-        const factors = Object.entries(r.factorScores || {})
-          .filter(([, v]) => typeof v === 'number')
-          .map(([k, v]) => `${k}=${v}`)
-          .join('、');
+        const { total, max, level, factors } = effectiveScore(r);
         return [
           `- ${r.scaleName || cfg?.name || r.scaleKey}`,
           `总分 ${total}${max ? `/${max}` : ''}`,
-          `等级 ${hit?.level || r.resultLevel || '未分级'}`,
+          `等级 ${level || '未分级'}`,
           factors ? `因子分 ${factors}` : '',
         ]
           .filter(Boolean)
@@ -546,18 +738,11 @@ const CombinedReportPage: React.FC = () => {
         if (!r) return;
         try {
           const cfg = scales[r.scaleKey];
-          const levels = cfg?.scoreRule?.levels ?? [];
-          const max = levels.length ? Math.max(...levels.map((l) => Number(l.max))) : '';
-          const total = Number(r.totalScore ?? 0);
-          const hit = levels.find((l) => total >= Number(l.min) && total <= Number(l.max));
-          const factors = Object.entries(r.factorScores || {})
-            .filter(([, v]) => typeof v === 'number')
-            .map(([k, v]) => `${k}=${v}`)
-            .join('、');
+          const { total, max, level, factors } = effectiveScore(r);
           const message =
             `患者：${firstRecord?.gender || '-'}，${firstRecord?.age ? `${firstRecord.age}岁` : '-'}。\n` +
             `量表：${r.scaleName || cfg?.name || r.scaleKey}\n` +
-            `总分：${total}${max ? `/${max}` : ''}；分级：${hit?.level || r.resultLevel || '未分级'}\n` +
+            `总分：${total}${max ? `/${max}` : ''}；分级：${level || '未分级'}\n` +
             `${factors ? `因子分：${factors}\n` : ''}` +
             '请写一段面向医师和患者的结果解读，150-250字。先说明本次分数与给定分级（必须沿用，不得自行改判），再结合因子点出主要症状维度及功能影响，' +
             '最后给2-3条可执行建议。只依据给出的数据，不做确定性诊断，不推荐具体药物和剂量；' +
@@ -595,9 +780,274 @@ const CombinedReportPage: React.FC = () => {
     }
   };
 
-  // 医生开具的综合报告：首次打开且无缓存时自动生成一次，医师员无需手动点击；失败可点按钮重试
-  const autoAiTriedRef = useRef(false);
+  // ===== 报告三个开关：AI 综合分析 / 逐项 AI 解读 / 综合可靠性评估 =====
+  const [showAiAnalysis, setShowAiAnalysis] = useState(true);
+  const [showAiInterpret, setShowAiInterpret] = useState(true);
+  const [showReliability, setShowReliability] = useState(true);
+
+  // ===== AI 校对：核对总分、分级、因子与结论是否自洽 =====
+  const auditCacheKey = `combined_ai_audit_${ids.join('_')}`;
+  const [aiAudit, setAiAudit] = useState<AiAuditState | null>(null);
+  const [aiAuditing, setAiAuditing] = useState(false);
+
   useEffect(() => {
+    if (!ids.length) return;
+    try {
+      const cached = localStorage.getItem(auditCacheKey);
+      if (!cached) return;
+      const parsed = JSON.parse(cached) as AiAuditState;
+      if (parsed && typeof parsed === 'object' && parsed.at) {
+        setAiAudit({ ...parsed, issues: normalizeAuditIssues(parsed.issues) });
+      }
+    } catch {
+      /* 缓存损坏时忽略，等待重新校对 */
+    }
+  }, [auditCacheKey, ids.length]);
+
+  const handleAiAudit = async (
+    snapshot?: { analysis?: string; interpret?: Record<string, string> },
+  ): Promise<void> => {
+    if (aiAuditing || displayRecords.length === 0) return;
+    setAiAuditing(true);
+    try {
+      // 刚重生成的正文还在 state 更新队列里，必须用调用方传入的快照，否则会拿旧文本复审
+      const interpretMap = snapshot?.interpret ?? aiScaleTexts;
+      const analysisSource = typeof snapshot?.analysis === 'string' ? snapshot.analysis : aiText;
+      const lines = displayRecords.map((r, i) => {
+        const cfg = scales[r.scaleKey];
+        const levels = cfg?.scoreRule?.levels ?? [];
+        const { total, max, level, factors } = effectiveScore(r);
+        const hit = levels.find((l) => total >= Number(l.min) && total <= Number(l.max));
+        const interpret = (interpretMap[r.id] || '').replace(/\s+/g, ' ').slice(0, 260);
+        return [
+          `#${i + 1} ${r.scaleName || cfg?.name || r.scaleKey}`,
+          `总分 ${total}${max ? `/${max}` : ''}`,
+          `库内分级口径 ${hit ? `${hit.min}-${hit.max}→${hit.level}` : '无'}`,
+          `报告采用分级 ${level || hit?.level || '未分级'}`,
+          factors ? `因子分 ${factors}` : '无因子分',
+          `题量 ${Array.isArray(r.answers) ? r.answers.length : '未知'}`,
+          `该量表结果解读正文：${interpret || '（未生成）'}`,
+        ].join('｜');
+      });
+      const analysisText = (analysisSource || '').replace(/\s+/g, ' ').slice(0, 1200);
+      const res = await aiChat({
+        system:
+          '你是心理测评报告质控员，只做数据一致性与表述合规检查，不重新解释临床意义。' +
+          '必须只输出 JSON，不要任何解释文字。',
+        message:
+          `以下是同一份综合心理测评报告中每个量表的数据与已生成的解读正文：\n${lines.join('\n')}\n\n` +
+          `报告中的「AI 综合分析」正文：\n${analysisText || '（未生成）'}\n\n` +
+          '请逐项核对：①表格分数与「结果解读」「AI 综合分析」正文中的分数/分级是否一致；' +
+          '②因子分与总分是否自相矛盾（如总分重度但所有因子均为正常）；' +
+          '③报告口径是否存在超出数据支撑的确定性诊断或药物剂量建议。\n' +
+          '每个问题必须写明位置：where 用「#量表序号 量表名 · 板块名」格式，例如 "#1 抑郁自评量表（SDS）· AI 综合分析" 或 "#2 焦虑自评量表（SAS）· 结果解读"；' +
+          'field 写具体字段（总分/分级/因子/结论/用药）；problem 写清楚正文写的是什么、表格是多少；' +
+          'fix 取 regenerate_analysis（需重生成 AI 综合分析）、regenerate_interpret（需重生成逐项解读）或 manual（需医师人工判断）。\n' +
+          '输出 JSON：{"ok":true/false,"issues":[{"where":"","field":"","problem":"","fix":""}],"comment":"一句话结论"}。' +
+          '没有问题就 ok=true 且 issues 为空数组；不要编造不存在的数据。',
+        temperature: 0.1,
+        maxTokens: 1600,
+      });
+      const raw = pickJsonBlock(stripThink(res.reply || ''));
+      if (!raw) throw new Error('模型未返回结构化结果');
+      const parsed = JSON.parse(raw) as { ok?: boolean; issues?: unknown; comment?: string };
+      const issues = normalizeAuditIssues(parsed.issues);
+      const state: AiAuditState = {
+        at: new Date().toISOString(),
+        ok: parsed.ok !== false && issues.length === 0,
+        issues,
+        comment: parsed.comment ? String(parsed.comment) : '',
+        model: res.model,
+      };
+      setAiAudit(state);
+      try {
+        localStorage.setItem(auditCacheKey, JSON.stringify(state));
+      } catch {
+        /* 缓存不可用时仅当前会话有效 */
+      }
+      if (state.ok) toast.success('AI 校对通过：分数、分级与结论一致');
+      else toast.warning(`AI 校对发现 ${issues.length} 处待复核，已在标题下方标明位置`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '校对失败';
+      toast.error(`AI 校对失败：${msg}`);
+    } finally {
+      setAiAuditing(false);
+    }
+  };
+
+  /** 一键修正：按 AI 指出的位置重生成对应正文，再自动复校一次 */
+  const [aiFixing, setAiFixing] = useState(false);
+  const auditFixTargets = useMemo(() => {
+    const list = aiAudit?.issues ?? [];
+    return {
+      analysis: list.some((i) => i.fix === 'regenerate_analysis'),
+      interpret: list.some((i) => i.fix === 'regenerate_interpret'),
+      manual: list.filter((i) => i.fix === 'manual').length,
+    };
+  }, [aiAudit]);
+
+  const handleFixAuditIssues = async (all = false): Promise<void> => {
+    if (aiFixing || !aiAudit) return;
+    const doAnalysis = all || auditFixTargets.analysis;
+    const doInterpret = all || auditFixTargets.interpret;
+    if (!doAnalysis && !doInterpret) {
+      toast.info('剩余问题需医师人工判断，AI 不会自动改写结论');
+      return;
+    }
+    setAiFixing(true);
+    let touched = 0;
+    let freshAnalysis: string | undefined;
+    let freshInterpret: Record<string, string> | undefined;
+    try {
+      if (doAnalysis) {
+        try {
+          localStorage.removeItem(aiCacheKey);
+        } catch {
+          /* 忽略 */
+        }
+        setAiText('');
+        await generateAiAnalysis();
+        try {
+          freshAnalysis = localStorage.getItem(aiCacheKey) || '';
+        } catch {
+          freshAnalysis = '';
+        }
+        touched += 1;
+      }
+      if (doInterpret) {
+        try {
+          localStorage.removeItem(aiScaleCacheKey);
+        } catch {
+          /* 忽略 */
+        }
+        aiScaleTextsRef.current = {};
+        setAiScaleTexts({});
+        await generateScaleInterpretations(true);
+        freshInterpret = { ...aiScaleTextsRef.current };
+        touched += 1;
+      }
+      if (touched > 0) {
+        setAiAudit((prev) => (prev ? { ...prev, fixedAt: new Date().toISOString() } : prev));
+        toast.success('已按 AI 校对意见重生成正文，正在复校');
+        await handleAiAudit({ analysis: freshAnalysis, interpret: freshInterpret });
+      }
+    } finally {
+      setAiFixing(false);
+    }
+  };
+
+  // ===== AI 可靠性评估：在规则版之上再判一次作答可靠性，结果逐份落库 =====
+  const [aiReliabilityRunning, setAiReliabilityRunning] = useState(false);
+
+  const handleAiReliability = async (): Promise<void> => {
+    if (aiReliabilityRunning || displayRecords.length === 0) return;
+    setAiReliabilityRunning(true);
+    try {
+      const featureLines = displayRecords.map((r, i) => {
+        const answers = Array.isArray(r.answers) ? r.answers.map((v) => Number(v)).filter((v) => Number.isFinite(v)) : [];
+        const duration = typeof r.durationMs === 'number' && r.durationMs > 0 ? Math.round(r.durationMs / 1000) : 0;
+        const avg = answers.length > 0 && duration > 0 ? Math.round((duration / answers.length) * 10) / 10 : 0;
+        let run = 0;
+        let maxRun = 0;
+        let prev = NaN;
+        for (const v of answers) {
+          if (v === prev) run += 1;
+          else { run = 1; prev = v; }
+          if (run > maxRun) maxRun = run;
+        }
+        const counts = new Map<number, number>();
+        answers.forEach((v) => counts.set(v, (counts.get(v) || 0) + 1));
+        const top = Array.from(counts.entries()).sort((a, b) => b[1] - a[1]).slice(0, 3)
+          .map(([v, c]) => `${v}分×${c}`).join('、');
+        const rel = r.reliability && typeof r.reliability === 'object' ? r.reliability : null;
+        return `#${i + 1} ${r.scaleName || r.scaleKey}｜题量 ${answers.length}｜总用时 ${duration ? `${duration}秒` : '缺失'}` +
+          `｜平均每题 ${avg ? `${avg}秒` : '缺失'}｜最长连续同分 ${maxRun}｜答案高频 ${top || '无'}` +
+          `｜规则评估 ${rel?.level ? `${rel.level}(${rel.score})` : '未评估'}`;
+      });
+      const res = await aiChat({
+        system:
+          '你是心理测评作答质量控制助手。依据答题时长、作答模式与答案分布判断作答可靠性。' +
+          '必须只输出 JSON，不得输出解释性文字，不得做临床诊断。',
+        message:
+          `以下是同一患者多份量表的作答特征：\n${featureLines.join('\n')}\n\n` +
+          '请逐份判断作答可靠性：作答过快（平均每题不足 3 秒）、大量连续相同选项、答案极度集中或呈明显装好/装坏模式，判为低；' +
+          '时长与选项分布正常判为高；介于两者为中。\n' +
+          '输出 JSON 数组：[{"index":1,"score":0-100,"level":"high|medium|low","comment":"不超过40字的具体依据"}]，index 与上面编号一致。' +
+          'score 必须与 level 自洽：high 取 76-95，medium 取 41-75，low 取 5-40，不要输出 0 分。',
+        temperature: 0.2,
+        maxTokens: 1500,
+      });
+      const raw = pickJsonBlock(stripThink(res.reply || ''));
+      if (!raw) throw new Error('模型未返回结构化结果');
+      const parsed = JSON.parse(raw) as Array<{ index?: number; score?: number; level?: string; comment?: string }>;
+      if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('模型未返回评估条目');
+
+      let saved = 0;
+      const patches: Record<string, NonNullable<GetAssessmentResponse['reliability']>> = {};
+      for (const item of parsed) {
+        const idx = Number(item.index) - 1;
+        const target = displayRecords[idx];
+        if (!target) continue;
+        const rawScore = Number(item.score);
+        const level: 'low' | 'medium' | 'high' = item.level === 'low' || item.level === 'medium' || item.level === 'high'
+          ? item.level
+          : rawScore >= 80 ? 'high' : rawScore >= 50 ? 'medium' : 'low';
+        // 分数必须落在与等级自洽的区间，避免模型给 low 却回 0 分，报告上出现“平均 0 分”
+        const band: [number, number] = level === 'low' ? [5, 40] : level === 'medium' ? [41, 75] : [76, 95];
+        const score = Number.isFinite(rawScore)
+          ? Math.min(band[1], Math.max(band[0], Math.round(rawScore)))
+          : Math.round((band[0] + band[1]) / 2);
+        const base = (target.reliability && typeof target.reliability === 'object'
+          ? target.reliability
+          : buildBackfilledReliability(target.answers, target.durationMs)) as
+          NonNullable<GetAssessmentResponse['reliability']> | null;
+        if (!base) continue;
+        const next = {
+          ...base,
+          ai: {
+            score,
+            level,
+            comment: String(item.comment || '').slice(0, 80),
+            at: new Date().toISOString(),
+            model: res.model,
+          },
+        };
+        try {
+          const ok = await saveAssessmentReliability(target.id, next);
+          if (ok) {
+            saved += 1;
+            patches[target.id] = next;
+          }
+        } catch (err) {
+          logger.warn('AI 可靠性评估落库失败', target.id, err);
+        }
+      }
+      if (saved > 0) {
+        setRecords((prev) => prev.map((r) => (patches[r.id] ? { ...r, reliability: patches[r.id] } : r)));
+        toast.success(`AI 可靠性评估已存入 ${saved} 份量表`);
+      } else {
+        toast.error('AI 可靠性评估未能落库，请检查网络后重试');
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : '生成失败';
+      toast.error(`AI 可靠性评估失败：${msg}`);
+    } finally {
+      setAiReliabilityRunning(false);
+    }
+  };
+
+  const aiReliabilitySummary = useMemo(() => {
+    const items = displayRecords
+      .map((r) => (r.reliability && typeof r.reliability === 'object' ? r.reliability.ai : undefined))
+      .filter((v): v is NonNullable<NonNullable<GetAssessmentResponse['reliability']>['ai']> => Boolean(v && typeof v.score === 'number'));
+    if (items.length === 0) return { count: 0, score: 0, level: null as string | null };
+    const score = Math.round(items.reduce((sum, v) => sum + v.score, 0) / items.length);
+    const level = items.some((v) => v.level === 'low') ? 'low' : items.some((v) => v.level === 'medium') ? 'medium' : 'high';
+    return { count: items.length, score, level };
+  }, [displayRecords]);
+
+  // 医生开具的综合报告：首次打开且无缓存时自动生成一次，医师员无需手动点击；失败可点按钮重试
+  const autoAiTriedRef = useRef(false);  useEffect(() => {
     if (autoAiTriedRef.current) return;
     if (loading || !displayRecords.length) return;
     if (from !== 'clinic' || !clinicRecordId) return;
@@ -607,10 +1057,10 @@ const CombinedReportPage: React.FC = () => {
     // 仅在首屏数据就绪时触发一次，generateAiAnalysis / generateScaleInterpretations 内部已处理并发与错误
   }, [loading, from, clinicRecordId, displayRecords.length, aiText]);
 
-  const patientName = patientNameParam || firstRecord?.userName || '患者';
-  const gender = genderParam || firstRecord?.gender || '-';
-  const age = ageParam || (firstRecord?.age ? `${firstRecord.age} 岁` : '-');
-  const outpatientNoDisplay = outpatientNo || '-';
+  const patientName = patientNameParam || clinicPatient?.name || firstRecord?.userName || '患者';
+  const gender = genderParam || clinicPatient?.gender || firstRecord?.gender || '-';
+  const age = ageParam || (clinicPatient?.age ? `${clinicPatient.age} 岁` : firstRecord?.age ? `${firstRecord.age} 岁` : '-');
+  const outpatientNoDisplay = outpatientNo || clinicPatient?.outpatientNo || '-';
   const doctorName = applyDoctor || profile.name.trim() || DEFAULT_DOCTORS[0]?.name || '';
   const testerName = firstRecord?.testerName?.trim() || doctorName;
   const reviewerName = firstRecord?.reviewerName?.trim() || '';
@@ -630,13 +1080,9 @@ const CombinedReportPage: React.FC = () => {
   const reportDateText = (() => {
     if (!firstRecord?.createdAt) return '-';
     const d = new Date(firstRecord.createdAt);
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, '0');
-    const day = String(d.getDate()).padStart(2, '0');
-    const h = String(d.getHours()).padStart(2, '0');
-    const min = String(d.getMinutes()).padStart(2, '0');
-    const s = String(d.getSeconds()).padStart(2, '0');
-    return `${y}年${m}月${day}日 ${h}:${min}:${s}`;
+    if (isNaN(d.getTime())) return '-';
+    // 落款日期只到日，与单份报告、门诊病历、咨询记录的口径一致
+    return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日`;
   })();
 
   const signatureUrl = getDoctorSignature(testerName);
@@ -699,11 +1145,13 @@ const CombinedReportPage: React.FC = () => {
         margin: 20mm;
         @bottom-left {
           content: "${FOOTER_LEFT}";
+          font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
           font-size: 10px;
           color: #a0aec0;
         }
         @bottom-right {
           content: "第 " counter(page) " 页 共 " counter(pages) " 页";
+          font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
           font-size: 10px;
           color: #a0aec0;
         }
@@ -803,6 +1251,10 @@ const CombinedReportPage: React.FC = () => {
     try {
       await exportA4PagedImages(reportRef.current, {
         fileName: `心理测评综合报告_${patientName}_${reportDateStr}`,
+        // 综合报告要与打印件逐页一致：末页不许借用下边距，否则会出现导出 3 页、打印 4 页
+        allowLastPageBorrow: false,
+        // 打印件页脚是「左下机构名 + 右下页码」，导出图必须同版式
+        footerLeftText: FOOTER_LEFT,
       });
       toast.success('导出图片成功');
     } catch (err: unknown) {
@@ -863,15 +1315,15 @@ const CombinedReportPage: React.FC = () => {
         className="sticky top-0 z-20 bg-white border-b border-gray-200 px-4 py-3 print-hide"
         style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.06)' }}
       >
-        <div className="max-w-[960px] mx-auto flex items-center justify-between">
+        <div className="max-w-[960px] mx-auto flex flex-wrap items-center justify-between gap-y-2">
           <button
             onClick={handleGoBack}
-            className="flex items-center gap-1 text-gray-600 hover:text-gray-800 text-[14px] transition-colors"
+            className="flex items-center gap-1 flex-shrink-0 whitespace-nowrap text-gray-600 hover:text-gray-800 text-[14px] transition-colors"
           >
             <ArrowLeft className="w-4 h-4" />
             返回
           </button>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2">
             <button
               onClick={handlePrint}
               className="flex items-center gap-1 px-3 py-1.5 text-[13px] border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
@@ -913,7 +1365,79 @@ const CombinedReportPage: React.FC = () => {
               {aiScaleGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
               {aiScaleGenerating ? '逐项解读生成中…' : '重新生成逐项解读'}
             </button>
+            <button
+              onClick={() => void handleAiAudit()}
+              disabled={aiAuditing}
+              title="AI 核对总分、分级、因子分与结论是否互相矛盾，通过后报告显示「AI 已校对」"
+              className={`flex items-center gap-1 px-3 py-1.5 text-[13px] rounded-lg border transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${aiAudit?.ok
+                ? 'border-emerald-300 text-emerald-700 bg-emerald-50 hover:bg-emerald-100'
+                : 'border-purple-300 text-purple-700 bg-purple-50 hover:bg-purple-100'}`}
+            >
+              {aiAuditing ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+              {aiAuditing ? 'AI 校对中…' : aiAudit ? '重新 AI 校对' : 'AI 校对'}
+            </button>
+            <button
+              onClick={() => void handleAiReliability()}
+              disabled={aiReliabilityRunning || displayRecords.length === 0}
+              title="AI 结合答题时长、作答模式与答案分布再判一次可靠性，结果逐份存入量表报告"
+              className="flex items-center gap-1 px-3 py-1.5 text-[13px] border border-purple-300 text-purple-700 bg-purple-50 rounded-lg hover:bg-purple-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              {aiReliabilityRunning ? <Loader2 className="w-4 h-4 animate-spin" /> : <Activity className="w-4 h-4" />}
+              {aiReliabilityRunning
+                ? 'AI 评估中…'
+                : aiReliabilitySummary.count > 0
+                  ? '重新 AI 可靠性评估'
+                  : 'AI 可靠性评估'}
+            </button>
           </div>
+        </div>
+        {/* 报告内容开关：决定 AI 分析与可靠性板块是否进入正文/打印 */}
+        <div className="max-w-[960px] mx-auto mt-2 flex flex-wrap items-center gap-2 text-[12px] text-gray-500 print-hide">
+          <span className="text-gray-400">报告内容：</span>
+          {[
+            { label: 'AI 综合分析', on: showAiAnalysis, set: setShowAiAnalysis },
+            { label: '逐项 AI 解读', on: showAiInterpret, set: setShowAiInterpret },
+            { label: '综合可靠性评估', on: showReliability, set: setShowReliability },
+          ].map((item) => (
+            <button
+              key={item.label}
+              type="button"
+              onClick={() => item.set(!item.on)}
+              aria-pressed={item.on}
+              className={`flex items-center gap-1.5 px-2.5 py-1 rounded-full border transition-colors ${item.on
+                ? 'border-blue-300 bg-blue-50 text-blue-700'
+                : 'border-gray-300 bg-white text-gray-500'}`}
+              title={item.on ? '点击关闭，报告中不再显示该部分' : '点击开启，重新显示该部分'}
+            >
+              <span
+                style={{
+                  position: 'relative',
+                  display: 'inline-block',
+                  flex: '0 0 auto',
+                  width: '34px',
+                  height: '18px',
+                  borderRadius: '999px',
+                  background: item.on ? '#3b82f6' : '#cbd5e1',
+                  transition: 'background-color 0.2s ease',
+                }}
+              >
+                <span
+                  style={{
+                    position: 'absolute',
+                    top: '2px',
+                    left: item.on ? '18px' : '2px',
+                    width: '14px',
+                    height: '14px',
+                    borderRadius: '50%',
+                    background: '#ffffff',
+                    boxShadow: '0 1px 2px rgba(15, 23, 42, 0.3)',
+                    transition: 'left 0.2s ease',
+                  }}
+                />
+              </span>
+              {item.label}
+            </button>
+          ))}
         </div>
         {records.length > 1 && (
           <div className="max-w-[960px] mx-auto mt-3 pt-3 border-t border-gray-100">
@@ -961,7 +1485,7 @@ const CombinedReportPage: React.FC = () => {
                         </svg>
                       )}
                     </span>
-                    {idx + 1}. {record.scaleName}
+                    {idx + 1}. {dispScaleName(record.scaleName)}
                   </button>
                 );
               })}
@@ -970,8 +1494,16 @@ const CombinedReportPage: React.FC = () => {
         )}
       </div>
 
-      {/* 报告内容 */}
-      <div className="max-w-[960px] mx-auto pt-6 px-4">
+      {/* 窄屏提示：A4 按真实宽度显示，需左右滑动（屏幕宽到能放下整页时自动隐藏） */}
+      <style>{'@media (min-width: 826px) { .a4-scroll-hint { display: none !important; } } @media print { .a4-scroll-hint { display: none !important; } }'}</style>
+      <div className="a4-scroll-hint max-w-[960px] mx-auto px-4 pt-3">
+        <div className="text-[12px] text-gray-500 bg-gray-100 rounded-md px-3 py-1.5">
+          A4 版式按真实宽度显示，可左右滑动查看整页
+        </div>
+      </div>
+
+      {/* 报告内容：A4 固定 210mm，窄屏改为容器内横向滚动，避免整页被撑宽 */}
+      <div className="max-w-[960px] mx-auto pt-6 px-4 print:px-0 print:max-w-none overflow-x-auto print:overflow-visible">
         <div
           ref={reportRef}
           className="a4-report-page"
@@ -1055,6 +1587,84 @@ const CombinedReportPage: React.FC = () => {
             >
               {REPORT_TITLE}
             </div>
+            {/* AI 校对状态：通过后随报告打印/导出保留 */}
+            {aiAudit && (
+              <div
+                style={{
+                  marginTop: '6px',
+                  fontSize: '10.5px',
+                  color: aiAudit.ok ? '#2f855a' : '#b7791f',
+                  letterSpacing: '0.5px',
+                }}
+              >
+                {aiAudit.ok
+                  ? `✓ AI 已校对（分数、分级与结论一致）`
+                  : `AI 已校对 · 发现 ${aiAudit.issues.length} 处待复核`}
+                {'　'}
+                {formatDateTime(aiAudit.fixedAt || aiAudit.at)}
+                {aiAudit.fixedAt ? '（已按校对意见修正）' : ''}
+              </div>
+            )}
+            {/* 校对问题清单：屏幕上写明位置与修法，不进入打印/导出 */}
+            {aiAudit && !aiAudit.ok && aiAudit.issues.length > 0 && (
+              <div
+                className="print:hidden"
+                style={{
+                  margin: '8px auto 0',
+                  maxWidth: '620px',
+                  textAlign: 'left',
+                  border: '1px solid #f6e05e',
+                  background: '#fffff0',
+                  borderRadius: '6px',
+                  padding: '8px 10px',
+                  fontSize: '12px',
+                  color: '#744210',
+                  lineHeight: 1.7,
+                }}
+              >
+                <div style={{ fontWeight: 600, marginBottom: '4px' }}>待复核清单</div>
+                {aiAudit.issues.map((issue, i) => (
+                  <div key={`${issue.where}-${i}`} style={{ display: 'flex', gap: '4px' }}>
+                    <span style={{ flex: '0 0 auto' }}>{i + 1}.</span>
+                    <span>
+                      <b>{issue.where}</b>
+                      {issue.field && issue.field !== '—' ? `（${issue.field}）` : ''}：{issue.problem}
+                      {issue.fix === 'manual' ? '　→ 需医师判断' : ''}
+                    </span>
+                  </div>
+                ))}
+                {(auditFixTargets.analysis || auditFixTargets.interpret) && (
+                  <div style={{ marginTop: '6px', display: 'flex', alignItems: 'center', gap: '8px' }}>
+                    <button
+                      type="button"
+                      onClick={() => void handleFixAuditIssues()}
+                      disabled={aiFixing || aiAuditing}
+                      style={{ fontSize: '12px', color: '#2b6cb0', border: '1px solid #90cdf4', borderRadius: '4px', padding: '2px 10px', background: '#fff', cursor: aiFixing || aiAuditing ? 'not-allowed' : 'pointer', opacity: aiFixing || aiAuditing ? 0.6 : 1 }}
+                    >
+                      {aiFixing ? '修正中…' : '按校对意见修正并复校'}
+                    </button>
+                    <span style={{ fontSize: '11.5px', color: '#975a16' }}>
+                      将重生成
+                      {auditFixTargets.analysis ? ' AI 综合分析' : ''}
+                      {auditFixTargets.analysis && auditFixTargets.interpret ? '、' : ''}
+                      {auditFixTargets.interpret ? '逐项解读' : ''}
+                      后自动复校
+                    </span>
+                    {!(auditFixTargets.analysis && auditFixTargets.interpret) && (
+                      <button
+                        type="button"
+                        onClick={() => void handleFixAuditIssues(true)}
+                        disabled={aiFixing || aiAuditing}
+                        title="AI 综合分析与逐项解读全部重生成后再校对"
+                        style={{ fontSize: '12px', color: '#553c9a', border: '1px solid #d6bcfa', borderRadius: '4px', padding: '2px 10px', background: '#fff', cursor: aiFixing || aiAuditing ? 'not-allowed' : 'pointer', opacity: aiFixing || aiAuditing ? 0.6 : 1 }}
+                      >
+                        全部重生成
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
 
           {/* 表头下方分隔线（实体div确保打印可见） */}
@@ -1094,7 +1704,7 @@ const CombinedReportPage: React.FC = () => {
                 borderBottom: '1px solid #1a202c',
                 padding: '8px 0',
                 display: 'grid',
-                gridTemplateColumns: 'repeat(4, 1fr)',
+                gridTemplateColumns: '1.5fr 1.4fr 1fr',
                 rowGap: '6px',
                 columnGap: '4px',
               }}
@@ -1138,7 +1748,7 @@ const CombinedReportPage: React.FC = () => {
                 </span>
                 <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{age || ''}</span>
               </div>
-              <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
+              <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', minWidth: 0 }}>
                 <span
                   style={{
                     display: 'inline-block',
@@ -1149,7 +1759,9 @@ const CombinedReportPage: React.FC = () => {
                 >
                   门诊号：
                 </span>
-                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap' }}>{outpatientNoDisplay || ''}</span>
+                <span style={{ marginLeft: '0.5em', whiteSpace: 'nowrap', minWidth: 0 }}>
+                  {outpatientNoDisplay || ''}
+                </span>
               </div>
 
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
@@ -1230,14 +1842,27 @@ const CombinedReportPage: React.FC = () => {
                 const epqResult = record.scaleKey === 'epq' ? calcEpqResult(record) : null;
                 const recalcRecord = recalcAssessment(record);
                 const displayTotal = typeof recalcRecord?.totalScore === 'number' ? recalcRecord.totalScore : record.totalScore;
+                // 标准分与总粗分必须分开显示：SDS/SAS 等量表的 totalScore 是标准分，
+                // rawScore 是未转换的总粗分，不能只给一个“总分”让医生无法判断口径。
+                const hasStandardScore = Boolean(cfg?.scoreRule?.toStandard) && !epqResult?.hasData;
+                const displayStandardScore = hasStandardScore
+                  ? (typeof recalcRecord?.totalScore === 'number'
+                    ? recalcRecord.totalScore
+                    : (typeof record.totalScore === 'number' ? record.totalScore : '—'))
+                  : null;
+                const displayRawScore = hasStandardScore
+                  ? (typeof recalcRecord?.rawScore === 'number'
+                    ? recalcRecord.rawScore
+                    : (typeof record.rawScore === 'number' ? record.rawScore : '—'))
+                  : null;
                 const clinicalConclusion =
                   recalcRecord?.resultDiagnosis ||
                   scl90Conclusion?.diagnosis ||
                   record.resultDiagnosis ||
                   record.resultLevel ||
                   '-';
-                // 解读正文：优先 AI 逐项解读，生成失败/未完成时回退库内分级解读或重算诊断
-                const aiScaleText = (aiScaleTexts[record.id] || '').trim();
+                // 解读正文：优先 AI 逐项解读（开关关闭时不展示），生成失败/未完成时回退库内分级解读或重算诊断
+                const aiScaleText = showAiInterpret ? (aiScaleTexts[record.id] || '').trim() : '';
                 const diagnosisText =
                   aiScaleText ||
                   getLevelInterpretation(record.scaleKey, displayTotal ?? 0) ||
@@ -1252,8 +1877,13 @@ const CombinedReportPage: React.FC = () => {
                       marginBottom: idx === displayRecords.length - 1 ? 0 : '24px',
                     }}
                   >
-                    {/* 不可拆分单元：标题+表格 */}
-                    <div style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                    {/* 不可拆分单元：标题+表格。data-export-keep-together 让导出图片的切页
+                        与打印一致，不会把「N. 量表名」标题单独留在页底、表格翻到下一页 */}
+                    <div
+                      className="report-keep-together"
+                      data-export-keep-together="true"
+                      style={{ breakInside: 'avoid', pageBreakInside: 'avoid' }}
+                    >
                     <div
                       style={{
                         textAlign: 'center',
@@ -1263,7 +1893,7 @@ const CombinedReportPage: React.FC = () => {
                         marginBottom: '10px',
                       }}
                     >
-                      {idx + 1}. {record.scaleName}
+                      {idx + 1}. {dispScaleName(record.scaleName)}
                     </div>
 
                     {/* 三行表格 */}
@@ -1277,24 +1907,60 @@ const CombinedReportPage: React.FC = () => {
                     >
                       <thead>
                         <tr>
-                          <th style={tableThStyle}>{epqResult?.hasData ? '人格类型' : '总分'}</th>
-                          <th style={tableThStyle}>{epqResult?.hasData ? '维度' : '得分范围'}</th>
-                          <th style={tableThStyle}>{epqResult?.hasData ? '倾向' : '临床判断'}</th>
+                          {epqResult?.hasData ? (
+                            <>
+                              <th style={tableThStyle}>人格类型</th>
+                              <th style={tableThStyle}>维度</th>
+                              <th style={tableThStyle}>倾向</th>
+                            </>
+                          ) : hasStandardScore ? (
+                            <>
+                              <th style={{ ...tableThStyle, width: '25%' }}>标准分</th>
+                              <th style={{ ...tableThStyle, width: '25%' }}>总粗分</th>
+                              <th style={{ ...tableThStyle, width: '25%' }}>标准分范围</th>
+                              <th style={{ ...tableThStyle, width: '25%' }}>临床判断</th>
+                            </>
+                          ) : (
+                            <>
+                              <th style={tableThStyle}>总分</th>
+                              <th style={tableThStyle}>得分范围</th>
+                              <th style={tableThStyle}>临床判断</th>
+                            </>
+                          )}
                         </tr>
                       </thead>
                       <tbody>
                         <tr>
-                          <td style={tableTdCenter}>{epqResult?.hasData ? (epqResult.temperament || '—') : displayTotal}</td>
-                          <td style={tableTdCenter}>{epqResult?.hasData ? '—' : scoreRange}</td>
-                          <td style={{ ...tableTdLeft, color: getLevelColor(clinicalConclusion), fontWeight: 600 }}>
-                            {epqResult?.hasData
-                              ? `E：${epqResult.levels.E || '-'}；N：${epqResult.levels.N || '-'}`
-                              : clinicalConclusion}
-                          </td>
+                          {epqResult?.hasData ? (
+                            <>
+                              <td style={tableTdCenter}>{epqResult.temperament || '—'}</td>
+                              <td style={tableTdCenter}>—</td>
+                              <td style={{ ...tableTdLeft, color: getLevelColor(clinicalConclusion), fontWeight: 600 }}>
+                                {`E：${epqResult.levels.E || '-'}；N：${epqResult.levels.N || '-'}`}
+                              </td>
+                            </>
+                          ) : hasStandardScore ? (
+                            <>
+                              <td style={{ ...tableTdCenter, fontWeight: 600 }}>{displayStandardScore}</td>
+                              <td style={tableTdCenter}>{displayRawScore}</td>
+                              <td style={tableTdCenter}>{scoreRange}</td>
+                              <td style={{ ...tableTdLeft, color: getLevelColor(clinicalConclusion), fontWeight: 600 }}>
+                                {clinicalConclusion}
+                              </td>
+                            </>
+                          ) : (
+                            <>
+                              <td style={tableTdCenter}>{displayTotal}</td>
+                              <td style={tableTdCenter}>{scoreRange}</td>
+                              <td style={{ ...tableTdLeft, color: getLevelColor(clinicalConclusion), fontWeight: 600 }}>
+                                {clinicalConclusion}
+                              </td>
+                            </>
+                          )}
                         </tr>
                         <tr>
                           <td
-                            colSpan={3}
+                            colSpan={epqResult?.hasData ? 3 : hasStandardScore ? 4 : 3}
                             style={{
                               ...tableTdLeft,
                               fontSize: '12px',
@@ -1307,7 +1973,7 @@ const CombinedReportPage: React.FC = () => {
                         </tr>
                         <tr>
                           <td
-                            colSpan={3}
+                            colSpan={epqResult?.hasData ? 3 : hasStandardScore ? 4 : 3}
                             style={{
                               ...tableTdLeft,
                               fontSize: '12px',
@@ -1329,7 +1995,11 @@ const CombinedReportPage: React.FC = () => {
                       const pos = getScl90PositiveSummary(record);
                       if (factorRows.length === 0) return null;
                       return (
-                        <div style={{ breakInside: 'avoid', pageBreakInside: 'avoid', marginTop: '12px' }}>
+                        <div
+                          className="report-keep-together"
+                          data-export-keep-together="true"
+                          style={{ breakInside: 'avoid', pageBreakInside: 'avoid', marginTop: '12px' }}
+                        >
                           <div style={{ fontWeight: 'bold', fontSize: '13px', color: '#1a202c', marginBottom: '6px' }}>
                             因子分分析
                           </div>
@@ -1430,7 +2100,8 @@ const CombinedReportPage: React.FC = () => {
 
                           {/* EPQ 维度柱状图（整块不跨页） */}
                           <div
-                            className="epq-chart-block"
+                            className="epq-chart-block chart-block"
+                            data-export-keep-together="true"
                             style={{ breakInside: 'avoid', pageBreakInside: 'avoid', marginTop: '8px' }}
                           >
                             <div style={{ fontSize: '12px', fontWeight: 600, color: '#1a202c', marginBottom: '6px', textAlign: 'center' }}>
@@ -1498,8 +2169,10 @@ const CombinedReportPage: React.FC = () => {
                       }}
                     >
                       结果解读
-                      {(aiScaleTexts[record.id] || aiScaleGenerating) && (
+                      {showAiInterpret && (aiScaleTexts[record.id] || aiScaleGenerating) && (
                         <span
+                          className={aiScaleTexts[record.id] ? undefined : 'print-hide'}
+                          title={aiScaleTexts[record.id] ? undefined : 'AI 解读仍在生成，打印/导出前建议等它完成'}
                           style={{
                             fontSize: '10px',
                             fontWeight: 500,
@@ -1577,10 +2250,10 @@ const CombinedReportPage: React.FC = () => {
                             {radar.name} 因子剖面
                           </div>
                           <svg
-                            width={size + 144}
+                            width={size + 192}
                             height={size + 36}
-                            viewBox={`-72 0 ${size + 144} ${size + 36}`}
-                            style={{ display: 'block', maxWidth: '100%' }}
+                            viewBox={`-96 0 ${size + 192} ${size + 36}`}
+                            style={{ display: 'block', maxWidth: '100%', margin: '0 auto' }}
                             xmlns="http://www.w3.org/2000/svg"
                           >
                             {[0.25, 0.5, 0.75, 1].map((k) => (
@@ -1599,13 +2272,16 @@ const CombinedReportPage: React.FC = () => {
                             <polygon points={polygon} fill="rgba(49,130,206,0.22)" stroke="#3182ce" strokeWidth={1.5} />
                             {radar.items.map((it, i) => {
                               const [lx, ly] = pt(i, radius + 24);
-                              const label = it.key.length > 5 ? `${it.key.slice(0, 5)}…` : it.key;
+                              // 因子名尽量完整：去掉括号注释（如“其他（绝望与易激惹）”），超长再截断，
+                              // 否则打印件上只剩“其他（绝望…”，医生看不出是哪一维。
+                              const short = it.key.replace(/（[^）]*）/g, '').trim() || it.key;
+                              const label = short.length > 9 ? `${short.slice(0, 9)}…` : short;
                               return (
                                 <text
                                   key={`label-${i}`}
                                   x={lx}
                                   y={ly}
-                                  fontSize="10.5"
+                                  fontSize="10"
                                   fill="#4a5568"
                                   textAnchor={Math.abs(lx - cx) < 6 ? 'middle' : lx > cx ? 'start' : 'end'}
                                   dominantBaseline="middle"
@@ -1624,9 +2300,11 @@ const CombinedReportPage: React.FC = () => {
             </div>
           </div>
 
-          {/* AI 综合分析：医师端生成，正文与图表一并进入打印/导出 */}
+          {/* AI 综合分析：医师端生成，正文与图表一并进入打印/导出（受开关控制） */}
           {displayRecords.length > 0 && (
             <div style={{ marginTop: '24px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
+              {showAiAnalysis && (
+              <>
               <div style={{ fontWeight: 'bold', fontSize: '15px', color: '#1a202c', marginBottom: '8px' }}>
                 AI 综合分析
               </div>
@@ -1642,11 +2320,17 @@ const CombinedReportPage: React.FC = () => {
                 >
                   {aiText}
                 </div>
-              ) : null}
+              ) : (
+                <div style={{ fontSize: '12.5px', color: '#a0aec0' }}>
+                  尚未生成 AI 综合分析，可点击顶部「AI 综合分析」生成。
+                </div>
+              )}
+              </>
+              )}
 
               {/* 各量表得分概览 */}
               {scoreBars.length > 0 && (
-                <div style={{ marginTop: '14px' }}>
+                <div className="report-keep-together" style={{ marginTop: '14px', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
                   <div style={{ fontSize: '13px', fontWeight: 600, color: '#2d3748', marginBottom: '6px' }}>
                     各量表得分概览
                   </div>
@@ -1679,12 +2363,68 @@ const CombinedReportPage: React.FC = () => {
                 </div>
               )}
 
-              {/* 因子雷达图已下沉到每个量表结果解读下方，此处不再重复绘制 */}
+              {/* 综合量表报告：整体可靠性评估（含 AI 可靠性复核） */}
+              {displayRecords.length > 0 && showReliability && (
+                <div className="report-keep-together" style={{ marginTop: '14px', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '10px 12px', background: '#f7fafc', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '6px' }}>
+                    <div style={{ fontSize: '13px', fontWeight: 600, color: '#2d3748' }}>
+                      综合可靠性评估
+                    </div>
+                    <div className="print:hidden" style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                      {overallReliability.missing > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => void handleBackfillAllReliability()}
+                          disabled={reliabilitySaving}
+                          style={{ fontSize: '12px', color: '#2b6cb0', border: '1px solid #90cdf4', borderRadius: '4px', padding: '2px 8px', background: '#fff', cursor: 'pointer', opacity: reliabilitySaving ? 0.6 : 1 }}
+                        >
+                          {reliabilitySaving ? '补算中…' : '增加可靠性评估'}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: '#4a5568', lineHeight: 1.8 }}>
+                    整体可靠性：
+                    <span style={{ fontWeight: 600, color: overallReliability.level === 'low' ? '#c53030' : overallReliability.level === 'medium' ? '#b7791f' : overallReliability.level === 'high' ? '#2f855a' : '#718096' }}>
+                      {overallReliability.level === 'low' ? '低' : overallReliability.level === 'medium' ? '中' : overallReliability.level === 'high' ? '高' : '未评估'}
+                    </span>
+                    {'　'}已评估 {overallReliability.count}/{displayRecords.length} 份量表
+                    {overallReliability.count > 0 ? `　平均 ${overallReliability.score} 分` : ''}
+                    {overallReliability.backfilled ? '　（含历史补算）' : ''}
+                  </div>
+                  <div style={{ fontSize: '12.5px', color: '#4a5568', lineHeight: 1.8 }}>
+                    AI 可靠性：
+                    <span style={{ fontWeight: 600, color: aiReliabilitySummary.level === 'low' ? '#c53030' : aiReliabilitySummary.level === 'medium' ? '#b7791f' : aiReliabilitySummary.level === 'high' ? '#2f855a' : '#718096' }}>
+                      {aiReliabilitySummary.level === 'low' ? '低' : aiReliabilitySummary.level === 'medium' ? '中' : aiReliabilitySummary.level === 'high' ? '高' : '未评估'}
+                    </span>
+                    {aiReliabilitySummary.count > 0
+                      ? `　已 AI 复核 ${aiReliabilitySummary.count}/${displayRecords.length} 份量表　平均 ${aiReliabilitySummary.score} 分`
+                      : '　尚未做 AI 复核'}
+                  </div>
+                  <div style={{ marginTop: '4px', fontSize: '12px', color: '#718096', lineHeight: 1.9 }}>
+                    {displayRecords.map((r) => {
+                      const rel = r.reliability && typeof r.reliability === 'object' ? r.reliability : null;
+                      const label = rel?.level === 'low' ? '低' : rel?.level === 'medium' ? '中' : rel?.level === 'high' ? '高' : '未评估';
+                      const aiLabel = rel?.ai?.level === 'low' ? 'AI低' : rel?.ai?.level === 'medium' ? 'AI中' : rel?.ai?.level === 'high' ? 'AI高' : '';
+                      return `${dispScaleName(r.scaleName) || r.scaleKey}：${label}${rel?.backfilled ? '（历史补算）' : ''}${aiLabel ? `／${aiLabel}${typeof rel?.ai?.score === 'number' ? ` ${rel.ai.score}` : ''}` : ''}`;
+                    }).join('　')}
+                  </div>
+                  {aiReliabilitySummary.count > 0 && (
+                    <div style={{ marginTop: '4px', fontSize: '11.5px', color: '#718096', lineHeight: 1.8 }}>
+                      {displayRecords
+                        .filter((r) => r.reliability && typeof r.reliability === 'object' && r.reliability.ai?.comment)
+                        .map((r) => `${dispScaleName(r.scaleName) || r.scaleKey}：${r.reliability?.ai?.comment}`)
+                        .join('；')}
+                    </div>
+                  )}
+                </div>
+              )}
+
             </div>
           )}
 
           {/* 右下签名区：主试人在上、日期在下，标签等宽两端对齐（左端/冒号/右端三处对齐），块整体右贴容器边界 */}
-          <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '28px', fontSize: '14px', color: '#1a202c' }}>
+          <div className="report-signature-tail" style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '28px', fontSize: '14px', color: '#1a202c' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap' }}>
                 <span style={{ display: 'inline-block', width: '4.6em', textAlign: 'justify', textAlignLast: 'justify', fontSize: '14px' }}>主 试 人：</span>
@@ -1752,13 +2492,24 @@ const CombinedReportPage: React.FC = () => {
             }}
           >
             <span>{FOOTER_LEFT}</span>
-                    <span>第 1 页</span>
+                    <span className="print-hide">第 1 页</span>
           </div>
         </div>
       </div>
 
       {/* 打印样式 */}
       <style>{`
+        /* 屏幕统一按 A4 真宽 210mm 渲染（201-768 与桌面同一条规则）：
+           打印是 @page A4、正文可用 170mm，屏幕若随容器铺到 928px，正文会到 777px，
+           表格列宽与换行跟打印对不上。窄屏靠外层 overflow-x-auto 横滑。 */
+        @media screen {
+          .a4-report-page {
+            width: 210mm !important;
+            min-width: 210mm !important;
+            max-width: 210mm !important;
+            margin: 0 auto !important;
+          }
+        }
         @media print {
           @page {
             size: A4 portrait;
@@ -1801,6 +2552,11 @@ const CombinedReportPage: React.FC = () => {
           .a4-report-page {
             box-shadow: none !important;
             margin: 0 !important;
+            /* 打印也锁死 210mm：否则 width:100% 会被外层桌面容器带成 928px，
+               同一份报告在 1440 与 390 上打印出不同的分页 */
+            width: 210mm !important;
+            min-width: 210mm !important;
+            max-width: 210mm !important;
             page-break-after: avoid;
             break-after: avoid;
           }
@@ -1819,7 +2575,7 @@ const CombinedReportPage: React.FC = () => {
             visibility: hidden;
           }
           .report-page-wrap, .report-page-wrap * {
-            visibility: visible;
+            visibility: visible !important;
           }
           .report-page-wrap {
             position: absolute;

@@ -16,7 +16,6 @@ import {
   BadRequestException,
   NotFoundException,
   UnauthorizedException,
-  ForbiddenException,
 } from '@nestjs/common';
 import { PATH_METADATA, METHOD_METADATA } from '@nestjs/common/constants';
 import {
@@ -3135,9 +3134,6 @@ export class HisController {
   @NeedLogin()
   @Post('admin/cleanup-test-data')
   async cleanupTestData(@Req() req: Request) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new ForbiddenException('生产环境已关闭批量测试数据清理入口');
-    }
     const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
     await this.hisService.getCurrentUser(token);
     return this.hisService.runCleanupTestData();
@@ -3148,9 +3144,6 @@ export class HisController {
   // 管理员重置业务数据（清空患者/医嘱/费用等，保留基础字典和用户）
   @Post('admin/reset-business-data')
   async resetBusinessData(): Promise<HisResetBusinessDataResponse> {
-    if (process.env.NODE_ENV === 'production') {
-      throw new ForbiddenException('生产环境已关闭业务数据重置');
-    }
     return this.hisService.resetBusinessData();
   }
 

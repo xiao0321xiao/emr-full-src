@@ -1,6 +1,8 @@
 import type { HospitalCertificate } from '@shared/api.interface';
+import stampImg from '@client/src/assets/hospital-stamp.gif';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+import { CERT_STAMP_SIZE_MM, resolveCertificateRegNo } from '@client/src/utils/certificate-constants';
 
 // docx 库按需加载（首次导出住院证 Word 时才引入，约 300KB+）
 interface DocxModule {
@@ -12,6 +14,10 @@ interface DocxModule {
   BorderStyle: { SINGLE: string; NIL: string; NONE: string };
   ImageRun: new (options: unknown) => unknown;
   convertInchesToTwip: (inches: number) => number;
+  convertMillimetersToTwip: (millimeters: number) => number;
+  HorizontalPositionRelativeFrom: { COLUMN: string; MARGIN: string; PAGE: string };
+  VerticalPositionRelativeFrom: { PARAGRAPH: string; MARGIN: string; PAGE: string };
+  TextWrappingType: { NONE: string };
   Table: new (options: unknown) => unknown;
   TableRow: new (options: unknown) => unknown;
   TableCell: new (options: unknown) => unknown;
@@ -92,7 +98,11 @@ async function loadImageBase64(url: string): Promise<{ data: string; width: numb
   });
 }
 
-export async function exportHospitalCertificateToDocx(data: HospitalCertificate): Promise<void> {
+export async function exportHospitalCertificateToDocx(
+  data: HospitalCertificate,
+  options?: { stamped?: boolean },
+): Promise<void> {
+  const stamped = options?.stamped ?? true;
   const docx = await getDocx();
   const {
     Document,
@@ -103,6 +113,10 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
     BorderStyle,
     ImageRun,
     convertInchesToTwip,
+    convertMillimetersToTwip,
+    HorizontalPositionRelativeFrom,
+    VerticalPositionRelativeFrom,
+    TextWrappingType,
     Table,
     TableRow,
     TableCell,
@@ -201,7 +215,7 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
                   alignment: AlignmentType.RIGHT,
                   children: [
                     new TextRun({
-                      text: `登记号：${data.registrationNo || ''}`,
+                      text: `登记号：${resolveCertificateRegNo(data)}`,
                       size: 20,
                       font: FONT_SONG,
                     }),
@@ -314,6 +328,10 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
       children: [
         new TextRun({ text: '预约病区：', size: BODY_SIZE, font: FONT_SONG }),
         new TextRun({ text: data.appointmentWard || '', size: BODY_SIZE, font: FONT_SONG }),
+        // 与网页预览一致：有床位时同一行补「床位：xxx床」
+        ...(data.appointmentBed
+          ? [new TextRun({ text: `\u3000\u3000床位：${data.appointmentBed}床`, size: BODY_SIZE, font: FONT_SONG })]
+          : []),
       ],
       spacing: LINE_SPACING,
     }),
@@ -352,14 +370,57 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
     }),
   );
 
-  // 申请科室/开证医师
+  // 申请科室/开证医师（行内叠加公章：衬于文字下方，居中压在开证医师姓名上）
+  const doctorName = data.prescribingDoctorName || '';
+  const applyDept = data.applyDepartment || '';
+  let stampRun: unknown = null;
+  if (stamped) {
+    try {
+      const stamp = await loadImageBase64(stampImg);
+      // 与网页版共用同一常量：6cm 见方；12pt 宋体一个汉字约 4.233mm
+      const stampWidthMm = CERT_STAMP_SIZE_MM;
+      const stampWidthPx = Math.round((stampWidthMm / 25.4) * 96);
+      const stampHeightPx = Math.round(stampWidthPx * (stamp.height / stamp.width));
+      const charW = 4.233;
+      // “申请科室：”5字 + 科室 + 3个全角空格 + “开证医师：”5字，姓名中心位置
+      const nameCenterMm = (5 + applyDept.length + 3 + 5 + doctorName.length / 2) * charW;
+      const offsetXMm = Math.max(0, nameCenterMm - stampWidthMm / 2);
+      // 段内文本行高约 9.5mm，章中心对齐文字中心
+      const offsetYMm = 9.5 / 2 - stampWidthMm / 2;
+      stampRun = new TextRun({
+        children: [
+          new ImageRun({
+            data: stamp.data,
+            transformation: { width: stampWidthPx, height: stampHeightPx },
+            type: 'png',
+            floating: {
+              horizontalPosition: {
+                relative: HorizontalPositionRelativeFrom.COLUMN,
+                offset: convertMillimetersToTwip(offsetXMm),
+              },
+              verticalPosition: {
+                relative: VerticalPositionRelativeFrom.PARAGRAPH,
+                offset: convertMillimetersToTwip(offsetYMm),
+              },
+              wrap: { type: TextWrappingType.NONE },
+              behindDocument: true,
+            },
+          }),
+        ],
+      });
+    } catch {
+      stampRun = null;
+    }
+  }
+
   children.push(
     new Paragraph({
       children: [
         new TextRun({ text: '申请科室：', size: BODY_SIZE, font: FONT_SONG }),
-        new TextRun({ text: data.applyDepartment || '', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: applyDept, size: BODY_SIZE, font: FONT_SONG }),
         new TextRun({ text: '\u3000\u3000\u3000开证医师：', size: BODY_SIZE, font: FONT_SONG }),
-        new TextRun({ text: data.prescribingDoctorName || '', size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: doctorName, size: BODY_SIZE, font: FONT_SONG }),
+        ...(stampRun ? [stampRun] : []),
       ],
       spacing: LINE_SPACING,
     }),
@@ -504,7 +565,7 @@ export async function exportHospitalCertificateToDocx(data: HospitalCertificate)
   });
 
   const blob = await Packer.toBlob(doc);
-  const fileName = `住院证_${data.registrationNo || data.patientName || '未命名'}.docx`;
+  const fileName = `住院证_${resolveCertificateRegNo(data) || data.patientName || '未命名'}.docx`;
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;

@@ -546,6 +546,7 @@ export default function SurgeryRequestPage() {
         outpatientNo: safeOutpatientNo,
         medicalRecordNo: safeMedicalRecordNo,
         requestNo: generatedNo,
+        status: 'draft',
         diagnosis: diagnosisStr,
         surgeryName: allSurgeryNamesStr || form.surgeryName || '未指定手术',
         surgeryCode: primary.surgeryCode || form.surgeryCode || '',
@@ -2480,8 +2481,10 @@ export default function SurgeryRequestPage() {
                   onValueChange={handleWardChange}
                   disabled={!form.department}
                 >
-                  <SelectTrigger className="h-9">
-                    <SelectValue placeholder={form.department ? '请选择病区' : '请先选择申请科室'} />
+                  <SelectTrigger className="h-9 w-full">
+                    <span className={form.ward ? '' : 'text-muted-foreground'}>
+                      {form.ward || (form.department ? '请选择病区' : '请先选择申请科室')}
+                    </span>
                   </SelectTrigger>
                   <SelectContent>
                     {wardOptions.map((w) => (
@@ -3208,8 +3211,10 @@ export default function SurgeryRequestPage() {
                   onValueChange={handleWardChange}
                   disabled={!form.department}
                 >
-                  <SelectTrigger className="h-9">
-                    <SelectValue placeholder={form.department ? '请选择病区' : '请先选择申请科室'} />
+                  <SelectTrigger className="h-9 w-full">
+                    <span className={form.ward ? '' : 'text-muted-foreground'}>
+                      {form.ward || (form.department ? '请选择病区' : '请先选择申请科室')}
+                    </span>
                   </SelectTrigger>
                   <SelectContent>
                     {wardOptions.map((w) => (

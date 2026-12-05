@@ -57,8 +57,8 @@ const Layout = () => {
   return (
     <div className="min-h-screen bg-[#f7fafc] flex flex-col">
       <header className="bg-white border-b border-gray-200 sticky top-0 z-20 print:hidden" data-print="hide">
-        <div className="max-w-[960px] mx-auto px-4 md:px-6 h-14 flex items-center justify-between">
-          <Link to="/" className="flex items-center gap-2">
+        <div className="max-w-[960px] mx-auto px-2 sm:px-4 md:px-6 h-14 flex items-center justify-between gap-2">
+          <Link to="/" className="flex min-w-0 items-center gap-2 flex-shrink-0">
             <div className="w-8 h-8 rounded-lg bg-[#3182ce] flex items-center justify-center">
               <svg
                 className="w-5 h-5 text-white"
@@ -74,18 +74,18 @@ const Layout = () => {
                 />
               </svg>
             </div>
-            <h1 className="text-base md:text-lg font-bold text-[#1a202c]">
+            <h1 className="text-[15px] sm:text-base md:text-lg font-bold text-[#1a202c] whitespace-nowrap">
               心理测评助手
             </h1>
           </Link>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1 sm:gap-2 flex-shrink-0">
             <Link
               to="/hospital"
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#4a5568] hover:text-[#3182ce] rounded-lg hover:bg-[#ebf8ff] transition-colors"
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#4a5568] hover:text-[#3182ce] rounded-lg hover:bg-[#ebf8ff] transition-colors whitespace-nowrap"
             >
               <Building2 size={16} strokeWidth={2} />
-              <span className="hidden sm:inline">HIS系统</span>
+              <span>HIS系统</span>
             </Link>
             {/* 用户入口 */}
             {isLoggedIn ? (
@@ -131,20 +131,20 @@ const Layout = () => {
             ) : (
               <Link
                 to="/user/login"
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#3182ce] font-medium rounded-lg hover:bg-[#ebf8ff] transition-colors"
+                className="flex items-center gap-1.5 px-2 sm:px-3 py-1.5 text-sm text-[#3182ce] font-medium rounded-lg hover:bg-[#ebf8ff] transition-colors whitespace-nowrap"
               >
                 <User size={16} strokeWidth={2} />
-                <span>登录/注册</span>
+                <span className="whitespace-nowrap">登录/注册</span>
               </Link>
             )}
 
             {/* 管理员入口（保留原有） */}
             <Link
               to="/admin/login"
-              className="flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#4a5568] hover:text-[#3182ce] rounded-lg hover:bg-[#ebf8ff] transition-colors"
+              className="hidden sm:flex items-center gap-1.5 px-3 py-1.5 text-sm text-[#4a5568] hover:text-[#3182ce] rounded-lg hover:bg-[#ebf8ff] transition-colors whitespace-nowrap"
             >
               <Settings size={16} strokeWidth={2} />
-              <span className="hidden sm:inline">管理</span>
+              <span>管理</span>
             </Link>
 
             <ThemeToggle />

@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { DatePicker } from '@client/src/components/ui/date-picker';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -95,6 +95,10 @@ const ClinicListPage = () => {
   const customNameLookup = buildCustomNameLookup(customDiagnoses);
   const [allRecords, setAllRecords] = useState<MergedRecord[]>([]);
   const [query, setQuery] = useState('');
+  // 表格 1120px 固定列宽，窄屏必须在容器内左右滑动才能看到科室/诊断/状态/操作，
+  // 这里按实际是否溢出决定是否给滑动提示，避免宽屏也挂一条没用的提示。
+  const tableScrollRef = useRef<HTMLDivElement | null>(null);
+  const [tableOverflow, setTableOverflow] = useState(false);
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [loading, setLoading] = useState(true);
@@ -129,6 +133,21 @@ const ClinicListPage = () => {
   const HIS_UPLOADED_KEY = 'his_uploaded_medical_records';
 
   const SYNCED_IDS_KEY = 'his_outpatient_synced_ids';
+
+  // 列表表格是否溢出（窄屏需要横滑才能看到状态/操作）
+  useEffect(() => {
+    const el = tableScrollRef.current;
+    if (!el) return;
+    const check = () => setTableOverflow(el.scrollWidth > el.clientWidth + 1);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    window.addEventListener('resize', check);
+    return () => {
+      ro.disconnect();
+      window.removeEventListener('resize', check);
+    };
+  }, [loading, page, pageSize]);
 
   const loadRecords = async () => {
     setLoading(true);
@@ -1146,14 +1165,14 @@ const ClinicListPage = () => {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <Link
-                to="/hospital"
+                to="/clinic"
                 onClick={(e) => {
                   try {
                     // 正常跳转，React Router 处理
                   } catch (err: unknown) {
                     logger.warn('导航跳转异常', err);
                     e.preventDefault();
-                    navigate('/hospital');
+                    navigate('/clinic');
                   }
                 }}
                 className="text-white/65 hover:text-white flex items-center gap-1 text-sm transition-colors"
@@ -1264,7 +1283,7 @@ const ClinicListPage = () => {
           {/* 查询与批量操作栏 */}
           <div className="mb-3 bg-white border border-[#d6e4f0] rounded-[3px] shadow-sm">
             <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-3 flex-1 min-w-0" style={{ minWidth: 420 }}>
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-2 flex-1 min-w-0 basis-full sm:basis-auto">
                 <label className="flex items-center gap-2 cursor-pointer text-xs text-[#4a5568] shrink-0 select-none">
                   <input
                     type="checkbox"
@@ -1280,7 +1299,7 @@ const ClinicListPage = () => {
                     )}
                   </span>
                 </label>
-                <div className="relative w-full max-w-[380px]">
+                <div className="relative w-full max-w-[380px] min-w-0 flex-1 sm:basis-auto">
                   <Search className="w-4 h-4 text-[#a0aec0] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <input
                     type="text"
@@ -1368,7 +1387,12 @@ const ClinicListPage = () => {
                {records.length > 0 ? (
               <>
              <div className="bg-white border border-[#d6e4f0] rounded-[3px] shadow-sm overflow-hidden">
-               <div className="overflow-x-auto">
+               {tableOverflow ? (
+                 <div className="px-3 py-1.5 text-[11px] text-[#718096] bg-[#f7fafc] border-b border-[#e6eff8]">
+                   表格较宽，可左右滑动查看科室、诊断、状态与操作；点任意一行可直接打开病历
+                 </div>
+               ) : null}
+               <div className="overflow-x-auto" ref={tableScrollRef}>
                  <table className="w-full min-w-[1120px] table-fixed border-collapse">
                    <thead>
                      <tr className="h-10 bg-[#edf4fb] text-[#274c77] text-[12px] font-semibold border-b-2 border-[#2b6cb0]">

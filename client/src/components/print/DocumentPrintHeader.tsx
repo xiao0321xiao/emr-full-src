@@ -183,9 +183,7 @@ export function buildDocumentHeaderHtml(
 <div class="${cls} is-ready" style="width:100%;display:block;visibility:visible;opacity:1;" data-emblem-mode="${emblemMode}" data-name-row-scale="${nameRowScale}" data-measured="true">
   <div class="doc-header-row-wrap" data-role="header-row-wrap">
     <div class="doc-header-row" data-role="header-row">
-      <span class="doc-emblem-wrap" data-role="emblem-wrap">
-        <img src="${emblemUrl}" alt="医院院徽" class="doc-hospital-emblem print-emblem-visible" data-emblem="true" style="width:${EMBLEM_DEFAULT_PX}px;height:${EMBLEM_DEFAULT_PX}px;display:block !important;visibility:visible !important;opacity:1 !important;background:transparent;object-fit:contain;border-radius:50%;flex-shrink:0;-webkit-print-color-adjust:exact;print-color-adjust:exact;" />
-      </span>
+      <span class="doc-emblem-wrap" data-role="emblem-wrap" role="img" aria-label="医院院徽" style="width:${EMBLEM_DEFAULT_PX}px;height:${EMBLEM_DEFAULT_PX}px;flex:0 0 ${EMBLEM_DEFAULT_PX}px;background-image:url('${emblemUrl}');background-repeat:no-repeat;background-position:center center;background-size:contain;display:block !important;visibility:visible !important;opacity:1 !important;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></span>
       <div class="doc-hospital-names" data-role="hospital-names">
         <div class="doc-hospital-name-cn" data-role="cn-name">${cnSpansHtml}</div>
         ${hospitalEnName ? `<div class="doc-hospital-name-en" data-role="en-name">${hospitalEnName}</div>` : ''}
@@ -206,7 +204,7 @@ export const DOCUMENT_HEADER_CSS = `
 .doc-print-header .doc-header-row-wrap { width: 100%; display: flex; justify-content: center; overflow: visible; visibility: visible; opacity: 1; transition: none !important; }
 .doc-print-header .doc-header-row { display: flex; align-items: center; justify-content: center; gap: ${EMBLEM_GAP_PX}px; margin-bottom: 4px; transition: none !important; }
 .doc-print-header .doc-emblem-wrap { flex-shrink: 0; display: flex; align-items: center; overflow: visible; visibility: visible; opacity: 1; transition: none !important; filter: none; }
-.doc-print-header .doc-hospital-emblem { width: ${EMBLEM_DEFAULT_PX}px; height: ${EMBLEM_DEFAULT_PX}px; border-radius: 50%; object-fit: contain; flex-shrink: 0; display: block; background: transparent; transition: none !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.doc-print-header .doc-hospital-emblem { width: ${EMBLEM_DEFAULT_PX}px; height: ${EMBLEM_DEFAULT_PX}px; max-width: none !important; border-radius: 50%; object-fit: contain; flex-shrink: 0; display: block; background: transparent; transition: none !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .doc-print-header .print-emblem-visible { display: block !important; visibility: visible !important; opacity: 1 !important; }
 @media print {
   .doc-print-header .doc-emblem-wrap { display: flex !important; align-items: center !important; visibility: visible !important; opacity: 1 !important; overflow: visible !important; }

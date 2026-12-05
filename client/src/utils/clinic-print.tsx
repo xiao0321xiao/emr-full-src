@@ -18,6 +18,7 @@ import type {
   ClinicSpecialtyExamItem,
 } from '@shared/api.interface';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getScaleAssessor } from '@client/src/data/scales';
 import { normalizeDiagnosisList, resolveDiagnosisItemName } from '@client/src/utils/icd-diagnosis-map';
 import type { CustomDiagnosis } from '@shared/api.interface';
 import { buildCustomNameLookup } from '@client/src/hooks/use-custom-diagnoses';
@@ -158,6 +159,53 @@ const appendResultsToScaleNames = (
   return appended.join('、');
 };
 
+/**
+ * 把辅助检查文本里的心理量表行按真实测评结果改写成【已查】+分数/等级/日期。
+ * 没有结果的量表行保持【待查】，非量表行原样返回。
+ * 供门诊咨询记录等自建文书模板复用，保证与病历页打印口径一致。
+ */
+export function enrichAuxExamScaleLines(
+  text: string,
+  results: ClinicAssessmentResult[],
+): string {
+  if (!text || results.length === 0) return text;
+  return text
+    .split('\n')
+    .map((line) => {
+      const trimmed = line.trim();
+      if (!trimmed) return line;
+      const hasStatus = /^(\d+[.、]\s*)?[【[]?(待查|已查)[】\]]?/.test(trimmed);
+      const keys = extractScaleKeysFromText(trimmed);
+      if (!hasStatus && keys.length === 0) return line;
+      const idx = trimmed.indexOf('：');
+      let pureName = (idx === -1 ? trimmed : trimmed.slice(0, idx)).trim();
+      pureName = pureName.replace(/^\d+[.、]\s*/, '');
+      for (const p of ['【待查】', '[待查]', '【已查】', '[已查]']) {
+        if (pureName.startsWith(p)) {
+          pureName = pureName.slice(p.length).trim();
+          break;
+        }
+      }
+      pureName = pureName.replace(/（扫码测评）$/, '').trim();
+      if (!pureName) return line;
+      const resultText = appendResultsToScaleNames(pureName, results);
+      if (resultText !== pureName) return resultText;
+      return /【待查】|\[待查\]/.test(trimmed) ? `【待查】${pureName}` : trimmed;
+    })
+    .join('\n');
+};
+
+/**
+ * 正式病历里不出现「（扫码测评）」这类工作流标注，也不出现「（自评）/（他评）」
+ * 这类评定角色后缀（角色由检查单状态列表达，且医生可把他评改成患者作答，
+ * 落库文本里的「他评」会与实际不符）。
+ */
+export const stripAuxScaleAnnotations = (line: string): string =>
+  line
+    .replace(/[（(]扫码测评[）)]/g, '')
+    .replace(/[（(](?:自评|他评)[）)]/g, '')
+    .replace(/[ \t]+$/g, '');
+
 const dedupAuxExam = (text: string): string => {
   if (!text) return text;
   const lines = text.split('\n').filter((l) => l.trim());
@@ -295,7 +343,12 @@ export function buildPrintHtml(
   assessmentResults?: ClinicAssessmentResult[],
   signatureVisible?: Record<string, boolean>,
   signatureDataUrls?: Record<string, string>,
-  options?: { autoPrint?: boolean; emblemDataUrl?: string; stamped?: boolean; customDiagnoses?: CustomDiagnosis[] },
+  options?: {
+    autoPrint?: boolean;
+    emblemDataUrl?: string;
+    stamped?: boolean;
+    customDiagnoses?: CustomDiagnosis[];
+  },
 ): string {
   const { autoPrint = false, emblemDataUrl, stamped = false, customDiagnoses } = options ?? {};
   const customNameLookup = buildCustomNameLookup(customDiagnoses);
@@ -571,10 +624,26 @@ export function buildPrintHtml(
     .map((line: string) => {
       if (!line.includes('（扫码测评）')) {
         const idx = line.indexOf('：');
-        if (idx === -1 || !line.slice(idx + 1).trim()) {
-          const rawName = idx === -1 ? line.trim() : line.slice(0, idx).trim();
-          const name = rawName.replace(/^【待查】/, '').replace(/^\[待查\]/, '').trim();
-          return name ? `【待查】${name}` : '';
+        const restText = idx > 0 ? line.slice(idx + 1).trim() : '';
+        const onlyPending = !restText || /^[【\[]?待查[】\]]?$/.test(restText);
+        if (idx === -1 || onlyPending) {
+          const rawName = (idx === -1 ? line : line.slice(0, idx)).trim();
+          const prefix = (rawName.match(/^([0-9]+[.、]\s*)/) || [])[1] || '';
+          const pendingName = rawName
+            .replace(/^[0-9]+[.、]\s*/, '')
+            .replace(/^【待查】/, '')
+            .replace(/^\[待查\]/, '')
+            .replace(/【待查】$/, '')
+            .replace(/\[待查\]$/, '')
+            .trim();
+          // 旧版/手工录入的心理量表行常写成“1. 抑郁自评量表（SDS）【待查】”，
+          // 有的在进入打印前已被 normalize 去掉【待查】。这类行没有“（扫码测评）”
+          // 后缀，但同样要按已关联的真实结果替换，否则病历会一直显示【待查】。
+          if (pendingName && safeResults.length > 0) {
+            const pendingResult = appendResultsToScaleNames(pendingName, safeResults);
+            if (pendingResult !== pendingName) return `${prefix}${pendingResult}`;
+          }
+          return pendingName ? `${prefix}【待查】${pendingName}` : '';
         }
         return line;
       }
@@ -613,16 +682,22 @@ export function buildPrintHtml(
   const auxExamScaleKeys = extractScaleKeysFromText(auxExamRaw || '');
   // 合并：只有当辅助检查文本中没有量表行时，才添加psychAuxExamLines（兼容旧数据）
   const extraPsychLines = auxExamScaleKeys.length > 0 ? [] : psychAuxExamLines;
-  const allAuxExamLines = [...auxExamLines, ...extraPsychLines];
+  const allAuxExamLines = [...auxExamLines, ...extraPsychLines].map(stripAuxScaleAnnotations);
   const auxExamPrintText = allAuxExamLines.join('\n');
 
   const allScaleKeys = Array.from(new Set([...auxExamScaleKeys, ...psychScaleKeys]));
-  // 二维码只带尚未出结果的量表，已完成的量表不再让患者重复扫码测评
+  // 二维码只带尚未出结果的「患者自评」量表（含医生手工转给患者作答的他评量表），
+  // 已完成的量表不再让患者重复扫码，医师/护士他评量表也不进患者二维码
+  const selfOverrideKeys = new Set(
+    (record as ClinicRecord & { scaleSelfKeys?: string[] }).scaleSelfKeys ?? [],
+  );
   const pendingScaleKeys = allScaleKeys.filter(
     (k: string) =>
       !safeResults.some(
         (r: ClinicAssessmentResult) => r.scaleKey?.toLowerCase() === k.toLowerCase(),
-      ),
+      ) &&
+      (selfOverrideKeys.has(k) ||
+        getScaleAssessor(getAssessmentScaleDisplayName(k)) === 'self'),
   );
   // 二维码：放到辅助检查区末尾
   let auxExamQrHtml = '';
@@ -848,7 +923,9 @@ export function buildPrintHtml(
     const sigUrl = getDoctorSignature(name);
     return sigUrl ? new URL(sigUrl, window.location.href).href : '';
   };
-  const signaturesHtml = `<div class="signatures-wrap" style="position: relative; overflow: visible;">
+  // 未盖公章时不需要为 42mm 印章区预留高度：留 42mm 会让内容差一点点放不下，
+  // 整块签名被顶到第 2 页，打印出来第二页只有一行「医师签名」。
+  const signaturesHtml = `<div class="signatures-wrap${stamped ? '' : ' no-stamp'}" style="position: relative; overflow: visible;">
     <div class="signatures-grid" style="display:flex;flex-wrap:wrap;gap:8px 24px;align-items:center;width:100%;">
       ${displayDoctors.length > 0
         ? displayDoctors
@@ -882,28 +959,27 @@ export function buildPrintHtml(
               'position:relative',
               'z-index:2',
               'overflow:visible',
+              'padding-right:12px',
               `flex:0 0 calc(50% - 12px)`,
               isLastSingle ? 'margin-left:auto' : '',
             ].filter(Boolean).join(';');
             return `<div class="signature-item" style="${itemStyle};">
-              <span class="sig-label" style="flex-shrink:0;font-size:10.5pt;color:#000;text-align:right;height:42px;line-height:42px;white-space:nowrap;overflow:visible;">医师签名：</span>
-              <span class="sig-name" style="flex-shrink:0;font-size:10.5pt;color:#000;font-weight:600;text-align:left;height:42px;line-height:42px;position:relative;z-index:1;">${name}</span>
+              <span class="sig-label" style="flex-shrink:0;font-size:10.5pt;color:#000;text-align:right;height:42px;line-height:42px;white-space:nowrap;overflow:visible;position:relative;">医师签名<span class="sig-colon-anchor" style="display:inline-block;position:relative;z-index:1;line-height:42px;overflow:visible;">：</span></span>
+              <span class="sig-name" style="flex-shrink:0;font-size:10.5pt;color:#000;font-weight:600;text-align:left;height:42px;line-height:42px;position:relative;z-index:1;">${name}${stamped ? `<img src="${stampAbsUrl}" class="per-sig-stamp" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:42mm!important;height:42mm!important;max-width:none!important;z-index:-1;opacity:0.82;mix-blend-mode:multiply;pointer-events:none;object-fit:contain;" alt="医院业务专用章"/>` : ''}</span>
               ${showSig
                 ? `<span class="sig-image-box" style="flex-shrink:0;display:inline-flex;align-items:center;justify-content:flex-start;width:auto;height:42px;overflow:visible;position:relative;">
                      <img src="${sigAbsUrl}" class="signature-img" style="height:36px;width:auto;display:block;object-fit:contain;vertical-align:middle;background:transparent;filter:contrast(1.15) brightness(0.95);" alt="${name} 签名" onerror="this.style.display='none';"/>
-                     ${stamped ? `<img src="${stampAbsUrl}" class="per-sig-stamp" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:227px;height:227px;z-index:5;opacity:0.85;pointer-events:none;object-fit:contain;" alt="医院业务专用章"/>` : ''}
                    </span>`
                 : `<span class="sig-image-box" style="flex-shrink:0;display:inline-flex;align-items:center;justify-content:flex-start;width:124px;height:42px;overflow:visible;position:relative;">
                      <span class="signature-blank" style="display:inline-block;width:124px;height:42px;border-bottom:1px solid #2d3748;position:relative;z-index:1;"></span>
-                     ${stamped ? `<img src="${stampAbsUrl}" class="per-sig-stamp" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:227px;height:227px;z-index:5;opacity:0.85;pointer-events:none;object-fit:contain;" alt="医院业务专用章"/>` : ''}
                    </span>`
               }
             </div>`;
           })
           .join('')
-        : `<div class="signature-item" style="display:flex;align-items:center;justify-content:flex-end;gap:6px;height:44px;line-height:1;white-space:nowrap;word-break:keep-all;writing-mode:horizontal-tb;flex-wrap:nowrap;position:relative;z-index:2;overflow:visible;flex:0 0 calc(50% - 12px);margin-left:auto;">
-            <span class="sig-label" style="flex-shrink:0;font-size:10.5pt;color:#000;text-align:right;height:42px;line-height:42px;white-space:nowrap;overflow:visible;">医师签名：</span>
-            <span class="sig-name" style="flex-shrink:0;font-size:10.5pt;color:#000;font-weight:600;text-align:left;height:42px;line-height:42px;position:relative;z-index:1;">&nbsp;</span>
+        : `<div class="signature-item" style="display:flex;align-items:center;justify-content:flex-end;gap:6px;height:44px;line-height:1;white-space:nowrap;word-break:keep-all;writing-mode:horizontal-tb;flex-wrap:nowrap;position:relative;z-index:2;overflow:visible;padding-right:12px;flex:0 0 calc(50% - 12px);margin-left:auto;">
+            <span class="sig-label" style="flex-shrink:0;font-size:10.5pt;color:#000;text-align:right;height:42px;line-height:42px;white-space:nowrap;overflow:visible;position:relative;">医师签名<span class="sig-colon-anchor" style="display:inline-block;position:relative;z-index:1;line-height:42px;overflow:visible;">：</span></span>
+            <span class="sig-name" style="flex-shrink:0;font-size:10.5pt;color:#000;font-weight:600;text-align:left;height:42px;line-height:42px;position:relative;z-index:1;">&nbsp;${stamped ? `<img src="${stampAbsUrl}" class="per-sig-stamp" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:42mm!important;height:42mm!important;max-width:none!important;z-index:-1;opacity:0.82;mix-blend-mode:multiply;pointer-events:none;object-fit:contain;" alt="医院业务专用章"/>` : ''}</span>
             <span class="signature-blank" style="display:inline-block;width:124px;height:42px;border-bottom:1px solid #2d3748;position:relative;z-index:1;"></span>
           </div>`
       }
@@ -913,6 +989,15 @@ export function buildPrintHtml(
 
    // 科室显示：优先多选 departments，回退单选 department；统一走中文映射
    const deptDisplay = getClinicDepartmentDisplay(record.department, record.departments);
+
+   // 病史全空时（草稿/只开了检查单的病历）仍把五段病史印出来写「暂无」，
+   // 免得打印件只剩抬头和诊疗意见；只要有任意一段有内容，空段照旧省略，
+   // 避免凭空多出几行把短病历挤到第二页。
+   const historyEmptyFill =
+     !record.chiefComplaint && !record.presentIllness && !record.pastHistory &&
+     !record.personalHistory && !record.familyHistory
+       ? '暂无'
+       : '';
 
    return `
 <!DOCTYPE html>
@@ -925,6 +1010,12 @@ export function buildPrintHtml(
       @page {
          size: A4 portrait;
          margin: 20mm;
+         @bottom-center {
+           content: "第 " counter(page) " 页 共 " counter(pages) " 页";
+           font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+           font-size: 10px;
+           color: #94a3b8;
+         }
        }
      * {
        box-sizing: border-box;
@@ -974,9 +1065,9 @@ export function buildPrintHtml(
       display: flex;
       justify-content: space-between;
       align-items: flex-start;
-      font-size: 10pt;
+      font-size: 9.8pt;
       line-height: 1.3;
-      padding: 3px 0;
+      padding: 3px 1.5mm 3px 0;
       border-top: 1px solid #2d3748;
       border-bottom: 1px solid #2d3748;
     }
@@ -1116,9 +1207,9 @@ export function buildPrintHtml(
       font-style: normal;
     }
        .signatures-row {
-          margin-top: 12px;
-          margin-bottom: 4px;
-          padding-bottom: 20mm;
+          margin-top: 2px;
+          margin-bottom: 0;
+          padding-bottom: 0;
           page-break-inside: avoid;
           break-inside: avoid;
           display: flex;
@@ -1129,13 +1220,22 @@ export function buildPrintHtml(
           overflow: visible;
         }
        .signatures-wrap {
-         display: block;
+         display: flex;
+         align-items: center;
          width: 100%;
+         /* 盖章时按 42mm 公章的国标排版留 40mm，保证印章不被页边裁切；
+            不盖章时走 .no-stamp 分支（14mm），避免把内容顶到第 2 页只剩签名。 */
+         min-height: 40mm;
+         padding-bottom: 0;
          text-align: left;
          page-break-inside: avoid;
          break-inside: avoid;
          position: relative;
+         box-sizing: border-box;
          overflow: visible;
+       }
+       .signatures-wrap.no-stamp {
+         min-height: 14mm;
        }
        .signatures-grid {
          display: grid;
@@ -1184,6 +1284,14 @@ export function buildPrintHtml(
           height: 42px;
           overflow: visible;
         }
+        .per-sig-stamp {
+          width: 60mm !important;
+          height: 60mm !important;
+          min-height: 60mm !important;
+          max-width: none !important;
+          max-height: none !important;
+          object-fit: contain !important;
+        }
         .signature-img {
           max-height: 42px;
           height: 42px;
@@ -1222,7 +1330,9 @@ export function buildPrintHtml(
        }
        @media print {
          .print-paper {
-           padding: 0 0 18mm 0;
+           /* 页边距由 @page 的 20mm 提供；这里再留内边距会变成双层留白，
+              把只差一点点的病历顶出第二页（第 2 页只剩医师签名）。 */
+           padding: 0;
            width: 100%;
            margin: 0;
            background: transparent;
@@ -1235,13 +1345,32 @@ export function buildPrintHtml(
            overflow: visible !important;
          }
          .signatures-wrap {
-           padding-bottom: 32mm;
+           padding-bottom: 0;
+         }
+         /* 自然分页时避免把签名行、表格行从中间切断；标题不落在页底。 */
+         .signatures-wrap,
+         .signatures-row,
+         .signature-item,
+         table,
+         tr,
+         .row {
+           break-inside: avoid;
+           page-break-inside: avoid;
+         }
+         .section-title,
+         .section-heading {
+           break-after: avoid;
+           page-break-after: avoid;
+         }
+         .section-body p {
+           orphans: 2;
+           widows: 2;
          }
        }
        .signatures-wrap {
          overflow: visible !important;
-         min-height: 50mm;
-         padding-bottom: 30mm;
+         min-height: 40mm;
+         padding-bottom: 0;
        }
        .psych-results {
          padding-left: 2em;
@@ -1332,7 +1461,7 @@ export function buildPrintHtml(
   </style>
 </head>
  <body style="visibility: visible !important; display: block !important;">
-   <div class="print-paper">
+   <div class="print-paper${stamped ? '' : ' no-stamp'}">
    ${buildDocumentHeaderHtml({
      title: '门（急）诊病历',
      showDivider: false,
@@ -1350,15 +1479,15 @@ export function buildPrintHtml(
        <span>就诊日期：${visitDateStr}</span>
      </div>
 
-   ${textSection('主　　诉：', record.chiefComplaint, true)}
-  ${textSection('现　病　史：', record.presentIllness, true)}
-  ${textSection('既　往　史：', record.pastHistory, true)}
-  ${textSection('个　人　史：', record.personalHistory, true)}
-  ${textSection('家　族　史：', record.familyHistory, true)}
+   ${textSection('主　　诉：', record.chiefComplaint || historyEmptyFill, true)}
+  ${textSection('现　病　史：', record.presentIllness || historyEmptyFill, true)}
+  ${textSection('既　往　史：', record.pastHistory || historyEmptyFill, true)}
+  ${textSection('个　人　史：', record.personalHistory || historyEmptyFill, true)}
+  ${textSection('家　族　史：', record.familyHistory || historyEmptyFill, true)}
   ${physicalExamHtml}
    ${auxExamPrintText ? `<div class="section">
      <div class="section-label">辅 助 检 查：</div>
-     <div class="section-body indent-text">
+     <div class="section-body" style="padding-left:2em;">
        <div class="whitespace-pre-wrap">${auxExamPrintText}</div>
      </div>
    </div>` : ''}
@@ -1394,15 +1523,42 @@ export function buildPrintHtml(
     });
   }
   var autoPrintCallback = ${autoPrint ? 'function() { setTimeout(function() { try { window.focus(); window.print(); } catch(e) {} }, 100); }' : 'null'};
+  /* 一页 A4 的可用正文高度（238mm，给签名行留余量）。
+     仅当溢出量较小（≤30mm）时收紧行距与段距把内容收回一页；
+     溢出超过 30mm 说明本来就是多页病历，保持正常行距让浏览器自然分页，
+     保证长短病历的字号与行距观感一致。任何情况下都不缩小字号——正文恒定 10.5pt。 */
+  var A4_CONTENT_HEIGHT_PX = 238 * 96 / 25.4;
+  var MAX_COMPACT_EXCESS_PX = 45 * 96 / 25.4;
+  function compactForPrint() {
+    var paper = document.querySelector('.print-paper');
+    if (!paper) return;
+    function currentHeight() { return paper.scrollHeight; }
+    var excess = currentHeight() - A4_CONTENT_HEIGHT_PX;
+    if (excess <= 1) return;
+    if (excess > MAX_COMPACT_EXCESS_PX) return;
+    paper.style.setProperty('padding-bottom', '0', 'important');
+    var sections = paper.querySelectorAll('.section');
+    sections.forEach(function(el) { el.style.setProperty('margin-bottom', '1px', 'important'); });
+    var bodies = paper.querySelectorAll('.section-body');
+    bodies.forEach(function(el) {
+      el.style.setProperty('line-height', '1.17', 'important');
+    });
+    var paragraphs = paper.querySelectorAll('.section-body p, .section-body div');
+    paragraphs.forEach(function(el) {
+      el.style.setProperty('margin-top', '0', 'important');
+      el.style.setProperty('margin-bottom', '0', 'important');
+    });
+  }
+  window.addEventListener('beforeprint', compactForPrint);
   if (document.readyState === 'complete') {
-    waitForReady(autoPrintCallback);
+    waitForReady(function() { compactForPrint(); if (autoPrintCallback) autoPrintCallback(); });
   } else {
     window.addEventListener('load', function() {
-      waitForReady(autoPrintCallback);
+      waitForReady(function() { compactForPrint(); if (autoPrintCallback) autoPrintCallback(); });
     });
   }
 })();
-<\script>
+</script>
   </body>
  </html>
   `;

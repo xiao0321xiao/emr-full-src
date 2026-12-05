@@ -457,6 +457,12 @@ input[type="month"] {
     display: block !important;
     width: 100% !important;
   }
+  /* 维度分析（表格+因子图）打印时独立起页：与导出图片分页保持一致，
+     否则「专业建议+签名」会被挤到下一页，只剩一两行大字空白页 */
+  #report-content .report-section-factors {
+    page-break-before: always !important;
+    break-before: page !important;
+  }
   /* 图表不切 */
   .task-report-body canvas,
   .task-report-body img,
@@ -1213,3 +1219,35 @@ img[alt*="sig"] {
 }
 
 
+
+/* 门诊病历底部工具栏：窄屏压缩按钮内边距，避免“签名”与“生成病历单”被视口裁切 */
+@media (max-width: 1279px) {
+  .clinic-toolbar-actions {
+    column-gap: 4px !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+  .clinic-toolbar-actions > button {
+    padding-left: 9px !important;
+    padding-right: 9px !important;
+    font-size: 13px !important;
+  }
+  .clinic-toolbar-actions > button svg {
+    width: 15px !important;
+    height: 15px !important;
+  }
+}
+
+/* 1024/1100 窄屏：为右下角平台悬浮按钮预留空间，避免遮住“生成病历单” */
+@media (max-width: 1120px) {
+  .clinic-toolbar-actions {
+    justify-content: flex-start !important;
+    column-gap: 3px !important;
+    padding-right: 104px !important;
+  }
+  .clinic-toolbar-actions > button {
+    padding-left: 7px !important;
+    padding-right: 7px !important;
+    font-size: 12.5px !important;
+  }
+}

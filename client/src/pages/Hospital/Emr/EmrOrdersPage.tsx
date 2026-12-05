@@ -853,13 +853,18 @@ export default function EmrOrdersPage() {
           frequency: s.frequency && s.frequency !== '-' ? s.frequency : undefined,
           route: s.route && s.route !== '-' ? s.route : undefined,
           doctorName: currentDoctorName,
+          // 规格/厂家随医嘱带出，落库到备注（his_orders 无独立列）
+          remark:
+            [s.specification && `规格：${s.specification}`, s.manufacturer && `厂家：${s.manufacturer}`]
+              .filter(Boolean)
+              .join('；') || undefined,
         });
         newItems.push({
           id: created.id,
           orderType,
           type,
           name: s.content,
-          specification: '-',
+          specification: s.specification || '-',
           dosage: s.dosage || '-',
           frequency: s.frequency || '-',
           route: s.route || '-',
@@ -1435,9 +1440,15 @@ export default function EmrOrdersPage() {
                     <Badge variant="outline" className="text-xs">{s.category}</Badge>
                     <span className="text-sm text-slate-800 break-all">{s.content}</span>
                   </div>
-                  {(s.dosage || s.frequency || s.route) && (
+                  {(s.specification || s.manufacturer || s.dosage || s.frequency || s.route) && (
                     <div className="text-xs text-slate-500 mt-1">
-                      {[s.dosage && `剂量：${s.dosage}`, s.frequency && `频次：${s.frequency}`, s.route && `用法：${s.route}`]
+                      {[
+                        s.specification && `规格：${s.specification}`,
+                        s.manufacturer && `厂家：${s.manufacturer}`,
+                        s.dosage && `剂量：${s.dosage}`,
+                        s.frequency && `频次：${s.frequency}`,
+                        s.route && `用法：${s.route}`,
+                      ]
                         .filter(Boolean).join('　')}
                     </div>
                   )}

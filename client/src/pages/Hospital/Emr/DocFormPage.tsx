@@ -53,7 +53,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import { getAiHealth } from '@client/src/api/ai';
-import { generateDocText } from '@client/src/utils/ai-doc-writer';
+import { generateDocText, splitNarrativeSections } from '@client/src/utils/ai-doc-writer';
 import { DOC_STYLES } from '@client/src/utils/doc-template-html';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import type { SignatureRole } from '@client/src/utils/signature-utils';
@@ -1370,6 +1370,56 @@ export default function DocFormPage() {
     return finalValue;
   };
 
+  // 整篇一次生成 + 按【节名】分节回填：用于病例讨论类多分节文书，保证各节口径一致、少发多次请求
+  const runAiWholeDoc = async (
+    fields: DocField[],
+    instruction: string,
+    baseFormData?: Record<string, string | string[]>,
+  ): Promise<number> => {
+    const source = baseFormData ?? record?.formData;
+    const labels = Array.from(new Set(fields.map((f) => f.label).filter(Boolean)));
+    const filledContext = Object.entries(source || {})
+      .filter(([k, v]) => {
+        if (v == null || String(v).trim() === '') return false;
+        const relatedField = template.fields.find((ff: DocField) => ff.key === k);
+        return relatedField ? !isIdentityAiField(relatedField) : true;
+      })
+      .map(([k, v]) => {
+        const f = template.fields.find((ff: DocField) => ff.key === k);
+        return `${f ? f.label : k}：${String(v).trim()}`;
+      })
+      .join('\n');
+    const outline = labels.map((l, i) => `${i + 1}. 【${l}】`).join('\n');
+    const scopedInstruction = instruction.trim();
+    const prompt =
+      `请一次性撰写《${template.name || '病历文书'}》全文，严格按下列分节顺序输出，每节以【节名】单独成行开头，` +
+      `节内只写该节正文，不要输出文书标题、患者身份信息、签名区：\n${outline}\n` +
+      '各节之间内容不得重复；信息不足处按病历规范留占位横线，不得编造检查数值、既往病史或诊断。' +
+      (scopedInstruction ? `\n医生补充要求：${scopedInstruction}` : '');
+    const aiText = await generateDocText({
+      docType: 'default',
+      docTitle: template.name || '病历文书',
+      patient: contextPatient,
+      draft: '',
+      extraContext: filledContext,
+      instruction: prompt,
+      maxTokens: 6144,
+      minimumWords: 0,
+      fieldLabel: template.name || '病历文书',
+    });
+    if (!aiText) throw new Error('empty');
+    const sections = splitNarrativeSections(aiText, labels);
+    let ok = 0;
+    for (const f of fields) {
+      const val = (sections[f.label] || '').trim();
+      if (val) {
+        commitAiFieldValue(f.key, val);
+        ok += 1;
+      }
+    }
+    return ok;
+  };
+
   // AI 一键生成整份文书：逐字段自动回填（跳过已填、签名与身份类字段）
   const handleAiAllFields = async (instruction = '') => {
     if (aiLoading) return;
@@ -1388,6 +1438,21 @@ export default function DocFormPage() {
       return;
     }
     setAiLoading(true);
+    // 病例讨论类文书：整篇生成一次再按【节名】拆分回填，避免各节分别生成导致口径不一致
+    const wholeTargets = targets.filter((f) => isNarrativeAiField(f));
+    if (/讨论/.test(template.name || '') && wholeTargets.length > 1) {
+      try {
+        const okCount = await runAiWholeDoc(wholeTargets, instruction, record?.formData);
+        if (okCount >= Math.ceil(wholeTargets.length / 2)) {
+          setAiLoading(false);
+          toast.success(`AI 已整篇生成并分节回填 ${okCount}/${wholeTargets.length} 项，请逐项核对`);
+          return;
+        }
+        // 拆分命中过少：整篇结果不可靠，回退逐字段生成
+      } catch {
+        // 整篇生成失败同样回退逐字段
+      }
+    }
     // 逐字段回填时维护本地累积表单，使后续字段能参考前序已生成内容作为上下文
     const acc: Record<string, string | string[]> = { ...(record?.formData || {}) };
     let fail = 0;

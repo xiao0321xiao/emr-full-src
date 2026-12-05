@@ -928,7 +928,7 @@ export default function ConsentSpecialPage() {
                      <span className="text-xs text-slate-600">与患者关系</span>
                    </div>
                    {form.familyRelation !== '本人' && (
-                     <div className="ml-28 mt-2">
+                     <div className="ml-[112px] mt-2">
                        <label className="text-xs text-slate-600 mb-1 block">签字日期</label>
                        <Input
                          type="date"

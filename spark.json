@@ -1,0 +1,8 @@
+{
+  "app_id": "app_17g2wq2fxk3",
+  "dev": { "port": 5173 },
+  "build": {
+    "command": ["npm", "run", "build"],
+    "output": "dist"
+  }
+}

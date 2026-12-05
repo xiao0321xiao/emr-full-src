@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 
 import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospitalCertificate, listHospitalCertificatesByClinic } from '@client/src/api/clinic';
 import { getAssessmentsByClinicRecordId, linkAssessmentToClinicRecord } from '@client/src/api';
-import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
+import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem, ClinicAssessmentResult } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
@@ -21,6 +21,7 @@ import {
 import { Input } from '@client/src/components/ui/input';
 import { DatePicker } from '@client/src/components/ui/date-picker';
 import { openPrintWindow } from '@client/src/utils/print-window';
+import { enrichAuxExamScaleLines, stripAuxScaleAnnotations } from '@client/src/utils/clinic-print';
   import {
    Stethoscope,
     Plus,
@@ -43,6 +44,7 @@ import { openPrintWindow } from '@client/src/utils/print-window';
     Brain,
     Stamp,
     ClipboardList,
+    AlertTriangle,
   } from 'lucide-react';
 import { medications, medicationCategories, type MedicationInfo } from '@client/src/data/medications';
 import {
@@ -95,6 +97,8 @@ import {
    decodeAuxExamScalesFromText,
   stripSelfClinicianSuffix,
   resolveComboKey,
+  readScaleSelfKeys,
+  applyScaleSelfKeys,
 } from '@client/src/data/clinic';
 import {
   getClinicDepartmentDisplay as getDepartmentDisplay,
@@ -106,6 +110,10 @@ import { formatAge } from '@client/src/utils/format-age';
 import { getAiHealth, aiChat } from '@client/src/api/ai';
 import { generateDocText, sanitizeNarrativeIdentity } from '@client/src/utils/ai-doc-writer';
 import { stripThink } from '@client/src/utils/ai-parse';
+import {
+  normalizeGeneralConditionText,
+  normalizeUncollectedHistory,
+} from '@client/src/utils/clinic-field-normalize';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PENDING_ASSESSMENT_LINK_KEY = 'emr_pending_assessment_link';
@@ -198,6 +206,7 @@ import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLi
 import { getDiagnosisDisplayName, isCustomDiagnosisKey, resolveDiagnosisItemName } from '@client/src/utils/icd-diagnosis-map';
 import { numberToChinese } from '@client/src/utils/ward-name';
 import { exportHospitalCertificateToDocx } from '@client/src/utils/export-hospital-certificate-docx';
+import { resolveCertificateRegNo } from '@client/src/utils/certificate-constants';
 import {
   syncPatientFromClinicRecord,
   notifyPatientStoreChanged,
@@ -381,7 +390,25 @@ const normalizeAiFrequency = (raw?: string): { frequency?: string; timing?: stri
 const normalizeAiUsage = (raw?: string): string | undefined => {
   const s = String(raw || '').trim();
   if (!s) return undefined;
-  return USAGE_OPTIONS.find((o) => s.includes(o) || o.includes(s)) || undefined;
+  // AI 常用简写/拉丁缩写先归一，再匹配本地用法选项；否则「静滴」会落空成“请选择途径”
+  const aliases: Record<string, string> = {
+    静滴: '静脉滴注',
+    静点: '静脉滴注',
+    静脉点滴: '静脉滴注',
+    静推: '静脉注射',
+    肌注: '肌内注射',
+    皮下: '皮下注射',
+    po: '口服',
+    'p.o': '口服',
+    iv: '静脉注射',
+    'i.v': '静脉注射',
+    ivgtt: '静脉滴注',
+    im: '肌内注射',
+    'i.m': '肌内注射',
+    sc: '皮下注射',
+  };
+  const normalized = aliases[s.toLowerCase()] || aliases[s] || s;
+  return USAGE_OPTIONS.find((o) => normalized.includes(o) || o.includes(normalized)) || undefined;
 };
 
 // 剂量拆分：'50mg' → { amount: '50', unit: 'mg' }；'每次1片' → { amount: '1', unit: '片' }
@@ -547,6 +574,8 @@ const ClinicConsultPage = () => {
   const { profile } = useDoctorProfile();
   // 当前病历主数据：从挂号信息初始化，包含主诉/诊断/处方等全部字段
   const [record, setRecord] = useState<ClinicRecord | null>(null);
+  // 本单已关联的测评结果：用于把辅助检查里的量表行改写成【已查】+分数，和病历页打印口径一致
+  const [printAssessResults, setPrintAssessResults] = useState<ClinicAssessmentResult[]>([]);
 
   // AI 撰写：网关未配置时隐藏入口；aiBusyField 标记正在生成的字段，避免重复点击
   const [aiEnabled, setAiEnabled] = useState(false);
@@ -559,6 +588,9 @@ const ClinicConsultPage = () => {
   });
   // 常用模板面板展开状态
   const [templatePanelOpen, setTemplatePanelOpen] = useState(false);
+  /* 常用模板下拉在窄屏会被右对齐顶出屏幕左侧，打开时按按钮右边界算一次可用宽度 */
+  const [templateMenuWidth, setTemplateMenuWidth] = useState(320);
+  const templateAnchorRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -571,6 +603,22 @@ const ClinicConsultPage = () => {
   // 文本框自动撑高：内容有多少框就多高，不出现滚动条；同时允许用户手动垂直拖拽拉大
   const pageRef = useRef<HTMLDivElement>(null);
   const userResizedTextareas = useRef<WeakSet<HTMLTextAreaElement>>(new WeakSet());
+
+  // 底部操作栏是 fixed 的，按钮折行后高度随视口变化（320 宽可达 280px+），
+  // 正文底部留白必须按实测高度给，否则最后几行会被操作栏永久遮住。
+  // 用回调 ref 而不是固定 ref：操作栏要等病历加载完才渲染，挂载时再取高度。
+  const toolbarObserverRef = useRef<ResizeObserver | null>(null);
+  const [toolbarHeight, setToolbarHeight] = useState(0);
+  const setToolbarEl = useCallback((el: HTMLDivElement | null) => {
+    toolbarObserverRef.current?.disconnect();
+    if (!el) { setToolbarHeight(0); return; }
+    const sync = () => setToolbarHeight(Math.round(el.getBoundingClientRect().height));
+    sync();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(sync);
+    ro.observe(el);
+    toolbarObserverRef.current = ro;
+  }, []);
   useEffect(() => {
     const root = pageRef.current;
     if (!root) return;
@@ -656,6 +704,8 @@ const ClinicConsultPage = () => {
   const assessmentFilledRef = useRef<Set<string>>(new Set());
   // AI 处方推荐的剂量/频次/用法/疗程草稿：勾选插入时按药名回填到处方行
   const aiDrugDoseRef = useRef<Record<string, AiDrugDoseDraft>>({});
+  // AI 原文药名（如“碘解磷定”）：本地库无记录时随处方一起保存，避免病历/打印回退成英文 key
+  const aiDrugLabelRef = useRef<Record<string, string>>({});
   const [auxExamOther, setAuxExamOther] = useState('');
   // 自定义检查项名称映射（必须在回显 useEffect 之前声明）
   const [customExamNames, setCustomExamNames] = useState<Record<string, string>>({});
@@ -778,6 +828,10 @@ const ClinicConsultPage = () => {
   const [customDrugDuration, setCustomDrugDuration] = useState('');
   const [customDrugQuantity, setCustomDrugQuantity] = useState('1');
   const [customDrugUnit, setCustomDrugUnit] = useState('盒');
+  /** 诊疗意见里自定义治疗/处理，写入 treatmentPlan，打印时随方案一起输出 */
+  const [customTreatmentName, setCustomTreatmentName] = useState('');
+  // 患者扩展信息默认收起，减少首屏表单密度
+  const [patientMoreOpen, setPatientMoreOpen] = useState(false);
 
   // 辅助检查自定义项（开具弹窗用）
   const [auxExamCustomName, setAuxExamCustomName] = useState('');
@@ -794,7 +848,7 @@ const ClinicConsultPage = () => {
   const [assessmentDraft, setAssessmentDraft] = useState<string[]>([]);
   // AI 选项目候选确认层：先在本地库命中候选项，医生勾选确认后再插入，避免直加/纯文字
   const [aiCandidates, setAiCandidates] = useState<{
-    kind: 'scale' | 'drug' | 'diagnosis' | 'surgery' | 'exam';
+    kind: 'scale' | 'drug' | 'diagnosis' | 'surgery' | 'exam' | 'treatment';
     title: string;
     items: { key: string; label: string; meta?: string; payload?: unknown }[];
     checked: Record<string, boolean>;
@@ -820,9 +874,22 @@ const ClinicConsultPage = () => {
       for (const it of prev.items) checked[it.key] = on;
       return { ...prev, checked };
     });
+  const aiCandidateSelectedCount = aiCandidates
+    ? aiCandidates.items.filter((it) => aiCandidates.checked[it.key]).length
+    : 0;
+  const aiCandidateKindLabel = aiCandidates
+    ? ({ scale: '量表', drug: '药品', diagnosis: '诊断', surgery: '手术', exam: '检查', treatment: '治疗' } as Record<string, string>)[
+        aiCandidates.kind
+      ] ?? '项目'
+    : '项目';
   const [assessmentSearch, setAssessmentSearch] = useState('');
   const [debouncedAssessmentSearch, setDebouncedAssessmentSearch] = useState('');
   const [assessmentCategory, setAssessmentCategory] = useState<string>('all');
+  const [assessmentRoleFilter, setAssessmentRoleFilter] = useState<'all' | 'self' | 'staff'>('all');
+  // 本次开单里被医生手工改成「患者作答」的量表 key（原本是他评的也可以转）
+  const [assessmentSelfKeys, setAssessmentSelfKeys] = useState<string[]>([]);
+  // 本单已有测评报告（key → “76分 重度抑郁”），用于辅助检查里显示已完成而不是“待查”
+  const [scaleReportText, setScaleReportText] = useState<Record<string, string>>({});
   const virtualScrollRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [viewportHeight, setViewportHeight] = useState(300);
@@ -849,6 +916,7 @@ const ClinicConsultPage = () => {
   const [surgeryDialogOpen, setSurgeryDialogOpen] = useState(false);
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
   const [surgeryAiPanelOpen, setSurgeryAiPanelOpen] = useState(false);
+  const [treatmentAiPanelOpen, setTreatmentAiPanelOpen] = useState(false);
   const [surgeryDraft, setSurgeryDraft] = useState<{
     name: string;
     code: string;
@@ -973,7 +1041,7 @@ const ClinicConsultPage = () => {
     setCertExporting(true);
 
     try {
-      const regNo = lastHospitalCert?.registrationNo || '';
+      const regNo = lastHospitalCert ? resolveCertificateRegNo(lastHospitalCert) : '';
       const baseName = regNo ? `住院证_${regNo}` : '住院证';
       const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
       await exportA4PagedImages(node, { fileName: baseName });
@@ -989,7 +1057,7 @@ const ClinicConsultPage = () => {
   const handleExportCertDocx = async (): Promise<void> => {
     if (!lastHospitalCert) return;
     try {
-      await exportHospitalCertificateToDocx(lastHospitalCert);
+      await exportHospitalCertificateToDocx(lastHospitalCert, { stamped: certStamped });
       toast.success('DOCX 导出成功');
     } catch (e: unknown) {
       logger.error('住院证导出DOCX失败', e);
@@ -1012,7 +1080,7 @@ const ClinicConsultPage = () => {
         <html>
           <head>
             <meta charSet="UTF-8" />
-            <title>住院证 - {lastHospitalCert.registrationNo}</title>
+            <title>住院证 - {resolveCertificateRegNo(lastHospitalCert)}</title>
             <style>{`
               @page { size: A4; margin: 0; }
               body { margin: 0; padding: 0; }
@@ -1025,7 +1093,7 @@ const ClinicConsultPage = () => {
         </html>
       );
       const fullHtml = `<!DOCTYPE html>${html}`;
-      openPrintWindow(fullHtml, `住院证 - ${lastHospitalCert.registrationNo}`);
+      openPrintWindow(fullHtml, `住院证 - ${resolveCertificateRegNo(lastHospitalCert)}`);
     } catch (err: unknown) {
       logger.error('打印住院证失败', err);
       toast.error('打印住院证失败');
@@ -1065,19 +1133,26 @@ const ClinicConsultPage = () => {
       ? new URL(hospitalStampImg, window.location.href).href
       : hospitalStampImg;
 
-    const isPsychology = record.department === 'psychology' ||
-      record.department === 'psychiatry' ||
-      record.department === 'psychotherapy-clinic' ||
-      (record.departments && record.departments.some((d: string) =>
-        d === 'psychology' || d === 'psychiatry' || d === 'psychotherapy-clinic'));
+    const psychDeptIds = ['psychology', 'psychiatry', 'psychotherapy-clinic', 'psycho-psychology'];
+    const isPsychology = psychDeptIds.includes(record.department) ||
+      (record.departments && record.departments.some((d: string) => psychDeptIds.includes(d)));
     const docTitle = isPsychology ? '心理咨询记录' : '门诊咨询记录';
 
     const deptName = getDepartmentDisplay(record.department, record.departments);
 
     // 诊断列表
-    const diagnosisHtml = record.diagnoses && record.diagnoses.length > 0
-      ? record.diagnoses.map((d: DiagnosisItem, i: number) => {
-          const name = getDiagnosisDisplay(d);
+    // 诊断列表：正式诊断为空时用初步印象兜底——门诊病历 A4 印的就是初步印象，
+    // 同一份就诊若咨询记录只印「暂无」会与病历不一致
+    const diagnosisSource: DiagnosisItem[] =
+      record.diagnoses && record.diagnoses.length > 0
+        ? record.diagnoses
+        : ((record as unknown as { preliminaryImpressions?: DiagnosisItem[] }).preliminaryImpressions || []);
+    const diagnosisHtml = diagnosisSource.length > 0
+      ? diagnosisSource.map((d: DiagnosisItem, i: number) => {
+          const name = getDiagnosisDisplay(
+            d,
+            (d as unknown as { diseaseName?: string }).diseaseName,
+          );
           const icd = getDiagnosisIcd10(d.diseaseKey);
           return `<div style="margin-bottom:4px;">${i + 1}. ${escapeHtml(name)}${icd ? ` <span style="color:#64748b;font-size:12px;">(${escapeHtml(icd)})</span>` : ''}</div>`;
         }).join('')
@@ -1146,6 +1221,11 @@ const ClinicConsultPage = () => {
         auxExamContent = '心理测评量表：' + scalesText;
       }
     }
+    // 已出结果的自评量表：把【待查】行改写成【已查】+分数/等级，与病历页打印保持一致
+    auxExamContent = enrichAuxExamScaleLines(auxExamContent, printAssessResults)
+      .split('\n')
+      .map((l) => stripAuxScaleAnnotations(l))
+      .join('\n');
 
     // 体格检查（与公共门诊病历打印口径一致：一般情况 + 神经精神检查 + 补充说明 + 专科检查）
     const physExam = record.physicalExam;
@@ -1219,7 +1299,16 @@ const ClinicConsultPage = () => {
 <html><head><meta charset="utf-8">
 <title>${docTitle}</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
+  @page {
+    size: A4 portrait;
+    margin: 15mm;
+    @bottom-center {
+      content: "第 " counter(page) " 页 共 " counter(pages) " 页";
+      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+      font-size: 10px;
+      color: #94a3b8;
+    }
+  }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 16mm 15mm; }
   .print-header { display: flex; flex-direction: column; align-items: center; gap: 8px; }
   .print-logo-wrap { display: flex; align-items: center; justify-content: center; gap: 6px; }
@@ -1245,12 +1334,12 @@ const ClinicConsultPage = () => {
   .print-info-value { color: #1a202c; flex: 1; }
   .print-sign-area { margin-top: 36px; position: relative; }
   .print-sign-label { font-size: 14px; color: #1a202c; flex: 0 0 auto; margin-right: 12px; }
-  .print-sign-block { display: flex; align-items: center; position: relative; }
-  .print-sign-doctors { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 18px; flex: 1 1 auto; min-height: 60px; }
+  .print-sign-block { display: flex; align-items: center; justify-content: flex-end; position: relative; }
+  .print-sign-doctors { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 18px; flex: 0 0 auto; min-height: 60px; }
   .print-sign-doctor { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; }
   .print-sign-doctor span { font-size: 13px; color: #1a202c; }
   .print-sign-doctor img { height: 42px; width: auto; object-fit: contain; background: transparent; image-rendering: auto; filter: contrast(1.15) brightness(0.95); }
-  .print-stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 454px; height: 454px; max-width: none !important; z-index: 0; opacity: 0.85; pointer-events: none; object-fit: contain; }
+  .print-stamp { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 60mm; height: 60mm; max-width: none !important; z-index: 0; opacity: 0.82; mix-blend-mode: multiply; pointer-events: none; object-fit: contain; }
   .print-date { text-align: right; font-size: 13px; color: #475569; margin-top: 8px; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
@@ -1410,19 +1499,31 @@ const ClinicConsultPage = () => {
     return m;
   }, []);
 
-  const collectScaleOrderItems = () => {
-    const items: Array<{ key: string; name: string; done: boolean; external: boolean }> = [];
+  const collectScaleOrderItems = (results: ClinicAssessmentResult[] = []) => {
+    const items: Array<{ key: string; name: string; done: boolean; external: boolean; self: boolean; converted?: boolean }> = [];
+    // 与病历页同源：转患者作答的标记不只写在 scaleSelfKeys，也可能在 signatureHidden 的 scale-self:* 里
+    const overrides = new Set(readScaleSelfKeys(record as { scaleSelfKeys?: string[]; signatureHidden?: string[] } | null));
     for (const [key, state] of Object.entries(auxExamChecked)) {
       if (!key.startsWith('scale-')) continue;
       if (!state?.checked) continue;
       const scaleKey = key.slice('scale-'.length);
-      const done = Boolean(String(state.result || '').trim());
+      const name = SCALE_LIST_FOR_EXAM.find((s) => s.key === scaleKey)?.name
+        || scaleNameMap.get(scaleKey) || scaleKey;
+      // 已完成：本单辅助检查里写了结果，或该病历已有真实测评报告（避免已做过的量表又提示待测评）
+      const hasResultText = Boolean(String(state.result || '').trim());
+      const hasReport = results.some(
+        (r) =>
+          (r.scaleKey || '').toLowerCase() === scaleKey.toLowerCase() ||
+          (r.scaleName || '').trim() === name.trim(),
+      );
       const meta = SCALE_LIST_FOR_EXAM.find((s) => s.key === scaleKey);
       items.push({
         key: scaleKey,
-        name: meta?.name || scaleNameMap.get(scaleKey) || scaleKey,
-        done,
+        name,
+        done: hasResultText || hasReport,
         external: Boolean(meta?.noQuestions),
+        self: overrides.has(scaleKey) || getScaleAssessor(name) === 'self',
+        converted: overrides.has(scaleKey) && getScaleAssessor(name) !== 'self',
       });
     }
     return items;
@@ -1430,12 +1531,20 @@ const ClinicConsultPage = () => {
 
   const buildScaleOrderHtml = async (): Promise<string> => {
     if (!record) return '';
-    const items = collectScaleOrderItems();
-    // 患者扫码页只放自评量表；医师/护士/知情者他评量表走病历页专门入口
+    let orderResults: ClinicAssessmentResult[] = [];
+    if (editId && UUID_REGEX.test(editId)) {
+      try {
+        orderResults = await getAssessmentsByClinicRecordId(editId, true);
+      } catch {
+        orderResults = [];
+      }
+    }
+    const items = collectScaleOrderItems(orderResults);
+    // 患者扫码页只放未完成的患者自评量表；医师/护士他评走病历页专门入口
     const pending = items
-      .filter((i) => !i.done && !i.external)
-      .filter((i) => getScaleAssessor(i.name) === 'self')
+      .filter((i) => !i.done && !i.external && i.self)
       .map((i) => i.key);
+    const convertedPending = items.filter((i) => !i.done && !i.external && i.self && i.converted).length;
     const hName = hospitalName || HOSPITAL_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = NAILONG_EMBLEM_DATA_URL;
@@ -1444,7 +1553,6 @@ const ClinicConsultPage = () => {
 
     // 专属码：待查量表合并到线上网页版测评页（本地部署也指线上域名，手机扫码可作答）
     let qrSvg = '';
-    let qrText = '';
     if (pending.length > 0) {
       const params = new URLSearchParams();
       params.set('scales', pending.join(','));
@@ -1458,16 +1566,20 @@ const ClinicConsultPage = () => {
       qrSvg = renderToStaticMarkup(
         <QRCodeSVG value={scaleUrl} size={150} level="M" includeMargin={false} />,
       );
-      qrText = '扫码完成下列待测评量表';
     }
 
     const rows = items.length > 0
-      ? items.map((it, idx) => `
+      ? items.map((it, idx) => {
+        // 「（自评）/（他评）」由状态列说明，名称里去掉可少折行；他评转作答的另标「原他评·已转作答」
+        const baseName = it.name.replace(/（他评）|\(他评\)|（自评）|\(自评\)/g, '').trim();
+        const rowName = it.converted ? `${baseName}（原他评·已转作答）` : baseName;
+        return `
         <tr>
           <td style="text-align:center;width:3em;">${idx + 1}</td>
-          <td>${escapeHtml(it.name)}</td>
-          <td style="text-align:center;width:8em;color:${it.done ? '#2f855a' : it.external ? '#b7791f' : '#1a202c'};">${it.done ? '已完成' : it.external ? '需外部施测' : '待测评'}</td>
-        </tr>`).join('')
+          <td>${escapeHtml(rowName)}</td>
+          <td style="text-align:center;width:8em;color:${it.done ? '#2f855a' : it.external ? '#b7791f' : '#1a202c'};">${it.done ? '已完成' : it.external ? '需外部施测' : it.self ? '待患者作答' : '待医护评定'}</td>
+        </tr>`;
+      }).join('')
       : '<tr><td colspan="3" style="text-align:center;color:#94a3b8;padding:16px 0;">暂未选择心理量表</td></tr>';
 
     const doctorNames = (record.doctorName || '').split(/[,，、]/).filter((n: string) => n && n !== '未设置');
@@ -1485,7 +1597,16 @@ const ClinicConsultPage = () => {
 <html><head><meta charset="utf-8">
 <title>心理量表检查单</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
+  @page {
+    size: A4 portrait;
+    margin: 15mm;
+    @bottom-center {
+      content: "第 " counter(page) " 页 共 " counter(pages) " 页";
+      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+      font-size: 10px;
+      color: #94a3b8;
+    }
+  }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 16mm 15mm; }
   .print-header { display: flex; flex-direction: column; align-items: center; gap: 8px; }
   .print-logo-wrap { display: flex; align-items: center; justify-content: center; gap: 6px; }
@@ -1500,7 +1621,7 @@ const ClinicConsultPage = () => {
   .print-info-value { color: #1a202c; flex: 1; }
   .scale-table { width: 100%; border-collapse: collapse; font-size: 14px; }
   .scale-table th, .scale-table td { border: 1px solid #cbd5e0; padding: 8px 10px; }
-  .scale-table th { background: #edf2f7; font-weight: bold; color: #1e293b; }
+  .scale-table th { background: #edf2f7; font-weight: bold; color: #1e293b; white-space: nowrap; }
   .order-body { display: flex; gap: 20px; align-items: flex-start; }
   .order-table-wrap { flex: 1 1 auto; min-width: 0; }
   .order-qr { flex: 0 0 170px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
@@ -1542,9 +1663,12 @@ const ClinicConsultPage = () => {
         <thead><tr><th>序号</th><th>量表名称</th><th>状态</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
+      ${items.some((i) => i.external) ? '<div style="margin-top:8px;font-size:12px;line-height:1.6;color:#b7791f;">备注：标注「需外部施测」的量表暂无本地题本，请在纸质或外部系统完成后由医师录入结果。</div>' : ''}
+      ${items.length === 0 || (pending.length === items.length && convertedPending === 0) ? '' : pending.length === 0
+        ? `<div style="margin-top:8px;font-size:12px;line-height:1.6;color:#64748b;">说明：共 ${items.length} 项，本单没有需要患者扫码作答的量表；标注「待医护评定」的项由医师或护士在病历页完成，已完成的项无需重复作答。</div>`
+        : `<div style="margin-top:8px;font-size:12px;line-height:1.6;color:#64748b;">说明：共 ${items.length} 项，其中 ${pending.length} 项可在手机上扫码作答（未完成、需患者作答${convertedPending > 0 ? `；含 ${convertedPending} 项原为他评、已由医生转为患者作答` : ''}）；已完成项无需重做，标「待医护评定」的项由医师或护士在病历页完成。</div>`}
     </div>
-    ${items.some((i) => i.external) ? '<div style="margin-top:8px;font-size:12px;line-height:1.6;color:#b7791f;">备注：标注「需外部施测」的量表暂无本地题本，请在纸质或外部系统完成后由医师录入结果。</div>' : ''}
-    ${qrSvg ? `<div class="order-qr"><div class="qr-box">${qrSvg}</div><div class="qr-text">${escapeHtml(qrText)}</div></div>` : ''}
+    ${qrSvg ? `<div class="order-qr"><div class="qr-box">${qrSvg}</div><div class="qr-text">扫码作答 ${pending.length} 项<br/>（${convertedPending > 0 ? '含已转患者作答的他评量表' : '仅未完成、需患者作答'}）</div></div>` : ''}
   </div>
   <div class="print-sign-area">
     <div class="print-sign-block">
@@ -1628,6 +1752,29 @@ const ClinicConsultPage = () => {
 
   const { editId } = useParams<{ editId: string }>();
   const isEditMode = !!editId;
+
+  // 拉取本单已关联的测评结果，供咨询记录/病历打印把量表行显示成【已查】；切回页面时刷新，避免患者刚答完还显示待查
+  useEffect(() => {
+    if (!editId || !UUID_REGEX.test(String(editId))) {
+      setPrintAssessResults([]);
+      return;
+    }
+    let alive = true;
+    const load = (): void => {
+      getAssessmentsByClinicRecordId(editId, true)
+        .then((rs) => { if (alive) setPrintAssessResults(rs ?? []); })
+        .catch(() => { if (alive) setPrintAssessResults([]); });
+    };
+    load();
+    const onVisible = (): void => { if (document.visibilityState === 'visible') load(); };
+    document.addEventListener('visibilitychange', onVisible);
+    window.addEventListener('focus', load);
+    return () => {
+      alive = false;
+      document.removeEventListener('visibilitychange', onVisible);
+      window.removeEventListener('focus', load);
+    };
+  }, [editId]);
 
   // 当前参与的医生列表（从 doctorName 字段解析，逗号分隔支持多医生）
   const displayDoctors = useMemo<string[]>(() => {
@@ -1850,6 +1997,7 @@ const ClinicConsultPage = () => {
                 },
                 auxiliaryExam: serverRecord.auxiliaryExam || '',
                 auxiliaryExamScales: (serverRecord as { auxiliaryExamScales?: string[] })?.auxiliaryExamScales ?? [],
+                scaleSelfKeys: readScaleSelfKeys(serverRecord as { scaleSelfKeys?: string[]; signatureHidden?: string[] }),
                 auxiliaryExamSpecialtyExams: Array.isArray((serverRecord as { auxiliaryExamSpecialtyExams?: unknown })?.auxiliaryExamSpecialtyExams)
                   ? ((serverRecord as { auxiliaryExamSpecialtyExams: { id?: string; category?: string; name?: string; result?: string; examSite?: string; examPurpose?: string; clinicalDiagnosis?: string }[] }).auxiliaryExamSpecialtyExams)
                       .filter((e) => e && e.name)
@@ -2061,10 +2209,21 @@ const ClinicConsultPage = () => {
     };
 
     const load = () => {
-      getAssessmentsByClinicRecordId(editId)
+      getAssessmentsByClinicRecordId(editId, true)
         .then((res) => {
           if (cancelled) return;
           assessmentBackfillRef.current = (res || []) as typeof assessmentBackfillRef.current;
+          const reportMap: Record<string, string> = {};
+          for (const r of res || []) {
+            const parts: string[] = [];
+            if (r.totalScore !== undefined && r.totalScore !== null) parts.push(`${r.totalScore}分`);
+            if (r.resultLevel) parts.push(r.resultLevel);
+            const text = parts.join(' ');
+            if (!text) continue;
+            if (r.scaleKey) reportMap[r.scaleKey.toLowerCase()] = text;
+            if (r.scaleName) reportMap[r.scaleName.trim()] = text;
+          }
+          setScaleReportText(reportMap);
           fillResults();
         })
         .catch(() => undefined);
@@ -2124,10 +2283,11 @@ const ClinicConsultPage = () => {
         type="button"
         onClick={() => openAiPanel({ kind: 'field', key: field }, label)}
         title={`AI 对话撰写「${label}」`}
-        className="flex-shrink-0 mt-1 inline-flex items-center gap-1 px-1.5 py-0.5 text-xs text-[#2563eb] border border-[#bee3f8] rounded-[2px] hover:bg-[#ebf8ff]"
+        className="flex-shrink-0 mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-[#1f4e79] bg-[#ebf8ff] border border-[#90cdf4] rounded-full hover:bg-[#dbeafe] hover:border-[#3182ce] transition-colors"
+        style={{ lineHeight: 1.25 }}
       >
-        <Brain size={12} />
-        AI
+        <Brain size={11} />
+        AI 撰写
       </button>
     );
   };
@@ -2140,10 +2300,11 @@ const ClinicConsultPage = () => {
         type="button"
         onClick={() => openAiPanel({ kind: 'physical', key }, label)}
         title={`AI 对话撰写「${label}」`}
-        className="flex-shrink-0 mt-0.5 inline-flex items-center gap-1 px-1.5 py-0.5 text-xs text-[#2563eb] border border-[#bee3f8] rounded-[2px] hover:bg-[#ebf8ff]"
+        className="flex-shrink-0 mt-0.5 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-[#1f4e79] bg-[#ebf8ff] border border-[#90cdf4] rounded-full hover:bg-[#dbeafe] hover:border-[#3182ce] transition-colors"
+        style={{ lineHeight: 1.25 }}
       >
-        <Brain size={12} />
-        AI
+        <Brain size={11} />
+        AI 撰写
       </button>
     );
   };
@@ -2173,22 +2334,42 @@ const ClinicConsultPage = () => {
     presentIllness:
       '本字段为「现病史」：按起病时间、诱因、主要症状及演变、伴随症状、既往诊治经过、发病以来一般情况的顺序叙述。',
     pastHistory:
-      '本字段为「既往史」：记录既往躯体疾病、手术外伤、药物/食物过敏、传染病史及烟酒嗜好等；无相关情况写"否认"。',
+      '本字段为「既往史」：只记录患者本次明确提供的既往躯体疾病、手术外伤、药物/食物过敏、传染病史及烟酒嗜好。未提供相关信息时写“未提供”，不得默认写“否认”，不得编造任何既往病史。',
     personalHistory:
-      '本字段为「个人史」：记录生活作息、学习/工作、人际交往、性格特征、烟酒嗜好及月经史等。',
+      '本字段为「个人史」：只记录患者明确提供的生活作息、学习/工作、人际交往、性格特征、烟酒嗜好及月经史。未提供相关信息时写“未提供”，不得默认套用“否认”或通用模板。',
     familyHistory:
-      '本字段为「家族史」：记录直系亲属有无精神疾病、重大躯体疾病或遗传病史；无相关情况写"否认"。',
+      '本字段为「家族史」：只记录患者明确提供的直系亲属精神疾病、重大躯体疾病或遗传病史。未提供相关信息时写“未提供”，不得默认写“否认”，不得编造家族史。',
     auxiliaryExam:
       '本字段为「辅助检查」：只记录已完成的化验、影像、量表等检查结果；尚未完成的检查不得编造结果或结论。',
     nonDrugTreatment:
       '本字段为「非药物治疗/其他建议」：只写非药物干预措施，如心理治疗/心理咨询、认知行为治疗、放松训练、规律作息、运动、生活方式调整、家庭与社会支持等；不要写成心理测评的评估流程、环境安排、家长沟通步骤或评估注意事项。',
     healthEducation:
       '本字段为「健康宣教」：只写面向患者及家属的健康指导，如用药注意事项、情绪与压力管理、作息饮食、复诊指征与随访安排；不要复述诊断结论或检查结果。',
+    general:
+      '本字段为「体格检查·一般情况」：只记录生命体征与一般状态，按“体温：待查；脉搏：待查；呼吸：待查；血压：待查；神志：待查；精神、营养、发育、体型及查体合作情况：待查”的格式书写。没有实测的体温、脉搏、呼吸、血压一律写“待查”，不得编造数值；严禁把主诉、现病史、症状、情绪、睡眠、饮食、既往史等病史内容写进本字段。',
+    notes:
+      '本字段为「体格检查·补充说明」：只补充查体阳性发现或需说明的查体情况，不写主诉、现病史、症状经过、诊断或治疗建议。',
+  };
+
+  // “一般情况”与三项“未采集”病史的口径归一化见 utils/clinic-field-normalize
+
+  // 体格检查各分组“补充说明”字段：只允许记录该组查体所见
+  const physicalNotesGuide = (key: string): string => {
+    if (key === 'general') return FIELD_GUIDE.general;
+    if (key === 'notes') return FIELD_GUIDE.notes;
+    if (key.endsWith('Notes')) {
+      return '本字段为体格检查某一分组的「补充说明」：只写该分组查体所见（如意识、定向力、感知、思维、情感、认知、行为的具体表现），不写主诉、现病史、症状经过、诊断或治疗建议；未查及阳性体征时写“未见明显异常”。';
+    }
+    return '';
   };
 
   const currentFieldKey =
     aiPanel.target.kind === 'field' ? aiPanel.target.key : '';
-  const fieldGuide = currentFieldKey ? FIELD_GUIDE[currentFieldKey] ?? '' : '';
+  const fieldGuide = currentFieldKey
+    ? (aiPanel.target.kind === 'physical'
+        ? physicalNotesGuide(currentFieldKey)
+        : FIELD_GUIDE[currentFieldKey] ?? '')
+    : '';
   const aiPanelSystem =
     '你是精神科门诊病历书写助理。只围绕当前指定的那一个字段撰写病历正文，不要分节，不要输出“会诊意见、病情摘要、会诊目的、会诊所见、建议与处理意见”等其他章节或字段标题；用规范、简洁的病历书面语，信息不足处留简短占位，不得编造具体检查数值、既往病史或诊断；叙事只用“患者”指代，不要写出姓名、性别、年龄、床号、科室、编号或诊断全称。生成依据仅限本轮对话内容与系统提供的历史病历；患者未主动提及的检查项目（如心理量表检查）、用药、诊断或检查结论，一律不得自行添加。' +
     '排版用纯文本分行：不要使用 Markdown（#、**、`、表格），每行开头不要加“-”“*”“•”“·”等列表符号，需要分条时用“1. 2. 3.”或“目标：/措施：”这类中文小标题另起一行。' +
@@ -2197,15 +2378,70 @@ const ClinicConsultPage = () => {
 
   const insertAiPanelReply = (text: string) => {
     if (!record) return;
-    const masked = sanitizeNarrativeIdentity(text, {
+    let masked = sanitizeNarrativeIdentity(text, {
       name: record.patientName,
       gender: record.gender,
       age: record.age,
       department: record.department,
     });
     if (aiPanel.target.kind === 'physical') {
-      updatePhysicalExam(aiPanel.target.key as PhysicalExamStringField, masked);
+      let nextText = masked;
+      // “一般情况”只允许生命体征与一般状态。模型若把主诉/症状写进来，先按句剔除
+      // 病史句；剩下不足两项生命体征时整体回退标准待查模板，绝不把病史混入查体。
+      if (aiPanel.target.key === 'general') {
+        const general = normalizeGeneralConditionText(nextText);
+        nextText = general.text;
+        if (general.fellBack) {
+          toast.info('一般情况已按生命体征模板回填，请补测体温、脉搏、呼吸、血压');
+        } else if (general.droppedHistory) {
+          toast.info('已剔除“一般情况”中混入的症状描述，仅保留生命体征');
+        }
+      }
+      updatePhysicalExam(aiPanel.target.key as PhysicalExamStringField, nextText);
     } else {
+      // 既往史/个人史/家族史没有采集到信息时，模型常偷懒写“否认/无/未提及”。
+      // 这种默认结论不是患者提供的病史，统一改成“未提供”，避免三个字段都变成否认。
+      const historyFieldKeys = ['pastHistory', 'personalHistory', 'familyHistory'];
+      // 字段级 AI 也必须严格分栏：即使模型把五段病史整段返回，也只把当前字段那一段写入
+      const HISTORY_FIELD_LABELS: Record<string, string[]> = {
+        chiefComplaint: ['主诉'],
+        presentIllness: ['现病史'],
+        pastHistory: ['既往史', '既往病史'],
+        personalHistory: ['个人史'],
+        familyHistory: ['家族史'],
+      };
+      const currentLabels = HISTORY_FIELD_LABELS[aiPanel.target.key];
+      if (currentLabels) {
+        const allLabels = '主诉|现病史|既往史|既往病史|个人史|家族史|总结|建议|处理意见|注意事项|隐私保护|健康宣教|诊疗建议';
+        const sectionRe = new RegExp(`^[ \\t]*(?:[0-9]+[.、)）]\\s*)?(${allLabels})\\s*[:：][ \\t]*(.*)$`, 'gm');
+        const matches = [...masked.matchAll(sectionRe)];
+        const hit = matches.find((m) => currentLabels.includes(m[1]));
+        if (hit) {
+          const start = (hit.index ?? 0) + hit[0].length;
+          const next = matches.find((m) => (m.index ?? 0) > (hit.index ?? 0));
+          const body = `${hit[2] || ''}\n${masked.slice(start, next?.index ?? masked.length)}`.trim();
+          masked = body || (hit[2] || '').trim();
+        } else {
+          masked = masked
+            .replace(new RegExp(`^\\s*(?:[0-9]+[.、)）]\\s*)?(${currentLabels.join('|')})\\s*[:：]\\s*`), '')
+            .trim();
+        }
+        const cutRe = new RegExp(`(?:^|\\r?\\n|[。；;])\\s*(?:[0-9]+[.、)）]\\s*)?(${allLabels})\\s*[:：]`);
+        const cut = cutRe.exec(masked);
+        if (cut) {
+          const delimiter = cut[0][0];
+          masked = masked.slice(0, cut.index + (/[。；;]/.test(delimiter) ? 1 : 0)).trim();
+        }
+        if (aiPanel.target.key === 'chiefComplaint') {
+          masked = masked.split(/\r?\n/)[0].trim();
+          const end = masked.search(/[。！？!?]/);
+          if (end >= 0) masked = masked.slice(0, end + 1).trim();
+        }
+      }
+      // 分栏之后再判“只写了阴性结论”：未采集到的病史不落“否认/未提及”，统一“未提供”
+      if (historyFieldKeys.includes(aiPanel.target.key)) {
+        masked = normalizeUncollectedHistory(masked);
+      }
       updateField(aiPanel.target.key, masked);
     }
   };
@@ -2381,13 +2617,13 @@ const ClinicConsultPage = () => {
     // 2) 逐个药名匹配本地药物库；纯文本回复则整段匹配
     const medMap = new Map(Object.entries(medications));
     const genMap = new Map(GENERAL_MEDICATIONS.map((g) => [g.key, g]));
-    const resolved: Array<{ key: string; draft: AiDrugDoseDraft }> = [];
+    const resolved: Array<{ key: string; draft: AiDrugDoseDraft; displayName?: string }> = [];
     const seen = new Set<string>();
     const takeKeys = (name: string, draft: AiDrugDoseDraft) => {
       for (const k of matchDrugKeys(name)) {
         if (seen.has(k)) continue;
         seen.add(k);
-        resolved.push({ key: k, draft });
+        resolved.push({ key: k, draft, displayName: name });
       }
     };
     if (parsed.length > 0) {
@@ -2415,10 +2651,13 @@ const ClinicConsultPage = () => {
 
     // 3) 记下每味药的用法草稿，待勾选加入处方时回填；同时按剂量选好规格与厂家
     const nextDose: Record<string, AiDrugDoseDraft> = {};
-    const items = resolved.map(({ key: k, draft }) => {
+    const nextLabels: Record<string, string> = {};
+    const items = resolved.map(({ key: k, draft, displayName }) => {
       const m = medMap.get(k);
       const g = genMap.get(k);
-      const label = m?.genericName || g?.name || k;
+      // 优先中文通用名；本地库无记录时回退 AI 原文药名，最后才用内部 key，避免候选只显示英文 ID
+      const label = m?.genericName || g?.name || displayName || k;
+      nextLabels[k] = label;
       const libDef = findDrugDefaults([label, k]);
       const specChoices = getMedicationForms(k).flatMap((form) => getMedicationSpecs(k, form));
       const doseText = draft.dose || libDef?.dosage || '';
@@ -2442,6 +2681,7 @@ const ClinicConsultPage = () => {
       };
     });
     aiDrugDoseRef.current = nextDose;
+    aiDrugLabelRef.current = nextLabels;
     openAiCandidates('drug', 'AI 推荐药物（勾选后加入处方，剂量频次自动带出）', items);
   };
 
@@ -2553,37 +2793,105 @@ const ClinicConsultPage = () => {
   // 手术/操作 AI 对话面板：解析回复中的手术项目，匹配本地手术库后加入治疗计划
   const handleSurgeryAiInsert = async (text: string) => {
     const cleaned = stripThink(text).replace(/```json|```/g, '').trim();
-    let tokens = extractDiagTokens(cleaned);
-    if (tokens.length === 0) {
-      try {
-        const obj = JSON.parse(cleaned) as { surgeries?: unknown };
-        if (Array.isArray(obj?.surgeries)) tokens = obj.surgeries.map(String);
-      } catch {
-        /* 非 JSON 忽略 */
+    let tokens: string[] = [];
+    let parsedJson = false;
+    try {
+      const obj = JSON.parse(cleaned) as { surgeries?: unknown };
+      if (Array.isArray(obj?.surgeries)) {
+        tokens = obj.surgeries.map(String);
+        parsedJson = true;
       }
+    } catch {
+      /* 非严格 JSON 按列表文本解析 */
+    }
+    if (tokens.length === 0 && !parsedJson) {
+      const body = cleaned
+        .replace(/^\s*[{\[]?\s*["']?surgeries["']?\s*[:：]?/i, '')
+        .replace(/[}\]"']/g, '')
+        .trim();
+      tokens = body
+        .split(/[、,，;；\n]+/)
+        .map((s) =>
+          s
+            .replace(/^[\s\d.\-*•)）]+/, '')
+            .replace(/^[a-z]+[\s:：]+/i, '')
+            .replace(/[。.]$/, '')
+            .trim(),
+        )
+        .filter((s) => s.length >= 2 && s.length <= 30);
+    }
+    if (tokens.length === 0 && !parsedJson) tokens = extractDiagTokens(cleaned);
+    const NON_SURGICAL_TOKEN =
+      /(血常规|尿常规|便常规|生化|化验|检验|抽血|采血|血液检查|尿液检查|心电图|超声|B超|彩超|CT|MRI|磁共振|X线|胸片|摄片|量表|测评|问卷|药品|药物|口服|静脉滴注|静滴|肌注|皮下注射|护理|宣教|治疗|心理|疏导|矫正|康复|咨询|教育|支持|干预|随访|管理|评估|住院|保健|调养)/i;
+    const SURGICAL_HINT =
+      /(术|镜|操作|切除|吻合|引流|置管|穿刺|移植|修复|重建|造口|减压|解压|固定|缝合|清创|探查|离断|结扎|植入|取出|拔除|扩张|成形|造影|消融|电休克|rTMS|MECT)/i;
+    tokens = tokens.filter((t) => {
+      const s = String(t || '').trim();
+      if (!s) return false;
+      // 纯英文键名/占位词（surgeries、items 等）不能当术式名
+      if (/^[a-z][a-z0-9_\s-]*$/i.test(s) && !/^(MECT|rTMS|ECT|TMS|DBS|VNS)$/i.test(s)) return false;
+      return !(NON_SURGICAL_TOKEN.test(s) && !SURGICAL_HINT.test(s));
+    });
+    if (tokens.length === 0) {
+      toast.info('AI 回复里没有可加入的手术/操作项目');
+      return;
     }
     if (tokens.length === 0 || !record) return;
     try {
       const data = await loadSurgeryData('icd9cm3');
       const hits: SurgeryEntry[] = [];
+      const genericHits: SurgeryEntry[] = [];
       const seen = new Set<string>();
+      const seenNames = new Set<string>();
+      const MAX_PER_TOKEN = 2;
+      let genericSeq = 0;
       for (const t of tokens) {
-        const found = searchSurgeries(data, t, 5);
-        for (const f of found) {
-          if (seen.has(f.code)) continue;
-          seen.add(f.code);
-          hits.push(f);
-          if (hits.length >= 3) break;
+        // 常见口语简称补一层同义扩展，避免“脊髓刺激”匹配不到“脊髓神经刺激器”
+        const variants = [t];
+        if (/脊髓.*刺激/.test(t)) variants.push('脊髓神经刺激');
+        if (/脑.*刺激/.test(t)) variants.push('脑深部刺激');
+        let tokenHitCount = 0;
+        for (const q of variants) {
+          const found = searchSurgeries(data, q, 8);
+          for (const f of found) {
+            if (tokenHitCount >= MAX_PER_TOKEN) break;
+            const nameKey = (f.name || '').replace(/\[[^\]]*\]|\([^)]*\)/g, '').trim();
+            // “脊髓刺激”等推荐不应把“去除刺激器”一并带出；只有医生明确要求去除时才保留
+            if (!/去除|移除|取出|拔除|拆除/.test(t) && /^去除|^移除|^取出|^拔除|^拆除/.test(nameKey)) continue;
+            if (seen.has(f.code) || (nameKey && seenNames.has(nameKey))) continue;
+            seen.add(f.code);
+            if (nameKey) seenNames.add(nameKey);
+            hits.push(f);
+            tokenHitCount += 1;
+          }
+          if (tokenHitCount >= MAX_PER_TOKEN) break;
         }
-        if (hits.length >= 3) break;
+        // 每个 AI 生成的术式至少保留一个可勾选条目：本地库无精确命中时，保留医生原文作为通用术式
+        if (tokenHitCount === 0 && t.length >= 2) {
+          genericSeq += 1;
+          const genericName = t
+            .replace(/^(?:手术|操作)\s*[:：]\s*/, '')
+            .replace(/[。；;]+$/, '')
+            .trim();
+          const code = `GEN-SURG-${genericSeq}`;
+          if (!seen.has(code) && genericName) {
+            seen.add(code);
+            genericHits.push({
+              code,
+              name: genericName,
+              system: 'icd9cm3',
+              category: '通用术式',
+            });
+          }
+        }
       }
       // 兜底：回复为整段叙述时，按库名是否出现在文本中匹配
-      if (hits.length === 0) {
+      if (hits.length === 0 && genericHits.length === 0) {
         const hay = cleaned.toLowerCase();
         for (const item of data) {
           if (item.name && hay.includes(item.name.toLowerCase())) {
             hits.push(item);
-            if (hits.length >= 3) break;
+            if (hits.length >= 6) break;
           }
         }
       }
@@ -2594,14 +2902,15 @@ const ClinicConsultPage = () => {
         if (n.length <= 4 && GENERIC_SURGERY.test(n)) return false;
         return true;
       });
-      if (filtered.length === 0) {
-        toast.info('AI 回复未在本地手术库匹配到具体手术项目');
+      const allHits = [...filtered, ...genericHits];
+      if (allHits.length === 0) {
+        toast.info('AI 回复未解析到可加入的手术/操作项目');
         return;
       }
-      const items = filtered.map((h) => ({
+      const items = allHits.map((h) => ({
         key: h.code,
         label: h.name,
-        meta: h.code,
+        meta: h.category === '通用术式' ? '通用术式' : h.code,
         payload: h,
       }));
       openAiCandidates('surgery', 'AI 推荐手术/操作（勾选后加入）', items);
@@ -2609,6 +2918,75 @@ const ClinicConsultPage = () => {
       logger.warn('AI 手术推荐回填失败', err);
       toast.error('手术项目加载失败，请稍后再试');
     }
+  };
+
+  // 治疗计划 AI 对话：只允许命中固定治疗项目清单，先弹候选勾选再写入
+  const handleTreatmentAiInsert = (text: string) => {
+    const cleaned = stripThink(text).replace(/```json|```/g, '').trim();
+    let tokens: string[] = [];
+    let parsedJson = false;
+    try {
+      const obj = JSON.parse(cleaned) as { treatments?: unknown };
+      if (Array.isArray(obj?.treatments)) {
+        tokens = obj.treatments.map(String);
+        parsedJson = true;
+      }
+    } catch {
+      /* 非 JSON 时走整段文本兜底 */
+    }
+    if (tokens.length === 0 && !parsedJson) tokens = extractDiagTokens(cleaned);
+    const norm = (s: string) =>
+      String(s || '')
+        .toLowerCase()
+        .replace(/[\s\-_/（）().、:：+]/g, '');
+    const tokenNorms = tokens.map(norm).filter(Boolean);
+    const options = TREATMENT_PLAN_OPTIONS.filter((opt) => opt.key !== 'psychological-assessment');
+    const hit = options.filter((opt) => {
+      const n = norm(opt.name);
+      const k = norm(opt.key);
+      return tokenNorms.some(
+        (t) => t === n || t === k || (t.length >= 4 && (n.includes(t) || t.includes(n))),
+      );
+    });
+    // 固定清单外的推荐项（如“康复训练”“危机干预”）按自定义治疗/处理自动落项，不再整条丢弃
+    const matchedNorms = new Set<string>();
+    for (const opt of hit) {
+      matchedNorms.add(norm(opt.name));
+      matchedNorms.add(norm(opt.key));
+    }
+    const customNames: string[] = [];
+    for (const raw of tokens) {
+      const name = String(raw || '')
+        .replace(/^[\s\d.\-*•)）]+/, '')
+        .replace(/^(?:治疗计划|处理方案|治疗方案)\s*[:：]\s*/, '')
+        .replace(/[。；;，,、]+$/, '')
+        .trim();
+      const n = norm(name);
+      if (!n || name.length < 2 || name.length > 30) continue;
+      if (/^[a-z][a-z0-9_\s-]*$/i.test(name)) continue;
+      if (
+        [...matchedNorms].some(
+          (m) => m === n || (n.length >= 4 && (m.includes(n) || n.includes(m))),
+        )
+      )
+        continue;
+      if (customNames.some((c) => norm(c) === n)) continue;
+      customNames.push(name);
+    }
+    const items = [
+      ...hit.map((opt) => ({ key: opt.key, label: opt.name, payload: opt })),
+      ...customNames.map((name, i) => ({
+        key: `custom-treatment-ai-${i}-${norm(name).slice(0, 12)}`,
+        label: name,
+        meta: '自定义',
+        payload: { customName: name },
+      })),
+    ];
+    if (items.length === 0) {
+      toast.info('AI 回复未解析到可加入的治疗项目');
+      return;
+    }
+    openAiCandidates('treatment', 'AI 推荐治疗计划（勾选后加入）', items);
   };
 
   // 辅助检查 AI 对话：把回复中的检验/检查项目匹配到本地项目库（跳过心理量表，量表走量表面板）
@@ -2739,11 +3117,46 @@ const ClinicConsultPage = () => {
           type: 'surgery',
           surgeryDate: today,
           departments: [],
-          surgeryCode: h.code,
+          surgeryCode: h.category === '通用术式' ? '' : h.code,
         };
       });
       const toAdd = newItems.filter((i) => !existing.has(i.key));
-      setRecord({ ...record, treatmentPlan: [...record.treatmentPlan, ...toAdd] });
+      if (toAdd.length > 0) {
+        setRecord((prev) =>
+          prev ? { ...prev, treatmentPlan: [...prev.treatmentPlan, ...toAdd] } : prev,
+        );
+      }
+      setSurgeryDialogOpen(false);
+    } else if (kind === 'treatment') {
+      if (!record) return;
+      const normName = (s: string) =>
+        String(s || '')
+          .toLowerCase()
+          .replace(/[\s\-_/（）().、:：+]/g, '');
+      const existing = new Set(record.treatmentPlan.map((tp) => tp.key));
+      const existingNames = new Set(record.treatmentPlan.map((tp) => normName(tp.name)));
+      const toAdd: TreatmentPlanItem[] = [];
+      for (const p of picked) {
+        const custom = (p.payload as { customName?: string } | undefined)?.customName;
+        if (custom) {
+          const n = normName(custom);
+          if (!n || existingNames.has(n)) continue;
+          existingNames.add(n);
+          toAdd.push({
+            key: `custom-treatment-${Date.now()}-${toAdd.length}`,
+            name: custom,
+            type: 'general',
+          });
+          continue;
+        }
+        if (existing.has(p.key)) continue;
+        toAdd.push({ key: p.key, name: p.label, type: 'general' });
+      }
+      if (toAdd.length > 0) {
+        setRecord((prev) =>
+          prev ? { ...prev, treatmentPlan: [...prev.treatmentPlan, ...toAdd] } : prev,
+        );
+      }
     }
     toast.success(`已加入 ${picked.length} 项`);
     setAiCandidates(null);
@@ -2792,20 +3205,51 @@ const ClinicConsultPage = () => {
     '情绪低落': '情感低落',
     '情绪高涨': '情感高涨',
     '情绪不稳': '情感不稳',
+    '情绪烦躁': '易激惹',
+    '易怒': '易激惹',
+    '烦躁': '易激惹',
+    '紧张担心': '焦虑',
+    '过分担心': '焦虑',
+    '害怕': '恐惧',
     '注意不集中': '注意涣散',
     '注意力不集中': '注意涣散',
     '注意力涣散': '注意涣散',
+    '注意力差': '注意涣散',
+    '记忆力下降': '记忆减退',
+    '记忆力减退': '记忆减退',
+    '记忆差': '记忆减退',
+    '反应迟钝': '思维迟缓',
+    '思考缓慢': '思维迟缓',
+    '言语减少': '缄默',
+    '不愿活动': '意志减退',
+    '动力不足': '意志减退',
+    '悲观厌世': '情感低落',
+    '情绪悲观': '情感低落',
+    '意识清楚': '清醒',
+    '神志清楚': '清醒',
+    '意识清晰': '清醒',
+    '神志清晰': '清醒',
   };
   const NEURO_NEG = ['无', '未', '没', '否'];
   // 分组英文键 → 模型可能写出的中文字段名
   const NEURO_LABEL: Record<NeuroPsychField, string[]> = {
-    consciousness: ['意识', '意识状态', '神志'],
+    consciousness: ['意识状态', '意识水平', '意识', '神志'],
     orientation: ['定向力', '定向'],
     perception: ['感知觉', '感知'],
-    thinking: ['思维'],
-    emotion: ['情感', '情绪'],
-    cognition: ['认知功能', '认知'],
-    behavior: ['意志行为', '行为'],
+    thinking: ['思维内容', '思维活动', '思维'],
+    emotion: ['情绪功能', '情绪状态', '情感', '情绪'],
+    cognition: ['认知功能', '认知状况', '认知'],
+    behavior: ['意志行为', '意志活动', '行为', '意志'],
+  };
+  // 该组“正常”时对应的固定选项（定向力没有“正常”，用“完整”）
+  const NEURO_NORMAL_OPTION: Record<NeuroPsychField, string> = {
+    consciousness: '清醒',
+    orientation: '完整',
+    perception: '正常',
+    thinking: '正常',
+    emotion: '正常',
+    cognition: '正常',
+    behavior: '正常',
   };
   const NEURO_NEG_PREFIX = /^(无|未|否认|不|没有)/;
 
@@ -2823,14 +3267,22 @@ const ClinicConsultPage = () => {
   };
 
   // 候选词 → 组内规范选项（精确或包含匹配，否定表述跳过）
-  const pickNeuroOptions = (options: string[], tokens: string[]): string[] => {
+  const pickNeuroOptions = (options: string[], tokens: string[], allowNormal = false): string[] => {
     const picked = new Set<string>();
     for (const token of tokens) {
       const t = String(token).replace(/^[（(【\[]+|[）)】\]]+$/g, '').trim();
       if (!t || NEURO_NEG_PREFIX.test(t)) continue;
+      const alias = NEURO_ALIAS[t] || t;
       for (const opt of options) {
-        if (opt === '正常') continue;
-        if (t === opt || t.includes(opt)) picked.add(opt);
+        if (opt === '正常' && !allowNormal) continue;
+        if (opt === '完整' && /正常|正常范围|完整/.test(t)) {
+          picked.add(opt);
+          continue;
+        }
+        if (alias === opt || t === opt || t.includes(opt) || alias.includes(opt)) picked.add(opt);
+      }
+      for (const [from, to] of Object.entries(NEURO_ALIAS)) {
+        if (options.includes(to) && t.includes(from)) picked.add(to);
       }
     }
     return [...picked];
@@ -2845,6 +3297,29 @@ const ClinicConsultPage = () => {
       idx = text.indexOf(opt, idx + 1);
     }
     return true;
+  };
+
+  // 从 AI 叙述中截取某个分组标签后的内容，避免“正常/异常”串到其他组
+  const neuroSection = (rawText: string, labels: string[]): string => {
+    const allLabels = [
+      '意识状态', '意识水平', '意识', '神志',
+      '定向力', '定向',
+      '感知觉', '感知',
+      '思维内容', '思维活动', '思维',
+      '情绪功能', '情绪状态', '情感', '情绪',
+      '认知功能', '认知状况', '认知',
+      '意志行为', '意志活动', '行为', '意志',
+      '一般情况', '补充说明', '神经精神检查',
+    ];
+    const re = new RegExp(`(${allLabels.join('|')})\\s*[:：]`, 'g');
+    const matches = [...rawText.matchAll(re)];
+    for (let i = 0; i < matches.length; i += 1) {
+      if (!labels.includes(matches[i][1])) continue;
+      const start = (matches[i].index ?? 0) + matches[i][0].length;
+      const end = i + 1 < matches.length ? (matches[i + 1].index ?? rawText.length) : rawText.length;
+      return rawText.slice(start, end).trim();
+    }
+    return '';
   };
 
   // JSON 已解析时按字段取值勾选；字段名中英文都认，未解析时才退回全文关键词扫描
@@ -2873,18 +3348,26 @@ const ClinicConsultPage = () => {
           ...toTokens(parsed[g.field]),
           ...NEURO_LABEL[g.field].flatMap((lab) => toTokens(parsed[lab])),
         ];
-        const picked = new Set(pickNeuroOptions(g.options, groupTokens));
+        const picked = new Set(pickNeuroOptions(g.options, groupTokens, true));
         // 模型把多组合并进一个数组时，用扁平候选词补齐（仍限定在本组选项内）
         pickNeuroOptions(g.options, flatTokens).forEach((o) => picked.add(o));
         result[g.field] = [...picked];
       } else {
-        const picked = new Set<string>();
-        for (const opt of g.options) {
-          if (opt === '正常') continue;
-          if (cleaned.includes(opt) && !negatedNearby(cleaned, opt)) picked.add(opt);
-        }
-        for (const [alias, canonical] of Object.entries(NEURO_ALIAS)) {
-          if (g.options.includes(canonical) && cleaned.includes(alias)) picked.add(canonical);
+        // 先按“分组标签：内容”截取本组片段，避免其他组的“正常/异常”串组
+        const scoped = neuroSection(cleaned, NEURO_LABEL[g.field]);
+        const picked = new Set(pickNeuroOptions(g.options, toTokens(scoped), true));
+        if (scoped) {
+          if (picked.size === 0 && /正常|正常范围|无异常|未见异常|无明显异常/.test(scoped)) {
+            picked.add(NEURO_NORMAL_OPTION[g.field]);
+          }
+        } else {
+          for (const opt of g.options) {
+            if (opt === '正常') continue;
+            if (cleaned.includes(opt) && !negatedNearby(cleaned, opt)) picked.add(opt);
+          }
+          for (const [alias, canonical] of Object.entries(NEURO_ALIAS)) {
+            if (g.options.includes(canonical) && cleaned.includes(alias)) picked.add(canonical);
+          }
         }
         result[g.field] = [...picked];
       }
@@ -2922,37 +3405,91 @@ const ClinicConsultPage = () => {
     toast.success(`已勾选 ${matched} 组神经精神检查项`);
   };
 
-  // 病史整块 AI：一次回填既往史/个人史/家族史，JSON 优先、标题分段兜底；空字段不覆盖已有内容
+  // 病史整块 AI：一次回填五部分，严格按字段/标题切分，禁止把整段分析塞进主诉
   const handleHistoryGroupInsert = (text: string) => {
     if (!record) return;
     const cleaned = stripThink(text).replace(/```json|```/g, '').trim();
     let parsed: Record<string, unknown> = {};
     try {
-      const obj = JSON.parse(cleaned) as Record<string, unknown>;
-      parsed = obj && typeof obj === 'object' ? obj : {};
+      let raw = cleaned;
+      try {
+        const direct = JSON.parse(raw) as Record<string, unknown>;
+        if (direct && typeof direct === 'object') raw = JSON.stringify(direct);
+      } catch {
+        // 模型在 JSON 外包了解释文字时，截取第一个 { 到最后一个 } 再解析
+        const start = cleaned.indexOf('{');
+        const end = cleaned.lastIndexOf('}');
+        if (start >= 0 && end > start) raw = cleaned.slice(start, end + 1);
+      }
+      const obj = JSON.parse(raw) as Record<string, unknown>;
+      const root = (obj.history ?? obj.data ?? obj.record ?? obj) as Record<string, unknown>;
+      parsed = root && typeof root === 'object' ? root : {};
     } catch {
       /* 非 JSON 走分段兜底 */
     }
     const fromJson = (...keys: string[]) => {
-      for (const k of keys) if (typeof parsed[k] === 'string') return String(parsed[k]);
+      for (const k of keys) {
+        const v = parsed[k];
+        if (typeof v === 'string') return v;
+        if (Array.isArray(v)) return v.map(String).join('；');
+        if (v && typeof v === 'object' && typeof (v as { text?: unknown }).text === 'string') {
+          return String((v as { text: string }).text);
+        }
+      }
       return '';
     };
     const cleanJsonVal = (v: string) =>
       v.trim().replace(/^["'：:，,{[:space:]]+/, '').replace(/["'，,}[:space:]]+$/, '').trim();
-    // 非 JSON 时按“主诉/现病史/既往史/个人史/家族史”标题切分段落
-    const splitSection = (labels: string[]): string => {
-      for (const lab of labels) {
-        const re = new RegExp(`${lab}\\s*[:：]?([\\s\\S]*?)(?=(主诉|现病史|既往史|既往病史|个人史|家族史)\\s*[:：]|$)`);
-        const m = cleaned.match(re);
-        if (m) return m[1].trim();
-      }
-      return '';
+    const HISTORY_LABELS = ['主诉', '现病史', '既往史', '既往病史', '个人史', '家族史'];
+    const EXTRA_LABELS = ['总结', '建议', '处理意见', '注意事项', '隐私保护', '健康宣教', '诊疗建议'];
+    const stripFieldLabel = (v: string, label: string) =>
+      v.replace(new RegExp(`^\\s*(?:[0-9]+[.、)]\\s*)?${label}\\s*[:：]\\s*`), '');
+    // 字段值里若混入下一段标题，或末尾跟了总结/建议，一律在标题处截断
+    const cutAtNextSection = (v: string) => {
+      const re = new RegExp(
+        `(?:\\r?\\n|[。；;])\\s*(?:[0-9]+[.、)]\\s*)?(${[...HISTORY_LABELS, ...EXTRA_LABELS].join('|')})\\s*[:：]`,
+      );
+      const m = re.exec(v);
+      if (!m || m.index < 0) return v;
+      // 句号/分号紧接下一段标题时保留这个句末标点，主诉仍是一句完整话
+      return /[。；;]/.test(v[m.index] || '') ? v.slice(0, m.index + 1) : v.slice(0, m.index);
     };
-    let chief = cleanJsonVal(fromJson('chiefComplaint', '主诉') || splitSection(['主诉']));
-    let present = cleanJsonVal(fromJson('presentIllness', '现病史') || splitSection(['现病史']));
-    let past = cleanJsonVal(fromJson('pastHistory', '既往史', '既往病史') || splitSection(['既往史', '既往病史']));
-    let personal = cleanJsonVal(fromJson('personalHistory', '个人史') || splitSection(['个人史']));
-    let family = cleanJsonVal(fromJson('familyHistory', '家族史') || splitSection(['家族史']));
+    const normalizeField = (value: string, label: string, oneSentence = false) => {
+      let s = cleanJsonVal(value);
+      s = stripFieldLabel(s, label);
+      s = cutAtNextSection(s);
+      if (oneSentence) {
+        s = s.split(/\r?\n/)[0].trim();
+        const p = s.search(/[。！？!?]/);
+        if (p >= 0) s = s.slice(0, p + 1).trim();
+      }
+      return s.trim();
+    };
+    // 把“1. 主诉：……”这类按标题分段的文本拆成字段，遇到总结/隐私保护等非病史标题即停止
+    const splitSections = (): Record<string, string> => {
+      const re = new RegExp(
+        `^[ \\t]*(?:[0-9]+[.、)]\\s*)?(${[...HISTORY_LABELS, ...EXTRA_LABELS].join('|')})\\s*[:：][ \\t]*(.*)$`,
+        'gm',
+      );
+      const matches = [...cleaned.matchAll(re)];
+      const out: Record<string, string> = {};
+      for (let i = 0; i < matches.length; i += 1) {
+        const label = matches[i][1] === '既往病史' ? '既往史' : matches[i][1];
+        if (!HISTORY_LABELS.includes(matches[i][1]) && label !== '既往史') continue;
+        if (out[label]) continue;
+        const start = (matches[i].index ?? 0) + matches[i][0].length;
+        const end = matches[i + 1]?.index ?? cleaned.length;
+        const body = `${matches[i][2] || ''}\n${cleaned.slice(start, end)}`.trim();
+        if (body) out[label] = body;
+      }
+      return out;
+    };
+    const sections = splitSections();
+    const chief = normalizeField(fromJson('chiefComplaint', '主诉') || sections['主诉'] || '', '主诉', true);
+    const present = normalizeField(fromJson('presentIllness', '现病史') || sections['现病史'] || '', '现病史');
+    const past = normalizeField(fromJson('pastHistory', '既往史', '既往病史') || sections['既往史'] || '', '既往史');
+    const personal = normalizeField(fromJson('personalHistory', '个人史') || sections['个人史'] || '', '个人史');
+    const family = normalizeField(fromJson('familyHistory', '家族史') || sections['家族史'] || '', '家族史');
     const mask = (v: string) =>
       sanitizeNarrativeIdentity(v, {
         name: record.patientName,
@@ -2960,18 +3497,26 @@ const ClinicConsultPage = () => {
         age: record.age,
         department: record.department,
       });
+    const withoutBlanketDenial = (v: string) => {
+      const t = mask(v);
+      return normalizeUncollectedHistory(t);
+    };
     setRecord((prev) => {
       if (!prev) return prev;
       return {
         ...prev,
         chiefComplaint: mask(chief) || prev.chiefComplaint,
         presentIllness: mask(present) || prev.presentIllness,
-        pastHistory: mask(past) || prev.pastHistory,
-        personalHistory: mask(personal) || prev.personalHistory,
-        familyHistory: mask(family) || prev.familyHistory,
+        pastHistory: withoutBlanketDenial(past) || prev.pastHistory,
+        personalHistory: withoutBlanketDenial(personal) || prev.personalHistory,
+        familyHistory: withoutBlanketDenial(family) || prev.familyHistory,
       };
     });
     const filled = [chief, present, past, personal, family].filter((v) => v.trim()).length;
+    if (filled === 0) {
+      toast.info('AI 返回的是说明文字，未包含主诉/现病史等病史段落，已停止回填');
+      return;
+    }
     toast.success(`已回填 ${filled}/5 项病史（主诉/现病史/既往史/个人史/家族史）`);
   };
 
@@ -2990,9 +3535,9 @@ const ClinicConsultPage = () => {
     const picks = resolveNeuroPicks(cleaned, parsed);
     let matched = 0;
     for (const g of NEURO_GROUPS) {
-      const picked = new Set(nextExam[g.field]);
-      (picks[g.field] ?? []).forEach((o) => picked.add(o));
-      nextExam[g.field] = [...picked];
+      const picked = picks[g.field] ?? [];
+      // 整块填写以 AI 结果为准；模型未提及的分组按“正常/完整/清醒”回填，避免只勾中意识一组
+      nextExam[g.field] = picked.length > 0 ? [...picked] : [NEURO_NORMAL_OPTION[g.field]];
       if (nextExam[g.field].length > 0) matched += 1;
     }
     const splitSection = (labels: string[]): string => {
@@ -3021,7 +3566,15 @@ const ClinicConsultPage = () => {
         age: record.age,
         department: record.department,
       });
-    if (general.trim()) nextExam.general = mask(general);
+    if (general.trim()) {
+      const normalized = normalizeGeneralConditionText(general);
+      nextExam.general = mask(normalized.text);
+      if (normalized.fellBack) {
+        toast.info('“一般情况”缺少生命体征，已按待查模板回填，请补测后修改');
+      } else if (normalized.droppedHistory) {
+        toast.info('已剔除“一般情况”中混入的症状描述，仅保留生命体征');
+      }
+    }
     if (notes.trim()) nextExam.notes = mask(notes);
     setRecord((prev) => (prev ? { ...prev, physicalExam: nextExam } : prev));
     toast.success(`已回填体格检查：${matched} 组神经精神项 + 一般情况/补充说明`);
@@ -3047,11 +3600,13 @@ const ClinicConsultPage = () => {
   };
 
   const updatePhysicalExam = (field: PhysicalExamStringField, value: string) => {
-    if (!record) return;
-    setRecord({
-      ...record,
-      physicalExam: { ...record.physicalExam, [field]: value },
-    });
+    // 函数式更新：AI 面板回调可能持有旧 record 快照，直接展开旧对象会把
+    // 期间写好的主诉/现病史等字段覆盖回空值。
+    setRecord((prev) => (
+      prev
+        ? { ...prev, physicalExam: { ...prev.physicalExam, [field]: value } }
+        : prev
+    ));
   };
 
   // 套用内置常用模板：填充主诉/现病史/体格检查（整段待查）/初步印象，不覆盖患者身份与处方
@@ -3906,7 +4461,7 @@ const ClinicConsultPage = () => {
 
   // 把 AI 处方草稿（剂量/频次/用法/疗程/数量）回填到新建的处方行；AI 漏给时用本地药品库默认用法用量兜底
   const applyAiDrugDose = (item: PrescriptionItem): void => {
-    const draft = aiDrugDoseRef.current[item.drugName || ''] || aiDrugDoseRef.current[item.drugKey] || {};
+    const draft = aiDrugDoseRef.current[item.customName || ''] || aiDrugDoseRef.current[item.drugName || ''] || aiDrugDoseRef.current[item.drugKey] || {};
     const libDefaults = findDrugDefaults([
       item.drugName,
       item.customName,
@@ -3948,6 +4503,10 @@ const ClinicConsultPage = () => {
     // 用后即清，避免同药在后续门诊被旧草稿误套
     delete aiDrugDoseRef.current[item.drugKey];
     if (item.drugName) delete aiDrugDoseRef.current[item.drugName];
+    if (item.customName) {
+      delete aiDrugDoseRef.current[item.customName];
+      delete aiDrugLabelRef.current[item.drugKey];
+    }
   };
 
   // 确认添加/更换处方：用选好的厂家和规格创建处方条目
@@ -3978,6 +4537,7 @@ const ClinicConsultPage = () => {
       // 新增模式
       const item: PrescriptionItem = {
         drugKey,
+        customName: aiDrugLabelRef.current[drugKey],
         form,
         specLabel,
         manufacturer,
@@ -4001,9 +4561,10 @@ const ClinicConsultPage = () => {
       };
       applyAiDrugDose(item);
       recomputePrescriptionLegacy(item);
-      setRecord({
-        ...record,
-        prescriptions: [...record.prescriptions, item],
+      setRecord((prev) => {
+        if (!prev) return prev;
+        if (prev.prescriptions.some((p: PrescriptionItem) => p.drugKey === drugKey)) return prev;
+        return { ...prev, prescriptions: [...prev.prescriptions, item] };
       });
       // 出队当前项，继续弹出下一个待选规格药品；队列空则关窗
       const rest = prescriptionQueue.slice(1);
@@ -4035,6 +4596,7 @@ const ClinicConsultPage = () => {
     const dosageUnit = extractDoseUnitFromStrength(defaultStrength);
     const item: PrescriptionItem = {
       drugKey,
+      customName: aiDrugLabelRef.current[drugKey],
       form: defaultForm,
       specLabel: defaultSpecLabel,
       manufacturer: defaultManufacturer,
@@ -4058,11 +4620,15 @@ const ClinicConsultPage = () => {
     // 同步计算 legacy 字段（dosage / duration 文本描述），保持新旧字段一致
     applyAiDrugDose(item);
     recomputePrescriptionLegacy(item);
-    setRecord({
-      ...record,
-      prescriptions: [...record.prescriptions, item],
+    // 用函数式更新追加，避免 AI 一次勾选多药时闭包里的 record 互相覆盖，导致只落最后一味
+    setRecord((prev) => {
+      if (!prev) return prev;
+      if (prev.prescriptions.some((p: PrescriptionItem) => p.drugKey === drugKey)) return prev;
+      return { ...prev, prescriptions: [...prev.prescriptions, item] };
     });
     setDrugQuery('');
+    // AI 从“添加药物”弹窗进入对话选药时，写入后要收回底层选药弹窗，避免药已落库但弹窗还盖在病历上
+    setDrugDialogOpen(false);
   };
 
   const addPrescriptionImmediate = (drugKey: string) => addPrescriptionWithSpec(drugKey);
@@ -4563,6 +5129,29 @@ const ClinicConsultPage = () => {
     });
   };
 
+  // 自定义治疗/处理：不受固定 chip 限制，可直接写入自由文本
+  const addCustomTreatmentPlan = () => {
+    const name = customTreatmentName.trim();
+    if (!record || !name) return;
+    const key = `custom-treatment-${Date.now()}`;
+    setRecord({
+      ...record,
+      treatmentPlan: [...record.treatmentPlan, { key, name, type: 'general' }],
+    });
+    setCustomTreatmentName('');
+  };
+
+  const updateTreatmentPlanName = (key: string, name: string) => {
+    setRecord((prev) =>
+      prev
+        ? {
+            ...prev,
+            treatmentPlan: prev.treatmentPlan.map((t) => (t.key === key ? { ...t, name } : t)),
+          }
+        : prev,
+    );
+  };
+
   const updateSurgeryItemField = (
     key: string,
     field: 'surgeryDate' | 'anesthesia' | 'surgeon',
@@ -4648,8 +5237,10 @@ const ClinicConsultPage = () => {
       }
     }
     setAssessmentDraft(existingScales);
+    setAssessmentSelfKeys(record.scaleSelfKeys ?? []);
     setAssessmentSearch('');
     setAssessmentCategory('all');
+    setAssessmentRoleFilter('all');
     setAssessmentDialogOpen(true);
   };
 
@@ -4683,8 +5274,41 @@ const ClinicConsultPage = () => {
       };
     }
     setAuxExamChecked(nextChecked);
+    // 落库「转患者作答」的判定，查看页/打印二维码据此分流，不再把他评量表塞回医师评定
+    setRecord((prev) =>
+      prev
+        ? { ...prev, scaleSelfKeys: assessmentSelfKeys.filter((k) => assessmentDraft.includes(k)) }
+        : prev,
+    );
     debouncedSyncAuxToRecord(nextChecked, auxExamOther, customExamNames);
     setAssessmentDialogOpen(false);
+  };
+
+  // 已保存到服务端的病历：点「转患者作答」立即落库，避免只改草稿、刷新后回退
+  // 只落库「已在病历辅助检查里」的量表，避免弹窗里新选又取消时留下游离标记
+  const persistScaleSelfKeysIfSaved = async (keys: string[]) => {
+    if (!record || !UUID_REGEX.test(record.id)) return;
+    const savedKeys = new Set<string>();
+    try {
+      for (const k of decodeAuxExamScalesFromText(record.auxiliaryExam).scaleKeys) savedKeys.add(k);
+      for (const k of extractScaleKeysFromText(record.auxiliaryExam)) savedKeys.add(k);
+    } catch {
+      /* 解析失败就当作没有已保存量表，交给保存时统一写 */
+    }
+    const persistable = keys.filter((k) => savedKeys.has(k));
+    const currentFlags = record.scaleSelfKeys ?? [];
+    const effective = Array.from(new Set([...currentFlags.filter((k) => savedKeys.has(k)), ...persistable]));
+    if (effective.length === 0 && currentFlags.length === 0) return;
+    try {
+      const hidden = applyScaleSelfKeys({ ...record, scaleSelfKeys: effective }, effective).signatureHidden;
+      const before = JSON.stringify(record.signatureHidden ?? []);
+      if (JSON.stringify(hidden) === before) return;
+      await updateClinicRecord(record.id, { signatureHidden: hidden });
+      setRecord((prev) => (prev ? { ...prev, scaleSelfKeys: effective, signatureHidden: hidden } : prev));
+    } catch (err) {
+      logger.warn('「转患者作答」即时落库失败', err);
+      toast.error('「转患者作答」未能即时保存，请点「生成病历单」后再试');
+    }
   };
 
   // ===== 手术选择弹窗 =====
@@ -4876,6 +5500,7 @@ const ClinicConsultPage = () => {
       familyHistory: record.familyHistory,
       physicalExam: record.physicalExam,
       auxiliaryExam: encodeAuxExamScalesIntoText(record.auxiliaryExam, record.auxiliaryExamScales),
+      scaleSelfKeys: record.scaleSelfKeys ?? [],
       auxiliaryExamSpecialtyExams: record.auxiliaryExamSpecialtyExams,
       preliminaryImpressions: (record.preliminaryDiagnoses ?? []).map((d) => ({
         diseaseKey: d.diseaseKey,
@@ -4903,7 +5528,8 @@ const ClinicConsultPage = () => {
       healthEducation: record.healthEducation,
       prescriptions: apiPrescriptions,
       doctorName: displayDoctors.length > 0 ? displayDoctors.join(',') : (profile.name || '未设置'),
-      signatureHidden: record.signatureHidden ?? [],
+      // 「转患者作答」标记随 signatureHidden 一起落库（病历表无独立列，见 data/clinic.ts）
+      signatureHidden: applyScaleSelfKeys(record, record.scaleSelfKeys ?? []).signatureHidden,
     };
   };
 
@@ -5063,9 +5689,36 @@ const ClinicConsultPage = () => {
     }
   };
 
+  // 保存后回读校验：服务端若把正文吞掉（旧版 PATCH 快照覆盖、网关截断），
+  // 这里再补一次 upsert，仍为空就明确报错，避免“页面看起来保存了、打开却全空”。
+  const verifyClinicalFieldsPersisted = async (
+    id: string,
+    expected: CreateClinicRecordRequest,
+  ): Promise<boolean> => {
+    const hasExpected = [
+      expected.chiefComplaint,
+      expected.presentIllness,
+      expected.pastHistory,
+      expected.personalHistory,
+      expected.familyHistory,
+      expected.physicalExam?.general,
+    ].some((v) => String(v || '').trim());
+    if (!hasExpected) return true;
+    const persisted = await getClinicRecord(id);
+    if (!persisted) return false;
+    return [
+      persisted.chiefComplaint,
+      persisted.presentIllness,
+      persisted.pastHistory,
+      persisted.personalHistory,
+      persisted.familyHistory,
+      persisted.physicalExam?.general,
+    ].some((v) => String(v || '').trim());
+  };
+
   // 保存病历并跳转到预览页
-  // 保存策略：强制写入后端数据库；失败则明确报错，不做本地兜底
-  // 成功后同步一份到 localStorage 用于离线列表展示（但主数据源是后端）
+  // 保存策略：先写本地，点“生成病历单”后门诊病历列表立即可见；
+  // 再同步云端，同步失败保留本地记录并明确提示。
   // 编辑模式（有 editId）：走更新接口，保持原 id 不变
   const handleGenerate = async () => {
     if (!record || isSubmitting) return;
@@ -5080,8 +5733,17 @@ const ClinicConsultPage = () => {
     setIsSubmitting(true);
     try {
       const payload = buildApiPayload();
+      // 先落本地，确保点“生成病历单”后门诊病历列表立即可见；随后再同步云端。
+      saveRecord(record);
       if (isEditMode && UUID_REGEX.test(record.id)) {
         await updateClinicRecord(record.id, payload);
+        let persisted = await verifyClinicalFieldsPersisted(record.id, payload);
+        if (!persisted) {
+          // 部分旧接口会忽略 PATCH 正文，改用 upsert 再补一次
+          await createClinicRecord(payload);
+          persisted = await verifyClinicalFieldsPersisted(record.id, payload);
+        }
+        if (!persisted) throw new Error('病历正文未写入服务端，已保留本地草稿');
         saveRecord(record);
         // 同步患者到全局存储
         try {
@@ -5091,13 +5753,19 @@ const ClinicConsultPage = () => {
           logger.warn('同步患者到全局存储失败', err);
         }
         logger.info('病历已更新到后端', record.id);
-        toast.success('保存成功（已同步）');
+        toast.success('保存成功，病历已更新');
         setRecord(record);
         navigate(`/clinic/record/${record.id}`, {
           state: { serverSaved: true, localId: record.id, isEdit: isEditMode, stamped: recordStamped },
         });
       } else {
         const result = await createClinicRecord(payload);
+        let persisted = await verifyClinicalFieldsPersisted(result.id, payload);
+        if (!persisted) {
+          await createClinicRecord(payload);
+          persisted = await verifyClinicalFieldsPersisted(result.id, payload);
+        }
+        if (!persisted) throw new Error('病历正文未写入服务端，已保留本地草稿');
         const oldLocalId = record.id;
         const updatedRecord: ClinicRecord = { ...record, id: result.id };
         saveRecord(updatedRecord);
@@ -5126,7 +5794,7 @@ const ClinicConsultPage = () => {
               fresh &&
               String(pending.userName || '').trim() === String(updatedRecord.patientName || '').trim()
             ) {
-              const linked = await linkAssessmentToClinicRecord(pending.id, result.id);
+              const linked = await linkAssessmentToClinicRecord(pending.id, result.id, updatedRecord.patientName);
               if (linked) toast.success('历史测评报告已关联到本病历');
               else toast.warning('病历已保存，但历史报告未能自动关联，请到待关联页手动处理');
             }
@@ -5135,20 +5803,31 @@ const ClinicConsultPage = () => {
           logger.warn('新建病历后自动关联历史报告失败', linkErr);
           toast.warning('病历已保存，但历史报告自动关联失败，请到待关联页手动处理');
         }
-        toast.success('保存成功（已同步）');
+        toast.success('保存成功，已存入门诊病历');
         setRecord(updatedRecord);
         navigate(`/clinic/record/${result.id}`, {
           state: { serverSaved: true, localId: oldLocalId, isEdit: isEditMode, stamped: recordStamped, fromPendingLink },
         });
       }
     } catch (err: unknown) {
-      logger.error('保存病历失败', err);
+      logger.error('保存病历到云端失败，转入本地保存', err);
       const axiosErr = err as {
         response?: { data?: { error?: { message?: string } } };
       };
       const msg =
-        axiosErr.response?.data?.error?.message || '保存失败，请检查网络后重试';
-      toast.error(`保存失败：${msg}`);
+        axiosErr.response?.data?.error?.message || '网络或云端服务不可用';
+      try {
+        saveRecord(record);
+        syncPatientFromClinicRecord(record);
+        notifyPatientStoreChanged();
+      } catch (localErr) {
+        logger.error('本地保存病历也失败', localErr);
+      }
+      toast.warning(`已保存到本地门诊病历，云端同步失败：${msg}`);
+      setRecord(record);
+      navigate(`/clinic/record/${record.id}`, {
+        state: { serverSaved: false, isEdit: isEditMode, stamped: recordStamped },
+      });
     } finally {
       setIsSubmitting(false);
     }
@@ -5167,45 +5846,118 @@ const ClinicConsultPage = () => {
     : null;
 
   return (
-    <div ref={pageRef} className="min-h-screen bg-[#f0f7ff]">
+    <div ref={pageRef} className="min-h-screen" style={{ backgroundColor: '#e9f1f9' }}>
+      <style>{`
+        .clinic-field-textarea {
+          border: 1px solid #d9e7f4 !important;
+          background: #f8fbfe !important;
+          border-radius: 3px;
+          box-shadow: none !important;
+          padding: 7px 10px !important;
+          font-family: "SimSun", "宋体", serif;
+          font-size: 13px;
+          line-height: 1.75;
+          color: #2d3748;
+          resize: vertical;
+          transition: border-color .15s, background .15s, box-shadow .15s;
+        }
+        .clinic-field-textarea::placeholder { color: #a8b6c5; }
+        .clinic-field-textarea:hover { border-color: #c8dcf0 !important; }
+        .clinic-field-textarea:focus {
+          border-color: #90cdf4 !important;
+          background: #fff !important;
+          outline: none !important;
+          box-shadow: 0 0 0 3px rgba(49,130,206,.08) !important;
+        }
+        .clinic-header-input {
+          background: transparent;
+          color: #fff;
+          border: 0;
+          border-bottom: 1px solid rgba(255,255,255,.28);
+          border-radius: 0;
+          padding: 1px 4px;
+          font-size: 13px;
+          text-align: center;
+          outline: none;
+          transition: border-color .15s, background .15s;
+        }
+        .clinic-header-input:focus {
+          border-bottom-color: rgba(255,255,255,.8);
+          background: rgba(255,255,255,.08);
+        }
+        .clinic-header-input::placeholder { color: rgba(255,255,255,.45); }
+        .clinic-section-bar {
+          min-height: 38px;
+          background: linear-gradient(90deg, #e4f1fd 0%, #f4faff 70%, #ffffff 100%) !important;
+          border-top: 1px solid #cfe3f4 !important;
+          border-bottom: 1px solid #cfe3f4 !important;
+          box-shadow: inset 3px 0 0 #2b6cb0;
+          padding-top: 6px !important;
+          padding-bottom: 6px !important;
+          scroll-margin-top: 112px;
+        }
+        .clinic-section-bar h3 {
+          border-left: 0 !important;
+          padding-left: 6px !important;
+          font-size: 14px !important;
+          letter-spacing: .3px;
+          color: #1b496f !important;
+        }
+        .clinic-patient-extra { animation: clinicReveal .18s ease-out; }
+        @keyframes clinicReveal {
+          from { opacity: 0; transform: translateY(-3px); }
+          to { opacity: 1; transform: translateY(0); }
+        }
+      `}</style>
       {/* 顶部患者信息栏 */}
-      <div className="bg-[#2c5282] text-white sticky top-0 z-10 shadow-sm">
-        <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2.5">
+      <div className="text-white sticky top-0 z-10 shadow-sm" style={{ background: 'linear-gradient(90deg, #173f63 0%, #1f4e79 60%, #2b6cb0 100%)' }}>
+        <div className="mx-auto px-4 md:px-6 py-3" style={{ maxWidth: 1180 }}>
           <div className="flex items-center gap-2 text-sm text-white/90 flex-wrap">
-            <Link to="/hospital" onClick={(e) => { try {} catch (err) { e.preventDefault(); navigate('/hospital'); } }} className="text-white/70 hover:text-white flex items-center gap-1 mr-2">← 返回医院导航</Link>
-            <Stethoscope className="w-4 h-4 text-white" />
+            <Link to="/clinic" className="text-white/80 hover:text-white flex items-center gap-1 mr-2 whitespace-nowrap">← 返回挂号</Link>
+            <span className="h-5 w-px bg-white/25" />
+            <div className="w-8 h-8 rounded-[2px] bg-white/10 border border-white/25 flex items-center justify-center">
+              <Stethoscope className="w-4 h-4 text-white" />
+            </div>
+            <h1 className="text-lg font-bold whitespace-nowrap">门诊病历</h1>
+            <span className="px-1.5 py-0.5 bg-white/15 border border-white/30 rounded-[2px] text-[10px] whitespace-nowrap">
+              {isEditMode ? '编辑中' : '新建'}
+            </span>
+            <span className="h-5 w-px bg-white/25" />
             {isEditMode ? (
               <>
                 <input
                   type="text"
                   value={record.patientName}
                   onChange={(e) => updatePatientField('patientName', e.target.value)}
-                  className="w-20 px-1.5 py-0.5 bg-white/10 border border-white/30 rounded-[2px] text-white text-sm focus:outline-none focus:border-white/60 placeholder-white/40"
+                  className="clinic-header-input"
+                  style={{ width: 88 }}
                   placeholder="姓名"
                 />
-                <span className="text-white/40">|</span>
+                <span className="text-white/40">/</span>
                 <input
                   type="text"
                   value={record.gender}
                   onChange={(e) => updatePatientField('gender', e.target.value)}
                   list="gender-options"
-                  className="w-16 px-1.5 py-0.5 bg-white/10 border border-white/30 rounded-[2px] text-white text-sm focus:outline-none focus:border-white/60 placeholder-white/40"
+                  className="clinic-header-input"
+                  style={{ width: 42 }}
                   placeholder="性别"
                 />
                 <datalist id="gender-options">
                   <option value="男" />
                   <option value="女" />
                 </datalist>
-                <span className="text-white/40">|</span>
+                <span className="text-white/40">/</span>
                 <div className="flex items-center gap-1">
                   <input
                     type="text"
                     value={record.age}
                     onChange={(e) => updatePatientField('age', e.target.value)}
-                    className="w-10 px-1.5 py-0.5 bg-white/10 border border-white/30 rounded-[2px] text-white text-sm focus:outline-none focus:border-white/60 placeholder-white/40 text-center"
+                    className="clinic-header-input"
+                    style={{ width: 38 }}
                     placeholder="年龄"
                   />
-                  <span>岁</span>
+                  <span className="text-white/70" style={{ fontSize: 12 }}>岁</span>
                 </div>
               </>
             ) : (
@@ -5231,10 +5983,26 @@ const ClinicConsultPage = () => {
           </div>
           </div>
         </div>
-       {/* 患者扩展信息行 */}
-        <div className="bg-white border-b border-[#bee3f8]">
-          <div className="max-w-[960px] mx-auto px-4 md:px-6 py-2">
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-x-3 gap-y-2 text-xs">
+       {/* 患者扩展信息卡片 */}
+        <div className="mx-auto px-4 md:px-6 pt-4" style={{ maxWidth: 1180 }}>
+          <section className="bg-white border border-[#bee3f8] rounded-[3px]" style={{ boxShadow: '0 6px 20px rgba(31,78,121,.07)' }}>
+            <div className="flex items-center justify-between gap-3 px-5 py-2.5 border-b border-[#edf2f7] bg-[#f7fbff]">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="w-1 h-4 bg-[#2b6cb0] rounded-sm" />
+                <h2 className="text-sm font-bold text-[#1f4e79] whitespace-nowrap" style={{ fontFamily: '"SimSun", "宋体", serif' }}>患者信息</h2>
+                <span className="text-[11px] text-[#718096] whitespace-nowrap">用于病历抬头，可随时修改</span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPatientMoreOpen((v) => !v)}
+                className="inline-flex items-center gap-1 text-[11px] text-[#2b6cb0] hover:text-[#1f4e79] whitespace-nowrap"
+              >
+                {patientMoreOpen ? '收起扩展信息' : '更多信息（4）'}
+                <ChevronDown className={`w-3.5 h-3.5 transition-transform ${patientMoreOpen ? 'rotate-180' : ''}`} />
+              </button>
+            </div>
+            <div className="px-5 py-3">
+            <div className="grid gap-x-4 gap-y-2.5 text-xs" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
                <div>
                   <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>就诊方式</label>
                   <ComboboxSelect
@@ -5255,17 +6023,19 @@ const ClinicConsultPage = () => {
                 </div>
                 <div>
                   <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>查体合作度</label>
-                  <select
+                  <ComboboxSelect
                     value={record.cooperation}
-                    onChange={(e) => updatePatientField('cooperation', e.target.value)}
-                    className={`${inputClass} w-full`}
-                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                  >
-                    <option value="">请选择</option>
-                    <option value="合作">合作</option>
-                    <option value="不合作">不合作</option>
-                    <option value="无法查">无法查</option>
-                  </select>
+                    onChange={(val) => updatePatientField('cooperation', val)}
+                    options={[
+                      { value: '合作', label: '合作' },
+                      { value: '不合作', label: '不合作' },
+                      { value: '无法查', label: '无法查' },
+                    ]}
+                    placeholder="请选择"
+                    searchPlaceholder="搜索或选择..."
+                    size="sm"
+                    className="w-full"
+                  />
                 </div>
                 <div>
                   <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>文化程度</label>
@@ -5291,6 +6061,8 @@ const ClinicConsultPage = () => {
                     className="w-full"
                   />
                 </div>
+               {patientMoreOpen && (
+                 <>
                <div>
                   <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>民族</label>
                   <ComboboxSelect
@@ -5363,7 +6135,7 @@ const ClinicConsultPage = () => {
                      className="w-full"
                    />
                  </div>
-               <div className="md:col-span-3">
+               <div style={{ gridColumn: '1 / -1' }}>
                  <label className="text-[#718096] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>住址</label>
                  <input
                    type="text"
@@ -5374,52 +6146,76 @@ const ClinicConsultPage = () => {
                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
                  />
                </div>
+                 </>
+               )}
             </div>
-          </div>
+            </div>
+          </section>
         </div>
 
-
-       <main className="max-w-[960px] mx-auto px-4 md:px-6 py-5 pb-24">
+       <main className="mx-auto px-4 md:px-6 py-4" style={{ maxWidth: 1180, paddingBottom: toolbarHeight ? toolbarHeight + 16 : 96 }}>
          <div
-           className="bg-white border border-[#bee3f8] rounded-[2px] overflow-hidden"
+           className="bg-white border border-[#bee3f8] rounded-[3px]"
            style={{
              fontFamily: '"SimSun", "宋体", serif',
              color: '#1a202c',
              lineHeight: '1.8',
              fontSize: '14px',
+             overflowX: 'clip',
+             boxShadow: '0 8px 26px rgba(31,78,121,.07)',
            }}
          >
-          {/* 常用模板 */}
-          <div className="flex items-center justify-end gap-2 mb-2 relative">
-            <button
-              type="button"
-              onClick={() => setTemplatePanelOpen((v) => !v)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 text-sm border border-[#805ad5] text-[#805ad5] bg-white rounded-[2px] hover:bg-[#faf5ff] transition-colors"
-              style={{ fontFamily: '"SimSun", "宋体", serif' }}
-            >
-              <ClipboardList className="w-3.5 h-3.5" />
-              常用模板
-              <ChevronDown className="w-3 h-3" />
-            </button>
-            {templatePanelOpen && (
-              <div className="absolute right-0 top-full z-30 mt-1 w-80 bg-white border border-[#bee3f8] rounded-[2px] shadow-lg p-3">
-                {BUILTIN_CONSULT_TEMPLATES.map((tpl) => (
-                  <button
-                    key={tpl.key}
-                    type="button"
-                    onClick={() => applyBuiltinTemplate(tpl.key)}
-                    className="w-full text-left rounded-[2px] px-3 py-2 hover:bg-[#f7fafc] transition-colors"
+          {/* 病历卡头 */}
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 px-5 py-2.5 border-b border-[#edf2f7] bg-[#f7fbff]">
+            <div className="flex min-w-0 items-center gap-2">
+              <span className="w-1 h-4 bg-[#2b6cb0] rounded-sm flex-shrink-0" />
+              <h2 className="text-sm font-bold text-[#1f4e79] whitespace-nowrap">门诊病历正文</h2>
+              <span className="hidden text-[11px] text-[#718096] sm:inline">按科室模板填写，生成后自动存入门诊病历</span>
+            </div>
+            <div className="flex items-center gap-3 flex-shrink-0">
+              <span className="text-[11px] text-[#a0aec0] whitespace-nowrap">病历号 {record.recordNo || '—'}</span>
+              <div className="relative" ref={templateAnchorRef}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = !templatePanelOpen;
+                    if (next) {
+                      const right = templateAnchorRef.current?.getBoundingClientRect().right ?? window.innerWidth - 16;
+                      setTemplateMenuWidth(Math.max(240, Math.min(320, Math.round(right - 8))));
+                    }
+                    setTemplatePanelOpen(next);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3 py-1 text-sm border border-[#805ad5] text-[#805ad5] bg-white rounded-[2px] hover:bg-[#faf5ff] transition-colors"
+                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                >
+                  <ClipboardList className="w-3.5 h-3.5" />
+                  常用模板
+                  <ChevronDown className="w-3 h-3" />
+                </button>
+                {templatePanelOpen && (
+                  <div
+                    className="absolute right-0 top-full z-30 mt-1 w-80 bg-white border border-[#bee3f8] rounded-[2px] shadow-lg p-3"
+                    style={{ width: templateMenuWidth }}
                   >
-                    <div className="text-sm font-medium text-[#2c5282]">{tpl.name}</div>
-                    <div className="text-xs text-[#718096] mt-0.5 leading-relaxed">{tpl.description}</div>
-                  </button>
-                ))}
+                    {BUILTIN_CONSULT_TEMPLATES.map((tpl) => (
+                      <button
+                        key={tpl.key}
+                        type="button"
+                        onClick={() => applyBuiltinTemplate(tpl.key)}
+                        className="w-full text-left rounded-[2px] px-3 py-2 hover:bg-[#f7fafc] transition-colors"
+                      >
+                        <div className="text-sm font-medium text-[#2c5282]">{tpl.name}</div>
+                        <div className="text-xs text-[#718096] mt-0.5 leading-relaxed">{tpl.description}</div>
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
-            )}
+            </div>
           </div>
 
           {/* 病史整块 AI 填录入口：一次回填主诉/现病史/既往史/个人史/家族史 */}
-          <div className="mt-1 mb-2 -mx-4 md:-mx-5 px-4 md:px-5 py-1 bg-[#ebf8ff] border-y border-[#bee3f8]">
+          <div id="consult-history" className="mt-1 mb-2 px-4 md:px-5 py-1 clinic-section-bar">
             <div className="flex items-center justify-between gap-2">
               <h3 className="text-sm font-bold text-[#2c5282] pl-2 border-l-2 border-[#3182ce]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                 病史
@@ -5429,7 +6225,7 @@ const ClinicConsultPage = () => {
                   type="button"
                   onClick={() => setHistoryGroupAiPanelOpen(true)}
                   title="AI 对话一次性填写主诉、现病史、既往史、个人史、家族史"
-                  className="flex-shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 text-xs text-[#2563eb] border border-[#bee3f8] rounded-[2px] hover:bg-[#ebf8ff]"
+                  className="flex-shrink-0 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-[#1f4e79] bg-[#ebf8ff] border border-[#90cdf4] rounded-full hover:bg-[#dbeafe] hover:border-[#3182ce] transition-colors"
                 >
                   <Brain size={12} />
                   AI 整块填写病史
@@ -5440,29 +6236,31 @@ const ClinicConsultPage = () => {
 
           {/* 主诉 */}
            <div className="mb-2">
-             <div className="flex items-start gap-2">
-               <span className="flex-shrink-0 pt-1" style={labelStyle}>
+             <div className="flex items-center justify-between gap-2 mb-1">
+               <span style={labelStyle}>
                  主&#12288;&#12288;诉：
-                </span>
+               </span>
                {aiFillButton('chiefComplaint', '主诉')}
-               <DCWriter
-                 value={record.chiefComplaint}
-                 onChange={(v) => updateField('chiefComplaint', v)}
-                 placeholder="请填写主诉，如：情绪低落3个月，加重1周"
-                 minHeight="60px"
-                 className="flex-1 border-0 bg-transparent shadow-none"
-                 toolbarItems={['bold', 'italic', 'underline', 'list', 'history']}
-               />
              </div>
-            </div>
+             <DCWriter
+               value={record.chiefComplaint}
+               onChange={(v) => updateField('chiefComplaint', v)}
+               placeholder="请填写主诉，如：情绪低落3个月，加重1周"
+               minHeight="56px"
+               className="w-full clinic-field-textarea"
+               toolbarItems={['bold', 'italic', 'underline', 'list', 'history']}
+             />
+             </div>
 
           {/* 现病史 */}
            <div className="mb-2">
-             <p className="mb-1" style={labelStyle}>
-               现&#12288;病&#12288;史：
-             </p>
-             {aiFillButton('presentIllness', '现病史')}
-             <div className="pl-10">
+             <div className="flex items-center justify-between gap-2 mb-1">
+               <p className="mb-0" style={labelStyle}>
+                 现&#12288;病&#12288;史：
+               </p>
+               {aiFillButton('presentIllness', '现病史')}
+             </div>
+             <div>
                <DCWriter
                  value={record.presentIllness}
                  onChange={(v) => updateField('presentIllness', v)}
@@ -5471,8 +6269,8 @@ const ClinicConsultPage = () => {
 主要症状特点：
 加重/缓解因素：
 伴随症状：`}
-                 minHeight="150px"
-                 className="border-0 bg-transparent shadow-none"
+                 minHeight="130px"
+                 className="clinic-field-textarea"
                  toolbarItems={['bold', 'italic', 'underline', 'list', 'history']}
                />
               </div>
@@ -5480,17 +6278,19 @@ const ClinicConsultPage = () => {
 
           {/* 既往史 */}
            <div className="mb-2">
-             <div className="flex items-start gap-2">
-               <span className="flex-shrink-0 pt-1" style={labelStyle}>
+             <div className="flex items-center justify-between gap-2 mb-1">
+               <span style={labelStyle}>
                  既&#12288;往&#12288;史：
                </span>
                {aiFillButton('pastHistory', '既往史')}
+             </div>
+             <div>
                <DCWriter
                  value={record.pastHistory}
                  onChange={(v) => updateField('pastHistory', v)}
                  placeholder="既往疾病史、手术外伤史、过敏史、预防接种史..."
-                 minHeight="80px"
-                 className="flex-1 border-0 bg-transparent shadow-none"
+                 minHeight="72px"
+                 className="clinic-field-textarea"
                  toolbarItems={['bold', 'italic', 'underline', 'list', 'history']}
                />
              </div>
@@ -5498,17 +6298,19 @@ const ClinicConsultPage = () => {
 
            {/* 个人史 */}
            <div className="mb-2">
-             <div className="flex items-start gap-2">
-               <span className="flex-shrink-0 pt-1" style={labelStyle}>
+             <div className="flex items-center justify-between gap-2 mb-1">
+               <span style={labelStyle}>
                  个&#12288;人&#12288;史：
                </span>
                {aiFillButton('personalHistory', '个人史')}
+             </div>
+             <div>
                <DCWriter
                  value={record.personalHistory}
                  onChange={(v) => updateField('personalHistory', v)}
                  placeholder="生活习惯、烟酒嗜好、月经史（女）、婚姻生育史、学习/工作情况..."
-                 minHeight="80px"
-                 className="flex-1 border-0 bg-transparent shadow-none"
+                 minHeight="72px"
+                 className="clinic-field-textarea"
                  toolbarItems={['bold', 'italic', 'underline', 'list', 'history']}
                />
              </div>
@@ -5516,24 +6318,26 @@ const ClinicConsultPage = () => {
 
           {/* 家族史 */}
            <div className="mb-2">
-             <div className="flex items-start gap-2">
-               <span className="flex-shrink-0 pt-1" style={labelStyle}>
+             <div className="flex items-center justify-between gap-2 mb-1">
+               <span style={labelStyle}>
                  家&#12288;族&#12288;史：
                </span>
                {aiFillButton('familyHistory', '家族史')}
+             </div>
+             <div>
                <DCWriter
                  value={record.familyHistory}
                  onChange={(v) => updateField('familyHistory', v)}
                  placeholder="家族中有无精神疾病史、遗传病史、近亲婚配史..."
-                 minHeight="80px"
-                 className="flex-1 border-0 bg-transparent shadow-none"
+                 minHeight="72px"
+                 className="clinic-field-textarea"
                  toolbarItems={['bold', 'italic', 'underline', 'list', 'history']}
                />
              </div>
            </div>
 
           {/* 体格检查 */}
-           <div className="mt-1 mb-2 -mx-4 md:-mx-5 px-4 md:px-5 py-1 bg-[#ebf8ff] border-y border-[#bee3f8]">
+           <div id="consult-physical" className="mt-1 mb-2 px-4 md:px-5 py-1 clinic-section-bar">
              <div className="flex items-center justify-between gap-2">
                <h3 className="text-sm font-bold text-[#2c5282] pl-2 border-l-2 border-[#3182ce]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                  体格检查
@@ -5543,7 +6347,7 @@ const ClinicConsultPage = () => {
                    type="button"
                    onClick={() => setPhysicalGroupAiPanelOpen(true)}
                    title="AI 对话一次性回填一般情况、神经精神检查与补充说明"
-                   className="flex-shrink-0 inline-flex items-center gap-1 px-1.5 py-0.5 text-xs text-[#2563eb] border border-[#bee3f8] rounded-[2px] hover:bg-[#ebf8ff]"
+                   className="flex-shrink-0 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-[#1f4e79] bg-[#ebf8ff] border border-[#90cdf4] rounded-full hover:bg-[#dbeafe] hover:border-[#3182ce] transition-colors"
                  >
                    <Brain size={12} />
                    AI 整块填写体格检查
@@ -5566,7 +6370,7 @@ const ClinicConsultPage = () => {
                    onChange={(v) => updatePhysicalExam('general', v)}
                    placeholder="体温、脉搏、呼吸、血压、神志..."
                    minHeight="60px"
-                   className="flex-1 border-0 bg-transparent shadow-none"
+                   className="flex-1 clinic-field-textarea"
                    toolbarItems={['bold', 'italic', 'underline', 'list', 'history']}
                  />
                </div>
@@ -5661,7 +6465,7 @@ const ClinicConsultPage = () => {
                          }
                          placeholder="补充说明..."
                          className={`${textareaClass} flex-1 text-xs`}
-                         style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                         style={{ fontFamily: '"SimSun", "宋体", serif', minHeight: 34, height: 'auto' }}
                        />
                      </div>
                    </div>
@@ -5677,27 +6481,29 @@ const ClinicConsultPage = () => {
                        onChange={(v) => updatePhysicalExam('notes', v)}
                        placeholder="其他体格检查发现或补充说明..."
                        minHeight="60px"
-                       className="flex-1 border-0 bg-transparent shadow-none"
+                       className="flex-1 clinic-field-textarea"
                        toolbarItems={['bold', 'italic', 'underline', 'list', 'history']}
                      />
                    </div>
                 </div>
               </div>
                {/* 专科检查：科室选择 + 添加按钮 */}
-               <div className="flex items-center gap-2">
+               <div className="flex flex-wrap items-center gap-2">
                  <span className="flex-shrink-0 text-sm" style={labelStyle}>
                    专科检查：
                  </span>
-                 <ComboboxSelect
-                   value={auxSpecialtyDepartment}
-                   onChange={(val) => setAuxSpecialtyDepartment(val || '')}
-                   options={specialtyDeptOptions}
-                   placeholder="选择科室"
-                   searchPlaceholder="输入科室名搜索..."
-                   allowCustom={true}
-                   size="sm"
-                   className="flex-1 min-w-[120px] max-w-[200px]"
-                 />
+                 <div className="flex-1 flex" style={{ minWidth: 90, maxWidth: 200 }}>
+                   <ComboboxSelect
+                     value={auxSpecialtyDepartment}
+                     onChange={(val) => setAuxSpecialtyDepartment(val || '')}
+                     options={specialtyDeptOptions}
+                     placeholder="选择科室"
+                     searchPlaceholder="输入科室名搜索..."
+                     allowCustom={true}
+                     size="sm"
+                     className="w-full"
+                   />
+                 </div>
                  <button
                    type="button"
                    onClick={addAuxSpecialtyExam}
@@ -5791,7 +6597,7 @@ const ClinicConsultPage = () => {
           </div>
 
           {/* 辅助检查 */}
-           <div className="mt-1 mb-2 -mx-4 md:-mx-5 px-4 md:px-5 py-1 bg-[#ebf8ff] border-y border-[#bee3f8]">
+           <div id="consult-aux" className="mt-1 mb-2 px-4 md:px-5 py-1 clinic-section-bar">
              <h3 className="text-sm font-bold text-[#2c5282] pl-2 border-l-2 border-[#3182ce]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                辅助检查
              </h3>
@@ -5837,6 +6643,11 @@ const ClinicConsultPage = () => {
                  <div className="space-y-1.5">
                    {selectedAuxExamItemsWithCustom.map((item) => {
                      const hasAppInfo = item.examSite.trim() || item.clinicalPurpose.trim();
+                     // 有测评报告时，结果栏直接回落报告分数，避免“已做过还显示待查”
+                     const itemScaleKey = item.isScale ? getScaleKeyFromAuxExamKey(item.key) : null;
+                     const fallbackReport = itemScaleKey
+                       ? (scaleReportText[itemScaleKey.toLowerCase()] || scaleReportText[item.name.trim()] || '')
+                       : '';
                      return (
                       <div
                         key={item.key}
@@ -5850,7 +6661,7 @@ const ClinicConsultPage = () => {
                               </span>
                             </div>
                              <ComboboxSelect
-                               value={auxExamChecked[item.key]?.result ?? ''}
+                               value={auxExamChecked[item.key]?.result || fallbackReport || ''}
                                onChange={(val) => updateExamResult(item.key, val)}
                                options={AUX_EXAM_RESULT_PRESETS}
                                placeholder="待查"
@@ -5887,7 +6698,15 @@ const ClinicConsultPage = () => {
                            if (!scaleKey) return null;
                            // 他评量表不出患者扫码入口，由医师/护士在病历页评定
                            const scaleName = SCALE_LIST_FOR_EXAM.find((s) => s.key === scaleKey)?.name || item.name;
-                           if (getScaleAssessor(scaleName) !== 'self') {
+                           const declaredAssessor = getScaleAssessor(scaleName);
+                           // 他评量表默认不出患者扫码入口；但医生已手工「转患者作答」的要按自评处理，
+                           // 否则门诊页提示「医师/护士评定」，病历页却写着「待患者作答」，两页互相打架。
+                           const convertedToPatient =
+                             declaredAssessor !== 'self'
+                             && readScaleSelfKeys(
+                               record as { scaleSelfKeys?: string[]; signatureHidden?: string[] } | null,
+                             ).includes(scaleKey);
+                           if (declaredAssessor !== 'self' && !convertedToPatient) {
                              return (
                                <div className="mt-2 pt-2 border-t border-[#bee3f8]/60 text-[11px] text-amber-700" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                  医师/护士评定量表，保存病历后在记录页「医师/护士评定」入口完成
@@ -5897,9 +6716,34 @@ const ClinicConsultPage = () => {
                            /* 报告已经出来（result 有内容）就不再显示“扫码测评”二维码，
                               否则会出现“已查”却还挂着扫码入口的情况。 */
                            const st0 = auxExamChecked[item.key];
-                           if (st0 && String(st0.result || '').trim()) return null;
+                           if ((st0 && String(st0.result || '').trim()) || fallbackReport) return null;
                            const scaleParams = new URLSearchParams();
-                           scaleParams.set('scales', scaleKey);
+                           /* 二维码带「本次全部待作答量表」，与量表检查单一致：
+                              只带单项时患者答完这一项就会看到「本次检查已完成」，
+                              其余几项永远漏答。 */
+                           const pendingKeysAll = selectedAuxExamItemsWithCustom
+                             .filter((it) => {
+                               if (!it.isScale) return false;
+                               const k = getScaleKeyFromAuxExamKey(it.key);
+                               if (!k) return false;
+                               const st = auxExamChecked[it.key];
+                               if ((st && String(st.result || '').trim())
+                                 || scaleReportText[k.toLowerCase()]
+                                 || scaleReportText[it.name.trim()]) return false;
+                               const n = SCALE_LIST_FOR_EXAM.find((s) => s.key === k)?.name || it.name;
+                               const who = getScaleAssessor(n);
+                               const conv = who !== 'self'
+                                 && readScaleSelfKeys(
+                                   record as { scaleSelfKeys?: string[]; signatureHidden?: string[] } | null,
+                                 ).includes(k);
+                               return who === 'self' || conv;
+                             })
+                             .map((it) => getScaleKeyFromAuxExamKey(it.key))
+                             .filter((k): k is string => Boolean(k));
+                           scaleParams.set(
+                             'scales',
+                             (pendingKeysAll.length > 0 ? pendingKeysAll : [scaleKey]).join(','),
+                           );
                            if (editId && UUID_REGEX.test(editId)) scaleParams.set('clinicRecordId', editId);
                            if (record.patientName) scaleParams.set('name', record.patientName);
                            if (record.gender) scaleParams.set('gender', record.gender);
@@ -5913,6 +6757,11 @@ const ClinicConsultPage = () => {
                                  <div className="text-[11px] text-[#2c5282] font-medium" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                    扫码测评
                                  </div>
+                                 {convertedToPatient && (
+                                   <div className="text-[10px] text-amber-700" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                                     原他评量表，已转由患者扫码作答
+                                   </div>
+                                 )}
                                  <UniversalLink
                                    to={scaleUrl}
                                    target="_blank"
@@ -6372,7 +7221,7 @@ const ClinicConsultPage = () => {
           </div>
 
           {/* 诊断 */}
-           <div className="mt-1 mb-2 -mx-4 md:-mx-5 px-4 md:px-5 py-1 bg-[#ebf8ff] border-y border-[#bee3f8]">
+           <div id="consult-diagnosis" className="mt-1 mb-2 px-4 md:px-5 py-1 clinic-section-bar">
              <h3 className="text-sm font-bold text-[#2c5282] pl-2 border-l-2 border-[#3182ce]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                诊断
              </h3>
@@ -7064,7 +7913,7 @@ const ClinicConsultPage = () => {
           </Dialog>
 
           {/* 诊疗意见 */}
-           <div className="mt-1 mb-2 -mx-4 md:-mx-5 px-4 md:px-5 py-1 bg-[#ebf8ff] border-y border-[#bee3f8]">
+           <div id="consult-treatment" className="mt-1 mb-2 px-4 md:px-5 py-1 clinic-section-bar">
              <h3 className="text-sm font-bold text-[#2c5282] pl-2 border-l-2 border-[#3182ce]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                诊疗意见 & 处方
              </h3>
@@ -7076,12 +7925,28 @@ const ClinicConsultPage = () => {
             <div className="pl-10 space-y-2">
               {/* 治疗计划/处理 */}
               <div>
-                <label className="block text-xs text-[#4a5568] mb-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                  治疗计划/处理：
-                </label>
+                <div className="flex items-center justify-between gap-2 mb-0.5">
+                  <label className="block text-xs text-[#4a5568]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                    治疗计划/处理：
+                  </label>
+                  {aiEnabled && (
+                    <button
+                      type="button"
+                      onClick={() => setTreatmentAiPanelOpen(true)}
+                      title="AI 从固定治疗项目清单推荐，勾选后加入"
+                      className="flex-shrink-0 inline-flex items-center gap-1 px-2 py-0.5 text-[11px] font-medium text-[#1f4e79] bg-[#ebf8ff] border border-[#90cdf4] rounded-full hover:bg-[#dbeafe] hover:border-[#3182ce] transition-colors"
+                    >
+                      <Brain size={11} />
+                      AI 推荐
+                    </button>
+                  )}
+                </div>
                 <div className="flex flex-wrap gap-1">
-                   {TREATMENT_PLAN_OPTIONS.filter((opt) => opt.key !== 'psychological-assessment').map((opt) => {
-                     const active = record.treatmentPlan.some((t) => t.key === opt.key);
+                   {TREATMENT_PLAN_OPTIONS.filter(
+                     (opt) =>
+                       opt.key !== 'psychological-assessment' &&
+                       !record.treatmentPlan.some((t) => t.key === opt.key),
+                   ).map((opt) => {
                      return (
                        <button
                          key={opt.key}
@@ -7089,7 +7954,7 @@ const ClinicConsultPage = () => {
                          onClick={() => {
                            toggleTreatmentPlan(opt.key, opt.name);
                          }}
-                         className={`${chipClassBase} ${active ? chipActive : chipInactive}`}
+                         className={`${chipClassBase} ${chipInactive}`}
                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
                        >
                          {opt.name}
@@ -7109,13 +7974,40 @@ const ClinicConsultPage = () => {
                      🔪 手术/操作
                    </button>
                  </div>
+                 {/* 自定义治疗：固定选项之外的文字可直接写入方案 */}
+                 <div className="flex items-stretch gap-1.5 mt-2">
+                   <input
+                     type="text"
+                     value={customTreatmentName}
+                     onChange={(e) => setCustomTreatmentName(e.target.value)}
+                     onKeyDown={(e) => {
+                       if (e.key === 'Enter') {
+                         e.preventDefault();
+                         addCustomTreatmentPlan();
+                       }
+                     }}
+                     placeholder="自定义治疗/处理，如：经颅磁刺激治疗、家庭心理教育…"
+                     className="flex-1 min-w-0 h-8 px-2 text-xs border border-dashed border-[#93c5fd] rounded-[2px] bg-white focus:outline-none focus:border-[#3182ce]"
+                     style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                   />
+                   <button
+                     type="button"
+                     onClick={addCustomTreatmentPlan}
+                     disabled={!customTreatmentName.trim()}
+                     className="px-2.5 h-8 text-xs border border-[#3182ce] text-[#3182ce] bg-white rounded-[2px] hover:bg-[#ebf4ff] disabled:opacity-40 disabled:cursor-not-allowed inline-flex items-center gap-1 flex-shrink-0"
+                     style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                   >
+                     <Plus className="w-3 h-3" />
+                     添加
+                   </button>
+                 </div>
                 {record.treatmentPlan.filter((t) => t.key !== 'psychological-assessment').length > 0 && (
-                   <div className="flex flex-col gap-1.5 mt-2">
+                   <div className="flex flex-wrap items-start gap-1.5 mt-2">
                      {record.treatmentPlan.filter((t) => t.key !== 'psychological-assessment').map((item) => (
                        item.type === 'surgery' ? (
                          <div
                            key={item.key}
-                           className="px-2 py-1.5 bg-[#ebf4ff] text-[#3182ce] border border-[#bee3f8] rounded-[2px]"
+                           className="w-full px-2 py-1.5 bg-[#ebf4ff] text-[#3182ce] border border-[#bee3f8] rounded-[2px]"
                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
                          >
                             <div className="flex items-center gap-1">
@@ -7194,6 +8086,44 @@ const ClinicConsultPage = () => {
                               </div>
                             </div>
                           </div>
+                       ) : item.key.startsWith('custom-treatment-') ? (
+                         <div
+                           key={item.key}
+                           className="w-full flex items-center gap-1.5 px-2 py-1.5 bg-white border border-dashed border-[#93c5fd] rounded-[2px]"
+                         >
+                           <span className="text-[10px] text-[#3182ce] flex-shrink-0" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                             自定义
+                           </span>
+                           <input
+                             type="text"
+                             value={item.name}
+                             onChange={(e) => updateTreatmentPlanName(item.key, e.target.value)}
+                             className="flex-1 min-w-0 h-7 px-1.5 text-xs border-0 border-b border-[#bee3f8] bg-transparent focus:outline-none focus:border-[#3182ce]"
+                             style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                           />
+                           <button
+                             type="button"
+                             onClick={(e) => {
+                               e.stopPropagation();
+                               toggleRefuseTreatment(item.key);
+                             }}
+                             className={`text-[10px] px-1 rounded-[2px] border flex-shrink-0 ${
+                               item.refused
+                                 ? 'border-[#c53030] text-[#c53030] bg-[#fff5f5]'
+                                 : 'border-[#cbd5e0] text-[#718096] hover:border-[#c53030] hover:text-[#c53030]'
+                             }`}
+                           >
+                             {item.refused ? '取消拒绝' : '拒'}
+                           </button>
+                           <button
+                             type="button"
+                             onClick={() => removeTreatmentPlan(item.key)}
+                             className="text-[#3182ce]/60 hover:text-[#c53030] flex-shrink-0"
+                             aria-label="删除自定义治疗项"
+                           >
+                             <X className="w-3 h-3" />
+                           </button>
+                         </div>
                        ) : (
                          <span
                            key={item.key}
@@ -7469,10 +8399,22 @@ const ClinicConsultPage = () => {
                              <span className="text-sm text-[#1a202c] block" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                {drugDisplayName}{p.quantity ? ` × ${p.quantity}${p.quantityUnit || '盒'}` : ''}
                              </span>
-                             {(p.manufacturer || p.specLabel) && (
-                               <span className="text-xs text-[#718096] block truncate" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                                 {p.manufacturer || ''}{p.manufacturer && p.specLabel ? ' | ' : ''}{p.specLabel || ''}
-                               </span>
+                             {(p.manufacturer || p.specLabel || hasNewFields) && (
+                               <div className="flex items-center gap-2 min-w-0">
+                                 <span className="text-xs text-[#718096] block truncate flex-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                                   {p.manufacturer || ''}{p.manufacturer && p.specLabel ? ' | ' : ''}{p.specLabel || ''}
+                                 </span>
+                                 {hasNewFields && (
+                                   <button
+                                     type="button"
+                                     onClick={() => openChangeManufacturer(index)}
+                                     className="text-[11px] text-[#3182ce] hover:underline flex-shrink-0"
+                                     style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                                   >
+                                     更换厂家规格
+                                   </button>
+                                 )}
+                               </div>
                              )}
                            </div>
                           <button
@@ -7487,18 +8429,6 @@ const ClinicConsultPage = () => {
 
                         {hasNewFields ? (
                           <>
-                            {/* 厂家规格：按钮式，点击打开选择弹窗 */}
-                             <div>
-                               <button
-                                 type="button"
-                                 onClick={() => openChangeManufacturer(index)}
-                                 className={`${inputClass} text-left text-xs hover:border-[#3182ce] transition-colors`}
-                                 style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                               >
-                                 更换厂家规格
-                               </button>
-                             </div>
-
                              {/* 用法模式切换 */}
                              <div className="flex items-center gap-2">
                                <span className="text-xs text-[#4a5568] flex-shrink-0" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
@@ -7611,7 +8541,7 @@ const ClinicConsultPage = () => {
                                     <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                       每次剂量
                                     </label>
-                                    <div className="grid grid-cols-2 gap-1">
+                                    <div className="grid gap-1" style={{ gridTemplateColumns: 'minmax(0,1fr) 72px' }}>
                                       <input
                                         type="text"
                                         value={p.dosageAmount || ''}
@@ -7897,7 +8827,7 @@ const ClinicConsultPage = () => {
                    onChange={(v) => updateField('nonDrugTreatment', v)}
                    placeholder="如心理治疗、休息建议、生活方式调整等..."
                    minHeight="80px"
-                   className="border-0 bg-transparent shadow-none"
+                   className="clinic-field-textarea"
                    toolbarItems={['bold', 'italic', 'underline', 'list', 'history']}
                  />
                </div>
@@ -7905,7 +8835,7 @@ const ClinicConsultPage = () => {
           </div>
 
           {/* 健康宣教 */}
-           <div className="mt-1 mb-2 -mx-4 md:-mx-5 px-4 md:px-5 py-1 bg-[#ebf8ff] border-y border-[#bee3f8]">
+           <div id="consult-education" className="mt-1 mb-2 px-4 md:px-5 py-1 clinic-section-bar">
              <h3 className="text-sm font-bold text-[#2c5282] pl-2 border-l-2 border-[#3182ce]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                其他
              </h3>
@@ -7921,7 +8851,7 @@ const ClinicConsultPage = () => {
                  onChange={(v) => updateField('healthEducation', v)}
                  placeholder="用药注意事项、生活建议、复诊时间等..."
                  minHeight="80px"
-                 className="flex-1 border-0 bg-transparent shadow-none"
+                 className="flex-1 clinic-field-textarea"
                  toolbarItems={['bold', 'italic', 'underline', 'list', 'history']}
                />
             </div>
@@ -8277,6 +9207,73 @@ const ClinicConsultPage = () => {
             已选 {assessmentDraft.length} 项
           </div>
 
+          {/* 评定方式过滤：自评 → 患者扫码作答（结果进测评报告）；他评 → 记录页「医师/护士评定」 */}
+          <div className="px-5 py-2 border-b border-[#e2e8f0] bg-[#f7fafc] flex-shrink-0 flex items-center gap-1 flex-wrap">
+            <span className="text-xs text-[#4a5568] mr-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>评定方式</span>
+            {([
+              { key: 'all', label: '全部' },
+              { key: 'self', label: '患者自评' },
+              { key: 'staff', label: '医护/知情者他评' },
+            ] as const).map((opt) => (
+              <button
+                key={opt.key}
+                type="button"
+                onClick={() => setAssessmentRoleFilter(opt.key)}
+                className={`px-2 py-0.5 text-xs rounded-[2px] border transition-colors ${
+                  assessmentRoleFilter === opt.key
+                    ? 'bg-[#2f855a] text-white border-[#2f855a]'
+                    : 'bg-white text-[#4a5568] border-[#cbd5e0] hover:border-[#2f855a]'
+                }`}
+                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+
+          {/* 已选他评量表：可一键转成患者作答（转后从医师/护士评定移到测评报告待自评） */}
+          {(() => {
+            const selectedStaff = assessmentDraft
+              .map((k) => SCALE_LIST_FOR_EXAM.find((s) => s.key === k))
+              .filter((s): s is ScaleForExam => Boolean(s))
+              .filter((s) => getScaleAssessor(s.name) !== 'self');
+            if (selectedStaff.length === 0) return null;
+            return (
+              <div className="px-5 py-2 border-b border-[#e2e8f0] bg-[#fffaf0] flex-shrink-0">
+                <div className="text-xs text-[#7b341e] mb-1" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                  已选他评量表（默认由医护评定，可点右侧按钮转给患者作答）
+                </div>
+                <div className="flex flex-wrap gap-1.5">
+                  {selectedStaff.map((scale) => {
+                    const toPatient = assessmentSelfKeys.includes(scale.key);
+                    return (
+                      <button
+                        key={scale.key}
+                        type="button"
+                        onClick={() => {
+                          const nextKeys = toPatient
+                            ? assessmentSelfKeys.filter((k) => k !== scale.key)
+                            : [...assessmentSelfKeys, scale.key];
+                          setAssessmentSelfKeys(nextKeys);
+                          void persistScaleSelfKeysIfSaved(nextKeys);
+                        }}
+                        className={`px-2 py-1 text-xs rounded-[2px] border transition-colors ${
+                          toPatient
+                            ? 'bg-[#2f855a] text-white border-[#2f855a]'
+                            : 'bg-white text-[#4a5568] border-[#cbd5e0] hover:border-[#2f855a]'
+                        }`}
+                        style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                        title={toPatient ? '点击改回医护评定' : '点击转给患者扫码作答'}
+                      >
+                        {scale.name.replace(/（他评）$/, '')} · {toPatient ? '患者作答 ✓' : '转患者作答'}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            );
+          })()}
+
           {/* 量表列表（分类 tabs + 搜索） */}
           <div className="flex-1 overflow-y-auto flex flex-col">
             {(() => {
@@ -8324,6 +9321,13 @@ const ClinicConsultPage = () => {
 
               // 无题本挂名条目不可开具作答，从候选中排除
               filtered = filtered.filter((s) => !s.noQuestions);
+
+              // 评定方式过滤：自评走患者扫码作答（进测评报告），他评走医师/护士评定
+              if (assessmentRoleFilter === 'self') {
+                filtered = filtered.filter((s) => (s.assessor ?? getScaleAssessor(s.name)) === 'self');
+              } else if (assessmentRoleFilter === 'staff') {
+                filtered = filtered.filter((s) => (s.assessor ?? getScaleAssessor(s.name)) !== 'self');
+              }
 
               if (filtered.length === 0) {
                 return (
@@ -8689,74 +9693,173 @@ const ClinicConsultPage = () => {
         {/* AI 推荐候选确认层：仅列本地库命中项，勾选后再插入 */}
         {aiCandidates && (
         <Dialog open onOpenChange={(o) => { if (!o) setAiCandidates(null); }}>
-          <DialogContent className="max-w-lg max-h-[80vh] flex flex-col p-0 overflow-hidden">
-            <DialogHeader className="px-5 py-2.5 border-b border-[#bee3f8] bg-[#3182ce] text-white flex-shrink-0">
-              <DialogTitle
-                className="text-base text-white"
-                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+          <DialogContent
+            showCloseButton={false}
+            className="max-w-lg max-h-[82vh] flex flex-col p-0 overflow-hidden"
+            style={{ borderRadius: 10, border: '1px solid #bee3f8', boxShadow: '0 18px 50px rgba(15,42,68,.22)' }}
+          >
+            <div
+              className="px-4 py-3 flex items-start gap-2.5 flex-shrink-0"
+              style={{ background: 'linear-gradient(135deg,#123a5c,#1f4e79,#2b6cb0)' }}
+            >
+              <span
+                className="flex items-center justify-center flex-shrink-0"
+                style={{ width: 32, height: 32, borderRadius: 9, background: 'rgba(255,255,255,.16)', border: '1px solid rgba(255,255,255,.22)' }}
               >
-                {aiCandidates?.title || 'AI 推荐候选'}
-              </DialogTitle>
-            </DialogHeader>
-            <div className="flex items-center gap-3 px-5 py-2 border-b border-[#bee3f8] flex-shrink-0">
-              <button
-                type="button"
-                onClick={() => toggleAllAiCandidates(true)}
-                className="text-xs text-[#3182ce] hover:text-[#2c5282]"
-              >
-                全选
-              </button>
-              <button
-                type="button"
-                onClick={() => toggleAllAiCandidates(false)}
-                className="text-xs text-[#3182ce] hover:text-[#2c5282]"
-              >
-                全不选
-              </button>
-              <span className="text-xs text-[#4a5568] ml-auto">
-                已选 {aiCandidates ? aiCandidates.items.filter((i) => aiCandidates.checked[i.key]).length : 0}
-                / {aiCandidates?.items.length ?? 0}
+                <Brain size={17} color="#fff" />
               </span>
-            </div>
-            <div className="flex-1 overflow-y-auto px-5 py-1">
-              {aiCandidates?.items.map((it) => (
-                <label
-                  key={it.key}
-                  className="flex items-start gap-2 py-2.5 border-b border-[#edf2f7] cursor-pointer"
-                >
-                  <input
-                    type="checkbox"
-                    checked={!!aiCandidates.checked[it.key]}
-                    onChange={() => toggleAiCandidate(it.key)}
-                    className="mt-1"
-                  />
-                  <span className="flex-1 text-sm" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                    {it.label}
-                  </span>
-                  {it.meta && (
-                    <span className="text-xs text-[#718096] flex-shrink-0 bg-[#f7fafc] px-1.5 py-0.5 rounded">
-                      {it.meta}
-                    </span>
-                  )}
-                </label>
-              ))}
-            </div>
-            <DialogFooter className="px-5 py-2.5 border-t border-[#bee3f8] bg-[#f7fafc] flex-shrink-0">
+              <div className="min-w-0 flex-1">
+                <DialogTitle className="text-[15px] font-semibold text-white" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                  {aiCandidates.title || `AI 推荐${aiCandidateKindLabel}`}
+                </DialogTitle>
+                <div className="flex items-center gap-1.5 mt-0.5" style={{ color: 'rgba(255,255,255,.78)', fontSize: 10 }}>
+                  <span className="inline-block rounded-full flex-shrink-0" style={{ width: 6, height: 6, background: '#68d391' }} />
+                  {aiCandidates.kind === 'surgery' && aiCandidates.items.some((it) => (it.payload as SurgeryEntry | undefined)?.category === '通用术式')
+                    ? `本地库匹配 + 通用术式 · 勾选后写入${aiCandidateKindLabel}，不会直接修改病历`
+                    : `本地库匹配 · 勾选后写入${aiCandidateKindLabel}，不会直接修改病历`}
+                </div>
+              </div>
               <button
                 type="button"
                 onClick={() => setAiCandidates(null)}
-                className="px-4 py-1.5 text-sm border border-[#cbd5e0] text-[#4a5568] bg-white rounded-[2px] hover:bg-[#f7fafc]"
+                aria-label="关闭"
+                className="flex items-center justify-center flex-shrink-0 rounded-full"
+                style={{ width: 24, height: 24, color: '#fff', background: 'rgba(255,255,255,.12)', border: '1px solid rgba(255,255,255,.18)' }}
               >
-                取消
+                <X size={13} />
               </button>
+            </div>
+
+            <div
+              className="flex items-center gap-2 px-4 py-2 flex-shrink-0"
+              style={{ background: '#f7fbff', borderBottom: '1px solid #e2eef9' }}
+            >
+              <span
+                className="inline-flex items-center gap-1 rounded-full"
+                style={{ padding: '2px 8px', background: '#ebf8ff', color: '#1f4e79', border: '1px solid #bee3f8', fontSize: 11, fontWeight: 600 }}
+              >
+                <Check size={11} />
+                已选 {aiCandidateSelectedCount} / {aiCandidates.items.length}
+              </span>
               <button
                 type="button"
-                onClick={confirmAiCandidates}
-                className="px-4 py-1.5 text-sm bg-[#3182ce] text-white rounded-[2px] hover:bg-[#2c5282]"
+                onClick={() => toggleAllAiCandidates(true)}
+                className="hover:underline"
+                style={{ fontSize: 11, color: '#3182ce', background: 'transparent', border: 0, cursor: 'pointer' }}
               >
-                插入已选
+                全选
               </button>
-            </DialogFooter>
+              <span style={{ color: '#cbd5e0', fontSize: 10 }}>|</span>
+              <button
+                type="button"
+                onClick={() => toggleAllAiCandidates(false)}
+                className="hover:underline"
+                style={{ fontSize: 11, color: '#3182ce', background: 'transparent', border: 0, cursor: 'pointer' }}
+              >
+                全不选
+              </button>
+              <span className="ml-auto" style={{ fontSize: 10, color: '#a0aec0' }}>
+                点击卡片勾选
+              </span>
+            </div>
+
+            <div className="flex-1 overflow-y-auto px-4 py-3" style={{ background: '#fcfeff' }}>
+              {aiCandidates.items.map((it) => {
+                const checked = !!aiCandidates.checked[it.key];
+                return (
+                  <label
+                    key={it.key}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'flex-start',
+                      gap: 10,
+                      padding: '9px 11px',
+                      marginBottom: 7,
+                      border: checked ? '1px solid #90cdf4' : '1px solid #e2e8f0',
+                      background: checked ? '#f0f8ff' : '#fff',
+                      borderRadius: 8,
+                      cursor: 'pointer',
+                      transition: 'border-color .15s, background .15s, box-shadow .15s',
+                      boxShadow: checked ? '0 0 0 2px rgba(49,130,206,.08)' : 'none',
+                    }}
+                  >
+                    <input
+                      type="checkbox"
+                      checked={checked}
+                      onChange={() => toggleAiCandidate(it.key)}
+                      style={{ position: 'absolute', width: 1, height: 1, opacity: 0, pointerEvents: 'none' }}
+                    />
+                    <span
+                      className="flex items-center justify-center flex-shrink-0"
+                      style={{
+                        width: 16,
+                        height: 16,
+                        marginTop: 1,
+                        borderRadius: 4,
+                        border: checked ? '1px solid #3182ce' : '1px solid #cbd5e0',
+                        background: checked ? '#3182ce' : '#fff',
+                        color: '#fff',
+                      }}
+                    >
+                      {checked && <Check size={11} strokeWidth={3} />}
+                    </span>
+                    <span className="flex-1" style={{ minWidth: 0, fontFamily: '"SimSun", "宋体", serif', fontSize: 13, color: '#2d3748', lineHeight: 1.55 }}>
+                      <span style={{ display: 'block', fontWeight: aiCandidates.kind === 'drug' ? 600 : 400 }}>{it.label}</span>
+                      {aiCandidates.kind === 'drug' && it.meta && (
+                        <span style={{ display: 'block', marginTop: 2, fontSize: 10, color: '#718096', lineHeight: 1.5, wordBreak: 'break-word' }}>
+                          {it.meta}
+                        </span>
+                      )}
+                    </span>
+                    {aiCandidates.kind !== 'drug' && it.meta && (
+                      <span
+                        className="flex-shrink-0"
+                        style={{ fontSize: 10, color: '#718096', background: '#f7fafc', border: '1px solid #edf2f7', padding: '1px 6px', borderRadius: 4, marginTop: 1 }}
+                      >
+                        {it.meta}
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+
+            <div
+              className="px-4 py-3 flex items-center justify-between gap-3 flex-shrink-0"
+              style={{ borderTop: '1px solid #e2eef9', background: '#fff' }}
+            >
+              <span style={{ fontSize: 10, color: '#a0aec0' }}>AI 结果仅供参考，请医师核对后写入</span>
+              <div className="flex items-center gap-2 flex-shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setAiCandidates(null)}
+                  className="rounded-[4px] hover:bg-[#f7fafc]"
+                  style={{ height: 31, padding: '0 14px', fontSize: 12, border: '1px solid #cbd5e0', background: '#fff', color: '#4a5568', cursor: 'pointer' }}
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  onClick={confirmAiCandidates}
+                  disabled={aiCandidateSelectedCount === 0}
+                  className="inline-flex items-center gap-1.5 rounded-[4px]"
+                  style={{
+                    height: 31,
+                    padding: '0 14px',
+                    fontSize: 12,
+                    fontWeight: 600,
+                    color: '#fff',
+                    border: 0,
+                    background: aiCandidateSelectedCount === 0 ? '#cbd5e0' : 'linear-gradient(135deg,#1f4e79,#2b6cb0)',
+                    cursor: aiCandidateSelectedCount === 0 ? 'not-allowed' : 'pointer',
+                    boxShadow: aiCandidateSelectedCount === 0 ? 'none' : '0 2px 6px rgba(31,78,121,.22)',
+                  }}
+                >
+                  <Check size={13} />
+                  插入已选（{aiCandidateSelectedCount}）
+                </button>
+              </div>
+            </div>
           </DialogContent>
         </Dialog>
         )}
@@ -9359,8 +10462,12 @@ const ClinicConsultPage = () => {
         </Dialog>
 
         {/* 底部固定操作栏 */}
-       <div className="fixed bottom-0 left-0 right-0 bg-[#2c5282] border-t border-[#234570] z-20">
-         <div className="max-w-[1280px] mx-auto px-4 md:px-6 py-2.5 flex flex-nowrap items-center justify-center gap-x-2 gap-y-0 overflow-x-auto">
+       <div ref={setToolbarEl} className="fixed bottom-0 left-0 right-0 z-20 border-t border-[#dbe7f3] bg-[#f7fbff]/95 backdrop-blur shadow-[0_-6px_18px_rgba(31,78,121,0.08)]">
+         <div className="mx-auto px-4 md:px-6 py-2" style={{ maxWidth: 1180 }}>
+          <div
+            className="clinic-toolbar-actions rounded-[4px] px-3 py-2 flex flex-wrap xl:flex-nowrap items-center justify-center gap-x-2 gap-y-2 xl:gap-y-0 xl:overflow-x-auto"
+            style={{ background: 'linear-gradient(90deg, #173f63 0%, #1f4e79 60%, #2b6cb0 100%)' }}
+          >
            {/* 签名预览/切换区 */}
             <div className="flex items-center gap-2 overflow-x-auto flex-shrink-0">
               <span className="text-white/60 text-xs flex-shrink-0" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
@@ -9614,6 +10721,7 @@ const ClinicConsultPage = () => {
              <Save className="w-4 h-4" />
              {isSubmitting ? '提交中...' : '生成病历单'}
            </button>
+          </div>
          </div>
        </div>
 
@@ -9698,45 +10806,48 @@ const ClinicConsultPage = () => {
             className="clinic-preview-scope fixed inset-0 z-50 bg-slate-200/95 flex flex-col items-center"
             style={{ overflowY: 'auto' }}
           >
-            <div className="w-full flex items-center justify-between px-6 py-3 bg-white shadow-sm sticky top-0 z-10">
-              <div className="text-sm text-slate-600" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+            <div className="w-full flex flex-wrap items-center justify-between gap-2 px-4 sm:px-6 py-3 bg-white shadow-sm sticky top-0 z-10">
+              <div className="text-sm text-slate-600 flex-shrink-0 whitespace-nowrap" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                 A4 文档预览
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
                 <button
                   onClick={handlePrint}
-                  className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
+                  className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5 flex-shrink-0 whitespace-nowrap"
                 >
                   <Printer className="w-4 h-4" />
                   打印
                 </button>
                 <button
                   onClick={handleExportImage}
-                  className="px-3 py-1.5 text-sm bg-emerald-600 text-white rounded hover:bg-emerald-700 transition-colors flex items-center gap-1.5"
+                  className="px-3 py-1.5 text-sm bg-emerald-600 text-white rounded hover:bg-emerald-700 transition-colors flex items-center gap-1.5 flex-shrink-0 whitespace-nowrap"
                 >
                   <Download className="w-4 h-4" />
                   导出图片
                 </button>
                 <button
                   onClick={() => void openScaleOrderDialog()}
-                  className="px-3 py-1.5 text-sm bg-[#3182ce] text-white rounded hover:bg-[#2c5282] transition-colors flex items-center gap-1.5"
+                  className="px-3 py-1.5 text-sm bg-[#3182ce] text-white rounded hover:bg-[#2c5282] transition-colors flex items-center gap-1.5 flex-shrink-0 whitespace-nowrap"
                 >
                   <ClipboardList className="w-4 h-4" />
                   量表检查单
                 </button>
                 <button
                   onClick={toggleViewMode}
-                  className="px-3 py-1.5 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors flex items-center gap-1.5"
+                  className="px-3 py-1.5 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors flex items-center gap-1.5 flex-shrink-0 whitespace-nowrap"
                 >
                   <X className="w-4 h-4" />
                   关闭
                 </button>
               </div>
             </div>
-            <div className="flex-1 w-full flex justify-center py-6">
+            {/* 窄屏：A4 保持 794px 真实宽度，容器内横向滑动 */}
+            <div className="flex-1 w-full overflow-auto py-6">
               <div
                 style={{
                   width: '794px',
+                  minWidth: '794px',
+                  margin: '0 auto',
                   minHeight: '1123px',
                   background: '#fff',
                   boxShadow: '0 4px 24px rgba(0,0,0,0.12)',
@@ -9759,7 +10870,7 @@ const ClinicConsultPage = () => {
                     }
                   }}
                   style={{
-                    width: '100%',
+                    width: '794px',
                     minHeight: '1123px',
                     border: 'none',
                     display: 'block',
@@ -9772,28 +10883,39 @@ const ClinicConsultPage = () => {
 
         {/* 心理量表检查单预览弹窗 */}
         <Dialog open={scaleOrderOpen} onOpenChange={setScaleOrderOpen}>
-          <DialogContent className="w-[95vw] max-w-[900px] max-h-[98vh] overflow-y-auto">
+          <DialogContent
+            className="overflow-y-auto gap-3 p-4"
+            style={{ width: 'min(852px, 94vw)', maxWidth: '94vw', maxHeight: '94vh' }}
+          >
             <DialogHeader>
               <DialogTitle>心理量表检查单</DialogTitle>
             </DialogHeader>
-            <div className="flex items-center gap-2 mb-3">
-              <button
-                onClick={handlePrintScaleOrder}
-                className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
-              >
-                <Printer className="w-4 h-4" />
-                打印
-              </button>
-              <button
-                onClick={handleExportScaleOrderImage}
-                className="px-3 py-1.5 text-sm bg-emerald-600 text-white rounded hover:bg-emerald-700 transition-colors flex items-center gap-1.5"
-              >
-                <Download className="w-4 h-4" />
-                导出图片
-              </button>
+            <div className="mb-3 space-y-2">
+              {(!editId || !UUID_REGEX.test(String(editId))) && (
+                <div className="flex items-start gap-2 rounded border border-amber-200 bg-amber-50 px-3 py-2 text-xs leading-relaxed text-amber-800">
+                  <AlertTriangle className="w-3.5 h-3.5 mt-0.5 flex-shrink-0" />
+                  <span>本病历尚未保存，二维码里的作答不会自动关联到本病历。请先点「生成病历单」保存，再打印或导出检查单。</span>
+                </div>
+              )}
+              <div className="flex items-center gap-2">
+                <button
+                  onClick={handlePrintScaleOrder}
+                  className="px-3 py-1.5 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5"
+                >
+                  <Printer className="w-4 h-4" />
+                  打印
+                </button>
+                <button
+                  onClick={handleExportScaleOrderImage}
+                  className="px-3 py-1.5 text-sm bg-emerald-600 text-white rounded hover:bg-emerald-700 transition-colors flex items-center gap-1.5"
+                >
+                  <Download className="w-4 h-4" />
+                  导出图片
+                </button>
+              </div>
             </div>
-            <div className="flex justify-center bg-slate-100 py-4">
-              <div style={{ width: '794px', minHeight: '1123px', background: '#fff', boxShadow: '0 4px 24px rgba(0,0,0,0.12)' }}>
+            <div className="overflow-auto bg-slate-100 py-4" style={{ maxHeight: 'calc(94vh - 210px)' }}>
+              <div style={{ width: '794px', minWidth: '794px', margin: '0 auto', background: '#fff', boxShadow: '0 4px 24px rgba(0,0,0,0.12)' }}>
                 <iframe
                   title="心理量表检查单预览"
                   srcDoc={scaleOrderHtml}
@@ -9801,10 +10923,11 @@ const ClinicConsultPage = () => {
                     const iframe = e.currentTarget;
                     try {
                       const doc = iframe.contentDocument || iframe.contentWindow?.document;
-                      if (doc?.body) iframe.style.height = `${doc.body.scrollHeight}px`;
+                      // 保持 A4 竖版比例：短检查单也铺满一页（794×1123），内容超页再按实际高度撑高
+                      if (doc?.body) iframe.style.height = `${Math.max(1123, doc.body.scrollHeight)}px`;
                     } catch (_err) { /* same-origin srcDoc */ }
                   }}
-                  style={{ width: '100%', minHeight: '1123px', border: 'none', display: 'block' }}
+                  style={{ width: '794px', height: '1123px', border: 'none', display: 'block' }}
                 />
               </div>
             </div>
@@ -9821,6 +10944,14 @@ const ClinicConsultPage = () => {
           onClose={() => setAiPanel((p) => ({ ...p, open: false }))}
           storageKey="clinic-ai-panel"
           fieldLabel={aiPanel.label}
+          normalizeDisplay={(text) =>
+            sanitizeNarrativeIdentity(text, {
+              name: record?.patientName,
+              gender: record?.gender,
+              age: record?.age,
+              department: record?.department,
+            })
+          }
         />
 
         <AiFloatingPanel
@@ -9849,6 +10980,7 @@ const ClinicConsultPage = () => {
           onClose={() => setDrugAiPanelOpen(false)}
           storageKey="clinic-drug-ai-panel"
           insertLabel="勾选插入药品"
+          replyLabels={{ drugs: '药物', medications: '药物', 药物: '药物' }}
           emptyPrompt={`请根据病情从本地药物库挑选相关药物（数量按需要，可为 5 个以上），每种都给单次剂量、频次、用法、疗程，直接输出 JSON：{"drugs":[{"name":"药名","dose":"50mg","frequency":"每日1次","usage":"口服","days":14}]}，不要复述病历。`}
         />
 
@@ -9873,7 +11005,24 @@ const ClinicConsultPage = () => {
           onClose={() => setSurgeryAiPanelOpen(false)}
           storageKey="clinic-surgery-ai-panel"
           insertLabel="勾选插入手术"
+          replyLabels={{ surgeries: '手术/操作' }}
           emptyPrompt={`请根据病情从本地手术库挑选相关手术/操作（数量按需要，可为 5 个以上），直接输出 JSON：{"surgeries":["手术名"]}，不要复述病历。`}
+        />
+
+        <AiFloatingPanel
+          open={treatmentAiPanelOpen}
+          title="AI · 治疗计划推荐"
+          system={`你是精神科门诊医师。根据患者病情与对话给出治疗计划，数量按病情需要决定（1 个可以，5 个以上也可以），不要为压缩条数而删减必要项目。优先使用下列固定治疗项目清单中的原文名称；清单未覆盖但确有必要的项目，用规范的中文治疗名称补充（如“康复训练”“危机干预”“家庭教育”），不得编造药品或手术名称。
+只输出 JSON：{"treatments":["项目名称", ...]}；不要输出推荐理由、病历复述、患者身份信息或任何 JSON 以外文字；最终治疗计划须由接诊医师核对确认。
+固定治疗项目清单：${TREATMENT_PLAN_OPTIONS.filter((opt) => opt.key !== 'psychological-assessment').map((opt) => opt.name).join('、')}`}
+          context={aiPanelContext()}
+          onInsert={handleTreatmentAiInsert}
+          onClose={() => setTreatmentAiPanelOpen(false)}
+          storageKey="clinic-treatment-ai-panel"
+          insertLabel="勾选加入治疗计划"
+          replyLabels={{ treatments: '治疗计划' }}
+          emptyPrompt={`请根据病情从固定治疗项目清单中挑选相关项目（数量按需要，可为 5 个以上），直接输出 JSON：{"treatments":["项目名"]}，不要复述病历。`}
+          emptyHint="描述病情后发送；AI 只从固定治疗项目清单推荐，勾选后加入治疗计划，不会把推荐文字写进病历。"
         />
 
         <AiFloatingPanel
@@ -9911,9 +11060,9 @@ const ClinicConsultPage = () => {
           open={historyGroupAiPanelOpen}
           title="AI · 主诉/现病史/既往史/个人史/家族史整块填写"
           system={`你是精神科门诊病历书写助理。根据对话与历史病历，一次性撰写主诉、现病史、既往史、个人史、家族史五部分，只输出一个 JSON 对象，字段名固定：
-{"chiefComplaint":"主诉：一两句写出本次就诊最主要症状或问题及持续时间。","presentIllness":"现病史：起病时间、诱因、主要症状及演变、伴随症状、既往诊治经过、发病以来一般情况。","pastHistory":"既往史：既往躯体疾病、手术外伤史、药物/食物过敏史、传染病史、烟酒嗜好；无相关情况写“否认”。","personalHistory":"个人史：生活作息、学习/工作、人际交往、性格特征、烟酒嗜好及月经史等；信息不足写简短占位。","familyHistory":"家族史：直系亲属有无精神疾病、重大躯体疾病或遗传病史；无相关情况写“否认”。"}
-要求：信息不足处写“否认”或简短占位，不得编造具体病史、检查数值或诊断；叙事只用“患者”指代，不要出现姓名、性别、年龄、科室、编号或诊断全称；除 JSON 外不要输出任何说明文字、markdown 标题或表格；最终内容须由接诊医师核对确认。`}
-          emptyPrompt={`请根据当前病历上下文，只输出一个 JSON 对象，字段 chiefComplaint/presentIllness/pastHistory/personalHistory/familyHistory；信息不足写“否认”或简短占位；不要输出建议段落、量表推荐、诊疗建议或任何 JSON 外文字。`}
+{"chiefComplaint":"主诉：一两句写出本次就诊最主要症状或问题及持续时间。","presentIllness":"现病史：起病时间、诱因、主要症状及演变、伴随症状、既往诊治经过、发病以来一般情况。","pastHistory":"既往史：只写患者明确提供的既往躯体疾病、手术外伤、药物/食物过敏、传染病史、烟酒嗜好；未提供写“未提供”，不得默认写“否认”。","personalHistory":"个人史：只写患者明确提供的生活作息、学习/工作、人际交往、性格特征、烟酒嗜好及月经史；未提供写“未提供”。","familyHistory":"家族史：只写患者明确提供的直系亲属精神疾病、重大躯体疾病或遗传病史；未提供写“未提供”，不得默认写“否认”。"}
+要求：不得用“否认”“无”等默认结论代替未采集到的信息；不得编造具体病史、检查数值或诊断；叙事只用“患者”指代，不要出现姓名、性别、年龄、科室、编号或诊断全称；除 JSON 外不要输出任何说明文字、markdown 标题或表格；最终内容须由接诊医师核对确认。`}
+          emptyPrompt={`请根据当前病历上下文，只输出一个 JSON 对象，字段 chiefComplaint/presentIllness/pastHistory/personalHistory/familyHistory；未提供的信息写“未提供”，不得默认写“否认”；不要输出建议段落、量表推荐、诊疗建议或任何 JSON 外文字。`}
           context={aiPanelContext()}
           onInsert={handleHistoryGroupInsert}
           onClose={() => setHistoryGroupAiPanelOpen(false)}
@@ -9941,7 +11090,7 @@ const ClinicConsultPage = () => {
 "cognition":${COGNITION_OPTIONS.join('、')} 中的原文数组,
 "behavior":${BEHAVIOR_OPTIONS.join('、')} 中的原文数组,
 "notes":"其他体格检查发现或补充说明；无则留空字符串。"}
-某一组正常或未提供依据时该组留空数组（各分组字段必须是数组，哪怕只有一个选项也写成数组）；选项外症状不得编造；体温/血压等数值未实测不得填写；最终勾选与记录须由接诊医师核对确认。`}
+某一组正常时输出该组的“正常”（定向力输出“完整”，意识输出“清醒”）；只有完全无依据时才留空数组；各分组字段必须是数组，哪怕只有一个选项也写成数组；选项外症状不得编造；体温/血压等数值未实测不得填写；最终勾选与记录须由接诊医师核对确认。`}
           emptyPrompt={`请根据当前病历上下文，只输出一个 JSON 对象：各神经精神分组为选项原文数组，一般情况与补充说明为文本；未提供依据的组留空数组，未实测数值写“待查”；不要输出建议段落、诊疗建议或任何 JSON 外文字。`}
           context={aiPanelContext()}
           onInsert={handlePhysicalGroupInsert}
@@ -9966,3 +11115,5 @@ const ClinicConsultPage = () => {
 };
 
 export default ClinicConsultPage;
+
+

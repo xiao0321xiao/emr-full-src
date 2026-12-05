@@ -331,7 +331,7 @@ const AdminPendingAssessmentsPage: React.FC = () => {
         }
         for (const item of group.items) {
           try {
-            const ok = await linkAssessmentToClinicRecord(item.id, recordId);
+            const ok = await linkAssessmentToClinicRecord(item.id, recordId, group.name);
             if (!ok) {
               failures.push(`${group.name}·${item.scaleName}（关联未生效）`);
               continue;
@@ -363,7 +363,7 @@ const AdminPendingAssessmentsPage: React.FC = () => {
     if (!linkTarget || !selectedRecordId) return;
     setLinking(true);
     try {
-      const linked = await linkAssessmentToClinicRecord(linkTarget.id, selectedRecordId);
+      const linked = await linkAssessmentToClinicRecord(linkTarget.id, selectedRecordId, linkTarget.userName);
       if (!linked) throw new Error('关联未生效');
       setAssessments((prev) =>
         prev.map((item) =>

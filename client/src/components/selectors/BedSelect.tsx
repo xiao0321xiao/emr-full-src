@@ -1,7 +1,24 @@
 import { useEffect, useState, useMemo } from 'react';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
-import { listBeds } from '@client/src/api/his';
+import { listBeds, listDepartments } from '@client/src/api/his';
 import type { BedItem } from '@client/src/data/beds';
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+let departmentsPromise: Promise<Array<{ id: string; name: string }>> | null = null;
+
+/** 床位接口按 deptId 过滤，组件外部多数传的是科室中文名，需要先换成真实 ID */
+async function resolveDepartmentId(department: string): Promise<string> {
+  if (UUID_RE.test(department)) return department;
+  if (!departmentsPromise) {
+    departmentsPromise = listDepartments().catch(() => {
+      departmentsPromise = null;
+      return [];
+    });
+  }
+  const departments = await departmentsPromise;
+  const exact = departments.find((dept) => dept.name === department);
+  return exact?.id || department;
+}
 
 /** 将床位号格式化为 XXX床（按病区相对编号 001-100） */
 function formatBedNo(bedNo: string): string {
@@ -67,14 +84,19 @@ export function BedSelect(props: BedSelectProps) {
       return;
     }
     let cancelled = false;
-    listBeds({
-      page: 1,
-      pageSize: 500,
-      deptId: department || undefined,
-      ward: ward || undefined,
-      status: onlyEmpty ? 'empty' : undefined,
-    })
-      .then((res) => {
+    const load = async () => {
+      try {
+        const deptId = department ? await resolveDepartmentId(department) : undefined;
+        if (cancelled) return;
+        const res = await listBeds({
+          page: 1,
+          pageSize: 500,
+          deptId,
+          // 病区名称在不同页面存在“精神科一病区/精神心理科一病区”这类差异，
+          // 服务端按全等过滤会直接返回空；取回该科室全部床位后在前端按病区匹配。
+          ward: deptId ? undefined : ward || undefined,
+          status: onlyEmpty ? 'empty' : undefined,
+        });
         if (cancelled) return;
         setRemoteItems(
           (res.items || []).map((bed) => ({
@@ -89,10 +111,11 @@ export function BedSelect(props: BedSelectProps) {
             patientName: bed.patientName,
           })),
         );
-      })
-      .catch(() => {
+      } catch {
         if (!cancelled) setRemoteItems([]);
-      });
+      }
+    };
+    void load();
     return () => {
       cancelled = true;
     };

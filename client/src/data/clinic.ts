@@ -958,8 +958,19 @@ export function extractScaleKeysFromText(text: string): string[] {
   }
 
   // 3. 旧版量表兼容（28 个）：英文缩写等额外匹配，避免漏匹配
+  //    必须做词边界校验：文本里的「PANSS-SR」不能把旧的「PANSS」量表也带出来，
+  //    「阳性与阴性症状量表自评版」也不能被较短的「阳性与阴性症状量表」误命中。
+  const escapeReg = (token: string) => token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const matchToken = (hay: string, token: string): boolean => {
+    if (!token) return false;
+    if (/[A-Za-z0-9]/.test(token)) {
+      return new RegExp(`(^|[^A-Za-z0-9])${escapeReg(token)}(?![A-Za-z0-9-])`, 'i').test(hay);
+    }
+    // 中文名：后面不能再接汉字，否则说明命中的是更长的另一个量表名
+    return new RegExp(`${escapeReg(token)}(?![\\u4e00-\\u9fa5])`).test(hay);
+  };
   for (const s of PSYCHOLOGICAL_ASSESSMENT_SCALES) {
-    if (text.includes(s.name) || text.includes(s.key) || (s.englishAbbr && text.includes(s.englishAbbr))) {
+    if (matchToken(text, s.name) || matchToken(text, s.key) || (s.englishAbbr && matchToken(text, s.englishAbbr))) {
       const urlKey = getScaleUrlKey(s.key);
       if (urlKey && !seen.has(urlKey)) {
         seen.add(urlKey);
@@ -1214,6 +1225,8 @@ export interface ClinicRecord {
   physicalExam: PhysicalExam;
   auxiliaryExam: string;
   auxiliaryExamScales: string[];
+  /** 医生手工指定「转患者作答」的量表 key（含原本他评的量表），优先于量表自带的评定角色 */
+  scaleSelfKeys?: string[];
   auxiliaryExamSpecialtyExams: SpecialtyExamItem[];
   diagnoses: DiagnosisItem[];
   preliminaryDiagnoses: DiagnosisItem[];
@@ -1619,6 +1632,39 @@ export function generateRecordNo(): string {
 
 export function generateId(): string {
   return `${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/**
+ * 量表「转患者作答」标记的持久化载体。
+ *
+ * 病历表没有独立的 scale_self_keys 列（云端库结构由库反向生成，不能靠加列解决），
+ * 因此把标记以 `scale-self:<量表key>` 的形式附在 signature_hidden 文本数组里：
+ * 该列是 text[]、编辑页保存时不会重写、印章/签名逻辑按医生姓名比对不会命中，
+ * 可以同时落本地 JSON 台账与云端库，刷新后仍然有效。
+ */
+export const SCALE_SELF_FLAG_PREFIX = 'scale-self:';
+
+export function readScaleSelfKeys(record: { scaleSelfKeys?: string[]; signatureHidden?: string[] } | null | undefined): string[] {
+  if (!record) return [];
+  const fromField = Array.isArray(record.scaleSelfKeys) ? record.scaleSelfKeys : [];
+  const fromFlags = (Array.isArray(record.signatureHidden) ? record.signatureHidden : [])
+    .filter((v) => typeof v === 'string' && v.startsWith(SCALE_SELF_FLAG_PREFIX))
+    .map((v) => v.slice(SCALE_SELF_FLAG_PREFIX.length))
+    .filter(Boolean);
+  return Array.from(new Set([...fromField, ...fromFlags]));
+}
+
+/** 把量表标记写回 scaleSelfKeys + signatureHidden，返回新对象（不修改入参） */
+export function applyScaleSelfKeys(record: ClinicRecord, keys: string[]): ClinicRecord {
+  const next = Array.from(new Set(keys.filter(Boolean)));
+  const flags = Array.isArray(record.signatureHidden)
+    ? record.signatureHidden.filter((v) => typeof v !== 'string' || !v.startsWith(SCALE_SELF_FLAG_PREFIX))
+    : [];
+  return {
+    ...record,
+    scaleSelfKeys: next,
+    signatureHidden: [...flags, ...next.map((k) => `${SCALE_SELF_FLAG_PREFIX}${k}`)],
+  };
 }
 
 export function saveRecord(record: ClinicRecord): void {
