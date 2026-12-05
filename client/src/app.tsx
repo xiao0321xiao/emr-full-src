@@ -46,6 +46,7 @@ const AdminDashboardPage = React.lazy(() => import('./pages/Admin/AdminDashboard
 const AdminTasksPage = React.lazy(() => import('./pages/Admin/AdminTasksPage'));
 const AdminTaskReportPage = React.lazy(() => import('./pages/Admin/AdminTaskReportPage'));
 const AdminClinicRecordsPage = React.lazy(() => import('./pages/Admin/AdminClinicRecordsPage'));
+const AdminPendingAssessmentsPage = React.lazy(() => import('./pages/Admin/AdminPendingAssessmentsPage'));
 const AdminClinicDetailPage = React.lazy(() => import('./pages/Admin/AdminClinicDetailPage'));
 const AdminPatientManagePage = React.lazy(() => import('./pages/Admin/AdminPatientManagePage'));
 const AdminAssessmentCodesPage = React.lazy(() => import('./pages/Admin/AdminAssessmentCodesPage'));
@@ -624,6 +625,7 @@ const RoutesComponent = () => {
         <Route path="patients" element={<AdminPatientManagePage />} />
         <Route path="assessment-codes" element={<AdminAssessmentCodesPage />} />
         <Route path="clinic/records" element={<AdminClinicRecordsPage />} />
+        <Route path="clinic/pending-assessments" element={<AdminPendingAssessmentsPage />} />
         <Route path="clinic/records/:id" element={<AdminClinicDetailPage />} />
       </Route>
         <Route path="task/:taskId" element={<TaskPage />} />

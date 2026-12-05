@@ -13,6 +13,7 @@ import {
   DialogDescription,
 } from '@client/src/components/ui/dialog';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
+import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 
 interface HisLoginDialogProps {
   open: boolean;
@@ -50,7 +51,7 @@ export default function HisLoginDialog({
   useEffect(() => {
     if (open && isAuthenticated) {
       onOpenChange(false);
-      window.location.assign(redirectTo);
+      window.location.assign(resolveAppUrl(redirectTo));
       onSuccess?.();
     }
   }, [open, isAuthenticated, onOpenChange, redirectTo, onSuccess]);
@@ -73,7 +74,7 @@ export default function HisLoginDialog({
     if (success) {
       toast.success('登录成功');
       onOpenChange(false);
-      window.location.assign(redirectTo);
+      window.location.assign(resolveAppUrl(redirectTo));
       onSuccess?.();
     } else {
       setError('工号或密码错误');

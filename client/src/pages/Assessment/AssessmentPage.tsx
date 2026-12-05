@@ -1,6 +1,6 @@
 import React, { useState, useCallback, useEffect, useRef, useMemo } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
-import { Home, Loader2, AlertCircle } from 'lucide-react';
+import { Home, Loader2, AlertCircle, CheckCircle2 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Button } from '@client/src/components/ui/button';
 import {
@@ -28,7 +28,7 @@ import {
   type BatchState,
 } from '@client/src/utils/batch-assessment';
 
-type AssessmentPhase = 'info' | 'quiz' | 'submitting';
+type AssessmentPhase = 'info' | 'quiz' | 'submitting' | 'done';
 
 export const AssessmentPage: React.FC = () => {
   usePageLoadTimer('assessment');
@@ -38,6 +38,13 @@ export const AssessmentPage: React.FC = () => {
   const clinicRecordId = searchParams.get('clinicRecordId');
   const assessmentCode = searchParams.get('code');
   const taskId = searchParams.get('taskId');
+  const taskPatientName = searchParams.get('patientName')?.trim() ?? '';
+  const taskPatientGender = searchParams.get('gender')?.trim() ?? '';
+  const taskPatientAge = searchParams.get('age')?.trim() ?? '';
+  const clinicRecordNoParam = searchParams.get('clinicRecordNo')?.trim() ?? '';
+  const staffMode = searchParams.get('staff') === '1' && Boolean(clinicRecordId);
+  // 医生开具（专属码/门诊开单）与患者自助分流：前者答完不出报告，由医师出 AI 综合报告单
+  const isDoctorOrdered = Boolean(clinicRecordId || assessmentCode);
 
   const scale = useMemo(() => {
     if (!scaleKey) return undefined;
@@ -90,6 +97,7 @@ export const AssessmentPage: React.FC = () => {
   const [settingsLoading, setSettingsLoading] = useState(true);
   const [profileLoaded, setProfileLoaded] = useState(false);
   const [clinicRecordLoaded, setClinicRecordLoaded] = useState(!clinicRecordId);
+  const [clinicRecordNo, setClinicRecordNo] = useState(clinicRecordNoParam);
   const [infoReadOnly, setInfoReadOnly] = useState(false);
   const [batchState, setBatchState] = useState<BatchState | null>(null);
 
@@ -121,6 +129,7 @@ export const AssessmentPage: React.FC = () => {
       .then((record) => {
         if (cancelled) return;
         if (record) {
+          setClinicRecordNo(record.recordNo || '');
           setUserInfo((prev) => ({
             ...prev,
             userName: record.patientName || prev.userName,
@@ -145,6 +154,19 @@ export const AssessmentPage: React.FC = () => {
       cancelled = true;
     };
   }, [clinicRecordId]);
+
+  // 门诊任务二维码自带患者信息：扫码后直接锁定，避免患者重复填写或写错身份
+  useEffect(() => {
+    if (!taskPatientName && !taskPatientGender && !taskPatientAge) return;
+    setUserInfo((prev) => ({
+      ...prev,
+      userName: taskPatientName || prev.userName,
+      gender: taskPatientGender || prev.gender,
+      age: taskPatientAge || prev.age,
+      isAnonymous: false,
+    }));
+    setInfoReadOnly(true);
+  }, [taskPatientName, taskPatientGender, taskPatientAge]);
 
   // 加载用户资料（登录用户自动填充）— 病历信息已填充时跳过姓名性别年龄
   useEffect(() => {
@@ -337,7 +359,10 @@ export const AssessmentPage: React.FC = () => {
              reliability,
              durationMs,
              ...(clinicRecordId ? { clinicRecordId } : {}),
+             ...(clinicRecordNo ? { clinicRecordNo } : {}),
              ...(assessmentCode ? { assessmentCode } : {}),
+             ...(taskId ? { taskId } : {}),
+             ...(clinicRecordId ? { issuedFromClinicTask: true } : {}),
            },
            userToken ?? undefined,
          );
@@ -357,14 +382,25 @@ export const AssessmentPage: React.FC = () => {
             return;
           }
 
-          // 最后一个量表：清空队列，跳转到第一个量表的报告页并带 batchDone=1
+          // 最后一个量表：清空队列
           clearBatchState();
           setBatchState(null);
+          if (isDoctorOrdered) {
+            // 医生开具：不跳报告页，只提示由医师出具综合报告单
+            setPhase('done');
+            return;
+          }
           const firstRecordId = nextState.recordIds[0] ?? response.id;
           const reportUrl = clinicRecordId
             ? `/report/${firstRecordId}?from=clinic&clinicRecordId=${encodeURIComponent(clinicRecordId)}&batchDone=1`
             : `/report/${firstRecordId}?from=assistant&batchDone=1`;
           navigate(reportUrl);
+          return;
+        }
+
+        // 医生开具的单量表：同样不展示报告
+        if (isDoctorOrdered) {
+          setPhase('done');
           return;
         }
 
@@ -375,25 +411,40 @@ export const AssessmentPage: React.FC = () => {
         navigate(reportUrl);
       } catch (error) {
         logger.error('提交测评失败', error);
-        setSubmitError('提交失败，请稍后重试');
+        const axiosErr = error as {
+          response?: { status?: number; data?: { error?: { message?: string } } };
+        };
+        const status = axiosErr.response?.status;
+        const serverMsg = axiosErr.response?.data?.error?.message;
+        const fallback =
+          status === 409
+            ? '该测评已有提交记录，请返回病历查看报告'
+            : status && status >= 500
+              ? '服务器异常，请稍后重试'
+              : !axiosErr.response
+                ? '网络异常，请检查网络后重试'
+                : '提交失败，请稍后重试';
+        setSubmitError(serverMsg || fallback);
         setPhase('quiz');
       }
     },
-     [scale, navigate, clinicRecordId, batchState, assessmentCode],
+     [scale, navigate, clinicRecordId, clinicRecordNo, batchState, assessmentCode, isDoctorOrdered],
   );
+
+  const staffExitUrl = staffMode && clinicRecordId ? `/clinic/record/${clinicRecordId}` : '/';
 
   const handleBackHome = useCallback(() => {
     if (phase === 'quiz' && answers.some((a) => a !== undefined)) {
       setShowConfirmDialog(true);
     } else {
-      navigate('/');
+      navigate(staffExitUrl);
     }
-  }, [phase, answers, navigate]);
+  }, [phase, answers, navigate, staffExitUrl]);
 
   const confirmBackHome = useCallback(() => {
     setShowConfirmDialog(false);
-    navigate('/');
-  }, [navigate]);
+    navigate(staffExitUrl);
+  }, [navigate, staffExitUrl]);
 
   if (!scale) {
     return (
@@ -420,9 +471,9 @@ export const AssessmentPage: React.FC = () => {
     );
   }
 
-  // 医护专用他评（医师/护士）：患者自助直链/扫码不开放，须由医护在任务端代评定
+  // 医护专用他评（医师/护士）：患者自助直链/扫码不开放；从病历页 staff=1 入口进入时放行
   const assessor = scale.assessor ?? getScaleAssessor(scale.name);
-  const staffOnlyBlocked = (assessor === 'doctor' || assessor === 'nurse') && !taskId;
+  const staffOnlyBlocked = (assessor === 'doctor' || assessor === 'nurse') && !taskId && !staffMode;
   // 无题本挂名条目：主库无完整题本与计分规则，误入时拦截，不出空报告
   const examEntry = SCALE_LIST_FOR_EXAM.find((s) => s.key === scaleKey);
   const noQuestionsBlocked = Boolean(examEntry?.noQuestions);
@@ -586,6 +637,18 @@ export const AssessmentPage: React.FC = () => {
           批量测评 第 {batchState.currentIndex + 1}/{batchState.scales.length} 个：{scale?.name ?? ''}
         </div>
       )}
+      {staffMode && phase !== 'done' && (
+        <div className="mb-3 rounded-lg border border-amber-300 bg-amber-50 px-4 py-3 text-sm leading-6 text-amber-800">
+          <span className="font-medium">{assessor === 'nurse' ? '护士' : assessor === 'informant' ? '知情者' : '医师'}评定模式：</span>
+          请依据临床观察、交谈与病史资料评定，不要按患者自评口径作答。评定结果将计入本病历。
+        </div>
+      )}
+      {isDoctorOrdered && !staffMode && phase === 'info' && (
+        <div className="mb-3 rounded-lg border border-[#d69e2e]/40 bg-[#fffaf0] px-4 py-3 text-sm leading-6 text-[#975a16]">
+          本次为医师开具的检查，作答完成后结果将提交医师，由医师出具 AI 综合报告单，本页面不展示得分与解读。
+        </div>
+      )}
+
       {phase === 'info' && (
         <InfoForm
           scale={scale}
@@ -594,6 +657,8 @@ export const AssessmentPage: React.FC = () => {
           onBack={handleBackHome}
           settings={settings ?? undefined}
           readOnly={infoReadOnly}
+          startLabel={staffMode ? '开始评定' : '开始答题'}
+          backLabel={staffMode ? '返回病历' : '返回首页'}
         />
       )}
 
@@ -619,12 +684,37 @@ export const AssessmentPage: React.FC = () => {
         </div>
       )}
 
+      {phase === 'done' && (
+        <div className="rounded-lg bg-white p-10 text-center shadow-sm">
+          <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-[#38a169]" />
+          <h2 className="text-xl font-semibold text-slate-800">{staffMode ? '本次评定已完成' : '本次检查已完成'}</h2>
+          <p className="mt-3 text-sm leading-7 text-slate-600">
+            {staffMode ? (
+              <>评定记录与评分已提交并计入本病历。<br />可在病历页「测评报告」查看结果，或继续评定下一项。</>
+            ) : (
+              <>您的作答记录与评分已提交，结果不在此页面展示。<br />检查结果需经 AI 综合分析，请联系医师打印或导出综合报告单。</>
+            )}
+          </p>
+          <div className="mt-6 flex justify-center gap-3">
+            {staffMode && clinicRecordId && (
+              <Button variant="default" onClick={() => navigate(`/clinic/record/${clinicRecordId}`)}>
+                返回病历
+              </Button>
+            )}
+            <Button variant="outline" onClick={() => navigate('/')}>
+              <Home className="mr-1 h-4 w-4" />
+              返回首页
+            </Button>
+          </div>
+        </div>
+      )}
+
       <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>确认返回首页</DialogTitle>
+            <DialogTitle>{staffMode ? '确认返回病历' : '确认返回首页'}</DialogTitle>
             <DialogDescription>
-              确定要返回首页吗？当前作答进度将丢失。
+              {staffMode ? '确定要返回病历查看页吗？当前评定进度将丢失。' : '确定要返回首页吗？当前作答进度将丢失。'}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>

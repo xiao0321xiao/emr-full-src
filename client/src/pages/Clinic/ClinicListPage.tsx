@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { DatePicker } from '@client/src/components/ui/date-picker';
 import { Link, useNavigate } from 'react-router-dom';
 import {
@@ -13,6 +13,10 @@ import {
   Upload,
   Edit3,
   Download,
+  Eye,
+  Search,
+  ArrowDown,
+  Shield,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -20,6 +24,8 @@ import {
   listMyClinicRecords,
   deleteClinicRecord,
   batchDeleteClinicRecords,
+  adminDeleteClinicRecord,
+  adminBatchDeleteClinicRecords,
   createClinicRecord,
 } from '@client/src/api/clinic';
 import type { ClinicRecord, CreateClinicRecordRequest } from '@shared/api.interface';
@@ -39,7 +45,8 @@ import { useCustomDiagnoses, buildCustomNameLookup } from '@client/src/hooks/use
 import { formatAge } from '@client/src/utils/format-age';
 import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 50;
+const PAGE_SIZE_OPTIONS = [20, 50, 100];
 /** 拉取服务端记录时的页尺寸（匹配后端 pageSize 上限 50） */
 const SERVER_FETCH_PAGE_SIZE = 50;
 
@@ -47,13 +54,49 @@ const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12
 
 type MergedRecord = ClinicRecord & { _isLocal?: boolean };
 
+/** 门诊病历统一按“就诊日期”倒序：最近一次在最上面，最早的在最下面。
+    就诊日期缺失时退回创建时间，避免历史脏数据被排到列表最前。 */
+const recordDateValue = (record: MergedRecord): number => {
+  const visit = Date.parse(record.visitDate || '');
+  if (!Number.isNaN(visit)) return visit;
+  const created = Date.parse(record.createdAt || '');
+  return Number.isNaN(created) ? 0 : created;
+};
+
+const compareByVisitDateDesc = (a: MergedRecord, b: MergedRecord): number => {
+  const diff = recordDateValue(b) - recordDateValue(a);
+  if (diff !== 0) return diff;
+  const aCreated = Date.parse(a.createdAt || '') || 0;
+  const bCreated = Date.parse(b.createdAt || '') || 0;
+  return bCreated - aCreated;
+};
+
+const formatVisitDate = (value?: string): string => {
+  if (!value) return '日期未填';
+  const datePart = value.slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(datePart) ? datePart : value;
+};
+
 const ClinicListPage = () => {
   const navigate = useNavigate();
+  const isAdminUser = useMemo(() => {
+    try {
+      const user = JSON.parse(localStorage.getItem('his_user') || 'null') as { roles?: string[] } | null;
+      return Boolean(user?.roles?.includes('admin'));
+    } catch {
+      return false;
+    }
+  }, []);
+  const adminRecordsHref = useMemo(() => {
+    const prefix = typeof window === 'undefined' ? '' : window.location.pathname.split('/clinic/')[0];
+    return `${prefix}/admin/clinic/records`;
+  }, []);
   const { data: customDiagnoses } = useCustomDiagnoses();
   const customNameLookup = buildCustomNameLookup(customDiagnoses);
-  const [records, setRecords] = useState<MergedRecord[]>([]);
-  const [total, setTotal] = useState(0);
+  const [allRecords, setAllRecords] = useState<MergedRecord[]>([]);
+  const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isUnauthorized, setIsUnauthorized] = useState(false);
@@ -290,17 +333,8 @@ const ClinicListPage = () => {
         }
       }
 
-      // 统一按创建时间倒序排序
-      allMerged.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-
-      // 客户端分页：按当前页切片
-      const totalCount = allMerged.length;
-      const startIdx = (page - 1) * PAGE_SIZE;
-      const endIdx = startIdx + PAGE_SIZE;
-      const pagedRecords = allMerged.slice(startIdx, endIdx);
-
-      setRecords(pagedRecords);
-      setTotal(totalCount);
+      // 排序与分页统一在渲染层按“就诊日期倒序”计算
+      setAllRecords(allMerged);
     } catch (err: unknown) {
       const axiosErr = err as {
         response?: { status?: number; data?: { error?: { message?: string } } };
@@ -308,7 +342,7 @@ const ClinicListPage = () => {
       if (axiosErr.response?.status === 401) {
         logger.warn('加载我的病历失败：未登录（401），仅展示本地数据');
         setIsUnauthorized(true);
-        // 未登录也展示本地+上传记录（客户端分页）
+        // 未登录也展示本地+上传记录
         const allLocal = [...uploadedRecords, ...localMerged];
         // 按ID去重，避免上传记录与本地记录ID冲突
         const seen = new Set<string>();
@@ -317,15 +351,10 @@ const ClinicListPage = () => {
           seen.add(r.id);
           return true;
         });
-        deduped.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        const totalCount = deduped.length;
-        const startIdx = (page - 1) * PAGE_SIZE;
-        const endIdx = startIdx + PAGE_SIZE;
-        setRecords(deduped.slice(startIdx, endIdx));
-        setTotal(totalCount);
+        setAllRecords(deduped);
       } else {
         logger.error('加载我的病历失败', err);
-        // 其他错误：仍展示本地+上传记录（客户端分页）
+        // 其他错误：仍展示本地+上传记录
         const allLocal = [...uploadedRecords, ...localMerged];
         // 按ID去重，避免上传记录与本地记录ID冲突
         const seen = new Set<string>();
@@ -334,12 +363,7 @@ const ClinicListPage = () => {
           seen.add(r.id);
           return true;
         });
-        deduped.sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-        const totalCount = deduped.length;
-        const startIdx = (page - 1) * PAGE_SIZE;
-        const endIdx = startIdx + PAGE_SIZE;
-        setRecords(deduped.slice(startIdx, endIdx));
-        setTotal(deduped.length);
+        setAllRecords(deduped);
         setError(
           axiosErr.response?.data?.error?.message ||
             '当前为离线数据（云端加载失败）',
@@ -352,7 +376,7 @@ const ClinicListPage = () => {
 
   useEffect(() => {
     loadRecords();
-  }, [page]);
+  }, []);
 
   // 导出病历为 Word 文档（复用打印 DOM，保证 Word 与打印一致）
   const handleExportWord = async (record: MergedRecord) => {
@@ -501,7 +525,11 @@ const ClinicListPage = () => {
       if (isLocal) {
         deleteLocalRecord(id);
       } else {
-        await deleteClinicRecord(id);
+        if (isAdminUser) {
+          await adminDeleteClinicRecord(id);
+        } else {
+          await deleteClinicRecord(id);
+        }
         deleteLocalRecord(id);
       }
       setDeleteConfirmId(null);
@@ -510,15 +538,8 @@ const ClinicListPage = () => {
         next.delete(id);
         return next;
       });
-      // 乐观更新：立即从列表中移除
-      const remaining = records.filter((r) => r.id !== id);
-      setRecords(remaining);
-      setTotal((t) => Math.max(0, t - 1));
-
-      // 如果当前页删空了且不是第一页，回到上一页
-      if (remaining.length === 0 && page > 1) {
-        setPage(page - 1);
-      }
+      // 乐观更新：立即从完整列表中移除，分页与总数由渲染层自动重算
+      setAllRecords((prev) => prev.filter((r) => r.id !== id));
     } catch (err: unknown) {
       logger.error('删除病历失败', err);
       const axiosErr = err as {
@@ -570,23 +591,20 @@ const ClinicListPage = () => {
       // 本地记录（含手动上传记录）统一从两个 localStorage key 中删除
       batchDeleteLocalRecords(localIds);
       if (serverIds.length > 0) {
-        await batchDeleteClinicRecords(serverIds);
+        if (isAdminUser) {
+          await adminBatchDeleteClinicRecords(serverIds);
+        } else {
+          await batchDeleteClinicRecords(serverIds);
+        }
         // 云端记录删除后，同步清理本地缓存中的同名副本（如有）
         batchDeleteLocalRecords(serverIds);
       }
 
       setBatchDeleteOpen(false);
       setSelectedIds(new Set());
-      // 乐观更新：立即从列表中移除已删记录
+      // 乐观更新：立即从完整列表中移除已删记录
       const idSet = new Set(idList);
-      const remaining = records.filter((r) => !idSet.has(r.id));
-      setRecords(remaining);
-      setTotal((t) => Math.max(0, t - idList.length));
-
-      const remainingAfterDelete = remaining.length;
-      if (remainingAfterDelete === 0 && page > 1) {
-        setPage(page - 1);
-      }
+      setAllRecords((prev) => prev.filter((r) => !idSet.has(r.id)));
     } catch (err: unknown) {
       logger.error('批量删除病历失败', err);
       const axiosErr = err as {
@@ -1076,18 +1094,58 @@ const ClinicListPage = () => {
     }
   };
 
-  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const filteredRecords = useMemo(() => {
+    const keyword = query.trim().toLowerCase();
+    const list = keyword
+      ? allRecords.filter((record) => {
+          const diagnosisText = normalizeDiagnosisList(record.diagnoses ?? [])
+            .map((item) => item.name)
+            .join(' ');
+          return [
+            record.patientName,
+            record.recordNo,
+            record.department,
+            getDepartmentDisplay(record.department, record.departments),
+            diagnosisText,
+            record.chiefComplaint,
+            record.presentIllness,
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase()
+            .includes(keyword);
+        })
+      : allRecords;
+    return [...list].sort(compareByVisitDateDesc);
+  }, [allRecords, query]);
+
+  const total = filteredRecords.length;
+  const totalPages = Math.max(1, Math.ceil(total / pageSize));
+  const records = useMemo(
+    () => filteredRecords.slice((page - 1) * pageSize, page * pageSize),
+    [filteredRecords, page, pageSize],
+  );
+
+  useEffect(() => {
+    setPage(1);
+    setSelectedIds(new Set());
+  }, [query, pageSize]);
+
+  useEffect(() => {
+    if (page > totalPages) setPage(totalPages);
+  }, [page, totalPages]);
 
   return (
     <div className="min-h-screen bg-[#f0f7ff]">
       {/* 顶部标题区 */}
       <div
-        className="bg-[#2c5282] text-white"
+        className="bg-[#1f3b63] text-white shadow-[0_1px_0_rgba(255,255,255,0.08)]"
         style={{ fontFamily: '"SimSun", "宋体", serif' }}
       >
-        <div className="max-w-[720px] mx-auto px-4 md:px-6 py-5 md:py-6">
-          <div className="flex items-center gap-3">
-             <Link
+        <div className="max-w-[1280px] mx-auto px-4 md:px-6 py-4 md:py-5">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="flex items-center gap-3">
+              <Link
                 to="/hospital"
                 onClick={(e) => {
                   try {
@@ -1098,26 +1156,47 @@ const ClinicListPage = () => {
                     navigate('/hospital');
                   }
                 }}
-                className="text-white/70 hover:text-white flex items-center gap-1 text-sm transition-colors mr-1"
+                className="text-white/65 hover:text-white flex items-center gap-1 text-sm transition-colors"
               >
-                ← 返回医院导航
+                ← 返回
               </Link>
-             <div className="w-10 h-10 rounded-[2px] bg-white/15 flex items-center justify-center border border-white/20">
-               <FileText className="w-5 h-5" />
-             </div>
-            <div>
-              <h1 className="text-xl md:text-2xl font-bold tracking-wide">
-                我的病历
-              </h1>
-              <p className="text-xs text-white/70 mt-0.5">
-                {loading ? '加载中...' : `共 ${total} 份门诊病历`}
-              </p>
+              <div className="h-8 w-px bg-white/15" />
+              <div className="w-9 h-9 rounded-[3px] bg-white/12 flex items-center justify-center border border-white/15">
+                <FileText className="w-4.5 h-4.5" />
+              </div>
+              <div>
+                <h1 className="text-xl md:text-[22px] font-bold tracking-[0.12em]">
+                  门诊病历
+                </h1>
+                <p className="text-[11px] text-white/60 mt-0.5 tracking-wide">
+                  按就诊日期倒序 · 最近就诊排在最上方
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-5 text-right">
+              <div>
+                <div className="text-[11px] text-white/55">
+                  {query ? '匹配结果' : '全部病历'}
+                </div>
+                <div className="text-lg font-semibold leading-tight">
+                  {loading ? '—' : total}
+                  <span className="text-xs font-normal text-white/65 ml-1">份</span>
+                </div>
+              </div>
+              <div className="h-8 w-px bg-white/15" />
+              <div>
+                <div className="text-[11px] text-white/55">本页显示</div>
+                <div className="text-lg font-semibold leading-tight">
+                  {loading ? '—' : records.length}
+                  <span className="text-xs font-normal text-white/65 ml-1">条</span>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </div>
 
-      <main className="max-w-[720px] mx-auto px-4 md:px-6 py-6 pb-12">
+      <main className="max-w-[1280px] mx-auto px-4 md:px-6 py-5 pb-12">
         {/* 错误提示 */}
         {error && (
           <div className="mb-4 p-3 bg-[#fef2f2] border border-[#feb2b2] rounded-[2px] text-sm text-[#c53030]">
@@ -1136,8 +1215,20 @@ const ClinicListPage = () => {
               请先登录以查看云端病历
             </p>
             <p className="text-[#a0aec0] text-sm mb-4">
-              登录后您的病历数据将安全保存在云端
+              {isAdminUser
+                ? '当前为管理员账号，患者端病历需要患者本人登录；管理员可进入管理端查看全部病历。'
+                : '登录后您的病历数据将安全保存在云端'}
             </p>
+            {isAdminUser ? (
+              <a
+                href={adminRecordsHref}
+                className="mr-2 inline-flex items-center gap-1.5 px-5 py-2 bg-[#2f855a] text-white text-sm rounded-[2px] hover:bg-[#276749] transition-colors"
+                style={{ fontFamily: '"SimSun", "宋体", serif' }}
+              >
+                <Shield className="w-4 h-4" />
+                进入管理端病历
+              </a>
+            ) : null}
             <button
               onClick={() => navigate('/user/login')}
               className="inline-flex items-center gap-1.5 px-5 py-2 bg-[#3182ce] text-white text-sm rounded-[2px] hover:bg-[#2c5282] transition-colors"
@@ -1165,287 +1256,379 @@ const ClinicListPage = () => {
           ) : (
             <>
           {/* 上传提示 */}
-          <div className="mb-3 p-2.5 bg-[#f0fff4] border border-[#9ae6b4] rounded-[2px] text-xs text-[#276749] flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 flex-shrink-0" />
+          <div className="mb-3 px-3 py-2 bg-[#f0fff4] border border-[#b7e4c7] rounded-[3px] text-xs text-[#276749] flex items-center gap-2">
+            <AlertCircle className="w-3.5 h-3.5 flex-shrink-0" />
             <span>上传的病历将同步至医生工作站和管理员后台，供医师查阅。</span>
           </div>
 
-          {/* 批量操作栏 */}
-                 <div
-                  className="mb-3 bg-white border border-[#bee3f8] rounded-[2px] px-4 py-3 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3"
-                >
-                  <label className="flex items-center gap-2 cursor-pointer text-sm text-[#4a5568] shrink-0">
-                    <input
-                      type="checkbox"
-                      checked={selectedIds.size === records.length && records.length > 0}
-                      onChange={toggleSelectAll}
-                      disabled={records.length === 0}
-                      className="w-4 h-4 accent-[#3182ce] rounded disabled:opacity-50 disabled:cursor-not-allowed"
-                    />
-                    <span>
-                      全选
-                      {selectedIds.size > 0 && (
-                        <span className="text-[#3182ce] ml-1">
-                          （已选 {selectedIds.size} 条）
-                        </span>
-                      )}
-                    </span>
-                  </label>
-                    <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-start sm:justify-end">
-                     <button
-                       onClick={handleSyncSelected}
-                       disabled={syncingSelected || selectedIds.size === 0}
-                       className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed"
-                       style={{ backgroundColor: syncingSelected ? '#90cdf4' : selectedIds.size > 0 ? '#3182ce' : '#cbd5e0' }}
-                     >
-                       {syncingSelected ? (
-                         <>
-                           <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                           上传中...
-                         </>
-                       ) : (
-                         <>
-                           <Upload className="w-3.5 h-3.5" />
-                           一键上传到管理员后台
-                         </>
-                       )}
-                     </button>
-                     <button
-                       onClick={() => setUploadOpen(true)}
-                       className="flex items-center gap-1.5 px-3 py-1.5 text-xs rounded-[2px] transition-colors hover:bg-gray-50"
-                       style={{ backgroundColor: '#fff', color: '#4a5568', border: '1px solid #cbd5e0' }}
-                     >
-                       <Plus className="w-3.5 h-3.5" />
-                       手动录入新病历
-                     </button>
-                     <button
-                      onClick={handleSyncToBackend}
-                     disabled={syncing}
-                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed"
-                     style={{ backgroundColor: syncing ? '#cbd5e0' : '#3182ce' }}
+          {/* 查询与批量操作栏 */}
+          <div className="mb-3 bg-white border border-[#d6e4f0] rounded-[3px] shadow-sm">
+            <div className="px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3 flex-1 min-w-0" style={{ minWidth: 420 }}>
+                <label className="flex items-center gap-2 cursor-pointer text-xs text-[#4a5568] shrink-0 select-none">
+                  <input
+                    type="checkbox"
+                    checked={selectedIds.size === records.length && records.length > 0}
+                    onChange={toggleSelectAll}
+                    disabled={records.length === 0}
+                    className="w-4 h-4 accent-[#2b6cb0] rounded disabled:opacity-50 disabled:cursor-not-allowed"
+                  />
+                  <span>
+                    全选
+                    {selectedIds.size > 0 && (
+                      <span className="text-[#2b6cb0] ml-1">（{selectedIds.size}）</span>
+                    )}
+                  </span>
+                </label>
+                <div className="relative w-full max-w-[380px]">
+                  <Search className="w-4 h-4 text-[#a0aec0] absolute left-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  <input
+                    type="text"
+                    value={query}
+                    onChange={(e) => setQuery(e.target.value)}
+                    placeholder="搜索姓名、登记号、科室或诊断"
+                    className="w-full h-8 pl-8 pr-8 text-xs text-[#2d3748] bg-[#f8fbfe] border border-[#cbd5e0] rounded-[3px] outline-none focus:border-[#4299e1] focus:bg-white transition-colors"
+                  />
+                  {query && (
+                    <button
+                      type="button"
+                      onClick={() => setQuery('')}
+                      className="absolute right-2 top-1/2 -translate-y-1/2 text-[#a0aec0] hover:text-[#4a5568] text-sm leading-none"
+                      aria-label="清空搜索"
                     >
-                      {syncing ? (
-                        <>
-                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                          同步中...
-                        </>
-                      ) : (
-                        <>
-                          <Upload className="w-3.5 h-3.5" />
-                          同步全部本地
-                        </>
-                      )}
+                      ×
                     </button>
-                   <button
-                     onClick={() => selectedIds.size > 0 && setBatchDeleteOpen(true)}
-                     disabled={selectedIds.size === 0}
-                     className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white rounded-[2px] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed"
-                     style={{
-                       backgroundColor:
-                         selectedIds.size > 0 ? '#c53030' : '#cbd5e0',
-                     }}
-                   >
-                     <Trash2 className="w-3.5 h-3.5" />
-                     批量删除
-                   </button>
-                 </div>
-               </div>
+                  )}
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  onClick={handleSyncSelected}
+                  disabled={syncingSelected || selectedIds.size === 0}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white bg-[#2b6cb0] rounded-[3px] hover:bg-[#24598f] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed"
+                >
+                  {syncingSelected ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      上传中...
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="w-3.5 h-3.5" />
+                      上传选中
+                    </>
+                  )}
+                </button>
+                <button
+                  onClick={() => setUploadOpen(true)}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#4a5568] bg-white border border-[#cbd5e0] rounded-[3px] hover:border-[#90cdf4] hover:text-[#2b6cb0] transition-colors"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  手动录入
+                </button>
+                <button
+                  onClick={handleSyncToBackend}
+                  disabled={syncing}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#2b6cb0] bg-[#ebf8ff] border border-[#90cdf4] rounded-[3px] hover:bg-[#d6ecfb] transition-colors disabled:bg-[#edf2f7] disabled:text-[#a0aec0] disabled:cursor-not-allowed"
+                >
+                  {syncing ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      同步中...
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="w-3.5 h-3.5" />
+                      同步全部
+                    </>
+                  )}
+                </button>
+                <button
+                  onClick={() => selectedIds.size > 0 && setBatchDeleteOpen(true)}
+                  disabled={selectedIds.size === 0}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#c53030] bg-[#fff5f5] border border-[#feb2b2] rounded-[3px] hover:bg-[#fed7d7] transition-colors disabled:bg-[#f7fafc] disabled:text-[#cbd5e0] disabled:border-[#e2e8f0] disabled:cursor-not-allowed"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  批量删除
+                </button>
+              </div>
+            </div>
+            <div className="px-4 py-2 border-t border-[#edf2f7] flex flex-wrap items-center justify-between gap-2 text-[11px] text-[#718096]">
+              <span className="inline-flex items-center gap-1 text-[#2b6cb0]">
+                <ArrowDown className="w-3.5 h-3.5" />
+                按就诊日期倒序排列，最近就诊在最上方
+              </span>
+              <span>
+                共 <b className="text-[#2d3748]">{total}</b> 份
+                {query ? `，匹配“${query}”` : ''}
+              </span>
+            </div>
+          </div>
 
                {records.length > 0 ? (
               <>
-             <div className="space-y-3">
-               {records.map((record: MergedRecord) => (
-                 <div
-                   key={record.id}
-                   className="bg-white border border-[#bee3f8] rounded-[2px] shadow-sm overflow-hidden"
-                 >
-                   <div className="flex">
-                     {/* 复选框列 */}
-                     <div className="flex items-center justify-center px-3 border-r border-[#bee3f8] bg-[#f7fafc] flex-shrink-0">
-                       <input
-                         type="checkbox"
-                         checked={selectedIds.has(record.id)}
-                         onChange={() => toggleSelect(record.id)}
-                         onClick={(e) => e.stopPropagation()}
-                         className="w-4 h-4 accent-[#3182ce] rounded cursor-pointer"
-                         aria-label={`选择病历 ${record.recordNo}`}
-                       />
-                     </div>
-                     {/* 病历内容 */}
-                     <div className="flex-1 min-w-0">
-                       <div
-                         className="p-4 cursor-pointer hover:bg-[#f0f7ff] transition-colors"
-                         onClick={() => navigate(`/clinic/record/${record.id}`)}
-                       >
-                    <div className="flex items-start justify-between mb-2">
-                      <div>
-                        <p
-                           className="text-base font-bold text-[#1a202c]"
-                           style={{
-                             fontFamily: '"SimSun", "宋体", serif',
-                           }}
-                        >
-                          {record.recordNo}
-                           {record._isLocal && !uploadedToAdminIds.has(record.id) && (
-                               <span className="ml-2 text-[10px] font-normal text-[#dd6b20] bg-[#fef3c7] border border-[#fbd38d] px-1.5 py-0.5 rounded-sm align-middle">
-                                 未同步
-                               </span>
+             <div className="bg-white border border-[#d6e4f0] rounded-[3px] shadow-sm overflow-hidden">
+               <div className="overflow-x-auto">
+                 <table className="w-full min-w-[1120px] table-fixed border-collapse">
+                   <thead>
+                     <tr className="h-10 bg-[#edf4fb] text-[#274c77] text-[12px] font-semibold border-b-2 border-[#2b6cb0]">
+                       <th className="w-[44px] text-center px-2">选择</th>
+                       <th className="w-[138px] text-center px-3">就诊日期 / 登记号</th>
+                       <th className="w-[128px] text-center px-3">患者</th>
+                       <th className="w-[128px] text-center px-3">科室</th>
+                       <th className="w-[226px] text-center px-3">临床诊断</th>
+                       <th className="text-center px-3">主诉</th>
+                       <th className="w-[118px] text-center px-3">状态</th>
+                       <th className="w-[188px] text-center px-3">操作</th>
+                     </tr>
+                   </thead>
+                   <tbody>
+                     {records.map((record: MergedRecord) => {
+                       const isUploaded = uploadedToAdminIds.has(record.id);
+                       const isManualUpload = Boolean(
+                         (record as MergedRecord & { _isUploaded?: boolean })._isUploaded,
+                       );
+                       const deptText =
+                         getDepartmentDisplay(record.department, record.departments) || '—';
+                       const ageText = formatAge(record.age, '');
+                       const patientMeta = [record.gender, ageText].filter(Boolean).join(' / ');
+                       const diagnosisCount = record.diagnoses?.length ?? 0;
+
+                       return (
+                         <tr
+                           key={record.id}
+                           onClick={() => navigate(`/clinic/record/${record.id}`)}
+                           className="border-b border-[#e6eff8] last:border-b-0 hover:bg-[#f7fbff] cursor-pointer transition-colors align-top"
+                         >
+                           <td className="px-2 py-3 text-center">
+                             <input
+                               type="checkbox"
+                               checked={selectedIds.has(record.id)}
+                               onChange={() => toggleSelect(record.id)}
+                               onClick={(e) => e.stopPropagation()}
+                               className="w-4 h-4 accent-[#2b6cb0] rounded cursor-pointer"
+                               aria-label={`选择病历 ${record.recordNo}`}
+                             />
+                           </td>
+                           <td className="px-3 py-2.5">
+                             <div className="text-[13px] font-semibold text-[#1f3b63] leading-5">
+                               {formatVisitDate(record.visitDate)}
+                             </div>
+                             <div className="text-[11px] text-[#718096] mt-0.5 truncate" title={record.recordNo}>
+                               {record.recordNo || '无登记号'}
+                             </div>
+                           </td>
+                           <td className="px-3 py-2.5">
+                             <div
+                               className="text-[13px] font-semibold text-[#1a202c] truncate"
+                               style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                               title={record.patientName}
+                             >
+                               {record.patientName || '未填写'}
+                             </div>
+                             <div className="text-[11px] text-[#718096] mt-0.5 truncate">
+                               {patientMeta || '—'}
+                             </div>
+                           </td>
+                           <td className="px-3 py-2.5">
+                             <div className="text-[12px] text-[#4a5568] leading-[1.45] line-clamp-2" title={deptText}>
+                               {deptText}
+                             </div>
+                           </td>
+                           <td className="px-3 py-2.5">
+                             <div className="text-[12.5px] text-[#2d3748] leading-[1.45] line-clamp-2" title={getMainDiagnosis(record)}>
+                               {getMainDiagnosis(record)}
+                               {diagnosisCount > 1 && (
+                                 <span className="text-[#718096]"> 等{diagnosisCount}项</span>
+                               )}
+                             </div>
+                             {((record.prescriptions?.length ?? 0) > 0 || (record.treatmentPlan?.length ?? 0) > 0) && (
+                               <div className="text-[10.5px] text-[#a0aec0] mt-1">
+                                 {(record.prescriptions?.length ?? 0) > 0 && `处方 ${record.prescriptions?.length ?? 0}`}
+                                 {(record.prescriptions?.length ?? 0) > 0 && (record.treatmentPlan?.length ?? 0) > 0 && ' · '}
+                                 {(record.treatmentPlan?.length ?? 0) > 0 && `处理 ${record.treatmentPlan?.length ?? 0}`}
+                               </div>
                              )}
-                            {(record as MergedRecord & { _isUploaded?: boolean })._isUploaded && (
-                              <span className="ml-1 text-[10px] font-normal text-[#38a169] bg-[#f0fff4] border border-[#9ae6b4] px-1.5 py-0.5 rounded-sm align-middle">
-                                手动上传
-                              </span>
-                            )}
-                            {uploadedToAdminIds.has(record.id) && (
-                              <span className="ml-1 text-[10px] font-normal text-[#38a169] bg-[#f0fff4] border border-[#9ae6b4] px-1.5 py-0.5 rounded-sm align-middle">
-                                已上传
-                              </span>
-                            )}
-                         </p>
-                        <p className="text-xs text-[#718096] mt-0.5">
-                          {record.visitDate} · {getDepartmentDisplay(record.department, record.departments)}
-                        </p>
-                      </div>
-                       <span className="text-xs text-[#2c5282] bg-[#ebf8ff] border border-[#bee3f8] px-2 py-1 rounded-[2px]">
-                        {record.patientName}
-                      </span>
-                    </div>
-                    <p
-                       className="text-sm text-[#1a202c] mt-2"
-                       style={{
-                         fontFamily: '"SimSun", "宋体", serif',
-                       }}
-                    >
-                      <span className="text-[#718096]">主诊断：</span>
-                      {getMainDiagnosis(record)}
-                    </p>
-                    {record.chiefComplaint && (
-                      <p className="text-xs text-[#a0aec0] mt-1 line-clamp-2">
-                        主诉：{record.chiefComplaint}
-                      </p>
-                    )}
-                    </div>
-                    <div className="border-t border-[#bee3f8] px-4 py-2 flex justify-between items-center bg-[#f7fafc]">
-                    <button
-                      onClick={() =>
-                        navigate(`/clinic/record/${record.id}`)
-                      }
-                       className="text-xs text-[#3182ce] hover:underline"
-                    >
-                      查看详情 →
-                    </button>
-                    <button
-                       onClick={(e) => {
-                         e.stopPropagation();
-                         handleExportWord(record);
-                       }}
-                       className="flex items-center gap-1 text-xs text-[#38a169] hover:text-[#276749] transition-colors"
-                     >
-                       <Download className="w-3.5 h-3.5" />
-                       导出Word
-                     </button>
-                     <button
-                       onClick={(e) => {
-                         e.stopPropagation();
-                         navigate(`/clinic/consult/${record.id}`);
-                       }}
-                       className="flex items-center gap-1 text-xs text-[#dd6b20] hover:text-[#9c4221] transition-colors"
-                     >
-                       <Edit3 className="w-3.5 h-3.5" />
-                       重新编辑
-                    </button>
-                     <button
-                       onClick={(e) => {
-                         e.stopPropagation();
-                         navigate(`/clinic/record/${record.id}#assessments`);
-                       }}
-                       className="flex items-center gap-1 text-xs text-[#2b6cb0] hover:text-[#2c5282] transition-colors"
-                     >
-                       测评报告
-                     </button>
-                    {deleteConfirmId === record.id ? (
-                      <div className="flex items-center gap-2">
-                        <span className="text-xs text-[#c53030]">
-                          确认删除？
-                        </span>
-                        <button
-                          onClick={() => handleDelete(record.id, !!record._isLocal)}
-                          disabled={deleting}
-                          className="text-xs text-white bg-[#c53030] px-2 py-0.5 rounded disabled:opacity-60"
-                        >
-                          删除
-                        </button>
-                        <button
-                          onClick={() => setDeleteConfirmId(null)}
-                          className="text-xs text-[#718096] hover:underline"
-                        >
-                          取消
-                        </button>
-                      </div>
-                    ) : (
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setDeleteConfirmId(record.id);
-                        }}
-                        className="flex items-center gap-1 text-xs text-[#c53030] hover:text-[#742a2a] transition-colors"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                        删除
-                      </button>
-                    )}
-                  </div>
-                      </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
+                           </td>
+                           <td className="px-3 py-2.5">
+                             <div className="text-[11.5px] text-[#64748b] leading-[1.5] line-clamp-2" title={record.chiefComplaint || ''}>
+                               {record.chiefComplaint || '—'}
+                             </div>
+                           </td>
+                           <td className="px-3 py-2.5">
+                             <div className="flex flex-wrap gap-1">
+                               {record._isLocal && !isUploaded && (
+                                 <span className="text-[10px] text-[#b7791f] bg-[#fefcbf] border border-[#f6e05e] px-1.5 py-0.5 rounded-sm whitespace-nowrap">
+                                   未同步
+                                 </span>
+                               )}
+                               {isManualUpload && (
+                                 <span className="text-[10px] text-[#2f855a] bg-[#f0fff4] border border-[#9ae6b4] px-1.5 py-0.5 rounded-sm whitespace-nowrap">
+                                   手动上传
+                                 </span>
+                               )}
+                               {isUploaded && (
+                                 <span className="text-[10px] text-[#2f855a] bg-[#f0fff4] border border-[#9ae6b4] px-1.5 py-0.5 rounded-sm whitespace-nowrap">
+                                   已上传
+                                 </span>
+                               )}
+                               {!record._isLocal && !isUploaded && (
+                                 <span className="text-[10px] text-[#2b6cb0] bg-[#ebf8ff] border border-[#bee3f8] px-1.5 py-0.5 rounded-sm whitespace-nowrap">
+                                   云端
+                                 </span>
+                               )}
+                             </div>
+                           </td>
+                           <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
+                             {deleteConfirmId === record.id ? (
+                               <div className="flex items-center justify-center gap-1">
+                                 <button
+                                   onClick={() => handleDelete(record.id, !!record._isLocal)}
+                                   disabled={deleting}
+                                   className="text-[11px] text-white bg-[#c53030] px-2 py-1 rounded-[2px] hover:bg-[#9b2c2c] disabled:opacity-60"
+                                 >
+                                   确认删除
+                                 </button>
+                                 <button
+                                   onClick={() => setDeleteConfirmId(null)}
+                                   className="text-[11px] text-[#718096] px-1.5 py-1 rounded-[2px] hover:bg-[#edf2f7]"
+                                 >
+                                   取消
+                                 </button>
+                               </div>
+                             ) : (
+                               <div className="flex items-center justify-center gap-1">
+                                 <button
+                                   onClick={() => navigate(`/clinic/record/${record.id}`)}
+                                   className="w-7 h-7 flex items-center justify-center rounded-[3px] text-[#2b6cb0] hover:bg-[#ebf8ff] transition-colors"
+                                   title="查看详情"
+                                   aria-label="查看详情"
+                                 >
+                                   <Eye className="w-4 h-4" />
+                                 </button>
+                                 <button
+                                   onClick={() => navigate(`/clinic/consult/${record.id}`)}
+                                   className="w-7 h-7 flex items-center justify-center rounded-[3px] text-[#dd6b20] hover:bg-[#fffaf0] transition-colors"
+                                   title="重新编辑"
+                                   aria-label="重新编辑"
+                                 >
+                                   <Edit3 className="w-4 h-4" />
+                                 </button>
+                                 <button
+                                   onClick={() => navigate(`/clinic/record/${record.id}#assessments`)}
+                                   className="w-7 h-7 flex items-center justify-center rounded-[3px] text-[#2b6cb0] hover:bg-[#ebf8ff] transition-colors"
+                                   title="测评报告"
+                                   aria-label="测评报告"
+                                 >
+                                   <FileText className="w-4 h-4" />
+                                 </button>
+                                 <button
+                                   onClick={() => handleExportWord(record)}
+                                   className="w-7 h-7 flex items-center justify-center rounded-[3px] text-[#2f855a] hover:bg-[#f0fff4] transition-colors"
+                                   title="导出Word"
+                                   aria-label="导出Word"
+                                 >
+                                   <Download className="w-4 h-4" />
+                                 </button>
+                                 <button
+                                   onClick={() => setDeleteConfirmId(record.id)}
+                                   className="w-7 h-7 flex items-center justify-center rounded-[3px] text-[#c53030] hover:bg-[#fff5f5] transition-colors"
+                                   title="删除"
+                                   aria-label="删除"
+                                 >
+                                   <Trash2 className="w-4 h-4" />
+                                 </button>
+                               </div>
+                             )}
+                           </td>
+                         </tr>
+                       );
+                     })}
+                   </tbody>
+                 </table>
+               </div>
+             </div>
 
              {/* 分页 */}
-            {totalPages > 1 && (
-              <div className="mt-6 flex items-center justify-center gap-3">
-                     <button
-                         onClick={() => setPage(Math.max(1, page - 1))}
-                         disabled={page <= 1 || loading}
-                         className="flex items-center gap-1 px-4 py-2 text-sm border border-[#cbd5e0] rounded-[2px] text-[#4a5568] hover:bg-[#f7fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                  上一页
-                </button>
-                <span className="text-sm text-[#718096]">
-                  第 {page} / {totalPages} 页
+            {total > 0 && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                <span className="text-[11.5px] text-[#718096]">
+                  第 {page} / {totalPages} 页 · 当前显示 {(page - 1) * pageSize + 1}-
+                  {Math.min(page * pageSize, total)} 条，共 {total} 条
                 </span>
-                 <button
-                   onClick={() =>
-                     setPage(Math.min(totalPages, page + 1))
-                   }
-                   disabled={page >= totalPages || loading}
-                   className="flex items-center gap-1 px-4 py-2 text-sm border border-[#cbd5e0] rounded-[2px] text-[#4a5568] hover:bg-[#f7fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-                >
-                  下一页
-                  <ChevronRight className="w-4 h-4" />
-                </button>
+                <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-1 text-[11.5px] text-[#718096]">
+                    <span>每页</span>
+                    <select
+                      value={pageSize}
+                      onChange={(e) => setPageSize(Number(e.target.value))}
+                      aria-label="每页显示条数"
+                      className="h-7 border border-[#cbd5e0] rounded-[3px] bg-white px-1.5 text-xs text-[#4a5568] outline-none focus:border-[#2b6cb0]"
+                    >
+                      {PAGE_SIZE_OPTIONS.map((size) => (
+                        <option key={size} value={size}>
+                          {size} 条
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <button
+                    onClick={() => setPage(Math.max(1, page - 1))}
+                    disabled={page <= 1 || loading}
+                    className="flex items-center gap-1 px-3 py-1.5 text-xs border border-[#cbd5e0] rounded-[3px] text-[#4a5568] bg-white hover:bg-[#f7fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                    上一页
+                  </button>
+                  <span className="text-xs text-[#718096] px-1">
+                    {page} / {totalPages}
+                  </span>
+                  <button
+                    onClick={() => setPage(Math.min(totalPages, page + 1))}
+                    disabled={page >= totalPages || loading}
+                    className="flex items-center gap-1 px-3 py-1.5 text-xs border border-[#cbd5e0] rounded-[3px] text-[#4a5568] bg-white hover:bg-[#f7fafc] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                  >
+                    下一页
+                    <ChevronRight className="w-3.5 h-3.5" />
+                  </button>
+                </div>
               </div>
             )}
           </>
         ) : (
           /* 空状态 */
-           <div className="bg-white border border-[#bee3f8] rounded-[2px] p-10 text-center">
-             <AlertCircle className="w-12 h-12 text-[#bee3f8] mx-auto mb-3" />
+           <div className="bg-white border border-[#d6e4f0] rounded-[3px] shadow-sm p-12 text-center">
+             {query ? (
+               <Search className="w-10 h-10 text-[#bee3f8] mx-auto mb-3" />
+             ) : (
+               <AlertCircle className="w-10 h-10 text-[#bee3f8] mx-auto mb-3" />
+             )}
              <p
-               className="text-[#718096] mb-4"
+               className="text-[#4a5568] mb-1.5 text-sm"
                style={{ fontFamily: '"SimSun", "宋体", serif' }}
              >
-               还没有病历记录
+               {query ? `没有找到与“${query}”匹配的病历` : '还没有病历记录'}
              </p>
-             <Link
-               to="/clinic"
-               className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#3182ce] text-white text-sm rounded-[2px] hover:bg-[#2c5282] transition-colors"
-               style={{ fontFamily: '"SimSun", "宋体", serif' }}
-             >
-              <Plus className="w-4 h-4" />
-              去LEKE门诊体验一下
-            </Link>
+             <p className="text-xs text-[#a0aec0] mb-4">
+               {query ? '可以尝试姓名、登记号、科室或诊断关键词' : '从门诊新建病历后，会按就诊日期自动汇总到这里'}
+             </p>
+             {query ? (
+               <button
+                 onClick={() => setQuery('')}
+                 className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2b6cb0] text-white text-xs rounded-[3px] hover:bg-[#24598f] transition-colors"
+               >
+                 清空搜索条件
+               </button>
+             ) : (
+               <Link
+                 to="/clinic"
+                 className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#2b6cb0] text-white text-xs rounded-[3px] hover:bg-[#24598f] transition-colors"
+                 style={{ fontFamily: '"SimSun", "宋体", serif' }}
+               >
+                <Plus className="w-4 h-4" />
+                去 LEKE 门诊新建病历
+               </Link>
+             )}
           </div>
         )}
       </>

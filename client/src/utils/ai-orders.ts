@@ -12,7 +12,12 @@ export interface AiOrderSuggestion {
   dosage?: string;
   frequency?: string;
   route?: string;
+  /** 由本地药品规格库匹配出的规格（如 0.5g/片）与厂家，供勾选时核对 */
+  specification?: string;
+  manufacturer?: string;
   selected: boolean;
+  /** 剂量/频次经药品规格库校正的说明，医生勾选时核对 */
+  normalized?: string[];
 }
 
 const CATEGORY_KEYWORDS: Array<{ label: string; keys: string[] }> = [

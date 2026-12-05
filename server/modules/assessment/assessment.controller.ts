@@ -1,4 +1,4 @@
-import { Controller, Post, Get, Body, Param, Req, Query } from '@nestjs/common';
+import { Controller, Post, Get, Delete, Body, Param, Req, Query } from '@nestjs/common';
 import type { Request } from 'express';
 import { AssessmentService } from './assessment.service';
 import type {
@@ -44,6 +44,43 @@ export class AssessmentController {
     );
   }
 
+  @Get('unlinked')
+  async listUnlinked(
+    @Query('userName') userName?: string,
+  ): Promise<ClinicAssessmentResult[]> {
+    return this.assessmentService.listUnlinkedByUserName(userName || '');
+  }
+
+  @Post(':id/link')
+  async linkToClinicRecord(
+    @Param('id') id: string,
+    @Body() body: { clinicRecordId?: string },
+  ): Promise<{ linked: boolean }> {
+    const linked = await this.assessmentService.linkToClinicRecord(id, body.clinicRecordId || '');
+    return { linked };
+  }
+
+  @Post(':id/unlink')
+  async unlinkFromClinicRecord(
+    @Param('id') id: string,
+    @Body() body: { clinicRecordId?: string },
+  ): Promise<{ unlinked: boolean }> {
+    const unlinked = await this.assessmentService.unlinkFromClinicRecord(id, body.clinicRecordId || '');
+    return { unlinked };
+  }
+
+  @Delete(':id/redo')
+  async deleteForRedo(
+    @Param('id') id: string,
+    @Query('clinicRecordId') clinicRecordId?: string,
+  ): Promise<{ deleted: boolean }> {
+    if (!clinicRecordId) {
+      return { deleted: false };
+    }
+    const deleted = await this.assessmentService.deleteForClinicRecord(id, clinicRecordId);
+    return { deleted };
+  }
+
   @Get('by-clinic-record/:clinicRecordId')
   async findByClinicRecordId(
     @Param('clinicRecordId') clinicRecordId: string,
@@ -58,6 +95,7 @@ export class AssessmentController {
     @Query('gender') gender?: string,
     @Query('age') age?: string,
     @Query('scales') scales?: string,
+    @Query('code') code?: string,
   ): Promise<GetCompletedScaleKeysResponse> {
     const scaleKeys = scales
       ? scales.split(',').map((s) => s.trim()).filter(Boolean)
@@ -68,6 +106,7 @@ export class AssessmentController {
       gender,
       age,
       scaleKeys,
+      code,
     });
     return { scaleKeys: keys };
   }

@@ -689,6 +689,9 @@ function buildIntro(scaleName: string, category: string): string {
  * 否则补全题目和/或 scoreRule
  */
 export function ensureScaleWithQuestions(scale: ScaleConfig): ScaleConfig {
+  // 无本地题本的标准量表（PANSS-CN、DES、LSAS-SR 等）不生成通用题本：
+  // 编造的题目与分级会让总分失真，这类量表统一按「需外部施测/人工录入」处理
+  if (scale.noItemBank) return scale;
   const qCount = scale.questions?.length ?? 0;
   const itemCount = scale.items?.length ?? 0;
   const hasQuestions =

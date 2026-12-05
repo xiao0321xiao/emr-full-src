@@ -29,6 +29,7 @@ import { enrichDiagnosisText } from '@client/src/data/icd-search';
 import { getAiHealth } from '@client/src/api/ai';
 import { generateOrderSuggestionText } from '@client/src/utils/ai-order-writer';
 import { parseAiOrderSuggestions, type AiOrderSuggestion } from '@client/src/utils/ai-orders';
+import { normalizeAiOrderSuggestions } from '@client/src/utils/ai-order-normalize';
 import { Pill, Stethoscope, Heart, Sparkles, X, Syringe, AlertTriangle, CheckCircle2, Clock, DollarSign, Zap, ClipboardList, Printer, Eye, FileText, X as XIcon, Loader2 } from 'lucide-react';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import { Textarea } from '@client/src/components/ui/textarea';
@@ -668,6 +669,8 @@ export default function OrdersPage() {
       if (targetCategory) {
         suggestions = suggestions.filter((s) => s.category === targetCategory);
       }
+      // 药品剂量/频次按本地药品规格库校准，校准项在弹窗内逐条标注
+      suggestions = normalizeAiOrderSuggestions(suggestions);
       if (suggestions.length === 0) {
         toast.warning(targetCategory ? `AI 未生成符合「${targetCategory}」类别的医嘱，请补充具体项目后重试` : 'AI 未解析出可开具的医嘱，请补充病情后重试');
         return;
@@ -2007,6 +2010,13 @@ export default function OrdersPage() {
                         <div className="text-xs text-slate-500 mt-1">
                           {[s.dosage && `剂量：${s.dosage}`, s.frequency && `频次：${s.frequency}`, s.route && `用法：${s.route}`]
                             .filter(Boolean).join('　')}
+                        </div>
+                      )}
+                      {s.normalized && s.normalized.length > 0 && (
+                        <div className="text-xs text-amber-600 mt-1 leading-5">
+                          {s.normalized.map((n, i) => (
+                            <div key={i}>{n}</div>
+                          ))}
                         </div>
                       )}
                     </div>

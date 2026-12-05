@@ -7,14 +7,13 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, like, count, inArray, or, isNull } from 'drizzle-orm';
+import { eq, desc, and, like, count, inArray, or, isNull, gte } from 'drizzle-orm';
 import {
   assessments,
   assessmentTasks,
   assessmentTaskRecords,
   userSessions,
   assessmentCodes,
-  appSettings,
   hisExaminationRequests,
   clinicRecords,
 } from '@server/database/schema';
@@ -38,80 +37,37 @@ export class AssessmentService {
 
   constructor(@Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
 
-  /** 本地同步的专属码影子数据（assessment_codes 直写被平台库拒绝时落在 app_settings）。 */
-  private async loadSyncedCode(
-    code: string,
-  ): Promise<{ settingId: string; data: Record<string, any> } | null> {
-    const rows = await this.db
-      .select({ id: appSettings.id, value: appSettings.settingValue })
-      .from(appSettings)
-      .where(eq(appSettings.settingKey, `__emr_code__:${code}`))
-      .limit(1);
-    if (rows.length === 0) return null;
-    try {
-      return { settingId: rows[0].id, data: JSON.parse(rows[0].value) as Record<string, any> };
-    } catch {
-      return null;
-    }
-  }
-
-  private async loadSyncedCodes(): Promise<Array<{ settingId: string; data: Record<string, any> }>> {
-    const rows = await this.db
-      .select({ id: appSettings.id, value: appSettings.settingValue })
-      .from(appSettings)
-      .where(like(appSettings.settingKey, '__emr_code__:%'));
-    const out: Array<{ settingId: string; data: Record<string, any> }> = [];
-    for (const row of rows) {
-      try {
-        out.push({ settingId: row.id, data: JSON.parse(row.value) as Record<string, any> });
-      } catch {
-        // 跳过损坏的 JSON
-      }
-    }
-    return out;
-  }
-
   async create(dto: CreateAssessmentRequest, appUserToken?: string): Promise<string> {
+    /* 双签回写走同一 POST：带 id 且不带量表键时只更新签名，不再走新建流程。
+       签名暂存在 assessments.reliability 的 signatures 子对象里，
+       无需平台新增列即可持久化，后续若开列可无痛迁移。 */
+    if (!dto.scaleKey && dto.id) {
+      return this.updateSignatures(dto.id, {
+        testerName: dto.testerName,
+        reviewerName: dto.reviewerName,
+      });
+    }
     // 校验测评码（如果提供）：必须为 active 状态
     let codeId: string | undefined;
-    let syncedCodeSettingId: string | undefined;
-    let syncedCodeData: Record<string, any> | undefined;
-    let codeRow: Record<string, any> | undefined;
     if (dto.assessmentCode) {
-      const rows = await this.db
+      const codeRow = await this.db
         .select()
         .from(assessmentCodes)
         .where(eq(assessmentCodes.code, dto.assessmentCode))
         .limit(1);
-      codeRow = rows[0] as Record<string, any> | undefined;
-      if (!codeRow) {
-        const synced = await this.loadSyncedCode(dto.assessmentCode);
-        if (synced) {
-          syncedCodeSettingId = synced.settingId;
-          syncedCodeData = synced.data;
-          codeRow = {
-            code: synced.data.code,
-            status: synced.data.status,
-            expiresAt: synced.data.expires_at ? new Date(synced.data.expires_at) : undefined,
-            scaleKey: synced.data.scale_key,
-            scaleName: synced.data.scale_name,
-            patientName: synced.data.patient_name,
-            patientKey: synced.data.patient_key,
-          };
-        }
-      }
-      if (!codeRow) {
+      if (codeRow.length === 0) {
         throw new BadRequestException('测评码不存在');
       }
-      codeId = codeRow.id;
-      if (codeRow.status === 'completed' || codeRow.status === 'used') {
+      const code = codeRow[0];
+      codeId = codeRow[0].id;
+      if (code.status === 'completed' || code.status === 'used') {
         throw new ConflictException('该测评码已完成测评，不可重复作答');
       }
-      if (codeRow.status !== 'active') {
+      if (code.status !== 'active') {
         throw new ConflictException('该测评码已失效');
       }
       // 检查是否过期
-      if (codeRow.expiresAt && codeRow.expiresAt.getTime() < Date.now()) {
+      if (code.expiresAt && code.expiresAt.getTime() < Date.now()) {
         throw new ConflictException('该测评码已过期');
       }
     }
@@ -132,6 +88,12 @@ export class AssessmentService {
       }
     }
 
+    const clinicRecordNo = dto.clinicRecordNo?.trim();
+    /* 云端病历 UUID 与本地不一致时，病历号兜底可能查不到；
+       把病历号随 reliability 一并落库，本地同步拉取后可按病历号把报告挂回本地病历。 */
+    const reliabilityPayload = dto.reliability
+      ? { ...(dto.reliability as unknown as Record<string, unknown>), ...(clinicRecordNo ? { clinicRecordNo } : {}) }
+      : dto.reliability;
     const values: Record<string, unknown> = {
       scaleKey: dto.scaleKey,
       scaleName: dto.scaleName,
@@ -148,8 +110,8 @@ export class AssessmentService {
       resultDiagnosis: dto.resultDiagnosis,
       resultSuggestion: dto.resultSuggestion,
       symptomDescription: dto.symptomDescription ?? '',
-      reliability: dto.reliability !== null
-        ? (dto.reliability as unknown as Record<string, unknown>)
+      reliability: reliabilityPayload !== null
+        ? (reliabilityPayload as unknown as Record<string, unknown>)
         : null,
       durationMs: dto.durationMs,
     };
@@ -158,57 +120,83 @@ export class AssessmentService {
     }
     const requestedClinicRecordId = this.safeUuid(dto.clinicRecordId);
     let safeClinicRecordId = requestedClinicRecordId;
+    let linkedClinicRecordId = requestedClinicRecordId;
+    /* 测评码/门诊一次性任务本身就是一次新的评测指令：
+       同一患者既往做过同名量表，不应再被历史记录拦住。
+       只有既没带测评码、也没带任务号的手工发起测评，才按病历/患者身份做兜底防重。 */
+    const issuedByCode = Boolean(dto.assessmentCode || dto.taskId || dto.issuedFromClinicTask);
     if (requestedClinicRecordId) {
       /* 扫码测评常带着本地 EMR 的病历号，这个病历在云端库里可能并不存在。
          直接写 clinic_record_id 会撞外键，Postgres 抛 500，前端就一直卡在“正在提交”。
-         这里先确认病历存在，不存在就按“未关联病历”保存，测评本身不能因此失败。 */
+         这里先确认 UUID 是否存在；不存在再用病历号找云端同一条病历。 */
       const recordExists = await this.db
         .select({ id: clinicRecords.id })
         .from(clinicRecords)
         .where(eq(clinicRecords.id, requestedClinicRecordId))
         .limit(1);
       if (recordExists.length === 0) {
-        this.logger.warn(
-          `测评携带的病历不存在（${requestedClinicRecordId}），改为未关联保存`,
-        );
+        linkedClinicRecordId = undefined;
         safeClinicRecordId = undefined;
+        this.logger.warn(
+          `测评携带的病历 UUID 不存在（${requestedClinicRecordId}），尝试按病历号关联`,
+        );
+      }
+    }
+    /* 本地与线上记录 ID 不一致时，用病历号找回云端记录：
+       这样测评报告才能挂回门诊病历，不会一直显示“测评报告(0)”。 */
+    if (!linkedClinicRecordId && clinicRecordNo) {
+      const byRecordNo = await this.db
+        .select({ id: clinicRecords.id })
+        .from(clinicRecords)
+        .where(eq(clinicRecords.recordNo, clinicRecordNo))
+        .limit(1);
+      if (byRecordNo.length > 0) {
+        linkedClinicRecordId = byRecordNo[0].id;
+        safeClinicRecordId = linkedClinicRecordId;
+        this.logger.log(
+          `测评按病历号 ${clinicRecordNo} 关联到云端病历 ${linkedClinicRecordId}`,
+        );
+      }
+    }
 
-        /* 云端病历缺失时，专属测评仍按“病历号 + 患者身份 + 量表”兜底防重：
-           同一患者在该任务下已提交过同一量表，不允许再次作答。 */
-        const identityName = dto.userName?.trim();
-        const identityAge = String(dto.age ?? '').trim();
-        const identityGender = this.normalizeGender(dto.gender);
-        if (identityName && identityGender && identityAge) {
-          const duplicate = await this.db
-            .select({ id: assessments.id })
-            .from(assessments)
-            .where(
-              and(
-                eq(assessments.userName, identityName),
-                or(eq(assessments.gender, dto.gender), eq(assessments.gender, identityGender)),
-                eq(assessments.age, identityAge),
-                eq(assessments.scaleKey, dto.scaleKey),
-              ),
-            )
-            .limit(1);
-          if (duplicate.length > 0) {
-            throw new ConflictException('该患者已完成此测评，请勿重复提交');
-          }
-        }
-      } else {
-        values.clinicRecordId = requestedClinicRecordId;
+    if (linkedClinicRecordId) {
+      values.clinicRecordId = linkedClinicRecordId;
+      if (!issuedByCode) {
         const existing = await this.db
           .select({ id: assessments.id })
           .from(assessments)
           .where(
             and(
-              eq(assessments.clinicRecordId, requestedClinicRecordId),
+              eq(assessments.clinicRecordId, linkedClinicRecordId),
               eq(assessments.scaleKey, dto.scaleKey),
             ),
           )
           .limit(1);
         if (existing.length > 0) {
           throw new ConflictException('该病历已完成此测评，请勿重复提交');
+        }
+      }
+    } else if (requestedClinicRecordId && !issuedByCode) {
+      /* 云端病历确实找不到时，手工发起的测评仍按“患者身份 + 量表”兜底防重：
+         同一患者在该任务下已提交过同一量表，不允许再次作答。 */
+      const identityName = dto.userName?.trim();
+      const identityAge = String(dto.age ?? '').trim();
+      const identityGender = this.normalizeGender(dto.gender);
+      if (identityName && identityGender && identityAge) {
+        const duplicate = await this.db
+          .select({ id: assessments.id })
+          .from(assessments)
+          .where(
+            and(
+              eq(assessments.userName, identityName),
+              or(eq(assessments.gender, dto.gender), eq(assessments.gender, identityGender)),
+              eq(assessments.age, identityAge),
+              eq(assessments.scaleKey, dto.scaleKey),
+            ),
+          )
+          .limit(1);
+        if (duplicate.length > 0) {
+          throw new ConflictException('该患者已完成此测评，请勿重复提交');
         }
       }
     }
@@ -238,24 +226,8 @@ export class AssessmentService {
     }
 
     // 标记测评码为已使用
-    if (syncedCodeSettingId) {
-      const updatedData = {
-        ...(syncedCodeData || {}),
-        status: 'completed',
-        used_at: new Date().toISOString(),
-        assessment_id: row.id,
-      };
-      await this.db
-        .update(appSettings)
-        .set({ settingValue: JSON.stringify(updatedData) })
-        .where(eq(appSettings.id, syncedCodeSettingId));
-      codeRow = {
-        ...(codeRow || {}),
-        status: 'completed',
-        usedAt: new Date(),
-        assessmentId: row.id,
-      };
-    } else if (codeId) {
+    let codeRow: typeof assessmentCodes.$inferSelect | undefined;
+    if (codeId) {
       const [updated] = await this.db
         .update(assessmentCodes)
         .set({
@@ -265,7 +237,7 @@ export class AssessmentService {
         })
         .where(eq(assessmentCodes.id, codeId))
         .returning();
-      codeRow = updated as Record<string, any> | undefined;
+      codeRow = updated;
     }
 
     // 回写病历辅助检查（his_examination_requests）
@@ -301,25 +273,11 @@ export class AssessmentService {
       .where(eq(assessmentCodes.code, code))
       .limit(1);
 
-    let row = rows[0] as Record<string, any> | undefined;
-    if (!row) {
-      const synced = await this.loadSyncedCode(code);
-      if (!synced) {
-        throw new NotFoundException('测评码不存在');
-      }
-      const data = synced.data;
-      row = {
-        code: data.code,
-        status: data.status,
-        expiresAt: data.expires_at ? new Date(data.expires_at) : undefined,
-        usedAt: data.used_at ? new Date(data.used_at) : undefined,
-        assessmentId: data.assessment_id,
-        scaleKey: data.scale_key,
-        scaleName: data.scale_name,
-        patientName: data.patient_name,
-        patientKey: data.patient_key,
-      };
+    if (rows.length === 0) {
+      throw new NotFoundException('测评码不存在');
     }
+
+    const row = rows[0];
     const isExpired = row.expiresAt && row.expiresAt.getTime() < Date.now();
     const isUsed = row.status === 'completed' || row.status === 'used';
 
@@ -358,51 +316,23 @@ export class AssessmentService {
       .where(eq(assessmentCodes.batchId, batchId));
 
     const now = Date.now();
-    const items: GetAssessmentBatchItem[] = [];
-    let patientName: string | undefined;
+    const items: GetAssessmentBatchItem[] = rows.map((row) => {
+      const isCompleted = row.status === 'completed' || row.status === 'used';
+      const isExpired = !isCompleted && row.expiresAt && row.expiresAt.getTime() < now;
+      const status: GetAssessmentBatchItem['status'] = isCompleted
+        ? 'completed'
+        : isExpired
+          ? 'expired'
+          : 'active';
+      return {
+        code: row.code,
+        scaleKey: row.scaleKey,
+        scaleName: row.scaleName,
+        status,
+      };
+    });
 
-    if (rows.length > 0) {
-      for (const row of rows) {
-        const isCompleted = row.status === 'completed' || row.status === 'used';
-        const isExpired = !isCompleted && row.expiresAt && row.expiresAt.getTime() < now;
-        const status: GetAssessmentBatchItem['status'] = isCompleted
-          ? 'completed'
-          : isExpired
-            ? 'expired'
-            : 'active';
-        items.push({
-          code: row.code,
-          scaleKey: row.scaleKey,
-          scaleName: row.scaleName,
-          status,
-        });
-        if (!patientName && row.patientName) patientName = row.patientName;
-      }
-    } else {
-      /* 本地同步码影子表回退 */
-      const syncedRows = (await this.loadSyncedCodes()).filter(
-        (entry) => entry.data.batch_id === batchId,
-      );
-      for (const entry of syncedRows) {
-        const data = entry.data;
-        const isCompleted = data.status === 'completed' || data.status === 'used';
-        const expiresAt = data.expires_at ? new Date(data.expires_at).getTime() : 0;
-        const isExpired = !isCompleted && expiresAt > 0 && expiresAt < now;
-        const status: GetAssessmentBatchItem['status'] = isCompleted
-          ? 'completed'
-          : isExpired
-            ? 'expired'
-            : 'active';
-        items.push({
-          code: data.code,
-          scaleKey: data.scale_key,
-          scaleName: data.scale_name,
-          status,
-        });
-        if (!patientName && data.patient_name) patientName = data.patient_name;
-      }
-    }
-
+    const patientName = rows.map((r) => r.patientName).find((n) => n) ?? undefined;
     const allCompleted = items.length > 0 && items.every((i) => i.status === 'completed');
     return { items, patientName, allCompleted };
   }
@@ -726,6 +656,7 @@ export class AssessmentService {
   }
 
   private mapToResponse(row: typeof assessments.$inferSelect): GetAssessmentResponse {
+    const signatures = this.readSignatures(row.reliability);
     return {
       id: row.id,
       scaleKey: row.scaleKey,
@@ -747,7 +678,63 @@ export class AssessmentService {
       durationMs: row.durationMs ?? 0,
       clinicRecordId: row.clinicRecordId ?? undefined,
       createdAt: row.createdAt.toISOString(),
+      ...(signatures.testerName ? { testerName: signatures.testerName } : {}),
+      ...(signatures.reviewerName ? { reviewerName: signatures.reviewerName } : {}),
     };
+  }
+
+  /** 从 reliability JSON 的 signatures 子对象读取双签，兼容未开列的历史数据 */
+  private readSignatures(reliability: unknown): { testerName?: string; reviewerName?: string } {
+    const sig = (reliability as { signatures?: { testerName?: unknown; reviewerName?: unknown } } | null)
+      ?.signatures;
+    const pick = (value: unknown): string | undefined =>
+      typeof value === 'string' && value.trim() ? value.trim() : undefined;
+    return { testerName: pick(sig?.testerName), reviewerName: pick(sig?.reviewerName) };
+  }
+
+  /**
+   * 回写测评记录的双签：写入 reliability.signatures，不动其余字段。
+   * 空字符串表示清除该签名。无需数据库新增列，平台开列后可平滑迁移。
+   */
+  private async updateSignatures(
+    id: string,
+    patch: { testerName?: string; reviewerName?: string },
+  ): Promise<string> {
+    const safeId = this.safeUuid(id);
+    if (!safeId) {
+      throw new BadRequestException('测评记录 id 非法');
+    }
+    const [row] = await this.db
+      .select({ reliability: assessments.reliability })
+      .from(assessments)
+      .where(and(eq(assessments.id, safeId), isNull(assessments.deletedAt)))
+      .limit(1);
+    if (!row) {
+      throw new NotFoundException('测评记录不存在或已删除');
+    }
+    const base =
+      row.reliability && typeof row.reliability === 'object' && !Array.isArray(row.reliability)
+        ? { ...(row.reliability as Record<string, unknown>) }
+        : {};
+    const prev =
+      base.signatures && typeof base.signatures === 'object' && !Array.isArray(base.signatures)
+        ? { ...(base.signatures as Record<string, unknown>) }
+        : {};
+    const apply = (key: 'testerName' | 'reviewerName', value?: string) => {
+      if (value === undefined) return;
+      const trimmed = value.trim();
+      if (trimmed) prev[key] = trimmed;
+      else delete prev[key];
+    };
+    apply('testerName', patch.testerName);
+    apply('reviewerName', patch.reviewerName);
+    if (Object.keys(prev).length > 0) base.signatures = prev;
+    else delete base.signatures;
+    await this.db
+      .update(assessments)
+      .set({ reliability: base })
+      .where(eq(assessments.id, safeId));
+    return safeId;
   }
 
   async search(
@@ -756,7 +743,7 @@ export class AssessmentService {
     page: number = 1,
     pageSize: number = 20,
   ): Promise<SearchAssessmentsResponse> {
-    const conditions = [];
+    const conditions = [isNull(assessments.deletedAt)];
     if (userName) {
       conditions.push(like(assessments.userName, `%${userName}%`));
     }
@@ -782,9 +769,10 @@ export class AssessmentService {
     ]);
 
     const total = Number(countResult[0]?.count ?? 0);
-    const items: AssessmentRecord[] = rows.map((row) => ({
-      id: row.id,
-      scaleKey: row.scaleKey,
+    const items: AssessmentRecord[] = rows.map((row) => {
+      const signatures = this.readSignatures(row.reliability);
+      return {
+      id: row.id,      scaleKey: row.scaleKey,
       scaleName: row.scaleName,
       userName: row.userName,
       gender: row.gender,
@@ -802,7 +790,11 @@ export class AssessmentService {
       reliability: (row.reliability ?? null) as ReliabilityResult | null,
       durationMs: row.durationMs ?? 0,
       createdAt: row.createdAt.toISOString(),
-    }));
+      ...(signatures.testerName ? { testerName: signatures.testerName } : {}),
+      ...(signatures.reviewerName ? { reviewerName: signatures.reviewerName } : {}),
+      ...(row.clinicRecordId ? { clinicRecordId: row.clinicRecordId } : {}),
+      };
+    });
 
     return {
       items,
@@ -812,12 +804,132 @@ export class AssessmentService {
     };
   }
 
+  /** 同名但尚未关联病历的测评；仅作医生手动关联候选，不做自动绑定 */
+  async listUnlinkedByUserName(userName: string): Promise<AssessmentRecord[]> {
+    const name = String(userName ?? '').trim();
+    if (!name) return [];
+    const rows = await this.db
+      .select()
+      .from(assessments)
+      .where(and(
+        eq(assessments.userName, name),
+        isNull(assessments.clinicRecordId),
+        isNull(assessments.deletedAt),
+      ))
+      .orderBy(desc(assessments.createdAt))
+      .limit(200);
+    return rows.map((row) => {
+      const signatures = this.readSignatures(row.reliability);
+      return {
+        id: row.id,
+        scaleKey: row.scaleKey,
+        scaleName: row.scaleName,
+        userName: row.userName,
+        gender: row.gender,
+        age: row.age ?? '',
+        education: row.education ?? '',
+        maritalStatus: row.maritalStatus ?? '',
+        isAnonymous: row.isAnonymous,
+        answers: (row.answers ?? []) as number[],
+        totalScore: row.totalScore ?? 0,
+        factorScores: (row.factorScores ?? {}) as Record<string, number>,
+        resultLevel: row.resultLevel ?? '',
+        resultDiagnosis: row.resultDiagnosis ?? '',
+        resultSuggestion: row.resultSuggestion ?? '',
+        symptomDescription: '',
+        reliability: (row.reliability ?? null) as ReliabilityResult | null,
+        durationMs: row.durationMs ?? 0,
+        createdAt: row.createdAt.toISOString(),
+        ...(signatures.testerName ? { testerName: signatures.testerName } : {}),
+        ...(signatures.reviewerName ? { reviewerName: signatures.reviewerName } : {}),
+      };
+    });
+  }
+
+  /** 医生确认后把单条历史测评挂到病历；姓名必须一致，避免跨患者误绑 */
+  async linkToClinicRecord(assessmentId: string, clinicRecordId: string): Promise<boolean> {
+    const safeAssessmentId = this.safeUuid(assessmentId);
+    const safeRecordId = this.safeUuid(clinicRecordId);
+    if (!safeAssessmentId || !safeRecordId) {
+      throw new BadRequestException('测评 id 或病历 id 格式不正确');
+    }
+    const [record] = await this.db
+      .select({ patientName: clinicRecords.patientName })
+      .from(clinicRecords)
+      .where(eq(clinicRecords.id, safeRecordId))
+      .limit(1);
+    if (!record) throw new NotFoundException('病历不存在');
+    const [row] = await this.db
+      .select({ userName: assessments.userName, reliability: assessments.reliability })
+      .from(assessments)
+      .where(and(eq(assessments.id, safeAssessmentId), isNull(assessments.deletedAt)))
+      .limit(1);
+    if (!row) throw new NotFoundException('测评记录不存在');
+    const assessmentName = String(row.userName ?? '').trim();
+    const recordName = String(record.patientName ?? '').trim();
+    if (!assessmentName || !recordName || assessmentName !== recordName) {
+      throw new ConflictException('测评姓名与病历患者姓名不一致，已拒绝关联');
+    }
+    const reliability =
+      row.reliability && typeof row.reliability === 'object' && !Array.isArray(row.reliability)
+        ? (() => {
+          const next = { ...(row.reliability as Record<string, unknown>) };
+          delete next.manualUnlinked;
+          next.manualLink = true;
+          return next;
+        })()
+        : { manualLink: true };
+    await this.db
+      .update(assessments)
+      .set({ clinicRecordId: safeRecordId, reliability, updatedAt: new Date() })
+      .where(eq(assessments.id, safeAssessmentId));
+    return true;
+  }
+
+  /** 取消医生手动关联；自动回挂或身份兜底展示的报告不允许取消，避免误删真实归属 */
+  async unlinkFromClinicRecord(assessmentId: string, clinicRecordId: string): Promise<boolean> {
+    const safeAssessmentId = this.safeUuid(assessmentId);
+    const safeRecordId = this.safeUuid(clinicRecordId);
+    if (!safeAssessmentId || !safeRecordId) {
+      throw new BadRequestException('测评 id 或病历 id 格式不正确');
+    }
+    const [row] = await this.db
+      .select({
+        clinicRecordId: assessments.clinicRecordId,
+        reliability: assessments.reliability,
+      })
+      .from(assessments)
+      .where(and(eq(assessments.id, safeAssessmentId), isNull(assessments.deletedAt)))
+      .limit(1);
+    if (!row) throw new NotFoundException('测评记录不存在');
+    if (String(row.clinicRecordId ?? '') !== safeRecordId) {
+      throw new ConflictException('该测评当前未关联到本病历，无法取消');
+    }
+    const manual =
+      row.reliability && typeof row.reliability === 'object' && !Array.isArray(row.reliability)
+        ? (row.reliability as Record<string, unknown>).manualLink === true
+        : false;
+    if (!manual) {
+      throw new ConflictException('仅支持取消医生手动关联的报告');
+    }
+    const reliability =
+      row.reliability && typeof row.reliability === 'object' && !Array.isArray(row.reliability)
+        ? { ...(row.reliability as Record<string, unknown>), manualLink: false, manualUnlinked: true }
+        : { manualLink: false, manualUnlinked: true };
+    await this.db
+      .update(assessments)
+      .set({ clinicRecordId: null, reliability, updatedAt: new Date() })
+      .where(eq(assessments.id, safeAssessmentId));
+    return true;
+  }
+
   async getCompletedScaleKeys(query: {
     clinicRecordId?: string;
     userName?: string;
     gender?: string;
     age?: string;
     scaleKeys?: string[];
+    code?: string;
   }): Promise<string[]> {
     const conditions = [];
     const recordId = this.safeUuid(query.clinicRecordId);
@@ -826,21 +938,31 @@ export class AssessmentService {
     const identityGender = this.normalizeGender(query.gender);
     const identityReady = Boolean(identityName && identityGender && identityAge);
 
-    const clinicCondition = recordId ? eq(assessments.clinicRecordId, recordId) : undefined;
-    const identityCondition = identityReady
-      ? and(
+    // 有病历号时只认直接关联该病历的作答；姓名/性别/年龄兜底只能在无病历号时使用，
+    // 否则同名患者的既往自评（SDS/SAS 等）会被误判为本单“已完成”。
+    if (recordId) {
+      conditions.push(eq(assessments.clinicRecordId, recordId));
+    } else if (identityReady) {
+      conditions.push(
+        and(
           eq(assessments.userName, identityName),
           or(eq(assessments.gender, query.gender), eq(assessments.gender, identityGender)),
           eq(assessments.age, identityAge),
-        )
-      : undefined;
+        ),
+      );
+    }
 
-    if (clinicCondition && identityCondition) {
-      conditions.push(or(clinicCondition, identityCondition));
-    } else if (clinicCondition) {
-      conditions.push(clinicCondition);
-    } else if (identityCondition) {
-      conditions.push(identityCondition);
+    // 专属码批次：只统计本码生成之后的作答，避免历史同名记录/旧数据被计入。
+    const codeText = String(query.code ?? '').trim();
+    if (codeText) {
+      const [codeRow] = await this.db
+        .select({ createdAt: assessmentCodes.createdAt })
+        .from(assessmentCodes)
+        .where(eq(assessmentCodes.code, codeText))
+        .limit(1);
+      if (codeRow?.createdAt) {
+        conditions.push(gte(assessments.createdAt, codeRow.createdAt));
+      }
     }
 
     const requestedKeys = (query.scaleKeys ?? []).map((k) => k.trim()).filter(Boolean);
@@ -862,6 +984,39 @@ export class AssessmentService {
     return Array.from(keys);
   }
 
+  // 医师在病历页点“重新测量”时，删除该量表在本病历下的旧作答，再重新作答
+  async deleteForClinicRecord(id: string, clinicRecordId: string): Promise<boolean> {
+    if (!this.isValidUuid(id) || !this.isValidUuid(clinicRecordId)) {
+      throw new BadRequestException('测评记录或病历标识无效');
+    }
+    /* 云端病历缺失时，测评会按未关联病历保存（clinicRecordId 为空），
+       此时旧逻辑按 clinicRecordId 精确匹配会删不掉这条作答，
+       重新作答又会被“患者已完成此测评”的兜底防重拦住。
+       重测针对的是用户点中的那一条记录，按 id 删除即可；
+       clinicRecordId 仅用于校验归属，为空时同样允许删除。 */
+    const deleted = await this.db
+      .delete(assessments)
+      .where(
+        and(
+          eq(assessments.id, id),
+          or(
+            eq(assessments.clinicRecordId, clinicRecordId),
+            isNull(assessments.clinicRecordId),
+          ),
+        ),
+      )
+      .returning({ id: assessments.id });
+    if (deleted.length > 0) return true;
+    /* 平台库对 RETURNING 偶发不返回受影响行，但删除已生效；
+       再查一次 id 是否仍存在，避免“删除成功却提示未找到”阻断重新测量。 */
+    const remain = await this.db
+      .select({ id: assessments.id })
+      .from(assessments)
+      .where(eq(assessments.id, id))
+      .limit(1);
+    return remain.length === 0;
+  }
+
   async findByClinicRecordId(clinicRecordId: string): Promise<ClinicAssessmentResult[]> {
     if (!this.isValidUuid(clinicRecordId)) {
       return [];
@@ -877,6 +1032,7 @@ export class AssessmentService {
       resultSuggestion: assessments.resultSuggestion,
       factorScores: assessments.factorScores,
       createdAt: assessments.createdAt,
+      reliability: assessments.reliability,
     };
 
     type ClinicAssessmentRow = {
@@ -889,6 +1045,7 @@ export class AssessmentService {
       resultSuggestion: string | null;
       factorScores: unknown;
       createdAt: Date;
+      reliability: unknown;
     };
 
     const mapRows = (rows: ClinicAssessmentRow[]): ClinicAssessmentResult[] =>
@@ -902,6 +1059,11 @@ export class AssessmentService {
         resultSuggestion: row.resultSuggestion ?? '',
         factorScores: (row.factorScores ?? {}) as Record<string, number>,
         createdAt: row.createdAt.toISOString(),
+        reliability: (row.reliability ?? null) as ReliabilityResult | null,
+        linkedManually: Boolean(
+          row.reliability && typeof row.reliability === 'object' && !Array.isArray(row.reliability)
+            && (row.reliability as Record<string, unknown>).manualLink === true,
+        ),
       }));
 
     const linked = await this.db
@@ -947,9 +1109,12 @@ export class AssessmentService {
       .limit(50);
 
     const visitDay = (clinic.visitDate || '').slice(0, 10);
-    const matched = visitDay
+    const matched = (visitDay
       ? candidates.filter((row) => row.createdAt.toISOString().slice(0, 10) === visitDay)
-      : candidates;
+      : candidates).filter((row) => !(
+      row.reliability && typeof row.reliability === 'object' && !Array.isArray(row.reliability)
+      && (row.reliability as Record<string, unknown>).manualUnlinked === true
+    ));
 
     return mapRows(matched);
   }

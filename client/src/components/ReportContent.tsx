@@ -156,9 +156,23 @@ const getFactorSeverity = (
   optionCount: number | 'yesno' | 'item' | undefined,
 ): { level: string; color: string } => {
   const factor = factors?.[name];
+
+  // 正向因子（社会支持、共情能力等）：分数越高越好，按高低水平描述，避免出现“重度”这类症状词
+  if (factor?.positive) {
+    const positiveMax = factor.maxScore && factor.maxScore > 0
+      ? factor.maxScore
+      : (factor.count ?? 1);
+    const ratio = positiveMax > 0 ? score / positiveMax : 0;
+    if (ratio < 0.45) return { level: '偏低', color: '#dc3545' };
+    if (ratio < 0.7) return { level: '中等', color: '#f0a020' };
+    return { level: '良好', color: '#28a745' };
+  }
+
   const count = factor?.count ?? 1;
   const options = typeof optionCount === 'number' ? optionCount : 0;
-  const maxScore = count * Math.max(options - 1, 1);
+  const maxScore = factor?.maxScore && factor.maxScore > 0
+    ? factor.maxScore
+    : count * Math.max(options - 1, 1);
 
   if (factorCutOff !== undefined && factorCutOff > 0) {
     if (score < factorCutOff) return { level: '正常', color: '#28a745' };
@@ -1246,20 +1260,36 @@ const ReportContent: React.FC<ReportContentProps> = ({
       factorScores &&
       Object.keys(factorScores).length > 0
     ) {
+      // 各因子条目数可能不同（如 PANSS 阳性 7 条、一般精神病理 16 条），
+      // item 型量表按每因子条目均分比较，避免总分口径误判“突出”。
+      const perItemMetric = scale.optionType === 'item';
       const sortedFactors = displayFactorEntries
-        .map(([name, f]) => ({
-          name,
-          score: factorScores[name] ?? 0,
-          desc: f?.desc ?? '',
-        }))
+        .map(([name, f]) => {
+          const score = factorScores[name] ?? 0;
+          const count = f?.count && f.count > 0 ? f.count : 1;
+          return {
+            name,
+            score,
+            desc: f?.desc ?? '',
+            metric: perItemMetric ? score / count : score,
+          };
+        })
         .filter((f) => f.score > 0)
-        .sort((a, b) => b.score - a.score)
+        .sort((a, b) => b.metric - a.metric)
         .slice(0, 2);
 
       if (sortedFactors.length >= 1) {
         const topNames = sortedFactors.map((f) => `「${f.name}」`).join('和');
         const desc = sortedFactors[0].desc.replace(/[。．.；;，,、\s]+$/u, '');
-        if (desc) {
+        // 各因子得分接近时不虚指“相对突出”，避免与维度表数值矛盾
+        const scoresGap =
+          sortedFactors.length >= 2
+            ? sortedFactors[0].metric - sortedFactors[1].metric
+            : Infinity;
+        const tieThreshold = Math.max(0.5, sortedFactors[0].metric * 0.1);
+        if (scoresGap <= tieThreshold) {
+          parts.push('从各维度来看，各维度得分较为接近，未见某一维度明显突出。');
+        } else if (desc) {
           parts.push(
             `从各维度来看，${topNames}维度得分相对突出，主要表现为${desc}。`,
           );
@@ -1940,7 +1970,57 @@ const ReportContent: React.FC<ReportContentProps> = ({
         </div>
       )}
 
+      {/* 作答可靠性提示：详细评估区被后台关闭时，对低可靠或连续相同选项的作答给出简洁警示 */}
+      {showReliability !== true &&
+        record.reliability &&
+        typeof record.reliability === 'object' &&
+        !Array.isArray(record.reliability) &&
+        (record.reliability.level === 'low' || record.reliability.straightLineDetected === true) && (
+          <div className="report-section">
+            <div style={sectionTitleStyle}>作答可靠性提示</div>
+            <div
+              style={{
+                border: '1px solid #feb2b2',
+                borderLeft: '4px solid #c53030',
+                borderRadius: '6px',
+                backgroundColor: '#fff5f5',
+                padding: '10px 14px',
+                color: '#9b2c2c',
+                fontSize: '13px',
+                lineHeight: 1.8,
+              }}
+            >
+              {record.reliability.backfilled ? '该报告根据历史答题记录评估，' : '本次作答'}
+              {record.reliability.straightLineDetected
+                ? '检测到连续相同选项的作答模式，结果可靠性较低，请结合临床访谈谨慎解释，不建议单独作为诊断依据。'
+                : '整体可靠性较低，可能存在答题过快或作答模式较随意的情况，结果请结合临床访谈谨慎解释，不建议单独作为诊断依据。'}
+            </div>
+          </div>
+        )}
+
       {/* 作答可靠性评估 */}
+      {showReliability === true &&
+        (!record.reliability ||
+          typeof record.reliability !== 'object' ||
+          Array.isArray(record.reliability)) && (
+          <div className="report-section">
+            <div style={sectionTitleStyle}>作答可靠性评估</div>
+            <div
+              style={{
+                border: '1px solid #cbd5e0',
+                borderLeft: '4px solid #a0aec0',
+                borderRadius: '6px',
+                backgroundColor: '#f7fafc',
+                padding: '10px 14px',
+                color: '#4a5568',
+                fontSize: '13px',
+                lineHeight: 1.8,
+              }}
+            >
+              本报告未记录作答可靠性评估，无法判断答题速度与作答模式，请结合临床访谈谨慎解释，不建议单独作为诊断依据。
+            </div>
+          </div>
+        )}
       {showReliability === true &&
         record.reliability &&
         typeof record.reliability === 'object' &&
@@ -1965,6 +2045,22 @@ const ReportContent: React.FC<ReportContentProps> = ({
               >
                 整体可靠性：
                 {getReliabilityText(record.reliability?.level || 'unknown')}
+                {record.reliability.backfilled ? (
+                  <span
+                    style={{
+                      marginLeft: '8px',
+                      padding: '1px 6px',
+                      borderRadius: '4px',
+                      backgroundColor: '#ebf8ff',
+                      color: '#2b6cb0',
+                      fontSize: '11px',
+                      fontWeight: 'normal',
+                    }}
+                    title="根据历史答题记录与总答题时长补算，非原始实时采集"
+                  >
+                    历史补算
+                  </span>
+                ) : null}
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>
                 <span style={{ color: '#555' }}>答题速度</span>
@@ -3453,6 +3549,25 @@ const ReportContent: React.FC<ReportContentProps> = ({
             }}
           >
             <p style={{ margin: 0 }}>{safeResultSuggestion}</p>
+          </div>
+        </div>
+      )}
+
+      {/* 9.1 题本来源标注（仅补齐题本的外部公开版量表显示） */}
+      {scale.sourceNote && (
+        <div className="report-section">
+          <div style={sectionTitleStyle}>题本来源</div>
+          <div
+            style={{
+              fontSize: '13px',
+              lineHeight: '1.8',
+              textIndent: '2em',
+              marginBottom: '20px',
+              textAlign: 'justify',
+              color: '#4a5568',
+            }}
+          >
+            <p style={{ margin: 0 }}>{scale.sourceNote}</p>
           </div>
         </div>
       )}

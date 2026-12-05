@@ -25,6 +25,8 @@ export interface AssessmentRecord {
   testerName?: string;
   /** 复核人签名人，旧记录可能缺失 */
   reviewerName?: string;
+  /** 关联的门诊病历 ID（患者扫码/医师开单时写入），旧记录可能缺失 */
+  clinicRecordId?: string;
   createdAt: string;
 }
 
@@ -35,9 +37,13 @@ export interface ReliabilityResult {
   patternConsistency: number;
   straightLineDetected: boolean;
   details: string;
+  /** 历史记录缺失时按答案与总答题时长补算，非原始实时采集 */
+  backfilled?: boolean;
 }
 
 export interface CreateAssessmentRequest {
+  /** 仅回写双签时传记录 id，其余字段可省略 */
+  id?: string;
   scaleKey: string;
   scaleName: string;
   userName: string;
@@ -56,7 +62,13 @@ export interface CreateAssessmentRequest {
   reliability: ReliabilityResult | null;
   durationMs: number;
   clinicRecordId?: string;
+  /** 门诊病历号：本地/云端记录 ID 不一致时，用病历号找回云端同一条病历并挂接报告 */
+  clinicRecordNo?: string;
   assessmentCode?: string;
+  /** 门诊/检查单生成的一次性量表任务号，用于区分医师新开的测评任务 */
+  taskId?: string;
+  /** 门诊量表任务页提交：医师已开单，本次作答是新任务，不按历史记录拦截 */
+  issuedFromClinicTask?: boolean;
   /** 测试人签名人（可选，医护他评落库） */
   testerName?: string;
   /** 复核人签名人（可选，医护他评落库） */
@@ -268,7 +280,13 @@ export interface ClinicAssessmentResult {
   resultDiagnosis: string;
   resultSuggestion: string;
   factorScores: Record<string, number>;
+  gender?: string;
+  age?: number | string;
+  /** 作答可靠性；低可靠或检测到连续相同选项时不参与“高置信”勾选 */
+  reliability?: ReliabilityResult | null;
   createdAt: string;
+  /** 是否由医生在病历页手动关联；仅这类报告允许取消关联 */
+  linkedManually?: boolean;
 }
 
 export interface SearchAssessmentsParams {

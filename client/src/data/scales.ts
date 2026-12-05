@@ -1,9 +1,16 @@
+import { RECOVERED_SCALE_BANKS } from './scales-recovered';
+import { PUBLIC_SCALE_BANKS } from './scales-public-banks';
+
 export interface ScaleFactor {
   index?: number[];
   count?: number;
   norm?: number;
   normText?: string;
   desc?: string;
+  /** 正向因子（得分越高越好，如社会支持、共情能力）：报告维度严重程度按高低水平给出，而非症状轻重 */
+  positive?: boolean;
+  /** 正向因子的满分上限，用于按比例判定偏低/中等/良好 */
+  maxScore?: number;
 }
 
 export interface ScoreLevel {
@@ -106,8 +113,14 @@ export interface ScaleConfig {
   norms?: EpqNorms;
   /** 历史旧键记录无完整量表配置时的只读兜底标记，禁止按通用算法重算 */
   legacyRecord?: boolean;
+  /** 本地无题本/无常模的量表：禁止生成通用题本，也不参与在线作答与自动计分 */
+  noItemBank?: boolean;
   /** 评定角色；缺省时按名称由 getScaleAssessor 判定 */
   assessor?: ScaleAssessor;
+  /** 题本来源与计分口径标注（仅对外部公开版补录量表显示，报告页「题本来源」段展示） */
+  sourceNote?: string;
+  /** 目录展示价（元），缺省按分类默认价 */
+  price?: number;
 }
 
 export const SCALE_CATEGORIES = [
@@ -155,6 +168,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 159,
           level: '筛查阴性',
+          color: '#38a169',
           diagnosis: '本次测评未发现明显心理问题，心理状态整体良好',
           suggestion: '建议保持规律作息，维持良好的心态，定期关注自身心理状态。',
           interpretation: '总分处于筛查阴性范围，整体症状负荷较低，阳性项目数较少，近期心理状态总体较为平稳。个别维度若因子分偏高，请以下方因子分分析为准。建议继续保持规律的生活节奏和良好的社会支持，心理健康是一个持续维护的过程。',
@@ -163,6 +177,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 160,
           max: 225,
           level: '轻度症状',
+          color: '#d69e2e',
           diagnosis: '本次测评提示存在轻度心理症状，可能存在一定心理困扰',
           suggestion: '建议规律作息、适度运动并关注情绪变化，必要时寻求心理咨询或心理科评估。',
           interpretation: '您的总分已达到筛查阳性范围。各心理维度的具体严重程度，请以下方因子分分析为准；总分分级只反映整体症状负荷，不代表各因子均为轻度。SCL-90是筛查工具而非诊断工具，若症状持续或加重，建议进行更深入的专业评估。',
@@ -171,6 +186,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 226,
           max: 299,
           level: '中度症状',
+          color: '#dd6b20',
           diagnosis: '本次测评提示存在中度心理症状，多个维度存在较明显的症状体验',
           suggestion: '建议前往正规医院心理科/精神科就诊，进行专业临床评估，必要时配合心理咨询或干预。',
           interpretation: '您的总分处于中度症状范围，情绪、思维、躯体感受或人际关系等方面可能已受到可观察的影响。SCL-90是筛查工具而非诊断工具，建议由专业人员结合面谈进一步判断问题类型和严重程度。',
@@ -179,6 +195,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 300,
           max: 450,
           level: '重度症状',
+          color: '#c53030',
           diagnosis: '本次测评提示存在重度心理症状，心理困扰较为明显，建议尽快专业评估',
           suggestion: '请尽快前往正规精神科/心理科就诊，必要时家属陪同，避免独处，遵医嘱进行系统评估和干预。',
           interpretation: '您的总分处于重度症状范围，多个心理维度的症状体验可能已明显影响日常生活功能。SCL-90是筛查工具而非诊断工具，需尽快由专业人员进行临床评估。',
@@ -571,6 +588,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 5,
           level: '无明显躁狂症状',
+          color: '#38a169',
           diagnosis: '本次测评未发现明显躁狂症状，情绪状态整体稳定',
           suggestion: '建议保持规律作息，避免熬夜、饮酒等诱发因素，定期关注自身情绪变化。',
         },
@@ -578,6 +596,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 6,
           max: 10,
           level: '轻度躁狂症状',
+          color: '#d69e2e',
           diagnosis: '本次测评提示存在轻度躁狂症状，可疑轻躁狂发作，需进一步观察评估。',
           suggestion: '建议密切关注情绪变化，保持规律作息，避免熬夜、饮酒等诱发因素。如症状持续或加重，请前往正规精神科就诊评估。',
         },
@@ -585,6 +604,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 11,
           max: 19,
           level: '中度躁狂症状',
+          color: '#dd6b20',
           diagnosis: '本次测评提示存在中度躁狂症状，高度疑似中度躁狂发作，社会功能已受影响。',
           suggestion: '建议尽快前往正规精神科就诊，进行系统治疗，家属需做好陪护，避免冲动伤人、毁物等行为。',
         },
@@ -592,6 +612,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 20,
           max: 44,
           level: '重度躁狂症状',
+          color: '#c53030',
           diagnosis: '本次测评提示存在重度躁狂症状，高度疑似重度躁狂发作，存在极高的冲动、伤人、自伤风险',
           suggestion: '请立即联系家属或拨打急救电话，前往精神科急诊进行紧急干预，必须24小时专人陪护，严禁独处。',
         },
@@ -643,6 +664,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 7,
           level: '无抑郁症状',
+          color: '#38a169',
           diagnosis: '本次测评未发现明显抑郁症状，情绪状态整体良好',
           suggestion: '建议保持规律作息，维持良好心态。',
           interpretation: '您在抑郁情绪、有罪感、自杀念头、睡眠、工作兴趣等核心维度上的评定均处于正常范围，说明近期情绪状态稳定，认知功能和社会功能基本完好。继续保持健康的生活方式和良好的社会支持，对维持情绪健康非常重要。',
@@ -651,6 +673,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 8,
           max: 20,
           level: '可能轻度抑郁',
+          color: '#d69e2e',
           diagnosis: '本次测评提示可能存在轻度抑郁症状',
           suggestion: '建议寻求专业心理咨询师帮助。',
           interpretation: '您可能在情绪低落、兴趣减退或睡眠变化等方面有一些轻微表现，症状尚未对日常生活造成明显困扰，但已经可以被自己或亲近的人察觉。这一阶段及时进行心理干预和生活方式调整，往往能有效阻止症状进一步发展，建议寻求心理咨询师的专业支持。',
@@ -659,6 +682,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 21,
           max: 35,
           level: '肯定中度抑郁',
+          color: '#dd6b20',
           diagnosis: '本次测评提示肯定存在中度抑郁症状',
           suggestion: '建议立即前往正规医院心理科/精神科就诊。',
           interpretation: '您的抑郁症状已达到中度水平，在情绪低落、动力下降、认知迟缓或睡眠障碍等多个维度都有较明显的表现，工作能力和社交活动可能已出现可观察的减退。HAMD是他评金标准工具，中度结果提示抑郁已经是需要临床干预的疾病状态，建议尽快到精神科或心理科就诊，药物与心理治疗联合效果更佳。',
@@ -667,6 +691,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 36,
           max: 76,
           level: '重度抑郁',
+          color: '#c53030',
           diagnosis: '本次测评提示存在重度抑郁症状，存在较高自伤风险',
           suggestion: '请立即联系家属或前往急诊，24小时陪护。',
           interpretation: '您的抑郁症状非常严重，可能在绝望感、自杀念头、精神运动性迟滞或激越等方面表现突出，日常生活能力已明显受损，甚至出现自伤风险。重度抑郁是需要紧急医学干预的状态，请务必告知家人并立即就医，经过规范治疗后大多数患者都能显著改善。',
@@ -1162,6 +1187,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 6,
           level: '无焦虑症状',
+          color: '#38a169',
           diagnosis: '本次测评未发现明显焦虑症状',
           suggestion: '建议保持规律作息。',
           interpretation: '您在精神性焦虑和躯体性焦虑两大维度上的评定均处于正常范围，说明近期情绪较为平稳，没有明显的紧张担忧、坐立不安或自主神经功能紊乱的表现。保持健康的生活方式和适度的压力管理，有助于长期维持良好的心理状态。',
@@ -1170,6 +1196,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 7,
           max: 13,
           level: '可能轻度焦虑',
+          color: '#d69e2e',
           diagnosis: '本次测评提示可能存在轻度焦虑症状',
           suggestion: '建议学习放松训练。',
           interpretation: '您可能在某些情境下会感到紧张、担心或轻微的躯体不适，如肌肉紧张、心跳加快等，但症状较轻且不持续，对日常生活影响有限。轻度焦虑往往与近期压力事件相关，学习深呼吸、正念冥想等放松技巧，并配合规律运动，通常能有效改善。',
@@ -1178,6 +1205,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 14,
           max: 20,
           level: '肯定中度焦虑',
+          color: '#dd6b20',
           diagnosis: '本次测评提示肯定存在中度焦虑症状',
           suggestion: '建议前往正规医院心理科就诊。',
           interpretation: '您的焦虑症状已达到中等程度，精神上的过度担忧和紧张感较为持续，同时可能伴随肌肉酸痛、心慌、出汗、失眠等明显的躯体症状，工作和社交效率可能已受到影响。HAMA是他评金标准工具，中度结果提示焦虑已达到需要临床关注的水平，建议到心理科或精神科就诊，认知行为疗法疗效明确。',
@@ -1186,6 +1214,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 21,
           max: 28,
           level: '明显焦虑',
+          color: '#c53030',
           diagnosis: '本次测评提示存在明显焦虑症状',
           suggestion: '请立即前往正规精神科就诊。',
           interpretation: '您的焦虑症状相当突出，精神性焦虑和躯体性焦虑都达到较严重的程度，可能已经明显影响您的睡眠、注意力和日常功能，甚至出现惊恐发作的表现。明显的焦虑状态需要积极的医学干预，建议尽快到精神科就诊，通过药物快速控制症状，再配合心理治疗从根本上调整。',
@@ -1194,6 +1223,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 29,
           max: 56,
           level: '严重焦虑',
+          color: '#822727',
           diagnosis: '本次测评提示存在严重焦虑症状',
           suggestion: '请立即前往精神科急诊。',
           interpretation: '您的焦虑程度已达到非常严重的水平，可能处于持续的极度恐惧和紧张状态，自主神经功能严重紊乱，甚至出现濒死感、失控感等极端体验，基本无法正常生活。这是需要紧急处理的精神科急症，请立即前往精神科急诊或拨打危机热线，经过及时治疗后症状可以得到有效缓解。',
@@ -1342,6 +1372,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 5,
           level: '无自杀风险',
+          color: '#38a169',
           diagnosis: '本次测评未发现明显自杀风险',
           suggestion: '建议继续保持良好心理状态。',
         },
@@ -1349,6 +1380,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 6,
           max: 15,
           level: '轻度自杀风险',
+          color: '#d69e2e',
           diagnosis: '本次测评提示存在轻度自杀风险',
           suggestion: '建议加强自我情绪调节，多与亲友沟通。',
         },
@@ -1356,6 +1388,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 16,
           max: 30,
           level: '中度自杀风险',
+          color: '#dd6b20',
           diagnosis: '本次测评提示存在中度自杀风险',
           suggestion: '建议立即告知家属，前往正规医院心理科就诊。',
         },
@@ -1363,6 +1396,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 31,
           max: 45,
           level: '重度自杀风险',
+          color: '#c53030',
           diagnosis: '本次测评提示存在重度自杀风险',
           suggestion: '请立即联系家属或拨打急救电话，24小时专人陪护。',
         },
@@ -1370,6 +1404,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 46,
           max: 60,
           level: '极重度自杀风险',
+          color: '#822727',
           diagnosis: '本次测评提示存在极重度自杀风险，危及生命安全',
           suggestion: '请立即拨打急救电话，全程严密陪护。',
         },
@@ -1434,6 +1469,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 88,
           level: '人格分析完成',
+          color: '#3182ce',
           diagnosis: '已完成艾森克人格测验四维度分析',
           suggestion: '请查看下方各维度分析结果。',
         },
@@ -2204,6 +2240,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 4,
           level: '无抑郁',
+          color: '#38a169',
           diagnosis: '本次测评未发现明显抑郁症状，情绪状态整体良好。',
           suggestion: '建议保持规律作息，维持良好的心态，定期关注自身情绪变化。',
           interpretation: '在过去两周中，您在兴趣减退、情绪低落、睡眠、精力、食欲、自我评价、注意力、动作言语和自杀意念九个方面均未出现明显问题，说明近期情绪状态稳定，功能完好。保持规律作息、适度运动和积极的社会联系，是维护情绪健康的有效方式。',
@@ -2212,6 +2249,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 5,
           max: 9,
           level: '轻度抑郁',
+          color: '#d69e2e',
           diagnosis: '存在轻度抑郁症状，可能处于情绪低谷期，需引起关注。',
           suggestion: '建议加强自我调节，保持规律运动和社交活动。如症状持续超过2周，建议寻求专业心理咨询。',
           interpretation: '过去两周您可能偶尔感到情绪低落、兴趣下降或精力不足，睡眠和食欲可能也有轻微变化，但这些症状尚在可控范围内，对日常工作和生活影响不大。轻度抑郁可能与近期压力或生活变化有关，增加户外活动、保持社交联系和规律作息通常能帮助改善，持续两周以上则建议寻求专业帮助。',
@@ -2220,6 +2258,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 10,
           max: 14,
           level: '中度抑郁',
+          color: '#dd6b20',
           diagnosis: '存在中度抑郁症状，对日常生活已造成一定影响。',
           suggestion: '建议尽快前往正规医院心理科/精神科就诊，或寻求专业心理咨询师的帮助。',
           interpretation: '您在过去两周中经历了较明显的抑郁体验，情绪低落、兴趣减退和精力不足等核心症状持续存在，可能已经影响到工作效率、学习表现或人际关系。中度抑郁是需要认真对待的信号，建议尽快寻求心理咨询或精神科评估，认知行为疗法对轻中度抑郁效果良好。',
@@ -2228,6 +2267,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 15,
           max: 19,
           level: '中重度抑郁',
+          color: '#c53030',
           diagnosis: '存在中重度抑郁症状，对日常生活造成明显影响。',
           suggestion: '强烈建议立即前往正规医院心理科/精神科就诊，进行专业评估和治疗，同时配合心理咨询。',
           interpretation: '您的抑郁症状已达到中重度水平，几乎每天都体验到明显的情绪低落、绝望感和自我否定，睡眠和食欲紊乱较为严重，注意力难以集中，日常功能已明显受损。这一阶段通常需要药物治疗配合心理干预，建议尽快到精神科就诊，及时治疗能显著改善预后。',
@@ -2236,6 +2276,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 20,
           max: 27,
           level: '重度抑郁',
+          color: '#822727',
           diagnosis: '存在重度抑郁症状，严重影响日常生活，可能存在自伤风险。',
           suggestion: '请立即前往正规医院心理科/精神科就诊，建议家属陪同，必要时考虑住院治疗。',
           interpretation: '您的抑郁程度非常严重，几乎所有抑郁症状都达到了最严重的水平，可能已经出现强烈的自杀意念或行为，几乎无法正常生活和工作。这是需要紧急处理的状态，请立即告知家人并前往精神科就诊。请记住，抑郁是可以治疗的疾病，即使现在感觉看不到希望，经过规范治疗后大多数人都能明显好转。',
@@ -2278,6 +2319,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 4,
           level: '无焦虑',
+          color: '#38a169',
           diagnosis: '本次测评未发现明显焦虑症状，心理状态整体良好。',
           suggestion: '建议保持规律作息，维持良好的心态，定期关注自身心理状态。',
           interpretation: '在过去两周中，您在紧张烦躁、过度担忧、无法放松、坐立不安、易激惹和恐惧预感等方面均未出现明显困扰，说明近期情绪状态平稳，压力应对能力良好。保持规律作息、适度运动和健康的生活方式，有助于长期维持这种良好状态。',
@@ -2286,6 +2328,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 5,
           max: 9,
           level: '轻度焦虑',
+          color: '#d69e2e',
           diagnosis: '存在轻度焦虑症状，可能处于压力较大的状态，需引起关注。',
           suggestion: '建议学习放松技巧，如深呼吸、渐进性肌肉松弛等，适当运动，保持规律作息。',
           interpretation: '过去两周您可能经常感到紧张、容易担心，有时难以放松下来，但这些感受通常与特定的压力事件相关，对日常生活影响有限。轻度焦虑是身体的正常预警信号，学习深呼吸、渐进性肌肉放松等方法，并增加规律运动，通常能有效缓解。',
@@ -2294,6 +2337,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 10,
           max: 14,
           level: '中度焦虑',
+          color: '#dd6b20',
           diagnosis: '存在中度焦虑症状，对日常生活已造成一定影响。',
           suggestion: '建议寻求专业心理咨询帮助，学习焦虑管理策略，必要时前往医院心理科就诊。',
           interpretation: '您的焦虑症状已达到中等程度，过度的担忧和紧张感较为持续，可能已经影响睡眠质量、注意力集中和工作效率，有时还会出现烦躁易怒的情况。中度焦虑提示当前的压力已超出您的自我调节能力，建议寻求心理咨询帮助，认知行为疗法能有效教您管理焦虑的方法。',
@@ -2302,6 +2346,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 15,
           max: 21,
           level: '重度焦虑',
+          color: '#c53030',
           diagnosis: '存在重度焦虑症状，严重影响日常生活和社会功能。',
           suggestion: '强烈建议立即前往正规医院心理科/精神科就诊，进行专业评估和治疗。',
           interpretation: '您的焦虑程度非常严重，几乎持续处于高度紧张和担忧的状态，可能伴随明显的躯体症状如心慌、出汗、颤抖、呼吸困难等，日常功能已严重受损，甚至可能出现惊恐发作。重度焦虑需要及时的医学干预，建议尽快到精神科就诊，药物治疗能较快缓解症状，配合心理治疗效果更好。',
@@ -2347,6 +2392,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 9,
           level: '筛查阴性',
+          color: '#38a169',
           diagnosis: '本次测评未发现明显产后抑郁症状，情绪状态整体良好。',
           suggestion: '建议继续保持良好的作息和心态，家人多给予关心和支持。',
         },
@@ -2354,6 +2400,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 10,
           max: 12,
           level: '可能存在抑郁',
+          color: '#d69e2e',
           diagnosis: '存在轻度产后抑郁症状，需要引起关注。',
           suggestion: '建议加强自我调节，多与家人朋友沟通，适当外出活动。如症状持续，请及时寻求专业帮助。',
         },
@@ -2361,6 +2408,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 13,
           max: 30,
           level: '筛查阳性',
+          color: '#dd6b20',
           diagnosis: '存在明显的产后抑郁症状，建议尽快寻求专业帮助。',
           suggestion: '强烈建议前往正规医院心理科/精神科或妇幼保健机构进行专业评估和干预。第10题涉及自伤意念，若得分≥1请高度重视并立即寻求专业帮助。',
         },
@@ -2429,6 +2477,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 13,
           level: '筛查阴性',
+          color: '#38a169',
           diagnosis: '本次测评未发现明显轻躁狂症状，情绪状态整体稳定。',
           suggestion: '建议继续保持规律的作息和健康的生活方式，关注自身情绪变化。',
         },
@@ -2436,6 +2485,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 14,
           max: 32,
           level: '筛查阳性',
+          color: '#d69e2e',
           diagnosis: '本次测评结果为阳性，可能存在轻躁狂或双相情感障碍倾向。',
           suggestion: '建议前往正规医院心理科/精神科进行专业评估，以便明确诊断和及时干预。',
         },
@@ -2908,6 +2958,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 32,
           level: '性格分析完成',
+          color: '#3182ce',
           diagnosis: '已完成MBTI四维度性格类型分析',
           suggestion: '请查看下方各维度分析结果，了解您的性格类型偏好。',
         },
@@ -2984,6 +3035,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 200,
           level: '人格分析完成',
+          color: '#3182ce',
           diagnosis: '已完成大五人格五维度分析',
           suggestion: '请查看下方各维度得分，了解您的人格特质分布。',
         },
@@ -3047,6 +3099,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 84,
           level: '性格分析完成',
+          color: '#3182ce',
           diagnosis: '已完成DISC四维度行为风格分析',
           suggestion: '请查看下方各维度得分，了解您的主导行为风格。',
         },
@@ -3117,6 +3170,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 144,
           level: '人格分析完成',
+          color: '#3182ce',
           diagnosis: '已完成九型人格九种类型分析',
           suggestion: '请查看下方各类型得分，得分最高的通常是您的主导类型。',
         },
@@ -3544,6 +3598,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 120,
           level: '依恋风格分析完成',
+          color: '#3182ce',
           diagnosis: '已完成成人依恋风格四维度分析',
           suggestion: '请查看下方各维度得分，了解您的依恋风格倾向。',
         },
@@ -3929,6 +3984,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 144,
           level: '职业兴趣分析完成',
+          color: '#3182ce',
           diagnosis: '已完成霍兰德六种职业兴趣类型分析',
           suggestion: '请查看下方各类型得分，得分最高的两到三种通常是您的主要职业兴趣类型。',
         },
@@ -4070,6 +4126,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 96,
           level: '教养方式分析完成',
+          color: '#3182ce',
           diagnosis: '已完成四种教养方式的对比分析',
           suggestion: '请查看下方四种教养方式的得分，了解您的主导教养方式。',
         },
@@ -4883,6 +4940,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 160,
           level: '人格分析完成',
+          color: '#3182ce',
           diagnosis: '已完成16PF人格因素分析',
           suggestion: '请查看下方各人格因素的标准十分分析结果。1-3分为低分特征，4-7分为中等特征，8-10分为高分特征。',
         },
@@ -5055,6 +5113,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 240,
           level: '气质类型分析完成',
+          color: '#3182ce',
           diagnosis: '已完成气质类型测评，具体类型请参考各因子得分对比。',
           suggestion: '请查看下方各气质维度的得分分析，了解自己的气质特点。',
         },
@@ -5240,6 +5299,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 192,
           level: '防御方式分析完成',
+          color: '#3182ce',
           diagnosis: '已完成防御方式问卷评估，具体请参考各因子得分。',
           suggestion: '请查看下方各防御方式的分析结果，了解自己的心理防御特点。',
         },
@@ -6065,10 +6125,10 @@ export const scales: Record<string, ScaleConfig> = {
       ],
     },
     factors: {
-      生理领域: { index: [2, 3, 4, 5, 6, 7], count: 6, desc: '评估身体功能、疼痛、精力、睡眠、行动能力和对药物的依赖。' },
-      心理领域: { index: [8, 9, 10, 11, 12, 13], count: 6, desc: '评估积极感受、思维记忆、自尊、身体意象、消极感受和精神信仰。' },
-      社会关系领域: { index: [14, 15, 16], count: 3, desc: '评估个人关系、社会支持和性生活满意度。' },
-      环境领域: { index: [17, 18, 19, 20, 21, 22], count: 6, desc: '评估财务、安全、居住环境、交通、休闲和医疗条件。' },
+      生理领域: { index: [2, 3, 4, 5, 6, 7], count: 6, maxScore: 30, positive: true, desc: '评估身体功能、疼痛、精力、睡眠、行动能力和对药物的依赖。' },
+      心理领域: { index: [8, 9, 10, 11, 12, 13], count: 6, maxScore: 30, positive: true, desc: '评估积极感受、思维记忆、自尊、身体意象、消极感受和精神信仰。' },
+      社会关系领域: { index: [14, 15, 16], count: 3, maxScore: 15, positive: true, desc: '评估个人关系、社会支持和性生活满意度。' },
+      环境领域: { index: [17, 18, 19, 20, 21, 22], count: 6, maxScore: 30, positive: true, desc: '评估财务、安全、居住环境、交通、休闲和医疗条件。' },
     },
     questions: [
       '您怎样评价您的生活质量？',
@@ -7544,7 +7604,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 20,
           level: '正常',
-          color: 'green',
+          color: '#38a169',
           diagnosis: '心理灵活性较好，能够接纳内心体验并采取有效行动。',
           suggestion:
             '建议继续保持开放接纳的态度，定期关注自身心理状态，维持良好的心理弹性。',
@@ -7553,7 +7613,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 21,
           max: 27,
           level: '轻度',
-          color: 'yellow',
+          color: '#d69e2e',
           diagnosis: '存在轻度经验性回避，偶尔会试图控制或逃避不愉快的想法和感受。',
           suggestion:
             '建议学习接纳承诺疗法（ACT）的基本技巧，练习观察和接纳内心体验，减少控制和回避的努力。',
@@ -7562,7 +7622,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 28,
           max: 41,
           level: '中度',
-          color: 'orange',
+          color: '#dd6b20',
           diagnosis: '中度经验性回避，经常试图压抑负面情绪，可能影响日常生活功能。',
           suggestion:
             '建议寻求专业心理咨询帮助，系统学习接纳与正念练习，提高心理灵活性。',
@@ -7571,7 +7631,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 42,
           max: 42,
           level: '重度',
-          color: 'red',
+          color: '#c53030',
           diagnosis: '严重经验性回避，强烈回避内心体验，建议寻求专业心理干预。',
           suggestion:
             '强烈建议前往正规医院心理科或寻求专业心理治疗，接纳承诺疗法（ACT）对经验性回避有良好疗效。',
@@ -7642,7 +7702,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 22,
           level: '低冲动',
-          color: 'green',
+          color: '#38a169',
           diagnosis: '冲动性水平较低，做事谨慎有计划，自我控制能力较好。',
           suggestion:
             '建议继续保持谨慎有条理的生活方式，同时保持适度的灵活性和开放性。',
@@ -7651,7 +7711,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 23,
           max: 38,
           level: '中等偏低',
-          color: 'yellow',
+          color: '#d69e2e',
           diagnosis: '冲动性水平中等偏低，总体上能够较好控制自己的行为。',
           suggestion:
             '建议继续保持良好的自我控制能力，在需要果断决策时也能适时行动。',
@@ -7660,7 +7720,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 39,
           max: 52,
           level: '中等',
-          color: 'yellow',
+          color: '#d69e2e',
           diagnosis: '冲动性水平中等，有时会做出冲动行为，但总体可控。',
           suggestion:
             '建议加强自我觉察，在做出决定前给自己留出思考时间，减少冲动行为。',
@@ -7669,7 +7729,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 53,
           max: 65,
           level: '中等偏高',
-          color: 'orange',
+          color: '#dd6b20',
           diagnosis: '冲动性水平中等偏高，经常出现冲动行为，建议加强自我觉察和控制。',
           suggestion:
             '建议学习冲动控制技巧，如延迟满足、决策暂停等，必要时寻求专业帮助。',
@@ -7678,7 +7738,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 66,
           max: 90,
           level: '高冲动',
-          color: 'red',
+          color: '#c53030',
           diagnosis: '冲动性水平较高，缺乏计划和自我控制，可能影响生活各方面，建议寻求专业帮助。',
           suggestion:
             '强烈建议寻求专业心理评估和干预，高冲动性可能与多种心理问题相关，需要专业指导。',
@@ -7876,7 +7936,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 29,
           level: '低攻击性',
-          color: 'green',
+          color: '#38a169',
           diagnosis: '攻击性水平较低，情绪稳定，能够以理性方式处理冲突。',
           suggestion:
             '建议继续保持良好的情绪管理能力和理性的问题解决方式。',
@@ -7885,7 +7945,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 30,
           max: 58,
           level: '中等偏低',
-          color: 'yellow',
+          color: '#d69e2e',
           diagnosis: '攻击性水平中等偏低，偶尔会感到愤怒但能够较好控制。',
           suggestion:
             '建议学习情绪调节技巧，在愤怒时能够及时觉察并采取建设性的表达方式。',
@@ -7894,7 +7954,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 59,
           max: 87,
           level: '中等',
-          color: 'yellow',
+          color: '#d69e2e',
           diagnosis: '攻击性水平中等，在某些情境下会表现出攻击性反应。',
           suggestion:
             '建议加强愤怒管理训练，学习非暴力沟通技巧，用建设性方式表达不满。',
@@ -7903,7 +7963,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 88,
           max: 101,
           level: '中等偏高',
-          color: 'orange',
+          color: '#dd6b20',
           diagnosis: '攻击性水平中等偏高，容易出现愤怒和攻击性反应，建议学习情绪调节。',
           suggestion:
             '建议寻求专业心理咨询帮助，深入了解攻击性的根源，学习有效的情绪管理和冲突解决方法。',
@@ -7912,7 +7972,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 102,
           max: 116,
           level: '高攻击性',
-          color: 'red',
+          color: '#c53030',
           diagnosis: '攻击性水平较高，存在明显的攻击性倾向，建议寻求专业心理干预。',
           suggestion:
             '强烈建议寻求专业心理评估和干预，高攻击性可能严重影响人际关系和社会功能，需及时处理。',
@@ -7996,7 +8056,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 14,
           level: '正常',
-          color: 'green',
+          color: '#38a169',
           diagnosis: '社交焦虑水平较低，能够较好地应对各类社交情境。',
           suggestion:
             '建议继续保持自信的社交状态，积极参与社交活动，维持良好的人际关系。',
@@ -8005,7 +8065,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 15,
           max: 29,
           level: '轻度',
-          color: 'yellow',
+          color: '#d69e2e',
           diagnosis: '存在轻度社交焦虑，在部分社交场合会感到紧张或不自在。',
           suggestion:
             '建议学习社交技巧和放松方法，逐步增加社交暴露，减少回避行为。',
@@ -8014,7 +8074,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 30,
           max: 44,
           level: '中度',
-          color: 'orange',
+          color: '#dd6b20',
           diagnosis: '中度社交焦虑，明显回避多种社交情境，已影响社会功能。',
           suggestion:
             '建议寻求专业心理咨询帮助，认知行为疗法（CBT）对社交焦虑有良好疗效。',
@@ -8023,7 +8083,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 45,
           max: 72,
           level: '重度',
-          color: 'red',
+          color: '#c53030',
           diagnosis: '严重社交焦虑，极度恐惧和回避社交，建议寻求专业治疗。',
           suggestion:
             '强烈建议前往正规医院心理科/精神科就诊，系统的认知行为治疗和必要的药物治疗可有效改善社交焦虑。',
@@ -8079,7 +8139,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 1,
           max: 1.99,
           level: '低',
-          color: 'red',
+          color: '#c53030',
           diagnosis: '正念觉知水平较低，经常处于自动导航或分心状态，容易被念头和情绪带走。',
           suggestion:
             '建议开始学习正念练习，从简短的呼吸冥想开始，逐步培养对当下的觉察能力。',
@@ -8088,7 +8148,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 2,
           max: 3.49,
           level: '中等偏低',
-          color: 'orange',
+          color: '#dd6b20',
           diagnosis: '正念觉知水平中等偏低，有时能觉察自己的状态，但容易陷入思维反刍。',
           suggestion:
             '建议每天进行10-15分钟的正念练习，如身体扫描、正念行走等，提升觉察能力。',
@@ -8097,7 +8157,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 3.5,
           max: 4.49,
           level: '中等',
-          color: 'yellow',
+          color: '#d69e2e',
           diagnosis: '正念觉知水平中等，对当下体验有一定的觉察能力。',
           suggestion:
             '建议继续保持正念练习，尝试将正念融入日常活动中，如正念进食、正念倾听等。',
@@ -8106,7 +8166,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 4.5,
           max: 6,
           level: '高',
-          color: 'green',
+          color: '#38a169',
           diagnosis: '正念觉知水平较高，能够清晰地觉察当下的身心体验，接纳而不评判。',
           suggestion:
             '建议继续深化正念练习，探索更深入的冥想技巧，将正念智慧应用到生活的方方面面。',
@@ -8163,7 +8223,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 20,
           level: '正常',
-          color: 'green',
+          color: '#38a169',
           diagnosis: '忧虑水平正常，对日常生活中的担忧能较好掌控。',
           suggestion:
             '建议继续保持良好的心态和生活节奏，合理管理压力，定期关注自身情绪变化。',
@@ -8172,7 +8232,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 21,
           max: 35,
           level: '轻度',
-          color: 'yellow',
+          color: '#d69e2e',
           diagnosis: '存在轻度过度忧虑，有时会对很多事情感到担心。',
           suggestion:
             '建议学习放松技巧和忧虑管理方法，如渐进性肌肉放松、深呼吸练习等。',
@@ -8181,7 +8241,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 36,
           max: 48,
           level: '中度',
-          color: 'orange',
+          color: '#dd6b20',
           diagnosis: '中度过度忧虑，经常对各种事情感到难以控制的担心。',
           suggestion:
             '建议寻求专业心理咨询帮助，学习认知行为技术来管理过度忧虑。',
@@ -8190,7 +8250,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 49,
           max: 64,
           level: '重度',
-          color: 'red',
+          color: '#c53030',
           diagnosis: '严重过度忧虑，广泛性担忧明显，建议寻求专业评估与干预。',
           suggestion:
             '强烈建议前往正规医院心理科/精神科就诊，进行专业评估和治疗。广泛性焦虑障碍是可治疗的疾病。',
@@ -8252,7 +8312,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 0,
           max: 12,
           level: '正常',
-          color: 'green',
+          color: '#38a169',
           diagnosis: '反刍思维水平较低，能够较快从负面情绪中恢复。',
           suggestion:
             '建议继续保持健康的情绪调节方式，关注积极事物，维持良好的心理状态。',
@@ -8261,7 +8321,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 13,
           max: 27,
           level: '轻度',
-          color: 'yellow',
+          color: '#d69e2e',
           diagnosis: '存在轻度反刍思维，有时会反复回想不愉快的事情。',
           suggestion:
             '建议学习注意力转移技巧，当反刍出现时及时转移注意力到当下的活动中。',
@@ -8270,7 +8330,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 28,
           max: 42,
           level: '中度',
-          color: 'orange',
+          color: '#dd6b20',
           diagnosis: '中度反刍思维，经常陷入对负面事件的反复思考中。',
           suggestion:
             '建议学习认知行为技术，如思维停止法、问题解决训练，减少反刍思维的持续时间。',
@@ -8279,7 +8339,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 43,
           max: 66,
           level: '重度',
-          color: 'red',
+          color: '#c53030',
           diagnosis: '严重反刍思维，持续沉浸在负面情绪和问题中，可能加重抑郁症状。',
           suggestion:
             '强烈建议寻求专业心理帮助，反刍思维是抑郁的重要维持因素，需及时进行专业干预。',
@@ -8344,7 +8404,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 1,
           max: 1.99,
           level: '低自我同情',
-          color: 'red',
+          color: '#c53030',
           diagnosis: '自我同情水平较低，对自己过于严苛，建议学习自我关怀练习。',
           suggestion:
             '建议从自我关怀的基本练习开始，学习像对待好朋友一样对待自己，减少自我批评。',
@@ -8353,7 +8413,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 2,
           max: 2.99,
           level: '中等偏低',
-          color: 'orange',
+          color: '#dd6b20',
           diagnosis: '自我同情水平中等偏低，经常自我批评，需要更多的自我接纳。',
           suggestion:
             '建议系统学习自我同情练习，如自我关怀书写、慈爱冥想等，培养对自己的善意。',
@@ -8362,7 +8422,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 3,
           max: 3.99,
           level: '中等',
-          color: 'yellow',
+          color: '#d69e2e',
           diagnosis: '自我同情水平中等，在大多数时候能够善待自己。',
           suggestion:
             '建议继续培养自我关怀的态度，在困难时刻给予自己理解和支持。',
@@ -8371,7 +8431,7 @@ export const scales: Record<string, ScaleConfig> = {
           min: 4,
           max: 5,
           level: '高自我同情',
-          color: 'green',
+          color: '#38a169',
           diagnosis: '自我同情水平较高，能够以理解和接纳的态度对待自己。',
           suggestion:
             '建议继续保持自我关怀的生活态度，同时将这份善意扩展到他人身上，形成良性循环。',
@@ -8988,9 +9048,9 @@ export const scales: Record<string, ScaleConfig> = {
       ],
     },
     factors: {
-      家庭支持: { index: [0, 1, 2, 3], count: 4, desc: '来自家庭成员的支持和帮助程度' },
-      朋友支持: { index: [4, 5, 6, 7], count: 4, desc: '来自朋友和同伴的支持和帮助程度' },
-      其他支持: { index: [8, 9, 10, 11], count: 4, desc: '来自老师、同事、邻居等其他社会关系的支持程度' },
+      家庭支持: { index: [0, 1, 2, 3], count: 4, maxScore: 28, positive: true, desc: '来自家庭成员的支持和帮助程度' },
+      朋友支持: { index: [4, 5, 6, 7], count: 4, maxScore: 28, positive: true, desc: '来自朋友和同伴的支持和帮助程度' },
+      其他支持: { index: [8, 9, 10, 11], count: 4, maxScore: 28, positive: true, desc: '来自老师、同事、邻居等其他社会关系的支持程度' },
     },
     remark: '领悟社会支持量表（Perceived Social Support Scale, PSSS）由Zimet等人编制，是评估个体主观感受到的社会支持水平的常用工具。它包含家庭支持、朋友支持和其他支持三个维度。领悟社会支持对心理健康和压力应对具有重要的保护作用。本测评仅供自我了解参考。',
     specialReport: 'default',
@@ -9105,7 +9165,7 @@ export const scales: Record<string, ScaleConfig> = {
       ],
     },
     factors: {
-      主观幸福感: { index: [0, 1, 2, 3, 4], count: 5, desc: '反映整体的主观幸福感水平，包括积极情绪、活力和生活意义感' },
+      主观幸福感: { index: [0, 1, 2, 3, 4], count: 5, maxScore: 25, positive: true, desc: '反映整体的主观幸福感水平，包括积极情绪、活力和生活意义感' },
     },
     remark: 'WHO-5幸福指数由世界卫生组织（WHO）推荐，是一个简短有效的主观幸福感测量工具。它包含5个条目，从积极情绪、活力、生活意义等维度评估幸福感。WHO-5不仅可以用于幸福感评估，也可以作为抑郁筛查的辅助工具。本测评仅供自我了解参考。',
     specialReport: 'default',
@@ -10562,6 +10622,7 @@ export const scales: Record<string, ScaleConfig> = {
            min: 0,
            max: 96,
            level: '性别角色认同评估完成',
+           color: '#3182ce',
            diagnosis: '您的性别角色认同评估已完成，请参考下方维度分析了解您在男性化和女性化特质上的得分。',
            suggestion: '性别角色认同是多元的，没有绝对的"标准"模式。建议以开放、接纳的态度看待自身性别角色特质。',
          },
@@ -16827,7 +16888,7 @@ export const scales: Record<string, ScaleConfig> = {
       maxScore: 66,
       levels: [
         {
-          min: 22,
+          min: 0,
           max: 32,
           level: '共情能力偏低',
           color: '#dc3545',
@@ -18690,13 +18751,17 @@ export const scales: Record<string, ScaleConfig> = {
       ],
     },
     factors: {
-      客观支持: { index: [1, 2, 3, 7], count: 4, desc: '反映从家人、朋友、同事等获得的实际支持资源' },
-      主观支持: { index: [0, 6, 8], count: 3, desc: '反映对社会支持的主观感受和满意程度' },
-      对支持的利用度: { index: [4, 5, 9], count: 3, desc: '反映对社会支持资源的利用和求助意愿' },
+      客观支持: { index: [1, 2, 3, 7], count: 4, maxScore: 16, positive: true, desc: '反映从家人、朋友、同事等获得的实际支持资源' },
+      主观支持: { index: [0, 6, 8], count: 3, maxScore: 12, positive: true, desc: '反映对社会支持的主观感受和满意程度' },
+      对支持的利用度: { index: [4, 5, 9], count: 3, maxScore: 12, positive: true, desc: '反映对社会支持资源的利用和求助意愿' },
     },
     remark: '注：社会支持评定量表（Social Support Rating Scale, SSRS）由肖水源编制，是评估社会支持水平的经典工具，包括客观支持、主观支持和对支持的利用度三个维度，共10个项目。得分越高表示社会支持水平越高。良好的社会支持是心理健康的重要保护因素。本测评结果仅供参考，不能替代专业诊断。',
     specialReport: 'default',
   },
+
+  // ===== 按公开版逐条补齐题本（原目录条目无题本）=====
+  ...RECOVERED_SCALE_BANKS,
+  ...PUBLIC_SCALE_BANKS,
 };
 const SCALE_PRICE_BY_CATEGORY: Record<string, number> = {
   mood: 80,
@@ -22472,6 +22537,44 @@ const SCALE_ALIASES: Record<string, string[]> = {
  * 门诊辅助检查专用的扩充量表（仅用于开单/选择，不提供在线测评）
  * 覆盖精神科临床常用但尚未实现完整在线测评的主流量表。
  */
+// 同一量表在历史清单里存在“中文版/18项/父母版/简写”重复条目时，直接复用已有完整题本，
+ // 避免同一套题被标成“暂无题本，需外部施测”。
+if (scales.panss) {
+  scales['panss-cn'] = {
+    ...scales.panss,
+    key: 'panss-cn',
+    name: '阳性与阴性症状量表中文版（PANSS-CN）（他评）',
+  };
+}
+if (scales.bprs) {
+  scales['bprs-18'] = {
+    ...scales.bprs,
+    key: 'bprs-18',
+    name: '简明精神病评定量表18项（BPRS-18）（他评）',
+  };
+}
+if (scales.conners) {
+  scales['conners-parent'] = {
+    ...scales.conners,
+    key: 'conners-parent',
+    name: 'Conners儿童行为量表父母版（Conners）（他评）',
+  };
+}
+if (scales.ucla) {
+  scales['ucla-ls'] = {
+    ...scales.ucla,
+    key: 'ucla-ls',
+    name: 'UCLA孤独量表（UCLA-LS）（自评）',
+  };
+}
+
+if (scales.cssrs) {
+  scales['c-ssrs'] = {
+    ...scales.cssrs,
+    key: 'c-ssrs',
+    name: '哥伦比亚自杀严重程度评定量表（C-SSRS）（他评）',
+  };
+}
 const EXTRA_EXAM_SCALES: ScaleForExam[] = [
 
   // ===== 人格与人格障碍 =====
@@ -23104,7 +23207,7 @@ export const SCALE_LIST_FOR_EXAM: ScaleForExam[] = [
   ...Object.values(scales)
     .filter((scale) => !EXCLUDED_FROM_EXAM.has(scale.key))
     .map((scale): ScaleForExam => {
-    const price = SCALE_PRICE_BY_CATEGORY[scale.category] ?? 50;
+    const price = scale.price ?? SCALE_PRICE_BY_CATEGORY[scale.category] ?? 50;
     const aliases = SCALE_ALIASES[scale.key];
     const popularity = SCALE_POPULARITY[scale.key] ?? DEFAULT_POPULARITY;
     return {
@@ -23114,6 +23217,7 @@ export const SCALE_LIST_FOR_EXAM: ScaleForExam[] = [
       price,
       popularity,
       assessor: scale.assessor ?? getScaleAssessor(scale.name),
+      ...((scale.questions && scale.questions.length > 0) || (scale.items && scale.items.length > 0) ? {} : { noQuestions: true as const }),
       ...(scale.coverImage ? { coverImage: scale.coverImage } : {}),
       ...(aliases ? { aliases } : {}),
     };

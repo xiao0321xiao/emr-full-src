@@ -278,22 +278,41 @@ export function splitNarrativeSections(
   const buf: Record<string, string[]> = { __fallback__: [] };
   let current = '__fallback__';
 
-  const headRe = (label: string) =>
-    new RegExp(`^【\\s*${label}\\s*】\\s*[：:]?\\s*|^${label}\\s*[：:]\\s*`);
+  const headRes = (label: string): RegExp[] => {
+    const esc = label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const ordinal =
+      '(?:[（(]?[一二三四五六七八九十]+[）)][、.．]?|[一二三四五六七八九十]+[、.．]|\\d+[、.．)）])?';
+    const ordinalReq =
+      '(?:[（(]?[一二三四五六七八九十]+[）)][、.．]?|[一二三四五六七八九十]+[、.．]|\\d+[、.．)）])';
+    return [
+      // 【节名】可带序号/井号前缀
+      new RegExp(`^(?:#{1,6}\\s*)?${ordinal}\\s*【\\s*${esc}\\s*】\\s*[：:]?\\s*`),
+      // ### 节名（Markdown 标题，允许不带冒号）
+      new RegExp(`^#{1,6}\\s*${esc}\\s*[：:]?\\s*`),
+      // 一、节名： / 1. 节名：
+      new RegExp(`^${ordinalReq}\\s*${esc}\\s*[：:]?\\s*`),
+      // 节名： 或 节名 独立成行
+      new RegExp(`^${esc}\\s*[：:]\\s*`),
+      new RegExp(`^${esc}$`),
+    ];
+  };
 
   for (const raw of lines) {
     const line = raw.trim();
     let matched = '';
+    let matchedRe: RegExp | null = null;
     for (const label of labels) {
-      if (headRe(label).test(line)) {
+      const hit = headRes(label).find((re) => re.test(line));
+      if (hit) {
         matched = label;
+        matchedRe = hit;
         break;
       }
     }
-    if (matched) {
+    if (matched && matchedRe) {
       current = matched;
       if (!buf[current]) buf[current] = [];
-      const rest = line.replace(headRe(matched), '').trim();
+      const rest = line.replace(matchedRe, '').trim();
       if (rest) buf[current].push(rest);
     } else {
       buf[current].push(line);

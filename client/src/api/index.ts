@@ -121,11 +121,12 @@ export async function searchAssessments(
 }
 
 export async function getAssessmentsByClinicRecordId(
-  clinicRecordId: string
+  clinicRecordId: string,
+  force = false
 ): Promise<ClinicAssessmentResult[]> {
   try {
     const response = await axiosForBackend({
-      url: `/api/assessments/by-clinic-record/${clinicRecordId}`,
+      url: `/api/assessments/by-clinic-record/${clinicRecordId}${force ? '?force=1' : ''}`,
       method: 'GET',
     });
     return response.data;
@@ -135,9 +136,44 @@ export async function getAssessmentsByClinicRecordId(
   }
 }
 
+/** 同名但尚未关联病历的测评；只返回候选，由医生在病历页手动确认关联 */
+export async function listUnlinkedAssessments(userName: string): Promise<ClinicAssessmentResult[]> {
+  const response = await axiosForBackend({
+    url: `/api/assessments/unlinked?userName=${encodeURIComponent(userName)}`,
+    method: 'GET',
+  });
+  return response.data;
+}
+
+/** 手动把一条历史测评关联到病历；不做姓名/日期自动绑定 */
+export async function linkAssessmentToClinicRecord(
+  assessmentId: string,
+  clinicRecordId: string,
+): Promise<boolean> {
+  const response = await axiosForBackend({
+    url: `/api/assessments/${encodeURIComponent(assessmentId)}/link`,
+    method: 'POST',
+    data: { clinicRecordId },
+  });
+  return Boolean((response.data as { linked?: boolean })?.linked);
+}
+
+/** 取消医生手动关联；仅手动关联的报告可取消 */
+export async function unlinkAssessmentFromClinicRecord(
+  assessmentId: string,
+  clinicRecordId: string,
+): Promise<boolean> {
+  const response = await axiosForBackend({
+    url: `/api/assessments/${encodeURIComponent(assessmentId)}/unlink`,
+    method: 'POST',
+    data: { clinicRecordId },
+  });
+  return Boolean((response.data as { unlinked?: boolean })?.unlinked);
+}
+
 export async function getCompletedScaleKeys(
   clinicRecordId: string,
-  identity?: { userName?: string; gender?: string; age?: string; scaleKeys?: string[] }
+  identity?: { userName?: string; gender?: string; age?: string; scaleKeys?: string[]; code?: string }
 ): Promise<GetCompletedScaleKeysResponse> {
   try {
     const params = new URLSearchParams();
@@ -146,6 +182,7 @@ export async function getCompletedScaleKeys(
     if (identity?.gender) params.set('gender', identity.gender);
     if (identity?.age) params.set('age', identity.age);
     if (identity?.scaleKeys?.length) params.set('scales', identity.scaleKeys.join(','));
+    if (identity?.code) params.set('code', identity.code);
     const query = params.toString();
     const response = await axiosForBackend({
       url: `/api/assessments/completed-scales${query ? `?${query}` : ''}`,
@@ -240,6 +277,18 @@ export async function adminDeleteAssessment(id: string): Promise<void> {
     logger.error('删除测评记录失败', error);
     throw error;
   }
+}
+
+/** 病历页重新测量：删除该病历下指定量表旧记录后再重新作答 */
+export async function deleteClinicAssessmentForRedo(
+  id: string,
+  clinicRecordId: string,
+): Promise<boolean> {
+  const response = await axiosForBackend({
+    url: `/api/assessments/${encodeURIComponent(id)}/redo?clinicRecordId=${encodeURIComponent(clinicRecordId)}`,
+    method: 'DELETE',
+  });
+  return Boolean((response.data as { deleted?: boolean })?.deleted);
 }
 
 export async function adminGetAssessment(

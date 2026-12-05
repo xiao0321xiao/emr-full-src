@@ -90,6 +90,8 @@ interface ExamRequestModalProps {
   onOpenChange: (open: boolean) => void;
   patientName?: string;
   patientId?: string;
+  clinicRecordId?: string;
+  clinicRecordNo?: string;
   doctorName?: string;
   department?: string;
   initialRecordId?: string;
@@ -163,6 +165,8 @@ export function ExamRequestModal({
   onOpenChange,
   patientName = '',
   patientId = '',
+  clinicRecordId = '',
+  clinicRecordNo = '',
   doctorName = '',
   department = '',
   initialRecordId = '',
@@ -473,7 +477,7 @@ export function ExamRequestModal({
       // 从 scale_xxx 格式还原 scale key
       const scaleKey = si.item.id.replace(/^scale_/, '');
       const taskId = `exam_scale_${Date.now()}_${scaleKey}_${Math.random().toString(36).slice(2, 7)}`;
-      const taskPath = `/assessment/${scaleKey}?taskId=${taskId}`;
+      const taskPath = `/assessment/${scaleKey}?taskId=${taskId}${patientName ? `&patientName=${encodeURIComponent(patientName)}` : ''}${clinicRecordId ? `&clinicRecordId=${encodeURIComponent(clinicRecordId)}` : ''}${clinicRecordNo ? `&clinicRecordNo=${encodeURIComponent(clinicRecordNo)}` : ''}`;
       const fullUrl = resolveShareUrl(taskPath);
       return {
         id: taskId,

@@ -4,7 +4,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 
 import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospitalCertificate, listHospitalCertificatesByClinic } from '@client/src/api/clinic';
-import { getAssessmentsByClinicRecordId } from '@client/src/api';
+import { getAssessmentsByClinicRecordId, linkAssessmentToClinicRecord } from '@client/src/api';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -108,6 +108,7 @@ import { generateDocText, sanitizeNarrativeIdentity } from '@client/src/utils/ai
 import { stripThink } from '@client/src/utils/ai-parse';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PENDING_ASSESSMENT_LINK_KEY = 'emr_pending_assessment_link';
 import {
   DIAGNOSIS_CATEGORIES,
   type DiagnosisCombo,
@@ -127,7 +128,7 @@ import { loadSurgeryData, searchSurgeries } from '@client/src/data/surgery-loade
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { updateUser, listBeds } from '@client/src/api/his';
 import type { HisBed } from '@shared/api.interface';
-import { USAGE_OPTIONS } from '@client/src/data/drug-database';
+import { USAGE_OPTIONS, DRUG_LIST } from '@client/src/data/drug-database';
 import { EXTRA_DEPARTMENTS, getDeptIconName } from '@client/src/data/departments-extra';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DeptIcon } from '@client/src/components/ui/dept-icon';
@@ -166,6 +167,7 @@ import {
   DOSAGE_UNIT_OPTIONS,
   extractDoseUnitFromStrength,
 } from '@client/src/data/prescription-meta';
+import { pickSpecByDose } from '@client/src/utils/ai-order-normalize';
 import {
   useCustomDiagnoses,
   useCustomDiagnosisActions,
@@ -326,6 +328,109 @@ type FieldKey =
 type AiWriteTarget =
   | { kind: 'field'; key: FieldKey }
   | { kind: 'physical'; key: string };
+
+// AI 处方推荐返回的单药用法草稿（勾选插入时回填到处方行）
+type AiDrugDoseDraft = {
+  dose?: string;
+  doseUnit?: string;
+  frequency?: string;
+  frequencyPreset?: string;
+  usage?: string;
+  days?: string;
+  quantity?: string;
+  /** AI 按剂量匹配出的在库规格（勾选加入时直接带出，不再弹窗问厂家） */
+  specification?: string;
+  /** 与上述规格对应的厂家 */
+  manufacturer?: string;
+};
+
+// 把 AI 给的频次文本（每日2次 / BID / qn / 必要时…）归一到本地频次选项
+const normalizeAiFrequency = (raw?: string): { frequency?: string; timing?: string; preset?: string } => {
+  const s = String(raw || '').trim();
+  if (!s) return {};
+  const lower = s.toLowerCase();
+  const timing = /饭前/.test(s) ? '饭前'
+    : /饭后/.test(s) ? '饭后'
+      : /餐中|随餐/.test(s) ? '餐中'
+        : /睡前|临睡/.test(s) ? '睡前'
+          : /空腹/.test(s) ? '空腹' : '';
+  const byHours = s.match(/每\s*(\d+)\s*小时/);
+  if (byHours) {
+    const h = Number(byHours[1]);
+    return { frequency: FREQUENCY_OPTIONS.find((o) => o.includes(`每${h}小时`)) || '', timing };
+  }
+  if (/prn|必要时|按需/.test(lower)) return { frequency: FREQUENCY_OPTIONS.find((o) => o.includes('必要时')) || '', timing };
+  if (/qod|隔日/.test(lower)) return { frequency: '', timing };
+  if (/每周|qw/.test(lower)) return { frequency: FREQUENCY_OPTIONS.find((o) => o.includes('每周')) || '', timing };
+  if (/qn|每晚|睡前/.test(lower)) return { frequency: FREQUENCY_OPTIONS.find((o) => o.includes('每晚')) || '', timing };
+  const cn = s.match(/每日\s*([1-4一二三四])\s*次/);
+  const cnMap: Record<string, number> = { 一: 1, 二: 2, 三: 3, 四: 4 };
+  const times = cn ? (cnMap[cn[1]] || Number(cn[1])) : (/bid/.test(lower) ? 2 : /tid/.test(lower) ? 3 : /qid/.test(lower) ? 4 : /qd/.test(lower) ? 1 : 0);
+  if (times >= 1 && times <= 4) {
+    const frequency = FREQUENCY_OPTIONS.find((o) => o.startsWith(`每日${times}次`)) || '';
+    const presetPool = FREQUENCY_PRESETS.filter((p) => p.startsWith(`每日${times}次`));
+    const preset = presetPool.find((p) => (timing && p.includes(timing)) || (timing === '睡前' && p.includes('睡前')))
+      || presetPool.find((p) => p !== '自定义')
+      || '';
+    return { frequency, timing, preset };
+  }
+  return { timing };
+};
+
+// 用法归一：口服 / 舌下含服 / 皮下注射 …
+const normalizeAiUsage = (raw?: string): string | undefined => {
+  const s = String(raw || '').trim();
+  if (!s) return undefined;
+  return USAGE_OPTIONS.find((o) => s.includes(o) || o.includes(s)) || undefined;
+};
+
+// 剂量拆分：'50mg' → { amount: '50', unit: 'mg' }；'每次1片' → { amount: '1', unit: '片' }
+const parseAiDose = (raw?: string): { amount?: string; unit?: string } => {
+  const s = String(raw || '').replace(/每次|每日|起始|首剂|顿服/g, '').trim();
+  if (!s) return {};
+  const m = s.match(/(\d+(?:\.\d+)?)\s*(mg|μg|ug|g|ml|mL|片|粒|袋|支|滴|喷|单位|IU)/i);
+  if (m) return { amount: m[1], unit: m[2] === 'ug' ? 'μg' : m[2] };
+  const n = s.match(/(\d+(?:\.\d+)?)/);
+  return n ? { amount: n[1] } : {};
+};
+
+// 由疗程+频次+规格估算领用数量（仅片/粒/袋/支等可数剂型，拿不准就返回 undefined）
+const aiComputeQuantity = (days: string | undefined, frequency: string | undefined, specLabel?: string): string | undefined => {  const dayNum = Number(String(days || '').replace(/[^\d.]/g, ''));
+  if (!dayNum || dayNum <= 0) return undefined;
+  const pack = String(specLabel || '').match(/(\d+)\s*(片|粒|袋|支|贴|枚)/);
+  if (!pack) return undefined;
+  const perPack = Number(pack[1]);
+  if (!perPack) return undefined;
+  let perDay = 1;
+  const t = String(frequency || '').match(/每日\s*([1-4])\s*次/);
+  if (t) perDay = Number(t[1]);
+  else if (/每\s*12\s*小时/.test(String(frequency))) perDay = 2;
+  else if (/每\s*8\s*小时/.test(String(frequency))) perDay = 3;
+  else if (/每\s*6\s*小时/.test(String(frequency))) perDay = 4;
+  const packs = Math.ceil((dayNum * perDay) / perPack);
+  return packs > 0 ? String(packs) : undefined;
+};
+
+// 本地药品库的默认用法/频次/剂量：AI 只给药名或漏项时兜底
+const DRUG_DEFAULT_INDEX = DRUG_LIST.map((d) => ({
+  key: `${d.genericName}`.toLowerCase().replace(/[\s\-_/（）()、:：]/g, ''),
+  brand: `${d.brandName}`.toLowerCase().replace(/[\s\-_/（）()、:：]/g, ''),
+  usage: d.defaultUsage,
+  frequency: d.defaultFrequency,
+  dosage: d.defaultDosage,
+}));
+const findDrugDefaults = (
+  names: Array<string | undefined>,
+): { usage?: string; frequency?: string; dosage?: string } | null => {
+  for (const n of names) {
+    const key = `${n || ''}`.toLowerCase().replace(/[\s\-_/（）()、:：]/g, '');
+    if (key.length < 2) continue;
+    const hit = DRUG_DEFAULT_INDEX.find((d) => d.key === key || d.brand === key)
+      || DRUG_DEFAULT_INDEX.find((d) => key.length >= 3 && (d.key.startsWith(key) || key.startsWith(d.key)));
+    if (hit) return { usage: hit.usage, frequency: hit.frequency, dosage: hit.dosage };
+  }
+  return null;
+};
 
 // 注入量表 AI 面板的本地候选清单：精简名 + 首缩写，约束模型只能从库内挑选、减少复述与编造
 const SCALE_CANDIDATE_NAMES = SCALE_LIST_FOR_EXAM.filter((s) => !s.noQuestions).map((s) => {
@@ -549,6 +654,8 @@ const ClinicConsultPage = () => {
   const assessmentBackfillRef = useRef<Array<{ scaleKey?: string; totalScore?: number; resultLevel?: string }>>([]);
   // 已回填过的量表项：用户手动清除后不再自动覆盖
   const assessmentFilledRef = useRef<Set<string>>(new Set());
+  // AI 处方推荐的剂量/频次/用法/疗程草稿：勾选插入时按药名回填到处方行
+  const aiDrugDoseRef = useRef<Record<string, AiDrugDoseDraft>>({});
   const [auxExamOther, setAuxExamOther] = useState('');
   // 自定义检查项名称映射（必须在回显 useEffect 之前声明）
   const [customExamNames, setCustomExamNames] = useState<Record<string, string>>({});
@@ -1115,11 +1222,11 @@ const ClinicConsultPage = () => {
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 16mm 15mm; }
   .print-header { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-  .print-logo-wrap { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .print-logo-wrap { display: flex; align-items: center; justify-content: center; gap: 6px; }
   .print-logo { width: 64px; height: 64px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; }
-  .print-hospital-text { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 360px; min-width: 0; }
-  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; white-space: nowrap; text-align: center; letter-spacing: 1px; }
-  .print-hospital-en { font-size: 10px; color: #64748b; margin-top: 2px; font-family: Georgia, serif; white-space: nowrap; text-align: center; letter-spacing: 0.12em; width: 100%; }
+  .print-hospital-text { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; width: auto; min-width: 0; }
+  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; white-space: nowrap; text-align: left; letter-spacing: 1px; }
+  .print-hospital-en { font-size: 10px; color: #64748b; margin-top: 2px; font-family: Georgia, serif; white-space: nowrap; text-align: left; letter-spacing: 0.12em; width: 100%; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.2em; }
   .print-section { margin-bottom: 16px; }
   .print-section-title { font-weight: bold; color: #1e293b; margin-bottom: 6px; font-size: 15px; border-left: 3px solid #2b6cb0; padding-left: 8px; }
@@ -1304,13 +1411,19 @@ const ClinicConsultPage = () => {
   }, []);
 
   const collectScaleOrderItems = () => {
-    const items: Array<{ key: string; name: string; done: boolean }> = [];
+    const items: Array<{ key: string; name: string; done: boolean; external: boolean }> = [];
     for (const [key, state] of Object.entries(auxExamChecked)) {
       if (!key.startsWith('scale-')) continue;
       if (!state?.checked) continue;
       const scaleKey = key.slice('scale-'.length);
       const done = Boolean(String(state.result || '').trim());
-      items.push({ key: scaleKey, name: scaleNameMap.get(scaleKey) || scaleKey, done });
+      const meta = SCALE_LIST_FOR_EXAM.find((s) => s.key === scaleKey);
+      items.push({
+        key: scaleKey,
+        name: meta?.name || scaleNameMap.get(scaleKey) || scaleKey,
+        done,
+        external: Boolean(meta?.noQuestions),
+      });
     }
     return items;
   };
@@ -1318,7 +1431,11 @@ const ClinicConsultPage = () => {
   const buildScaleOrderHtml = async (): Promise<string> => {
     if (!record) return '';
     const items = collectScaleOrderItems();
-    const pending = items.filter((i) => !i.done).map((i) => i.key);
+    // 患者扫码页只放自评量表；医师/护士/知情者他评量表走病历页专门入口
+    const pending = items
+      .filter((i) => !i.done && !i.external)
+      .filter((i) => getScaleAssessor(i.name) === 'self')
+      .map((i) => i.key);
     const hName = hospitalName || HOSPITAL_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = NAILONG_EMBLEM_DATA_URL;
@@ -1349,7 +1466,7 @@ const ClinicConsultPage = () => {
         <tr>
           <td style="text-align:center;width:3em;">${idx + 1}</td>
           <td>${escapeHtml(it.name)}</td>
-          <td style="text-align:center;width:5.5em;color:${it.done ? '#2f855a' : '#1a202c'};">${it.done ? '已完成' : '待测评'}</td>
+          <td style="text-align:center;width:8em;color:${it.done ? '#2f855a' : it.external ? '#b7791f' : '#1a202c'};">${it.done ? '已完成' : it.external ? '需外部施测' : '待测评'}</td>
         </tr>`).join('')
       : '<tr><td colspan="3" style="text-align:center;color:#94a3b8;padding:16px 0;">暂未选择心理量表</td></tr>';
 
@@ -1371,11 +1488,11 @@ const ClinicConsultPage = () => {
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 16mm 15mm; }
   .print-header { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-  .print-logo-wrap { display: flex; align-items: center; justify-content: center; gap: 10px; }
+  .print-logo-wrap { display: flex; align-items: center; justify-content: center; gap: 6px; }
   .print-logo { width: 64px; height: 64px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; }
-  .print-hospital-text { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; width: 360px; min-width: 0; }
-  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; white-space: nowrap; text-align: center; letter-spacing: 1px; }
-  .print-hospital-en { font-size: 10px; color: #64748b; margin-top: 2px; font-family: Georgia, serif; white-space: nowrap; text-align: center; letter-spacing: 0.12em; width: 100%; }
+  .print-hospital-text { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; width: auto; min-width: 0; }
+  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; white-space: nowrap; text-align: left; letter-spacing: 1px; }
+  .print-hospital-en { font-size: 10px; color: #64748b; margin-top: 2px; font-family: Georgia, serif; white-space: nowrap; text-align: left; letter-spacing: 0.12em; width: 100%; }
   .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 12px 0 18px 0; letter-spacing: 0.2em; }
   .print-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 16px; font-size: 13px; margin-bottom: 16px; }
   .print-info-item { display: flex; }
@@ -1426,6 +1543,7 @@ const ClinicConsultPage = () => {
         <tbody>${rows}</tbody>
       </table>
     </div>
+    ${items.some((i) => i.external) ? '<div style="margin-top:8px;font-size:12px;line-height:1.6;color:#b7791f;">备注：标注「需外部施测」的量表暂无本地题本，请在纸质或外部系统完成后由医师录入结果。</div>' : ''}
     ${qrSvg ? `<div class="order-qr"><div class="qr-box">${qrSvg}</div><div class="qr-text">${escapeHtml(qrText)}</div></div>` : ''}
   </div>
   <div class="print-sign-area">
@@ -2073,6 +2191,7 @@ const ClinicConsultPage = () => {
   const fieldGuide = currentFieldKey ? FIELD_GUIDE[currentFieldKey] ?? '' : '';
   const aiPanelSystem =
     '你是精神科门诊病历书写助理。只围绕当前指定的那一个字段撰写病历正文，不要分节，不要输出“会诊意见、病情摘要、会诊目的、会诊所见、建议与处理意见”等其他章节或字段标题；用规范、简洁的病历书面语，信息不足处留简短占位，不得编造具体检查数值、既往病史或诊断；叙事只用“患者”指代，不要写出姓名、性别、年龄、床号、科室、编号或诊断全称。生成依据仅限本轮对话内容与系统提供的历史病历；患者未主动提及的检查项目（如心理量表检查）、用药、诊断或检查结论，一律不得自行添加。' +
+    '排版用纯文本分行：不要使用 Markdown（#、**、`、表格），每行开头不要加“-”“*”“•”“·”等列表符号，需要分条时用“1. 2. 3.”或“目标：/措施：”这类中文小标题另起一行。' +
     (fieldGuide ? `\n${fieldGuide}` : '') +
     `\n当前只撰写「${aiPanel.label}」这一字段，不要涉及其他字段内容。`;
 
@@ -2209,39 +2328,121 @@ const ClinicConsultPage = () => {
     return [...new Set(keys)];
   };
 
-  // 药物 AI 对话面板：把 AI 回复解析为药物并加入处方（走既有规格确认/直加链路）
+  // 药物 AI 对话面板：把 AI 回复解析为药物（含剂量/频次/用法/疗程）并加入处方（走既有规格确认/直加链路）
   const handleDrugAiInsert = (text: string) => {
     const cleaned = stripThink(text).replace(/```json|```/g, '').trim();
-    let keys = matchDrugKeys(cleaned);
-    // JSON 数组兜底：若结构化给出 drugs 字段，再按名称补匹配
-    if (keys.length === 0) {
-      try {
-        const obj = JSON.parse(cleaned) as { drugs?: unknown };
-        const tokens = Array.isArray(obj?.drugs) ? obj.drugs.map(String) : [];
-        keys = matchDrugKeys(tokens.join(' '));
-      } catch {
-        /* 非 JSON 忽略 */
+    // 1) 优先解析结构化输出：{"drugs":[{"name":"舍曲林","dose":"50mg","frequency":"每日1次","usage":"口服","days":14}]}
+    const parsed: Array<{ name: string; draft: AiDrugDoseDraft }> = [];
+    const pushDraft = (name: unknown, raw: Record<string, unknown>) => {
+      const n = String(name ?? '').trim();
+      if (!n) return;
+      const pick = (...keys: string[]) => {
+        for (const k of keys) {
+          const v = raw[k];
+          if (typeof v === 'string' || typeof v === 'number') {
+            const t = String(v).trim();
+            if (t) return t;
+          }
+        }
+        return undefined;
+      };
+      parsed.push({
+        name: n,
+        draft: {
+          dose: pick('dose', 'dosage', 'doseText', 'singleDose', '剂量', '单次剂量', '用法用量'),
+          frequency: pick('frequency', 'freq', 'frequencyText', 'frequencyPreset', '频次', '给药频次', '服药频次'),
+          usage: pick('usage', 'route', 'administration', '用法', '给药途径', '途径'),
+          days: pick('days', 'duration', 'durationDays', 'course', '疗程', '天数', '用药天数'),
+          quantity: pick('quantity', 'amount', 'count', '数量', '盒数'),
+        },
+      });
+    };
+    try {
+      const obj = JSON.parse(cleaned) as unknown;
+      const list = Array.isArray(obj)
+        ? obj
+        : obj && typeof obj === 'object'
+          ? ((obj as Record<string, unknown>).drugs
+            ?? (obj as Record<string, unknown>).medications
+            ?? (obj as Record<string, unknown>).药物)
+          : null;
+      const arr = Array.isArray(list) ? list : list && typeof list === 'object' ? [list] : [];
+      for (const it of arr) {
+        if (typeof it === 'string') pushDraft(it, {});
+        else if (it && typeof it === 'object') {
+          const o = it as Record<string, unknown>;
+          pushDraft(o.name ?? o.drugName ?? o.genericName ?? o.药物 ?? o.药品名称, o);
+        }
+      }
+    } catch {
+      /* 非 JSON，走纯文本匹配 */
+    }
+
+    // 2) 逐个药名匹配本地药物库；纯文本回复则整段匹配
+    const medMap = new Map(Object.entries(medications));
+    const genMap = new Map(GENERAL_MEDICATIONS.map((g) => [g.key, g]));
+    const resolved: Array<{ key: string; draft: AiDrugDoseDraft }> = [];
+    const seen = new Set<string>();
+    const takeKeys = (name: string, draft: AiDrugDoseDraft) => {
+      for (const k of matchDrugKeys(name)) {
+        if (seen.has(k)) continue;
+        seen.add(k);
+        resolved.push({ key: k, draft });
+      }
+    };
+    if (parsed.length > 0) {
+      for (const p of parsed) takeKeys(p.name, p.draft);
+    } else {
+      const keys = matchDrugKeys(cleaned);
+      if (keys.length === 0) {
+        try {
+          const obj = JSON.parse(cleaned) as { drugs?: unknown };
+          const tokens = Array.isArray(obj?.drugs) ? obj.drugs.map(String) : [];
+          for (const k of matchDrugKeys(tokens.join(' '))) {
+            if (!seen.has(k)) { seen.add(k); resolved.push({ key: k, draft: {} }); }
+          }
+        } catch {
+          /* 忽略 */
+        }
+      } else {
+        for (const k of keys) resolved.push({ key: k, draft: {} });
       }
     }
-    if (keys.length === 0) {
+    if (resolved.length === 0) {
       toast.info('AI 回复未在本地药物库匹配到药物');
       return;
     }
-    const medMap = new Map(Object.entries(medications));
-    const genMap = new Map(GENERAL_MEDICATIONS.map((g) => [g.key, g]));
-    const items = keys.map((k) => {
+
+    // 3) 记下每味药的用法草稿，待勾选加入处方时回填；同时按剂量选好规格与厂家
+    const nextDose: Record<string, AiDrugDoseDraft> = {};
+    const items = resolved.map(({ key: k, draft }) => {
       const m = medMap.get(k);
-      if (m) {
-        return {
-          key: k,
-          label: m.genericName,
-          meta: m.specList?.[0] || m.specifications?.[0] || m.brandNames?.[0],
-        };
-      }
       const g = genMap.get(k);
-      return { key: k, label: g?.name || k, meta: (g?.aliases || [])[0] };
+      const label = m?.genericName || g?.name || k;
+      const libDef = findDrugDefaults([label, k]);
+      const specChoices = getMedicationForms(k).flatMap((form) => getMedicationSpecs(k, form));
+      const doseText = draft.dose || libDef?.dosage || '';
+      const chosen = pickSpecByDose(specChoices, doseText);
+      if (chosen) {
+        draft.specification = chosen.label;
+        draft.manufacturer = chosen.manufacturers[0] || '';
+      }
+      nextDose[label] = draft;
+      nextDose[k] = draft;
+      const usageBits = [draft.dose || libDef?.dosage, draft.frequency || libDef?.frequency, draft.usage || libDef?.usage, draft.days ? `${draft.days}天` : '']
+        .filter(Boolean)
+        .join(' · ');
+      const specBits = [chosen?.label ? `规格：${chosen.label}` : '', chosen?.manufacturers[0] ? `厂家：${chosen.manufacturers[0]}` : '']
+        .filter(Boolean)
+        .join(' ｜ ');
+      return {
+        key: k,
+        label,
+        meta: [specBits, usageBits].filter(Boolean).join(' ｜ ') || undefined,
+      };
     });
-    openAiCandidates('drug', 'AI 推荐药物（勾选后加入处方）', items);
+    aiDrugDoseRef.current = nextDose;
+    openAiCandidates('drug', 'AI 推荐药物（勾选后加入处方，剂量频次自动带出）', items);
   };
 
   // 诊断 AI 对话：从回复中提取诊断短语，匹配本地诊断库（精神科组合 + 全科 + ICD 编码库）
@@ -2596,6 +2797,45 @@ const ClinicConsultPage = () => {
     '注意力涣散': '注意涣散',
   };
   const NEURO_NEG = ['无', '未', '没', '否'];
+  // 分组英文键 → 模型可能写出的中文字段名
+  const NEURO_LABEL: Record<NeuroPsychField, string[]> = {
+    consciousness: ['意识', '意识状态', '神志'],
+    orientation: ['定向力', '定向'],
+    perception: ['感知觉', '感知'],
+    thinking: ['思维'],
+    emotion: ['情感', '情绪'],
+    cognition: ['认知功能', '认知'],
+    behavior: ['意志行为', '行为'],
+  };
+  const NEURO_NEG_PREFIX = /^(无|未|否认|不|没有)/;
+
+  // 模型输出归一：数组 / 字符串（含顿号、逗号、分号分隔）/ 嵌套对象 都摊平成选项候选词
+  const toTokens = (v: unknown): string[] => {
+    if (v === null || v === undefined) return [];
+    if (Array.isArray(v)) return v.flatMap((x) => toTokens(x));
+    if (typeof v === 'string') {
+      const t = v.trim();
+      if (!t) return [];
+      return t.split(/[、，,；;\/\n]+/).map((s) => s.trim()).filter(Boolean);
+    }
+    if (typeof v === 'object') return Object.values(v as Record<string, unknown>).flatMap((x) => toTokens(x));
+    return [];
+  };
+
+  // 候选词 → 组内规范选项（精确或包含匹配，否定表述跳过）
+  const pickNeuroOptions = (options: string[], tokens: string[]): string[] => {
+    const picked = new Set<string>();
+    for (const token of tokens) {
+      const t = String(token).replace(/^[（(【\[]+|[）)】\]]+$/g, '').trim();
+      if (!t || NEURO_NEG_PREFIX.test(t)) continue;
+      for (const opt of options) {
+        if (opt === '正常') continue;
+        if (t === opt || t.includes(opt)) picked.add(opt);
+      }
+    }
+    return [...picked];
+  };
+
   // 选项每次出现的前 4 字窗口内是否被否定词修饰；全部出现均被否定才算否定
   const negatedNearby = (text: string, opt: string): boolean => {
     let idx = text.indexOf(opt);
@@ -2605,6 +2845,58 @@ const ClinicConsultPage = () => {
       idx = text.indexOf(opt, idx + 1);
     }
     return true;
+  };
+
+  // JSON 已解析时按字段取值勾选；字段名中英文都认，未解析时才退回全文关键词扫描
+  const resolveNeuroPicks = (
+    cleaned: string,
+    parsed: Record<string, unknown>,
+  ): Partial<Record<NeuroPsychField, string[]>> => {
+    const jsonOk = Object.keys(parsed).length > 0;
+    // 扁平兜底只取数组型取值，避免把 general/notes 这类自由文本里的“嗜睡”等词误当勾选依据
+    const flatTokens = jsonOk
+      ? Object.values(parsed)
+          .filter((v) => Array.isArray(v))
+          .flatMap((v) => toTokens(v))
+      : [];
+    const result: Partial<Record<NeuroPsychField, string[]>> = {};
+    // 意识组显式给出的候选词（用于判断模型是否已明确意识状态）
+    const consciousnessTokens = jsonOk
+      ? [
+          ...toTokens(parsed.consciousness),
+          ...NEURO_LABEL.consciousness.flatMap((lab) => toTokens(parsed[lab])),
+        ]
+      : [];
+    for (const g of NEURO_GROUPS) {
+      if (jsonOk) {
+        const groupTokens = [
+          ...toTokens(parsed[g.field]),
+          ...NEURO_LABEL[g.field].flatMap((lab) => toTokens(parsed[lab])),
+        ];
+        const picked = new Set(pickNeuroOptions(g.options, groupTokens));
+        // 模型把多组合并进一个数组时，用扁平候选词补齐（仍限定在本组选项内）
+        pickNeuroOptions(g.options, flatTokens).forEach((o) => picked.add(o));
+        result[g.field] = [...picked];
+      } else {
+        const picked = new Set<string>();
+        for (const opt of g.options) {
+          if (opt === '正常') continue;
+          if (cleaned.includes(opt) && !negatedNearby(cleaned, opt)) picked.add(opt);
+        }
+        for (const [alias, canonical] of Object.entries(NEURO_ALIAS)) {
+          if (g.options.includes(canonical) && cleaned.includes(alias)) picked.add(canonical);
+        }
+        result[g.field] = [...picked];
+      }
+    }
+    // 意识默认清醒：模型没给意识项、也没明确写出异常意识（嗜睡/昏睡/昏迷/谵妄）时，按惯例勾选“清醒”
+    if ((result.consciousness ?? []).length === 0) {
+      const abnormal = CONSCIOUSNESS_OPTIONS.filter(
+        (o) => o !== '清醒' && consciousnessTokens.some((t) => t.includes(o)),
+      );
+      if (abnormal.length === 0) result.consciousness = ['清醒'];
+    }
+    return result;
   };
 
   const handleNeuroAiInsert = (text: string) => {
@@ -2618,28 +2910,11 @@ const ClinicConsultPage = () => {
     }
     if (!record) return;
     const nextExam = { ...record.physicalExam };
-    const jsonOk = Object.keys(json).length > 0;
-    const flatTokens: string[] = [];
-    Object.values(json).forEach((v) => {
-      if (Array.isArray(v)) v.forEach((x) => flatTokens.push(String(x)));
-    });
+    const picks = resolveNeuroPicks(cleaned, json);
     let matched = 0;
     for (const g of NEURO_GROUPS) {
       const picked = new Set(nextExam[g.field]);
-      const jarr = [...(Array.isArray(json[g.field]) ? (json[g.field] as unknown[]) : []), ...flatTokens].map(String);
-      for (const v of jarr) {
-        if (g.options.includes(v)) picked.add(v);
-      }
-      // JSON 解析成功时不对整段文本做关键词扫描，避免 JSON 键名被误判；仅自由文本才走文本兜底
-      if (!jsonOk) {
-        for (const opt of g.options) {
-          if (opt === '正常') continue;
-          if (cleaned.includes(opt) && !negatedNearby(cleaned, opt)) picked.add(opt);
-        }
-        for (const [alias, canonical] of Object.entries(NEURO_ALIAS)) {
-          if (g.options.includes(canonical) && cleaned.includes(alias)) picked.add(canonical);
-        }
-      }
+      (picks[g.field] ?? []).forEach((o) => picked.add(o));
       nextExam[g.field] = [...picked];
       if (nextExam[g.field].length > 0) matched += 1;
     }
@@ -2712,29 +2987,11 @@ const ClinicConsultPage = () => {
       /* 非 JSON 走文本兜底 */
     }
     const nextExam = { ...record.physicalExam };
-    // 扁平化所有 JSON 数组 token，兼容模型把多组合并到一个数组、或使用非英文字段名的情形
-    const flatTokens: string[] = [];
-    Object.values(parsed).forEach((v) => {
-      if (Array.isArray(v)) v.forEach((x) => flatTokens.push(String(x)));
-    });
+    const picks = resolveNeuroPicks(cleaned, parsed);
     let matched = 0;
-    const jsonOk = Object.keys(parsed).length > 0;
     for (const g of NEURO_GROUPS) {
       const picked = new Set(nextExam[g.field]);
-      const jarr = [...(Array.isArray(parsed[g.field]) ? (parsed[g.field] as unknown[]) : []), ...flatTokens].map(String);
-      for (const v of jarr) {
-        if (g.options.includes(v)) picked.add(v);
-      }
-      // JSON 解析成功时不再对整段文本做关键词扫描，避免 JSON 键名（如“焦虑”）被误判为勾选；仅自由文本才走文本兜底
-      if (!jsonOk) {
-        for (const opt of g.options) {
-          if (opt === '正常') continue;
-          if (cleaned.includes(opt) && !negatedNearby(cleaned, opt)) picked.add(opt);
-        }
-        for (const [alias, canonical] of Object.entries(NEURO_ALIAS)) {
-          if (g.options.includes(canonical) && cleaned.includes(alias)) picked.add(canonical);
-        }
-      }
+      (picks[g.field] ?? []).forEach((o) => picked.add(o));
       nextExam[g.field] = [...picked];
       if (nextExam[g.field].length > 0) matched += 1;
     }
@@ -2748,14 +3005,13 @@ const ClinicConsultPage = () => {
     };
     const cleanJsonVal = (v: string) =>
       v.trim().replace(/^["'：:，,{[:space:]]+/, '').replace(/["'，,}[:space:]]+$/, '').trim();
+    // 一般情况/补充说明：兼容模型给字符串或字符串数组
+    const asText = (v: unknown): string =>
+      Array.isArray(v) ? v.map((x) => String(x).trim()).filter(Boolean).join('；') : typeof v === 'string' ? v : '';
     const rawGeneral =
-      typeof parsed.general === 'string' ? String(parsed.general)
-        : typeof parsed['一般情况'] === 'string' ? String(parsed['一般情况'])
-        : splitSection(['一般情况']);
+      asText(parsed.general) || asText(parsed['一般情况']) || splitSection(['一般情况']);
     const rawNotes =
-      typeof parsed.notes === 'string' ? String(parsed.notes)
-        : typeof parsed['补充说明'] === 'string' ? String(parsed['补充说明'])
-        : splitSection(['补充说明', '体格检查补充说明']);
+      asText(parsed.notes) || asText(parsed['补充说明']) || splitSection(['补充说明', '体格检查补充说明']);
     const general = cleanJsonVal(rawGeneral);
     const notes = cleanJsonVal(rawNotes);
     const mask = (v: string) =>
@@ -3648,6 +3904,52 @@ const ClinicConsultPage = () => {
     setManufacturerSelectOpen(true);
   };
 
+  // 把 AI 处方草稿（剂量/频次/用法/疗程/数量）回填到新建的处方行；AI 漏给时用本地药品库默认用法用量兜底
+  const applyAiDrugDose = (item: PrescriptionItem): void => {
+    const draft = aiDrugDoseRef.current[item.drugName || ''] || aiDrugDoseRef.current[item.drugKey] || {};
+    const libDefaults = findDrugDefaults([
+      item.drugName,
+      item.customName,
+      medications[item.drugKey]?.genericName,
+      item.drugKey,
+    ]);
+    if (!draft.dose && !draft.frequency && !draft.usage && !libDefaults && !draft.specification) return;
+    // AI 已按剂量选好规格与厂家：直接落到处方行，避免再弹一次厂家规格窗
+    if (draft.specification) {
+      const allSpecs = getMedicationForms(item.drugKey).flatMap((form) => getMedicationSpecs(item.drugKey, form));
+      const found = allSpecs.find((sp) => sp.label === draft.specification);
+      item.specLabel = draft.specification;
+      if (found) {
+        item.form = found.form;
+        item.dosageAmount = found.strength;
+        item.dosageUnit = extractDoseUnitFromStrength(found.strength);
+      }
+      if (draft.manufacturer) item.manufacturer = draft.manufacturer;
+    }
+    const dose = parseAiDose(draft.dose || libDefaults?.dosage);
+    if (dose.amount) {
+      item.dosageAmount = dose.unit ? `${dose.amount}${dose.unit}` : dose.amount;
+      if (dose.unit) item.dosageUnit = dose.unit;
+    }
+    const freq = normalizeAiFrequency(draft.frequency || libDefaults?.frequency);
+    if (freq.frequency) item.frequency = freq.frequency;
+    if (freq.preset) item.frequencyPreset = freq.preset;
+    if (freq.timing) item.timing = freq.timing;
+    const usage = normalizeAiUsage(draft.usage || libDefaults?.usage);
+    if (usage) {
+      item.usage = usage;
+      item.route = usage;
+    }
+    const days = String(draft.days || '').replace(/[^\d.]/g, '');
+    if (days) item.durationDays = days;
+    const aiQty = String(draft.quantity || '').replace(/[^\d]/g, '');
+    const qty = aiQty || aiComputeQuantity(days, item.frequency, item.specLabel);
+    if (qty) item.quantity = qty;
+    // 用后即清，避免同药在后续门诊被旧草稿误套
+    delete aiDrugDoseRef.current[item.drugKey];
+    if (item.drugName) delete aiDrugDoseRef.current[item.drugName];
+  };
+
   // 确认添加/更换处方：用选好的厂家和规格创建处方条目
   const confirmAddPrescription = (manufacturer: string, specLabel: string) => {
     if (!record || !manufacturerSelectDrugKey) return;
@@ -3697,6 +3999,7 @@ const ClinicConsultPage = () => {
         frequencyPreset: FREQUENCY_PRESETS[0] || '每日1次（早上）',
         remark: '',
       };
+      applyAiDrugDose(item);
       recomputePrescriptionLegacy(item);
       setRecord({
         ...record,
@@ -3712,18 +4015,23 @@ const ClinicConsultPage = () => {
     setDrugQuery('');
   };
 
-  // 直接添加处方（保留内部用：自定义药物、无规格数据的药物）
-  const addPrescriptionImmediate = (drugKey: string) => {
+  // 直接添加处方（保留内部用：自定义药物、无规格数据的药物、AI 已选好规格的药物）
+  const addPrescriptionWithSpec = (drugKey: string, specOverride?: string, manufacturerOverride?: string) => {
     if (!record) return;
     if (record.prescriptions.some((p: PrescriptionItem) => p.drugKey === drugKey)) {
       return;
     }
-    // 读取默认剂型/规格/厂家，以及对应规格的剂量强度
-    const defaultForm = getDefaultForm(drugKey);
-    const defaultSpecLabel = getDefaultSpecLabel(drugKey);
-    const defaultManufacturer = getDefaultManufacturer(drugKey);
+    // 读取默认剂型/规格/厂家，以及对应规格的剂量强度；AI 指定规格时以其为准
+    const found = specOverride
+      ? getMedicationForms(drugKey)
+          .flatMap((form) => getMedicationSpecs(drugKey, form))
+          .find((sp) => sp.label === specOverride)
+      : undefined;
+    const defaultForm = found?.form || getDefaultForm(drugKey);
+    const defaultSpecLabel = specOverride || getDefaultSpecLabel(drugKey);
+    const defaultManufacturer = manufacturerOverride || found?.manufacturers[0] || getDefaultManufacturer(drugKey);
     const specs = getMedicationSpecs(drugKey, defaultForm);
-    const defaultStrength = specs[0]?.strength || '';
+    const defaultStrength = found?.strength || specs[0]?.strength || '';
     const dosageUnit = extractDoseUnitFromStrength(defaultStrength);
     const item: PrescriptionItem = {
       drugKey,
@@ -3748,6 +4056,7 @@ const ClinicConsultPage = () => {
       frequencyPreset: FREQUENCY_PRESETS[0] || '每日1次（早上）',
     };
     // 同步计算 legacy 字段（dosage / duration 文本描述），保持新旧字段一致
+    applyAiDrugDose(item);
     recomputePrescriptionLegacy(item);
     setRecord({
       ...record,
@@ -3755,6 +4064,8 @@ const ClinicConsultPage = () => {
     });
     setDrugQuery('');
   };
+
+  const addPrescriptionImmediate = (drugKey: string) => addPrescriptionWithSpec(drugKey);
 
   // 关闭厂家规格弹窗并重置
   const closeManufacturerSelect = () => {
@@ -3785,7 +4096,9 @@ const ClinicConsultPage = () => {
     const pending: string[] = [];
     for (const k of keys) {
       if (record.prescriptions.some((x: PrescriptionItem) => x.drugKey === k)) continue;
+      const draft = aiDrugDoseRef.current[k] || {};
       if (getMedicationByManufacturer(k).length === 0) addPrescriptionImmediate(k);
+      else if (draft.specification) addPrescriptionWithSpec(k, draft.specification, draft.manufacturer);
       else pending.push(k);
     }
     if (pending.length === 0) return;
@@ -4799,10 +5112,33 @@ const ClinicConsultPage = () => {
           deleteRecord(oldLocalId);
         }
         logger.info('病历已保存到后端', result.id);
+        let fromPendingLink = false;
+        try {
+          const raw = sessionStorage.getItem(PENDING_ASSESSMENT_LINK_KEY);
+          if (raw) {
+            fromPendingLink = true;
+            const pending = JSON.parse(raw) as { id?: string; userName?: string; requestedAt?: number };
+            sessionStorage.removeItem(PENDING_ASSESSMENT_LINK_KEY);
+            const requestedAt = Number(pending.requestedAt || 0);
+            const fresh = requestedAt > 0 && Date.now() - requestedAt < 30 * 60 * 1000;
+            if (
+              pending.id &&
+              fresh &&
+              String(pending.userName || '').trim() === String(updatedRecord.patientName || '').trim()
+            ) {
+              const linked = await linkAssessmentToClinicRecord(pending.id, result.id);
+              if (linked) toast.success('历史测评报告已关联到本病历');
+              else toast.warning('病历已保存，但历史报告未能自动关联，请到待关联页手动处理');
+            }
+          }
+        } catch (linkErr) {
+          logger.warn('新建病历后自动关联历史报告失败', linkErr);
+          toast.warning('病历已保存，但历史报告自动关联失败，请到待关联页手动处理');
+        }
         toast.success('保存成功（已同步）');
         setRecord(updatedRecord);
         navigate(`/clinic/record/${result.id}`, {
-          state: { serverSaved: true, localId: oldLocalId, isEdit: isEditMode, stamped: recordStamped },
+          state: { serverSaved: true, localId: oldLocalId, isEdit: isEditMode, stamped: recordStamped, fromPendingLink },
         });
       }
     } catch (err: unknown) {
@@ -5549,6 +5885,15 @@ const ClinicConsultPage = () => {
                          {(() => {
                            const scaleKey = getScaleKeyFromAuxExamKey(item.key);
                            if (!scaleKey) return null;
+                           // 他评量表不出患者扫码入口，由医师/护士在病历页评定
+                           const scaleName = SCALE_LIST_FOR_EXAM.find((s) => s.key === scaleKey)?.name || item.name;
+                           if (getScaleAssessor(scaleName) !== 'self') {
+                             return (
+                               <div className="mt-2 pt-2 border-t border-[#bee3f8]/60 text-[11px] text-amber-700" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+                                 医师/护士评定量表，保存病历后在记录页「医师/护士评定」入口完成
+                               </div>
+                             );
+                           }
                            /* 报告已经出来（result 有内容）就不再显示“扫码测评”二维码，
                               否则会出现“已查”却还挂着扫码入口的情况。 */
                            const st0 = auxExamChecked[item.key];
@@ -9481,7 +9826,7 @@ const ClinicConsultPage = () => {
         <AiFloatingPanel
           open={scaleAiPanelOpen}
           title="AI · 量表推荐"
-          system={`你是精神心理科测评医师。根据患者病情与医生对话，仅从下方本地量表清单中挑选最相关的 2~5 个量表，禁止选用清单外名称，禁止编造。
+          system={`你是精神心理科测评医师。根据患者病情与医生对话，仅从下方本地量表清单中挑选最相关量表，数量按病情需要决定（1 个可以，5 个以上也可以），不得为压缩条数而删减必要量表，禁止选用清单外名称，禁止编造。
 推荐时须兼顾两类：患者自评量表，以及由医师/护士评定的他评量表（含家长/教师/知情者评定版）；按病情需要选择，不要只推荐自评量表。
 只输出一个 JSON 对象：{"scales":["量表中文名或缩写", ...]}。不要输出适配理由、病历复述、患者姓名/性别/年龄、主诉/现病史、表格或任何 JSON 以外的文字；患者未陈述的症状、检查结果或诊断一律不得编造。
 本地量表清单：${SCALE_CANDIDATE_NAMES}`}
@@ -9491,56 +9836,56 @@ const ClinicConsultPage = () => {
           storageKey="clinic-scale-ai-panel"
           insertLabel="勾选插入量表"
           normalizeDisplay={normalizeScaleReply}
-          emptyPrompt={`请根据病情从本地量表清单中挑选 2~5 个最相关量表，直接输出 JSON：{"scales":["量表名"]}，不要复述病历。`}
+          emptyPrompt={`请根据病情从本地量表清单中挑选最相关量表，数量按病情需要决定（1 个可以，5 个以上也可以），不要为压缩条数而删减必要量表，直接输出 JSON：{"scales":["量表名"]}，不要复述病历。`}
           emptyHint="描述病情后发送；AI 推荐结果将匹配本地量表库，勾选后插入，不会把推荐文字写进病历。"
         />
 
         <AiFloatingPanel
           open={drugAiPanelOpen}
           title="AI · 处方推荐"
-          system={`你是精神科处方医师。根据患者病情与对话，仅从本地药物库挑选最相关的 1~3 个处方药物，禁止编造库外药品。只输出 JSON：{"drugs":["药物通用名或商品名", ...]}；不要输出选药理由、剂量疗程、病历复述、患者身份信息或任何 JSON 以外文字；最终用法用量须由接诊医师核对。`}
+          system={`你是精神科处方医师。根据患者病情与对话，仅从本地药物库挑选相关处方药物，数量按病情需要决定（1 个可以，5 个以上也可以），不得为压缩条数而删减必要药物，禁止编造库外药品。只输出 JSON：{"drugs":[{"name":"药物通用名或商品名","dose":"单次剂量含单位，如 50mg","frequency":"频次，如 每日1次 / 每日2次 / 每晚1次 / 必要时","usage":"用法，如 口服","days":14}]}；剂量取该药成人常规起始或常用剂量，需与该药规格匹配；不要输出选药理由、病历复述、患者身份信息或任何 JSON 以外文字；最终用法用量须由接诊医师核对。`}
           context={aiPanelContext()}
           onInsert={handleDrugAiInsert}
           onClose={() => setDrugAiPanelOpen(false)}
           storageKey="clinic-drug-ai-panel"
           insertLabel="勾选插入药品"
-          emptyPrompt={`请根据病情从本地药物库挑选 1~3 个相关药物，直接输出 JSON：{"drugs":["药名"]}，不要复述病历。`}
+          emptyPrompt={`请根据病情从本地药物库挑选相关药物（数量按需要，可为 5 个以上），每种都给单次剂量、频次、用法、疗程，直接输出 JSON：{"drugs":[{"name":"药名","dose":"50mg","frequency":"每日1次","usage":"口服","days":14}]}，不要复述病历。`}
         />
 
         <AiFloatingPanel
           open={diagnosisAiPanelOpen}
           title="AI · 诊断推荐"
-          system={`你是精神科门诊医师。根据患者病情与对话，仅从本地诊断库挑选最相关的 1~3 个诊断，禁止编造库外诊断。只输出 JSON：{"diagnoses":["诊断中文名称", ...]}；不要输出诊断依据、病历复述、患者身份信息或任何 JSON 以外文字；最终诊断须由接诊医师核对确认。`}
+          system={`你是精神科门诊医师。根据患者病情与对话，仅从本地诊断库挑选相关诊断，数量按病情需要决定（1 个可以，5 个以上也可以），不要为压缩条数而删减必要诊断，禁止编造库外诊断。只输出 JSON：{"diagnoses":["诊断中文名称", ...]}；不要输出诊断依据、病历复述、患者身份信息或任何 JSON 以外文字；最终诊断须由接诊医师核对确认。`}
           context={aiPanelContext()}
           onInsert={handleDiagnosisAiInsert}
           onClose={() => setDiagnosisAiPanelOpen(false)}
           storageKey="clinic-diagnosis-ai-panel"
           insertLabel="勾选插入诊断"
-          emptyPrompt={`请根据病情从本地诊断库挑选 1~3 个相关诊断，直接输出 JSON：{"diagnoses":["诊断名"]}，不要复述病历。`}
+          emptyPrompt={`请根据病情从本地诊断库挑选相关诊断（数量按需要，可为 5 个以上），直接输出 JSON：{"diagnoses":["诊断名"]}，不要复述病历。`}
         />
 
         <AiFloatingPanel
           open={surgeryAiPanelOpen}
           title="AI · 手术/操作推荐"
-          system={`你是外科门诊医师。根据患者病情与对话，仅从本地手术编码库挑选最相关的 1~3 个手术或操作项目，禁止编造库外项目。只输出 JSON：{"surgeries":["手术中文名称", ...]}；不要输出适应证、病历复述、患者体征/影像信息或任何 JSON 以外文字；最终术式、麻醉与术者须由接诊医师核对确认。`}
+          system={`你是外科门诊医师。根据患者病情与对话，仅从本地手术编码库挑选相关手术或操作项目，数量按病情需要决定（1 个可以，5 个以上也可以），不要为压缩条数而删减必要项目，禁止编造库外项目。只输出 JSON：{"surgeries":["手术中文名称", ...]}；不要输出适应证、病历复述、患者体征/影像信息或任何 JSON 以外文字；最终术式、麻醉与术者须由接诊医师核对确认。`}
           context={aiPanelContext()}
           onInsert={handleSurgeryAiInsert}
           onClose={() => setSurgeryAiPanelOpen(false)}
           storageKey="clinic-surgery-ai-panel"
           insertLabel="勾选插入手术"
-          emptyPrompt={`请根据病情从本地手术库挑选 1~3 个相关手术/操作，直接输出 JSON：{"surgeries":["手术名"]}，不要复述病历。`}
+          emptyPrompt={`请根据病情从本地手术库挑选相关手术/操作（数量按需要，可为 5 个以上），直接输出 JSON：{"surgeries":["手术名"]}，不要复述病历。`}
         />
 
         <AiFloatingPanel
           open={examAiPanelOpen}
           title="AI · 检查项目推荐"
-          system={`你是精神科门诊医师。根据患者病情与对话，仅从本地检查项目库挑选最相关的 1~3 个化验或辅助检查项目（如血常规、心电图、头颅MRI、甲状腺功能等），禁止编造库外项目。只输出 JSON：{"exams":["检查项目中文名称", ...]}；不要输出检查目的、病历复述、检查结果或既往史、患者身份信息或任何 JSON 以外文字；最终检查项目与结果判读须由接诊医师核对确认。`}
+          system={`你是精神科门诊医师。根据患者病情与对话，仅从本地检查项目库挑选相关化验或辅助检查项目，数量按病情需要决定（1 个可以，5 个以上也可以），不要为压缩条数而删减必要项目（如血常规、心电图、头颅MRI、甲状腺功能等），禁止编造库外项目。只输出 JSON：{"exams":["检查项目中文名称", ...]}；不要输出检查目的、病历复述、检查结果或既往史、患者身份信息或任何 JSON 以外文字；最终检查项目与结果判读须由接诊医师核对确认。`}
           context={aiPanelContext()}
           onInsert={handleExamAiInsert}
           onClose={() => setExamAiPanelOpen(false)}
           storageKey="clinic-exam-ai-panel"
           insertLabel="勾选插入检查"
-          emptyPrompt={`请根据病情从本地检查库挑选 1~3 个相关检查项目，直接输出 JSON：{"exams":["检查名"]}，不要复述病历。`}
+          emptyPrompt={`请根据病情从本地检查库挑选相关检查项目（数量按需要，可为 5 个以上），直接输出 JSON：{"exams":["检查名"]}，不要复述病历。`}
         />
         <AiFloatingPanel
           open={neuroAiPanelOpen}
@@ -9553,7 +9898,7 @@ const ClinicConsultPage = () => {
 - emotion 情感：${EMOTION_OPTIONS.join('、')}
 - cognition 认知功能：${COGNITION_OPTIONS.join('、')}
 - behavior 意志行为：${BEHAVIOR_OPTIONS.join('、')}
-示例：{"consciousness":["清醒"],"emotion":["情感低落","焦虑"],"thinking":["思维迟缓"]}。若某一组表现正常或未提供依据，该组留空数组；不要编造选项外的症状，最终勾选须由接诊医师核对确认。`}
+示例：{"consciousness":["清醒"],"emotion":["情感低落","焦虑"],"thinking":["思维迟缓"]}。每个字段的值必须是 JSON 数组（哪怕只有一个选项也写成数组），不得写成字符串；若某一组表现正常或未提供依据，该组留空数组；不要编造选项外的症状，最终勾选须由接诊医师核对确认。`}
           context={aiPanelContext()}
           onInsert={handleNeuroAiInsert}
           onClose={() => setNeuroAiPanelOpen(false)}
@@ -9596,7 +9941,7 @@ const ClinicConsultPage = () => {
 "cognition":${COGNITION_OPTIONS.join('、')} 中的原文数组,
 "behavior":${BEHAVIOR_OPTIONS.join('、')} 中的原文数组,
 "notes":"其他体格检查发现或补充说明；无则留空字符串。"}
-某一组正常或未提供依据时该组留空数组；选项外症状不得编造；体温/血压等数值未实测不得填写；最终勾选与记录须由接诊医师核对确认。`}
+某一组正常或未提供依据时该组留空数组（各分组字段必须是数组，哪怕只有一个选项也写成数组）；选项外症状不得编造；体温/血压等数值未实测不得填写；最终勾选与记录须由接诊医师核对确认。`}
           emptyPrompt={`请根据当前病历上下文，只输出一个 JSON 对象：各神经精神分组为选项原文数组，一般情况与补充说明为文本；未提供依据的组留空数组，未实测数值写“待查”；不要输出建议段落、诊疗建议或任何 JSON 外文字。`}
           context={aiPanelContext()}
           onInsert={handlePhysicalGroupInsert}

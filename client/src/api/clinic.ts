@@ -14,7 +14,10 @@ import type { Patient } from '@client/src/data/patients';
 export async function createClinicRecord(
   data: CreateClinicRecordRequest,
 ): Promise<{ id: string }> {
-  const res = await axiosForBackend.post('/api/clinic/records', data);
+  const token = localStorage.getItem('his_token') || localStorage.getItem('admin_token') || '';
+  const res = await axiosForBackend.post('/api/clinic/records', data, {
+    headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+  });
   return res.data;
 }
 
@@ -126,8 +129,17 @@ function getAdminToken(): string {
   return localStorage.getItem('admin_token') || localStorage.getItem('his_token') || '';
 }
 
-export async function adminListClinicRecords(params: {
-  page: number;
+export async function adminCreateClinicRecord(
+  data: CreateClinicRecordRequest,
+): Promise<{ id: string }> {
+  const token = getAdminToken();
+  const res = await axiosForBackend.post('/api/admin/clinic/records', data, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return res.data;
+}
+
+export async function adminListClinicRecords(params: {  page: number;
   pageSize: number;
   patientName?: string;
   department?: string;

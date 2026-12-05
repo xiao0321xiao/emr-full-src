@@ -1436,7 +1436,13 @@ export default function ClinicWorkstationPage() {
       const scale = scales[key];
       const meta = availableScales.find((a) => a.key === key);
       const taskId = `scale_${Date.now()}_${key}_${Math.random().toString(36).slice(2, 7)}`;
-      const taskPath = `/assessment/${key}?taskId=${taskId}`;
+      const params = new URLSearchParams({ taskId });
+      if (scalePatientName.trim()) params.set('patientName', scalePatientName.trim());
+      if (selectedPatient?.gender) params.set('gender', selectedPatient.gender);
+      if (selectedPatient?.age) params.set('age', String(selectedPatient.age));
+      if (selectedPatient?.clinicRecordId) params.set('clinicRecordId', selectedPatient.clinicRecordId);
+      if (selectedPatient?.visitNo) params.set('clinicRecordNo', selectedPatient.visitNo);
+      const taskPath = `/assessment/${key}?${params.toString()}`;
       const fullUrl = resolveShareUrl(taskPath);
       return {
         id: taskId,
@@ -4154,6 +4160,8 @@ export default function ClinicWorkstationPage() {
         }}
         patientName={selectedPatient?.name}
         patientId={selectedPatient?.id}
+        clinicRecordId={selectedPatient?.clinicRecordId}
+        clinicRecordNo={selectedPatient?.visitNo}
         doctorName={currentDoctorName}
         department={currentDept}
         initialRecordId={editingExamRecordId}
