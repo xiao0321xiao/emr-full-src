@@ -208,16 +208,12 @@ export class ClinicService {
     return value.slice(0, max);
   }
 
-  /** 管理端补建空病历：管理员没有 HIS 医生 userId，用空作者写入，仍进入全量病历列表。 */
-  async createForAdmin(dto: CreateClinicRecordRequest): Promise<{ id: string }> {
-    return this.create({ userId: '', dto });
-  }
-
   async create(params: {
     userId: string;
     dto: CreateClinicRecordRequest;
   }): Promise<{ id: string }> {
-    const { userId, dto } = params;    const patientName = this.truncateVarchar(dto.patientName, 100) ?? '';
+    const { userId, dto } = params;
+    const patientName = this.truncateVarchar(dto.patientName, 100) ?? '';
     const gender = this.truncateVarchar(dto.gender ?? '', 10);
     const age = this.truncateVarchar(dto.age ?? '', 20);
     const phone = this.truncateVarchar(dto.phone ?? '', 20);
@@ -876,11 +872,10 @@ export class ClinicService {
         // 表不存在或无权限时静默跳过
       }
 
-      // 心理测评记录：删除病历不能连带删除患者报告，改为解除关联，
-      // 报告回到“待关联”由医生重新归属，避免误删真实测评数据。
+      // 心理测评记录
       try {
         await tx.execute(sql`
-          UPDATE assessments SET clinic_record_id = NULL WHERE clinic_record_id = ${id}::uuid
+          DELETE FROM assessments WHERE clinic_record_id = ${id}::uuid
         `);
       } catch {
         // 表不存在或无权限时静默跳过

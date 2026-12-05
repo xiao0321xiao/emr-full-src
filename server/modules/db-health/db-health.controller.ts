@@ -1,4 +1,4 @@
-import { Controller, Get, Query, ForbiddenException } from '@nestjs/common';
+import { Controller, Get, Query } from '@nestjs/common';
 import { DbRetryService } from './db-retry.service';
 import { Inject, Logger } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
@@ -20,9 +20,6 @@ export class DbHealthController {
 
   @Get('stress-test')
   async stressTest(@Query('count') countStr?: string) {
-    if (process.env.NODE_ENV === 'production') {
-      throw new ForbiddenException('生产环境已关闭数据库压力测试写入');
-    }
     const count = Math.min(Number(countStr) || 10, 50);
     const before = await this.dbRetryService.getConnectionStats();
     this.logger.log(`压力测试开始：连续${count}次写入，测试前连接状态 active=${before.active} idle=${before.idle}`);
@@ -89,9 +86,6 @@ export class DbHealthController {
 
   @Get('stress-cleanup')
   async stressCleanup() {
-    if (process.env.NODE_ENV === 'production') {
-      throw new ForbiddenException('生产环境已关闭压力测试残留清理入口');
-    }
     const result = await this.db.execute(sql`
       DELETE FROM clinic_records WHERE patient_name LIKE '[DB_STRESS]%'
     `);

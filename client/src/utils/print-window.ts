@@ -100,14 +100,17 @@ export function openPrintWindow(html: string, title: string): void {
 
   const escapedTitle = title.replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const titleTag = `<title>${escapedTitle}</title>`;
+  // about:blank 新窗口里相对资源（院章、签名图、院徽）会解析失败，统一补 <base>
+  const baseHref = new URL(import.meta.env.BASE_URL || '/', window.location.origin).href;
+  const headTag = `<base href="${baseHref}">${titleTag}`;
 
   let withTitle: string;
   if (/<head[^>]*>/i.test(html)) {
     // 已有 head：把 title 注入到 <head> 末尾（在 </head> 之前）
-    withTitle = html.replace(/<\/head>/i, `${titleTag}</head>`);
+    withTitle = html.replace(/<\/head>/i, `${headTag}</head>`);
   } else if (/<html[^>]*>/i.test(html)) {
     // 有 html 但无 head：在 <html> 后插入 <head>title</head>
-    withTitle = html.replace(/(<html[^>]*>)/i, `$1<head>${titleTag}</head>`);
+    withTitle = html.replace(/(<html[^>]*>)/i, `$1<head>${headTag}</head>`);
   } else {
     // 没有 html 标签：由下方完整包装处理
     withTitle = html;
@@ -127,7 +130,7 @@ export function openPrintWindow(html: string, title: string): void {
   if (hasBody) {
     finalHtml = withToolbar.replace('</body>', `${autoPrintScript}</body>`);
   } else {
-    finalHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8">${titleTag}${printStyle}</head><body>${toolbar}<div class="print-content">${html}</div>${autoPrintScript}</body></html>`;
+    finalHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8">${headTag}${printStyle}</head><body>${toolbar}<div class="print-content">${html}</div>${autoPrintScript}</body></html>`;
   }
 
   w.document.open();
@@ -153,3 +156,4 @@ export function openPrintWindow(html: string, title: string): void {
     }
   }, 2000);
 }
+

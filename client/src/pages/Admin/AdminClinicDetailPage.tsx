@@ -430,7 +430,7 @@ const AdminClinicDetailPage: React.FC = () => {
     try {
       for (const assessmentId of selectedLinkIds) {
         try {
-          const ok = await linkAssessmentToClinicRecord(assessmentId, id);
+          const ok = await linkAssessmentToClinicRecord(assessmentId, id, record?.patientName);
           if (!ok) throw new Error('关联失败');
           okCount += 1;
         } catch (err) {
@@ -2463,7 +2463,7 @@ const AdminClinicDetailPage: React.FC = () => {
                           if (!id) return;
                           setLinkingId(candidate.id);
                           try {
-                            const ok = await linkAssessmentToClinicRecord(candidate.id, id);
+                            const ok = await linkAssessmentToClinicRecord(candidate.id, id, record?.patientName);
                             if (!ok) throw new Error('关联失败');
                             toast.success('历史报告已关联到本病历');
                             setLinkCandidates((prev) => prev.filter((item) => item.id !== candidate.id));

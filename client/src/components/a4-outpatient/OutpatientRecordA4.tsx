@@ -371,17 +371,19 @@ export function OutpatientRecordA4({
       <div
         className={`signature-block ${signature.stamped ? 'has-stamp' : ''}`}
       >
-        {signature.stamped && hospital.stamp && (
-          <Image
-            src={hospital.stamp}
-            alt="医院公章"
-            className="hospital-stamp"
-          />
-        )}
         <div className="signature-row">
           {signature.doctors.map((doc: PrintDoctor, idx: number) => (
             <div key={idx} className="signature-item">
-              <span className="sig-label">医师签名：</span>
+              <span className="sig-label">
+                医师签名：
+                {idx === 0 && signature.stamped && hospital.stamp && (
+                  <Image
+                    src={hospital.stamp}
+                    alt="医院公章"
+                    className="hospital-stamp"
+                  />
+                )}
+              </span>
               <div className="sig-line-box">
                 <span className="sig-name">{doc.name || '—'}</span>
                 {doc.signatureUrl && (
@@ -396,7 +398,16 @@ export function OutpatientRecordA4({
           ))}
           {signature.doctors.length === 0 && (
             <div className="signature-item">
-              <span className="sig-label">医师签名：</span>
+              <span className="sig-label">
+                医师签名：
+                {signature.stamped && hospital.stamp && (
+                  <Image
+                    src={hospital.stamp}
+                    alt="医院公章"
+                    className="hospital-stamp"
+                  />
+                )}
+              </span>
               <div className="sig-line-box">
                 <span className="sig-name">—</span>
               </div>

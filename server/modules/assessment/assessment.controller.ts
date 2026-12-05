@@ -44,31 +44,6 @@ export class AssessmentController {
     );
   }
 
-  @Get('unlinked')
-  async listUnlinked(
-    @Query('userName') userName?: string,
-  ): Promise<ClinicAssessmentResult[]> {
-    return this.assessmentService.listUnlinkedByUserName(userName || '');
-  }
-
-  @Post(':id/link')
-  async linkToClinicRecord(
-    @Param('id') id: string,
-    @Body() body: { clinicRecordId?: string },
-  ): Promise<{ linked: boolean }> {
-    const linked = await this.assessmentService.linkToClinicRecord(id, body.clinicRecordId || '');
-    return { linked };
-  }
-
-  @Post(':id/unlink')
-  async unlinkFromClinicRecord(
-    @Param('id') id: string,
-    @Body() body: { clinicRecordId?: string },
-  ): Promise<{ unlinked: boolean }> {
-    const unlinked = await this.assessmentService.unlinkFromClinicRecord(id, body.clinicRecordId || '');
-    return { unlinked };
-  }
-
   @Delete(':id/redo')
   async deleteForRedo(
     @Param('id') id: string,

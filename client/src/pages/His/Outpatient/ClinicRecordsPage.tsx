@@ -65,6 +65,7 @@ import { Badge } from '@client/src/components/ui/badge';
 import { deleteHospitalCertificate } from '@client/src/api/his';
 import { listPatientEmails, updatePatientEmail } from '@client/src/api/email';
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
+import { resolveCertificateRegNo } from '@client/src/utils/certificate-constants';
 import { getAssessmentsByClinicRecordId } from '@client/src/api/index';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import {
@@ -1634,13 +1635,38 @@ export default function ClinicRecordsPage() {
             body { margin: 0; padding: 0; }
             * { box-sizing: border-box; }
           `}</style>
-          <HospitalCertificatePrintComponent data={cert} />
+          <HospitalCertificatePrintComponent data={cert} stamped />
         </>
       );
-      openPrintWindow(html, `住院证 - ${cert.registrationNo}`);
+      openPrintWindow(html, `住院证 - ${resolveCertificateRegNo(cert)}`);
     } catch (err) {
       logger.error('打印住院证失败', err);
       toast.error('打印住院证失败');
+    }
+  };
+
+  // 导出住院证图片：与打印共用同一套 A4 版式
+  const handleExportHospitalCert = async (certId: string): Promise<void> => {
+    try {
+      const cert = await getHospitalCertificate(certId);
+      const HospitalCertificatePrintComponent = (await import('@client/src/components/HospitalCertificatePrint')).default;
+      const { renderToStaticMarkup } = await import('react-dom/server');
+      const html = renderToStaticMarkup(
+        <>
+          <style>{`
+            @page { size: A4; margin: 0; }
+            body { margin: 0; padding: 0; }
+            * { box-sizing: border-box; }
+          `}</style>
+          <HospitalCertificatePrintComponent data={cert} stamped />
+        </>
+      );
+      await exportHtmlAsA4Images(html, {
+        fileName: `住院证-${resolveCertificateRegNo(cert) || cert.id || ''}`,
+      });
+    } catch (err) {
+      logger.error('导出住院证失败', err);
+      toast.error('导出住院证失败');
     }
   };
 
@@ -4353,7 +4379,7 @@ export default function ClinicRecordsPage() {
                确认删除该住院证？
              </p>
              <p className="text-xs text-slate-400 mt-2">
-               住院证编号：{deletingCert?.registrationNo}
+               住院证编号：{deletingCert ? resolveCertificateRegNo(deletingCert) : ''}
              </p>
              <p className="text-xs text-red-500 mt-3">
                删除后无法恢复。
@@ -4430,15 +4456,35 @@ export default function ClinicRecordsPage() {
                            </Badge>
                          )}
                        </div>
-                       <Button
-                         variant="outline"
-                         size="sm"
-                         className="ml-3 btn-nowrap"
-                         onClick={() => handleViewCertFromList(cert.id)}
-                       >
-                         <Eye className="w-4 h-4 mr-1" />
-                         查看
-                       </Button>
+                       <div className="ml-3 flex items-center gap-1.5 shrink-0">
+                         <Button
+                           variant="outline"
+                           size="sm"
+                           className="btn-nowrap"
+                           onClick={() => void handlePrintHospitalCert(cert.id)}
+                         >
+                           <Printer className="w-4 h-4 mr-1" />
+                           打印
+                         </Button>
+                         <Button
+                           variant="outline"
+                           size="sm"
+                           className="btn-nowrap"
+                           onClick={() => void handleExportHospitalCert(cert.id)}
+                         >
+                           <ImageIcon className="w-4 h-4 mr-1" />
+                           导出图片
+                         </Button>
+                         <Button
+                           variant="outline"
+                           size="sm"
+                           className="btn-nowrap"
+                           onClick={() => handleViewCertFromList(cert.id)}
+                         >
+                           <Eye className="w-4 h-4 mr-1" />
+                           查看
+                         </Button>
+                       </div>
                      </div>
                    ))}
                </div>
@@ -4482,11 +4528,29 @@ export default function ClinicRecordsPage() {
                    background: '#fff',
                  }}
                >
-                 <HospitalCertificatePrint data={viewingCert} embedded />
+                 <HospitalCertificatePrint data={viewingCert} embedded stamped />
                </div>
              ) : null}
            </div>
            <DialogFooter className="flex-shrink-0 flex-nowrap overflow-x-auto no-scrollbar">
+             <Button
+               className="btn-nowrap"
+               variant="outline"
+               onClick={() => viewingCert && void handlePrintHospitalCert(viewingCert.id)}
+               disabled={!viewingCert}
+             >
+               <Printer className="w-4 h-4 mr-2" />
+               打印
+             </Button>
+             <Button
+               className="btn-nowrap"
+               variant="outline"
+               onClick={() => viewingCert && void handleExportHospitalCert(viewingCert.id)}
+               disabled={!viewingCert}
+             >
+               <ImageIcon className="w-4 h-4 mr-2" />
+               导出图片
+             </Button>
              <Button
                className="btn-nowrap"
                onClick={handleSendCertToPatient}
@@ -5054,3 +5118,4 @@ export default function ClinicRecordsPage() {
     </div>
   );
 }
+

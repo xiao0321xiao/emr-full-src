@@ -92,13 +92,15 @@ export function A4DocumentDialog({
         autoFocus={false}
         onFocusOutside={(e) => {
           const target = e.target as HTMLElement;
-          if (target.closest('[data-dropdown-panel]')) {
+          // 允许与 A4 弹窗内联的二级 Radix 确认框/下拉交互，否则 showConfirm
+          // 一打开就会把整个手术申请单判定为“失焦”并关闭。
+          if (target.closest('[data-dropdown-panel], [role="dialog"]')) {
             e.preventDefault();
           }
         }}
         onPointerDownOutside={(e) => {
           const target = e.target as HTMLElement;
-          if (target.closest('[data-dropdown-panel]')) {
+          if (target.closest('[data-dropdown-panel], [role="dialog"]')) {
             e.preventDefault();
           }
         }}

@@ -29,7 +29,7 @@ function escapeRegExp(text: string): string {
   return String(text || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
-function stripLeadingFieldHeading(text: string, label?: string): string {
+export function stripLeadingFieldHeading(text: string, label?: string): string {
   const lines = String(text || '').split(/\n+/);
   const headingRe = label
     ? new RegExp(`^【?\\s*${escapeRegExp(label)}\\s*】?\\s*[：: ]?\\s*`)
@@ -49,7 +49,14 @@ function stripLeadingFieldHeading(text: string, label?: string): string {
     }
     out.push(rawLine);
   }
-  return out.join('\n').trim();
+  let joined = out.join('\n').trim();
+  // 首行超长时上面的逐行判断会保留“既往史：”这类前缀，这里再按字段名去掉一次开头标签
+  if (label) {
+    joined = joined
+      .replace(new RegExp(`^【?\\s*${escapeRegExp(label)}\\s*】?\\s*[：:]\\s*`), '')
+      .trim();
+  }
+  return joined;
 }
 
 export interface NarrativeIdentityPatient {
@@ -71,7 +78,10 @@ export interface NarrativeIdentityPatient {
 export function sanitizeNarrativeIdentity(text: string, patient: NarrativeIdentityPatient | null | undefined): string {
   let s = String(text || '');
   if (!patient) return s;
-  if (patient.name) s = s.split(patient.name).join('患者');
+
+  // 姓名直接删除，不再替换成“患者”：句首通常已有“患者”，替换会得到“患者，患者”。
+  const name = String(patient.name || '').trim();
+  if (name) s = s.split(name).join('');
 
   const exactReplacements: Array<[string, string]> = [
     [patient.department || '', '相关科室'],
@@ -93,16 +103,25 @@ export function sanitizeNarrativeIdentity(text: string, patient: NarrativeIdenti
   const genderText = String(patient.gender || '').trim();
   const ageText = patient.age != null ? String(patient.age).trim() : '';
   if (genderText || ageText) {
-    const genderAlt = genderText === '男' ? '男性' : genderText === '女' ? '女性' : genderText;
-    const genderPart = [genderText, genderAlt].filter(Boolean).map(escapeRegExp).join('|');
-    const agePart = ageText ? `\\s*[，,、]?\\s*${escapeRegExp(ageText)}\\s*岁` : '';
-    if (genderPart || agePart) {
-      const re = new RegExp(`(?:${genderPart})?${agePart}`, 'g');
-      s = s.replace(re, '患者');
+    const genderAlt = genderText === '男' ? '男性|男' : genderText === '女' ? '女性|女' : escapeRegExp(genderText);
+    // 只删除紧跟在“患者/患者为”后的性别年龄短语，保留句子主干；
+    // 避免把“患者为17岁男性”拆成“患者为患者男性”，或把“患者，男，17岁”拆成“患者，患者”。
+    const genderAge = [
+      genderAlt && ageText ? `(?:${genderAlt})(?:[，,、\\s]*${escapeRegExp(ageText)}\\s*岁)?` : '',
+      ageText ? `${escapeRegExp(ageText)}\\s*岁${genderAlt ? `(?:[，,、\\s]*(?:${genderAlt}))?` : ''}` : '',
+    ].filter(Boolean).join('|');
+    if (genderAge) {
+      const re = new RegExp(`(患者(?:为)?)[，,、\\s]*(?:${genderAge})`, 'g');
+      s = s.replace(re, '$1');
     }
+    // “患者为”后面没有实际内容时，收成“患者”。
+    s = s.replace(/患者为(?=[，,。；;\s]|$)/g, '患者');
   }
+
   return s
+    .replace(/患者为患者/g, '患者')
     .replace(/患者[，,、\s]*患者/g, '患者')
+    .replace(/([，,、])\s*[，,、]+/g, '，')
     .replace(/相关科室\s*所在病区/g, '相关科室及所在病区')
     .trim();
 }
@@ -145,7 +164,7 @@ const DOC_SYSTEM: Record<string, string> = {
   'death-record':
     '你是死亡记录书写助理。请撰写死亡记录：入院情况、主要诊疗经过、病情恶化与抢救经过、死亡原因、死亡时间。信息不足处留占位横线，不得编造抢救用药、检查数值与死因诊断依据。',
   'clinic-field':
-    '你是精神科门诊病历书写助理。只撰写当前指定的那一个病历字段正文：不要分节，不要输出“会诊意见、病情摘要、会诊目的、会诊所见、建议与处理意见、主诉、现病史、既往史”等其他章节或字段标题；用规范、简洁的病历书面语，信息不足处留简短占位，不得编造具体检查数值、既往病史或诊断。',
+    '你是精神科门诊病历书写助理。只撰写当前指定的那一个病历字段正文：不要分节，不要输出“会诊意见、病情摘要、会诊目的、会诊所见、建议与处理意见、主诉、现病史、既往史”等其他章节或字段标题；用规范、简洁的病历书面语。正文不要写患者姓名、性别、年龄、登记号、就诊卡号等身份信息，统一用“患者”指代（表头已列出）。信息不足处写“未提供”，不得默认写“否认”或“无”，不得编造具体检查数值、既往病史或诊断。',
   default:
     '你是电子病历书写助理。请依据患者信息与现有草稿，撰写规范、条理清晰的病历文书内容；信息不足处用占位横线标注，不得编造检查数值、既往病史或诊断。',
 };
@@ -226,6 +245,9 @@ export async function generateDocText(params: GenerateDocParams): Promise<string
   }
   if (instruction && instruction.trim()) {
     userLines.push(`本次写作要求：${instruction.trim()}`);
+  }
+  if (docType === 'clinic-field') {
+    userLines.push('只写患者本次明确提供的信息；未采集到的既往史、个人史、家族史写“未提供”，不得默认用“否认”“无”代替，也不得编造。');
   }
   if (targetWords > 0) {
     userLines.push(`篇幅硬性要求：本字段正文不少于 ${targetWords} 个汉字；各段落充分展开、内容充实，逐条写明；严禁过早收尾、严禁大量留空或只写提纲；信息不足处按病历规范合理展开表述，但不得编造具体检查数值与既往病史。`);

@@ -343,15 +343,15 @@ export default function HospitalNavPage() {
                 <Building2 size={36} className="text-blue-300" />
               </div>
               <div>
-                <h1 className="text-2xl md:text-3xl font-bold tracking-wide">
+                <h1 className="text-3xl font-bold tracking-wide">
                   奶龙国第一人民医院
                 </h1>
-                <p className="text-blue-200 text-sm md:text-base mt-1">
+                <p className="text-blue-200 text-base mt-1">
                   数字化医院一站式工作台
                 </p>
               </div>
             </div>
-            <div className="text-right hidden sm:flex flex-col items-end gap-2">
+            <div className="text-right flex flex-col items-end gap-2">
               <Link
                 to="/"
                 className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-blue-200 bg-white/10 hover:bg-white/20 rounded-lg border border-white/10 transition-colors"
@@ -372,7 +372,7 @@ export default function HospitalNavPage() {
 
         {/* 数据概览条 */}
         <div className="max-w-7xl mx-auto px-6 pb-6">
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-4 gap-3">
             {statsData.map((stat, index) => (
               <div
                 key={index}
@@ -412,7 +412,7 @@ export default function HospitalNavPage() {
               自定义 <ChevronRight size={14} />
             </button>
           </div>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="grid grid-cols-4 gap-3">
             {quickItems.map((item, index) => (
               <Link
                 key={index}
@@ -445,7 +445,7 @@ export default function HospitalNavPage() {
                 {category.systems.length} 个系统
               </Badge>
             </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <div className="grid grid-cols-4 gap-4">
               {category.systems.map((system, sysIndex) => (
                 <Link
                   key={sysIndex}

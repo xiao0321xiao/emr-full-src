@@ -487,6 +487,9 @@
   white-space: nowrap;
   flex-shrink: 0;
   line-height: 1.4;
+  display: inline-block;
+  position: relative;
+  z-index: 3;
 }
 
 .a4-record-print .sig-line-box {
@@ -514,13 +517,17 @@
   opacity: 0.9;
 }
 
-/* 印章：右下角，完整显示不裁切 — 50mm 直径 */
+/* 印章：42mm，圆心对准“医师签名：”的冒号中心 */
 .a4-record-print .hospital-stamp {
   position: absolute;
-  right: 5mm;
-  bottom: 0;
-  width: 50mm;
-  height: 50mm;
+  /* “医师签名：”共五字宽，圆心对准第五字冒号，需向右偏移 2 个字 */
+  left: calc(50% + 2em);
+  top: 50%;
+  right: auto;
+  bottom: auto;
+  transform: translate(-50%, -50%);
+  width: 42mm;
+  height: 42mm;
   z-index: 1;
   opacity: 0.75;
   pointer-events: none;
@@ -528,11 +535,11 @@
   background: transparent;
 }
 
-/* 有印章时签名区底部留空间，避免印章被页边裁切 */
+/* 有印章时签名区保留足够高度，避免 42mm 印章下半部被页边裁切 */
 .a4-record-print .signature-block.has-stamp {
-  min-height: 55mm;
-  padding-right: 58mm;
-  padding-bottom: 15mm;
+  min-height: 40mm;
+  padding-right: 0;
+  padding-bottom: 8mm;
 }
 
 /* 打印日期：在签名行下方，右对齐 */

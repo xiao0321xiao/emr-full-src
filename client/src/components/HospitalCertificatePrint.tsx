@@ -3,6 +3,7 @@ import type { HospitalCertificate } from '@shared/api.interface';
 import { Image } from '@client/src/components/ui/image';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
+import { CERT_STAMP_SIZE_MM, resolveCertificateRegNo } from '@client/src/utils/certificate-constants';
 
 interface HospitalCertificatePrintProps {
   data: HospitalCertificate;
@@ -54,6 +55,8 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
   stamped = false,
 }) => {
   const FONT = '"SimSun", "宋体", serif';
+  // 后端未存登记号时与门诊/ HIS 列表同口径派生（ZZ + 记录 id 后 8 位），避免预览/打印/导出出现空登记号
+  const regNo = resolveCertificateRegNo(data);
   const FONT_SIZE = 22;
   const LINE_HEIGHT = 1.8;
 
@@ -149,7 +152,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                 textAlign: 'right',
               }}
             >
-              登记号：{data.registrationNo || ''}
+              登记号：{regNo}
             </div>
           </div>
         </div>
@@ -241,17 +244,53 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
             <span style={{ display: 'inline-block', marginLeft: 4, verticalAlign: 'bottom' }}>元</span>
           </div>
 
-          {/* 第9行：申请科室 / 开证医师（无下划线） */}
+          {/* 第9行：申请科室 / 开证医师（无下划线）；公章盖在开证医师姓名正中间 */}
           <div style={{ marginBottom: 18, lineHeight: LINE_HEIGHT }}>
             <span style={{ display: 'inline-block', width: '48%' }}>
               申请科室：{data.applyDepartment || ''}
             </span>
-            <span style={{ display: 'inline-block', width: '48%' }}>
-              开证医师：{data.prescribingDoctorName || ''}
+            <span style={{ display: 'inline-block', width: '48%', whiteSpace: 'nowrap' }}>
+              开证医师：
+              <span
+                style={{
+                  position: 'relative',
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  height: `${FONT_SIZE}px`,
+                  verticalAlign: 'text-bottom',
+                  lineHeight: 1,
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                <span style={{ position: 'relative', zIndex: 1, lineHeight: 1 }}>
+                  {data.prescribingDoctorName || ''}
+                </span>
+                {stamped && (
+                  <img
+                    src={stampImg}
+                    alt="医院业务专用章"
+                    style={{
+                      position: 'absolute',
+                      left: 'calc(50% + 0.09em)',
+                      top: '50%',
+                      transform: 'translate(-50%, -50%)',
+                      width: `${CERT_STAMP_SIZE_MM}mm`,
+                      height: `${CERT_STAMP_SIZE_MM}mm`,
+                      maxWidth: 'none',
+                      zIndex: 0,
+                      opacity: 0.82,
+                      mixBlendMode: 'multiply',
+                      pointerEvents: 'none',
+                      objectFit: 'contain',
+                    }}
+                  />
+                )}
+              </span>
             </span>
           </div>
 
-          {/* 医生签字 + 印章区：印章右下角绝对定位，5cm 直径完整显示不裁切 */}
+          {/* 医生签字区：印章已移到第9行开证医师姓名上，此处只放签名 */}
           <div
             style={{
               marginTop: 10,
@@ -323,25 +362,6 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                 marginTop: '6px',
               }}
             />
-
-            {/* 医院业务专用章：5cm 直径，右下角，不被任何容器裁切 */}
-            {stamped && (
-              <Image
-                src={stampImg}
-                alt="医院业务专用章"
-                style={{
-                  position: 'absolute',
-                  right: 0,
-                  bottom: '-8mm',
-                  width: '50mm',
-                  height: '50mm',
-                  zIndex: 0,
-                  opacity: 0.9,
-                  pointerEvents: 'none',
-                  objectFit: 'contain',
-                }}
-              />
-            )}
           </div>
         </div>
       </div>

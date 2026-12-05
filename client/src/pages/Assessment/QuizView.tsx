@@ -11,6 +11,9 @@ interface QuizViewProps {
   onTimestampsChange: (timestamps: number[]) => void;
   onComplete: (answers: number[], timestamps: number[]) => void;
   onBackHome: () => void;
+  /** 提交失败后重新进入答题时保持原题号，避免回到第 1 题 */
+  initialIndex?: number;
+  onIndexChange?: (index: number) => void;
 }
 
 export const QuizView: React.FC<QuizViewProps> = ({
@@ -21,10 +24,12 @@ export const QuizView: React.FC<QuizViewProps> = ({
   onTimestampsChange,
   onComplete,
   onBackHome,
+  initialIndex = 0,
+  onIndexChange,
 }) => {
-  const [currentIndex, setCurrentIndex] = useState(0);
+  const [currentIndex, setCurrentIndex] = useState(() => Math.max(0, initialIndex));
   const [selectedAnswer, setSelectedAnswer] = useState<number | null>(
-    answers[0] ?? null,
+    answers[initialIndex] ?? null,
   );
   const [answerTimestamps, setAnswerTimestamps] = useState<number[]>([]);
   const [submitHint, setSubmitHint] = useState<string | null>(null);
@@ -149,23 +154,34 @@ export const QuizView: React.FC<QuizViewProps> = ({
     ],
   );
 
+  const goToIndex = useCallback((index: number) => {
+    setCurrentIndex(index);
+    onIndexChange?.(index);
+  }, [onIndexChange]);
+
   const goToPrev = useCallback(() => {
     if (currentIndex > 0) {
-      setCurrentIndex(currentIndex - 1);
+      goToIndex(currentIndex - 1);
     }
-  }, [currentIndex]);
+  }, [currentIndex, goToIndex]);
 
   const goToNext = useCallback(() => {
     if (currentIndex < totalQuestions - 1) {
-      setCurrentIndex(currentIndex + 1);
+      goToIndex(currentIndex + 1);
     }
-  }, [currentIndex, totalQuestions]);
+  }, [currentIndex, totalQuestions, goToIndex]);
 
   const handleSubmit = useCallback(() => {
+    // 最后一题点击提交时，父组件 answers 可能尚未同步完；用本地 selectedAnswer 补齐当前题
+    const finalAnswers = [...answers];
+    if (selectedAnswer !== null && selectedAnswer !== undefined) {
+      finalAnswers[currentIndex] = selectedAnswer;
+    }
+
     // 严格逐题校验：以实际题数为准，answers 数组长度不足也算未答
     const firstUnanswered = (() => {
       for (let i = 0; i < totalQuestions; i += 1) {
-        const v = answers[i];
+        const v = finalAnswers[i];
         if (v === undefined || v === null || Number.isNaN(v)) return i;
       }
       return -1;
@@ -173,11 +189,11 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
     if (firstUnanswered !== -1) {
       const unansweredCount = Array.from({ length: totalQuestions }).filter((_, i) => {
-        const v = answers[i];
+        const v = finalAnswers[i];
         return v === undefined || v === null || Number.isNaN(v);
       }).length;
       setSubmitHint(`还有 ${unansweredCount} 题未作答，已跳转到第 ${firstUnanswered + 1} 题`);
-      setCurrentIndex(firstUnanswered);
+      goToIndex(firstUnanswered);
       return;
     }
 
@@ -186,9 +202,10 @@ export const QuizView: React.FC<QuizViewProps> = ({
     for (let i = 0; i < totalQuestions; i += 1) {
       if (finalTimestamps[i] === undefined) finalTimestamps[i] = Date.now();
     }
+    onAnswersChange(finalAnswers);
     onTimestampsChange(finalTimestamps);
-    onComplete(answers, finalTimestamps);
-  }, [answers, answerTimestamps, totalQuestions, onComplete, onTimestampsChange]);
+    onComplete(finalAnswers, finalTimestamps);
+  }, [answers, selectedAnswer, currentIndex, answerTimestamps, totalQuestions, onAnswersChange, onComplete, onTimestampsChange, goToIndex]);
 
   const isAnswered = selectedAnswer !== null && selectedAnswer !== undefined && (!isCurrentMultiSelect || selectedAnswer > 0);
 

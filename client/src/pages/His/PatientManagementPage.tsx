@@ -100,6 +100,11 @@ export default function PatientManagementPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deletingPatient, setDeletingPatient] = useState<PatientItem | null>(null);
 
+  // 批量删除
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
+  const [batchDeleting, setBatchDeleting] = useState(false);
+
   // 查看详情弹窗
   const [viewOpen, setViewOpen] = useState(false);
   const [viewingPatient, setViewingPatient] = useState<PatientItem | null>(null);
@@ -127,6 +132,7 @@ export default function PatientManagementPage() {
       });
       setPatients(result.items);
       setTotal(result.total);
+      setSelectedIds([]);
     } catch (e: unknown) {
       logger.error('加载患者列表失败', e);
       toast.error('加载患者列表失败');
@@ -272,8 +278,8 @@ export default function PatientManagementPage() {
       setPage(1);
     } catch (e: unknown) {
       logger.error('保存患者失败', e);
-      const err = e as { response?: { data?: { error?: { message?: string } } } };
-      toast.error(err.response?.data?.error?.message || '保存失败，请重试');
+      const err = e as { response?: { data?: { error?: { message?: string }; message?: string } } };
+      toast.error(err.response?.data?.error?.message || err.response?.data?.message || '保存失败，请重试');
     } finally {
       setSubmitting(false);
     }
@@ -296,8 +302,34 @@ export default function PatientManagementPage() {
       await loadPatients(page, keyword, statusFilter);
     } catch (e: unknown) {
       logger.error('删除患者失败', e);
-      const err = e as { response?: { data?: { error?: { message?: string } } } };
-      toast.error(err.response?.data?.error?.message || '删除失败，请重试');
+      const err = e as { response?: { data?: { error?: { message?: string }; message?: string } } };
+      toast.error(err.response?.data?.error?.message || err.response?.data?.message || '删除失败，请重试');
+    }
+  };
+
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const toggleSelectAll = () => {
+    setSelectedIds((prev) => (prev.length === patients.length ? [] : patients.map((p) => p.id)));
+  };
+
+  const handleBatchDeleteConfirm = async () => {
+    if (selectedIds.length === 0) return;
+    setBatchDeleting(true);
+    try {
+      const result = await api.his.batchDeletePatients(selectedIds);
+      toast.success(`已删除 ${result.deleted ?? selectedIds.length} 位患者`);
+      setBatchDeleteOpen(false);
+      setPage(1);
+      await loadPatients(1, keyword, statusFilter);
+    } catch (e: unknown) {
+      logger.error('批量删除患者失败', e);
+      const err = e as { response?: { data?: { error?: { message?: string }; message?: string } } };
+      toast.error(err.response?.data?.error?.message || err.response?.data?.message || '批量删除失败，请重试');
+    } finally {
+      setBatchDeleting(false);
     }
   };
 
@@ -341,10 +373,21 @@ export default function PatientManagementPage() {
           <h1 className="text-2xl font-bold text-slate-800">患者管理</h1>
           <p className="text-sm text-slate-500 mt-1">管理所有患者信息，共 {total} 人</p>
         </div>
-        <Button onClick={handleAdd}>
-          <Plus className="w-4 h-4 mr-2" />
-          添加患者
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            className="text-red-600 border-red-200 hover:bg-red-50"
+            disabled={selectedIds.length === 0 || loading}
+            onClick={() => setBatchDeleteOpen(true)}
+          >
+            <Trash2 className="w-4 h-4 mr-2" />
+            批量删除{selectedIds.length > 0 ? `（${selectedIds.length}）` : ''}
+          </Button>
+          <Button onClick={handleAdd}>
+            <Plus className="w-4 h-4 mr-2" />
+            添加患者
+          </Button>
+        </div>
       </div>
 
       {/* 搜索筛选区 */}
@@ -406,6 +449,14 @@ export default function PatientManagementPage() {
               <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-600">
+                    <th className="w-10 py-3 px-3">
+                      <input
+                        type="checkbox"
+                        aria-label="全选患者"
+                        checked={patients.length > 0 && selectedIds.length === patients.length}
+                        onChange={toggleSelectAll}
+                      />
+                    </th>
                     <th className="text-left py-3 px-3 font-medium">患者编号</th>
                     <th className="text-left py-3 px-3 font-medium">姓名</th>
                     <th className="text-left py-3 px-3 font-medium">性别</th>
@@ -422,6 +473,14 @@ export default function PatientManagementPage() {
                       key={p.id}
                       className="border-b border-slate-100 hover:bg-slate-50 transition-colors"
                     >
+                      <td className="py-3 px-3">
+                        <input
+                          type="checkbox"
+                          aria-label={`选择患者 ${p.name}`}
+                          checked={selectedIds.includes(p.id)}
+                          onChange={() => toggleSelect(p.id)}
+                        />
+                      </td>
                       <td className="py-3 px-3 font-mono text-blue-600">
                         {p.patientNo}
                       </td>
@@ -735,6 +794,30 @@ export default function PatientManagementPage() {
             <Button variant="destructive" onClick={handleDeleteConfirm}>
               <Trash2 className="w-4 h-4 mr-2" />
               确认删除
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 批量删除确认弹窗 */}
+      <Dialog open={batchDeleteOpen} onOpenChange={(open) => { if (!batchDeleting) setBatchDeleteOpen(open); }}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>批量删除患者</DialogTitle>
+          </DialogHeader>
+          <div className="py-2">
+            <p className="text-sm text-slate-600">
+              确定删除选中的 <span className="font-semibold text-red-600">{selectedIds.length}</span> 位患者吗？
+            </p>
+            <p className="text-sm text-slate-400 mt-2">删除会同步到线上，刷新后不会恢复。</p>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" disabled={batchDeleting} onClick={() => setBatchDeleteOpen(false)}>
+              取消
+            </Button>
+            <Button variant="destructive" disabled={batchDeleting} onClick={() => void handleBatchDeleteConfirm()}>
+              <Trash2 className="w-4 h-4 mr-2" />
+              {batchDeleting ? '删除中…' : '确认批量删除'}
             </Button>
           </DialogFooter>
         </DialogContent>

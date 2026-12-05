@@ -7690,6 +7690,9 @@ export class HisService implements OnModuleInit {
 
     const prescriptionNo = await this.generatePrescriptionNo();
 
+    const sendToPharmacy = dto.autoSendToPayment === true;
+    const now = new Date();
+
     const [result] = await this.db.transaction(async (tx) => {
       const [inserted] = await tx.insert(hisPrescriptions).values({
         prescriptionNo,
@@ -7703,8 +7706,9 @@ export class HisService implements OnModuleInit {
         diagnosis: dto.diagnosis,
         prescribingDoctor: dto.prescribingDoctor,
         totalAmount: totalAmount.toString(),
-        status: 'draft',
-        billingStatus: 'unbilled',
+        status: sendToPharmacy ? 'pending_dispense' : 'draft',
+        billingStatus: sendToPharmacy ? 'paid' : 'unbilled',
+        paidAt: sendToPharmacy ? now : null,
         remark: dto.remark,
       }).returning({ id: hisPrescriptions.id });
 
