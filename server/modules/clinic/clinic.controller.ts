@@ -342,6 +342,16 @@ export class ClinicController {
     });
   }
 
+  /**
+   * 患者端（未登录）只取「医生已转患者作答」的量表 key，不含病历正文。
+   * 不加 @NeedLogin()：手机扫码作答时通常没有登录态。
+   */
+  @Get(':id/self-scales')
+  async getSelfScales(@Param('id') id: string): Promise<{ keys: string[] }> {
+    const keys = await this.clinicService.getSelfScaleKeys(id);
+    return { keys };
+  }
+
   @NeedLogin()
   @Get(':id')
   async getOne(
