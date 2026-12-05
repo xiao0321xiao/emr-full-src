@@ -383,6 +383,16 @@ const ReportContent: React.FC<ReportContentProps> = ({
   // 是否展示维度分析表+图：至少有 2 个有分的维度
   const hasValidFactors = displayFactorEntries.length >= 2;
 
+  // 维度表「参考常模」列：所有因子都没有常模文本时整列不显示，避免一整列横杠
+  const hasFactorNormText = displayFactorEntries.some(
+    ([, f]) => Boolean(f?.normText && String(f.normText).trim() && String(f.normText).trim() !== '-'),
+  );
+
+  // 门诊报告没有住院信息时，不显示「住院号/出院日期/入院日期」三个空字段
+  const hasInpatientInfo = Boolean(
+    record.inpatientNo || record.dischargeDate || record.admissionDate,
+  );
+
   // 单因子/小题量量表：是否展示条目得分分布
   const showItemDistribution =
     scale.questions &&
@@ -1722,7 +1732,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
   const infoGridStyle: React.CSSProperties = {
     display: 'grid',
-    gridTemplateColumns: 'repeat(4, 1fr)',
+    // 门诊报告没有住院信息时只剩 5 个字段，单行铺满；有住院信息时 4 列两行
+    gridTemplateColumns: hasInpatientInfo ? 'repeat(4, 1fr)' : 'repeat(5, 1fr)',
     gap: '2px 0',
     fontSize: '13px',
     lineHeight: '2',
@@ -1742,6 +1753,23 @@ const ReportContent: React.FC<ReportContentProps> = ({
         @page {
           size: A4 portrait;
           margin: 20mm;
+          /* 打印件页脚：与导出图片 canvas 画的「第 N 页 共 M 页」同文同样式；
+             不写 font-family 会落回西文衬线，中文「页」会渲染成部首字「⻚」。 */
+          @bottom-center {
+            content: "第 " counter(page) " 页 共 " counter(pages) " 页";
+            font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
+            font-size: 10px;
+            color: #94a3b8;
+          }
+        }
+        /* 窄屏：报告单按 A4 真宽（210mm）显示，外层容器横向滑动查看整页。
+           此前窄屏改成流式 100% 宽，换行位置与打印件不同，手机看到的和打出来的是两份版式。 */
+        @media screen and (max-width: 768px) {
+          .report-content {
+            width: 210mm !important;
+            min-width: 210mm !important;
+            max-width: none !important;
+          }
         }
         @media print {
           html, body {
@@ -1846,6 +1874,14 @@ const ReportContent: React.FC<ReportContentProps> = ({
              page-break-inside: avoid !important;
              break-inside: avoid !important;
            }
+           /* 维度分析（表格+因子图）整块起页：与导出图片分页一致；ID 选择器用来压过
+              index.css 里 #report-content * { break-before: auto !important } 的重置 */
+           #report-content .report-section-factors {
+             page-break-before: always !important;
+             break-before: page !important;
+             page-break-inside: avoid !important;
+             break-inside: avoid !important;
+           }
            /* section间距微调 */
            .report-content .report-section {
              margin-top: 6px !important;
@@ -1947,7 +1983,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
         <div style={mainTitleStyle}>心理测评报告单</div>
 
         {/* 3. 量表名称 */}
-        <div style={subTitleStyle}>{scale.name}</div>
+        {/* 「（自评）/（他评）」与检查单、病历、咨询记录、患者端统一去掉；评定方式由签名区表达 */}
+        <div style={subTitleStyle}>{scale.name.replace(/[（(](?:自评|他评)[）)]/g, '').trim()}</div>
 
         {/* 4. 分隔线 + 测评日期（右上角） */}
         <div style={headerDividerStyle}>
@@ -1955,7 +1992,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
         </div>
 
         {/* 5. 患者信息栏（4列grid，两行） */}
-        <div style={infoGridStyle}>
+        <div style={infoGridStyle} className="report-info-grid">
           <div style={infoLabelStyle}>
             姓名：{record.isAnonymous ? '匿名' : record.userName || '-'}
           </div>
@@ -1963,9 +2000,13 @@ const ReportContent: React.FC<ReportContentProps> = ({
           <div style={infoLabelStyle}>年龄：{record.age ? formatAge(record.age, '-') : '-'}</div>
           <div style={infoLabelStyle}>文化程度：{record.education || '-'}</div>
           <div style={infoLabelStyle}>婚姻状况：{record.maritalStatus || '-'}</div>
-          <div style={infoLabelStyle}>住院号：{record.inpatientNo || '-'}</div>
-          <div style={infoLabelStyle}>出院日期：{record.dischargeDate ? formatChineseDate(record.dischargeDate) : '-'}</div>
-          <div style={infoLabelStyle}>入院日期：{record.admissionDate ? formatChineseDate(record.admissionDate) : '-'}</div>
+          {hasInpatientInfo && (
+            <>
+              <div style={infoLabelStyle}>住院号：{record.inpatientNo || '-'}</div>
+              <div style={infoLabelStyle}>出院日期：{record.dischargeDate ? formatChineseDate(record.dischargeDate) : '-'}</div>
+              <div style={infoLabelStyle}>入院日期：{record.admissionDate ? formatChineseDate(record.admissionDate) : '-'}</div>
+            </>
+          )}
         </div>
         </div>
       )}
@@ -3291,18 +3332,20 @@ const ReportContent: React.FC<ReportContentProps> = ({
                 >
                   均分
                 </th>
-                <th
-                  style={{
-                    border: `1px solid ${BORDER_COLOR}`,
-                    backgroundColor: TABLE_HEAD_BG,
-                    padding: '6px 4px',
-                    textAlign: 'center',
-                    fontWeight: 'bold',
-                    width: '16%',
-                  }}
-                >
-                  参考常模
-                </th>
+                {hasFactorNormText && (
+                  <th
+                    style={{
+                      border: `1px solid ${BORDER_COLOR}`,
+                      backgroundColor: TABLE_HEAD_BG,
+                      padding: '6px 4px',
+                      textAlign: 'center',
+                      fontWeight: 'bold',
+                      width: '16%',
+                    }}
+                  >
+                    参考常模
+                  </th>
+                )}
                 <th
                   style={{
                     border: `1px solid ${BORDER_COLOR}`,
@@ -3395,16 +3438,18 @@ const ReportContent: React.FC<ReportContentProps> = ({
                         ? rawScore.toFixed(2)
                         : avgScore.toFixed(2)}
                     </td>
-                    <td
-                      style={{
-                        border: `1px solid ${BORDER_COLOR}`,
-                        padding: '4px 4px',
-                        textAlign: 'center',
-                        color: '#666',
-                      }}
-                    >
-                      {normText}
-                    </td>
+                    {hasFactorNormText && (
+                      <td
+                        style={{
+                          border: `1px solid ${BORDER_COLOR}`,
+                          padding: '4px 4px',
+                          textAlign: 'center',
+                          color: '#666',
+                        }}
+                      >
+                        {normText}
+                      </td>
+                    )}
                     <td
                       style={{
                         border: `1px solid ${BORDER_COLOR}`,
@@ -3575,6 +3620,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {!hideFooter && (
         <div className="report-section report-footer">
         <div
+          className="report-sign-row"
           style={{
             borderTop: `1px solid ${BORDER_COLOR}`,
             marginTop: '20px',
@@ -3651,8 +3697,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
               </div>
             )}
           </div>
-          <div style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-            报告日期：{formatDate(safeCreatedAt)}
+          <div className="report-sign-date" style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+            报告日期：{formatChineseDate(safeCreatedAt)}
           </div>
         </div>
 

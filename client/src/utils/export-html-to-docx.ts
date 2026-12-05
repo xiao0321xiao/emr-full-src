@@ -96,6 +96,11 @@ export async function exportNodeToDocx(
       }
     }
 
+    // 屏幕专用控件（工具条、报告内容开关、AI 校对清单等）不进入 Word 正文
+    sourceNode
+      .querySelectorAll('.print-hide, .print\\:hidden, .export-hide-footer, .report-footer-static')
+      .forEach((el) => el.remove());
+
     const wrapper = document.createElement('div');
     wrapper.appendChild(sourceNode);
     document.body.appendChild(wrapper);

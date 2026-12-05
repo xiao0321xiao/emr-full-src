@@ -35,6 +35,7 @@ import type {
   ForgotPasswordResetRequest,
   ForgotPasswordResetResponse,
   GetAssessmentBatchResponse,
+  ReliabilityResult,
 } from '@shared/api.interface';
 
 export async function createAssessment(
@@ -145,15 +146,29 @@ export async function listUnlinkedAssessments(userName: string): Promise<ClinicA
   return response.data;
 }
 
+/** 给历史报告补算并保存可靠性评估（标记 backfilled，不伪装成实时采集） */
+export async function saveAssessmentReliability(
+  id: string,
+  reliability: ReliabilityResult,
+): Promise<boolean> {
+  const response = await axiosForBackend({
+    url: `/api/assessments/${encodeURIComponent(id)}/reliability`,
+    method: 'POST',
+    data: { reliability },
+  });
+  return Boolean((response.data as { updated?: boolean })?.updated);
+}
+
 /** 手动把一条历史测评关联到病历；不做姓名/日期自动绑定 */
 export async function linkAssessmentToClinicRecord(
   assessmentId: string,
   clinicRecordId: string,
+  patientName?: string,
 ): Promise<boolean> {
   const response = await axiosForBackend({
     url: `/api/assessments/${encodeURIComponent(assessmentId)}/link`,
     method: 'POST',
-    data: { clinicRecordId },
+    data: { clinicRecordId, patientName },
   });
   return Boolean((response.data as { linked?: boolean })?.linked);
 }

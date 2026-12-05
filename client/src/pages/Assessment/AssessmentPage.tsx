@@ -43,7 +43,10 @@ export const AssessmentPage: React.FC = () => {
   const taskPatientAge = searchParams.get('age')?.trim() ?? '';
   const clinicRecordNoParam = searchParams.get('clinicRecordNo')?.trim() ?? '';
   const staffMode = searchParams.get('staff') === '1' && Boolean(clinicRecordId);
-  // 医生开具（专属码/门诊开单）与患者自助分流：前者答完不出报告，由医师出 AI 综合报告单
+  // 专属测评码（患者自助、无病历）答完仍只显示完成页，不展示报告；
+  // 门诊病历里的评定（clinicRecordId）提交后必须进入报告页，否则“提交并生成报告”会停在完成页。
+  const isExternalCodeOnly = Boolean(assessmentCode && !clinicRecordId);
+  // 医生开具（门诊病历/专属码）的提示条仍使用该标记，与“提交后是否出报告”分开。
   const isDoctorOrdered = Boolean(clinicRecordId || assessmentCode);
 
   const scale = useMemo(() => {
@@ -77,6 +80,14 @@ export const AssessmentPage: React.FC = () => {
     return undefined;
   }, [scaleKey]);
 
+  /* 患者端不显示「（自评）/（他评）」这类医师侧标注（与医院任务扫码页一致）；
+     医护评定模式（staff=1）保留标注，避免医生选错评定口径。 */
+  const displayScale = useMemo(() => {
+    if (!scale || staffMode) return scale;
+    const name = scale.name.replace(/（自评）|（他评）|\(自评\)|\(他评\)/g, '').trim();
+    return name === scale.name ? scale : { ...scale, name };
+  }, [scale, staffMode]);
+
   const [phase, setPhase] = useState<AssessmentPhase>('info');
   const [userInfo, setUserInfo] = useState<UserInfo>({
     userName: '',
@@ -90,6 +101,7 @@ export const AssessmentPage: React.FC = () => {
     enableReliability: true,
   });
   const [answers, setAnswers] = useState<number[]>([]);
+  const [quizIndex, setQuizIndex] = useState(0);
   const [answerTimestamps, setAnswerTimestamps] = useState<number[]>([]);
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
@@ -100,6 +112,34 @@ export const AssessmentPage: React.FC = () => {
   const [clinicRecordNo, setClinicRecordNo] = useState(clinicRecordNoParam);
   const [infoReadOnly, setInfoReadOnly] = useState(false);
   const [batchState, setBatchState] = useState<BatchState | null>(null);
+
+  /* 单量表作答草稿：手机答长量表时刷新/误关会丢全部进度（批量模式本身已有 batchState 持久化）。
+     草稿含本人身份信息，只落在本机 localStorage，提交成功后立即删除。 */
+  type AssessmentDraft = {
+    answers: Array<number | null>;
+    timestamps: number[];
+    index: number;
+    userInfo?: UserInfo;
+  };
+  const draftStorageKey = `assessment-draft:v1:${scaleKey || 'na'}:${assessmentCode || 'na'}:${clinicRecordId || 'na'}:${taskId || 'na'}`;
+  const readAssessmentDraft = (): AssessmentDraft | null => {
+    try {
+      const raw = localStorage.getItem(draftStorageKey);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as AssessmentDraft;
+      return parsed && Array.isArray(parsed.answers) ? parsed : null;
+    } catch {
+      return null;
+    }
+  };
+  const removeAssessmentDraft = () => {
+    try {
+      localStorage.removeItem(draftStorageKey);
+    } catch {
+      /* ignore */
+    }
+  };
+  const [draftPrompt, setDraftPrompt] = useState<{ answered: number; index: number } | null>(null);
 
   // 测评码状态
   const [codeInfo, setCodeInfo] = useState<{
@@ -113,6 +153,8 @@ export const AssessmentPage: React.FC = () => {
   const [codeLoading, setCodeLoading] = useState(!!assessmentCode);
   const [codeScaleMismatch, setCodeScaleMismatch] = useState(false);
   const userInfoRef = useRef(userInfo);
+  /* 防重复提交：请求在飞时忽略再次提交，避免同一次作答落两条记录 */
+  const submittingRef = useRef(false);
   useEffect(() => {
     userInfoRef.current = userInfo;
   }, [userInfo]);
@@ -298,10 +340,69 @@ export const AssessmentPage: React.FC = () => {
     };
   }, []);
 
+  // 进入信息页时检查本机是否留有上次未提交的作答草稿（答题中不打扰）
+  useEffect(() => {
+    if (phase !== 'info') return;
+    const draft = readAssessmentDraft();
+    if (!draft) {
+      setDraftPrompt(null);
+      return;
+    }
+    const answered = draft.answers.filter((v) => v !== null && v !== undefined).length;
+    if (answered === 0) {
+      setDraftPrompt(null);
+      return;
+    }
+    setDraftPrompt({ answered, index: draft.index || 0 });
+  }, [phase, draftStorageKey]);
+
+  // 作答中把草稿写回本地（200ms 防抖）
+  useEffect(() => {
+    if (phase !== 'quiz' || !scale || batchState) return;
+    const answered = answers.filter((v) => v !== null && v !== undefined).length;
+    if (answered === 0) return;
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(
+          draftStorageKey,
+          JSON.stringify({
+            answers: answers.map((v) => (v === undefined ? null : v)),
+            timestamps: answerTimestamps,
+            index: quizIndex,
+            userInfo: userInfoRef.current,
+          }),
+        );
+      } catch {
+        /* 隐私模式无 localStorage，草稿不可用不影响作答 */
+      }
+    }, 200);
+    return () => clearTimeout(timer);
+  }, [answers, answerTimestamps, quizIndex, phase, scale, batchState, draftStorageKey]);
+
+  /* 恢复上次未提交的作答：答案、题号、身份一并还原，直接回到答题页 */
+  const handleResumeDraft = () => {
+    const draft = readAssessmentDraft();
+    setDraftPrompt(null);
+    if (!draft) return;
+    const restored: number[] = [];
+    draft.answers.forEach((v, i) => {
+      if (v !== null && v !== undefined) restored[i] = v;
+    });
+    if (draft.userInfo) {
+      setUserInfo((prev) => ({ ...prev, ...draft.userInfo }));
+      userInfoRef.current = { ...userInfoRef.current, ...draft.userInfo };
+    }
+    setAnswers(restored);
+    setAnswerTimestamps(Array.isArray(draft.timestamps) ? draft.timestamps : []);
+    setQuizIndex(Math.max(0, draft.index || 0));
+    setPhase('quiz');
+  };
+
   const handleStart = useCallback((info: UserInfo) => {
     setUserInfo(info);
     setAnswers([]);
     setAnswerTimestamps([]);
+    setQuizIndex(0);
     setPhase('quiz');
   }, []);
 
@@ -317,6 +418,8 @@ export const AssessmentPage: React.FC = () => {
   const submitAssessment = useCallback(
     async (finalAnswers: number[], timestamps: number[]) => {
       if (!scale) return;
+      if (submittingRef.current) return;
+      submittingRef.current = true;
 
       setPhase('submitting');
       setSubmitError(null);
@@ -367,6 +470,9 @@ export const AssessmentPage: React.FC = () => {
            userToken ?? undefined,
          );
 
+        // 单量表作答已落库，删掉本机草稿；批量模式由 batchState 自己管理进度
+        if (!batchState) removeAssessmentDraft();
+
         // 批量模式：判断是否还有下一个量表
         if (batchState && batchState.scales.length > 1) {
           const { state: nextState, hasNext, nextScale } = advanceBatch(
@@ -385,8 +491,8 @@ export const AssessmentPage: React.FC = () => {
           // 最后一个量表：清空队列
           clearBatchState();
           setBatchState(null);
-          if (isDoctorOrdered) {
-            // 医生开具：不跳报告页，只提示由医师出具综合报告单
+          if (isExternalCodeOnly) {
+            // 专属测评码：答完不出报告，由医师出综合报告单
             setPhase('done');
             return;
           }
@@ -398,8 +504,8 @@ export const AssessmentPage: React.FC = () => {
           return;
         }
 
-        // 医生开具的单量表：同样不展示报告
-        if (isDoctorOrdered) {
+        // 医生开具的单量表：专属码不出报告；门诊评定跳报告页
+        if (isExternalCodeOnly) {
           setPhase('done');
           return;
         }
@@ -426,9 +532,11 @@ export const AssessmentPage: React.FC = () => {
                 : '提交失败，请稍后重试';
         setSubmitError(serverMsg || fallback);
         setPhase('quiz');
+      } finally {
+        submittingRef.current = false;
       }
     },
-     [scale, navigate, clinicRecordId, clinicRecordNo, batchState, assessmentCode, isDoctorOrdered],
+     [scale, navigate, clinicRecordId, clinicRecordNo, batchState, assessmentCode, isExternalCodeOnly],
   );
 
   const staffExitUrl = staffMode && clinicRecordId ? `/clinic/record/${clinicRecordId}` : '/';
@@ -650,27 +758,59 @@ export const AssessmentPage: React.FC = () => {
       )}
 
       {phase === 'info' && (
-        <InfoForm
-          scale={scale}
-          userInfo={userInfo}
-          onStart={handleStart}
-          onBack={handleBackHome}
-          settings={settings ?? undefined}
-          readOnly={infoReadOnly}
-          startLabel={staffMode ? '开始评定' : '开始答题'}
-          backLabel={staffMode ? '返回病历' : '返回首页'}
-        />
+        <>
+          {draftPrompt && (
+            <div className="mb-3 rounded-lg border border-[#90cdf4] bg-[#ebf8ff] px-4 py-3">
+              <p className="mb-2 text-sm leading-relaxed text-[#2c5282]">
+                检测到上次未提交的作答：
+                {scale ? `「${scale.name.replace(/（自评）|（他评）|\(自评\)|\(他评\)/g, '').trim()}」` : ''}
+                已答 {draftPrompt.answered} 题。
+              </p>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  className="flex-1 rounded-md bg-[#3182ce] px-3 py-2 text-sm font-medium text-white hover:bg-[#2c5282]"
+                  onClick={handleResumeDraft}
+                >
+                  继续上次作答
+                </button>
+                <button
+                  type="button"
+                  className="flex-1 rounded-md border border-[#90cdf4] bg-white px-3 py-2 text-sm text-[#2c5282] hover:bg-[#f0f9ff]"
+                  onClick={() => {
+                    removeAssessmentDraft();
+                    setDraftPrompt(null);
+                  }}
+                >
+                  重新开始
+                </button>
+              </div>
+            </div>
+          )}
+          <InfoForm
+            scale={displayScale}
+            userInfo={userInfo}
+            onStart={handleStart}
+            onBack={handleBackHome}
+            settings={settings ?? undefined}
+            readOnly={infoReadOnly}
+            startLabel={staffMode ? '开始评定' : '开始答题'}
+            backLabel={staffMode ? '返回病历' : '返回首页'}
+          />
+        </>
       )}
 
       {phase === 'quiz' && (
         <QuizView
-          scale={scale}
+          scale={displayScale}
           autoNext={userInfo.autoNext}
           answers={answers}
           onAnswersChange={setAnswers}
           onTimestampsChange={setAnswerTimestamps}
           onComplete={handleComplete}
           onBackHome={handleBackHome}
+          initialIndex={quizIndex}
+          onIndexChange={setQuizIndex}
         />
       )}
 

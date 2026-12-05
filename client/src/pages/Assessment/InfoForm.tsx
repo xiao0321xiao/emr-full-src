@@ -125,7 +125,8 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
         </p>
         <div className="mt-4 flex items-center gap-4 text-sm text-gray-500">
           <span>共 {scale.total} 题</span>
-          <span>预计 {Math.max(3, Math.round(scale.total * 0.3))} 分钟</span>
+          {/* 单题约 25 秒：1 题的量表不能也写「3 分钟」，与「共 N 题」矛盾 */}
+          <span>预计 {Math.max(1, Math.round(scale.total * 0.4))} 分钟</span>
         </div>
       </div>
 
@@ -239,13 +240,13 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
                 <label className="mb-1.5 block text-sm font-medium text-gray-700">
                   文化程度
                 </label>
-               {readOnly ? (
+               {readOnly && formData.education ? (
                  <div className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
-                   {formData.education || '-'}
+                   {formData.education}
                  </div>
                ) : (
                  <Select
-                   value={formData.education}
+                   value={formData.education || undefined}
                    onValueChange={(val) =>
                      setFormData((prev) => ({ ...prev, education: val }))
                    }
@@ -268,13 +269,13 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
                <label className="mb-1.5 block text-sm font-medium text-gray-700">
                  婚姻状况
                </label>
-               {readOnly ? (
+               {readOnly && formData.maritalStatus ? (
                  <div className="rounded-md bg-gray-50 px-3 py-2 text-sm text-gray-500">
-                   {formData.maritalStatus || '-'}
+                   {formData.maritalStatus}
                  </div>
                ) : (
                  <Select
-                   value={formData.maritalStatus}
+                   value={formData.maritalStatus || undefined}
                    onValueChange={(val) =>
                      setFormData((prev) => ({ ...prev, maritalStatus: val }))
                    }
@@ -381,3 +382,4 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
 };
 
 export default InfoForm;
+

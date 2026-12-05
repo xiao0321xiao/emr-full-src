@@ -2,14 +2,15 @@ import React, { useEffect, useState, useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { useParams, useNavigate, useSearchParams, Link } from 'react-router-dom';
 import { ErrorBoundary } from 'react-error-boundary';
-import { getAssessment, getPublicSettings } from '@client/src/api';
+import { getAssessment, getPublicSettings, saveAssessmentReliability } from '@client/src/api';
+import { buildBackfilledReliability } from '@client/src/utils/reliability-backfill';
 import { getClinicRecord } from '@client/src/api/clinic';
 import { scales, SCALE_LIST_FOR_EXAM } from '@client/src/data/scales';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import ReportContent from '@client/src/components/ReportContent';
 import { exportWord } from '@client/src/utils/reportExport';
 import { exportA4PagedImages } from '@client/src/utils/export-a4-image';
-import { Home, Printer, Image, FileText, Loader2, ArrowLeft, AlertTriangle, X, Eye } from 'lucide-react';
+import { Home, Printer, Image, FileText, Loader2, ArrowLeft, AlertTriangle, X, Eye, ShieldCheck } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
@@ -86,6 +87,7 @@ const ReportPage: React.FC = () => {
   const [exporting, setExporting] = useState<'image' | 'word' | null>(null);
   const [showReliability, setShowReliability] = useState(true);
   const [viewMode, setViewMode] = useState(false);
+  const [reliabilitySaving, setReliabilitySaving] = useState(false);
 
   useEffect(() => {
     if (!recordId) {
@@ -166,6 +168,31 @@ const ReportPage: React.FC = () => {
   // 双签只读回显：优先记录已保存的测试人/复核人，缺失回退当前登录医生
   const testerName = record?.testerName || signDoctorName;
   const reviewerName = record?.reviewerName || signDoctorName;
+
+  const reliabilityMissing = Boolean(
+    record && (!record.reliability || typeof record.reliability !== 'object' || !record.reliability.level)
+  );
+
+  const handleBackfillReliability = async () => {
+    if (!record || reliabilitySaving) return;
+    const next = buildBackfilledReliability(record.answers, record.durationMs);
+    if (!next) {
+      toast.error('缺少答题记录或答题时长，无法补算可靠性评估');
+      return;
+    }
+    setReliabilitySaving(true);
+    try {
+      const ok = await saveAssessmentReliability(record.id, next);
+      if (!ok) throw new Error('保存失败');
+      setRecord((prev) => (prev ? { ...prev, reliability: next } : prev));
+      toast.success('已增加可靠性评估（历史补算）');
+    } catch (err) {
+      logger.error('补算可靠性评估失败', err);
+      toast.error('可靠性评估保存失败，请稍后重试');
+    } finally {
+      setReliabilitySaving(false);
+    }
+  };
 
   // 报告渲染错误的兜底 UI
   const reportErrorFallback = (params: { error: unknown }) => {
@@ -323,8 +350,16 @@ const ReportPage: React.FC = () => {
         </button>
       </div>
 
-      {/* 报告内容 */}
-      <div className="px-4 print:px-0 print:max-w-none">
+      {/* 窄屏提示：A4 按真实宽度显示，需左右滑动（屏幕宽度足够放下 794px 时自动隐藏） */}
+      <style>{'@media (min-width: 826px) { .a4-scroll-hint { display: none !important; } } @media print { .a4-scroll-hint { display: none !important; } }'}</style>
+      <div className="a4-scroll-hint px-4 pb-2">
+        <div className="text-[12px] text-gray-500 bg-gray-100 rounded-md px-3 py-1.5">
+          A4 版式按真实宽度显示，可左右滑动查看整页
+        </div>
+      </div>
+
+      {/* 报告内容：A4 固定 210mm，窄屏改为容器内横向滚动，避免整页被撑宽 */}
+      <div className="px-4 print:px-0 print:max-w-none overflow-x-auto print:overflow-visible">
         {isRecordIncomplete ? (
           <div className="bg-white rounded-lg p-6 mb-4" style={{ boxShadow: '0 2px 8px rgba(0,0,0,0.06)' }}>
             <div className="flex items-start gap-3 mb-3">
@@ -365,6 +400,16 @@ const ReportPage: React.FC = () => {
       {/* 底部操作按钮 - 打印时隐藏 */}
       <div className="print:hidden max-w-[800px] mx-auto px-4 mt-8 mb-10">
         <div className="bg-white rounded-lg shadow-sm p-4 flex flex-wrap items-center justify-center gap-3">
+          {reliabilityMissing && (
+            <button
+              onClick={() => void handleBackfillReliability()}
+              disabled={reliabilitySaving}
+              className="inline-flex items-center gap-2 px-5 py-2.5 border border-[#3182ce] text-[#3182ce] rounded-lg hover:bg-[#ebf8ff] transition-colors text-[15px] font-medium disabled:opacity-60"
+            >
+              {reliabilitySaving ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
+              增加可靠性评估
+            </button>
+          )}
           <button
             onClick={handleGoBack}
             className="inline-flex items-center gap-2 px-5 py-2.5 border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors text-[15px] font-medium"
