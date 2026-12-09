@@ -153,245 +153,43 @@ const ClinicListPage = () => {
     setError(null);
     setIsUnauthorized(false);
 
-    // 增量同步：将 HIS 本地病历同步到 clinic_records，确保 LEKE 列表全部可见
     try {
-      const synced = syncHisOutpatientToClinicRecords();
-      if (synced > 0) {
-        logger.info(`已从 HIS 增量同步 ${synced} 条病历到 LEKE 列表`);
-      }
-    } catch (e) {
-      logger.warn('HIS 病历同步失败', e);
-    }
-
-    // 先读本地病历（全部）
-    const localRecords: LocalClinicRecord[] = getLocalRecords();
-
-    // 读取手动上传的病历
-    let uploadedRecords: MergedRecord[] = [];
-    try {
-      const raw = localStorage.getItem(UPLOADED_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as Array<{
-          id: string;
-          recordName: string;
-          visitDate: string;
-          department: string;
-          diagnosis: string;
-          content: string;
-          createdAt: number;
-        }>;
-        uploadedRecords = parsed.map((r): MergedRecord & { _isUploaded: boolean } => ({
-          id: r.id,
-          recordNo: r.recordName,
-          patientName: '我',
-          gender: '',
-          age: '',
-          phone: '',
-          department: r.department,
-          departments: [r.department],
-          visitDate: r.visitDate,
-          chiefComplaint: r.content.slice(0, 50),
-          presentIllness: r.content,
-          pastHistory: '',
-          personalHistory: '',
-          familyHistory: '',
-          physicalExam: {
-            consciousness: [],
-            orientation: [],
-            perception: [],
-            thinking: [],
-            emotion: [],
-            cognition: [],
-            behavior: [],
-            general: '',
-            notes: '',
-          },
-          auxiliaryExam: '',
-          diagnoses: r.diagnosis
-            ? [{ diseaseKey: r.diagnosis, displayName: r.diagnosis } as unknown as import('@shared/api.interface').ClinicRecord['diagnoses'][number]]
-            : [],
-          nonDrugTreatment: '',
-          healthEducation: '',
-          prescriptions: [],
-          treatmentPlan: [],
-          doctorName: '',
-          signatureHidden: [],
-          userId: '',
-          createdAt: new Date(r.createdAt).toISOString(),
-          updatedAt: new Date(r.createdAt).toISOString(),
-          _isLocal: true,
-          _isUploaded: true,
-        }));
-      }
-    } catch {
-      uploadedRecords = [];
-    }
-
-    const localMerged: MergedRecord[] = localRecords
-      .map((r) => ({
-        id: r.id,
-        recordNo: r.recordNo,
-        patientName: r.patientName,
-        gender: r.gender,
-        age: r.age,
-        phone: r.phone,
-        department: r.department,
-        departments: r.departments || [],
-        visitDate: r.visitDate,
-        chiefComplaint: r.chiefComplaint,
-        presentIllness: r.presentIllness,
-        pastHistory: r.pastHistory,
-        personalHistory: r.personalHistory,
-        familyHistory: r.familyHistory,
-        physicalExam: {
-          consciousness: r.physicalExam?.consciousness ?? [],
-          orientation: r.physicalExam?.orientation ?? [],
-          perception: r.physicalExam?.perception ?? [],
-          thinking: r.physicalExam?.thinking ?? [],
-          emotion: r.physicalExam?.emotion ?? [],
-          cognition: r.physicalExam?.cognition ?? [],
-          behavior: r.physicalExam?.behavior ?? [],
-          general: r.physicalExam?.general ?? '',
-          notes: r.physicalExam?.notes ?? '',
-        },
-        auxiliaryExam: r.auxiliaryExam ?? '',
-        diagnoses: (r.diagnoses ?? []).map((d) => ({
-          diseaseKey: d.diseaseKey || '',
-          displayName: d.customName || d.diseaseKey || '',
-          severity: d.severity,
-          subtype: d.subtype,
-          course: d.course,
-          isSuspected: d.isSuspected,
-        })),
-        nonDrugTreatment: r.nonDrugTreatment,
-        healthEducation: r.healthEducation,
-        prescriptions: (r.prescriptions ?? []).map((p) => ({
-          drugKey: p.drugKey || '',
-          drugName: p.customName || p.drugKey || '',
-          form: p.form || '',
-          specLabel: p.specLabel || '',
-          manufacturer: p.manufacturer || '',
-          dosage: p.dosageAmount || p.dosage || '',
-          frequency: p.frequency || '',
-          timeOfDay: p.timing || '',
-          route: p.route || '',
-          usage: p.usage || '',
-          durationDays: p.durationDays ? Number(p.durationDays) : undefined,
-          quantity: p.quantity ? Number(p.quantity) : undefined,
-          dosageMode: p.dosageMode,
-          morningDosage: p.morningDosage,
-          noonDosage: p.noonDosage,
-          eveningDosage: p.eveningDosage,
-          bedtimeDosage: p.bedtimeDosage,
-          frequencyPreset: p.frequencyPreset,
-        })),
-        treatmentPlan: r.treatmentPlan || [],
-        doctorName: '',
-        signatureHidden: r.signatureHidden || [],
-        userId: '',
-        createdAt: new Date(r.createdAt).toISOString(),
-        updatedAt: new Date(r.createdAt).toISOString(),
-        _isLocal: true,
-      }));
-
-    try {
-      // 全量拉取服务端记录（循环分页拉取直到拿完），再在客户端做统一分页
+      // 只展示服务端真实数据，循环分页拉取直到拿完，再在客户端做统一分页
       const firstResult = await listMyClinicRecords({
         page: 1,
         pageSize: SERVER_FETCH_PAGE_SIZE,
       });
       const allServerItems: ClinicRecord[] = firstResult.items || [];
       const serverTotal = firstResult.total ?? allServerItems.length;
-
-      // 如果总数超过第一页数量，继续拉取剩余页
       if (serverTotal > allServerItems.length) {
         const remainingPages = Math.ceil(serverTotal / SERVER_FETCH_PAGE_SIZE);
         for (let p = 2; p <= remainingPages; p++) {
-          try {
-            const more = await listMyClinicRecords({
-              page: p,
-              pageSize: SERVER_FETCH_PAGE_SIZE,
-            });
-            allServerItems.push(...(more.items || []));
-          } catch {
-            break;
-          }
+          const more = await listMyClinicRecords({
+            page: p,
+            pageSize: SERVER_FETCH_PAGE_SIZE,
+          });
+          allServerItems.push(...(more.items || []));
         }
       }
-
-      // 清理本地缓存中已在服务端不存在的僵尸 UUID 记录
-      const serverIds = new Set(allServerItems.map((r) => r.id));
-      cleanupOrphanServerRecords(serverIds);
-
-      const localOnly = localMerged.filter((r) => !serverIds.has(r.id));
-      // 合并手动上传记录（去重）
-      const uploadedOnly = uploadedRecords.filter((r) => !serverIds.has(r.id) && !localOnly.find((l) => l.id === r.id));
-      const allLocal = [...uploadedOnly, ...localOnly];
-      // 本地记录按ID去重（防止上传记录与本地记录ID冲突）
-      const localSeen = new Set<string>();
-      const dedupedLocal = allLocal.filter((r) => {
-        if (localSeen.has(r.id)) return false;
-        localSeen.add(r.id);
-        return true;
-      });
-
-      // 合并全部记录（服务端全量 + 本地独有），按ID全局去重
-      const mergedSeen = new Set<string>();
-      const allMerged: MergedRecord[] = [];
-      for (const r of dedupedLocal) {
-        if (!mergedSeen.has(r.id)) {
-          mergedSeen.add(r.id);
-          allMerged.push(r);
-        }
-      }
-      for (const r of allServerItems) {
-        if (!mergedSeen.has(r.id)) {
-          mergedSeen.add(r.id);
-          allMerged.push(r);
-        }
-      }
-
-      // 排序与分页统一在渲染层按“就诊日期倒序”计算
-      setAllRecords(allMerged);
+      setAllRecords(allServerItems);
     } catch (err: unknown) {
       const axiosErr = err as {
         response?: { status?: number; data?: { error?: { message?: string } } };
       };
+      setAllRecords([]);
       if (axiosErr.response?.status === 401) {
-        logger.warn('加载我的病历失败：未登录（401），仅展示本地数据');
         setIsUnauthorized(true);
-        // 未登录也展示本地+上传记录
-        const allLocal = [...uploadedRecords, ...localMerged];
-        // 按ID去重，避免上传记录与本地记录ID冲突
-        const seen = new Set<string>();
-        const deduped = allLocal.filter((r) => {
-          if (seen.has(r.id)) return false;
-          seen.add(r.id);
-          return true;
-        });
-        setAllRecords(deduped);
       } else {
         logger.error('加载我的病历失败', err);
-        // 其他错误：仍展示本地+上传记录
-        const allLocal = [...uploadedRecords, ...localMerged];
-        // 按ID去重，避免上传记录与本地记录ID冲突
-        const seen = new Set<string>();
-        const deduped = allLocal.filter((r) => {
-          if (seen.has(r.id)) return false;
-          seen.add(r.id);
-          return true;
-        });
-        setAllRecords(deduped);
         setError(
           axiosErr.response?.data?.error?.message ||
-            '当前为离线数据（云端加载失败）',
+            '云端病历加载失败，请稍后重试',
         );
       }
     } finally {
       setLoading(false);
     }
   };
-
   useEffect(() => {
     loadRecords();
   }, []);
