@@ -1450,6 +1450,18 @@ export async function saveOperatingRooms(
   return res.data;
 }
 
+export async function getPreopVisits(): Promise<Record<string, unknown>[]> {
+  const res = await axiosForBackend.get('/api/his/preop-visits');
+  return res.data;
+}
+
+export async function savePreopVisits(
+  visits: Record<string, unknown>[],
+): Promise<{ success: boolean; count: number }> {
+  const res = await axiosForBackend.put('/api/his/preop-visits', visits);
+  return res.data;
+}
+
 export async function getFeeDetail(id: string): Promise<Record<string, unknown> | null> {
   const res = await axiosForBackend.get(`/api/his/fee-details/${id}`);
   return res.data;
