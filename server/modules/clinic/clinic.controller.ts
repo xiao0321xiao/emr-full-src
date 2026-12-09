@@ -10,7 +10,6 @@ import {
   Req,
   NotFoundException,
 } from '@nestjs/common';
-import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import {
   IsString,
@@ -314,7 +313,6 @@ class BatchDeleteDto implements BatchDeleteClinicRecordsRequest {
 export class ClinicController {
   constructor(private readonly clinicService: ClinicService) {}
 
-  @NeedLogin()
   @Post()
   async create(
     @Req() req: Request,
@@ -324,7 +322,6 @@ export class ClinicController {
     return this.clinicService.create({ userId, dto });
   }
 
-  @NeedLogin()
   @Get('mine')
   async listMine(
     @Req() req: Request,
@@ -352,7 +349,6 @@ export class ClinicController {
     return { keys };
   }
 
-  @NeedLogin()
   @Get(':id')
   async getOne(
     @Param('id') id: string,
@@ -360,7 +356,6 @@ export class ClinicController {
     return this.clinicService.getById(id);
   }
 
-  @NeedLogin()
   @Patch(':id')
   async update(
     @Req() req: Request,
@@ -371,14 +366,12 @@ export class ClinicController {
     await this.clinicService.update({ id, userId, dto });
   }
 
-  @NeedLogin()
   @Delete(':id')
   async remove(@Req() req: Request, @Param('id') id: string): Promise<void> {
     const { userId } = req.userContext;
     await this.clinicService.delete(id, userId);
   }
 
-  @NeedLogin()
   @Post('batch-delete')
   async batchRemove(
     @Req() req: Request,
@@ -452,7 +445,6 @@ class SyncPatientDto implements SyncPatientRequest {
 export class ClinicPatientsController {
   constructor(private readonly clinicService: ClinicService) {}
 
-  @NeedLogin()
   @Get('search')
   async search(
     @Req() req: Request,
@@ -472,7 +464,6 @@ export class ClinicPatientsController {
    * 同步门诊患者信息到 EMR 患者库（his_patients）
    * 按 patient_no 匹配：存在则更新，不存在则创建
    */
-  @NeedLogin()
   @Post('sync')
   async sync(
     @Body() dto: SyncPatientDto,
@@ -517,7 +508,6 @@ export class ClinicCustomDiagnosesController {
     return { items };
   }
 
-  @NeedLogin()
   @Post()
   async create(
     @Req() req: Request,
@@ -527,7 +517,6 @@ export class ClinicCustomDiagnosesController {
     return this.clinicService.createCustomDiagnosis(userId, dto);
   }
 
-  @NeedLogin()
   @Patch(':id')
   async update(
     @Req() req: Request,
@@ -538,7 +527,6 @@ export class ClinicCustomDiagnosesController {
     return this.clinicService.updateCustomDiagnosis(userId, id, dto);
   }
 
-  @NeedLogin()
   @Delete(':id')
   async remove(
     @Req() req: Request,
