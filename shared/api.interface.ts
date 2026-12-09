@@ -1592,6 +1592,7 @@ export interface HisCreateDepartmentRequest {
 }
 
 export interface HisUpdateDepartmentRequest {
+  code?: string;
   name?: string;
   deptType?: 'clinical' | 'medical_tech' | 'functional';
   description?: string;
