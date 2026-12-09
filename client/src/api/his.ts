@@ -1487,6 +1487,18 @@ export async function savePacuRecords(
   return res.data;
 }
 
+export async function getSurgeryRecords(): Promise<Record<string, unknown>[]> {
+  const res = await axiosForBackend.get('/api/his/surgery-records');
+  return res.data;
+}
+
+export async function saveSurgeryRecords(
+  records: Record<string, unknown>[],
+): Promise<{ success: boolean; count: number }> {
+  const res = await axiosForBackend.put('/api/his/surgery-records', records);
+  return res.data;
+}
+
 export async function getFeeDetail(id: string): Promise<Record<string, unknown> | null> {
   const res = await axiosForBackend.get(`/api/his/fee-details/${id}`);
   return res.data;
