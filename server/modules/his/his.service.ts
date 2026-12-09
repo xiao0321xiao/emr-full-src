@@ -7020,6 +7020,7 @@ export class HisService implements OnModuleInit {
         '%aaaa%', '%bbbb%', '%123%', '%abc%', '%asdf%',
         '%test_user%', '%测试用户%', '%测试病人%',
         '%随机%', '%生成%', '%seed%', '%Seed%',
+        '%验证患者%', '%心理患者%', '%测试患者%',
       ];
       const testNames = [
         '星夜迷茫', '李井美', '测试医生', '门诊测试', '测试门诊',
@@ -7240,6 +7241,7 @@ export class HisService implements OnModuleInit {
         '%aaaa%', '%bbbb%', '%123%', '%abc%', '%asdf%',
         '%test_user%', '%测试用户%', '%测试病人%',
         '%随机%', '%生成%', '%seed%', '%Seed%',
+        '%验证患者%', '%心理患者%', '%测试患者%',
       ];
 
       // 明确的测试姓名列表（精确匹配）
