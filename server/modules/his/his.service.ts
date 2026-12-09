@@ -3369,6 +3369,15 @@ export class HisService implements OnModuleInit {
     if (!existing) throw new NotFoundException('科室不存在');
 
     const patch: any = {};
+    if (dto.code !== undefined && dto.code !== existing.code) {
+      const [dup] = await this.db
+        .select({ id: hisDepartments.id })
+        .from(hisDepartments)
+        .where(eq(hisDepartments.code, dto.code))
+        .limit(1);
+      if (dup) throw new ConflictException('科室编码已存在');
+      patch.code = dto.code;
+    }
     if (dto.name !== undefined) patch.name = dto.name;
     if (dto.deptType !== undefined) patch.deptType = dto.deptType;
     if (dto.description !== undefined) patch.description = dto.description;
@@ -3403,6 +3412,44 @@ export class HisService implements OnModuleInit {
       targetId: id,
       detail: `删除科室 ${deleted[0].name}`,
     });
+    await this.db.delete(appSettings).where(eq(appSettings.settingKey, `his_department_extra:${id}`));
+  }
+
+  async listDepartmentExtras(): Promise<Record<string, Record<string, unknown>>> {
+    const rows = await this.db
+      .select({ settingKey: appSettings.settingKey, settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(sql`${appSettings.settingKey} LIKE ${'his_department_extra:%'}`);
+    const result: Record<string, Record<string, unknown>> = {};
+    for (const row of rows) {
+      const id = row.settingKey.replace('his_department_extra:', '');
+      try {
+        result[id] = JSON.parse(row.settingValue) as Record<string, unknown>;
+      } catch {
+        // 忽略损坏数据
+      }
+    }
+    return result;
+  }
+
+  async saveDepartmentExtra(id: string, extra: Record<string, unknown>): Promise<{ success: boolean }> {
+    const value = JSON.stringify({
+      location: String(extra.location ?? ''),
+      phone: String(extra.phone ?? ''),
+      director: String(extra.director ?? ''),
+      bedCount: Number(extra.bedCount) || 0,
+      status: extra.status === 'inactive' ? 'inactive' : 'active',
+    });
+    await this.db
+      .insert(appSettings)
+      .values({ settingKey: `his_department_extra:${id}`, settingValue: value })
+      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
+    return { success: true };
+  }
+
+  async deleteDepartmentExtra(id: string): Promise<{ success: boolean }> {
+    await this.db.delete(appSettings).where(eq(appSettings.settingKey, `his_department_extra:${id}`));
+    return { success: true };
   }
 
   // ========== 药品库存管理 ==========

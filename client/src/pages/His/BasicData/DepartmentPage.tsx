@@ -33,7 +33,6 @@ import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import * as hisApi from '@client/src/api/his';
 import type { HisDepartment } from '@shared/api.interface';
-import { EXTRA_DEPARTMENTS, mergeWithExtraDepts } from '@client/src/data/departments-extra';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 
 interface DepartmentExtra {
@@ -48,8 +47,6 @@ interface DepartmentFull extends HisDepartment, DepartmentExtra {
   typeLabel: string;
 }
 
-const EXTRA_STORAGE_KEY = 'his_departments_extra';
-
 const DEPT_TYPE_MAP: Record<string, { label: string; deptType: 'clinical' | 'medical_tech' | 'functional' }> = {
   '临床': { label: '临床科室', deptType: 'clinical' },
   '医技': { label: '医技科室', deptType: 'medical_tech' },
@@ -58,43 +55,19 @@ const DEPT_TYPE_MAP: Record<string, { label: string; deptType: 'clinical' | 'med
 
 const DEPT_TYPE_OPTIONS = Object.keys(DEPT_TYPE_MAP);
 
-// 默认科室数据（后端失败时兜底）
-const FALLBACK_DEPARTMENTS: DepartmentFull[] = EXTRA_DEPARTMENTS.map((d, i) => ({
-  ...d,
-  typeLabel: getTypeLabel(d.deptType),
+const DEFAULT_EXTRA: DepartmentExtra = {
   location: '',
   phone: '',
   director: '',
-  bedCount: i < 20 ? 30 + ((i * 7) % 40) : 0,
-  status: 'active' as const,
-}));
+  bedCount: 0,
+  status: 'active',
+};
 
 function getTypeLabel(dt: string): string {
   for (const key of DEPT_TYPE_OPTIONS) {
     if (DEPT_TYPE_MAP[key].deptType === dt) return key;
   }
   return '临床';
-}
-
-function loadExtraMap(): Record<string, DepartmentExtra> {
-  try {
-    const saved = localStorage.getItem(EXTRA_STORAGE_KEY);
-    if (saved) {
-      const parsed = JSON.parse(saved) as Record<string, DepartmentExtra>;
-      if (parsed && typeof parsed === 'object') return parsed;
-    }
-  } catch {
-    // ignore
-  }
-  return {};
-}
-
-function saveExtraMap(map: Record<string, DepartmentExtra>) {
-  try {
-    localStorage.setItem(EXTRA_STORAGE_KEY, JSON.stringify(map));
-  } catch {
-    // ignore
-  }
 }
 
 export default function DepartmentPage() {
@@ -119,44 +92,31 @@ export default function DepartmentPage() {
 
   const { doctors, loading: doctorsLoading } = useDoctors();
 
-  // 加载科室列表：优先后端，失败用本地兜底
+  // 加载科室列表：只展示服务端真实科室，扩展字段同为服务端持久化
   const loadList = async () => {
     setLoading(true);
     try {
-      const data = await hisApi.listDepartments();
-      // 以 EXTRA_DEPARTMENTS 51 个为基准，merge 后端的真实 id 等字段
-      const merged = mergeWithExtraDepts(data);
-      const extraMap = loadExtraMap();
-      const full: DepartmentFull[] = merged.map((d) => {
-        const ext = extraMap[d.id] || { location: '', phone: '', director: '', bedCount: 0, status: 'active' as const };
+      const [data, extras] = await Promise.all([
+        hisApi.listDepartments(),
+        hisApi.listDepartmentExtras().catch(() => ({})),
+      ]);
+      const full: DepartmentFull[] = data.map((d) => {
+        const ext = (extras as Record<string, DepartmentExtra>)[d.id] || DEFAULT_EXTRA;
         return {
           ...d,
           typeLabel: getTypeLabel(d.deptType),
-          ...ext,
+          location: ext.location || '',
+          phone: ext.phone || '',
+          director: ext.director || '',
+          bedCount: Number(ext.bedCount) || 0,
+          status: ext.status === 'inactive' ? 'inactive' : 'active',
         };
       });
       setList(full);
     } catch (err) {
-      logger.warn('加载科室列表失败，使用本地数据', err);
-      // 从 localStorage 完整加载
-      const extraMap = loadExtraMap();
-      const saved = localStorage.getItem('his_departments_full');
-      if (saved) {
-        try {
-          const parsed = JSON.parse(saved) as DepartmentFull[];
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            setList(parsed);
-            setLoading(false);
-            return;
-          }
-        } catch {
-          // ignore
-        }
-      }
-      setList(FALLBACK_DEPARTMENTS.map((d) => {
-        const ext = extraMap[d.id];
-        return ext ? { ...d, ...ext } : d;
-      }));
+      logger.warn('加载科室列表失败', err);
+      setList([]);
+      toast.error('科室数据加载失败，请稍后重试');
     } finally {
       setLoading(false);
     }
@@ -165,30 +125,6 @@ export default function DepartmentPage() {
   useEffect(() => {
     loadList();
   }, []);
-
-  // 保存完整列表到 localStorage（后端失败时用）
-  const persistFull = (items: DepartmentFull[]) => {
-    try {
-      localStorage.setItem('his_departments_full', JSON.stringify(items));
-    } catch {
-      // ignore
-    }
-  };
-
-  // 保存扩展字段
-  const persistExtras = (items: DepartmentFull[]) => {
-    const extraMap: Record<string, DepartmentExtra> = {};
-    for (const d of items) {
-      extraMap[d.id] = {
-        location: d.location,
-        phone: d.phone,
-        director: d.director,
-        bedCount: d.bedCount,
-        status: d.status,
-      };
-    }
-    saveExtraMap(extraMap);
-  };
 
   const filtered = list.filter(
     (d) => d.name.includes(searchText) || d.typeLabel.includes(searchText),
@@ -244,63 +180,29 @@ export default function DepartmentPage() {
 
     try {
       if (editingId) {
-        // 编辑
-        try {
-          await hisApi.updateDepartment(editingId, {
-            name: name.trim(),
-            deptType: deptTypeVal,
-            description: description.trim(),
-          });
-        } catch (err) {
-          logger.warn('后端更新科室失败，仅更新本地', err);
-        }
-        const updated = list.map((d) =>
-          d.id === editingId
-            ? {
-                ...d,
-                name: name.trim(),
-                code: code.trim(),
-                deptType: deptTypeVal,
-                typeLabel: type,
-                description: description.trim(),
-                ...extra,
-              }
-            : d
-        );
-        setList(updated);
-        persistExtras(updated);
-        persistFull(updated);
+        await hisApi.updateDepartment(editingId, {
+          code: code.trim(),
+          name: name.trim(),
+          deptType: deptTypeVal,
+          description: description.trim(),
+        });
+        await hisApi.saveDepartmentExtra(editingId, extra);
         toast.success('科室信息已更新');
       } else {
-        // 新增
-        let newId = `dept_${Date.now()}`;
-        try {
-          const created = await hisApi.createDepartment({
-            code: code.trim(),
-            name: name.trim(),
-            deptType: deptTypeVal,
-            description: description.trim(),
-          });
-          newId = created.id;
-        } catch (err) {
-          logger.warn('后端创建科室失败，仅保存本地', err);
-        }
-        const newItem: DepartmentFull = {
-          id: newId,
-          name: name.trim(),
+        const created = await hisApi.createDepartment({
           code: code.trim(),
+          name: name.trim(),
           deptType: deptTypeVal,
-          typeLabel: type,
           description: description.trim(),
-          ...extra,
-        };
-        const updated = [...list, newItem];
-        setList(updated);
-        persistExtras(updated);
-        persistFull(updated);
+        });
+        await hisApi.saveDepartmentExtra(created.id, extra);
         toast.success('科室已新增');
       }
       setDialogOpen(false);
+      await loadList();
+    } catch (err) {
+      logger.warn('保存科室失败', err);
+      toast.error(err instanceof Error ? err.message : '科室保存失败');
     } finally {
       setSubmitting(false);
     }
@@ -314,18 +216,13 @@ export default function DepartmentPage() {
   const handleDelete = async () => {
     if (!deleteTargetId) return;
     try {
-      try {
-        await hisApi.deleteDepartment(deleteTargetId);
-      } catch (err) {
-        logger.warn('后端删除科室失败，仅删除本地', err);
-      }
-      const filtered = list.filter((d) => d.id !== deleteTargetId);
-      setList(filtered);
-      persistExtras(filtered);
-      persistFull(filtered);
+      await hisApi.deleteDepartment(deleteTargetId);
+      await hisApi.deleteDepartmentExtra(deleteTargetId).catch(() => ({ success: false }));
       toast.success('科室已删除');
-    } catch {
-      toast.error('删除失败');
+      await loadList();
+    } catch (err) {
+      logger.warn('删除科室失败', err);
+      toast.error(err instanceof Error ? err.message : '删除失败');
     } finally {
       setDeleteOpen(false);
       setDeleteTargetId(null);

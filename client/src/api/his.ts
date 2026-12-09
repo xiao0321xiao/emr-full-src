@@ -1388,6 +1388,32 @@ export async function deleteEmergencyPatient(id: string): Promise<{ success: boo
   return res.data;
 }
 
+export interface HisDepartmentExtra {
+  location?: string;
+  phone?: string;
+  director?: string;
+  bedCount?: number;
+  status?: 'active' | 'inactive';
+}
+
+export async function listDepartmentExtras(): Promise<Record<string, HisDepartmentExtra>> {
+  const res = await axiosForBackend.get('/api/his/departments/extras');
+  return res.data;
+}
+
+export async function saveDepartmentExtra(
+  id: string,
+  extra: HisDepartmentExtra,
+): Promise<{ success: boolean }> {
+  const res = await axiosForBackend.patch(`/api/his/departments/${id}/extra`, extra);
+  return res.data;
+}
+
+export async function deleteDepartmentExtra(id: string): Promise<{ success: boolean }> {
+  const res = await axiosForBackend.delete(`/api/his/departments/${id}/extra`);
+  return res.data;
+}
+
 export interface HisDrugDictEntry {
   id: string;
   code: string;

@@ -2809,6 +2809,25 @@ export class HisController {
     return { success: true };
   }
 
+  // 科室扩展字段（地点/电话/主任/床位数/状态）
+  @Get('departments/extras')
+  async listDepartmentExtras(): Promise<Record<string, Record<string, unknown>>> {
+    return this.hisService.listDepartmentExtras();
+  }
+
+  @Patch('departments/:id/extra')
+  async saveDepartmentExtra(
+    @Param('id') id: string,
+    @Body() dto: Record<string, unknown>,
+  ): Promise<{ success: boolean }> {
+    return this.hisService.saveDepartmentExtra(id, dto);
+  }
+
+  @Delete('departments/:id/extra')
+  async deleteDepartmentExtra(@Param('id') id: string): Promise<{ success: boolean }> {
+    return this.hisService.deleteDepartmentExtra(id);
+  }
+
   // ========== 药品库存管理 ==========
 
   // 新增药品库存
