@@ -72,15 +72,15 @@ export class ClinicService {
    * 只把「医师签名与当前登录医生姓名一致」且当前无归属的记录划给本人，
    * 不动其他医生的记录，重复调用幂等。
    */
-  async claimUnownedRecords(userId?: string): Promise<{ updated: number; doctorName: string }> {
-    if (!userId) return { updated: 0, doctorName: '' };
+  async claimUnownedRecords(userId?: string): Promise<{ updated: number; doctorName: string; owners: Array<{ id: string; doctor: string; owner: string; creator: string }> }> {
+    if (!userId) return { updated: 0, doctorName: '', owners: [] };
     const [user] = await this.db
       .select({ realName: appUsers.realName })
       .from(appUsers)
       .where(eq(appUsers.id, userId))
       .limit(1);
     const doctorName = (user?.realName || '').trim();
-    if (!doctorName) return { updated: 0, doctorName: '' };
+    if (!doctorName) return { updated: 0, doctorName: '', owners: [] };
     return this.db.transaction(async (tx) => {
       // HIS 工号登录没有平台 userContext，需显式设置 RLS 身份才能写入
       await tx.execute(sql`SELECT set_config('app.user_id', ${userId}, true)`);
@@ -97,7 +97,19 @@ export class ClinicService {
         RETURNING id
       `);
       const rows = Array.isArray(result) ? result : ((result as any)?.rows || []);
-      return { updated: rows.length, doctorName };
+      const check = await tx.execute(sql`
+        SELECT id, doctor_name, (user_id).user_id AS owner_id, (_created_by).user_id AS creator_id
+        FROM clinic_records
+        ORDER BY _created_at
+      `);
+      const stateRows = Array.isArray(check) ? check : ((check as any)?.rows || []);
+      const owners = stateRows.map((r: any) => ({
+        id: String(r.id),
+        doctor: String(r.doctor_name || ''),
+        owner: String(r.owner_id || ''),
+        creator: String(r.creator_id || ''),
+      }));
+      return { updated: rows.length, doctorName, owners };
     });
   }
 

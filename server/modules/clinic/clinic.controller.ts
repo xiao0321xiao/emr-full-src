@@ -341,7 +341,7 @@ export class ClinicController {
    * 幂等，只处理当前医生自己的旧病历。
    */
   @Post('claim-legacy-owner')
-  async claimLegacyOwner(@Req() req: Request): Promise<{ updated: number; doctorName: string }> {
+  async claimLegacyOwner(@Req() req: Request): Promise<{ updated: number; doctorName: string; owners: Array<{ id: string; doctor: string; owner: string; creator: string }> }> {
     const userId = await this.resolveUserId(req);
     return this.clinicService.claimUnownedRecords(userId);
   }
