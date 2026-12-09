@@ -2905,6 +2905,11 @@ export class HisController {
     return this.hisService.refundRegistration(id);
   }
 
+  @Delete('registrations/:id')
+  async deleteRegistration(@Param('id') id: string): Promise<{ success: boolean }> {
+    return this.hisService.deleteRegistration(id);
+  }
+
   // 查询采购入库单列表（旧接口，兼容用）
   @Get('purchase-orders')
   async listPurchaseOrders(
