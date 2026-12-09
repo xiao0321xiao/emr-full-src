@@ -448,6 +448,9 @@ export default function InpatientEmrPage() {
                     <User className="w-4 h-4 text-blue-600" />
                   </div>
                   <span className="font-medium text-sm text-slate-800">{patient.name}</span>
+                  {patient.status === 'completed' && (
+                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">已出院</span>
+                  )}
                   <Badge variant="outline" className="text-xs ml-auto">{patient.bedNo}床</Badge>
                 </div>
                 <div className="text-xs text-slate-500 ml-9">
@@ -483,7 +486,7 @@ export default function InpatientEmrPage() {
                     <div className="text-sm text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span><BedDouble className="w-3 h-3 inline mr-1" />{selectedPatient.ward} {selectedPatient.bedNo}床</span>
                       <span><Calendar className="w-3 h-3 inline mr-1" />入院：{selectedPatient.admitDate}</span>
-                      <span>主治医师：{selectedPatient.doctor}</span>
+                      <span>主治医师：{selectedPatient.doctor || '—'}</span>
                     </div>
                   </div>
                 </div>
