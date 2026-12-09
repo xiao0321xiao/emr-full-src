@@ -962,7 +962,7 @@ export async function deletePatient(id: string): Promise<{ success: boolean }> {
   return res.data;
 }
 
-export async function batchDeletePatients(ids: string[]): Promise<{ success: boolean; deleted: number }> {
+export async function batchDeletePatients(ids: string[]): Promise<{ deletedCount: number }> {
   const token = getHisToken();
   const res = await axiosForBackend.delete('/api/his/patients', {
     data: { ids },

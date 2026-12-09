@@ -320,7 +320,7 @@ export default function PatientManagementPage() {
     setBatchDeleting(true);
     try {
       const result = await api.his.batchDeletePatients(selectedIds);
-      toast.success(`已删除 ${result.deleted ?? selectedIds.length} 位患者`);
+      toast.success(`已删除 ${result.deletedCount ?? selectedIds.length} 位患者`);
       setBatchDeleteOpen(false);
       setPage(1);
       await loadPatients(1, keyword, statusFilter);
