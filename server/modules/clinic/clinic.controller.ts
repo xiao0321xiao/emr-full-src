@@ -9,6 +9,7 @@
   Body,
   Req,
   NotFoundException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import {
@@ -327,12 +328,19 @@ export class ClinicController {
     return req.userContext?.userId;
   }
 
+  /** 门诊病历是患者隐私数据：必须有 HIS 工号或平台登录态，匿名请求一律拒绝。 */
+  private async requireUserId(req: Request): Promise<string> {
+    const userId = await this.resolveUserId(req);
+    if (!userId) throw new UnauthorizedException('请先登录后再访问门诊病历');
+    return userId;
+  }
+
   @Post()
   async create(
     @Req() req: Request,
     @Body() dto: CreateClinicRecordDto,
   ): Promise<{ id: string }> {
-    const userId = await this.resolveUserId(req);
+    const userId = await this.requireUserId(req);
     return this.clinicService.create({ userId, dto });
   }
 
@@ -341,8 +349,8 @@ export class ClinicController {
    * 幂等，只处理当前医生自己的旧病历。
    */
   @Post('claim-legacy-owner')
-  async claimLegacyOwner(@Req() req: Request): Promise<{ updated: number; doctorName: string; owners: Array<{ id: string; doctor: string; owner: string; creator: string }> }> {
-    const userId = await this.resolveUserId(req);
+  async claimLegacyOwner(@Req() req: Request): Promise<{ updated: number; doctorName: string }> {
+    const userId = await this.requireUserId(req);
     return this.clinicService.claimUnownedRecords(userId);
   }
 
@@ -354,7 +362,7 @@ export class ClinicController {
     @Query('patientName') patientName?: string,
     @Query('department') department?: string,
   ): Promise<ClinicRecordListResponse> {
-    const userId = await this.resolveUserId(req);
+    const userId = await this.requireUserId(req);
     return this.clinicService.listByUser(userId, {
       page: parseInt(page, 10),
       pageSize: parseInt(pageSize, 10),
@@ -378,7 +386,7 @@ export class ClinicController {
     @Req() req: Request,
     @Param('id') id: string,
   ): Promise<ClinicRecord> {
-    const userId = await this.resolveUserId(req);
+    const userId = await this.requireUserId(req);
     return this.clinicService.getById(id, userId);
   }
 
@@ -388,13 +396,13 @@ export class ClinicController {
     @Param('id') id: string,
     @Body() dto: UpdateClinicRecordDto,
   ): Promise<void> {
-    const userId = await this.resolveUserId(req);
+    const userId = await this.requireUserId(req);
     await this.clinicService.update({ id, userId, dto });
   }
 
   @Delete(':id')
   async remove(@Req() req: Request, @Param('id') id: string): Promise<void> {
-    const userId = await this.resolveUserId(req);
+    const userId = await this.requireUserId(req);
     await this.clinicService.delete(id, userId);
   }
 
@@ -403,7 +411,7 @@ export class ClinicController {
     @Req() req: Request,
     @Body() dto: BatchDeleteDto,
   ): Promise<BatchDeleteClinicRecordsResponse> {
-    const userId = await this.resolveUserId(req);
+    const userId = await this.requireUserId(req);
     return this.clinicService.batchDelete(dto.ids, userId);
   }
 }
