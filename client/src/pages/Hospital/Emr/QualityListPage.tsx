@@ -242,6 +242,12 @@ function scoreColor(score: number): string {
   return 'text-amber-600 font-semibold';
 }
 
+/** 旧文书只标了 qc_done、没有 _qc 分值时，不能显示成“未评分”让人误以为没质控。 */
+function scoreLabel(row: QualityRecord): string {
+  if (row.score > 0) return `${row.score} 分`;
+  return row.status === '已完成' ? '已质控' : '未评分';
+}
+
 export default function QualityListPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const { currentUser } = useHisAuth();
@@ -770,7 +776,7 @@ export default function QualityListPage() {
                   <TableCell className="font-mono text-sm">{row.recordNo || (row.source === 'doc' ? '—' : row.id)}</TableCell>
                   <TableCell>{row.patientName}</TableCell>
                   <TableCell>{row.department}</TableCell>
-                  <TableCell className={scoreColor(row.score)}>{row.score === 0 ? '未评分' : `${row.score} 分`}</TableCell>
+                  <TableCell className={scoreColor(row.score)}>{scoreLabel(row)}</TableCell>
                   <TableCell>{row.doctor}</TableCell>
                   <TableCell className="text-slate-500 text-sm">{row.time}</TableCell>
                   <TableCell>
@@ -896,7 +902,7 @@ export default function QualityListPage() {
               </div>
               <div className="text-center py-2">
                 <div className="text-slate-400 text-sm">质控评分</div>
-                <div className={`text-4xl font-bold ${scoreColor(currentViewRecord.score)}`}>{currentViewRecord.score === 0 ? '未评分' : currentViewRecord.score}<span className="text-lg">{currentViewRecord.score === 0 ? '' : ' 分'}</span></div>
+                <div className={`text-4xl font-bold ${scoreColor(currentViewRecord.score)}`}>{scoreLabel(currentViewRecord)}</div>
               </div>
               <div>
                 <h4 className="text-sm font-semibold text-slate-700 mb-1">质控内容</h4>
