@@ -591,41 +591,38 @@ export class HisService implements OnModuleInit {
 
   // 确保 his_inventory_orders 单据表存在
   private async ensureInventoryOrdersTable(): Promise<void> {
-    const tblResult = await this.db.execute(sql`
-      SELECT table_name FROM information_schema.tables
-      WHERE table_name = 'his_inventory_orders' AND table_schema = 'public'
-    `);
-    const tblRows = (tblResult as unknown as { rows: { table_name: string }[] }).rows ?? [];
-    if (tblRows.length > 0) {
-      return;
+    try {
+      await this.db.execute(sql.raw(`
+        CREATE TABLE IF NOT EXISTS his_inventory_orders (
+          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+          order_no VARCHAR(50) UNIQUE NOT NULL,
+          type VARCHAR(20) NOT NULL DEFAULT 'purchase',
+          status VARCHAR(20) NOT NULL DEFAULT 'draft',
+          supplier VARCHAR(200),
+          operator VARCHAR(50),
+          total_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+          remark TEXT,
+          items JSONB NOT NULL DEFAULT '[]'::jsonb,
+          submitted_at TIMESTAMPTZ,
+          completed_at TIMESTAMPTZ,
+          _created_at TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
+          _updated_at TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
+        )
+      `));
+      for (const ddl of [
+        'CREATE INDEX IF NOT EXISTS idx_his_inventory_orders_type ON his_inventory_orders(type)',
+        'CREATE INDEX IF NOT EXISTS idx_his_inventory_orders_status ON his_inventory_orders(status)',
+        'CREATE INDEX IF NOT EXISTS idx_his_inventory_orders_created_at ON his_inventory_orders(_created_at)',
+      ]) {
+        try {
+          await this.db.execute(sql.raw(ddl));
+        } catch {
+          // 索引已存在或权限不足时跳过，不影响主流程
+        }
+      }
+    } catch (err) {
+      this.logger.warn('HIS his_inventory_orders 单据表初始化失败: ' + (err as Error).message);
     }
-    await this.db.execute(sql.raw(`
-      CREATE TABLE his_inventory_orders (
-        id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        order_no VARCHAR(50) UNIQUE NOT NULL,
-        type VARCHAR(20) NOT NULL DEFAULT 'purchase',
-        status VARCHAR(20) NOT NULL DEFAULT 'draft',
-        supplier VARCHAR(200),
-        operator VARCHAR(50),
-        total_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
-        remark TEXT,
-        items JSONB NOT NULL DEFAULT '[]'::jsonb,
-        submitted_at TIMESTAMPTZ,
-        completed_at TIMESTAMPTZ,
-        _created_at TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-        _updated_at TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
-      )
-    `));
-    await this.db.execute(sql.raw(`
-      CREATE INDEX idx_his_inventory_orders_type ON his_inventory_orders(type)
-    `));
-    await this.db.execute(sql.raw(`
-      CREATE INDEX idx_his_inventory_orders_status ON his_inventory_orders(status)
-    `));
-    await this.db.execute(sql.raw(`
-      CREATE INDEX idx_his_inventory_orders_created_at ON his_inventory_orders(_created_at)
-    `));
-    this.logger.log('HIS his_inventory_orders 单据表已创建');
   }
 
   private seedDictItems(): void {
@@ -4171,6 +4168,7 @@ export class HisService implements OnModuleInit {
     type?: HisInventoryOrderType,
     status?: string,
   ): Promise<HisInventoryOrderListResponse> {
+    await this.ensureInventoryOrdersTable();
     const conditions = [];
     if (type) conditions.push(sql`type = ${type}`);
     if (status) conditions.push(sql`status = ${status}`);
@@ -4212,6 +4210,7 @@ export class HisService implements OnModuleInit {
 
   // 创建库存单据（草稿状态），可后续提交生效
   async createInventoryOrder(dto: HisCreateInventoryOrderRequest): Promise<HisInventoryOrder> {
+    await this.ensureInventoryOrdersTable();
     const orderNo = this.generateOrderNo(dto.type);
     const totalAmount = dto.items.reduce(
       (sum: number, item) => sum + (item.unitPrice ? item.quantity * item.unitPrice : 0),
