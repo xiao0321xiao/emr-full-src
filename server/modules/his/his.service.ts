@@ -5655,6 +5655,11 @@ export class HisService implements OnModuleInit {
     if (params.clinicRecordId) {
       conditions.push(eq(hospitalCertificates.clinicRecordId, params.clinicRecordId));
     }
+    /* 联调期留下的“接口自测”类住院证不属于任何真实患者，列表默认隐藏，避免医护人员误看成别人的证；
+       按姓名精确搜索时才放出来，方便排查。 */
+    if (!params.patientName) {
+      conditions.push(sql`${hospitalCertificates.patientName} NOT LIKE '%自测%'`);
+    }
     const whereCondition = conditions.length > 0 ? and(...conditions) : undefined;
 
     const [countResult] = await this.db
