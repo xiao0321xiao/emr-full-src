@@ -9,6 +9,7 @@ import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescription
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
+import { getCurrentDoctorName } from '@client/src/utils/current-doctor';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
@@ -22,6 +23,11 @@ import { Input } from '@client/src/components/ui/input';
 import { DatePicker } from '@client/src/components/ui/date-picker';
 import { openPrintWindow } from '@client/src/utils/print-window';
 import { enrichAuxExamScaleLines, stripAuxScaleAnnotations } from '@client/src/utils/clinic-print';
+import {
+  buildScaleOrderHtml as buildScaleOrderHtmlShared,
+  buildClinicSummary,
+  buildDiagnosisText,
+} from '@client/src/utils/scale-order-print';
   import {
    Stethoscope,
     Plus,
@@ -935,6 +941,9 @@ const ClinicConsultPage = () => {
 
   // 住院证弹窗
   const [hospitalCertOpen, setHospitalCertOpen] = useState(false);
+  /* 医师选择面板展开时临时放开弹窗的 overflow，让列表能溢出弹窗显示，
+     不再被弹窗内部滚动条截断。 */
+  const [certDoctorPickerOpen, setCertDoctorPickerOpen] = useState(false);
   const [hospitalCertSubmitting, setHospitalCertSubmitting] = useState(false);
   // 病区选项：从科室列表派生
   const [wardOptions, setWardOptions] = useState<{ id: string; name: string; totalBeds: number; availableBeds: number }[]>([]);
@@ -1531,6 +1540,15 @@ const ClinicConsultPage = () => {
 
   const buildScaleOrderHtml = async (): Promise<string> => {
     if (!record) return '';
+    // 页面里的 record 可能是旧快照（诊断刚改过但还没刷新），打印前先拉一次最新病历
+    let base = record;
+    try {
+      const fresh = await getClinicRecord(record.id);
+      // 诊断等用最新，但签名医师以本地已选为准，避免被服务端旧值覆盖导致签名不跟着换
+      if (fresh) base = { ...fresh, doctorName: record.doctorName || fresh.doctorName };
+    } catch {
+      /* 拉取失败就用当前页面数据 */
+    }
     let orderResults: ClinicAssessmentResult[] = [];
     if (editId && UUID_REGEX.test(editId)) {
       try {
@@ -1540,149 +1558,21 @@ const ClinicConsultPage = () => {
       }
     }
     const items = collectScaleOrderItems(orderResults);
-    // 患者扫码页只放未完成的患者自评量表；医师/护士他评走病历页专门入口
-    const pending = items
-      .filter((i) => !i.done && !i.external && i.self)
-      .map((i) => i.key);
-    const convertedPending = items.filter((i) => !i.done && !i.external && i.self && i.converted).length;
-    const hName = hospitalName || HOSPITAL_NAME;
-    const hEn = hospitalEnName || HOSPITAL_EN;
-    const emblemUrl = NAILONG_EMBLEM_DATA_URL;
-    const deptName = getDepartmentDisplay(record.department, record.departments);
-    const visitDateStr = record.visitDate || new Date().toLocaleDateString('zh-CN');
-
-    // 专属码：待查量表合并到线上网页版测评页（本地部署也指线上域名，手机扫码可作答）
-    let qrSvg = '';
-    if (pending.length > 0) {
-      const params = new URLSearchParams();
-      params.set('scales', pending.join(','));
-      if (editId && UUID_REGEX.test(editId)) params.set('clinicRecordId', editId);
-      if (record.patientName) params.set('name', record.patientName);
-      if (record.gender) params.set('gender', record.gender);
-      if (record.age) params.set('age', String(record.age));
-      if (record.department) params.set('department', record.department);
-      // 患者端多为未登录访问，读不到病历详情（403），把「转患者作答」的量表直接带进链接
-      const selfKeysForUrl = readScaleSelfKeys(
-        record as { scaleSelfKeys?: string[]; signatureHidden?: string[] } | null,
-      );
-      if (selfKeysForUrl.length > 0) params.set('self', selfKeysForUrl.join(','));
-      const scaleUrl = resolveShareUrl(`/clinic/assessment-task?${params.toString()}`);
-      const { renderToStaticMarkup } = await import('react-dom/server');
-      qrSvg = renderToStaticMarkup(
-        <QRCodeSVG value={scaleUrl} size={150} level="M" includeMargin={false} />,
-      );
-    }
-
-    const rows = items.length > 0
-      ? items.map((it, idx) => {
-        // 「（自评）/（他评）」由状态列说明，名称里去掉可少折行；他评转作答的另标「原他评·已转作答」
-        const baseName = it.name.replace(/（他评）|\(他评\)|（自评）|\(自评\)/g, '').trim();
-        const rowName = it.converted ? `${baseName}（原他评·已转作答）` : baseName;
-        return `
-        <tr>
-          <td style="text-align:center;width:3em;">${idx + 1}</td>
-          <td>${escapeHtml(rowName)}</td>
-          <td style="text-align:center;width:8em;color:${it.done ? '#2f855a' : it.external ? '#b7791f' : '#1a202c'};">${it.done ? '已完成' : it.external ? '需外部施测' : it.self ? '待患者作答' : '待医护评定'}</td>
-        </tr>`;
-      }).join('')
-      : '<tr><td colspan="3" style="text-align:center;color:#94a3b8;padding:16px 0;">暂未选择心理量表</td></tr>';
-
-    const doctorNames = (record.doctorName || '').split(/[,，、]/).filter((n: string) => n && n !== '未设置');
-    const doctorsHtml = doctorNames.length > 0
-      ? doctorNames.map((name: string) => {
-          const sigUrl = getSignatureByName(name, 'doctor');
-          return `<div class="print-sign-doctor">
-            <span>${escapeHtml(name)}</span>
-            <img src="${sigUrl}" alt="${escapeHtml(name)}签名" onerror="var fb='${escapeHtml(getDoctorSignature('乐可'))}';if(this.src!==fb&&!this.dataset.fb){this.dataset.fb='1';this.src=fb;}" />
-          </div>`;
-        }).join('')
-      : '';
-
-    return `<!DOCTYPE html>
-<html><head><meta charset="utf-8">
-<title>心理量表检查单</title>
-<style>
-  @page {
-    size: A4 portrait;
-    margin: 15mm;
-    @bottom-center {
-      content: "第 " counter(page) " 页 共 " counter(pages) " 页";
-      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
-      font-size: 10px;
-      color: #94a3b8;
-    }
-  }
-  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 16mm 15mm; }
-  .print-header { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-  .print-logo-wrap { display: flex; align-items: center; justify-content: center; gap: 6px; }
-  .print-logo { width: 64px; height: 64px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; }
-  .print-hospital-text { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; width: auto; min-width: 0; }
-  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; white-space: nowrap; text-align: left; letter-spacing: 1px; }
-  .print-hospital-en { font-size: 10px; color: #64748b; margin-top: 2px; font-family: Georgia, serif; white-space: nowrap; text-align: left; letter-spacing: 0.12em; width: 100%; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 12px 0 18px 0; letter-spacing: 0.2em; }
-  .print-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 16px; font-size: 13px; margin-bottom: 16px; }
-  .print-info-item { display: flex; }
-  .print-info-label { color: #64748b; flex-shrink: 0; }
-  .print-info-value { color: #1a202c; flex: 1; }
-  .scale-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  .scale-table th, .scale-table td { border: 1px solid #cbd5e0; padding: 8px 10px; }
-  .scale-table th { background: #edf2f7; font-weight: bold; color: #1e293b; white-space: nowrap; }
-  .order-body { display: flex; gap: 20px; align-items: flex-start; }
-  .order-table-wrap { flex: 1 1 auto; min-width: 0; }
-  .order-qr { flex: 0 0 170px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-  .order-qr .qr-box { border: 1px solid #e2e8f0; padding: 8px; background: #fff; }
-  .order-qr .qr-text { font-size: 12px; color: #2c5282; text-align: center; }
-  .print-sign-area { margin-top: 36px; position: relative; }
-  .print-sign-block { display: flex; align-items: center; justify-content: flex-end; }
-  .print-sign-label { font-size: 14px; color: #1a202c; flex: 0 0 auto; margin-right: 12px; }
-  .print-sign-doctors { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 18px; flex: 0 0 auto; min-height: 60px; }
-  .print-sign-doctor { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; }
-  .print-sign-doctor span { font-size: 13px; color: #1a202c; }
-  .print-sign-doctor img { height: 42px; width: auto; object-fit: contain; background: transparent; image-rendering: auto; filter: contrast(1.15) brightness(0.95); }
-  .print-date { text-align: right; font-size: 13px; color: #475569; margin-top: 12px; }
-  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-  img { max-width: 100%; }
-</style></head><body>
-  <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div class="print-hospital-text">
-        <div class="print-hospital-name">${hName.split('').map((c: string) => `<span>${escapeHtml(c)}</span>`).join('')}</div>
-        <div class="print-hospital-en">${hEn.split('').map((c: string) => c === ' ' ? '<span>&nbsp;</span>' : `<span>${escapeHtml(c)}</span>`).join('')}</div>
-      </div>
-    </div>
-  </div>
-  <h1 class="print-title">心理量表检查单</h1>
-  <div class="print-info-grid">
-    <div class="print-info-item"><span class="print-info-label">姓&#12288;&#12288;名：</span><span class="print-info-value">${escapeHtml(record.patientName || '')}</span></div>
-    <div class="print-info-item"><span class="print-info-label">性&#12288;&#12288;别：</span><span class="print-info-value">${escapeHtml(record.gender || '')}</span></div>
-    <div class="print-info-item"><span class="print-info-label">年&#12288;&#12288;龄：</span><span class="print-info-value">${escapeHtml(record.age || '')}岁</span></div>
-    <div class="print-info-item"><span class="print-info-label">科&#12288;&#12288;室：</span><span class="print-info-value">${escapeHtml(deptName)}</span></div>
-    <div class="print-info-item"><span class="print-info-label">病&#12288;历&#12288;号：</span><span class="print-info-value">${escapeHtml(record.recordNo || '')}</span></div>
-    <div class="print-info-item"><span class="print-info-label">就诊日期：</span><span class="print-info-value">${escapeHtml(visitDateStr)}</span></div>
-  </div>
-  <div class="order-body">
-    <div class="order-table-wrap">
-      <table class="scale-table">
-        <thead><tr><th>序号</th><th>量表名称</th><th>状态</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
-      ${items.some((i) => i.external) ? '<div style="margin-top:8px;font-size:12px;line-height:1.6;color:#b7791f;">备注：标注「需外部施测」的量表暂无本地题本，请在纸质或外部系统完成后由医师录入结果。</div>' : ''}
-      ${items.length === 0 || (pending.length === items.length && convertedPending === 0) ? '' : pending.length === 0
-        ? `<div style="margin-top:8px;font-size:12px;line-height:1.6;color:#64748b;">说明：共 ${items.length} 项，本单没有需要患者扫码作答的量表；标注「待医护评定」的项由医师或护士在病历页完成，已完成的项无需重复作答。</div>`
-        : `<div style="margin-top:8px;font-size:12px;line-height:1.6;color:#64748b;">说明：共 ${items.length} 项，其中 ${pending.length} 项可在手机上扫码作答（未完成、需患者作答${convertedPending > 0 ? `；含 ${convertedPending} 项原为他评、已由医生转为患者作答` : ''}）；已完成项无需重做，标「待医护评定」的项由医师或护士在病历页完成。</div>`}
-    </div>
-    ${qrSvg ? `<div class="order-qr"><div class="qr-box">${qrSvg}</div><div class="qr-text">扫码作答 ${pending.length} 项<br/>（${convertedPending > 0 ? '含已转患者作答的他评量表' : '仅未完成、需患者作答'}）</div></div>` : ''}
-  </div>
-  <div class="print-sign-area">
-    <div class="print-sign-block">
-      <div class="print-sign-label">医师签名：</div>
-      <div class="print-sign-doctors">${doctorsHtml}</div>
-    </div>
-    <div class="print-date">就诊日期：${escapeHtml(visitDateStr)}</div>
-  </div>
-</body></html>`;
+    return buildScaleOrderHtmlShared({
+      rows: items,
+      patientName: base.patientName || '',
+      gender: base.gender || '',
+      age: String(base.age ?? ''),
+      department: getDepartmentDisplay(base.department, base.departments),
+      recordNo: base.recordNo || '',
+      visitDate: base.visitDate || new Date().toLocaleDateString('zh-CN'),
+      clinicRecordId: editId && UUID_REGEX.test(editId) ? editId : base.id,
+      diagnosis: buildDiagnosisText(base.diagnoses) || buildDiagnosisText(base.preliminaryImpressions),
+      summary: buildClinicSummary(base),
+      exam: stripAuxScaleAnnotations(base.auxiliaryExam || ''),
+      doctorNames: (base.doctorName || '').split(/[,，、]/).filter((n: string) => n && n !== '未设置'),
+      signatureFor: (name: string) => getSignatureByName(name, 'doctor'),
+    });
   };
 
   // 打印量表检查单
@@ -1810,7 +1700,7 @@ const ClinicConsultPage = () => {
         .split(/[,，、]/)
         .filter((n) => n && n !== '未设置' && n !== name);
       if (current.length === 0) {
-        return { ...r, doctorName: profile.name || '乐可' };
+        return { ...r, doctorName: profile.name || getCurrentDoctorName('乐可') };
       }
       return { ...r, doctorName: current.join(',') };
     });
@@ -1958,7 +1848,7 @@ const ClinicConsultPage = () => {
                 phone: serverRecord.phone,
                 visitMethod: serverRecord.visitMethod || '',
                 cooperation: serverRecord.cooperation || '',
-                doctorName: (serverRecord as { doctorName?: string }).doctorName || '乐可',
+                doctorName: (serverRecord as { doctorName?: string }).doctorName || getCurrentDoctorName('乐可'),
                 occupation: serverRecord.occupation || '',
                 education: serverRecord.education || '',
                 ethnicity: serverRecord.ethnicity || '',
@@ -5532,7 +5422,7 @@ const ClinicConsultPage = () => {
       nonDrugTreatment: record.nonDrugTreatment,
       healthEducation: record.healthEducation,
       prescriptions: apiPrescriptions,
-      doctorName: displayDoctors.length > 0 ? displayDoctors.join(',') : (profile.name || '未设置'),
+      doctorName: displayDoctors.length > 0 ? displayDoctors.join(',') : (profile.name || getCurrentDoctorName('未设置')),
       // 「转患者作答」标记随 signatureHidden 一起落库（病历表无独立列，见 data/clinic.ts）
       signatureHidden: applyScaleSelfKeys(record, record.scaleSelfKeys ?? []).signatureHidden,
     };
@@ -5595,6 +5485,29 @@ const ClinicConsultPage = () => {
         });
     }
   };
+
+  /* 从病历记录页点「开住院证」跳转过来（?cert=1）时，进入页面自动打开住院证弹窗并预填患者信息 */
+  const certAutoOpenRef = useRef(false);
+  useEffect(() => {
+    if (certAutoOpenRef.current) return;
+    if (!record?.id) return;
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('cert') !== '1') return;
+      certAutoOpenRef.current = true;
+      openHospitalCertDialog();
+      params.delete('cert');
+      const search = params.toString();
+      window.history.replaceState(
+        null,
+        '',
+        `${window.location.pathname}${search ? `?${search}` : ''}${window.location.hash}`,
+      );
+    } catch {
+      // ignore
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [record?.id]);
 
   // 提交住院证
   const handleHospitalCertSubmit = async (): Promise<void> => {
@@ -9876,7 +9789,13 @@ const ClinicConsultPage = () => {
 
         {/* 住院证弹窗 */}
         <Dialog open={hospitalCertOpen} onOpenChange={setHospitalCertOpen}>
-          <DialogContent className="sm:max-w-4xl max-h-[95vh] overflow-y-auto">
+          <DialogContent
+            className={
+              certDoctorPickerOpen
+                ? 'sm:max-w-4xl overflow-visible'
+                : 'sm:max-w-4xl max-h-[95vh] overflow-y-auto'
+            }
+          >
             <DialogHeader>
               <DialogTitle className="text-lg text-center" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                 开具住院证
@@ -10211,6 +10130,7 @@ const ClinicConsultPage = () => {
                       }}
                       placeholder="选择开证医师"
                       allowCreate
+                      onPanelOpenChange={setCertDoctorPickerOpen}
                     />
                   </div>
                    {(() => {

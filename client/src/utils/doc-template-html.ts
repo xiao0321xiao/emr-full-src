@@ -631,8 +631,9 @@ export const DOC_STYLES = `
 /* ---------- 字段网格（两列）---------- */
 .doc-fields-grid {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
   gap: 10px 24px;
+  align-items: start;
 }
 .doc-field-item {
   display: block;
@@ -657,13 +658,16 @@ export const DOC_STYLES = `
 /* ---------- 字段行 ---------- */
 .doc-field-row {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 0;
   font-size: 14px;
   line-height: 1.8;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 .doc-field-label {
-  flex: 0 1 auto;
+  flex: 0 0 auto;
   min-width: 0;
   color: #334155;
   white-space: normal;
@@ -671,9 +675,9 @@ export const DOC_STYLES = `
   word-break: normal;
   margin-right: 4px;
   user-select: none;
-  line-height: 1.8;
+  line-height: 1.7;
   text-align: left;
-  align-self: flex-start;
+  align-self: center;
 }
 .doc-field-row:has(.doc-field-textarea) {
   flex-direction: column;
@@ -699,15 +703,16 @@ export const DOC_STYLES = `
 .doc-field {
   flex: 1 1 auto;
   min-width: 0;
+  max-width: 100%;
   outline: none;
   display: inline-block;
-  vertical-align: baseline;
+  vertical-align: middle;
   background: transparent;
   box-shadow: none;
-  line-height: 1.8;
+  line-height: 1.7;
 }
 
-/* 单行字段：下划线样式 */
+/* 单行字段：编辑器原生“元素框”外观（淡蓝底、细边、贴合文字，不再用大块空心框/下划线） */
 .doc-field-text,
 .doc-field-date,
 .doc-field-select,
@@ -720,16 +725,25 @@ export const DOC_STYLES = `
 .doc-field-assessor,
 .doc-field-diagnosis,
 .doc-field-signature {
-  border-bottom: 1px dashed #9aa3af;
-  min-height: 1.6em;
-  height: 1.6em;
-  padding: 0 4px;
-  margin: 0;
+  border: 1px solid #c6ddf8;
+  border-radius: 3px;
+  min-height: 1.9em;
+  height: auto;
+  padding: 2px 6px;
+  margin: 0 2px;
   color: #1a202c;
-  background: transparent;
+  background: #f2f7fe;
   box-sizing: border-box;
   box-shadow: none;
-  line-height: 1.8;
+  line-height: 1.3;
+  display: inline-flex;
+  align-items: center;
+  vertical-align: middle;
+  text-align: left;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  overflow: hidden;
+  max-width: 100%;
 }
 
 .doc-field-text:focus,
@@ -744,20 +758,22 @@ export const DOC_STYLES = `
 .doc-field-assessor:focus,
 .doc-field-diagnosis:focus,
 .doc-field-signature:focus {
-  outline: 1px solid #2b6cb0;
-  outline-offset: -1px;
-  border-bottom-color: #2b6cb0;
+  outline: none;
+  border-color: #2b6cb0;
+  box-shadow: 0 0 0 1px rgba(43,108,176,0.25);
 }
 
-/* textarea 多行字段 */
+/* textarea 多行字段：同一套原生元素框外观，只是可以多行书写 */
 .doc-field-textarea {
   display: block;
   width: 100%;
-  min-height: 80px;
-  border: 1px solid #cbd5e1;
+  min-height: 2.6em;
+  border: 1px solid #c6ddf8;
   border-radius: 3px;
-  padding: 6px 8px;
+  padding: 2px 5px;
+  margin: 0;
   box-sizing: border-box;
+  background: #f2f7fe;
   color: #1a202c;
   white-space: pre-wrap;
   word-break: break-word;

@@ -1,12 +1,4 @@
 export function openPrintWindow(html: string, title: string): void {
-  const w = window.open('', '_blank', 'width=900,height=1200');
-  if (!w) {
-    import('sonner').then(({ toast }) => {
-      toast.error('浏览器拦截了打印弹窗，请允许弹窗后重试');
-    });
-    return;
-  }
-
   const printStyle = `
     <style>
       @page { size: A4; margin: 20mm; }
@@ -100,30 +92,21 @@ export function openPrintWindow(html: string, title: string): void {
 
   const escapedTitle = title.replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const titleTag = `<title>${escapedTitle}</title>`;
-  // about:blank 新窗口里相对资源（院章、签名图、院徽）会解析失败，统一补 <base>
+  // 新窗口里相对资源（院章、签名图、院徽）会解析失败，统一补 <base>
   const baseHref = new URL(import.meta.env.BASE_URL || '/', window.location.origin).href;
   const headTag = `<base href="${baseHref}">${titleTag}`;
 
   let withTitle: string;
   if (/<head[^>]*>/i.test(html)) {
-    // 已有 head：把 title 注入到 <head> 末尾（在 </head> 之前）
     withTitle = html.replace(/<\/head>/i, `${headTag}</head>`);
   } else if (/<html[^>]*>/i.test(html)) {
-    // 有 html 但无 head：在 <html> 后插入 <head>title</head>
     withTitle = html.replace(/(<html[^>]*>)/i, `$1<head>${headTag}</head>`);
   } else {
-    // 没有 html 标签：由下方完整包装处理
     withTitle = html;
   }
 
-  const withStyles = withTitle.replace(
-    /<\/head>/i,
-    `${printStyle}</head>`,
-  );
-  const withToolbar = withStyles.replace(
-    /<body([^>]*)>/i,
-    `<body$1>${toolbar}`,
-  );
+  const withStyles = withTitle.replace(/<\/head>/i, `${printStyle}</head>`);
+  const withToolbar = withStyles.replace(/<body([^>]*)>/i, `<body$1>${toolbar}`);
   const hasBody = /<body/i.test(html);
 
   let finalHtml: string;
@@ -133,27 +116,72 @@ export function openPrintWindow(html: string, title: string): void {
     finalHtml = `<!DOCTYPE html><html><head><meta charset="UTF-8">${headTag}${printStyle}</head><body>${toolbar}<div class="print-content">${html}</div>${autoPrintScript}</body></html>`;
   }
 
-  w.document.open();
-  w.document.write(finalHtml);
-  w.document.close();
-
-  setTimeout(() => {
+  // 安卓平板外壳：走原生打印（A4 纸 + 系统打印 / 导出 PDF）
+  const nativePrint = (window as unknown as {
+    __EMR_NATIVE_PRINT__?: (html: string, title: string) => void;
+  }).__EMR_NATIVE_PRINT__;
+  if (typeof nativePrint === 'function') {
+    const nativeHtml = hasBody
+      ? withStyles
+      : `<!DOCTYPE html><html><head><meta charset="UTF-8">${headTag}${printStyle}</head><body><div class="print-content">${html}</div></body></html>`;
     try {
-      if (!w.document.body || w.document.body.children.length === 0) {
-        w.location.href = 'about:blank';
-        setTimeout(() => {
-          try {
-            w.document.open();
-            w.document.write(finalHtml);
-            w.document.close();
-          } catch (_) {
-            /* ignore */
-          }
-        }, 50);
-      }
-    } catch (_) {
-      /* cross-origin or closed, ignore */
+      nativePrint(nativeHtml, title);
+      return;
+    } catch {
+      /* 失败则继续走下面的浏览器打印流程 */
     }
-  }, 2000);
-}
+  }
 
+  // 桌面版：WebView2 没有打印对话框，交给本地外壳用系统浏览器打印窗打开
+  const postToShell = async (): Promise<boolean> => {
+    try {
+      const res = await fetch('/__shell/print', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ html: finalHtml, title }),
+      });
+      if (!res.ok) return false;
+      const data = (await res.json()) as { ok?: boolean };
+      return Boolean(data && data.ok);
+    } catch {
+      return false;
+    }
+  };
+
+  const legacyWindowPrint = () => {
+    const w = window.open('', '_blank', 'width=900,height=1200');
+    if (!w) {
+      import('sonner').then(({ toast }) => {
+        toast.error('浏览器拦截了打印弹窗，请允许弹窗后重试');
+      });
+      return;
+    }
+    w.document.open();
+    w.document.write(finalHtml);
+    w.document.close();
+
+    setTimeout(() => {
+      try {
+        if (!w.document.body || w.document.body.children.length === 0) {
+          w.location.href = 'about:blank';
+          setTimeout(() => {
+            try {
+              w.document.open();
+              w.document.write(finalHtml);
+              w.document.close();
+            } catch (_) {
+              /* ignore */
+            }
+          }, 50);
+        }
+      } catch (_) {
+        /* cross-origin or closed, ignore */
+      }
+    }, 2000);
+  };
+
+  void (async () => {
+    if (await postToShell()) return;
+    legacyWindowPrint();
+  })();
+}

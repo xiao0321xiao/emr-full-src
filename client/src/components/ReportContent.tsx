@@ -6,7 +6,9 @@ import type { GetAssessmentResponse } from '@shared/api.interface';
 import { getScaleAssessor, type ScaleConfig, type ScaleAssessor, type ScaleFactor, type ScoreLevel } from '@client/src/data/scales';
 import { calculateScore, findLevel, isAnswerSetComplete } from '@client/src/utils/scoring';
 import { generateReportNo } from '@client/src/utils/reportExport';
-import hospitalEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+/* 院徽走 public 固定路径：每次重新构建都会清空 assets 目录，
+   用模块导入的哈希文件在老页面/缓存的旧 chunk 里会 404 变成裂图。 */
+const hospitalEmblem = '/emblem.png';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { formatAge } from '@client/src/utils/format-age';
 import { Image } from '@client/src/components/ui/image';

@@ -1,4 +1,5 @@
 import React, { useState, useRef, useEffect, useMemo, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, ChevronDown, X, Plus, Check, Loader2 } from 'lucide-react';
 import { Input } from '@client/src/components/ui/input';
 import { Button } from '@client/src/components/ui/button';
@@ -34,6 +35,10 @@ export interface SearchableSelectProps<T> {
   onConfirm?: (items: T[]) => void;
   isItemDisabled?: (item: T) => boolean;
   onOpenChange?: (open: boolean) => void;
+  /** 面板最小宽度（px），医生这类长文本列表需要比触发器更宽 */
+  panelMinWidth?: number;
+  /** 面板是否允许向上翻转（默认允许，空间不足时向上展开） */
+  flipUp?: boolean;
 }
 
 export function SearchableSelect<T extends object>({
@@ -65,6 +70,8 @@ export function SearchableSelect<T extends object>({
   onConfirm,
   isItemDisabled,
   onOpenChange,
+  panelMinWidth = 200,
+  flipUp = true,
 }: SearchableSelectProps<T>) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -329,6 +336,47 @@ export function SearchableSelect<T extends object>({
 
   const [activeIndex, setActiveIndex] = useState(0);
 
+  /* 面板方向与高度：默认向下展开，下方空间不足时向上翻，
+     并把列表高度收进可视区域，避免被外层弹窗/clip 挤成内部小滚动条。
+     面板改为挂到 body 的 fixed 浮层，避免被外层弹窗、表格行、overflow 裁切或盖住。 */
+  const [panelLayout, setPanelLayout] = useState<{
+    up: boolean;
+    maxH: number;
+    left: number;
+    width: number;
+    top: number;
+    bottom: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const measure = () => {
+      const el = containerRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const below = window.innerHeight - rect.bottom - 16;
+      const above = rect.top - 16;
+      const up = flipUp && below < 260 && above > below;
+      const avail = up ? above : below;
+      setPanelLayout({
+        up,
+        maxH: Math.max(160, Math.min(320, avail - 64)),
+        left: rect.left,
+        width: rect.width,
+        top: rect.top,
+        bottom: rect.bottom,
+      });
+    };
+    measure();
+    const onScroll = () => measure();
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', onScroll, true);
+    return () => {
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', onScroll, true);
+    };
+  }, [open, flipUp]);
+
   useEffect(() => {
     setActiveIndex(0);
     activeIndexRef.current = 0;
@@ -481,12 +529,19 @@ export function SearchableSelect<T extends object>({
         <ChevronDown className="w-4 h-4 ml-2 flex-shrink-0 opacity-50" />
       </Button>
 
-      {open && (
+      {open && panelLayout && createPortal(
         <div
           ref={panelRef}
           data-dropdown-panel
-          className="absolute left-0 top-full mt-1 w-full min-w-[200px] bg-white shadow-lg border border-slate-200 rounded-md flex flex-col overflow-hidden z-[60]"
-
+          className="fixed bg-white shadow-2xl border border-slate-300 rounded-md flex flex-col overflow-hidden"
+          style={{
+            left: panelLayout.left,
+            width: Math.max(panelLayout.width, panelMinWidth),
+            ...(panelLayout.up
+              ? { bottom: window.innerHeight - panelLayout.top + 4 }
+              : { top: panelLayout.bottom + 4 }),
+            zIndex: 2147482000,
+          }}
         >
           <div className="flex items-center border-b border-slate-200 pb-2 mb-2 mx-2 mt-2 flex-shrink-0">
             <Search className="w-4 h-4 text-slate-400 mr-2 flex-shrink-0" />
@@ -526,7 +581,7 @@ export function SearchableSelect<T extends object>({
             ref={listRef}
             className="overflow-y-auto overflow-x-auto flex-1 min-h-0 px-2 py-1 bg-white"
             style={{
-              maxHeight: '320px',
+              maxHeight: panelLayout.maxH + 'px',
               WebkitOverflowScrolling: 'touch',
               overscrollBehavior: 'contain',
             }}
@@ -642,7 +697,8 @@ export function SearchableSelect<T extends object>({
               </div>
             </div>
           )}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

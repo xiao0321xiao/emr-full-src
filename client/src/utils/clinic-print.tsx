@@ -31,7 +31,7 @@ import {
 } from '@client/src/components/print/DocumentPrintHeader';
 import { getDrugDisplayName } from './drug-name-map';
 import { formatAge } from './format-age';
-import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText, formatPrescriptionDisplay, type PrescriptionItem } from '@client/src/data/clinic';
+import { extractScaleKeysFromText, convertScaleDetailsToChinese, getAssessmentScaleDisplayName, decodeAuxExamScalesFromText, stripSelfClinicianSuffix, cleanPendingMarkers, normalizeAuxExamText, formatPrescriptionDisplay, readScaleSelfKeys, type PrescriptionItem } from '@client/src/data/clinic';
 import {
   walkAndInlineStyles,
   preloadImagesToDataUrl,
@@ -689,7 +689,9 @@ export function buildPrintHtml(
   // 二维码只带尚未出结果的「患者自评」量表（含医生手工转给患者作答的他评量表），
   // 已完成的量表不再让患者重复扫码，医师/护士他评量表也不进患者二维码
   const selfOverrideKeys = new Set(
-    (record as ClinicRecord & { scaleSelfKeys?: string[] }).scaleSelfKeys ?? [],
+    readScaleSelfKeys(
+      record as ClinicRecord & { scaleSelfKeys?: string[]; signatureHidden?: string[] },
+    ),
   );
   const pendingScaleKeys = allScaleKeys.filter(
     (k: string) =>
@@ -710,6 +712,9 @@ export function buildPrintHtml(
     if (record.gender) auxPatientParams.set('gender', record.gender);
     if (record.age) auxPatientParams.set('age', String(record.age));
     if (record.department) auxPatientParams.set('department', record.department);
+    // 未登录患者读不到病历详情，把「转患者作答」的 key 直接带进二维码
+    const selfKeysForQr = Array.from(selfOverrideKeys);
+    if (selfKeysForQr.length > 0) auxPatientParams.set('self', selfKeysForQr.join(','));
     const auxBatchUrl = resolveShareUrl(
       `/clinic/assessment-task?${auxPatientParams.toString()}`,
     );

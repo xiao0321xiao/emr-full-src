@@ -1251,3 +1251,9 @@ img[alt*="sig"] {
     font-size: 12.5px !important;
   }
 }
+
+/* 隐藏右下角「妙搭生成 / 豆包工作 AI 生成」平台水印浮标（院内自用界面不需要该标识） */
+[data-custom-element$="-watermark"],
+[data-custom-element$="-watermark-mobile"] {
+  display: none !important;
+}

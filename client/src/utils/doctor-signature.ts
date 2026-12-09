@@ -7,6 +7,7 @@
 import lekeRealSig from '@client/src/assets/doctor-signatures/leke-real.png?inline';
 import lepingRealSig from '@client/src/assets/doctor-signatures/leping-real.png?inline';
 import { SIGNATURE_MAP } from './signature-map.generated';
+import { getPrintedSignatureDataUrl } from './printed-signature';
 
 export function getDoctorSignature(doctorName: string, _doctorId?: string): string {
   const name = doctorName?.trim();
@@ -15,16 +16,20 @@ export function getDoctorSignature(doctorName: string, _doctorId?: string): stri
   if (name === '乐可') return lekeRealSig;
   if (name === '乐平' || name === '乐坪') return lepingRealSig;
 
-  return SIGNATURE_MAP[name] ?? '';
+  const mapped = SIGNATURE_MAP[name];
+  if (mapped) return mapped;
+
+  // 没有电子签名时统一退回中文打印体（黄昕柔等无电子签名的医生按此规则出打印体姓名）
+  return getPrintedSignatureDataUrl(name);
 }
 
 export function hasDoctorSignature(doctorName: string, _doctorId?: string): boolean {
   const name = doctorName?.trim();
   if (!name) return false;
-  if (name === '乐可' || name === '乐平' || name === '乐坪') return true;
-  if (SIGNATURE_MAP[name]) return true;
-  return false;
+  // 签名落到“电子真迹”或“中文打印体”都视为可显示
+  return Boolean(getDoctorSignature(name));
 }
+
 
 export function generateDoctorSignature(
   doctorName: string,
