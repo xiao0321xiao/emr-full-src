@@ -60,69 +60,16 @@ export class ClinicService {
   }
 
   /**
-   * 临时诊断：定位“我的病历”500 的真实 SQL 报错。
-   */
-  async debugOwner(token?: string): Promise<unknown> {
-    const out: Record<string, unknown> = {};
-    try {
-      out.resolved = await this.resolveHisUserId(token);
-    } catch (e) {
-      out.resolveError = (e as Error)?.message;
-    }
-    try {
-      const [session] = await this.db
-        .select()
-        .from(adminSessions)
-        .where(and(eq(adminSessions.sessionToken, token || '')))
-        .limit(1);
-      out.session = session ? { username: session.adminUsername, expiresAt: session.expiresAt } : null;
-      if (session) {
-        const users = await this.db.select({ id: appUsers.id, username: appUsers.username, empNo: appUsers.empNo }).from(appUsers)
-          .where(or(eq(appUsers.username, session.adminUsername), eq(appUsers.empNo, session.adminUsername)));
-        out.users = users;
-      }
-    } catch (e) {
-      out.sessionError = (e as Error)?.message;
-    }
-    try {
-      const r = await this.db.execute(sql`SELECT id, (user_id)::text AS uid, (created_by)::text AS cid FROM clinic_records LIMIT 3`);
-      out.rows = (r as unknown as { rows?: unknown }).rows ?? r;
-    } catch (e) {
-      const err = e as { message?: string; cause?: { message?: string; code?: string } };
-      out.rowsError = `${err.message} | cause=${err.cause?.message} code=${err.cause?.code}`;
-    }
-    try {
-      const basic = await this.db.select({ id: clinicRecords.id, userId: clinicRecords.userId }).from(clinicRecords).limit(1);
-      out.basicRows = basic;
-    } catch (e) {
-      const err = e as { message?: string; cause?: { message?: string; code?: string } };
-      out.basicError = `${err.message} | cause=${err.cause?.message} code=${err.cause?.code}`;
-    }
-    const uid = out.resolved as string | undefined;
-    if (uid) {
-      try {
-        const r = await this.db.select({ id: clinicRecords.id }).from(clinicRecords)
-          .where(this.ownerCondition(uid)).limit(2);
-        out.ownerRows = r;
-      } catch (e) {
-        const err = e as { message?: string; cause?: { message?: string; code?: string } };
-        out.ownerError = `${err.message} | cause=${err.cause?.message} code=${err.cause?.code}`;
-      }
-    }
-    return out;
-  }
-
-  /**
    * HIS 端登录态不会注入平台 userContext，userId 为空时不做归属过滤；
    * 有平台用户时仍按 user_id/_created_by 隔离。
    */
   private ownerCondition(userId?: string) {
     if (!userId) return undefined;
     return or(
-      sql`(${clinicRecords.userId}).user_id = ${userId}::uuid`,
+      sql`(${clinicRecords.userId}).user_id = ${userId}`,
       sql`(${clinicRecords.userId}).user_id IS NULL`,
       sql`(${clinicRecords.userId}).user_id = ''`,
-      sql`(${clinicRecords.createdBy}).user_id = ${userId}::uuid`,
+      sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
       sql`(${clinicRecords.createdBy}).user_id IS NULL`,
       sql`(${clinicRecords.createdBy}).user_id = ''`,
     );
@@ -369,7 +316,7 @@ export class ClinicService {
         try {
           await tx.execute(sql`
             UPDATE clinic_records
-            SET user_id = ROW(${userId}::uuid)::user_profile
+            SET user_id = ROW(${userId}::text)::user_profile
             WHERE id = ${result.id}::uuid
           `);
         } catch (err) {
@@ -734,7 +681,7 @@ export class ClinicService {
     }
 
     const userCondition = userId ? or(
-      sql`(${clinicRecords.userId}).user_id = ${userId}::uuid`,
+      sql`(${clinicRecords.userId}).user_id = ${userId}`,
       sql`(${clinicRecords.userId}).user_id IS NULL`,
       sql`(${clinicRecords.userId}).user_id = ''`,
     ) : sql`TRUE`;
@@ -1387,4 +1334,5 @@ export class ClinicService {
     if (updated.length === 0) throw new NotFoundException('自定义诊断不存在');
   }
 }
+
 

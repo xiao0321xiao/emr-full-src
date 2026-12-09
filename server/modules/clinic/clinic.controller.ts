@@ -363,12 +363,6 @@ export class ClinicController {
     return { keys };
   }
 
-  @Get('debug-owner')
-  async debugOwner(@Req() req: Request): Promise<unknown> {
-    const token = (req.headers['x-his-token'] as string) || '';
-    return this.clinicService.debugOwner(token);
-  }
-
   @Get(':id')
   async getOne(
     @Param('id') id: string,
@@ -556,3 +550,4 @@ export class ClinicCustomDiagnosesController {
     await this.clinicService.deleteCustomDiagnosis(userId, id);
   }
 }
+
