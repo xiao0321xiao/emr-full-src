@@ -4143,22 +4143,25 @@ export class HisService implements OnModuleInit {
   }
 
   private async readInventoryOrder(id: string): Promise<HisInventoryOrder | null> {
-    const result = await this.db.execute(sql`
-      SELECT setting_value FROM app_settings WHERE setting_key = ${this.inventoryOrderKey(id)} LIMIT 1
-    `);
-    const rows = (result as unknown as { rows: { setting_value: string }[] }).rows ?? [];
+    const rows = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, this.inventoryOrderKey(id)))
+      .limit(1);
     if (rows.length === 0) return null;
-    return this.parseInventoryOrder(rows[0].setting_value);
+    return this.parseInventoryOrder(rows[0].settingValue);
   }
 
   private async persistInventoryOrder(order: HisInventoryOrder, tx?: any): Promise<void> {
     const exec = tx ?? this.db;
     const payload = JSON.stringify(order);
-    await exec.execute(sql`
-      INSERT INTO app_settings (setting_key, setting_value)
-      VALUES (${this.inventoryOrderKey(order.id)}, ${payload})
-      ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value, _updated_at = CURRENT_TIMESTAMP
-    `);
+    await exec
+      .insert(appSettings)
+      .values({ settingKey: this.inventoryOrderKey(order.id), settingValue: payload })
+      .onConflictDoUpdate({
+        target: appSettings.settingKey,
+        set: { settingValue: payload },
+      });
   }
 
   // 分页查询库存单据（采购/出库/盘点统一存储），支持类型和状态筛选
@@ -4168,14 +4171,12 @@ export class HisService implements OnModuleInit {
     type?: HisInventoryOrderType,
     status?: string,
   ): Promise<HisInventoryOrderListResponse> {
-    const result = await this.db.execute(sql`
-      SELECT setting_value FROM app_settings
-      WHERE setting_key LIKE 'his_inventory_order:%'
-      ORDER BY _created_at DESC
-    `);
-    const rows = (result as unknown as { rows: { setting_value: string }[] }).rows ?? [];
+    const rows = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(sql`${appSettings.settingKey} LIKE ${'his_inventory_order:%'}`);
     let orders: HisInventoryOrder[] = rows
-      .map((row) => this.parseInventoryOrder(row.setting_value))
+      .map((row) => this.parseInventoryOrder(row.settingValue))
       .filter((order): order is HisInventoryOrder => order !== null);
     if (type) orders = orders.filter((order) => order.type === type);
     if (status) orders = orders.filter((order) => order.status === status);
@@ -4254,9 +4255,7 @@ export class HisService implements OnModuleInit {
   async deleteInventoryOrder(id: string): Promise<void> {
     const order = await this.readInventoryOrder(id);
     if (!order) throw new NotFoundException('单据不存在');
-    await this.db.execute(sql`
-      DELETE FROM app_settings WHERE setting_key = ${this.inventoryOrderKey(id)}
-    `);
+    await this.db.delete(appSettings).where(eq(appSettings.settingKey, this.inventoryOrderKey(id)));
 
     this.addAuditLog({
       action: 'delete_inventory_order',
