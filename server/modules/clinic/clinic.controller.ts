@@ -313,12 +313,26 @@ class BatchDeleteDto implements BatchDeleteClinicRecordsRequest {
 export class ClinicController {
   constructor(private readonly clinicService: ClinicService) {}
 
+  /**
+   * 兼容两种登录态：HIS 工号 token 换取平台用户 ID，平台登录直接用 userContext。
+   */
+  private async resolveUserId(req: Request): Promise<string | undefined> {
+    const token = (req.headers['x-his-token'] as string)
+      || req.headers['authorization']?.replace('Bearer ', '')
+      || '';
+    if (token) {
+      const hisUserId = await this.clinicService.resolveHisUserId(token);
+      if (hisUserId) return hisUserId;
+    }
+    return req.userContext?.userId;
+  }
+
   @Post()
   async create(
     @Req() req: Request,
     @Body() dto: CreateClinicRecordDto,
   ): Promise<{ id: string }> {
-    const userId = req.userContext?.userId;
+    const userId = await this.resolveUserId(req);
     return this.clinicService.create({ userId, dto });
   }
 
@@ -330,7 +344,7 @@ export class ClinicController {
     @Query('patientName') patientName?: string,
     @Query('department') department?: string,
   ): Promise<ClinicRecordListResponse> {
-    const userId = req.userContext?.userId;
+    const userId = await this.resolveUserId(req);
     return this.clinicService.listByUser(userId, {
       page: parseInt(page, 10),
       pageSize: parseInt(pageSize, 10),
@@ -362,13 +376,13 @@ export class ClinicController {
     @Param('id') id: string,
     @Body() dto: UpdateClinicRecordDto,
   ): Promise<void> {
-    const userId = req.userContext?.userId;
+    const userId = await this.resolveUserId(req);
     await this.clinicService.update({ id, userId, dto });
   }
 
   @Delete(':id')
   async remove(@Req() req: Request, @Param('id') id: string): Promise<void> {
-    const userId = req.userContext?.userId;
+    const userId = await this.resolveUserId(req);
     await this.clinicService.delete(id, userId);
   }
 
@@ -377,7 +391,7 @@ export class ClinicController {
     @Req() req: Request,
     @Body() dto: BatchDeleteDto,
   ): Promise<BatchDeleteClinicRecordsResponse> {
-    const userId = req.userContext?.userId;
+    const userId = await this.resolveUserId(req);
     return this.clinicService.batchDelete(dto.ids, userId);
   }
 }
