@@ -34,6 +34,22 @@ export class ClinicService {
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
   ) {}
 
+  /**
+   * HIS 端登录态不会注入平台 userContext，userId 为空时不做归属过滤；
+   * 有平台用户时仍按 user_id/_created_by 隔离。
+   */
+  private ownerCondition(userId?: string) {
+    if (!userId) return undefined;
+    return or(
+      sql`(${clinicRecords.userId}).user_id = ${userId}::uuid`,
+      sql`(${clinicRecords.userId}).user_id IS NULL`,
+      sql`(${clinicRecords.userId}).user_id = ''`,
+      sql`(${clinicRecords.createdBy}).user_id = ${userId}::uuid`,
+      sql`(${clinicRecords.createdBy}).user_id IS NULL`,
+      sql`(${clinicRecords.createdBy}).user_id = ''`,
+    );
+  }
+
   async onModuleInit(): Promise<void> {
     // 幂等加列：preliminary_impressions jsonb
     // 说明：schema.ts 由 codegen 自动生成，待 lark-cli 执行 DDL 后会自动刷新；
@@ -356,19 +372,13 @@ export class ClinicService {
     userId: string,
     params: ClinicRecordListParams,
   ): Promise<ClinicRecordListResponse> {
+    if (!userId) return this.listAllForAdmin(params);
     const page = Math.max(1, Number(params.page) || 1);
     const pageSize = Math.min(50, Math.max(1, Number(params.pageSize) || 10));
     const offset = (page - 1) * pageSize;
 
     const whereConditions = [
-      or(
-        sql`(${clinicRecords.userId}).user_id = ${userId}::uuid`,
-        sql`(${clinicRecords.userId}).user_id IS NULL`,
-        sql`(${clinicRecords.userId}).user_id = ''`,
-        sql`(${clinicRecords.createdBy}).user_id = ${userId}::uuid`,
-        sql`(${clinicRecords.createdBy}).user_id IS NULL`,
-        sql`(${clinicRecords.createdBy}).user_id = ''`,
-      ),
+      this.ownerCondition(userId),
     ];
     if (params.patientName) {
       whereConditions.push(ilike(clinicRecords.patientName, `%${params.patientName}%`));
@@ -409,14 +419,7 @@ export class ClinicService {
     const existing = await this.db
       .select({ id: clinicRecords.id })
       .from(clinicRecords)
-      .where(and(eq(clinicRecords.id, id), or(
-        sql`(${clinicRecords.userId}).user_id = ${userId}::uuid`,
-        sql`(${clinicRecords.userId}).user_id IS NULL`,
-        sql`(${clinicRecords.userId}).user_id = ''`,
-        sql`(${clinicRecords.createdBy}).user_id = ${userId}::uuid`,
-        sql`(${clinicRecords.createdBy}).user_id IS NULL`,
-        sql`(${clinicRecords.createdBy}).user_id = ''`,
-      )))
+      .where(and(eq(clinicRecords.id, id), this.ownerCondition(userId)))
       .limit(1);
     if (existing.length === 0) throw new NotFoundException('病历不存在或无权限修改');
 
@@ -430,14 +433,7 @@ export class ClinicService {
         await tx
           .update(clinicRecords)
           .set(patch as typeof clinicRecords.$inferInsert)
-          .where(and(eq(clinicRecords.id, id), or(
-            sql`(${clinicRecords.userId}).user_id = ${userId}::uuid`,
-            sql`(${clinicRecords.userId}).user_id IS NULL`,
-            sql`(${clinicRecords.userId}).user_id = ''`,
-            sql`(${clinicRecords.createdBy}).user_id = ${userId}::uuid`,
-            sql`(${clinicRecords.createdBy}).user_id IS NULL`,
-            sql`(${clinicRecords.createdBy}).user_id = ''`,
-          )));
+          .where(and(eq(clinicRecords.id, id), this.ownerCondition(userId)));
       }
 
       if (hasPrelim) {
@@ -539,14 +535,7 @@ export class ClinicService {
     const existing = await this.db
       .select({ id: clinicRecords.id })
       .from(clinicRecords)
-      .where(and(eq(clinicRecords.id, id), or(
-        sql`(${clinicRecords.userId}).user_id = ${userId}::uuid`,
-        sql`(${clinicRecords.userId}).user_id IS NULL`,
-        sql`(${clinicRecords.userId}).user_id = ''`,
-        sql`(${clinicRecords.createdBy}).user_id = ${userId}::uuid`,
-        sql`(${clinicRecords.createdBy}).user_id IS NULL`,
-        sql`(${clinicRecords.createdBy}).user_id = ''`,
-      )))
+      .where(and(eq(clinicRecords.id, id), this.ownerCondition(userId)))
       .limit(1);
     if (existing.length === 0) throw new NotFoundException('病历不存在或无权限删除');
 
@@ -580,14 +569,7 @@ export class ClinicService {
     const allowed = await this.db
       .select({ id: clinicRecords.id })
       .from(clinicRecords)
-      .where(and(inArray(clinicRecords.id, ids), or(
-        sql`(${clinicRecords.userId}).user_id = ${userId}::uuid`,
-        sql`(${clinicRecords.userId}).user_id IS NULL`,
-        sql`(${clinicRecords.userId}).user_id = ''`,
-        sql`(${clinicRecords.createdBy}).user_id = ${userId}::uuid`,
-        sql`(${clinicRecords.createdBy}).user_id IS NULL`,
-        sql`(${clinicRecords.createdBy}).user_id = ''`,
-      )));
+      .where(and(inArray(clinicRecords.id, ids), this.ownerCondition(userId)));
     const allowedIds = allowed.map((row: { id: string }) => row.id);
     if (allowedIds.length === 0) return { deletedCount: 0 };
 
@@ -660,11 +642,11 @@ export class ClinicService {
       return { items: [], total: 0, page, pageSize };
     }
 
-    const userCondition = or(
+    const userCondition = userId ? or(
       sql`(${clinicRecords.userId}).user_id = ${userId}::uuid`,
       sql`(${clinicRecords.userId}).user_id IS NULL`,
       sql`(${clinicRecords.userId}).user_id = ''`,
-    );
+    ) : sql`TRUE`;
 
     // 去重：按患者姓名+手机号分组，取最新一条记录的 id
     // 使用子查询找到每组最新的 id
