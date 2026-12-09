@@ -54,6 +54,7 @@ import {
 import { DrugSelect } from '@client/src/components/selectors/DrugSelect';
 import { AnesthesiologistSelect } from '@client/src/components/selectors/AnesthesiologistSelect';
 import { ANESTHESIA_TYPES } from '@client/src/data/surgery-library';
+import { listSurgeryRequests } from '@client/src/api/his';
 import type { DrugSpecItem } from '@client/src/data/drugs';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
 import type { Patient } from '@client/src/data/patients';
@@ -161,22 +162,35 @@ export default function AnesthesiaPage() {
 
   useEffect(() => {
     if (!showSelectPatientDialog) return;
-    try {
-      const raw = window.localStorage.getItem('or_surgery_requests');
-      if (raw) {
-        const all = JSON.parse(raw) as (SurgeryRequestSource & { surgery?: string; patientName?: string })[];
-        const migrated: SurgeryRequestSource[] = all.map((r) => ({
-          ...r,
-          patient: r.patient || r.patientName || '',
-          surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
+    let cancelled = false;
+    void (async () => {
+      try {
+        const result = await listSurgeryRequests({ page: 1, pageSize: 200 });
+        if (cancelled) return;
+        const mapped: SurgeryRequestSource[] = (result.items || []).map((r) => ({
+          id: r.id,
+          patient: r.patientName || '',
+          gender: r.patientGender || '',
+          age: Number(r.patientAge) || 0,
+          dept: r.surgeryDepartment || r.department || '',
+          bedNo: r.bedNo || '',
+          patientNo: r.inpatientId || r.requestNo || '',
+          surgeries: r.surgeryName ? [r.surgeryName] : [],
+          level: r.surgeryLevel || '',
+          diagnosis: r.diagnosis ? [{ key: 'd0', name: r.diagnosis }] : [],
+          anesthesiaType: r.anesthesiaType || '',
+          doctor: r.surgeonName || '',
+          status: r.status,
         }));
-        setApprovedRequests(migrated);
-      } else {
-        setApprovedRequests([]);
+        setApprovedRequests(mapped);
+      } catch (err) {
+        logger.warn('加载手术申请失败', err);
+        if (!cancelled) setApprovedRequests([]);
       }
-    } catch {
-      setApprovedRequests([]);
-    }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, [showSelectPatientDialog]);
 
   const [vitalForm, setVitalForm] = useState({
