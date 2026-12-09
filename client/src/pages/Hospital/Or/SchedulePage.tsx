@@ -1,5 +1,6 @@
 import { useState, useMemo, useEffect } from 'react';
-import { useLocalStorage } from './utils/useLocalStorage';
+import { listSurgeryRequests, createSurgeryRequest } from '@client/src/api/his';
+import type { HisSurgeryRequest } from '@shared/api.interface';
 import {
   CalendarDays,
   Plus,
@@ -101,77 +102,62 @@ interface Surgery {
   dept?: string;
 }
 
+const SURGERY_STATUS_LABEL: Record<string, string> = {
+  draft: '草稿',
+  pending_dept_approval: '待科室审批',
+  dept_approved: '科室已批准',
+  pending_anesthesia: '待麻醉审批',
+  approved: '已批准',
+  scheduled: '已排班',
+  in_progress: '手术中',
+  completed: '已完成',
+  cancelled: '已取消',
+};
+
+function mapSurgeryRequest(r: HisSurgeryRequest): Surgery {
+  const items = Array.isArray(r.surgeryItems)
+    ? r.surgeryItems.map((item) => item.name).filter(Boolean)
+    : [];
+  return {
+    id: r.id,
+    requestId: r.id,
+    room: r.operatingRoom || '',
+    startTime: r.scheduledTime || '08:00',
+    duration: Number(r.estimatedDuration) || 2,
+    patient: r.patientName,
+    surgeries: Array.from(new Set([r.surgeryName, ...items].filter(Boolean))),
+    surgeon: r.surgeonName || '',
+    type: r.surgeryDepartment || r.department || '其他',
+    anesthesiaType: r.anesthesiaType || '',
+    anesthesiologistName: r.anesthesiologistName || '',
+    surgeryDate: r.scheduledDate || '',
+    status: SURGERY_STATUS_LABEL[r.status] || r.status,
+    gender: r.patientGender,
+    age: Number(r.patientAge) || undefined,
+    dept: r.surgeryDepartment || r.department,
+  };
+}
+
 export default function SchedulePage() {
   const ROOMS = useMemo(
     () => OPERATING_ROOMS.map((r) => r.name),
     []
   );
-  const [rawSurgeries, setRawSurgeries] = useLocalStorage<(Surgery & { surgery?: string })[]>('or_surgeries', []);
-  const surgeries: Surgery[] = rawSurgeries.map((s) => ({
-    ...s,
-    surgeries: s.surgeries ?? (typeof s.surgery === 'string' && s.surgery ? [s.surgery] : []),
-  }));
-  const setSurgeries = (value: Surgery[] | ((prev: Surgery[]) => Surgery[])) => {
-    setRawSurgeries((prevRaw) => {
-      const prevMapped: Surgery[] = prevRaw.map((s) => ({
-        ...s,
-        surgeries: s.surgeries ?? (typeof s.surgery === 'string' && s.surgery ? [s.surgery] : []),
-      }));
-      const next = typeof value === 'function' ? value(prevMapped) : value;
-      return next as (Surgery & { surgery?: string })[];
-    });
-  };
-  // 一次性迁移：将 or_surgery_requests 中的申请同步到 or_surgeries
+  const [surgeries, setSurgeries] = useState<Surgery[]>([]);
+  // 手术排班数据统一读服务端手术申请，按申请状态展示
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem('or_surgery_requests');
-      if (!raw) return;
-      const requests = JSON.parse(raw) as Array<Record<string, unknown>>;
-      if (!Array.isArray(requests) || requests.length === 0) return;
-
-      setRawSurgeries((prevRaw) => {
-        const prevMapped: Surgery[] = prevRaw.map((s) => ({
-          ...s,
-          surgeries: s.surgeries ?? (typeof s.surgery === 'string' && s.surgery ? [s.surgery] : []),
-          status: s.status ?? '已排班',
-        }));
-        const existingRequestIds = new Set(
-          prevMapped.filter((s) => s.requestId).map((s) => s.requestId),
-        );
-        const toAdd: Surgery[] = [];
-        for (const r of requests) {
-          const rid = String(r.id ?? '');
-          if (!rid || existingRequestIds.has(rid)) continue;
-          const surgeriesArr = Array.isArray(r.surgeries)
-            ? r.surgeries.filter((s: unknown) => typeof s === 'string' && s.trim())
-            : typeof r.surgery === 'string' && r.surgery
-              ? [r.surgery]
-              : [];
-          toAdd.push({
-            id: `SCH${rid}${Date.now()}${Math.floor(Math.random() * 1000)}`,
-            room: '',
-            startTime: '08:00',
-            duration: 2,
-            patient: String(r.patient ?? ''),
-            surgeries: surgeriesArr as string[],
-            surgeon: String(r.doctor ?? ''),
-            type: String(r.dept ?? ''),
-            anesthesiaType: String(r.anesthesiaType ?? ''),
-            anesthesiologistName: String(r.anesthesiologistName ?? ''),
-            surgeryDate: String(r.date ?? ''),
-            status: '已申请',
-            requestId: rid,
-            gender: typeof r.gender === 'string' ? r.gender : undefined,
-            age: typeof r.age === 'number' ? r.age : undefined,
-            dept: String(r.dept ?? ''),
-          });
-        }
-        if (toAdd.length === 0) return prevRaw;
-        return [...prevRaw, ...toAdd] as (Surgery & { surgery?: string })[];
+    let cancelled = false;
+    listSurgeryRequests({ page: 1, pageSize: 500 })
+      .then((result) => {
+        if (cancelled) return;
+        setSurgeries((result.items || []).map(mapSurgeryRequest));
+      })
+      .catch(() => {
+        if (!cancelled) toast.error('手术申请数据加载失败');
       });
-    } catch {
-      // 迁移失败不影响主流程
-    }
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const [showAddDialog, setShowAddDialog] = useState(false);
@@ -262,7 +248,7 @@ export default function SchedulePage() {
     });
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!formData.patientName.trim()) {
       toast.error('请输入患者姓名');
       return;
@@ -275,24 +261,33 @@ export default function SchedulePage() {
       toast.error('请选择主刀医生');
       return;
     }
-    const newSurgery: Surgery = {
-      id: `S${Date.now()}`,
-      room: formData.room,
-      startTime: formData.appointmentTime,
-      duration: Number(formData.duration) || 2,
-      patient: formData.patientName,
-      surgeries: formData.surgeryNames.filter((s) => s.trim()),
-      surgeon: formData.surgeon,
-       type: formData.surgeryType,
-       anesthesiaType: formData.anesthesiaType,
-       anesthesiologistName: formData.anesthesiologistName,
-       surgeryDate: formData.surgeryDate,
-       status: '已排班',
-     };
-    setSurgeries((prev) => [...prev, newSurgery]);
-    setShowAddDialog(false);
-    resetForm();
-    toast.success(`手术申请已提交：${formData.patientName} - ${formData.surgeryNames.filter((s) => s.trim()).join('、')}`);
+    try {
+      const created = await createSurgeryRequest({
+        patientName: formData.patientName.trim(),
+        patientGender: formData.gender,
+        patientAge: String(formData.age || -1) === '-1' ? undefined : String(formData.age),
+        department: formData.surgeryType || undefined,
+        surgeryDepartment: formData.surgeryType || undefined,
+        surgeryName: formData.surgeryNames.filter((s) => s.trim()).join('、'),
+        surgeryLevel: 'level_2',
+        surgeryType: 'elective',
+        anesthesiaType: formData.anesthesiaType,
+        diagnosis: formData.diagnosis || undefined,
+        surgeonName: formData.surgeon.trim(),
+        anesthesiologistName: formData.anesthesiologistName || undefined,
+        scheduledDate: formData.surgeryDate,
+        scheduledTime: formData.appointmentTime,
+        estimatedDuration: formData.duration,
+        operatingRoom: formData.room,
+        autoSubmit: true,
+      });
+      setSurgeries((prev) => [...prev, mapSurgeryRequest(created)]);
+      setShowAddDialog(false);
+      resetForm();
+      toast.success(`手术申请已提交：${formData.patientName} - ${formData.surgeryNames.filter((s) => s.trim()).join('、')}`);
+    } catch {
+      toast.error('手术申请提交失败');
+    }
   };
 
   return (
