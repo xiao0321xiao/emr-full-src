@@ -430,6 +430,20 @@ export async function updateExamStatus(id: string, status: string): Promise<void
   await axiosForBackend.patch(`/api/his/exam-requests/${id}/status`, { status });
 }
 
+export async function listAnesthesiaRecords(patientId?: string): Promise<any[]> {
+  const res = await axiosForBackend.get('/api/his/anesthesia-records', { params: patientId ? { patientId } : undefined });
+  return res.data;
+}
+
+export async function saveAnesthesiaRecordApi(data: any): Promise<any> {
+  const res = await axiosForBackend.post('/api/his/anesthesia-records', data);
+  return res.data;
+}
+
+export async function deleteAnesthesiaRecordApi(id: string): Promise<void> {
+  await axiosForBackend.delete(`/api/his/anesthesia-records/${id}`);
+}
+
 export async function listFeeRecords(params?: {
   sourceType?: string;
   inpatientId?: string;
