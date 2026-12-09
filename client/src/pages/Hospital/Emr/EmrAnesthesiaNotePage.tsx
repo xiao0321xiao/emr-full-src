@@ -75,9 +75,9 @@ export default function EmrAnesthesiaNotePage() {
     setSurgeries(names.length > 0 ? names : ['']);
   };
 
-  // 从共享存储加载该患者的麻醉记录列表
-  const loadPatientRecords = (patientId: string, patientName: string) => {
-    const matched = getAnesthesiaRecordsByPatient(patientId, patientName);
+  // 从服务端加载该患者的麻醉记录列表
+  const loadPatientRecords = async (patientId: string, patientName: string) => {
+    const matched = await getAnesthesiaRecordsByPatient(patientId, patientName);
     return matched.map((r) => ({
       id: r.id,
       surgeries: r.surgeries,
@@ -87,9 +87,9 @@ export default function EmrAnesthesiaNotePage() {
     }));
   };
 
-  // 切换患者时加载对应数据（从共享存储 shared_anesthesia_records 读取）
-  // 与 HIS 手术麻醉系统共用同一份麻醉记录数据
+  // 切换患者时从服务端加载对应数据（EMR 与 HIS 共用）
   useEffect(() => {
+    let alive = true;
     if (!patient) {
       setContent('');
       setSigningDoctor('');
@@ -100,74 +100,96 @@ export default function EmrAnesthesiaNotePage() {
       return;
     }
 
-    const records = loadPatientRecords(patient.id, patient.name);
-    setPatientRecords(records);
+    (async () => {
+      try {
+        const records = await loadPatientRecords(patient.id, patient.name);
+        if (!alive) return;
+        setPatientRecords(records);
 
-    if (records.length > 0) {
-      // 默认加载第一条记录的详情
-      const first = records[0];
-      setCurrentRecordId(first.id);
-      const all = getAnesthesiaRecordsByPatient(patient.id, patient.name);
-      const found = all.find((r) => r.id === first.id);
-      if (found) {
-        setContent(found.content || '');
-        setSigningDoctor(found.signingDoctor || found.anesthetist || '');
-        const s = (found.status || 'draft') as 'draft' | 'pending-review' | 'completed';
-        setStatus(s);
-        if (found.surgeries && found.surgeries.length > 0) {
-          setSurgeries(found.surgeries);
-        } else if (found.content) {
-          setSurgeries(parseSurgeriesFromContent(found.content));
-        } else {
+        if (records.length > 0) {
+          const first = records[0];
+          setCurrentRecordId(first.id);
+          const all = await getAnesthesiaRecordsByPatient(patient.id, patient.name);
+          if (!alive) return;
+          const found = all.find((r) => r.id === first.id);
+          if (found) {
+            setContent(found.content || '');
+            setSigningDoctor(found.signingDoctor || found.anesthetist || '');
+            const s = (found.status || 'draft') as 'draft' | 'pending-review' | 'completed';
+            setStatus(s);
+            if (found.surgeries && found.surgeries.length > 0) {
+              setSurgeries(found.surgeries);
+            } else if (found.content) {
+              setSurgeries(parseSurgeriesFromContent(found.content));
+            } else {
+              setSurgeries(['']);
+            }
+            setIsEditing(false);
+            return;
+          }
+        }
+
+        // 服务端没有记录：尝试从旧的本地 emr_anesthesia_note 迁移展示
+        try {
+          const oldKey = `emr_anesthesia_note_${patient.id}`;
+          const oldRaw = window.localStorage.getItem(oldKey);
+          if (!alive) return;
+          if (oldRaw) {
+            const data = JSON.parse(oldRaw);
+            setContent(data.content || '');
+            setSigningDoctor(data.signingDoctor || '');
+            setStatus(data.status || 'draft');
+            if (data.surgeries && Array.isArray(data.surgeries)) {
+              setSurgeries(data.surgeries.length > 0 ? data.surgeries : ['']);
+            } else if (data.surgeryName) {
+              setSurgeries([data.surgeryName]);
+            } else if (data.content) {
+              setSurgeries(parseSurgeriesFromContent(data.content));
+            } else {
+              setSurgeries(['']);
+            }
+          } else {
+            setContent('');
+            setSigningDoctor('');
+            setStatus('draft');
+            setSurgeries(['']);
+          }
+        } catch {
+          if (!alive) return;
+          setContent('');
+          setSigningDoctor('');
+          setStatus('draft');
           setSurgeries(['']);
         }
         setIsEditing(false);
-        return;
-      }
-    }
-
-    // 没有匹配记录：尝试从旧的 emr_anesthesia_note 迁移
-    try {
-      const oldKey = `emr_anesthesia_note_${patient.id}`;
-      const oldRaw = window.localStorage.getItem(oldKey);
-      if (oldRaw) {
-        const data = JSON.parse(oldRaw);
-        setContent(data.content || '');
-        setSigningDoctor(data.signingDoctor || '');
-        setStatus(data.status || 'draft');
-        if (data.surgeries && Array.isArray(data.surgeries)) {
-          setSurgeries(data.surgeries.length > 0 ? data.surgeries : ['']);
-        } else if (data.surgeryName) {
-          setSurgeries([data.surgeryName]);
-        } else if (data.content) {
-          setSurgeries(parseSurgeriesFromContent(data.content));
-        } else {
-          setSurgeries(['']);
-        }
-      } else {
+        setCurrentRecordId(null);
+      } catch {
+        if (!alive) return;
         setContent('');
         setSigningDoctor('');
         setStatus('draft');
         setSurgeries(['']);
+        setPatientRecords([]);
+        setIsEditing(false);
+        setCurrentRecordId(null);
       }
-    } catch {
-      setContent('');
-      setSigningDoctor('');
-      setStatus('draft');
-      setSurgeries(['']);
-    }
-    setIsEditing(false);
-    setCurrentRecordId(null);
+    })();
+
+    return () => {
+      alive = false;
+    };
   }, [patient]);
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (!patient) {
       toast.error('请先选择患者');
       return;
     }
     try {
-      // 写入共享存储 shared_anesthesia_records，与 HIS 端共用
-      const allRecords = getAnesthesiaRecordsByPatient(patient.id, patient.name);
+      // 写入服务端共享麻醉记录，与 HIS 端共用
+      const allRecords = currentRecordId
+        ? await getAnesthesiaRecordsByPatient(patient.id, patient.name)
+        : [];
       const recordData: SharedAnesthesiaRecord = {
         id: currentRecordId || `emr_anes_${Date.now()}`,
         patientId: patient.id,
@@ -202,36 +224,36 @@ export default function EmrAnesthesiaNotePage() {
         }
       }
 
-      saveAnesthesiaRecord(recordData);
+      await saveAnesthesiaRecord(recordData);
       if (!currentRecordId) {
         setCurrentRecordId(recordData.id);
       }
       // 刷新列表
-      setPatientRecords(loadPatientRecords(patient.id, patient.name));
+      setPatientRecords(await loadPatientRecords(patient.id, patient.name));
       setIsEditing(false);
-      toast.success('麻醉记录已保存（已同步至共享数据，HIS 系统可见）');
+      toast.success('麻醉记录已保存到服务端，HIS 系统可见');
     } catch {
       toast.error('保存失败');
     }
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     setStatus('pending-review');
     setIsEditing(false);
-    // 同步保存到共享存储
+    // 同步保存到服务端
     if (patient && currentRecordId) {
       try {
-        const all = getAnesthesiaRecordsByPatient(patient.id, patient.name);
+        const all = await getAnesthesiaRecordsByPatient(patient.id, patient.name);
         const found = all.find((r) => r.id === currentRecordId);
         if (found) {
-          saveAnesthesiaRecord({
+          await saveAnesthesiaRecord({
             ...found,
             status: 'pending-review',
             content,
             signingDoctor,
             surgeries: surgeries.filter((s: string) => s.trim()),
           });
-          setPatientRecords(loadPatientRecords(patient.id, patient.name));
+          setPatientRecords(await loadPatientRecords(patient.id, patient.name));
         }
       } catch {
         // 忽略保存失败

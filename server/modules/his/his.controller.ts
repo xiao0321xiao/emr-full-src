@@ -2581,6 +2581,23 @@ export class HisController {
     });
   }
 
+  // 麻醉记录（EMR 与 HIS 共用，服务端持久化）
+  @Get('anesthesia-records')
+  async listAnesthesiaRecords(@Query('patientId') patientId?: string) {
+    return this.hisService.listAnesthesiaRecords(patientId);
+  }
+
+  @Post('anesthesia-records')
+  async saveAnesthesiaRecord(@Body() dto: any) {
+    return this.hisService.saveAnesthesiaRecord(dto);
+  }
+
+  @Delete('anesthesia-records/:id')
+  async deleteAnesthesiaRecord(@Param('id') id: string): Promise<{ success: boolean }> {
+    await this.hisService.deleteAnesthesiaRecord(id);
+    return { success: true };
+  }
+
   // 查询检查申请单列表，可按类型、状态、患者、收费状态过滤
   @Get('exam-requests')
   async listExamRequests(

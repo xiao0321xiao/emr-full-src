@@ -2183,6 +2183,65 @@ export class HisService implements OnModuleInit {
   }
 
   // 创建检查申请单（检验/影像/病理/心电等）
+  // 麻醉记录读取（EMR 麻醉文书与 HIS 手术麻醉共用，存 app_settings）
+  async listAnesthesiaRecords(patientId?: string): Promise<any[]> {
+    const key = 'shared_anesthesia_records';
+    const [row] = await this.db.select().from(appSettings).where(eq(appSettings.settingKey, key)).limit(1);
+    if (!row) return [];
+    try {
+      const parsed = JSON.parse(row.settingValue);
+      const list = Array.isArray(parsed) ? parsed : [];
+      if (!patientId) return list;
+      return list.filter((item: any) => String(item?.patientId || '') === String(patientId));
+    } catch {
+      return [];
+    }
+  }
+
+  // 麻醉记录保存（按 id 覆盖，不存在则追加）
+  async saveAnesthesiaRecord(dto: any): Promise<any> {
+    const key = 'shared_anesthesia_records';
+    const [row] = await this.db.select().from(appSettings).where(eq(appSettings.settingKey, key)).limit(1);
+    let list: any[] = [];
+    if (row) {
+      try {
+        const parsed = JSON.parse(row.settingValue);
+        list = Array.isArray(parsed) ? parsed : [];
+      } catch {
+        list = [];
+      }
+    }
+    const now = new Date().toISOString();
+    const idx = list.findIndex((item: any) => String(item?.id || '') === String(dto?.id || ''));
+    if (idx >= 0) {
+      list[idx] = { ...list[idx], ...dto, updatedAt: now };
+    } else {
+      list.push({ ...dto, createdAt: dto?.createdAt || now, updatedAt: now });
+    }
+    const value = JSON.stringify(list);
+    if (row) {
+      await this.db.update(appSettings).set({ settingValue: value, updatedAt: new Date() }).where(eq(appSettings.settingKey, key));
+    } else {
+      await this.db.insert(appSettings).values({ settingKey: key, settingValue: value });
+    }
+    return idx >= 0 ? list[idx] : list[list.length - 1];
+  }
+
+  // 删除麻醉记录
+  async deleteAnesthesiaRecord(id: string): Promise<void> {
+    const key = 'shared_anesthesia_records';
+    const [row] = await this.db.select().from(appSettings).where(eq(appSettings.settingKey, key)).limit(1);
+    if (!row) return;
+    try {
+      const parsed = JSON.parse(row.settingValue);
+      const list = Array.isArray(parsed) ? parsed : [];
+      const next = list.filter((item: any) => String(item?.id || '') !== String(id));
+      await this.db.update(appSettings).set({ settingValue: JSON.stringify(next), updatedAt: new Date() }).where(eq(appSettings.settingKey, key));
+    } catch {
+      // ignore
+    }
+  }
+
   async createExamRequest(dto: CreateExamRequestRequest): Promise<{ id: string }> {
     const [result] = await this.db
       .insert(hisExaminationRequests)

@@ -1,18 +1,15 @@
 /**
- * 共享麻醉记录数据层
- * 
+ * 共享麻醉记录数据层（服务端持久化）
+ *
  * EMR 麻醉记录文书与 HIS 手术麻醉系统共用同一份麻醉记录数据，
- * 存储在 localStorage 的 shared_anesthesia_records key 下。
- * 两边写入的内容互相同步可见。
- * 
- * 数据以患者维度组织，每条记录包含：
- * - 患者基本信息
- * - 麻醉医师 / 麻醉方式 / 麻醉日期
- * - 麻醉记录文本内容
- * - 生命体征记录
- * - 用药记录
- * - 签名信息
+ * 数据统一存放在服务端 app_settings，不再使用 localStorage。
  */
+
+import {
+  listAnesthesiaRecords,
+  saveAnesthesiaRecordApi,
+  deleteAnesthesiaRecordApi,
+} from '@client/src/api/his';
 
 export interface VitalRecord {
   id: string;
@@ -64,40 +61,19 @@ export interface SharedAnesthesiaRecord {
   [key: string]: unknown;
 }
 
-const SHARED_KEY = 'shared_anesthesia_records';
-
-/**
- * 初始化数据层
- * 不再注入种子数据，避免示例数据混入业务记录
- */
-function initSeedData(): void {
-  // no-op：不注入任何默认/示例数据，由用户自行录入
+/** 读取所有麻醉记录（来自服务端） */
+export async function getAllAnesthesiaRecords(): Promise<SharedAnesthesiaRecord[]> {
+  const data = await listAnesthesiaRecords();
+  if (!Array.isArray(data)) return [];
+  return data.map((r) => normalizeRecord(r as Record<string, unknown>));
 }
 
-/**
- * 读取所有麻醉记录
- */
-export function getAllAnesthesiaRecords(): SharedAnesthesiaRecord[] {
-  initSeedData();
-  try {
-    const raw = window.localStorage.getItem(SHARED_KEY);
-    if (!raw) return [];
-    const data = JSON.parse(raw);
-    if (!Array.isArray(data)) return [];
-    return data.map((r) => normalizeRecord(r));
-  } catch {
-    return [];
-  }
-}
-
-/**
- * 按患者 ID 获取该患者的所有麻醉记录
- */
-export function getAnesthesiaRecordsByPatient(
+/** 按患者 ID 获取该患者的所有麻醉记录 */
+export async function getAnesthesiaRecordsByPatient(
   patientId: string,
   patientName?: string,
-): SharedAnesthesiaRecord[] {
-  const all = getAllAnesthesiaRecords();
+): Promise<SharedAnesthesiaRecord[]> {
+  const all = await getAllAnesthesiaRecords();
   return all.filter(
     (r) =>
       r.patientId === patientId ||
@@ -105,49 +81,28 @@ export function getAnesthesiaRecordsByPatient(
   );
 }
 
-/**
- * 按 ID 获取单条麻醉记录
- */
-export function getAnesthesiaRecordById(id: string): SharedAnesthesiaRecord | null {
-  const all = getAllAnesthesiaRecords();
+/** 按 ID 获取单条麻醉记录 */
+export async function getAnesthesiaRecordById(id: string): Promise<SharedAnesthesiaRecord | null> {
+  const all = await getAllAnesthesiaRecords();
   return all.find((r) => r.id === id) ?? null;
 }
 
-/**
- * 保存/更新麻醉记录
- */
-export function saveAnesthesiaRecord(record: SharedAnesthesiaRecord): void {
-  const all = getAllAnesthesiaRecords();
-  const idx = all.findIndex((r) => r.id === record.id);
-  const now = new Date().toISOString();
-  const recordWithTime = { ...record, updatedAt: now };
-  if (idx !== -1) {
-    all[idx] = { ...all[idx], ...recordWithTime };
-  } else {
-    all.push({ ...recordWithTime, createdAt: now });
-  }
-  window.localStorage.setItem(SHARED_KEY, JSON.stringify(all));
+/** 保存/更新麻醉记录（写服务端） */
+export async function saveAnesthesiaRecord(record: SharedAnesthesiaRecord): Promise<SharedAnesthesiaRecord> {
+  const saved = await saveAnesthesiaRecordApi({
+    ...record,
+    updatedAt: new Date().toISOString(),
+    createdAt: record.createdAt || new Date().toISOString(),
+  });
+  return normalizeRecord(saved as Record<string, unknown>);
 }
 
-/**
- * 批量写入（用于迁移等场景）
- */
-export function setAllAnesthesiaRecords(records: SharedAnesthesiaRecord[]): void {
-  window.localStorage.setItem(SHARED_KEY, JSON.stringify(records));
+/** 删除麻醉记录（写服务端） */
+export async function deleteAnesthesiaRecord(id: string): Promise<void> {
+  await deleteAnesthesiaRecordApi(id);
 }
 
-/**
- * 删除麻醉记录
- */
-export function deleteAnesthesiaRecord(id: string): void {
-  const all = getAllAnesthesiaRecords();
-  const filtered = all.filter((r) => r.id !== id);
-  window.localStorage.setItem(SHARED_KEY, JSON.stringify(filtered));
-}
-
-/**
- * 规范化单条记录（兼容不同来源的字段命名）
- */
+/** 规范化单条记录（兼容不同来源的字段命名） */
 function normalizeRecord(r: Record<string, unknown>): SharedAnesthesiaRecord {
   const surgeries = Array.isArray(r.surgeries)
     ? (r.surgeries as string[])
