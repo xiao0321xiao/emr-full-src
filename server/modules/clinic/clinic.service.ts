@@ -88,7 +88,15 @@ export class ClinicService {
       const r = await this.db.execute(sql`SELECT id, (user_id)::text AS uid, (created_by)::text AS cid FROM clinic_records LIMIT 3`);
       out.rows = (r as unknown as { rows?: unknown }).rows ?? r;
     } catch (e) {
-      out.rowsError = (e as Error)?.message;
+      const err = e as { message?: string; cause?: { message?: string; code?: string } };
+      out.rowsError = `${err.message} | cause=${err.cause?.message} code=${err.cause?.code}`;
+    }
+    try {
+      const basic = await this.db.select({ id: clinicRecords.id, userId: clinicRecords.userId }).from(clinicRecords).limit(1);
+      out.basicRows = basic;
+    } catch (e) {
+      const err = e as { message?: string; cause?: { message?: string; code?: string } };
+      out.basicError = `${err.message} | cause=${err.cause?.message} code=${err.cause?.code}`;
     }
     const uid = out.resolved as string | undefined;
     if (uid) {
@@ -97,7 +105,8 @@ export class ClinicService {
           .where(this.ownerCondition(uid)).limit(2);
         out.ownerRows = r;
       } catch (e) {
-        out.ownerError = (e as Error)?.message;
+        const err = e as { message?: string; cause?: { message?: string; code?: string } };
+        out.ownerError = `${err.message} | cause=${err.cause?.message} code=${err.cause?.code}`;
       }
     }
     return out;
