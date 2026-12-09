@@ -2905,6 +2905,14 @@ export class HisController {
     return this.hisService.refundRegistration(id);
   }
 
+  @Patch('registrations/:id/triage-status')
+  async updateRegistrationTriageStatus(
+    @Param('id') id: string,
+    @Body() dto: { status?: string },
+  ): Promise<Record<string, unknown>> {
+    return this.hisService.updateRegistrationTriageStatus(id, String(dto.status ?? ''));
+  }
+
   @Delete('registrations/:id')
   async deleteRegistration(@Param('id') id: string): Promise<{ success: boolean }> {
     return this.hisService.deleteRegistration(id);

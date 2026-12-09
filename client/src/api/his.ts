@@ -1306,6 +1306,11 @@ export interface HisRegistrationRecord {
   regType: '普通号' | '专家号' | '急诊号';
   fee: number;
   status: '已挂号' | '已就诊' | '已退号';
+  triageStatus?: 'waiting' | 'calling' | 'examining' | 'done' | 'missed';
+  visitNo?: string;
+  room?: string;
+  isAppointment?: boolean;
+  appointmentDate?: string;
   regTime: string;
   outpatientNo?: string;
   inpatientNo?: string;
@@ -1328,6 +1333,14 @@ export async function createRegistration(
 
 export async function refundRegistration(id: string): Promise<HisRegistrationRecord> {
   const res = await axiosForBackend.patch(`/api/his/registrations/${id}/refund`);
+  return res.data;
+}
+
+export async function updateRegistrationTriageStatus(
+  id: string,
+  status: NonNullable<HisRegistrationRecord['triageStatus']>,
+): Promise<HisRegistrationRecord> {
+  const res = await axiosForBackend.patch(`/api/his/registrations/${id}/triage-status`, { status });
   return res.data;
 }
 
