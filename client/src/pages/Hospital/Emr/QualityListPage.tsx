@@ -115,9 +115,14 @@ function docRecordToQuality(rec: DocRecord): QualityRecord {
   const richText = rec.richHtml ? stripHtml(rec.richHtml) : '';
   return {
     id: rec.id,
-    recordNo: rec.patientId || rec.id.slice(0, 8),
+    recordNo: (() => {
+      const pid = typeof rec.patientId === 'string' ? rec.patientId.trim() : '';
+      // patientId 多为患者 UUID，不能直接当病历号展示
+      if (!pid || /^[0-9a-f]{8}-[0-9a-f]{4}-/i.test(pid)) return '';
+      return pid;
+    })(),
     patientName: rec.patientName || pick(['姓名', '患者姓名', '病人姓名']) || '未知患者',
-    department: pick(['科室', '病区', '就诊科室']) || '电子病历',
+    department: pick(['科室', '病区', '就诊科室']) || '—',
     score: typeof qcMeta.score === 'number' ? qcMeta.score : 0,
     doctor: rec.doctorName || pick(['医师', '医生签名', '记录医师']) || '',
     time: String(rec.updatedAt || rec.createdAt || '').slice(0, 10),
@@ -703,7 +708,7 @@ export default function QualityListPage() {
             <TableBody>
               {records.map((row: QualityRecord) => (
                 <TableRow key={row.id}>
-                  <TableCell className="font-mono text-sm">{row.recordNo || row.id}</TableCell>
+                  <TableCell className="font-mono text-sm">{row.recordNo || (row.source === 'doc' ? '—' : row.id)}</TableCell>
                   <TableCell>{row.patientName}</TableCell>
                   <TableCell>{row.department}</TableCell>
                   <TableCell className={scoreColor(row.score)}>{row.source === 'clinic' && row.score === 0 ? '—' : `${row.score} 分`}</TableCell>
