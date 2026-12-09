@@ -9,7 +9,6 @@ import type {
   HisPharmacyDispense,
   HisDrugInventory,
   CreatePharmacyDispenseRequest,
-  HisOrder,
   HisInpatient,
 } from '@shared/api.interface';
 import { PatientSelect } from '@client/src/components/selectors/PatientSelect';
@@ -49,7 +48,6 @@ import {
   type DispenseQueueItem,
 } from '@client/src/utils/patient-store';
 
-const INPATIENT_ORDERS_STORAGE_KEY = 'his_inpatient_orders';
 const OUTPATIENT_STORAGE_KEY = 'his_outpatient_records';
 
 type DateRangeKey = 'today' | '7days' | '30days';
@@ -511,29 +509,21 @@ export default function DispensePage() {
   const loadData = async () => {
     setLoading(true);
     try {
-      const [pending, all, drugs, inpatientsRes] = await Promise.all([
+      const [pending, all, drugs, inpatientsRes, inpatientOrders] = await Promise.all([
         hisApi.listDispenses('pending'),
         hisApi.listDispenses('dispensed'),
         hisApi.listDrugInventory(),
         hisApi.listInpatients({ page: 1, pageSize: 100, status: 'admitted' }).catch(() => ({ items: [], total: 0 })),
+        hisApi.listPharmacyOrders().catch(() => []),
       ]);
 
       setInpatients(inpatientsRes.items || []);
 
-      // 从 localStorage 读取住院药品医嘱，合并到待发药列表
-      let inpatientOrders: HisOrder[] = [];
-      try {
-        const raw = localStorage.getItem(INPATIENT_ORDERS_STORAGE_KEY);
-        if (raw) {
-          inpatientOrders = JSON.parse(raw);
-        }
-      } catch (err) {
-        logger.error('读取住院医嘱localStorage失败', err);
-      }
-
-      // 将住院药品医嘱转换为发药记录格式
-      const inpatientDispenses: HisPharmacyDispense[] = inpatientOrders
-        .filter((o) => o.status === 'pending' || o.status === 'active')
+      // 住院药品医嘱（服务端）转换为待发药记录
+      const existingOrderIds = new Set(pending.filter((p) => p.orderId).map((p) => p.orderId));
+      const inpatientDispenses = inpatientOrders
+        .filter((order) => order.status === 'pending' || order.status === 'active')
+        .filter((order) => order.id && !existingOrderIds.has(order.id))
         .map((order) => ({
           id: `inpatient_${order.id}`,
           dispenseType: 'inpatient' as const,
@@ -542,7 +532,7 @@ export default function DispensePage() {
           drugName: order.content,
           specLabel: order.dosage,
           quantity: 1,
-          unit: order.route ? order.route : undefined,
+          unit: order.route || '盒',
           status: 'pending' as const,
           patientName: order.patientName,
           bedNo: order.bedNo,
@@ -550,15 +540,7 @@ export default function DispensePage() {
           createdAt: order.startTime,
         }));
 
-      // 合并：去重（以 orderId 为准）
-      const existingOrderIds = new Set(
-        pending.filter((p) => p.orderId).map((p) => p.orderId)
-      );
-      const newInpatientDispenses = inpatientDispenses.filter(
-        (d) => d.orderId && !existingOrderIds.has(d.orderId)
-      );
-
-      setPendingList([...pending, ...newInpatientDispenses]);
+      setPendingList([...pending, ...inpatientDispenses as unknown as HisPharmacyDispense[]]);
       setHistoryList(all);
       setDrugInventory(drugs);
 
@@ -647,20 +629,9 @@ export default function DispensePage() {
       }
       if (dispenseDialog.id.startsWith('inpatient_')) {
         const orderId = dispenseDialog.id.replace('inpatient_', '');
-        try {
-          const raw = localStorage.getItem(INPATIENT_ORDERS_STORAGE_KEY);
-          if (raw) {
-            const orders: HisOrder[] = JSON.parse(raw);
-            const updated = orders.map((o) =>
-              o.id === orderId ? { ...o, status: 'executed' as const } : o
-            );
-            localStorage.setItem(INPATIENT_ORDERS_STORAGE_KEY, JSON.stringify(updated));
-          }
-        } catch (err) {
-          logger.error('更新住院医嘱状态失败', err);
-        }
-        setPendingList((prev) => prev.filter((p) => p.id !== dispenseDialog.id));
+        await hisApi.dispenseOrder(orderId, dispenseDialog.pharmacistName || '值班药师');
         setDispenseDialog({ open: false, id: '', pharmacistName: '值班药师' });
+        await loadData();
         toast('发药成功');
       } else {
         await hisApi.dispenseDrug(dispenseDialog.id, dispenseDialog.pharmacistName || '值班药师');
