@@ -67,11 +67,11 @@ export class ClinicService {
     if (!userId) return undefined;
     return or(
       sql`(${clinicRecords.userId}).user_id = ${userId}`,
-      sql`(${clinicRecords.userId}).user_id IS NULL`,
-      sql`(${clinicRecords.userId}).user_id = ''`,
       sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
-      sql`(${clinicRecords.createdBy}).user_id IS NULL`,
-      sql`(${clinicRecords.createdBy}).user_id = ''`,
+      sql`(
+        ((${clinicRecords.userId}).user_id IS NULL OR (${clinicRecords.userId}).user_id = '')
+        AND ((${clinicRecords.createdBy}).user_id IS NULL OR (${clinicRecords.createdBy}).user_id = '')
+      )`,
     );
   }
 
