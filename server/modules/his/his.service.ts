@@ -4686,6 +4686,49 @@ export class HisService implements OnModuleInit {
     return { success: true, count: list.length };
   }
 
+  private static readonly OR_CONSUMABLES_KEY = 'his_or_consumables';
+
+  async getOrConsumables(): Promise<{ consumables: Record<string, unknown>[]; purchaseOrders: Record<string, unknown>[]; outboundRecords: Record<string, unknown>[] }> {
+    const [row] = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, HisService.OR_CONSUMABLES_KEY))
+      .limit(1);
+    if (!row) return { consumables: [], purchaseOrders: [], outboundRecords: [] };
+    try {
+      const parsed = JSON.parse(row.settingValue) as { consumables?: unknown; purchaseOrders?: unknown; outboundRecords?: unknown };
+      return {
+        consumables: Array.isArray(parsed.consumables) ? (parsed.consumables as Record<string, unknown>[]) : [],
+        purchaseOrders: Array.isArray(parsed.purchaseOrders) ? (parsed.purchaseOrders as Record<string, unknown>[]) : [],
+        outboundRecords: Array.isArray(parsed.outboundRecords) ? (parsed.outboundRecords as Record<string, unknown>[]) : [],
+      };
+    } catch {
+      return { consumables: [], purchaseOrders: [], outboundRecords: [] };
+    }
+  }
+
+  async saveOrConsumables(payload: { consumables?: unknown; purchaseOrders?: unknown; outboundRecords?: unknown }): Promise<{ success: boolean; consumableCount: number; orderCount: number; outboundCount: number }> {
+    const consumables = Array.isArray(payload?.consumables) ? payload.consumables : [];
+    const purchaseOrders = Array.isArray(payload?.purchaseOrders) ? payload.purchaseOrders : [];
+    const outboundRecords = Array.isArray(payload?.outboundRecords) ? payload.outboundRecords : [];
+    const value = JSON.stringify({ consumables, purchaseOrders, outboundRecords });
+    await this.db
+      .insert(appSettings)
+      .values({ settingKey: HisService.OR_CONSUMABLES_KEY, settingValue: value })
+      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
+    this.addAuditLog({
+      action: 'save_or_consumables',
+      module: 'or_consumables',
+      detail: `保存手术耗材 ${consumables.length} 种、采购单 ${purchaseOrders.length} 张、出库记录 ${outboundRecords.length} 条`,
+    });
+    return {
+      success: true,
+      consumableCount: consumables.length,
+      orderCount: purchaseOrders.length,
+      outboundCount: outboundRecords.length,
+    };
+  }
+
   private static readonly SURGERY_RECORDS_KEY = 'his_surgery_records';
 
   async getSurgeryRecords(): Promise<Record<string, unknown>[]> {

@@ -3047,6 +3047,18 @@ export class HisController {
     return this.hisService.saveSurgeryRecords(body);
   }
 
+  @Get('or-consumables')
+  async getOrConsumables(): Promise<{ consumables: Record<string, unknown>[]; purchaseOrders: Record<string, unknown>[]; outboundRecords: Record<string, unknown>[] }> {
+    return this.hisService.getOrConsumables();
+  }
+
+  @Put('or-consumables')
+  async saveOrConsumables(
+    @Body() body: { consumables?: unknown; purchaseOrders?: unknown; outboundRecords?: unknown },
+  ): Promise<{ success: boolean; consumableCount: number; orderCount: number; outboundCount: number }> {
+    return this.hisService.saveOrConsumables(body);
+  }
+
   @Get('fee-details/:id')
   async getFeeDetail(@Param('id') id: string): Promise<Record<string, unknown> | null> {
     return this.hisService.getFeeDetail(id);

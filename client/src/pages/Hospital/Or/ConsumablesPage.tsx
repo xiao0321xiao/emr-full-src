@@ -1,5 +1,5 @@
-import { useState, useMemo } from 'react';
-import { useLocalStorage } from './utils/useLocalStorage';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { getOrConsumables, saveOrConsumables } from '@client/src/api/his';
 import {
   Package,
   Plus,
@@ -91,26 +91,6 @@ interface MaterialNameOption {
 
 const PURCHASE_ORDERS: PurchaseOrder[] = [];
 
-/** 清除旧版 35 种手术耗材初始库存（每种 10000），仅匹配 init-c-*，保留真实入库耗材 */
-function purgeInitialOrConsumables(): void {
-  try {
-    const raw = window.localStorage.getItem('or_consumables');
-    if (!raw) return;
-    const parsed = JSON.parse(raw) as Consumable[];
-    if (!Array.isArray(parsed)) return;
-    const filtered = parsed.filter(
-      (item) => !/^init-c-\d+$/.test(String(item?.id || '')) && item?.batchNo !== 'INIT-2025',
-    );
-    if (filtered.length !== parsed.length) {
-      window.localStorage.setItem('or_consumables', JSON.stringify(filtered));
-    }
-  } catch {
-    // ignore invalid local data
-  }
-}
-
-purgeInitialOrConsumables();
-
 function getStatus(stock: number, safety: number): 'normal' | 'insufficient' | 'shortage' | 'critical' {
   if (stock === 0) return 'critical';
   if (stock < safety * 0.3) return 'critical';
@@ -130,10 +110,78 @@ export default function ConsumablesPage() {
   const [searchText, setSearchText] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
 
-  const [consumables, setConsumables] = useLocalStorage<Consumable[]>('or_consumables', []);
+  const [consumables, setConsumablesState] = useState<Consumable[]>([]);
+  const [purchaseOrders, setPurchaseOrdersState] = useState<PurchaseOrder[]>(PURCHASE_ORDERS);
+  const [outboundRecords, setOutboundRecordsState] = useState<OutboundRecord[]>([]);
+  const consumablesRef = useRef<Consumable[]>([]);
+  const purchaseOrdersRef = useRef<PurchaseOrder[]>(PURCHASE_ORDERS);
+  const outboundRecordsRef = useRef<OutboundRecord[]>([]);
 
-  const [purchaseOrders, setPurchaseOrders] = useLocalStorage<PurchaseOrder[]>('or_purchase_orders', PURCHASE_ORDERS);
-  const [outboundRecords, setOutboundRecords] = useLocalStorage<OutboundRecord[]>('or_outbound_records', []);
+  const persistOrConsumables = async (
+    nextConsumables: Consumable[],
+    nextOrders: PurchaseOrder[],
+    nextOutbound: OutboundRecord[],
+  ) => {
+    try {
+      await saveOrConsumables({
+        consumables: nextConsumables as unknown as Record<string, unknown>[],
+        purchaseOrders: nextOrders as unknown as Record<string, unknown>[],
+        outboundRecords: nextOutbound as unknown as Record<string, unknown>[],
+      });
+    } catch {
+      toast.error('手术耗材数据保存失败');
+    }
+  };
+
+  const setConsumables = (value: Consumable[] | ((prev: Consumable[]) => Consumable[])) => {
+    setConsumablesState((prev) => {
+      const next = typeof value === 'function' ? value(prev) : value;
+      consumablesRef.current = next;
+      void persistOrConsumables(next, purchaseOrdersRef.current, outboundRecordsRef.current);
+      return next;
+    });
+  };
+
+  const setPurchaseOrders = (value: PurchaseOrder[] | ((prev: PurchaseOrder[]) => PurchaseOrder[])) => {
+    setPurchaseOrdersState((prev) => {
+      const next = typeof value === 'function' ? value(prev) : value;
+      purchaseOrdersRef.current = next;
+      void persistOrConsumables(consumablesRef.current, next, outboundRecordsRef.current);
+      return next;
+    });
+  };
+
+  const setOutboundRecords = (value: OutboundRecord[] | ((prev: OutboundRecord[]) => OutboundRecord[])) => {
+    setOutboundRecordsState((prev) => {
+      const next = typeof value === 'function' ? value(prev) : value;
+      outboundRecordsRef.current = next;
+      void persistOrConsumables(consumablesRef.current, purchaseOrdersRef.current, next);
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    getOrConsumables()
+      .then((data) => {
+        if (cancelled) return;
+        const nextConsumables = Array.isArray(data?.consumables) ? (data.consumables as unknown as Consumable[]) : [];
+        const nextOrders = Array.isArray(data?.purchaseOrders) ? (data.purchaseOrders as unknown as PurchaseOrder[]) : [];
+        const nextOutbound = Array.isArray(data?.outboundRecords) ? (data.outboundRecords as unknown as OutboundRecord[]) : [];
+        consumablesRef.current = nextConsumables;
+        purchaseOrdersRef.current = nextOrders;
+        outboundRecordsRef.current = nextOutbound;
+        setConsumablesState(nextConsumables);
+        setPurchaseOrdersState(nextOrders);
+        setOutboundRecordsState(nextOutbound);
+      })
+      .catch(() => {
+        if (!cancelled) toast.error('手术耗材数据加载失败');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // 耗材名称候选列表（已入库 + 采购单中的耗材名称）
   const materialNameOptions = useMemo(() => {

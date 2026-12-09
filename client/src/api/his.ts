@@ -1499,6 +1499,24 @@ export async function saveSurgeryRecords(
   return res.data;
 }
 
+export async function getOrConsumables(): Promise<{
+  consumables: Record<string, unknown>[];
+  purchaseOrders: Record<string, unknown>[];
+  outboundRecords: Record<string, unknown>[];
+}> {
+  const res = await axiosForBackend.get('/api/his/or-consumables');
+  return res.data;
+}
+
+export async function saveOrConsumables(payload: {
+  consumables: Record<string, unknown>[];
+  purchaseOrders: Record<string, unknown>[];
+  outboundRecords: Record<string, unknown>[];
+}): Promise<{ success: boolean; consumableCount: number; orderCount: number; outboundCount: number }> {
+  const res = await axiosForBackend.put('/api/his/or-consumables', payload);
+  return res.data;
+}
+
 export async function getFeeDetail(id: string): Promise<Record<string, unknown> | null> {
   const res = await axiosForBackend.get(`/api/his/fee-details/${id}`);
   return res.data;
