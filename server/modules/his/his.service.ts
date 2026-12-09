@@ -623,7 +623,17 @@ export class HisService implements OnModuleInit {
     } catch (err) {
       this.logger.warn('HIS his_inventory_orders 单据表初始化失败: ' + (err as Error).message);
       const cause = (err as { cause?: { message?: string } }).cause?.message ?? '';
-      throw new BadRequestException('库存单据表初始化失败: ' + (err as Error).message + (cause ? ' | cause: ' + cause : ''));
+      let tables = '';
+      try {
+        const r = await this.db.execute(sql`
+          SELECT table_name FROM information_schema.tables
+          WHERE table_schema = current_schema() ORDER BY table_name
+        `);
+        tables = ((r as unknown as { rows: { table_name: string }[] }).rows ?? []).map((x) => x.table_name).join(',');
+      } catch {
+        tables = '读取表清单失败';
+      }
+      throw new BadRequestException('库存单据表初始化失败: ' + (err as Error).message + (cause ? ' | cause: ' + cause : '') + ' | tables=' + tables);
     }
   }
 
