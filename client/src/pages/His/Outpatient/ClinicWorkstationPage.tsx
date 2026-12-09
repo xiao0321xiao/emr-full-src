@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useRef, useCallback } from 'react';
+import { useDepartmentSearch } from '@client/src/hooks/useHospitalData';
   import {
     Stethoscope,
     Users,
@@ -154,17 +155,6 @@ interface Patient {
   /** 对应 LEKE clinic_records 中的草稿病历ID，接诊完成后可直接更新 */
   clinicRecordId?: string;
 }
-
-const CLINIC_DEPARTMENTS: HisDepartment[] = EXTRA_DEPARTMENTS;
-
-const DEPT_NAME_BY_ID: Record<string, string> = CLINIC_DEPARTMENTS.reduce(
-  (acc, d) => ({ ...acc, [d.id]: d.name }),
-  {} as Record<string, string>
-);
-const DEPT_ID_BY_NAME: Record<string, string> = CLINIC_DEPARTMENTS.reduce(
-  (acc, d) => ({ ...acc, [d.name]: d.id }),
-  {} as Record<string, string>
-);
 
 const TRANSFER_TYPE_OPTIONS = [
   '转普通病房',
@@ -592,6 +582,22 @@ function SectionTitle({ icon, title }: { icon: React.ReactNode; title: string })
 }
 
 export default function ClinicWorkstationPage() {
+  const { departments: serverDepartments } = useDepartmentSearch();
+  const CLINIC_DEPARTMENTS = serverDepartments.length > 0 ? serverDepartments : EXTRA_DEPARTMENTS;
+  const DEPT_NAME_BY_ID = useMemo(
+    () => CLINIC_DEPARTMENTS.reduce(
+      (acc, d) => ({ ...acc, [d.id]: d.name }),
+      {} as Record<string, string>,
+    ),
+    [CLINIC_DEPARTMENTS],
+  );
+  const DEPT_ID_BY_NAME = useMemo(
+    () => CLINIC_DEPARTMENTS.reduce(
+      (acc, d) => ({ ...acc, [d.name]: d.id }),
+      {} as Record<string, string>,
+    ),
+    [CLINIC_DEPARTMENTS],
+  );
   const { profile } = useDoctorProfile();
   const { user } = useHisAuth();
 
