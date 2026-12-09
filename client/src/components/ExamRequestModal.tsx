@@ -41,6 +41,16 @@ import { createExamRequest } from '@client/src/api/his';
 
 const SCALE_CATEGORY_NAME = '心理测评';
 
+function resolveExamRequestType(category: string, itemName: string): 'lab' | 'radiology' | 'ultrasound' | 'ecg' | 'endoscopy' | 'pathology' {
+  const text = `${category || ''}${itemName || ''}`;
+  if (/病理/.test(text)) return 'pathology';
+  if (/内镜|胃镜|肠镜|支气管镜/.test(text)) return 'endoscopy';
+  if (/心电|脑电|肌电|电图/.test(text)) return 'ecg';
+  if (/超声|彩超|B超/.test(text)) return 'ultrasound';
+  if (/放射|CT|MRI|磁共振|X线|DR|造影|核医学/.test(text)) return 'radiology';
+  return 'lab';
+}
+
 // 量表分类 key → 显示名映射
 const SCALE_CATEGORY_NAME_MAP: Record<string, string> = SCALE_CATEGORIES.reduce(
   (acc, c) => ({ ...acc, [c.key]: c.name }),
@@ -394,7 +404,7 @@ export function ExamRequestModal({
       let created = 0;
       for (const si of selectedItems) {
         await createExamRequest({
-          requestType: 'outpatient',
+          requestType: resolveExamRequestType(si.item.category, si.item.name),
           clinicRecordId: clinicRecordId || undefined,
           examItem: si.item.name,
           examCategory: si.item.category,
