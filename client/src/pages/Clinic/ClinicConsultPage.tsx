@@ -5558,32 +5558,6 @@ const ClinicConsultPage = () => {
       const displayCert: typeof result = { ...result, registrationNo: regNo };
       toast.success(`住院证已开具成功\n登记号：${regNo}`);
 
-      // 将住院证写入 localStorage，供入院登记页面读取
-      try {
-        const STORAGE_KEY = 'his_admission_certificates';
-        const all = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
-        const cert = {
-          id: result.id,
-          patientId: record.id,
-          patientName: result.patientName,
-          gender: result.patientGender || '',
-          age: result.patientAge ? Number(result.patientAge) : 0,
-          diagnosis: result.preliminaryDiagnosis || '',
-          targetDepartment: result.appointmentDepartment || '',
-          targetDeptId: appointmentDeptId || undefined,
-          admissionDate: result.outpatientDate || result.createdAt,
-          doctorName: result.prescribingDoctorName || '',
-          doctorId: result.prescribingDoctorId || undefined,
-          createdAt: result.createdAt,
-          status: 'pending' as const,
-          admissionReason: hospitalCertForm.preliminaryDiagnosis || '',
-        };
-        all.push(cert);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
-      } catch (e) {
-        logger.error('写入住院证本地存储失败', e);
-      }
-
       setLastHospitalCert(displayCert);
       setHospitalCertOpen(false);
       setIsHistoryCertView(false);

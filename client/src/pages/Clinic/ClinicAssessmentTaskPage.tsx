@@ -216,19 +216,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
   useEffect(() => {
     if (!clinicRecordId) return;
 
-    // 先检查 localStorage 是否已使用（仅作记录，不再作为整码拦截依据；
-    // 是否可作答以"是否还有未完成量表"为准，补开量表后可续答并跳过已答项）
-    try {
-      const raw = localStorage.getItem('clinic_exclusive_used');
-      if (raw) {
-        const usedMap = JSON.parse(raw) as Record<string, { used: boolean; scaleKey: string; submittedAt: string }>;
-        if (usedMap[clinicRecordId]?.used) {
-          // 标记曾完成过，但不拦截进入；由 completedScaleKeys 跳过已答量表
-        }
-      }
-    } catch (_e) {
-      // ignore parse error
-    }
+    // 是否可作答以"是否还有未完成量表"为准，补开量表后可续答并跳过已答项
 
     let cancelled = false;
 
@@ -657,22 +645,6 @@ const ClinicAssessmentTaskInner: React.FC = () => {
          // 该量表已落库，清掉本地草稿，避免同一患者/下一位患者重复看到旧答案
          removeTaskDraft(currentScale.key);
          if (isLast) removeTaskDraft();
-         // 专属码：最后一个量表提交成功后标记为已使用
-         if (isLast && clinicRecordId) {
-           try {
-             const raw = localStorage.getItem('clinic_exclusive_used');
-             const usedMap: Record<string, { used: boolean; scaleKey: string; submittedAt: string }> =
-               raw ? JSON.parse(raw) : {};
-             usedMap[clinicRecordId] = {
-               used: true,
-               scaleKey: currentScale.key,
-               submittedAt: new Date().toISOString(),
-             };
-             localStorage.setItem('clinic_exclusive_used', JSON.stringify(usedMap));
-           } catch (_e) {
-             // ignore
-           }
-         }
          if (isLast) {
            setPhase('all-done');
            // 全部完成后停留在当前页面展示报告入口，不再跳转到不存在的复合报告页
