@@ -339,10 +339,9 @@ export class HisService implements OnModuleInit {
 
   // 系统初始化：建表、创建初始管理员、预置字典和医保政策
   async onModuleInit(): Promise<void> {
-    // 确保数据库 schema 完整（用户扩展列 + 库存单据表 + 质控列 + 医嘱签名列）
+    // 确保数据库 schema 完整（用户扩展列 + 质控列 + 医嘱签名列）
     try {
       await this.ensureUserSchema();
-      await this.ensureInventoryOrdersTable();
       await this.ensureQcSchema();
       await this.ensureOrdersSchema();
     } catch (err) {
@@ -586,57 +585,6 @@ export class HisService implements OnModuleInit {
       }
     } catch (err) {
       this.logger.warn('医嘱签名列初始化失败: ' + (err as Error).message);
-    }
-  }
-
-  // 确保 his_inventory_orders 单据表存在
-  private async ensureInventoryOrdersTable(): Promise<void> {
-    try {
-      await this.db.execute(sql.raw(`
-        CREATE TABLE IF NOT EXISTS his_inventory_orders (
-          id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-          order_no VARCHAR(50) UNIQUE NOT NULL,
-          type VARCHAR(20) NOT NULL DEFAULT 'purchase',
-          status VARCHAR(20) NOT NULL DEFAULT 'draft',
-          supplier VARCHAR(200),
-          operator VARCHAR(50),
-          total_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
-          remark TEXT,
-          items JSONB NOT NULL DEFAULT '[]'::jsonb,
-          submitted_at TIMESTAMPTZ,
-          completed_at TIMESTAMPTZ,
-          _created_at TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP,
-          _updated_at TIMESTAMPTZ(3) NOT NULL DEFAULT CURRENT_TIMESTAMP
-        )
-      `));
-      for (const ddl of [
-        'CREATE INDEX IF NOT EXISTS idx_his_inventory_orders_type ON his_inventory_orders(type)',
-        'CREATE INDEX IF NOT EXISTS idx_his_inventory_orders_status ON his_inventory_orders(status)',
-        'CREATE INDEX IF NOT EXISTS idx_his_inventory_orders_created_at ON his_inventory_orders(_created_at)',
-      ]) {
-        try {
-          await this.db.execute(sql.raw(ddl));
-        } catch {
-          // 索引已存在或权限不足时跳过，不影响主流程
-        }
-      }
-    } catch (err) {
-      this.logger.warn('HIS his_inventory_orders 单据表初始化失败: ' + (err as Error).message);
-      const cause = (err as { cause?: { message?: string } }).cause?.message ?? '';
-      let tables = '';
-      try {
-        const r = await this.db.execute(sql`
-          SELECT table_schema, table_name FROM information_schema.tables
-          WHERE table_schema NOT IN ('pg_catalog', 'information_schema')
-          ORDER BY table_schema, table_name
-        `);
-        tables = ((r as unknown as { rows: { table_schema: string; table_name: string }[] }).rows ?? [])
-          .map((x) => x.table_schema + '.' + x.table_name)
-          .join(',');
-      } catch {
-        tables = '读取表清单失败';
-      }
-      throw new BadRequestException('库存单据表初始化失败: ' + (err as Error).message + (cause ? ' | cause: ' + cause : '') + ' | tables=' + tables);
     }
   }
 
@@ -4174,195 +4122,173 @@ export class HisService implements OnModuleInit {
     } as HisDrugInventory;
   }
 
-  // ========== 库存单据（统一单据表 his_inventory_orders） ==========
+  // ========== 库存单据（持久化在平台内置 app_settings 表，键前缀 his_inventory_order:） ==========
 
-  // 分页查询库存单据（采购/出库/盘点统一表），支持类型和状态筛选
+  private inventoryOrderKey(id: string): string {
+    return `his_inventory_order:${id}`;
+  }
+
+  private parseInventoryOrder(raw: string): HisInventoryOrder | null {
+    try {
+      const parsed = JSON.parse(raw) as HisInventoryOrder;
+      if (!parsed || !parsed.id) return null;
+      return {
+        ...parsed,
+        totalAmount: Number(parsed.totalAmount ?? 0),
+        items: Array.isArray(parsed.items) ? parsed.items : [],
+      };
+    } catch {
+      return null;
+    }
+  }
+
+  private async readInventoryOrder(id: string): Promise<HisInventoryOrder | null> {
+    const result = await this.db.execute(sql`
+      SELECT setting_value FROM app_settings WHERE setting_key = ${this.inventoryOrderKey(id)} LIMIT 1
+    `);
+    const rows = (result as unknown as { rows: { setting_value: string }[] }).rows ?? [];
+    if (rows.length === 0) return null;
+    return this.parseInventoryOrder(rows[0].setting_value);
+  }
+
+  private async persistInventoryOrder(order: HisInventoryOrder, tx?: any): Promise<void> {
+    const exec = tx ?? this.db;
+    const payload = JSON.stringify(order);
+    await exec.execute(sql`
+      INSERT INTO app_settings (setting_key, setting_value)
+      VALUES (${this.inventoryOrderKey(order.id)}, ${payload})
+      ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value, _updated_at = CURRENT_TIMESTAMP
+    `);
+  }
+
+  // 分页查询库存单据（采购/出库/盘点统一存储），支持类型和状态筛选
   async listInventoryOrders(
     page: number = 1,
     pageSize: number = 20,
     type?: HisInventoryOrderType,
     status?: string,
   ): Promise<HisInventoryOrderListResponse> {
-    await this.ensureInventoryOrdersTable();
-    const conditions = [];
-    if (type) conditions.push(sql`type = ${type}`);
-    if (status) conditions.push(sql`status = ${status}`);
-    const where = conditions.length > 0 ? sql.join(conditions, sql` AND `) : sql`1=1`;
-
-    const offset = (page - 1) * pageSize;
-    const listResult = await this.db.execute(sql`
-      SELECT id, order_no, type, status, supplier, operator, total_amount, remark, items,
-             submitted_at, completed_at, _created_at
-      FROM his_inventory_orders
-      WHERE ${where}
+    const result = await this.db.execute(sql`
+      SELECT setting_value FROM app_settings
+      WHERE setting_key LIKE 'his_inventory_order:%'
       ORDER BY _created_at DESC
-      LIMIT ${pageSize} OFFSET ${offset}
     `);
-    const rows = (listResult as unknown as { rows: any[] }).rows ?? [];
+    const rows = (result as unknown as { rows: { setting_value: string }[] }).rows ?? [];
+    let orders: HisInventoryOrder[] = rows
+      .map((row) => this.parseInventoryOrder(row.setting_value))
+      .filter((order): order is HisInventoryOrder => order !== null);
+    if (type) orders = orders.filter((order) => order.type === type);
+    if (status) orders = orders.filter((order) => order.status === status);
+    orders.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
 
-    const countResult = await this.db.execute(sql`
-      SELECT COUNT(*) AS total FROM his_inventory_orders WHERE ${where}
-    `);
-    const total = Number((countResult as unknown as { rows: { total: string }[] }).rows?.[0]?.total ?? 0);
-
-    const items: HisInventoryOrder[] = rows.map((row: any) => ({
-      id: row.id,
-      orderNo: row.order_no,
-      type: row.type as HisInventoryOrderType,
-      status: row.status as 'draft' | 'submitted' | 'completed',
-      supplier: row.supplier ?? undefined,
-      operator: row.operator ?? undefined,
-      totalAmount: Number(row.total_amount ?? 0),
-      remark: row.remark ?? undefined,
-      items: Array.isArray(row.items) ? row.items : JSON.parse(row.items ?? '[]'),
-      createdAt: row._created_at ? new Date(row._created_at).toISOString() : '',
-      submittedAt: row.submitted_at ? new Date(row.submitted_at).toISOString() : undefined,
-      completedAt: row.completed_at ? new Date(row.completed_at).toISOString() : undefined,
-    }));
-
+    const total = orders.length;
+    const start = (page - 1) * pageSize;
+    const items = orders.slice(start, start + pageSize);
     return { items, total, page, pageSize };
   }
 
   // 创建库存单据（草稿状态），可后续提交生效
   async createInventoryOrder(dto: HisCreateInventoryOrderRequest): Promise<HisInventoryOrder> {
-    await this.ensureInventoryOrdersTable();
     const orderNo = this.generateOrderNo(dto.type);
     const totalAmount = dto.items.reduce(
       (sum: number, item) => sum + (item.unitPrice ? item.quantity * item.unitPrice : 0),
       0,
     );
-    const itemsJson = JSON.stringify(dto.items);
-
-    const result = await this.db.execute(sql`
-      INSERT INTO his_inventory_orders (order_no, type, status, supplier, operator, total_amount, remark, items)
-      VALUES (${orderNo}, ${dto.type}, 'draft', ${dto.supplier ?? null}, ${dto.operator ?? null}, ${totalAmount.toString()}, ${dto.remark ?? null}, ${itemsJson}::jsonb)
-      RETURNING id, order_no, type, status, supplier, operator, total_amount, remark, items, _created_at
-    `);
-    const row = (result as unknown as { rows: any[] }).rows?.[0];
-    if (!row) throw new BadRequestException('创建单据失败');
+    const order: HisInventoryOrder = {
+      id: genId(),
+      orderNo,
+      type: dto.type,
+      status: 'draft',
+      supplier: dto.supplier,
+      operator: dto.operator,
+      totalAmount,
+      remark: dto.remark,
+      items: dto.items,
+      createdAt: new Date().toISOString(),
+    };
+    await this.persistInventoryOrder(order);
 
     this.addAuditLog({
       action: 'create_inventory_order',
       module: 'drug_inventory',
-      targetId: row.id,
+      targetId: order.id,
       detail: `创建${dto.type === 'purchase' ? '采购入库' : dto.type === 'outbound' ? '出库' : '盘点'}单 ${orderNo}`,
     });
 
-    return {
-      id: row.id,
-      orderNo: row.order_no,
-      type: row.type as HisInventoryOrderType,
-      status: row.status as 'draft' | 'submitted' | 'completed',
-      supplier: row.supplier ?? undefined,
-      operator: row.operator ?? undefined,
-      totalAmount: Number(row.total_amount ?? 0),
-      remark: row.remark ?? undefined,
-      items: Array.isArray(row.items) ? row.items : JSON.parse(row.items ?? '[]'),
-      createdAt: row._created_at ? new Date(row._created_at).toISOString() : '',
-    };
+    return order;
   }
 
   // 更新库存单据（仅草稿状态可编辑）
   async updateInventoryOrder(id: string, dto: HisUpdateInventoryOrderRequest): Promise<HisInventoryOrder> {
-    const check = await this.db.execute(sql`
-      SELECT id, status FROM his_inventory_orders WHERE id = ${id}::uuid LIMIT 1
-    `);
-    const checkRows = (check as unknown as { rows: any[] }).rows ?? [];
-    if (checkRows.length === 0) throw new NotFoundException('单据不存在');
-    if (checkRows[0].status !== 'draft') {
+    const order = await this.readInventoryOrder(id);
+    if (!order) throw new NotFoundException('单据不存在');
+    if (order.status !== 'draft') {
       throw new BadRequestException('仅草稿状态可编辑');
     }
 
-    const sets: any[] = [];
-    if (dto.supplier !== undefined) sets.push(sql`supplier = ${dto.supplier}`);
-    if (dto.operator !== undefined) sets.push(sql`operator = ${dto.operator}`);
-    if (dto.remark !== undefined) sets.push(sql`remark = ${dto.remark}`);
-    if (dto.status !== undefined) sets.push(sql`status = ${dto.status}`);
+    if (dto.supplier !== undefined) order.supplier = dto.supplier;
+    if (dto.operator !== undefined) order.operator = dto.operator;
+    if (dto.remark !== undefined) order.remark = dto.remark;
+    if (dto.status !== undefined) order.status = dto.status;
     if (dto.items !== undefined) {
-      const itemsJson = JSON.stringify(dto.items);
-      sets.push(sql`items = ${itemsJson}::jsonb`);
-      const total = dto.items.reduce(
+      order.items = dto.items;
+      order.totalAmount = dto.items.reduce(
         (sum: number, item) => sum + (item.unitPrice ? item.quantity * item.unitPrice : 0),
         0,
       );
-      sets.push(sql`total_amount = ${total.toString()}`);
     }
-    if (sets.length === 0) sets.push(sql`_updated_at = CURRENT_TIMESTAMP`);
-    sets.push(sql`_updated_at = CURRENT_TIMESTAMP`);
 
-    const result = await this.db.execute(sql`
-      UPDATE his_inventory_orders SET ${sql.join(sets, sql`, `)}
-      WHERE id = ${id}::uuid
-      RETURNING id, order_no, type, status, supplier, operator, total_amount, remark, items,
-                submitted_at, completed_at, _created_at
-    `);
-    const row = (result as unknown as { rows: any[] }).rows?.[0];
-    if (!row) throw new NotFoundException('单据不存在');
+    await this.persistInventoryOrder(order);
 
     this.addAuditLog({
       action: 'update_inventory_order',
       module: 'drug_inventory',
       targetId: id,
-      detail: `更新单据 ${row.order_no}`,
+      detail: `更新单据 ${order.orderNo}`,
     });
 
-    return {
-      id: row.id,
-      orderNo: row.order_no,
-      type: row.type as HisInventoryOrderType,
-      status: row.status as 'draft' | 'submitted' | 'completed',
-      supplier: row.supplier ?? undefined,
-      operator: row.operator ?? undefined,
-      totalAmount: Number(row.total_amount ?? 0),
-      remark: row.remark ?? undefined,
-      items: Array.isArray(row.items) ? row.items : JSON.parse(row.items ?? '[]'),
-      createdAt: row._created_at ? new Date(row._created_at).toISOString() : '',
-      submittedAt: row.submitted_at ? new Date(row.submitted_at).toISOString() : undefined,
-      completedAt: row.completed_at ? new Date(row.completed_at).toISOString() : undefined,
-    };
+    return order;
   }
 
   // 删除库存单据
   async deleteInventoryOrder(id: string): Promise<void> {
-    const result = await this.db.execute(sql`
-      DELETE FROM his_inventory_orders WHERE id = ${id}::uuid RETURNING order_no
+    const order = await this.readInventoryOrder(id);
+    if (!order) throw new NotFoundException('单据不存在');
+    await this.db.execute(sql`
+      DELETE FROM app_settings WHERE setting_key = ${this.inventoryOrderKey(id)}
     `);
-    const rows = (result as unknown as { rows: any[] }).rows ?? [];
-    if (rows.length === 0) throw new NotFoundException('单据不存在');
 
     this.addAuditLog({
       action: 'delete_inventory_order',
       module: 'drug_inventory',
       targetId: id,
-      detail: `删除单据 ${rows[0].order_no}`,
+      detail: `删除单据 ${order.orderNo}`,
     });
   }
 
   // 提交库存单据：采购入库增加库存、出库扣减库存，事务保证
   async submitInventoryOrder(id: string): Promise<HisInventoryOrder> {
-    const check = await this.db.execute(sql`
-      SELECT id, type, status, items FROM his_inventory_orders WHERE id = ${id}::uuid LIMIT 1
-    `);
-    const checkRows = (check as unknown as { rows: any[] }).rows ?? [];
-    if (checkRows.length === 0) throw new NotFoundException('单据不存在');
-    const orderRow = checkRows[0];
-    if (orderRow.status !== 'draft') {
+    const order = await this.readInventoryOrder(id);
+    if (!order) throw new NotFoundException('单据不存在');
+    if (order.status !== 'draft') {
       throw new BadRequestException('仅草稿状态可提交');
     }
 
-    const items = Array.isArray(orderRow.items) ? orderRow.items : JSON.parse(orderRow.items ?? '[]');
+    const items = order.items;
+    const completedAt = new Date().toISOString();
+    order.status = 'completed';
+    order.submittedAt = completedAt;
+    order.completedAt = completedAt;
 
     await this.db.transaction(async (tx) => {
-      if (orderRow.type === 'purchase') {
-        // 采购入库：增加库存
+      if (order.type === 'purchase') {
         for (const item of items) {
           await tx.execute(sql`
             UPDATE his_drug_inventory SET quantity = quantity + ${item.quantity}
             WHERE id = ${item.drugId}::uuid
           `);
         }
-      } else if (orderRow.type === 'outbound') {
-        // 出库：减少库存
+      } else if (order.type === 'outbound') {
         for (const item of items) {
           const checkStock = await tx.execute(sql`
             SELECT quantity FROM his_drug_inventory WHERE id = ${item.drugId}::uuid LIMIT 1
@@ -4380,49 +4306,18 @@ export class HisService implements OnModuleInit {
       }
       // stocktake 类型：提交时只改状态，不直接改库存（盘点差异后续处理）
 
-      const updateResult = await tx.execute(sql`
-        UPDATE his_inventory_orders
-        SET status = 'completed', submitted_at = CURRENT_TIMESTAMP, completed_at = CURRENT_TIMESTAMP,
-            _updated_at = CURRENT_TIMESTAMP
-        WHERE id = ${id}::uuid
-        RETURNING id, order_no, type, status, supplier, operator, total_amount, remark, items,
-                  submitted_at, completed_at, _created_at
-      `);
-      const updated = (updateResult as unknown as { rows: any[] }).rows?.[0];
-      if (!updated) throw new BadRequestException('提交失败');
+      await this.persistInventoryOrder(order, tx);
     });
-
-    const finalResult = await this.db.execute(sql`
-      SELECT id, order_no, type, status, supplier, operator, total_amount, remark, items,
-             submitted_at, completed_at, _created_at
-      FROM his_inventory_orders WHERE id = ${id}::uuid LIMIT 1
-    `);
-    const row = (finalResult as unknown as { rows: any[] }).rows?.[0];
-    if (!row) throw new NotFoundException('单据不存在');
 
     this.addAuditLog({
       action: 'submit_inventory_order',
       module: 'drug_inventory',
       targetId: id,
-      detail: `提交单据 ${row.order_no}`,
+      detail: `提交单据 ${order.orderNo}`,
     });
 
-    return {
-      id: row.id,
-      orderNo: row.order_no,
-      type: row.type as HisInventoryOrderType,
-      status: row.status as 'draft' | 'submitted' | 'completed',
-      supplier: row.supplier ?? undefined,
-      operator: row.operator ?? undefined,
-      totalAmount: Number(row.total_amount ?? 0),
-      remark: row.remark ?? undefined,
-      items: Array.isArray(row.items) ? row.items : JSON.parse(row.items ?? '[]'),
-      createdAt: row._created_at ? new Date(row._created_at).toISOString() : '',
-      submittedAt: row.submitted_at ? new Date(row.submitted_at).toISOString() : undefined,
-      completedAt: row.completed_at ? new Date(row.completed_at).toISOString() : undefined,
-    };
+    return order;
   }
-
   private generateOrderNo(type: HisInventoryOrderType): string {
     const prefix = type === 'purchase' ? 'CG' : type === 'outbound' ? 'CK' : 'PD';
     return `${prefix}${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
