@@ -3481,16 +3481,39 @@ export class HisController {
     );
   }
 
+  // 门诊质控评分元数据（列表页回显已评分的等级/分数）
+  @Get('qc/clinic-scores')
+  async listClinicQcScores(@Req() req: Request): Promise<Record<string, any>> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    await this.hisService.getCurrentUser(token);
+    return this.hisService.listClinicQcMeta();
+  }
+
   // 质控通过
   @Post('qc/clinic-records/:id/approve')
   async approveClinicRecordQc(
     @Req() req: Request,
     @Param('id') id: string,
-    @Body() dto: { comment?: string },
+    @Body() dto: {
+      comment?: string;
+      score?: number;
+      qcLevel?: string;
+      qcDoctor?: string;
+      suggestions?: string;
+    },
   ): Promise<{ success: boolean }> {
     const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
     await this.hisService.getCurrentUser(token);
     await this.hisService.approveClinicRecordQc(id, dto.comment);
+    await this.hisService.saveClinicQcMeta(id, {
+      status: '已完成',
+      score: Number(dto.score) || 0,
+      qcLevel: dto.qcLevel || '',
+      qcOpinion: dto.comment || '',
+      qcDoctor: dto.qcDoctor || '',
+      suggestions: dto.suggestions || dto.comment || '',
+      qcTime: new Date().toISOString().slice(0, 10),
+    });
     return { success: true };
   }
 

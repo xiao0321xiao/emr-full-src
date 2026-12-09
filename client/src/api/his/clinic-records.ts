@@ -174,12 +174,27 @@ export async function listQcClinicRecords(params: {
   return data;
 }
 
+export async function listClinicQcScores(): Promise<Record<string, {
+  score?: number;
+  qcLevel?: string;
+  qcOpinion?: string;
+  qcDoctor?: string;
+  suggestions?: string;
+  qcTime?: string;
+}>> {
+  const res = await axiosForBackend.get('/api/his/qc/clinic-scores', {
+    headers: getAuthHeaders(),
+  });
+  return res.data;
+}
+
 export async function approveClinicRecordQc(
   id: string,
   comment?: string,
+  meta?: { score?: number; qcLevel?: string; qcDoctor?: string; suggestions?: string },
 ): Promise<{ success: boolean }> {
   const res = await axiosForBackend.post(`/api/his/qc/clinic-records/${id}/approve`,
-    { comment },
+    { comment, ...(meta || {}) },
     { headers: getAuthHeaders() },
   );
   return res.data;

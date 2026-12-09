@@ -2242,6 +2242,35 @@ export class HisService implements OnModuleInit {
     }
   }
 
+  // 门诊质控评分元数据（score/level/opinion 等存 app_settings，随质控结果可跨端读取）
+  async listClinicQcMeta(): Promise<Record<string, any>> {
+    const rows = await this.db
+      .select()
+      .from(appSettings)
+      .where(like(appSettings.settingKey, 'his_clinic_qc_meta_%'));
+    const map: Record<string, any> = {};
+    for (const row of rows) {
+      try {
+        const id = row.settingKey.replace('his_clinic_qc_meta_', '');
+        map[id] = JSON.parse(row.settingValue);
+      } catch {
+        // ignore
+      }
+    }
+    return map;
+  }
+
+  async saveClinicQcMeta(id: string, meta: Record<string, any>): Promise<void> {
+    const key = `his_clinic_qc_meta_${id}`;
+    const [row] = await this.db.select().from(appSettings).where(eq(appSettings.settingKey, key)).limit(1);
+    const value = JSON.stringify({ ...meta, updatedAt: new Date().toISOString() });
+    if (row) {
+      await this.db.update(appSettings).set({ settingValue: value, updatedAt: new Date() }).where(eq(appSettings.settingKey, key));
+    } else {
+      await this.db.insert(appSettings).values({ settingKey: key, settingValue: value });
+    }
+  }
+
   async createExamRequest(dto: CreateExamRequestRequest): Promise<{ id: string }> {
     const [result] = await this.db
       .insert(hisExaminationRequests)
