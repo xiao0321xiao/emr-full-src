@@ -622,7 +622,8 @@ export class HisService implements OnModuleInit {
       }
     } catch (err) {
       this.logger.warn('HIS his_inventory_orders 单据表初始化失败: ' + (err as Error).message);
-      throw new BadRequestException('库存单据表初始化失败: ' + (err as Error).message);
+      const cause = (err as { cause?: { message?: string } }).cause?.message ?? '';
+      throw new BadRequestException('库存单据表初始化失败: ' + (err as Error).message + (cause ? ' | cause: ' + cause : ''));
     }
   }
 
