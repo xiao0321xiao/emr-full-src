@@ -235,10 +235,7 @@ export class SyncService {
           applied += rows.length;
         }
       } catch (err) {
-        failed.push({
-          table: String(table),
-          error: err instanceof Error ? err.message : String(err),
-        });
+        failed.push({ table: String(table), error: this.describeError(err) });
       }
     }
 
@@ -363,7 +360,7 @@ export class SyncService {
         await this.upsertRowsById(table, list);
         written += list.length;
       } catch (err) {
-        const message = err instanceof Error ? err.message : String(err);
+        const message = this.describeError(err);
         for (const row of list) {
           try {
             await this.upsertRowsById(table, [row]);
@@ -371,7 +368,7 @@ export class SyncService {
           } catch (rowErr) {
             failed.push({
               id: row.id === undefined || row.id === null ? undefined : String(row.id),
-              error: rowErr instanceof Error ? rowErr.message : String(rowErr),
+              error: this.describeError(rowErr),
             });
           }
         }
@@ -382,6 +379,16 @@ export class SyncService {
     }
 
     return { written, failed };
+  }
+
+  /** 只吐出数据库真正的原因，避免把整条 SQL 塞进响应 */
+  private describeError(err: unknown): string {
+    const cause = (err as { cause?: { message?: string } })?.cause;
+    if (cause && typeof cause.message === 'string' && cause.message.length > 0) {
+      return cause.message.slice(0, 200);
+    }
+    const message = err instanceof Error ? err.message : String(err);
+    return message.slice(0, 200);
   }
 
   /** 读一次表结构并缓存，用于过滤客户端多带的列（审计列等）。 */
