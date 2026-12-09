@@ -278,6 +278,15 @@ function EmrSidebarFooter({ onNavClick }: SidebarNavProps) {
 
 function getCurrentDoctor() {
   try {
+    // 优先使用 HIS 实际登录用户，避免把“全科医学科”写死给精神心理科医生
+    const rawUser = localStorage.getItem('his_user');
+    if (rawUser) {
+      const u = JSON.parse(rawUser) as { realName?: string; name?: string; username?: string; department?: string };
+      const name = (u.realName || u.name || u.username || '').trim();
+      if (name) {
+        return { name, department: (u.department || '').trim() || '精神心理科' };
+      }
+    }
     const raw = localStorage.getItem('his_doctors');
     if (raw) {
       const doctors = JSON.parse(raw);
@@ -286,18 +295,18 @@ function getCurrentDoctor() {
         const target = onDuty || doctors[0];
         return {
           name: target.name || target.doctorName || '乐可',
-          department: target.department || target.dept || '全科医学科',
+          department: target.department || target.dept || '精神心理科',
         };
       }
     }
   } catch {
     /* ignore */
   }
-  return { name: '乐可', department: '全科医学科' };
+  return { name: '乐可', department: '精神心理科' };
 }
 
 export default function EmrLayout() {
-  const [doctor, setDoctor] = useState({ name: '乐可', department: '全科医学科' });
+  const [doctor, setDoctor] = useState({ name: '乐可', department: '精神心理科' });
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {

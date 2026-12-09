@@ -401,6 +401,22 @@ export default function HisLayout() {
     };
   });
 
+  // 值班医生信息与 HIS 实际登录用户对齐，避免把精神心理科医生显示成“全科医学科”
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('his_user');
+      if (!raw) return;
+      const u = JSON.parse(raw) as { realName?: string; name?: string; username?: string; department?: string; title?: string };
+      const name = (u.realName || u.name || u.username || '').trim();
+      if (!name) return;
+      setDutyDoctor((prev) => (prev.name === name
+        ? { ...prev, department: (u.department || '').trim() || prev.department, title: (u.title || '').trim() || prev.title }
+        : prev));
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
   // 侧边栏菜单展开状态
   // 手风琴模式：同时只有一个一级目录展开，点击另一个自动收起当前的
   // 初始进入时根据当前路由自动展开匹配的组
