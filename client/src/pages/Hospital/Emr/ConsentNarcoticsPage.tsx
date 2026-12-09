@@ -28,6 +28,7 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { exportXiangyaImage } from '@client/src/utils/xiangya-print';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
 
 const STORAGE_KEY = 'consent_narcotics_data';
 
@@ -80,6 +81,7 @@ const CLAUSES = [
 ];
 
 export default function ConsentNarcoticsPage() {
+  const currentUser = useCurrentUserProfile();
   const { hospitalName, hospitalEnName } = useHospitalName();
 
   const initialState: NarcoticsData = {
@@ -90,7 +92,7 @@ export default function ConsentNarcoticsPage() {
     patientSignature: '',
     guardianName: '',
     guardianRelation: '',
-    doctorName: '乐可',
+    doctorName: currentUser?.name || '',
     doctorSigned: false,
     signDate: '',
     guardianSignDate: '',
@@ -890,3 +892,4 @@ export default function ConsentNarcoticsPage() {
     </div>
   );
 }
+

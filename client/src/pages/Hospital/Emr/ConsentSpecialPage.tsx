@@ -45,6 +45,7 @@ import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
 import {
   xiangyaWrapHtml,
   xiangyaHeaderHtml,
@@ -186,6 +187,7 @@ interface SpecialData {
 }
 
 export default function ConsentSpecialPage() {
+  const currentUser = useCurrentUserProfile();
   const { hospitalName, hospitalEnName } = useHospitalName();
 
   const initialState: SpecialData = {
@@ -212,7 +214,7 @@ export default function ConsentSpecialPage() {
     refuseReason: '',
     patientRefusesTreatment: false,
     refusedTreatmentDetail: '',
-    doctorName: '乐可',
+    doctorName: currentUser?.name || '',
     doctorSigned: false,
     signatureDate: '',
   };
@@ -1302,5 +1304,6 @@ export default function ConsentSpecialPage() {
     </div>
   );
 }
+
 
 

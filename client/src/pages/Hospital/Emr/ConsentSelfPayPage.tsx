@@ -38,6 +38,7 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { exportXiangyaImage } from '@client/src/utils/xiangya-print';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 const STORAGE_KEY = 'consent_selfpay_data';
@@ -73,6 +74,7 @@ interface SelfPayData {
 const DEFAULT_ITEMS: SelfPayItem[] = [];
 
 export default function ConsentSelfPayPage() {
+  const currentUser = useCurrentUserProfile();
   const { hospitalName, hospitalEnName } = useHospitalName();
 
   const initialState: SelfPayData = {
@@ -88,7 +90,7 @@ export default function ConsentSelfPayPage() {
      patientSignature: '',
      patientSigUrl: '',
     patientRelation: '',
-    doctorName: '乐可',
+    doctorName: currentUser?.name || '',
     doctorSigned: false,
     signatureDate: '',
     noticeContent:
@@ -886,3 +888,4 @@ export default function ConsentSelfPayPage() {
     </div>
   );
 }
+

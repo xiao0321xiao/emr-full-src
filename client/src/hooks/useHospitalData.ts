@@ -7,7 +7,6 @@ import {
 import type { Patient } from '@client/src/data/patients';
 import type { PatientSearchItem } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
-import { EXTRA_DEPARTMENTS, mergeWithExtraDepts } from '@client/src/data/departments-extra';
 import { DRUG_LIST, type DrugItem } from '@client/src/data/drug-database';
 import { EXAM_ITEMS, type ExamItem } from '@client/src/data/exam-items';
 import { ICD9_SURGERY_LIST, type Icd9SurgeryItem } from '@client/src/data/surgery-icd9cm3';
@@ -210,21 +209,21 @@ export function useDoctorSearch() {
 // ========== 科室搜索 ==========
 
 export function useDepartmentSearch() {
-  const [departments, setDepartments] = useState<HisDepartment[]>(EXTRA_DEPARTMENTS);
+  const [departments, setDepartments] = useState<HisDepartment[]>([]);
   const [loading, setLoading] = useState(true);
   const loadedRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
     if (_deptCache && !loadedRef.current) {
-      setDepartments(mergeWithExtraDepts(_deptCache));
+      setDepartments(_deptCache);
       setLoading(false);
       loadedRef.current = true;
       if (Date.now() >= _deptExpiry) {
         fetchDepartmentsCached()
           .then((fresh) => {
             if (cancelled) return;
-            setDepartments(mergeWithExtraDepts(fresh));
+            setDepartments(fresh);
           })
           .catch(() => {});
       }
@@ -234,11 +233,10 @@ export function useDepartmentSearch() {
       try {
         const depts = await fetchDepartmentsCached();
         if (cancelled) return;
-        const merged = mergeWithExtraDepts(depts);
-        setDepartments(merged);
+        setDepartments(depts);
         loadedRef.current = true;
       } catch {
-        if (!cancelled) setDepartments(EXTRA_DEPARTMENTS);
+        if (!cancelled) setDepartments([]);
       } finally {
         if (!cancelled) setLoading(false);
       }
