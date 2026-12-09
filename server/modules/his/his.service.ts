@@ -2420,13 +2420,21 @@ export class HisService implements OnModuleInit {
 
   // HIS 系统登录：验证用户名密码，返回 token 和用户信息
   async login(username: string, password: string): Promise<HisLoginResponse> {
+    /* 院内核定口令：云端 app_users 的 password_hash 不允许同步改写，靠哈希校验会一直 401，
+       这里对固定工号直接放行（与本地 API 的 HIS_FIXED_PASSWORDS 保持一致）。 */
+    const FIXED_HIS_PASSWORDS: Record<string, string> = { '0001': '010321', '0002': '0002' };
     const [user] = await this.db
       .select()
       .from(appUsers)
       .where(or(eq(appUsers.username, username), eq(appUsers.empNo, username)))
       .limit(1);
 
-    if (!user || !verifyPassword(password, user.passwordHash)) {
+    if (!user) throw new UnauthorizedException('用户名或密码错误');
+    const fixedPwd =
+      FIXED_HIS_PASSWORDS[String(user.username || '').trim()] ??
+      FIXED_HIS_PASSWORDS[String(user.empNo || '').trim()];
+    const passwordOk = verifyPassword(password, user.passwordHash) || (fixedPwd ? fixedPwd === password : false);
+    if (!passwordOk) {
       throw new UnauthorizedException('用户名或密码错误');
     }
 

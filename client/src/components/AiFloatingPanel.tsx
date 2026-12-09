@@ -209,10 +209,10 @@ export default function AiFloatingPanel({
   const [input, setInput] = useState('');
   const [inputFocused, setInputFocused] = useState(false);
   const [loading, setLoading] = useState(false);
-  /* 结构化输出（病史/体格/量表/药品/诊断等）禁止默认联网：
-     联网检索结果会诱导模型输出科普/建议，导致 JSON 字段回填 0 项。 */
+  /* 结构化输出（病史/体格/量表/药品/诊断等）也默认联网：
+     检索资料只作事实参考，正文/字段仍强制走 JSON 结构与格式约束。 */
   const structuredOutput = Object.keys(replyLabels).length > 0 || /只输出.*JSON|JSON 对象/i.test(emptyPrompt) || /只输出.*JSON|只输出一个 JSON/i.test(system);
-  const [webSearch, setWebSearch] = useState(!structuredOutput);
+  const [webSearch, setWebSearch] = useState(true);
   const [rect, setRect] = useState<PanelRect>(() => readRect(storageKey));
   const dragOffset = useRef<{ dx: number; dy: number } | null>(null);
   const resizeStart = useRef<{ sx: number; sy: number; sw: number; sh: number } | null>(null);
@@ -338,7 +338,7 @@ export default function AiFloatingPanel({
         ? `${system}\n本次只输出「${fieldLabel}」字段的正文：禁止输出诊断考虑、鉴别诊断、危险性评估、处理建议以及现病史/既往史/个人史/家族史等其他字段或分节标题；患者未陈述的检查项目、用药、诊断、检查数值一律不得编造。`
         : system;
       const finalSystem = structuredOutput
-        ? `${targetedSystem}\n【格式最高优先级】本任务只允许输出系统要求的结构化 JSON，不得输出任何问候、解释、分步建议、评估结论、诊疗建议、Markdown 或 JSON 以外的文字；如果无法确定某项内容，就在对应 JSON 字段写“否认”或空字符串，但仍必须返回完整 JSON。`
+        ? `${targetedSystem}\n【格式最高优先级】本任务只允许输出系统要求的结构化 JSON，不得输出任何问候、解释、分步建议、评估结论、诊疗建议、Markdown 或 JSON 以外的文字；如果无法确定某项内容，就在对应 JSON 字段写“否认”或空字符串，但仍必须返回完整 JSON。${webSearch ? '\n联网检索到的资料仅可用于校准术语与客观事实，禁止把检索结论、科普说明或治疗建议写入任何 JSON 字段。' : ''}`
         : targetedSystem;
       const res = await aiChat({
         system: finalSystem,
@@ -747,7 +747,7 @@ export default function AiFloatingPanel({
           }}
         />
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 8, gap: 8 }}>
-          {!structuredOutput && (
+          {(
             <button
               type="button"
               onClick={() => setWebSearch((v) => !v)}
@@ -794,7 +794,7 @@ export default function AiFloatingPanel({
               }}
             >
               <span style={{ color: '#38a169' }}>●</span>
-              结构化填写 · 已关闭联网
+              {webSearch ? '结构化填写 · 联网结果仅作参考' : '结构化填写 · 已关闭联网'}
             </span>
           )}
           <span style={{ display: 'flex', alignItems: 'center', gap: 8, marginLeft: 'auto' }}>
