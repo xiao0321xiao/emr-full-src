@@ -307,9 +307,22 @@ export class ClinicService {
           doctorName,
           signatureHidden: dto.signatureHidden ?? [],
           qcStatus: 'draft',
-          userId,
         } as typeof clinicRecords.$inferInsert)
         .returning({ id: clinicRecords.id });
+
+      // 归属字段不能直接走 insert（user_profile 复合类型对文本 cast 不稳定），
+      // 插入后用明确 ROW(uuid) 回写，保证 HIS 工号登录也能按医生隔离。
+      if (userId) {
+        try {
+          await tx.execute(sql`
+            UPDATE clinic_records
+            SET user_id = ROW(${userId}::uuid)::user_profile
+            WHERE id = ${result.id}::uuid
+          `);
+        } catch (err) {
+          this.logger.warn(`写入门诊病历归属失败: ${(err as Error)?.message || err}`);
+        }
+      }
 
       // 单独写 preliminary_impressions（schema.ts 可能尚未刷新，走 raw sql）
       try {
