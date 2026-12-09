@@ -1,14 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Image } from '@client/src/components/ui/image';
-import { useLocalStorage } from './utils/useLocalStorage';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import {
-  getAllSurgeryRecords,
-  saveSurgeryRecord,
-  deleteSurgeryRecord,
-  type SharedSurgeryRecord,
-} from '@client/src/data/shared-surgery-records';
 import { FileText, Plus, Search, Eye, Edit, Download, Save, Printer, X, Image as ImageIcon, Trash2, Mail } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -42,7 +35,7 @@ import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import { sendSurgeryRecordEmail, listPatientEmails } from '@client/src/api/email';
-import { listSurgeryRequests } from '@client/src/api/his';
+import { listSurgeryRequests, getSurgeryRecords, saveSurgeryRecords } from '@client/src/api/his';
 import type { HisSurgeryRequest } from '@shared/api.interface';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
@@ -209,7 +202,18 @@ export default function SurgeryRecordPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   // 使用共享 key，与 EMR 端共用同一份手术记录数据
   // TODO: 后续接入后端 his_surgery_requests API 实现真正跨系统共享
-  const [rawRecords, setRawRecords] = useLocalStorage<(SurgeryRecord & { surgery?: string; dept?: string; patientId?: string; ward?: string; bedNo?: string; patientNo?: string; gender?: string; age?: string | number; content?: string; signingDoctor?: string })[]>('shared_surgery_records', EMPTY_RECORDS);
+  const [rawRecords, setRawRecordsState] = useState<(SurgeryRecord & { surgery?: string; dept?: string; patientId?: string; ward?: string; bedNo?: string; patientNo?: string; gender?: string; age?: string | number; content?: string; signingDoctor?: string })[]>(EMPTY_RECORDS);
+  const rawRecordsRef = useRef<typeof rawRecords>(EMPTY_RECORDS);
+  const setRawRecords = (value: typeof rawRecords | ((prev: typeof rawRecords) => typeof rawRecords)) => {
+    setRawRecordsState((prev) => {
+      const next = typeof value === 'function' ? value(prev) : value;
+      rawRecordsRef.current = next;
+      saveSurgeryRecords(next as unknown as Record<string, unknown>[]).catch(() => {
+        toast.error('手术记录保存失败');
+      });
+      return next;
+    });
+  };
   const records: SurgeryRecord[] = rawRecords.map((r) => ({
     ...r,
     surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
@@ -255,24 +259,24 @@ export default function SurgeryRecordPage() {
 
   // 从共享数据层加载手术记录（与 EMR 端共用同一份数据）
   // 同时从旧 key 迁移（仅当共享 key 为空时）
+  // 从服务端加载手术记录
   useEffect(() => {
-    try {
-      const sharedRecords = getAllSurgeryRecords();
-      if (sharedRecords.length > 0) {
-        setRawRecords(sharedRecords as unknown as (SurgeryRecord & { surgery?: string; dept?: string; patientId?: string; ward?: string; bedNo?: string; patientNo?: string; gender?: string; age?: string | number; content?: string; signingDoctor?: string })[]);
-        return;
-      }
-      const oldRaw = window.localStorage.getItem('or_surgery_records');
-      if (oldRaw) {
-        const oldData = JSON.parse(oldRaw);
-        if (Array.isArray(oldData) && oldData.length > 0) {
-          setRawRecords(oldData);
-          logger.info('手术记录已从旧 key or_surgery_records 迁移到 shared_surgery_records', { count: oldData.length });
-        }
-      }
-    } catch (e) {
-      logger.warn('手术记录数据加载失败', e);
-    }
+    let cancelled = false;
+    getSurgeryRecords()
+      .then((data) => {
+        if (cancelled) return;
+        const list = Array.isArray(data) ? (data as unknown as SurgeryRecord[]) : [];
+        rawRecordsRef.current = list;
+        setRawRecordsState(list);
+      })
+      .catch((e) => {
+        if (cancelled) return;
+        logger.warn('手术记录数据加载失败', e);
+        toast.error('手术记录加载失败');
+      });
+    return () => {
+      cancelled = true;
+    };
     // 只在组件挂载时执行一次加载
   }, []);
 
@@ -440,16 +444,6 @@ export default function SurgeryRecordPage() {
     setRecords((prev) =>
       prev.map((item) => (item.id === viewItem.id ? updated : item)),
     );
-    // 同步写入共享数据层
-    try {
-      const shared = getAllSurgeryRecords();
-      const found = shared.find((r) => r.id === viewItem.id);
-      if (found) {
-        saveSurgeryRecord({ ...found, [field]: name });
-      }
-    } catch {
-      // 忽略同步失败
-    }
   };
 
   const handleViewSignRevoke = (
@@ -461,16 +455,6 @@ export default function SurgeryRecordPage() {
     setRecords((prev) =>
       prev.map((item) => (item.id === viewItem.id ? updated : item)),
     );
-    // 同步写入共享数据层
-    try {
-      const shared = getAllSurgeryRecords();
-      const found = shared.find((r) => r.id === viewItem.id);
-      if (found) {
-        saveSurgeryRecord({ ...found, [field]: '' });
-      }
-    } catch {
-      // 忽略同步失败
-    }
   };
 
   const initSignaturesFromRecord = (r: SurgeryRecord): RecordSignatures => {
@@ -518,12 +502,6 @@ export default function SurgeryRecordPage() {
   const handleDeleteConfirm = () => {
     if (!deletingRecord) return;
     setRecords((prev) => prev.filter((r) => r.id !== deletingRecord.id));
-    // 同步从共享数据层删除
-    try {
-      deleteSurgeryRecord(deletingRecord.id);
-    } catch {
-      // 忽略同步失败
-    }
     setDeleteConfirmOpen(false);
     setDeletingRecord(null);
     toast.success('手术记录已删除');
@@ -559,16 +537,6 @@ export default function SurgeryRecordPage() {
     setRecords((prev) =>
       prev.map((item) => (item.id === r.id ? { ...item, status: 'completed' } : item)),
     );
-    // 同步写入共享数据层
-    try {
-      const shared = getAllSurgeryRecords();
-      const found = shared.find((s) => s.id === r.id);
-      if (found) {
-        saveSurgeryRecord({ ...found, status: 'completed' });
-      }
-    } catch {
-      // 忽略同步失败
-    }
     toast.success('手术记录已保存并标记为完成');
   };
 
@@ -976,15 +944,9 @@ export default function SurgeryRecordPage() {
 
   const handleSubmitAdd = () => {
     if (!validateForm()) return;
-    const newRecord: SurgeryRecord & SharedSurgeryRecord = {
+    const newRecord: SurgeryRecord = {
       id: `SR${Date.now()}`,
-      patientId: '',
       patient: formData.patient,
-      gender: '',
-      age: '',
-      ward: '',
-      bedNo: '',
-      patientNo: '',
       ...formData,
       content: formData.process,
       signingDoctor: formData.surgeon,
@@ -994,12 +956,6 @@ export default function SurgeryRecordPage() {
       circulatingNurseSignature: signatures.circulatingNurse,
     };
     setRecords((prev) => [...prev, newRecord as SurgeryRecord]);
-    // 同步写入共享数据层（EMR 端可见）
-    try {
-      saveSurgeryRecord(newRecord);
-    } catch {
-      // 忽略同步失败
-    }
     setShowAddDialog(false);
     resetForm();
     toast.success(`手术记录已创建：${formData.patient}`);
@@ -1016,43 +972,6 @@ export default function SurgeryRecordPage() {
       circulatingNurseSignature: signatures.circulatingNurse,
     };
     setRecords((prev) => prev.map((item) => item.id === editItem.id ? updated : item));
-    // 同步写入共享数据层（EMR 端可见）
-    try {
-      const shared = getAllSurgeryRecords();
-      const existing = shared.find((r) => r.id === editItem.id);
-      if (existing) {
-        saveSurgeryRecord({
-          ...existing,
-          ...formData,
-          content: formData.process,
-          signingDoctor: formData.surgeon,
-          surgeonSignature: signatures.surgeon,
-          anesthesiologistSignature: signatures.anesthesiologist,
-          scrubNurseSignature: signatures.scrubNurse,
-          circulatingNurseSignature: signatures.circulatingNurse,
-        });
-      } else {
-        saveSurgeryRecord({
-          id: editItem.id,
-          patientId: '',
-          patient: formData.patient,
-          gender: '',
-          age: '',
-          ward: '',
-          bedNo: '',
-          patientNo: '',
-          ...formData,
-          content: formData.process,
-          signingDoctor: formData.surgeon,
-          surgeonSignature: signatures.surgeon,
-          anesthesiologistSignature: signatures.anesthesiologist,
-          scrubNurseSignature: signatures.scrubNurse,
-          circulatingNurseSignature: signatures.circulatingNurse,
-        });
-      }
-    } catch {
-      // 忽略同步失败
-    }
     setShowEditDialog(false);
     setEditItem(null);
     resetForm();
