@@ -14,6 +14,9 @@ import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { useNavigate } from 'react-router-dom';
 
+import { toast } from 'sonner';
+import { listEmergencyPatients, type HisEmergencyPatient } from '@client/src/api/his';
+
 const emergencyModules = [
   {
     icon: Stethoscope,
@@ -37,18 +40,6 @@ const emergencyModules = [
     color: 'text-purple-600 bg-purple-50',
   },
 ];
-
-interface EmergencyPatientLite {
-  id: string;
-  name: string;
-  triageLevel: 1 | 2 | 3 | 4;
-  chiefComplaint: string;
-  arrivalTime: string;
-  status: string;
-  isObservation: boolean;
-}
-
-const EMERGENCY_STORAGE_KEY = 'his_emergency_patients';
 
 const levelLabels: Record<number, string> = {
   1: 'I级 - 危急',
@@ -74,29 +65,24 @@ const statusLabels: Record<string, string> = {
   discharged: '离院',
 };
 
-function loadEmergencyPatients(): EmergencyPatientLite[] {
-  try {
-    const raw = localStorage.getItem(EMERGENCY_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
 export default function EmergencyHomePage() {
   const navigate = useNavigate();
-  const [patients, setPatients] = useState<EmergencyPatientLite[]>([]);
+  const [patients, setPatients] = useState<HisEmergencyPatient[]>([]);
 
   useEffect(() => {
-    const load = () => setPatients(loadEmergencyPatients());
-    load();
-    const onStorage = (e: StorageEvent) => {
-      if (e.key === EMERGENCY_STORAGE_KEY) load();
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const rows = await listEmergencyPatients();
+        if (!cancelled) setPatients(rows);
+      } catch (err) {
+        if (!cancelled) toast.error(err instanceof Error ? err.message : '急诊数据加载失败');
+      }
     };
-    window.addEventListener('storage', onStorage);
-    return () => window.removeEventListener('storage', onStorage);
+    void load();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const stats = useMemo(() => {

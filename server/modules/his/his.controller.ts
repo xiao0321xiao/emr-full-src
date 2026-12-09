@@ -2918,6 +2918,29 @@ export class HisController {
     return this.hisService.deleteRegistration(id);
   }
 
+  @Get('emergency-patients')
+  async listEmergencyPatients(): Promise<Record<string, unknown>[]> {
+    return this.hisService.listEmergencyPatients();
+  }
+
+  @Post('emergency-patients')
+  async createEmergencyPatient(@Body() dto: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.hisService.createEmergencyPatient(dto);
+  }
+
+  @Patch('emergency-patients/:id')
+  async updateEmergencyPatient(
+    @Param('id') id: string,
+    @Body() dto: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    return this.hisService.updateEmergencyPatient(id, dto);
+  }
+
+  @Delete('emergency-patients/:id')
+  async deleteEmergencyPatient(@Param('id') id: string): Promise<{ success: boolean }> {
+    return this.hisService.deleteEmergencyPatient(id);
+  }
+
   // 查询采购入库单列表（旧接口，兼容用）
   @Get('purchase-orders')
   async listPurchaseOrders(

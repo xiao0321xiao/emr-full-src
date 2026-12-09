@@ -4429,6 +4429,99 @@ export class HisService implements OnModuleInit {
     return { success: true };
   }
 
+  private emergencyKey(id: string): string {
+    return `his_emergency:${id}`;
+  }
+
+  async listEmergencyPatients(): Promise<Record<string, unknown>[]> {
+    const rows = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(sql`${appSettings.settingKey} LIKE ${'his_emergency:%'}`);
+    return rows
+      .map((row) => {
+        try {
+          return JSON.parse(row.settingValue) as Record<string, unknown>;
+        } catch {
+          return null;
+        }
+      })
+      .filter((item): item is Record<string, unknown> => item !== null)
+      .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
+  }
+
+  async createEmergencyPatient(dto: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const now = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const record = {
+      id: genId(),
+      name: String(dto.name ?? '').trim(),
+      gender: dto.gender === 'female' ? 'female' : 'male',
+      age: Number(dto.age ?? 0) || 0,
+      triageLevel: [1, 2, 3, 4].includes(Number(dto.triageLevel)) ? Number(dto.triageLevel) : 3,
+      chiefComplaint: String(dto.chiefComplaint ?? '').trim(),
+      preliminaryDiagnosis: String(dto.preliminaryDiagnosis ?? '').trim(),
+      arrivalTime: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
+      arrivalAt: now.toISOString(),
+      arrivalMethod: String(dto.arrivalMethod ?? '自行就诊'),
+      status: 'triage',
+      department: String(dto.department ?? '').trim() || '急诊科',
+      isGreenChannel: Boolean(dto.isGreenChannel),
+      isObservation: Boolean(dto.isObservation),
+      createdAt: now.toISOString(),
+      updatedAt: now.toISOString(),
+    };
+    await this.db
+      .insert(appSettings)
+      .values({ settingKey: this.emergencyKey(record.id), settingValue: JSON.stringify(record) })
+      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: JSON.stringify(record) } });
+    this.addAuditLog({
+      action: 'create_emergency_patient',
+      module: 'emergency',
+      targetId: record.id,
+      detail: `急诊登记 ${record.name} ${record.triageLevel}级 ${record.department}`,
+    });
+    return record;
+  }
+
+  async updateEmergencyPatient(id: string, dto: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const rows = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, this.emergencyKey(id)))
+      .limit(1);
+    if (rows.length === 0) throw new NotFoundException('急诊患者不存在');
+    const current = JSON.parse(rows[0].settingValue) as Record<string, unknown>;
+    const patch: Record<string, unknown> = {};
+    if (dto.name !== undefined) patch.name = String(dto.name).trim();
+    if (dto.gender !== undefined) patch.gender = dto.gender === 'female' ? 'female' : 'male';
+    if (dto.age !== undefined) patch.age = Number(dto.age) || 0;
+    if (dto.triageLevel !== undefined && [1, 2, 3, 4].includes(Number(dto.triageLevel))) {
+      patch.triageLevel = Number(dto.triageLevel);
+    }
+    if (dto.chiefComplaint !== undefined) patch.chiefComplaint = String(dto.chiefComplaint);
+    if (dto.preliminaryDiagnosis !== undefined) patch.preliminaryDiagnosis = String(dto.preliminaryDiagnosis);
+    if (dto.status !== undefined) {
+      const allowed = ['triage', 'waiting', 'treating', 'admitted', 'observation', 'transferred', 'discharged'];
+      if (!allowed.includes(String(dto.status))) throw new BadRequestException('无效的急诊状态');
+      patch.status = String(dto.status);
+    }
+    if (dto.department !== undefined) patch.department = String(dto.department).trim() || current.department;
+    if (dto.isGreenChannel !== undefined) patch.isGreenChannel = Boolean(dto.isGreenChannel);
+    if (dto.isObservation !== undefined) patch.isObservation = Boolean(dto.isObservation);
+    const record = { ...current, ...patch, updatedAt: new Date().toISOString() };
+    await this.db
+      .update(appSettings)
+      .set({ settingValue: JSON.stringify(record) })
+      .where(eq(appSettings.settingKey, this.emergencyKey(id)));
+    return record;
+  }
+
+  async deleteEmergencyPatient(id: string): Promise<{ success: boolean }> {
+    await this.db.delete(appSettings).where(eq(appSettings.settingKey, this.emergencyKey(id)));
+    return { success: true };
+  }
+
   private generateOrderNo(type: HisInventoryOrderType): string {
     const prefix = type === 'purchase' ? 'CG' : type === 'outbound' ? 'CK' : 'PD';
     return `${prefix}${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;

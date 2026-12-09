@@ -1344,5 +1344,50 @@ export async function updateRegistrationTriageStatus(
   return res.data;
 }
 
+export interface HisEmergencyPatient {
+  id: string;
+  name: string;
+  gender: 'male' | 'female';
+  age: number;
+  triageLevel: 1 | 2 | 3 | 4;
+  chiefComplaint: string;
+  preliminaryDiagnosis: string;
+  arrivalTime: string;
+  arrivalAt?: string;
+  arrivalMethod: string;
+  status: 'triage' | 'waiting' | 'treating' | 'admitted' | 'observation' | 'transferred' | 'discharged';
+  department: string;
+  isGreenChannel: boolean;
+  isObservation: boolean;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export async function listEmergencyPatients(): Promise<HisEmergencyPatient[]> {
+  const res = await axiosForBackend.get('/api/his/emergency-patients');
+  return res.data;
+}
+
+export async function createEmergencyPatient(
+  data: Omit<HisEmergencyPatient, 'id' | 'arrivalTime' | 'arrivalAt' | 'status' | 'createdAt' | 'updatedAt'>,
+): Promise<HisEmergencyPatient> {
+  const res = await axiosForBackend.post('/api/his/emergency-patients', data);
+  return res.data;
+}
+
+export async function updateEmergencyPatient(
+  id: string,
+  data: Partial<Omit<HisEmergencyPatient, 'id' | 'arrivalTime' | 'arrivalAt' | 'createdAt' | 'updatedAt'>>,
+): Promise<HisEmergencyPatient> {
+  const res = await axiosForBackend.patch(`/api/his/emergency-patients/${id}`, data);
+  return res.data;
+}
+
+export async function deleteEmergencyPatient(id: string): Promise<{ success: boolean }> {
+  const res = await axiosForBackend.delete(`/api/his/emergency-patients/${id}`);
+  return res.data;
+}
+
+
 
 
