@@ -4654,6 +4654,34 @@ export class HisService implements OnModuleInit {
     return { success: true, count: list.length };
   }
 
+  async getFeeDetail(id: string): Promise<Record<string, unknown> | null> {
+    const [row] = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, `his_fee_detail:${id}`))
+      .limit(1);
+    if (!row) return null;
+    try {
+      return JSON.parse(row.settingValue) as Record<string, unknown>;
+    } catch {
+      return null;
+    }
+  }
+
+  async saveFeeDetail(id: string, detail: Record<string, unknown>): Promise<{ success: boolean }> {
+    const value = JSON.stringify(detail);
+    await this.db
+      .insert(appSettings)
+      .values({ settingKey: `his_fee_detail:${id}`, settingValue: value })
+      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
+    return { success: true };
+  }
+
+  async deleteFeeDetail(id: string): Promise<{ success: boolean }> {
+    await this.db.delete(appSettings).where(eq(appSettings.settingKey, `his_fee_detail:${id}`));
+    return { success: true };
+  }
+
   private generateOrderNo(type: HisInventoryOrderType): string {
     const prefix = type === 'purchase' ? 'CG' : type === 'outbound' ? 'CK' : 'PD';
     return `${prefix}${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
