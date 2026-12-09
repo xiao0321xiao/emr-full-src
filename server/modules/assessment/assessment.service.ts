@@ -742,6 +742,7 @@ export class AssessmentService {
     scaleKey?: string,
     page: number = 1,
     pageSize: number = 20,
+    clinicRecordId?: string,
   ): Promise<SearchAssessmentsResponse> {
     const conditions = [];
     if (userName) {
@@ -749,6 +750,10 @@ export class AssessmentService {
     }
     if (scaleKey) {
       conditions.push(eq(assessments.scaleKey, scaleKey));
+    }
+    /* 按病历查询时必须真正收窄，否则病历页会列出全部患者的测评 */
+    if (clinicRecordId) {
+      conditions.push(eq(assessments.clinicRecordId, clinicRecordId));
     }
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;

@@ -306,6 +306,8 @@ export interface SearchAssessmentsParams {
   scaleKey?: string;
   page?: number;
   pageSize?: number;
+  /** 按门诊病历收窄，病历页只应看到本病历的测评 */
+  clinicRecordId?: string;
 }
 
 export interface SearchAssessmentsResponse {
