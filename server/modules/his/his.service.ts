@@ -7921,6 +7921,36 @@ export class HisService implements OnModuleInit {
       .from(hisPrescriptions)
       .where(where);
 
+    // 附带药品明细，避免前端为每条处方再单独请求详情
+    const rxIds = rows.map((r: any) => r.id);
+    const itemMap = new Map<string, HisPrescriptionItem[]>();
+    if (rxIds.length > 0) {
+      const itemRows = await this.db.select().from(hisPrescriptionItems)
+        .where(inArray(hisPrescriptionItems.prescriptionId, rxIds))
+        .orderBy(asc(hisPrescriptionItems.sortOrder));
+      itemRows.forEach((it: any) => {
+        const list = itemMap.get(it.prescriptionId) || [];
+        list.push({
+          id: it.id,
+          prescriptionId: it.prescriptionId,
+          drugKey: it.drugKey ?? undefined,
+          drugName: it.drugName,
+          specLabel: it.specLabel ?? undefined,
+          dosage: it.dosage ?? undefined,
+          frequency: it.frequency ?? undefined,
+          route: it.route ?? undefined,
+          quantity: toNum(it.quantity),
+          unit: it.unit ?? undefined,
+          unitPrice: toNum(it.unitPrice),
+          subtotal: toNum(it.subtotal),
+          durationDays: it.durationDays ?? undefined,
+          remark: it.remark ?? undefined,
+          sortOrder: it.sortOrder ?? undefined,
+        });
+        itemMap.set(it.prescriptionId, list);
+      });
+    }
+
     const items: HisPrescription[] = rows.map((row: any) => ({
       id: row.id,
       prescriptionNo: row.prescriptionNo,
@@ -7942,6 +7972,7 @@ export class HisService implements OnModuleInit {
       dispensedAt: toDateStr(row.dispensedAt),
       pharmacistName: row.pharmacistName ?? undefined,
       remark: row.remark ?? undefined,
+      items: itemMap.get(row.id) ?? [],
       createdAt: toDateStr(row.createdAt) ?? '',
       updatedAt: toDateStr(row.updatedAt) ?? '',
     }));
