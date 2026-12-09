@@ -126,11 +126,6 @@ function mergeDiagnosisSubcategories(items: DiagnosisOption[]): DiagnosisOption[
   return result;
 }
 
-// 住院证本地存储 key，与门诊工作站共享，实现数据流通
-const ADMISSION_CERT_STORAGE_KEY = 'his_admission_certificates';
-// 转住院待入院列表 key（门诊开转住院医嘱后写入，入院登记页读取）
-const PENDING_ADMISSION_KEY = 'his_pending_admissions';
-
 // 住院证数据结构（与门诊端一致，用于跨页面数据流通）
 interface AdmissionCertificate {
   id: string;
@@ -371,8 +366,9 @@ export default function AdmissionPage() {
   const [bedError, setBedError] = useState('');
 
   // ========== 住院证相关状态 ==========
-  // 待入院住院证列表（localStorage 降级）
+  // 待入院住院证列表（服务端持久化）
   const [pendingCerts, setPendingCerts] = useState<AdmissionCertificate[]>([]);
+  const pendingCertsRef = useRef<AdmissionCertificate[]>([]);
   // 后端入院申请列表
   const [admissionRequests, setAdmissionRequests] = useState<HisAdmissionRequest[]>([]);
   const [requestsLoading, setRequestsLoading] = useState(false);
@@ -407,6 +403,31 @@ export default function AdmissionPage() {
 
   // ========== 转住院待入院列表 ==========
   const [pendingTransfers, setPendingTransfers] = useState<PendingAdmissionRecord[]>([]);
+  const pendingTransfersRef = useRef<PendingAdmissionRecord[]>([]);
+
+  const persistPendingAdmissions = (
+    nextCerts: AdmissionCertificate[],
+    nextTransfers: PendingAdmissionRecord[],
+  ) => {
+    hisApi.savePendingAdmissions({
+      certificates: nextCerts as unknown as Record<string, unknown>[],
+      transfers: nextTransfers as unknown as Record<string, unknown>[],
+    }).catch(() => {
+      toast.error('待入院数据保存失败');
+    });
+  };
+
+  const replacePendingCerts = (nextAll: AdmissionCertificate[]) => {
+    pendingCertsRef.current = nextAll;
+    setPendingCerts(nextAll.filter((c) => c.status === 'pending'));
+    persistPendingAdmissions(nextAll, pendingTransfersRef.current);
+  };
+
+  const replacePendingTransfers = (nextAll: PendingAdmissionRecord[]) => {
+    pendingTransfersRef.current = nextAll;
+    setPendingTransfers(nextAll.filter((r) => r.status === 'pending'));
+    persistPendingAdmissions(pendingCertsRef.current, nextAll);
+  };
   // 当前办理入院的转住院记录标识（patientId）
   const [activeTransferPatientId, setActiveTransferPatientId] = useState<string | null>(null);
 
@@ -435,18 +456,8 @@ export default function AdmissionPage() {
           logger.warn('后端删除住院证失败，继续本地删除', e);
         }
       }
-      // 从 localStorage 移除
-      try {
-        const all: AdmissionCertificate[] = JSON.parse(
-          localStorage.getItem(ADMISSION_CERT_STORAGE_KEY) || '[]'
-        );
-        const remaining = all.filter((c) => c.id !== certId);
-        localStorage.setItem(ADMISSION_CERT_STORAGE_KEY, JSON.stringify(remaining));
-      } catch (e: unknown) {
-        logger.error('更新 localStorage 住院证失败', e);
-      }
-      // 更新状态
-      setPendingCerts((prev) => prev.filter((c) => c.id !== certId));
+      // 从服务端快照移除
+      replacePendingCerts(pendingCertsRef.current.filter((c) => c.id !== certId));
       toast.success('住院证已删除');
       setCertDeleteOpen(false);
       setDeletingCert(null);
@@ -459,35 +470,22 @@ export default function AdmissionPage() {
   };
 
   /**
-   * 从 localStorage 加载待入院住院证列表
-   * 每次打开页面时读取，仅显示 status = 'pending' 的住院证
+   * 从服务端加载待入院住院证与转住院待入院列表
    */
-  const loadPendingCertificates = () => {
+  const loadPendingAdmissions = async () => {
     try {
-      const all: AdmissionCertificate[] = JSON.parse(
-        localStorage.getItem(ADMISSION_CERT_STORAGE_KEY) || '[]'
-      );
-      const pending = all.filter((c) => c.status === 'pending');
-      setPendingCerts(pending);
+      const data = await hisApi.getPendingAdmissions();
+      const allCerts = Array.isArray(data?.certificates) ? (data.certificates as unknown as AdmissionCertificate[]) : [];
+      const allTransfers = Array.isArray(data?.transfers) ? (data.transfers as unknown as PendingAdmissionRecord[]) : [];
+      pendingCertsRef.current = allCerts;
+      pendingTransfersRef.current = allTransfers;
+      setPendingCerts(allCerts.filter((c) => c.status === 'pending'));
+      setPendingTransfers(allTransfers.filter((r) => r.status === 'pending'));
     } catch (e: unknown) {
-      logger.error('加载住院证列表失败', e);
+      logger.error('加载待入院数据失败', e);
+      pendingCertsRef.current = [];
+      pendingTransfersRef.current = [];
       setPendingCerts([]);
-    }
-  };
-
-  /**
-   * 从 localStorage 加载转住院待入院列表
-   * 读取 his_pending_admissions，仅显示 status = 'pending' 的记录
-   */
-  const loadPendingTransfers = () => {
-    try {
-      const all: PendingAdmissionRecord[] = JSON.parse(
-        localStorage.getItem(PENDING_ADMISSION_KEY) || '[]'
-      );
-      const pending = all.filter((r) => r.status === 'pending');
-      setPendingTransfers(pending);
-    } catch (e: unknown) {
-      logger.error('加载转住院待入院列表失败', e);
       setPendingTransfers([]);
     }
   };
@@ -497,14 +495,10 @@ export default function AdmissionPage() {
    */
   const updateTransferStatus = (patientId: string, status: 'pending' | 'admitted') => {
     try {
-      const all: PendingAdmissionRecord[] = JSON.parse(
-        localStorage.getItem(PENDING_ADMISSION_KEY) || '[]'
-      );
-      const updated = all.map((r) =>
+      const updated = pendingTransfersRef.current.map((r) =>
         r.patientId === patientId && r.status === 'pending' ? { ...r, status } : r
       );
-      localStorage.setItem(PENDING_ADMISSION_KEY, JSON.stringify(updated));
-      setPendingTransfers(updated.filter((r) => r.status === 'pending'));
+      replacePendingTransfers(updated);
     } catch (e: unknown) {
       logger.error('更新转住院状态失败', e);
     }
@@ -533,8 +527,7 @@ export default function AdmissionPage() {
 
   // 页面加载时读取待入院住院证 + 后端入院申请 + 转住院待入院 + 在院患者
   useEffect(() => {
-    loadPendingCertificates();
-    loadPendingTransfers();
+    void loadPendingAdmissions();
     void loadAdmissionRequests();
     // 加载在院患者（用于患者搜索包含在院选项）
     const loadInpatients = async () => {
@@ -694,21 +687,6 @@ export default function AdmissionPage() {
         // 按所选病区过滤床位
         if (selectedWard) {
           bedList = bedList.filter((b) => b.ward === selectedWard);
-        }
-        // 合并 localStorage 缓存的床位状态（双保险）
-        try {
-          const cachedStr = localStorage.getItem('his_bed_status_cache');
-          if (cachedStr) {
-            const cache: Record<string, { status: string; reservedAt: string }> = JSON.parse(cachedStr);
-            bedList = bedList.map((bed) => {
-              if (cache[bed.id]) {
-                return { ...bed, status: cache[bed.id].status as HisBed['status'] };
-              }
-              return bed;
-            });
-          }
-        } catch {
-          // localStorage 解析失败忽略
         }
         setBeds(bedList);
         setBedError('');
@@ -1138,18 +1116,14 @@ export default function AdmissionPage() {
       toast.success('已确认入院，患者已加入在院列表');
       // 从列表中移除
       setAdmissionRequests((prev) => prev.filter((r) => r.id !== req.id));
-      // 同步到 localStorage 住院证（状态改为 admitted）
+      // 同步服务端住院证快照（状态改为 admitted）
       try {
-        const all: AdmissionCertificate[] = JSON.parse(
-          localStorage.getItem(ADMISSION_CERT_STORAGE_KEY) || '[]'
-        );
-        const updated = all.map((c) =>
+        const updated = pendingCertsRef.current.map((c) =>
           c.patientId === req.patientId && c.status === 'pending'
             ? { ...c, status: 'admitted' as const }
             : c
         );
-        localStorage.setItem(ADMISSION_CERT_STORAGE_KEY, JSON.stringify(updated));
-        setPendingCerts(updated.filter((c) => c.status === 'pending'));
+        replacePendingCerts(updated);
       } catch {
         // ignore
       }
@@ -1244,23 +1218,15 @@ export default function AdmissionPage() {
         }
       }
 
-      // 更新 localStorage
+      // 更新服务端住院证快照
       try {
-        const all: AdmissionCertificate[] = JSON.parse(
-          localStorage.getItem(ADMISSION_CERT_STORAGE_KEY) || '[]'
-        );
-        const updatedList = all.map((c) =>
+        const updatedList = pendingCertsRef.current.map((c) =>
           c.id === editingCert.id ? { ...updated } : c
         );
-        localStorage.setItem(ADMISSION_CERT_STORAGE_KEY, JSON.stringify(updatedList));
+        replacePendingCerts(updatedList);
       } catch (e: unknown) {
-        logger.error('更新 localStorage 住院证失败', e);
+        logger.error('更新住院证快照失败', e);
       }
-
-      // 更新 pendingCerts 状态
-      setPendingCerts((prev) =>
-        prev.map((c) => (c.id === editingCert.id ? { ...updated } : c))
-      );
 
       // 同步更新打印预览数据
       const printData: HospitalCertificate = {
@@ -1667,15 +1633,10 @@ export default function AdmissionPage() {
    */
   const updateCertificateStatus = (certId: string, status: AdmissionCertificate['status']) => {
     try {
-      const all: AdmissionCertificate[] = JSON.parse(
-        localStorage.getItem(ADMISSION_CERT_STORAGE_KEY) || '[]'
-      );
-      const updated = all.map((c) =>
+      const updated = pendingCertsRef.current.map((c) =>
         c.id === certId ? { ...c, status } : c
       );
-      localStorage.setItem(ADMISSION_CERT_STORAGE_KEY, JSON.stringify(updated));
-      // 刷新待入院列表
-      setPendingCerts(updated.filter((c) => c.status === 'pending'));
+      replacePendingCerts(updated);
     } catch (e: unknown) {
       logger.error('更新住院证状态失败', e);
     }
@@ -1812,7 +1773,7 @@ export default function AdmissionPage() {
 
       toast(`入院登记成功，住院号：${result.inpatientNo}`);
 
-      // 如果选择了床位，预约床位并写入 localStorage 缓存
+      // 如果选择了床位，预约床位
       if (selectedBedId && result.id) {
         try {
           await api.his.reserveBed(selectedBedId, {
@@ -1821,17 +1782,7 @@ export default function AdmissionPage() {
             admissionId: result.id,
           });
         } catch (e: unknown) {
-          logger.warn('床位预约 API 调用失败，写入 localStorage 缓存', e);
-        }
-        // localStorage 双保险缓存
-        try {
-          const cacheKey = 'his_bed_status_cache';
-          const existingStr = localStorage.getItem(cacheKey);
-          const cache = existingStr ? JSON.parse(existingStr) : {};
-          cache[selectedBedId] = { status: 'reserved', reservedAt: new Date().toISOString() };
-          localStorage.setItem(cacheKey, JSON.stringify(cache));
-        } catch {
-          // 忽略 localStorage 错误
+          logger.warn('床位预约 API 调用失败', e);
         }
       }
 

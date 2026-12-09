@@ -3071,6 +3071,18 @@ export class HisController {
     return this.hisService.saveAnesthesiaSession(body);
   }
 
+  @Get('pending-admissions')
+  async getPendingAdmissions(): Promise<{ certificates: Record<string, unknown>[]; transfers: Record<string, unknown>[] }> {
+    return this.hisService.getPendingAdmissions();
+  }
+
+  @Put('pending-admissions')
+  async savePendingAdmissions(
+    @Body() body: { certificates?: unknown; transfers?: unknown },
+  ): Promise<{ success: boolean; certificateCount: number; transferCount: number }> {
+    return this.hisService.savePendingAdmissions(body);
+  }
+
   @Get('fee-details/:id')
   async getFeeDetail(@Param('id') id: string): Promise<Record<string, unknown> | null> {
     return this.hisService.getFeeDetail(id);
