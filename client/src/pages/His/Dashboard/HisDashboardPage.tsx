@@ -83,6 +83,8 @@ export default function HisDashboardPage() {
   // 统计概览数据，无数据时为 null
   const [stats, setStats] = useState<HisStatisticsOverview | null>(null);
   const [loading, setLoading] = useState(false);
+  const [deptRank, setDeptRank] = useState<{ name: string; count: number }[]>([]);
+  const [todayAdmissions, setTodayAdmissions] = useState(0);
 
   // 从后端拉取 HIS 统计概览数据
   useEffect(() => {
@@ -98,12 +100,29 @@ export default function HisDashboardPage() {
       }
     };
     fetchData();
+    api.his.listInpatients({ page: 1, pageSize: 500 })
+      .then((res) => {
+        const items = res.items || [];
+        const today = new Date();
+        const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
+        setTodayAdmissions(items.filter((ip) => String(ip.admissionDate || '').slice(0, 10) === todayKey).length);
+        const admitted = items.filter((ip) => ip.status === 'admitted');
+        const grouped = new Map<string, number>();
+        admitted.forEach((ip) => {
+          const name = ip.currentDeptName || ip.admittingDeptName || '未分科';
+          grouped.set(name, (grouped.get(name) || 0) + 1);
+        });
+        setDeptRank(
+          Array.from(grouped.entries())
+            .map(([name, count]) => ({ name, count }))
+            .sort((a, b) => b.count - a.count),
+        );
+      })
+      .catch((error) => logger.error('获取在院患者数据失败', error));
   }, []);
 
-  // 计算今日入院人数 = 今日挂号 - 今日出院（可能为负，取0兜底）
-  const todayAdmissions = stats
-    ? Math.max(0, stats.todayRegistrations - stats.todayDischarges)
-    : 0;
+  // 今日入院人数由在院患者入院日期实时统计
+
 
   // 加载骨架屏：与统计卡数量一致的占位块
   if (loading && !stats) {
@@ -191,18 +210,37 @@ export default function HisDashboardPage() {
 
       {/* 中部两栏：科室在院人数排名 + 今日收入构成 */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        {/* 科室在院人数排名：当前无真实数据时显示空状态 */}
+        {/* 科室在院人数排名：按在院患者实时统计 */}
         <Card className="overflow-hidden">
           <div className="p-4 border-b border-slate-200 flex items-center gap-2">
             <BarChart3 className="w-4 h-4 text-blue-600" />
             <span className="font-medium text-slate-700">科室在院人数排名</span>
           </div>
-          <div className="p-4 flex items-center justify-center min-h-[280px]">
-            <div className="text-center text-slate-400">
-              <BarChart3 className="w-10 h-10 mx-auto mb-2 opacity-30" />
-              <p className="text-sm">暂无科室在院数据</p>
+          {deptRank.length === 0 ? (
+            <div className="p-4 flex items-center justify-center min-h-[280px]">
+              <div className="text-center text-slate-400">
+                <BarChart3 className="w-10 h-10 mx-auto mb-2 opacity-30" />
+                <p className="text-sm">暂无科室在院数据</p>
+              </div>
             </div>
-          </div>
+          ) : (
+            <div className="p-4 space-y-3 min-h-[280px]">
+              {deptRank.map((d) => {
+                const max = deptRank[0]?.count || 1;
+                return (
+                  <div key={d.name}>
+                    <div className="flex items-center justify-between text-sm mb-1">
+                      <span className="text-slate-700">{d.name}</span>
+                      <span className="text-slate-500">{d.count} 人</span>
+                    </div>
+                    <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
+                      <div className="h-full rounded-full bg-blue-500" style={{ width: `${Math.max(4, (d.count / max) * 100)}%` }} />
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </Card>
 
         {/* 今日收入构成：当前无真实明细数据时显示空状态，展示今日总收入 */}
@@ -235,16 +273,12 @@ export default function HisDashboardPage() {
               <TableRow>
                 <TableHead className="w-16">排名</TableHead>
                 <TableHead>科室</TableHead>
-                <TableHead className="text-right">门诊收入</TableHead>
-                <TableHead className="text-right">住院收入</TableHead>
-                <TableHead className="text-right">合计收入</TableHead>
+                <TableHead className="text-right">收入合计</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {stats?.deptRevenueRanking?.length ? (
                 stats.deptRevenueRanking.map((item, index) => {
-                  const outpatient = Math.round(item.revenue * 0.42);
-                  const inpatient = item.revenue - outpatient;
                   return (
                     <TableRow key={item.deptName}>
                       <TableCell>
@@ -259,12 +293,6 @@ export default function HisDashboardPage() {
                       <TableCell className="font-medium text-slate-700">
                         {item.deptName}
                       </TableCell>
-                      <TableCell className="text-right text-slate-600">
-                        ¥{outpatient.toLocaleString()}
-                      </TableCell>
-                      <TableCell className="text-right text-slate-600">
-                        ¥{inpatient.toLocaleString()}
-                      </TableCell>
                       <TableCell className="text-right font-semibold text-blue-600">
                         ¥{item.revenue.toLocaleString()}
                       </TableCell>
@@ -273,7 +301,7 @@ export default function HisDashboardPage() {
                 })
               ) : (
                 <TableRow>
-                  <TableCell colSpan={5} className="text-center py-8 text-slate-400">
+                  <TableCell colSpan={3} className="text-center py-8 text-slate-400">
                     {loading ? '加载中...' : '暂无收入数据'}
                   </TableCell>
                 </TableRow>
