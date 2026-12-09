@@ -110,6 +110,7 @@ export async function searchAssessments(
     if (params.scaleKey) searchParams.append('scaleKey', params.scaleKey);
     if (params.page !== undefined) searchParams.append('page', String(params.page));
     if (params.pageSize !== undefined) searchParams.append('pageSize', String(params.pageSize));
+    if (params.clinicRecordId) searchParams.append('clinicRecordId', params.clinicRecordId);
     const response = await axiosForBackend({
       url: `/api/assessments?${searchParams.toString()}`,
       method: 'GET',
