@@ -338,7 +338,11 @@ export class SyncService {
         failed.push({ error: 'row must be object' });
         continue;
       }
-      const keys = Object.keys(row).filter((col) => allowed.has(col));
+      const keys = Object.keys(row).filter((col) => {
+        if (/^[a-z][a-z0-9_]{0,62}$/.test(col) === false) return false;
+        if (col.startsWith('_')) return false;
+        return allowed.size > 0 ? allowed.has(col) : true;
+      });
       if (!keys.includes('id')) {
         failed.push({ error: 'row missing id column' });
         continue;
@@ -390,10 +394,18 @@ export class SyncService {
       SELECT column_name FROM information_schema.columns
       WHERE table_schema = 'public' AND table_name = ${table}
     `);
-    const rows = this.extractRows(result) as Array<{ column_name?: string }>;
+    const rows = this.extractRows(result) as Array<{
+      column_name?: string;
+      columnName?: string;
+      COLUMN_NAME?: string;
+    }>;
     const set = new Set(
       rows
-        .map((row) => String(row && row.column_name ? row.column_name : ''))
+        .map((row) => {
+          if (!row) return '';
+          const name = row.column_name || row.columnName || row.COLUMN_NAME;
+          return String(name || '').trim();
+        })
         .filter((name) => name.length > 0),
     );
     if (set.size > 0) this.columnCache.set(table, set);
@@ -518,3 +530,4 @@ export class SyncService {
     );
   }
 }
+
