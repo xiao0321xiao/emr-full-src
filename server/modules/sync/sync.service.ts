@@ -458,63 +458,46 @@ export class SyncService {
     const columns = Object.keys(rows[0]);
     if (columns.length === 0) return;
 
-    // 为每一行构造一组参数占位：($1, $2, ...), ($n, $n+1, ...), ...
-    // 用 sql.join 组合每行的值列表
-    const rowSqls: SQL[] = [];
-    for (const row of rows) {
-      const valuesSqls: SQL[] = columns.map((col: string) => {
-        const val = row[col];
-        // 将 undefined 转为 null
-        if (val === undefined || val === null) return sql`NULL`;
-        // jsonb / 数组列：对象和数组必须先序列化，否则驱动会把它拼成 [object Object]，
-        // 空数组还会被拼成 () 导致 SQL 语法错误
-        if (typeof val === 'object') {
-          return sql`${JSON.stringify(val)}`;
-        }
-        return sql`${val}`;
-      });
-      rowSqls.push(sql`(${sql.join(valuesSqls, sql`, `)})`);
-    }
-
-    // 列名来自白名单表，但具体列名是从 rows[0] 取的。
-    // 为防止列名注入，我们用一个严格的正则校验列名（字母、数字、下划线）
+    // 列名来自白名单表，但具体列名是从 rows[0] 取的，先做严格校验防止注入
     for (const col of columns) {
       if (!/^[a-z][a-z0-9_]{0,63}$/i.test(col)) {
         throw new BadRequestException(`invalid column name: ${col}`);
       }
     }
 
-    // 构造列名 SQL
-    const columnsSql = sql.join(
-      columns.map((c: string) => sql.identifier(c)),
-      sql`, `,
-    );
-    const valuesSql = sql.join(rowSqls, sql`, `);
+    const allowed = await this.getAllowedColumns(table);
+    const usable = (col: string) =>
+      !col.startsWith('_') && (allowed.size === 0 || allowed.has(col));
 
-    // 构造 ON CONFLICT (id) DO UPDATE SET col = EXCLUDED.col
-    const updateColumns = columns.filter((c: string) => c !== 'id');
+    // 用 jsonb_populate_record 交给数据库按真实列类型转换：jsonb / text[] / uuid / 时间戳
+    // 都不用手工拼参数，也不会出现空数组被拼成 () 的语法错误；
+    // 客户端多带的审计列、库里不存在的列会被自动忽略。
+    const updateColumns = columns.filter((c: string) => c !== 'id' && usable(c));
 
-    let query: SQL;
-    if (updateColumns.length === 0) {
-      // 只有 id 列，ON CONFLICT DO NOTHING
-      query = sql`
-        INSERT INTO ${sql.identifier(table)} (${columnsSql})
-        VALUES ${valuesSql}
-        ON CONFLICT (id) DO NOTHING
-      `;
-    } else {
-      const updateSets = updateColumns.map(
-        (c: string) => sql`${sql.identifier(c)} = EXCLUDED.${sql.identifier(c)}`,
-      );
-      query = sql`
-        INSERT INTO ${sql.identifier(table)} (${columnsSql})
-        VALUES ${valuesSql}
-        ON CONFLICT (id) DO UPDATE SET
-        ${sql.join(updateSets, sql`, `)}
-      `;
+    for (const row of rows) {
+      const payload: Record<string, unknown> = {};
+      for (const col of columns) {
+        if (!usable(col)) continue;
+        payload[col] = row[col] === undefined ? null : row[col];
+      }
+      if (payload.id === undefined || payload.id === null) {
+        throw new BadRequestException('row missing id column');
+      }
+      const conflictSql =
+        updateColumns.length === 0
+          ? sql`ON CONFLICT (id) DO NOTHING`
+          : sql`ON CONFLICT (id) DO UPDATE SET ${sql.join(
+              updateColumns.map(
+                (c: string) => sql`${sql.identifier(c)} = EXCLUDED.${sql.identifier(c)}`,
+              ),
+              sql`, `,
+            )}`;
+      await this.db.execute(sql`
+        INSERT INTO ${sql.identifier(table)}
+        SELECT * FROM jsonb_populate_record(NULL::${sql.identifier(table)}, ${JSON.stringify(payload)}::jsonb)
+        ${conflictSql}
+      `);
     }
-
-    await this.db.execute(query);
   }
 
   /**
