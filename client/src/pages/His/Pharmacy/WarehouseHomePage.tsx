@@ -1,3 +1,4 @@
+import { useEffect, useMemo, useState } from 'react';
 import {
   Package,
   ArrowDownToLine,
@@ -14,6 +15,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components
 import { Button } from '@client/src/components/ui/button';
 import { Badge } from '@client/src/components/ui/badge';
 import { useNavigate } from 'react-router-dom';
+import { listDrugInventory } from '@client/src/api/his';
+import type { HisDrugInventory } from '@shared/api.interface';
 
 const warehouseModules = [
   {
@@ -46,21 +49,51 @@ const warehouseModules = [
   },
 ];
 
-const lowStockItems = [
-  { name: '阿莫西林胶囊', spec: '0.25g*24粒', stock: 20, minStock: 50, unit: '盒' },
-  { name: '布洛芬缓释片', spec: '0.3g*20片', stock: 15, minStock: 40, unit: '盒' },
-  { name: '胰岛素注射液', spec: '300U/3ml', stock: 8, minStock: 30, unit: '支' },
-];
-
-const warehouseStats = [
-  { label: '药品种类', value: '1,286', icon: Pill, color: 'text-blue-600 bg-blue-50' },
-  { label: '库存总值', value: '¥856,420', icon: DollarSign, color: 'text-green-600 bg-green-50' },
-  { label: '低库存预警', value: '23', icon: AlertTriangle, color: 'text-amber-600 bg-amber-50' },
-  { label: '本月出库', value: '1,452', icon: TrendingDown, color: 'text-purple-600 bg-purple-50' },
-];
-
 export default function WarehouseHomePage() {
   const navigate = useNavigate();
+  const [inventory, setInventory] = useState<HisDrugInventory[] | null>(null);
+
+  useEffect(() => {
+    listDrugInventory()
+      .then((rows) => setInventory(rows || []))
+      .catch(() => setInventory([]));
+  }, []);
+
+  const lowStockItems = useMemo(() => {
+    const rows = inventory ?? [];
+    return rows
+      .filter((item) => Number(item.quantity) <= Number(item.lowStockThreshold ?? 0))
+      .slice(0, 3)
+      .map((item) => ({
+        name: item.drugName,
+        spec: item.specLabel || '',
+        stock: Number(item.quantity),
+        minStock: Number(item.lowStockThreshold ?? 0),
+        unit: item.unit || '盒',
+      }));
+  }, [inventory]);
+
+  const warehouseStats = useMemo(() => {
+    const rows = inventory ?? [];
+    const totalValue = rows.reduce(
+      (sum, item) => sum + Number(item.quantity || 0) * Number(item.unitPrice || 0),
+      0,
+    );
+    const lowCount = rows.filter(
+      (item) => Number(item.quantity) <= Number(item.lowStockThreshold ?? 0),
+    ).length;
+    const valueText = inventory === null
+      ? '—'
+      : totalValue >= 100000000
+        ? `¥${(totalValue / 100000000).toFixed(2)}亿`
+        : `¥${Math.round(totalValue).toLocaleString()}`;
+    return [
+      { label: '药品种类', value: inventory === null ? '—' : rows.length.toLocaleString(), icon: Pill, color: 'text-blue-600 bg-blue-50' },
+      { label: '库存总值', value: valueText, icon: DollarSign, color: 'text-green-600 bg-green-50' },
+      { label: '低库存预警', value: inventory === null ? '—' : lowCount.toLocaleString(), icon: AlertTriangle, color: 'text-amber-600 bg-amber-50' },
+      { label: '本月出库', value: '—', icon: TrendingDown, color: 'text-purple-600 bg-purple-50' },
+    ];
+  }, [inventory]);
 
   return (
     <div className="space-y-4">
@@ -140,7 +173,11 @@ export default function WarehouseHomePage() {
         </CardHeader>
         <CardContent className="pt-0">
           <div className="space-y-2">
-            {lowStockItems.map((item, idx) => (
+            {lowStockItems.length === 0 ? (
+              <div className="text-sm text-slate-400 py-8 text-center">
+                {inventory === null ? '加载中...' : '暂无低库存药品'}
+              </div>
+            ) : lowStockItems.map((item, idx) => (
               <div key={idx} className="flex items-center justify-between p-3 rounded-lg bg-amber-50/50 border border-amber-100">
                 <div className="flex items-center gap-3">
                   <div className="w-9 h-9 rounded-lg bg-amber-100 flex items-center justify-center">
