@@ -149,11 +149,15 @@ function clinicRecordToQuality(rec: ClinicRecord): QualityRecord {
     id: rec.id,
     recordNo: rec.recordNo || rec.id.slice(0, 8),
     patientName: rec.patientName || '未知患者',
-    department: rec.departments?.[0] || rec.department || '未填科室',
+    department: rec.department || rec.departments?.[0] || '未填科室',
     score: 0,
     doctor: rec.doctorName || '',
     time: rec.visitDate || String(rec.createdAt || '').slice(0, 10),
-    status: rec.qcStatus === 'rejected' ? '已退回' : '待质控',
+    status: rec.qcStatus === 'approved'
+      ? '已完成'
+      : rec.qcStatus === 'rejected'
+        ? '已退回'
+        : '待质控',
     content: rec.chiefComplaint || '',
     source: 'clinic',
     gender: rec.gender,
