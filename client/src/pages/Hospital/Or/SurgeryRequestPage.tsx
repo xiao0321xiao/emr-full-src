@@ -273,7 +273,7 @@ export default function SurgeryRequestPage() {
     diagnosis: [] as string[],
     diagnosisItems: [] as DiagnosisItem[],
     indication: '',
-    surgeonName: '乐海',
+    surgeonName: '',
     surgeonTitle: '主治医师',
     assistantName: '',
     assistantTitle: '',
@@ -434,7 +434,7 @@ export default function SurgeryRequestPage() {
 
   // 当前登录用户（主刀医师默认值）
   const currentUser = useCurrentUserProfile();
-  const defaultSurgeonName = '乐海';
+  const defaultSurgeonName = currentUser?.name || '';
 
   const tabStatusFilter = useMemo(() => {
     switch (activeTab) {
@@ -929,8 +929,8 @@ export default function SurgeryRequestPage() {
       patientName: '',
       patientGender: 'male',
       patientAge: '',
-      department: '',
-      surgeryDepartment: '',
+      department: currentUser?.department || '',
+      surgeryDepartment: currentUser?.department || '',
       ward: '',
       bedNo: '',
       inpatientNo: '',
