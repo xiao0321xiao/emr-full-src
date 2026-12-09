@@ -236,7 +236,7 @@ export default function BedsPage() {
           <label className="text-sm text-slate-600">科室：</label>
           <div className="w-44">
             <DepartmentSelect
-              value={selectedDeptId}
+              value={departments.find((d) => d.id === selectedDeptId)?.name || ''}
               onChange={(dept) => setSelectedDeptId(dept.id)}
               placeholder="全部科室"
               width="100%"

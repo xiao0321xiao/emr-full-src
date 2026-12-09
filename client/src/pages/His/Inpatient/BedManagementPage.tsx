@@ -136,7 +136,12 @@ export default function BedManagementPage() {
           api.his.listInpatients({ page: 1, pageSize: 500, status: 'admitted' }),
         ]);
         if (!mounted) return;
-        setDepartments(deptList);
+        // 兼容后端历史字段名，避免科室下拉显示 UUID
+        const normalizedDepts = (deptList || []).map((d) => ({
+          ...d,
+          name: d.name || (d as any).deptName || (d as any).departmentName || '',
+        }));
+        setDepartments(normalizedDepts);
         setBeds(bedRes.items);
         setInpatients(ipRes.items);
       } catch (error) {

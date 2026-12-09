@@ -52,7 +52,7 @@ interface InpatientRecord {
   name: string;
   patientId: string;
   gender: string;
-  age: number;
+  age: string;
   dept: string;
   ward: string;
   bedNo: string;
@@ -79,7 +79,8 @@ function inpatientToRecord(p: HisInpatient): InpatientRecord {
     name: p.patientName,
     patientId: p.inpatientNo,
     gender: p.gender || '',
-    age: Number(p.age) || 0,
+    // 后端 age 为字符串（如“17岁”“17”），不能强转 Number，否则会变成 0 岁
+    age: String(p.age ?? '').trim(),
     dept,
     ward: p.ward || deriveWardFromDept(dept),
     bedNo: p.bedNo || '',
