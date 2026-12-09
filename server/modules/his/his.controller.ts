@@ -2987,6 +2987,24 @@ export class HisController {
     return this.hisService.saveTreatmentItems(body);
   }
 
+  @Get('fee-details/:id')
+  async getFeeDetail(@Param('id') id: string): Promise<Record<string, unknown> | null> {
+    return this.hisService.getFeeDetail(id);
+  }
+
+  @Put('fee-details/:id')
+  async saveFeeDetail(
+    @Param('id') id: string,
+    @Body() body: Record<string, unknown>,
+  ): Promise<{ success: boolean }> {
+    return this.hisService.saveFeeDetail(id, body);
+  }
+
+  @Delete('fee-details/:id')
+  async deleteFeeDetail(@Param('id') id: string): Promise<{ success: boolean }> {
+    return this.hisService.deleteFeeDetail(id);
+  }
+
   // 查询采购入库单列表（旧接口，兼容用）
   @Get('purchase-orders')
   async listPurchaseOrders(

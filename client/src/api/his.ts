@@ -1438,6 +1438,24 @@ export async function saveTreatmentItems(
   return res.data;
 }
 
+export async function getFeeDetail(id: string): Promise<Record<string, unknown> | null> {
+  const res = await axiosForBackend.get(`/api/his/fee-details/${id}`);
+  return res.data;
+}
+
+export async function saveFeeDetail(
+  id: string,
+  detail: Record<string, unknown>,
+): Promise<{ success: boolean }> {
+  const res = await axiosForBackend.put(`/api/his/fee-details/${id}`, detail);
+  return res.data;
+}
+
+export async function deleteFeeDetail(id: string): Promise<{ success: boolean }> {
+  const res = await axiosForBackend.delete(`/api/his/fee-details/${id}`);
+  return res.data;
+}
+
 export interface HisDrugDictEntry {
   id: string;
   code: string;

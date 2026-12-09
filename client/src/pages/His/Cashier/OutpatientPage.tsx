@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo, useRef } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import * as api from '@client/src/api';
+import { getFeeDetail, saveFeeDetail, deleteFeeDetail } from '@client/src/api/his';
 import type { HisFeeRecord, CreateFeeRecordRequest, HisInpatient } from '@shared/api.interface';
 import { Button } from '@client/src/components/ui/button';
 import ListLoader from '@client/src/components/ListLoader';
@@ -146,8 +147,6 @@ function nhsaDrugToDrugSpec(d: NhsaDrugItem): DrugSpecItem {
   };
 }
 
-const DETAIL_STORAGE_KEY = 'his_outpatient_fee_detail';
-
 interface FeeDetailRecord {
   id: string;
   items: FeeLineItem[];
@@ -156,28 +155,6 @@ interface FeeDetailRecord {
   cashierName: string;
   totalAmount: number;
   paidAt: string;
-}
-
-function loadDetailRecords(): Record<string, FeeDetailRecord> {
-  try {
-    const raw = localStorage.getItem(DETAIL_STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch {
-    // ignore
-  }
-  return {};
-}
-
-function saveDetailRecord(record: FeeDetailRecord) {
-  const all = loadDetailRecords();
-  all[record.id] = record;
-  localStorage.setItem(DETAIL_STORAGE_KEY, JSON.stringify(all));
-}
-
-function removeDetailRecord(id: string) {
-  const all = loadDetailRecords();
-  delete all[id];
-  localStorage.setItem(DETAIL_STORAGE_KEY, JSON.stringify(all));
 }
 
 export default function OutpatientPage() {
@@ -587,6 +564,7 @@ export default function OutpatientPage() {
       const detailId = `fee_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`;
 
       // 逐条创建收费记录
+      let firstFeeRecordId = '';
       for (const item of feeItems) {
         const data: CreateFeeRecordRequest = {
           sourceType: 'outpatient',
@@ -600,10 +578,13 @@ export default function OutpatientPage() {
           remark: patientName,
         };
         (data as unknown as Record<string, unknown>).id = detailId + '_' + item.id;
-        await api.his.createFeeRecord(data);
+        const created = await api.his.createFeeRecord(data);
+        if (!firstFeeRecordId) {
+          firstFeeRecordId = String((created as unknown as Record<string, unknown>)?.id || (data as unknown as Record<string, unknown>).id || '');
+        }
       }
 
-      // 保存明细到 localStorage（按组聚合）
+      // 保存明细到服务端（按首条收费记录 id 关联）
       const nowIso = new Date().toISOString();
       const detail: FeeDetailRecord = {
         id: detailId,
@@ -614,7 +595,9 @@ export default function OutpatientPage() {
         totalAmount: Number(totalAmount.toFixed(2)),
         paidAt: nowIso,
       };
-      saveDetailRecord(detail);
+      if (firstFeeRecordId) {
+        await saveFeeDetail(firstFeeRecordId, detail as unknown as Record<string, unknown>);
+      }
 
       // ===== 收费完成后自动流转 =====
 
@@ -736,8 +719,8 @@ export default function OutpatientPage() {
     if (!(await showConfirm(`确定要作废这笔收费记录吗？此操作不可撤销。`))) return;
     try {
       await api.his.deleteFeeRecord(record.id);
+      await deleteFeeDetail(record.id).catch(() => ({ success: false }));
       setRecords((prev) => prev.filter((r) => r.id !== record.id));
-      removeDetailRecord(record.id);
       toast.success('已作废');
     } catch (error) {
       logger.error('作废收费记录失败', error);
@@ -746,15 +729,18 @@ export default function OutpatientPage() {
     }
   };
 
-  const handleViewDetail = (record: HisFeeRecord) => {
-    // 尝试从 localStorage 找到对应的明细组
-    const allDetails = loadDetailRecords();
-    const prefixMatch = Object.values(allDetails).find((d) =>
-      record.id.startsWith(d.id) || d.id === record.id
-    );
+  const handleViewDetail = async (record: HisFeeRecord) => {
+    // 从服务端读取收费明细组
+    let savedDetail: FeeDetailRecord | null = null;
+    try {
+      const raw = await getFeeDetail(record.id);
+      if (raw) savedDetail = raw as unknown as FeeDetailRecord;
+    } catch (err) {
+      logger.warn('读取收费明细失败，使用单条记录展示', err);
+    }
 
-    if (prefixMatch) {
-      setDetailRecord(prefixMatch);
+    if (savedDetail) {
+      setDetailRecord(savedDetail);
     } else {
       // 单条记录，构造一个明细
       setDetailRecord({
