@@ -703,11 +703,17 @@ export default function ClinicWorkstationPage() {
     const fromSearch = patientSearchResults.filter((p) => !existingIds.has(p.id));
     return [...patientList, ...fromSearch];
   }, [patientList, patientSearchResults]);
-  // 当前出诊科室（从 localStorage 读取，默认全科医学科）
+  // 当前出诊科室（优先沿用上次选择，否则取 HIS 登录医生所在科室）
   const [currentDept, setCurrentDept] = useState<string>(() => {
     try {
       const saved = localStorage.getItem(DEPT_STORAGE_KEY);
       if (saved && DEPT_ID_BY_NAME[saved]) return saved;
+      const raw = localStorage.getItem('his_user');
+      if (raw) {
+        const user = JSON.parse(raw) as { department?: string };
+        const dept = (user?.department || '').trim();
+        if (dept && DEPT_ID_BY_NAME[dept]) return dept;
+      }
     } catch {
       // ignore
     }
