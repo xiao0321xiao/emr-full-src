@@ -212,12 +212,12 @@ const ClinicListPage = () => {
       { customNameLookup },
     );
     const preliminaryText = prelimNormalized.length > 0
-      ? prelimNormalized.map((item, i) => `${i + 1}. ${item.name}${item.isSuspected ? '？' : ''}`).join('<br/>')
+      ? prelimNormalized.map((item, i) => `${i + 1}. ${item.name}${item.isSuspected && !/[？?]$/.test(item.name) ? '？' : ''}`).join('<br/>')
       : '—';
 
     const diagnosesText = record.diagnoses?.length
       ? normalizeDiagnosisList(record.diagnoses).map((item, i) => {
-          return `${i + 1}. ${item.name}${item.isSuspected ? '？' : ''}`;
+          return `${i + 1}. ${item.name}${item.isSuspected && !/[？?]$/.test(item.name) ? '？' : ''}`;
         }).join('<br/>')
       : '';
 
@@ -1411,4 +1411,5 @@ const ClinicListPage = () => {
  };
 
 export default ClinicListPage;
+
 
