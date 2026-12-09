@@ -19,6 +19,12 @@ import { Label } from '@client/src/components/ui/label';
 import { Badge } from '@client/src/components/ui/badge';
 import { PatientSelect } from '@client/src/components/selectors';
 import type { Patient } from '@client/src/data/patients';
+import type { HisSurgeryRequest, HisSurgeryStatus } from '@shared/api.interface';
+import {
+  createSurgeryRequest,
+  listDepartments,
+  listSurgeryRequests,
+} from '@client/src/api/his';
 import {
   Select,
   SelectContent,
@@ -44,55 +50,67 @@ import {
 import { toast } from 'sonner';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 
-type SurgeryStatus = '待审批' | '已审批' | '已安排' | '手术中' | '已完成' | '已取消';
-
-interface SurgeryRequest {
-  id: string;
-  requestNo: string;
-  patientName: string;
-  surgeryName: string;
-  department: string;
-  chiefSurgeon: string;
-  surgeryDate: string;
-  surgeryLevel: string;
-  anesthesiaType: string;
-  status: SurgeryStatus;
-  applyTime: string;
-}
-
-function loadSurgeryRequests(): SurgeryRequest[] {
-  try {
-    const raw = localStorage.getItem('his_surgery_requests');
-    return raw ? (JSON.parse(raw) as SurgeryRequest[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-const departments = ['普外科', '骨科', '妇产科', '眼科', '心外科', '神经外科', '泌尿外科', '耳鼻喉科'];
 const surgeries = ['腹腔镜胆囊切除术', '阑尾切除术', '髋关节置换术', '剖宫产术', '白内障超声乳化术', '冠状动脉搭桥术'];
 const anesthesiaTypes = ['全麻', '椎管内麻醉', '局麻', '神经阻滞麻醉'];
-const levels = ['一级', '二级', '三级', '四级'];
+const levels: Array<{ value: HisSurgeryRequest['surgeryLevel']; label: string }> = [
+  { value: 'level_1', label: '一级' },
+  { value: 'level_2', label: '二级' },
+  { value: 'level_3', label: '三级' },
+  { value: 'level_4', label: '四级' },
+];
 
-const statusMap: Record<SurgeryStatus, { label: string; className: string }> = {
-  '待审批': { label: '待审批', className: 'bg-amber-100 text-amber-700' },
-  '已审批': { label: '已审批', className: 'bg-blue-100 text-blue-700' },
-  '已安排': { label: '已安排', className: 'bg-purple-100 text-purple-700' },
-  '手术中': { label: '手术中', className: 'bg-red-100 text-red-700 animate-pulse' },
-  '已完成': { label: '已完成', className: 'bg-green-100 text-green-700' },
-  '已取消': { label: '已取消', className: 'bg-slate-100 text-slate-500' },
+const statusMap: Record<HisSurgeryStatus, { label: string; className: string }> = {
+  draft: { label: '草稿', className: 'bg-slate-100 text-slate-500' },
+  pending_dept_approval: { label: '待科室审批', className: 'bg-amber-100 text-amber-700' },
+  dept_approved: { label: '科室已批', className: 'bg-blue-100 text-blue-700' },
+  pending_anesthesia: { label: '待麻醉审批', className: 'bg-amber-100 text-amber-700' },
+  approved: { label: '已审批', className: 'bg-blue-100 text-blue-700' },
+  scheduled: { label: '已安排', className: 'bg-purple-100 text-purple-700' },
+  in_progress: { label: '手术中', className: 'bg-red-100 text-red-700 animate-pulse' },
+  completed: { label: '已完成', className: 'bg-green-100 text-green-700' },
+  cancelled: { label: '已取消', className: 'bg-slate-100 text-slate-500' },
 };
 
 export default function SurgeryManagementPage() {
-  const [records, setRecords] = useState<SurgeryRequest[]>(() => loadSurgeryRequests());
+  const [records, setRecords] = useState<HisSurgeryRequest[]>([]);
+  const [departments, setDepartments] = useState<Array<{ id: string; name: string }>>([]);
+  const [loading, setLoading] = useState(true);
   const [searchText, setSearchText] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [deptFilter, setDeptFilter] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem('his_surgery_requests', JSON.stringify(records));
-  }, [records]);
+    let cancelled = false;
+    setLoading(true);
+    listSurgeryRequests({ page: 1, pageSize: 200 })
+      .then((res) => {
+        if (!cancelled) setRecords(res.items ?? []);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setRecords([]);
+          toast.error(err instanceof Error ? err.message : '手术申请加载失败');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    listDepartments('clinical')
+      .then((data) => {
+        if (!cancelled) setDepartments((data ?? []).map((item) => ({ id: item.id, name: item.name })));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const reload = () => {
+    listSurgeryRequests({ page: 1, pageSize: 200 })
+      .then((res) => setRecords(res.items ?? []))
+      .catch((err: unknown) => toast.error(err instanceof Error ? err.message : '手术申请加载失败'));
+  };
 
   // 表单
   const [formPatient, setFormPatient] = useState('');
@@ -106,15 +124,19 @@ export default function SurgeryManagementPage() {
 
   const filtered = useMemo(() => {
     return records.filter((r) => {
-      if (searchText && !r.patientName.includes(searchText) && !r.surgeryName.includes(searchText) && !r.requestNo.includes(searchText)) return false;
+      if (searchText) {
+        const kw = searchText.trim();
+        if (!(r.patientName ?? '').includes(kw) && !(r.surgeryName ?? '').includes(kw) && !(r.requestNo ?? '').includes(kw)) return false;
+      }
       if (statusFilter && r.status !== statusFilter) return false;
       if (deptFilter && r.department !== deptFilter) return false;
       return true;
     });
   }, [records, searchText, statusFilter, deptFilter]);
 
-  const pendingCount = records.filter((r) => r.status === '待审批').length;
-  const todayCount = records.filter((r) => r.surgeryDate.startsWith(new Date().toISOString().slice(0, 10))).length;
+  const pendingCount = records.filter((r) => r.status === 'draft' || r.status === 'pending_dept_approval' || r.status === 'pending_anesthesia').length;
+  const todayCount = records.filter((r) => (r.scheduledDate ?? '').startsWith(new Date().toISOString().slice(0, 10))).length;
+  const completedCount = records.filter((r) => r.status === 'completed').length;
 
   const resetForm = () => {
     setFormPatient('');
@@ -127,7 +149,7 @@ export default function SurgeryManagementPage() {
     setFormAnesthesia('');
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!formPatient.trim()) {
       toast.error('请输入患者姓名');
       return;
@@ -148,24 +170,26 @@ export default function SurgeryManagementPage() {
       toast.error('请选择手术日期');
       return;
     }
-    const now = new Date();
-    const newRequest: SurgeryRequest = {
-      id: `surg_${Date.now()}`,
-      requestNo: `SS${now.toISOString().slice(0, 10).replace(/-/g, '')}${String(records.length + 1).padStart(3, '0')}`,
-      patientName: formPatient.trim(),
-      surgeryName: formSurgery,
-      department: formDept,
-      chiefSurgeon: formSurgeon.trim(),
-      surgeryDate: formDate,
-      surgeryLevel: formLevel || '二级',
-      anesthesiaType: formAnesthesia || '全麻',
-      status: '待审批',
-      applyTime: now.toISOString().slice(0, 16).replace('T', ' '),
-    };
-    setRecords((prev) => [newRequest, ...prev]);
-    toast.success('手术申请已提交，等待审批');
-    setDialogOpen(false);
-    resetForm();
+    try {
+      await createSurgeryRequest({
+        patientName: formPatient.trim(),
+        surgeryName: formSurgery,
+        department: formDept,
+        surgeryDepartment: formDept,
+        surgeonName: formSurgeon.trim(),
+        surgeryType: 'elective',
+        surgeryLevel: (formLevel || 'level_2') as HisSurgeryRequest['surgeryLevel'],
+        anesthesiaType: formAnesthesia || '全麻',
+        scheduledDate: formDate.slice(0, 10),
+        scheduledTime: formDate.slice(11, 16),
+      });
+      toast.success('手术申请已提交，等待审批');
+      setDialogOpen(false);
+      resetForm();
+      reload();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : '手术申请提交失败');
+    }
   };
 
   const openOrSystem = () => {
@@ -260,7 +284,7 @@ export default function SurgeryManagementPage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-2xl font-bold text-slate-800">{records.filter((r) => r.status === '已完成').length}</div>
+                <div className="text-2xl font-bold text-slate-800">{completedCount}</div>
                 <div className="text-xs text-slate-500 mt-0.5">已完成</div>
               </div>
               <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center">
@@ -302,7 +326,7 @@ export default function SurgeryManagementPage() {
                 <SelectContent>
                   <SelectItem value="">全部</SelectItem>
                   {departments.map((d) => (
-                    <SelectItem key={d} value={d}>{d}</SelectItem>
+                    <SelectItem key={d.id} value={d.name}>{d.name}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -315,12 +339,13 @@ export default function SurgeryManagementPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="">全部状态</SelectItem>
-                  <SelectItem value="待审批">待审批</SelectItem>
-                  <SelectItem value="已审批">已审批</SelectItem>
-                  <SelectItem value="已安排">已安排</SelectItem>
-                  <SelectItem value="手术中">手术中</SelectItem>
-                  <SelectItem value="已完成">已完成</SelectItem>
-                  <SelectItem value="已取消">已取消</SelectItem>
+                  <SelectItem value="pending_dept_approval">待科室审批</SelectItem>
+                  <SelectItem value="pending_anesthesia">待麻醉审批</SelectItem>
+                  <SelectItem value="approved">已审批</SelectItem>
+                  <SelectItem value="scheduled">已安排</SelectItem>
+                  <SelectItem value="in_progress">手术中</SelectItem>
+                  <SelectItem value="completed">已完成</SelectItem>
+                  <SelectItem value="cancelled">已取消</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -343,7 +368,13 @@ export default function SurgeryManagementPage() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {filtered.length === 0 ? (
+                {loading ? (
+                  <TableRow>
+                    <TableCell colSpan={10} className="text-center py-8 text-slate-500">
+                      正在加载手术申请...
+                    </TableCell>
+                  </TableRow>
+                ) : filtered.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={10} className="text-center py-8 text-slate-400">
                       暂无手术申请
@@ -357,11 +388,11 @@ export default function SurgeryManagementPage() {
                       <TableCell className="max-w-[200px]">
                         <div className="truncate">{r.surgeryName}</div>
                       </TableCell>
-                      <TableCell>{r.department}</TableCell>
-                      <TableCell>{r.chiefSurgeon}</TableCell>
-                      <TableCell className="text-sm text-slate-500">{r.surgeryDate}</TableCell>
+                      <TableCell>{r.department || '-'}</TableCell>
+                      <TableCell>{r.surgeonName || '-'}</TableCell>
+                      <TableCell className="text-sm text-slate-500">{r.scheduledDate || '-'}</TableCell>
                       <TableCell>
-                        <Badge variant="outline" className="text-xs">{r.surgeryLevel}</Badge>
+                        <Badge variant="outline" className="text-xs">{levels.find((l) => l.value === r.surgeryLevel)?.label || r.surgeryLevel}</Badge>
                       </TableCell>
                       <TableCell className="text-sm">{r.anesthesiaType}</TableCell>
                       <TableCell>
@@ -414,7 +445,7 @@ export default function SurgeryManagementPage() {
                   </SelectTrigger>
                   <SelectContent>
                     {departments.map((d) => (
-                      <SelectItem key={d} value={d}>{d}</SelectItem>
+                      <SelectItem key={d.id} value={d.name}>{d.name}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
@@ -451,7 +482,7 @@ export default function SurgeryManagementPage() {
                   </SelectTrigger>
                   <SelectContent>
                     {levels.map((l) => (
-                      <SelectItem key={l} value={l}>{l}</SelectItem>
+                      <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
