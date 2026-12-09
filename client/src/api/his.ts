@@ -1414,6 +1414,30 @@ export async function deleteDepartmentExtra(id: string): Promise<{ success: bool
   return res.data;
 }
 
+export interface HisTreatmentItem {
+  id: string;
+  code: string;
+  name: string;
+  category: string;
+  unit: string;
+  price: number;
+  duration: string;
+  department: string;
+  status: 'on' | 'off';
+}
+
+export async function getTreatmentItems(): Promise<HisTreatmentItem[]> {
+  const res = await axiosForBackend.get('/api/his/treatment-items');
+  return res.data;
+}
+
+export async function saveTreatmentItems(
+  items: HisTreatmentItem[],
+): Promise<{ success: boolean; count: number }> {
+  const res = await axiosForBackend.put('/api/his/treatment-items', items);
+  return res.data;
+}
+
 export interface HisDrugDictEntry {
   id: string;
   code: string;

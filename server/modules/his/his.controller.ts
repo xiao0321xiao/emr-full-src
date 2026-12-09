@@ -2975,6 +2975,18 @@ export class HisController {
     return this.hisService.deleteDrugDictEntry(id);
   }
 
+  @Get('treatment-items')
+  async getTreatmentItems(): Promise<Record<string, unknown>[]> {
+    return this.hisService.getTreatmentItems();
+  }
+
+  @Put('treatment-items')
+  async saveTreatmentItems(
+    @Body() body: Record<string, unknown>[],
+  ): Promise<{ success: boolean; count: number }> {
+    return this.hisService.saveTreatmentItems(body);
+  }
+
   // 查询采购入库单列表（旧接口，兼容用）
   @Get('purchase-orders')
   async listPurchaseOrders(

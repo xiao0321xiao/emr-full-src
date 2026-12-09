@@ -21,6 +21,7 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { EXAM_ITEMS, type ExamItem } from '@client/src/data/exam-items';
+import { getTreatmentItems, saveTreatmentItems } from '@client/src/api/his';
 import { toast } from 'sonner';
 
 interface TreatmentRow {
@@ -52,8 +53,7 @@ function buildInitialItems(): TreatmentRow[] {
 export default function TreatmentPage() {
   const [searchText, setSearchText] = useState('');
   const [items, setItems] = useState<TreatmentRow[]>(() => buildInitialItems());
-
-  const STORAGE_KEY = 'his_treatment_items';
+  const [saving, setSaving] = useState(false);
 
   // 新增/编辑弹窗
   const [dialogOpen, setDialogOpen] = useState(false);
@@ -66,27 +66,34 @@ export default function TreatmentPage() {
     unit: '次',
   });
 
-  // 从 localStorage 加载用户修改/新增的项目
+  // 从服务端加载诊疗项目字典（为空时使用内置标准目录）
   useEffect(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const saved: TreatmentRow[] = JSON.parse(raw);
-        if (Array.isArray(saved) && saved.length > 0) {
-          setItems(saved);
+    let cancelled = false;
+    getTreatmentItems()
+      .then((saved) => {
+        if (!cancelled && Array.isArray(saved) && saved.length > 0) {
+          setItems(saved as TreatmentRow[]);
         }
-      }
-    } catch {
-      // 忽略解析错误，使用默认数据
-    }
+      })
+      .catch(() => {
+        // 服务端不可用时展示内置目录
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  // 保存到 localStorage
-  const persistItems = (next: TreatmentRow[]) => {
+  // 保存到服务端
+  const persistItems = async (next: TreatmentRow[]): Promise<boolean> => {
+    setSaving(true);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // ignore
+      await saveTreatmentItems(next);
+      return true;
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '诊疗项目保存失败');
+      return false;
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -101,7 +108,7 @@ export default function TreatmentPage() {
     );
   }, [items, searchText]);
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
     if (!form.name.trim()) {
       toast.error('请输入项目名称');
       return;
@@ -123,8 +130,8 @@ export default function TreatmentPage() {
       status: 'on',
     };
     const next = [newItem, ...items];
+    if (!(await persistItems(next))) return;
     setItems(next);
-    persistItems(next);
     setDialogOpen(false);
     setForm({ name: '', code: '', category: '', price: '', unit: '次' });
     setEditingId(null);
@@ -143,7 +150,7 @@ export default function TreatmentPage() {
     setDialogOpen(true);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     if (editingId) {
       if (!form.name.trim()) {
         toast.error('请输入项目名称');
@@ -167,21 +174,21 @@ export default function TreatmentPage() {
             }
           : t
       );
+      if (!(await persistItems(next))) return;
       setItems(next);
-      persistItems(next);
       setDialogOpen(false);
       setEditingId(null);
       setForm({ name: '', code: '', category: '', price: '', unit: '次' });
       toast.success('已更新项目');
     } else {
-      handleAdd();
+      await handleAdd();
     }
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     const next = items.filter((t) => t.id !== id);
+    if (!(await persistItems(next))) return;
     setItems(next);
-    persistItems(next);
     toast.success('已删除项目');
   };
 
@@ -369,8 +376,8 @@ export default function TreatmentPage() {
             <Button variant="outline" onClick={() => setDialogOpen(false)}>
               取消
             </Button>
-            <Button onClick={handleSave} className="bg-blue-600 hover:bg-blue-700">
-              {editingId ? '保存修改' : '确认添加'}
+            <Button onClick={handleSave} disabled={saving} className="bg-blue-600 hover:bg-blue-700">
+              {saving ? '保存中…' : editingId ? '保存修改' : '确认添加'}
             </Button>
           </DialogFooter>
         </DialogContent>
