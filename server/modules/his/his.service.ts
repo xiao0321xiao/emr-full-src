@@ -4686,6 +4686,42 @@ export class HisService implements OnModuleInit {
     return { success: true, count: list.length };
   }
 
+  private static readonly PENDING_ADMISSIONS_KEY = 'his_pending_admissions';
+
+  async getPendingAdmissions(): Promise<{ certificates: Record<string, unknown>[]; transfers: Record<string, unknown>[] }> {
+    const [row] = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, HisService.PENDING_ADMISSIONS_KEY))
+      .limit(1);
+    if (!row) return { certificates: [], transfers: [] };
+    try {
+      const parsed = JSON.parse(row.settingValue) as { certificates?: unknown; transfers?: unknown };
+      return {
+        certificates: Array.isArray(parsed.certificates) ? (parsed.certificates as Record<string, unknown>[]) : [],
+        transfers: Array.isArray(parsed.transfers) ? (parsed.transfers as Record<string, unknown>[]) : [],
+      };
+    } catch {
+      return { certificates: [], transfers: [] };
+    }
+  }
+
+  async savePendingAdmissions(payload: { certificates?: unknown; transfers?: unknown }): Promise<{ success: boolean; certificateCount: number; transferCount: number }> {
+    const certificates = Array.isArray(payload?.certificates) ? payload.certificates : [];
+    const transfers = Array.isArray(payload?.transfers) ? payload.transfers : [];
+    const value = JSON.stringify({ certificates, transfers });
+    await this.db
+      .insert(appSettings)
+      .values({ settingKey: HisService.PENDING_ADMISSIONS_KEY, settingValue: value })
+      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
+    this.addAuditLog({
+      action: 'save_pending_admissions',
+      module: 'inpatient_admission',
+      detail: `保存待入院住院证 ${certificates.length} 张、转住院 ${transfers.length} 条`,
+    });
+    return { success: true, certificateCount: certificates.length, transferCount: transfers.length };
+  }
+
   private static readonly ANESTHESIA_SESSION_KEY = 'his_anesthesia_session';
 
   async getAnesthesiaSession(): Promise<{ patient: Record<string, unknown> | null; vitalRecords: Record<string, unknown>[]; drugRecords: Record<string, unknown>[] }> {

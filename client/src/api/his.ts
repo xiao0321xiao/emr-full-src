@@ -1535,6 +1535,22 @@ export async function saveAnesthesiaSession(payload: {
   return res.data;
 }
 
+export async function getPendingAdmissions(): Promise<{
+  certificates: Record<string, unknown>[];
+  transfers: Record<string, unknown>[];
+}> {
+  const res = await axiosForBackend.get('/api/his/pending-admissions');
+  return res.data;
+}
+
+export async function savePendingAdmissions(payload: {
+  certificates: Record<string, unknown>[];
+  transfers: Record<string, unknown>[];
+}): Promise<{ success: boolean; certificateCount: number; transferCount: number }> {
+  const res = await axiosForBackend.put('/api/his/pending-admissions', payload);
+  return res.data;
+}
+
 export async function getFeeDetail(id: string): Promise<Record<string, unknown> | null> {
   const res = await axiosForBackend.get(`/api/his/fee-details/${id}`);
   return res.data;
