@@ -474,7 +474,10 @@ export class SyncService {
 
     const allowed = await this.getAllowedColumns(table);
     const usable = (col: string) =>
-      !col.startsWith('_') && (allowed.size === 0 || allowed.has(col));
+      col === '_created_at' || col === '_updated_at'
+        ? true
+        : !col.startsWith('_') && (allowed.size === 0 || allowed.has(col));
+    const now = new Date().toISOString();
 
     // 用 jsonb_populate_record 交给数据库按真实列类型转换：jsonb / text[] / uuid / 时间戳
     // 都不用手工拼参数，也不会出现空数组被拼成 () 的语法错误；
@@ -490,6 +493,11 @@ export class SyncService {
       if (payload.id === undefined || payload.id === null) {
         throw new BadRequestException('row missing id column');
       }
+      // 平台审计列是 NOT NULL，老客户端不带就会整行被拒，这里统一补齐
+      if (payload._created_at === undefined || payload._created_at === null) {
+        payload._created_at = now;
+      }
+      payload._updated_at = now;
       const conflictSql =
         updateColumns.length === 0
           ? sql`ON CONFLICT (id) DO NOTHING`
