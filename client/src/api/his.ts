@@ -1517,6 +1517,24 @@ export async function saveOrConsumables(payload: {
   return res.data;
 }
 
+export async function getAnesthesiaSession(): Promise<{
+  patient: Record<string, unknown> | null;
+  vitalRecords: Record<string, unknown>[];
+  drugRecords: Record<string, unknown>[];
+}> {
+  const res = await axiosForBackend.get('/api/his/anesthesia-session');
+  return res.data;
+}
+
+export async function saveAnesthesiaSession(payload: {
+  patient: Record<string, unknown> | null;
+  vitalRecords: Record<string, unknown>[];
+  drugRecords: Record<string, unknown>[];
+}): Promise<{ success: boolean; vitalCount: number; drugCount: number }> {
+  const res = await axiosForBackend.put('/api/his/anesthesia-session', payload);
+  return res.data;
+}
+
 export async function getFeeDetail(id: string): Promise<Record<string, unknown> | null> {
   const res = await axiosForBackend.get(`/api/his/fee-details/${id}`);
   return res.data;

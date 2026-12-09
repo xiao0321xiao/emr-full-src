@@ -3059,6 +3059,18 @@ export class HisController {
     return this.hisService.saveOrConsumables(body);
   }
 
+  @Get('anesthesia-session')
+  async getAnesthesiaSession(): Promise<{ patient: Record<string, unknown> | null; vitalRecords: Record<string, unknown>[]; drugRecords: Record<string, unknown>[] }> {
+    return this.hisService.getAnesthesiaSession();
+  }
+
+  @Put('anesthesia-session')
+  async saveAnesthesiaSession(
+    @Body() body: { patient?: unknown; vitalRecords?: unknown; drugRecords?: unknown },
+  ): Promise<{ success: boolean; vitalCount: number; drugCount: number }> {
+    return this.hisService.saveAnesthesiaSession(body);
+  }
+
   @Get('fee-details/:id')
   async getFeeDetail(@Param('id') id: string): Promise<Record<string, unknown> | null> {
     return this.hisService.getFeeDetail(id);
