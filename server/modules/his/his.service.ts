@@ -4398,6 +4398,11 @@ export class HisService implements OnModuleInit {
     return record;
   }
 
+  async deleteRegistration(id: string): Promise<{ success: boolean }> {
+    await this.db.delete(appSettings).where(eq(appSettings.settingKey, this.registrationKey(id)));
+    return { success: true };
+  }
+
   private generateOrderNo(type: HisInventoryOrderType): string {
     const prefix = type === 'purchase' ? 'CG' : type === 'outbound' ? 'CK' : 'PD';
     return `${prefix}${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
