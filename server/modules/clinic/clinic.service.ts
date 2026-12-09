@@ -587,7 +587,7 @@ export class ClinicService {
     if (existing.length === 0) throw new NotFoundException('病历不存在或无权限删除');
 
     try {
-      const success = await this.deleteClinicRecordCascading(id);
+      const success = await this.deleteClinicRecordCascading(id, userId);
       if (!success) throw new NotFoundException('病历不存在或无权限删除');
     } catch (err) {
       if (err instanceof NotFoundException) throw err;
@@ -623,7 +623,7 @@ export class ClinicService {
     let deletedCount = 0;
     for (const id of allowedIds) {
       try {
-        const success = await this.deleteClinicRecordCascading(id);
+        const success = await this.deleteClinicRecordCascading(id, userId);
         if (success) deletedCount += 1;
       } catch (err) {
         const sqlState = this.extractPostgresErrorCode(err);
@@ -832,9 +832,15 @@ export class ClinicService {
    * 防止外键约束导致删除失败（23503）
    * 用事务保证整体一致
    */
-  private async deleteClinicRecordCascading(recordId: string): Promise<boolean> {
+  private async deleteClinicRecordCascading(recordId: string, userId?: string): Promise<boolean> {
     const id = recordId;
     return this.db.transaction(async (tx) => {
+      // HIS 工号登录没有平台 userContext，RLS 以 app.user_id 判权；
+      // 不显式设置会导致 DELETE 静默命中 0 行，前端却收到成功。
+      if (userId) {
+        await tx.execute(sql`SELECT set_config('app.user_id', ${userId}, true)`);
+      }
+
       // 1. 先确认记录存在（用原生 SQL 避开可能的 RLS 行可见性限制）
       const existsResult = await tx.execute(sql<{ id: string }>`
         SELECT id FROM clinic_records WHERE id = ${id}::uuid LIMIT 1
@@ -948,9 +954,11 @@ export class ClinicService {
       // 3. 删除门诊病历主记录（用原生 SQL，避开 RLS 对 DELETE 的限制）
       const deleteResult = await tx.execute(sql`
         DELETE FROM clinic_records WHERE id = ${id}::uuid
+        RETURNING id
       `);
-      const rowCount = (deleteResult as { rowCount?: number }).rowCount ?? 1;
-      return rowCount > 0;
+      const resultRows = (deleteResult as unknown as { rows?: { id?: string }[] }).rows
+        ?? (Array.isArray(deleteResult) ? deleteResult as { id?: string }[] : []);
+      return resultRows.length > 0;
     });
   }
 
@@ -1343,5 +1351,6 @@ export class ClinicService {
     if (updated.length === 0) throw new NotFoundException('自定义诊断不存在');
   }
 }
+
 
 
