@@ -1,4 +1,4 @@
-import {
+  import {
   Controller,
   Get,
   Post,
@@ -9,6 +9,7 @@ import {
   Body,
   Req,
   NotFoundException,
+  BadRequestException,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import {
@@ -331,12 +332,17 @@ export class ClinicController {
     @Query('department') department?: string,
   ): Promise<ClinicRecordListResponse> {
     const { userId } = req.userContext;
-    return this.clinicService.listByUser(userId, {
-      page: parseInt(page, 10),
-      pageSize: parseInt(pageSize, 10),
-      patientName,
-      department,
-    });
+    try {
+      return await this.clinicService.listByUser(userId, {
+        page: parseInt(page, 10),
+        pageSize: parseInt(pageSize, 10),
+        patientName,
+        department,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      throw new BadRequestException(`mine-query: ${message}`);
+    }
   }
 
   /**
