@@ -65,6 +65,28 @@ interface QualityRecord {
   visitDate?: string;
 }
 
+/** 科室代码转中文名，避免质控列表出现 psychiatry 之类的英文码 */
+function deptLabel(value: string): string {
+  const code = (value || '').trim();
+  if (!code || !/^[a-z]/i.test(code)) return code;
+  const map: Record<string, string> = {
+    psychiatry: '精神科',
+    psychology: '精神科',
+    internal: '内科',
+    surgery: '外科',
+    pediatrics: '儿科',
+    gynecology: '妇科',
+    emergency: '急诊科',
+    tcm: '中医科',
+    dermatology: '皮肤科',
+    ophthalmology: '眼科',
+    ent: '耳鼻喉科',
+    dentistry: '口腔科',
+    rehabilitation: '康复科',
+  };
+  return map[code.toLowerCase()] || code;
+}
+
 /** 电子病历文书（doc_records）转质控列表项，使提交后的文书进入待质控队列 */
 function docRecordToQuality(rec: DocRecord): QualityRecord {
   const form = rec.formData || {};
@@ -122,7 +144,7 @@ function docRecordToQuality(rec: DocRecord): QualityRecord {
       return pid;
     })(),
     patientName: rec.patientName || pick(['姓名', '患者姓名', '病人姓名']) || '未知患者',
-    department: pick(['科室', '病区', '就诊科室']) || '—',
+    department: deptLabel(pick(['科室', '病区', '就诊科室']) || '—'),
     score: typeof qcMeta.score === 'number' ? qcMeta.score : 0,
     doctor: rec.doctorName || pick(['医师', '医生签名', '记录医师']) || '',
     time: String(rec.updatedAt || rec.createdAt || '').slice(0, 10),
@@ -149,7 +171,7 @@ function clinicRecordToQuality(rec: ClinicRecord): QualityRecord {
     id: rec.id,
     recordNo: rec.recordNo || rec.id.slice(0, 8),
     patientName: rec.patientName || '未知患者',
-    department: rec.department || rec.departments?.[0] || '未填科室',
+    department: deptLabel(rec.department || rec.departments?.[0] || '未填科室'),
     score: 0,
     doctor: rec.doctorName || '',
     time: rec.visitDate || String(rec.createdAt || '').slice(0, 10),
