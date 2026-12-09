@@ -8,8 +8,8 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, or, ilike, count, inArray, sql, isNull } from 'drizzle-orm';
-import { clinicRecords, hisPatients, hisExaminationRequests, customDiagnoses } from '@server/database/schema';
+import { eq, desc, and, or, ilike, count, inArray, sql, isNull, gte } from 'drizzle-orm';
+import { clinicRecords, hisPatients, hisExaminationRequests, customDiagnoses, adminSessions, appUsers } from '@server/database/schema';
 import type {
   CreateClinicRecordRequest,
   UpdateClinicRecordRequest,
@@ -33,6 +33,31 @@ export class ClinicService {
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
   ) {}
+
+  /**
+   * HIS 工号登录态 → 平台用户 ID。
+   * HIS token 存在 admin_sessions，token 里没有平台 userContext，
+   * 这里按 session 用户名反查 app_users，保证门诊病历能按医生归属。
+   */
+  async resolveHisUserId(token?: string): Promise<string | undefined> {
+    if (!token) return undefined;
+    try {
+      const [session] = await this.db
+        .select()
+        .from(adminSessions)
+        .where(and(eq(adminSessions.sessionToken, token), gte(adminSessions.expiresAt, new Date())))
+        .limit(1);
+      if (!session) return undefined;
+      const [user] = await this.db
+        .select({ id: appUsers.id })
+        .from(appUsers)
+        .where(or(eq(appUsers.username, session.adminUsername), eq(appUsers.empNo, session.adminUsername)))
+        .limit(1);
+      return user?.id;
+    } catch {
+      return undefined;
+    }
+  }
 
   /**
    * HIS 端登录态不会注入平台 userContext，userId 为空时不做归属过滤；
