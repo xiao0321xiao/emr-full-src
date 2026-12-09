@@ -4686,6 +4686,44 @@ export class HisService implements OnModuleInit {
     return { success: true, count: list.length };
   }
 
+  private static readonly ANESTHESIA_SESSION_KEY = 'his_anesthesia_session';
+
+  async getAnesthesiaSession(): Promise<{ patient: Record<string, unknown> | null; vitalRecords: Record<string, unknown>[]; drugRecords: Record<string, unknown>[] }> {
+    const [row] = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, HisService.ANESTHESIA_SESSION_KEY))
+      .limit(1);
+    if (!row) return { patient: null, vitalRecords: [], drugRecords: [] };
+    try {
+      const parsed = JSON.parse(row.settingValue) as { patient?: unknown; vitalRecords?: unknown; drugRecords?: unknown };
+      return {
+        patient: parsed.patient && typeof parsed.patient === 'object' ? (parsed.patient as Record<string, unknown>) : null,
+        vitalRecords: Array.isArray(parsed.vitalRecords) ? (parsed.vitalRecords as Record<string, unknown>[]) : [],
+        drugRecords: Array.isArray(parsed.drugRecords) ? (parsed.drugRecords as Record<string, unknown>[]) : [],
+      };
+    } catch {
+      return { patient: null, vitalRecords: [], drugRecords: [] };
+    }
+  }
+
+  async saveAnesthesiaSession(payload: { patient?: unknown; vitalRecords?: unknown; drugRecords?: unknown }): Promise<{ success: boolean; vitalCount: number; drugCount: number }> {
+    const patient = payload?.patient && typeof payload.patient === 'object' ? payload.patient : null;
+    const vitalRecords = Array.isArray(payload?.vitalRecords) ? payload.vitalRecords : [];
+    const drugRecords = Array.isArray(payload?.drugRecords) ? payload.drugRecords : [];
+    const value = JSON.stringify({ patient, vitalRecords, drugRecords });
+    await this.db
+      .insert(appSettings)
+      .values({ settingKey: HisService.ANESTHESIA_SESSION_KEY, settingValue: value })
+      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
+    this.addAuditLog({
+      action: 'save_anesthesia_session',
+      module: 'anesthesia',
+      detail: `保存麻醉记录：生命体征 ${vitalRecords.length} 条、用药 ${drugRecords.length} 条`,
+    });
+    return { success: true, vitalCount: vitalRecords.length, drugCount: drugRecords.length };
+  }
+
   private static readonly OR_CONSUMABLES_KEY = 'his_or_consumables';
 
   async getOrConsumables(): Promise<{ consumables: Record<string, unknown>[]; purchaseOrders: Record<string, unknown>[]; outboundRecords: Record<string, unknown>[] }> {
