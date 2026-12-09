@@ -31,24 +31,15 @@ import {
 } from '@client/src/components/ui/dialog';
 import { toast } from 'sonner';
 import { showConfirm } from '@lark-apaas/client-toolkit';
+import {
+  listEmergencyPatients,
+  createEmergencyPatient,
+  updateEmergencyPatient,
+  deleteEmergencyPatient,
+  type HisEmergencyPatient,
+} from '@client/src/api/his';
 
-const STORAGE_KEY = 'his_emergency_patients';
-
-interface EmergencyPatient {
-  id: string;
-  name: string;
-  gender: 'male' | 'female';
-  age: number;
-  triageLevel: 1 | 2 | 3 | 4;
-  chiefComplaint: string;
-  preliminaryDiagnosis: string;
-  arrivalTime: string;
-  arrivalMethod: string;
-  status: 'triage' | 'waiting' | 'treating' | 'admitted' | 'observation' | 'transferred' | 'discharged';
-  department: string;
-  isGreenChannel: boolean;
-  isObservation: boolean;
-}
+type EmergencyPatient = HisEmergencyPatient;
 
 type TriageTab = 'triage' | 'green' | 'observation';
 
@@ -68,30 +59,6 @@ const statusMap: Record<string, { label: string; className: string }> = {
   transferred: { label: '转院', className: 'bg-purple-100 text-purple-700' },
   discharged: { label: '离院', className: 'bg-slate-100 text-slate-500' },
 };
-
-function loadPatients(): EmergencyPatient[] {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) return JSON.parse(raw);
-  } catch {
-    // ignore
-  }
-  return [];
-}
-
-function savePatients(patients: EmergencyPatient[]) {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(patients));
-}
-
-function genId(): string {
-  return `em_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
-}
-
-function nowTimeStr(): string {
-  const d = new Date();
-  const pad = (n: number) => n.toString().padStart(2, '0');
-  return `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 
 export default function EmergencyTriagePage() {
   const [patients, setPatients] = useState<EmergencyPatient[]>([]);
@@ -135,8 +102,16 @@ export default function EmergencyTriagePage() {
   });
 
   useEffect(() => {
-    setPatients(loadPatients());
+    void loadList();
   }, []);
+
+  const loadList = async () => {
+    try {
+      setPatients(await listEmergencyPatients());
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '急诊患者加载失败');
+    }
+  };
 
   const filtered = patients.filter((p) => {
     if (activeTab === 'green' && !p.isGreenChannel) return false;
@@ -170,7 +145,7 @@ export default function EmergencyTriagePage() {
     setAddDialogOpen(true);
   };
 
-  const handleAddSubmit = () => {
+  const handleAddSubmit = async () => {
     if (!addForm.name.trim()) {
       toast('请输入患者姓名');
       return;
@@ -179,26 +154,25 @@ export default function EmergencyTriagePage() {
       toast('请输入有效年龄');
       return;
     }
-    const newPatient: EmergencyPatient = {
-      id: genId(),
-      name: addForm.name.trim(),
-      gender: addForm.gender,
-      age: Number(addForm.age),
-      triageLevel: Number(addForm.triageLevel) as 1 | 2 | 3 | 4,
-      chiefComplaint: addForm.chiefComplaint.trim(),
-      preliminaryDiagnosis: addForm.preliminaryDiagnosis.trim(),
-      arrivalTime: nowTimeStr(),
-      arrivalMethod: addForm.arrivalMethod,
-      status: 'triage',
-      department: addForm.department.trim() || '急诊科',
-      isGreenChannel: addForm.isGreenChannel,
-      isObservation: addForm.isObservation,
-    };
-    const updated = [newPatient, ...patients];
-    setPatients(updated);
-    savePatients(updated);
-    setAddDialogOpen(false);
-    toast(addMode === 'ambulance' ? '120接诊已登记' : '患者已添加');
+    try {
+      await createEmergencyPatient({
+        name: addForm.name.trim(),
+        gender: addForm.gender,
+        age: Number(addForm.age),
+        triageLevel: Number(addForm.triageLevel) as 1 | 2 | 3 | 4,
+        chiefComplaint: addForm.chiefComplaint.trim(),
+        preliminaryDiagnosis: addForm.preliminaryDiagnosis.trim(),
+        arrivalMethod: addForm.arrivalMethod,
+        department: addForm.department.trim() || '急诊科',
+        isGreenChannel: addForm.isGreenChannel,
+        isObservation: addForm.isObservation,
+      });
+      setAddDialogOpen(false);
+      toast(addMode === 'ambulance' ? '120接诊已登记' : '患者已添加');
+      await loadList();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '急诊登记失败');
+    }
   };
 
   const openDetail = (p: EmergencyPatient, editable = false) => {
@@ -219,68 +193,72 @@ export default function EmergencyTriagePage() {
     setDetailDialogOpen(true);
   };
 
-  const handleEditSave = () => {
+  const handleEditSave = async () => {
     if (!currentPatient) return;
     if (!editForm.name.trim()) {
       toast('请输入患者姓名');
       return;
     }
-    const updated = patients.map((p) =>
-      p.id === currentPatient.id
-        ? {
-            ...p,
-            name: editForm.name.trim(),
-            gender: editForm.gender,
-            age: Number(editForm.age) || p.age,
-            chiefComplaint: editForm.chiefComplaint,
-            preliminaryDiagnosis: editForm.preliminaryDiagnosis,
-            triageLevel: Number(editForm.triageLevel) as 1 | 2 | 3 | 4,
-            status: editForm.status,
-            department: editForm.department.trim() || p.department,
-            isGreenChannel: editForm.isGreenChannel,
-            isObservation: editForm.isObservation,
-          }
-        : p
-    );
-    setPatients(updated);
-    savePatients(updated);
-    setDetailDialogOpen(false);
-    toast('已更新患者信息');
+    try {
+      await updateEmergencyPatient(currentPatient.id, {
+        name: editForm.name.trim(),
+        gender: editForm.gender,
+        age: Number(editForm.age) || currentPatient.age,
+        chiefComplaint: editForm.chiefComplaint,
+        preliminaryDiagnosis: editForm.preliminaryDiagnosis,
+        triageLevel: Number(editForm.triageLevel) as 1 | 2 | 3 | 4,
+        status: editForm.status,
+        department: editForm.department.trim() || currentPatient.department,
+        isGreenChannel: editForm.isGreenChannel,
+        isObservation: editForm.isObservation,
+      });
+      setDetailDialogOpen(false);
+      toast('已更新患者信息');
+      await loadList();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '更新失败');
+    }
   };
 
   const handleDelete = async (p: EmergencyPatient) => {
     if (!(await showConfirm(`确定要删除患者「${p.name}」吗？此操作不可撤销。`))) return;
-    const updated = patients.filter((x) => x.id !== p.id);
-    setPatients(updated);
-    savePatients(updated);
-    toast('已删除');
+    try {
+      await deleteEmergencyPatient(p.id);
+      toast('已删除');
+      await loadList();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '删除失败');
+    }
   };
 
-  const handleAdmit = (p: EmergencyPatient) => {
-    const updated = patients.map((x) =>
-      x.id === p.id ? { ...x, status: 'admitted' as const } : x
-    );
-    setPatients(updated);
-    savePatients(updated);
-    toast('已收入院');
+  const handleAdmit = async (p: EmergencyPatient) => {
+    try {
+      await updateEmergencyPatient(p.id, { status: 'admitted' });
+      toast('已收入院');
+      await loadList();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '操作失败');
+    }
   };
 
-  const handleObserve = (p: EmergencyPatient) => {
-    const updated = patients.map((x) =>
-      x.id === p.id ? { ...x, status: 'observation' as const, isObservation: true } : x
-    );
-    setPatients(updated);
-    savePatients(updated);
-    toast('已留观');
+  const handleObserve = async (p: EmergencyPatient) => {
+    try {
+      await updateEmergencyPatient(p.id, { status: 'observation', isObservation: true });
+      toast('已留观');
+      await loadList();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '操作失败');
+    }
   };
 
-  const handleDischarge = (p: EmergencyPatient) => {
-    const updated = patients.map((x) =>
-      x.id === p.id ? { ...x, status: 'discharged' as const } : x
-    );
-    setPatients(updated);
-    savePatients(updated);
-    toast('已离院');
+  const handleDischarge = async (p: EmergencyPatient) => {
+    try {
+      await updateEmergencyPatient(p.id, { status: 'discharged' });
+      toast('已离院');
+      await loadList();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '操作失败');
+    }
   };
 
   return (
@@ -502,7 +480,11 @@ export default function EmergencyTriagePage() {
                 </div>
                 <div className="space-y-1">
                   <Label>到达时间</Label>
-                  <Input value={nowTimeStr()} readOnly className="bg-slate-50" />
+                  <Input
+                    value={new Date().toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit', hour12: false })}
+                    readOnly
+                    className="bg-slate-50"
+                  />
                 </div>
               </div>
             )}
