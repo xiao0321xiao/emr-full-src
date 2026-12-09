@@ -4317,6 +4317,87 @@ export class HisService implements OnModuleInit {
 
     return order;
   }
+  // ========== 门诊挂号（持久化在 app_settings，键前缀 his_registration:） ==========
+
+  private registrationKey(id: string): string {
+    return `his_registration:${id}`;
+  }
+
+  async listRegistrations(): Promise<Record<string, unknown>[]> {
+    const rows = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(sql`${appSettings.settingKey} LIKE ${'his_registration:%'}`);
+    return rows
+      .map((row) => {
+        try {
+          return JSON.parse(row.settingValue) as Record<string, unknown>;
+        } catch {
+          return null;
+        }
+      })
+      .filter((item): item is Record<string, unknown> => item !== null)
+      .sort((a, b) => String(b.regTime ?? '').localeCompare(String(a.regTime ?? '')));
+  }
+
+  async createRegistration(dto: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const now = new Date();
+    const day = now.toISOString().slice(0, 10).replace(/-/g, '');
+    const existing = await this.listRegistrations();
+    const todayCount = existing.filter((item) => String(item.regNo ?? '').startsWith(`MZ${day}`)).length;
+    const record = {
+      id: genId(),
+      regNo: `MZ${day}${String(todayCount + 1).padStart(3, '0')}`,
+      patientName: String(dto.patientName ?? '').trim(),
+      gender: dto.gender === '女' ? '女' : '男',
+      age: Number(dto.age ?? 0) || 0,
+      department: String(dto.department ?? ''),
+      doctor: String(dto.doctor ?? ''),
+      regType: dto.regType === '专家号' || dto.regType === '急诊号' ? dto.regType : '普通号',
+      fee: Number(dto.fee ?? 0) || 0,
+      status: '已挂号',
+      regTime: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+      outpatientNo: dto.outpatientNo ? String(dto.outpatientNo) : undefined,
+      inpatientNo: dto.inpatientNo ? String(dto.inpatientNo) : undefined,
+      ward: dto.ward ? String(dto.ward) : undefined,
+      bedNo: dto.bedNo ? String(dto.bedNo) : undefined,
+      admissionDate: dto.admissionDate ? String(dto.admissionDate) : undefined,
+    };
+    await this.db
+      .insert(appSettings)
+      .values({ settingKey: this.registrationKey(record.id), settingValue: JSON.stringify(record) })
+      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: JSON.stringify(record) } });
+    this.addAuditLog({
+      action: 'create_registration',
+      module: 'registration',
+      targetId: record.id,
+      detail: `挂号 ${record.regNo} ${record.patientName} ${record.department} ${record.doctor}`,
+    });
+    return record;
+  }
+
+  async refundRegistration(id: string): Promise<Record<string, unknown>> {
+    const rows = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, this.registrationKey(id)))
+      .limit(1);
+    if (rows.length === 0) throw new NotFoundException('挂号记录不存在');
+    const record = JSON.parse(rows[0].settingValue) as Record<string, unknown>;
+    record.status = '已退号';
+    await this.db
+      .update(appSettings)
+      .set({ settingValue: JSON.stringify(record) })
+      .where(eq(appSettings.settingKey, this.registrationKey(id)));
+    this.addAuditLog({
+      action: 'refund_registration',
+      module: 'registration',
+      targetId: id,
+      detail: `退号 ${String(record.regNo ?? '')} ${String(record.patientName ?? '')}`,
+    });
+    return record;
+  }
+
   private generateOrderNo(type: HisInventoryOrderType): string {
     const prefix = type === 'purchase' ? 'CG' : type === 'outbound' ? 'CK' : 'PD';
     return `${prefix}${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
