@@ -155,8 +155,6 @@ interface Patient {
   clinicRecordId?: string;
 }
 
-const defaultPatients: Patient[] = [];
-
 const CLINIC_DEPARTMENTS: HisDepartment[] = EXTRA_DEPARTMENTS;
 
 const DEPT_NAME_BY_ID: Record<string, string> = CLINIC_DEPARTMENTS.reduce(
@@ -516,8 +514,6 @@ const STORAGE_KEY = 'his_outpatient_records';
 const ADMISSION_CERT_STORAGE_KEY = 'his_admission_certificates';
 // 当前出诊科室本地存储 key
 const DEPT_STORAGE_KEY = 'his_current_dept';
-// 候诊队列本地存储 key
-const QUEUE_STORAGE_KEY = 'his_clinic_queue';
 
 // 住院证数据结构：门诊开具后，入院登记页面可读取并办理入院
 interface AdmissionCertificate {
@@ -599,19 +595,50 @@ export default function ClinicWorkstationPage() {
   const { profile } = useDoctorProfile();
   const { user } = useHisAuth();
 
-  // 从 localStorage 加载候诊队列，没有则用默认 mock 数据
-  const [patients, setPatients] = useState<Patient[]>(() => {
-    try {
-      const saved = localStorage.getItem(QUEUE_STORAGE_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as Patient[];
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
-      }
-    } catch {
-      // ignore
-    }
-    return defaultPatients;
-  });
+  // 候诊队列由服务端挂号记录生成，不再使用 localStorage / mock 数据
+  const [patients, setPatients] = useState<Patient[]>([]);
+  const [queueLoading, setQueueLoading] = useState(true);
+
+  useEffect(() => {
+    let cancelled = false;
+    setQueueLoading(true);
+    api.listRegistrations()
+      .then((list) => {
+        if (cancelled) return;
+        const queue: Patient[] = (list ?? [])
+          .filter((r) => r.status === '已挂号')
+          .map((r) => ({
+            id: `reg:${r.id}`,
+            patientNo: r.outpatientNo || r.regNo,
+            outpatientNo: r.outpatientNo,
+            name: r.patientName,
+            gender: r.gender,
+            age: r.age,
+            phone: '',
+            idCard: '',
+            address: '',
+            department: r.department,
+            bedNo: '',
+            patientType: '门诊',
+            diagnosis: '',
+            status: '待诊',
+            createdAt: r.regTime,
+          }));
+        setPatients(queue);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setPatients([]);
+          logger.error('加载候诊队列失败', err);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setQueueLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
 
   // 状态筛选（点击数字卡片切换）
@@ -719,15 +746,6 @@ export default function ClinicWorkstationPage() {
     }
     return '全科医学科';
   });
-
-  // 患者队列变化时同步到 localStorage
-  useEffect(() => {
-    try {
-      localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(patients));
-    } catch {
-      // ignore
-    }
-  }, [patients]);
 
   // 组件卸载时清理搜索防抖定时器，避免回调在卸载后触发 setState
   useEffect(() => {
@@ -1792,7 +1810,23 @@ export default function ClinicWorkstationPage() {
       }
     } catch (patientErr: unknown) {
       logger.warn('加号时患者信息同步到后端失败', patientErr);
-      // 患者同步失败不阻塞加号流程，继续使用本地 ID + localStorage 降级
+      // 患者同步失败不阻塞加号流程
+    }
+
+    // 加号同时写入服务端挂号记录，刷新页面后仍能从挂号列表恢复候诊队列
+    try {
+      const registration = await api.createRegistration({
+        patientName: addPatient.name,
+        gender,
+        age,
+        department: dept,
+        doctor: addPatientDoctor || currentDoctorName,
+        regType: addRegType === '专家' ? '专家号' : addRegType === '急诊' ? '急诊号' : '普通号',
+        fee: addRegType === '专家' ? 50 : addRegType === '急诊' ? 30 : 15,
+      });
+      (newPt as any).registrationId = registration.id;
+    } catch (regErr: unknown) {
+      logger.warn('加号时写入服务端挂号记录失败', regErr);
     }
 
     // ===== 第二步：创建草稿病历（本地 localStorage 立即可见）=====
@@ -1879,21 +1913,10 @@ export default function ClinicWorkstationPage() {
       // 继续添加到候诊队列，不阻塞加号流程
     }
 
-    // 1. 更新内存中的候诊队列（会触发 useEffect 同步到 localStorage）
+    // 更新内存中的候诊队列（刷新页面后会从服务端挂号记录重建）
     setPatients((prev) => [...prev, newPt]);
 
-    // 2. 显式写入 localStorage 作为双保险（避免 useEffect 异步延迟或异常）
-    try {
-      const currentQueue = JSON.parse(localStorage.getItem(QUEUE_STORAGE_KEY) || '[]');
-      if (Array.isArray(currentQueue)) {
-        currentQueue.push(newPt);
-        localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(currentQueue));
-      }
-    } catch (e: unknown) {
-      logger.error('加号时写入 localStorage 失败', e);
-    }
-
-    // 3. 同步更新患者基础库中的性别、年龄、电话、诊断信息
+    // 同步更新患者基础库中的性别、年龄、电话、诊断信息
     //    - 已有后端患者（UUID）：第一步已调用 hisApi.updatePatient 同步到后端
     //    - 新患者：第一步已调用 hisApi.createPatient 写入后端（patientSynced 标志）
     //    本地 store 会通过 patientStore 的 fetchPatients 自动刷新，无需手动插入
@@ -3415,7 +3438,13 @@ export default function ClinicWorkstationPage() {
                    </TableRow>
                  </TableHeader>
                  <TableBody>
-                   {filteredPatients.length === 0 ? (
+                   {queueLoading ? (
+                     <TableRow>
+                        <TableCell colSpan={7} className="text-center text-slate-500 py-12 text-sm">
+                          正在加载候诊队列...
+                        </TableCell>
+                     </TableRow>
+                   ) : filteredPatients.length === 0 ? (
                      <TableRow>
                         <TableCell colSpan={7} className="text-center text-slate-400 py-12 text-sm">
                           暂无候诊患者
