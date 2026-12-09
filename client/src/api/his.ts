@@ -1017,7 +1017,7 @@ export async function deletePrescription(id: string): Promise<void> {
 
 export async function sendPrescriptionsToPayment(
   ids: string[],
-): Promise<{ success: boolean; updated: number }> {
+): Promise<{ updatedCount: number }> {
   const data: SendPrescriptionToPaymentRequest = { prescriptionIds: ids };
   const res = await axiosForBackend.post(
     '/api/his/prescriptions/send-to-payment',
@@ -1028,7 +1028,7 @@ export async function sendPrescriptionsToPayment(
 
 export async function confirmPrescriptionPayment(
   data: ConfirmPrescriptionPaymentRequest,
-): Promise<{ success: boolean; updated: number }> {
+): Promise<{ updatedCount: number }> {
   const res = await axiosForBackend.post(
     '/api/his/prescriptions/confirm-payment',
     data,
@@ -1250,7 +1250,7 @@ export async function cancelConsultation(id: string): Promise<HisConsultation> {
 
 export async function sendExamToPayment(
   ids: string[],
-): Promise<{ success: boolean; updated: number }> {
+): Promise<{ updatedCount: number }> {
   const res = await axiosForBackend.post('/api/his/exam-requests/send-to-payment', { ids });
   return res.data;
 }
@@ -1259,7 +1259,7 @@ export async function confirmExamPayment(
   ids: string[],
   paymentMethod?: string,
   cashierName?: string,
-): Promise<{ success: boolean; updated: number }> {
+): Promise<{ updatedCount: number }> {
   const res = await axiosForBackend.post('/api/his/exam-requests/confirm-payment', {
     ids,
     paymentMethod,

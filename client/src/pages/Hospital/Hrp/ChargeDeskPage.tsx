@@ -165,10 +165,10 @@ export default function ChargeDeskPage() {
     onSuccess: (res) => {
       if (chargeType === 'exam') {
         queryClient.invalidateQueries({ queryKey: ['charge-exams'] });
-        toast.success(`已确认收费：${res.updated} 项检查`);
+        toast.success(`已确认收费：${res.updatedCount ?? 0} 项检查`);
       } else {
         queryClient.invalidateQueries({ queryKey: ['charge-prescriptions'] });
-        toast.success(`已确认收费：${res.updated} 张处方`);
+        toast.success(`已确认收费：${res.updatedCount ?? 0} 张处方`);
       }
       setConfirmOpen(false);
       setSelectedIds([]);
