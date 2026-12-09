@@ -37,7 +37,7 @@ import {
 } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 import type { Request, Response } from 'express';
-import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
+
 import { Logger } from '@nestjs/common';
 import { HisService } from './his.service';
 import type {
@@ -2323,21 +2323,18 @@ export class HisController {
   }
 
   // 新增床位
-  @NeedLogin()
   @Post('beds')
   async createBed(@Body() dto: CreateBedDto) {
     return this.hisService.createBed(dto);
   }
 
   // 更新床位
-  @NeedLogin()
   @Patch('beds/:id')
   async updateBed(@Param('id') id: string, @Body() dto: UpdateBedDto) {
     return this.hisService.updateBed(id, dto);
   }
 
   // 删除床位
-  @NeedLogin()
   @Delete('beds/:id')
   async deleteBed(@Param('id') id: string) {
     await this.hisService.deleteBed(id);
@@ -2345,21 +2342,18 @@ export class HisController {
   }
 
   // 预约床位（empty → reserved）
-  @NeedLogin()
   @Post('beds/:id/reserve')
   async reserveBed(@Param('id') id: string, @Body() dto: ReserveBedDto) {
     return this.hisService.reserveBed(id, dto);
   }
 
   // 占用床位（入院时，reserved/empty → occupied）
-  @NeedLogin()
   @Post('beds/:id/occupy')
   async occupyBed(@Param('id') id: string, @Body() dto: OccupyBedDto) {
     return this.hisService.occupyBed(id, dto);
   }
 
   // 释放床位（出院/退床，occupied/reserved → empty）
-  @NeedLogin()
   @Post('beds/:id/release')
   async releaseBed(@Param('id') id: string, @Body() dto: ReleaseBedDto) {
     return this.hisService.releaseBed(id, dto);
@@ -2428,7 +2422,6 @@ export class HisController {
   }
 
   // 修改住院患者床位（含病区调整），同时联动更新新旧床位状态
-  @NeedLogin()
   @Patch('inpatients/:id/bed')
   async updateInpatientBed(
     @Param('id') id: string,
@@ -2682,7 +2675,6 @@ export class HisController {
   }
 
   // 病案管理统计：在架病历、本月出院、待归档、借阅中
-  @NeedLogin()
   @Get('statistics/medical-records')
   async getMedicalRecordsStatistics(): Promise<MedicalRecordsStatisticsResponse> {
     return this.hisService.getMedicalRecordsStatistics();
@@ -2753,7 +2745,6 @@ export class HisController {
   }
 
   // 批量生成乐姓医务人员
-  @NeedLogin()
   @Post('users/batch-generate')
   async batchGenerateUsers(
     @Body() dto: BatchGenerateUsersDto,
@@ -3131,7 +3122,6 @@ export class HisController {
   // ========== 管理员：测试数据清理 ==========
 
   // 清理全站测试数据（患者、病历、申请单等），保留指定演示数据
-  @NeedLogin()
   @Post('admin/cleanup-test-data')
   async cleanupTestData(@Req() req: Request) {
     const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
@@ -3150,7 +3140,6 @@ export class HisController {
   // ========== 模拟门诊病历管理 ==========
 
   // 分页查询所有模拟门诊病历（支持按姓名/病历号搜索、按科室筛选）
-  @NeedLogin()
   @Get('clinic-records')
   async listClinicRecords(
     @Req() req: Request,
@@ -3170,7 +3159,6 @@ export class HisController {
   }
 
   // 查询重复病历分组（静态路由必须在 :id 之前）
-  @NeedLogin()
   @Get('clinic-records/duplicates')
   async getDuplicateClinicRecords(
     @Req() req: Request,
@@ -3181,7 +3169,6 @@ export class HisController {
   }
 
   // 合并重复病历（静态路由必须在 :id 之前）
-  @NeedLogin()
   @Post('clinic-records/merge')
   async mergeDuplicateClinicRecords(
     @Req() req: Request,
@@ -3193,7 +3180,6 @@ export class HisController {
   }
 
   // 获取单条模拟门诊病历详情
-  @NeedLogin()
   @Get('clinic-records/:id')
   async getClinicRecord(
     @Req() req: Request,
@@ -3205,7 +3191,6 @@ export class HisController {
   }
 
   // 更新模拟门诊病历
-  @NeedLogin()
   @Patch('clinic-records/:id')
   async updateClinicRecord(
     @Req() req: Request,
@@ -3219,7 +3204,6 @@ export class HisController {
   }
 
   // 批量删除门诊病历（必须在 /:id 之前，否则 batch 会被当作 id 匹配）
-  @NeedLogin()
   @Delete('clinic-records/batch')
   async batchDeleteClinicRecords(
     @Req() req: Request,
@@ -3232,7 +3216,6 @@ export class HisController {
   }
 
   // 质控列表（按状态筛选门诊病历）
-  @NeedLogin()
   @Get('qc/clinic-records')
   async listQcClinicRecords(
     @Req() req: Request,
@@ -3257,7 +3240,6 @@ export class HisController {
   }
 
   // 质控通过
-  @NeedLogin()
   @Post('qc/clinic-records/:id/approve')
   async approveClinicRecordQc(
     @Req() req: Request,
@@ -3271,7 +3253,6 @@ export class HisController {
   }
 
   // 质控驳回
-  @NeedLogin()
   @Post('qc/clinic-records/:id/reject')
   async rejectClinicRecordQc(
     @Req() req: Request,
@@ -3285,7 +3266,6 @@ export class HisController {
   }
 
   // 删除门诊病历
-  @NeedLogin()
   @Delete('clinic-records/:id')
   async deleteClinicRecord(
     @Req() req: Request,
@@ -3298,7 +3278,6 @@ export class HisController {
   }
 
   // 新增门诊病历
-  @NeedLogin()
   @Post('clinic-records')
   async createClinicRecord(
     @Req() req: Request,
