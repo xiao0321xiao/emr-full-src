@@ -33,6 +33,7 @@ import {
   listQcClinicRecords,
   approveClinicRecordQc,
   rejectClinicRecordQc,
+  listClinicQcScores,
   updateClinicRecord,
 } from '@client/src/api/his/clinic-records';
 import { getDocRecord, listDocRecords, updateDocRecord } from '@client/src/api/emr-docs';
@@ -102,7 +103,13 @@ function docRecordToQuality(rec: DocRecord): QualityRecord {
       qcMeta = {};
     }
   }
-  const qcStatus = typeof qcMeta.status === 'string' ? qcMeta.status as QualityRecord['status'] : '待质控';
+  const qcStatus = typeof qcMeta.status === 'string'
+    ? qcMeta.status as QualityRecord['status']
+    : rec.status === 'qc_done'
+      ? '已完成'
+      : rec.status === 'qc_pending'
+        ? '质控中'
+        : '待质控';
   const qcLevel = qcMeta.qcLevel === '甲级' || qcMeta.qcLevel === '乙级' || qcMeta.qcLevel === '丙级'
     ? qcMeta.qcLevel
     : undefined;
@@ -264,23 +271,38 @@ export default function QualityListPage() {
   useEffect(() => {
     let alive = true;
     const loadAll = async (): Promise<void> => {
-      const [pendingRes, rejectedRes, docRes] = await Promise.all([
+      const [pendingRes, rejectedRes, approvedRes, docRes, qcScores] = await Promise.all([
         listQcClinicRecords({ page: 1, pageSize: 100, status: 'pending' }),
         listQcClinicRecords({ page: 1, pageSize: 100, status: 'rejected' }),
+        listQcClinicRecords({ page: 1, pageSize: 100, status: 'approved' }),
         listDocRecords(),
+        listClinicQcScores(),
       ]);
       if (!alive) return;
       const clinicSeen = new Set<string>();
       const clinicItems: QualityRecord[] = [];
-      for (const rec of [...(pendingRes.items || []), ...(rejectedRes.items || [])]) {
+      for (const rec of [...(pendingRes.items || []), ...(rejectedRes.items || []), ...(approvedRes.items || [])]) {
         if (clinicSeen.has(rec.id)) continue;
         clinicSeen.add(rec.id);
-        clinicItems.push(clinicRecordToQuality(rec));
+        const item = clinicRecordToQuality(rec);
+        const meta = qcScores?.[rec.id];
+        if (meta) {
+          item.score = Number(meta.score) || item.score;
+          item.qcLevel = (meta.qcLevel === '甲级' || meta.qcLevel === '乙级' || meta.qcLevel === '丙级')
+            ? meta.qcLevel
+            : item.qcLevel;
+          item.qcOpinion = meta.qcOpinion || item.qcOpinion;
+          item.qcDoctor = meta.qcDoctor || item.qcDoctor;
+          item.qcTime = meta.qcTime || item.qcTime;
+          item.suggestions = meta.suggestions || item.suggestions;
+        }
+        clinicItems.push(item);
       }
       const pendingDocs = (docRes.items || []).filter(
         (r) =>
           r.status === 'pending_review' ||
           r.status === 'qc_pending' ||
+          r.status === 'qc_done' ||
           typeof r.formData?.['_qc'] === 'string',
       );
       setRecords(
@@ -300,17 +322,18 @@ export default function QualityListPage() {
   const handleApprove = (id: string) => {
     const target = records.find((r) => r.id === id);
     const now = new Date().toISOString().slice(0, 10);
+    const score = target && target.score > 0 ? target.score : 95;
     setRecords((prev) =>
       prev.map((r) =>
         r.id === id
-          ? { ...r, status: '已完成' as const, qcDoctor: qcDoctorName, qcTime: now }
+          ? { ...r, status: '已完成' as const, qcDoctor: qcDoctorName, qcTime: now, score, qcLevel: r.qcLevel || '甲级' }
           : r
       )
     );
     if (target?.source === 'doc') {
       void saveDocQc(id, {
         status: '已完成',
-        score: target.score,
+        score,
         qcDoctor: qcDoctorName,
         qcTime: now,
       }, 'qc_done').catch((err: unknown) => {
@@ -318,7 +341,12 @@ export default function QualityListPage() {
         toast.error('质控结果已本地显示，但文书状态同步失败，请稍后重试');
       });
     } else if (target?.source === 'clinic') {
-      void approveClinicRecordQc(id).catch((err: unknown) => {
+      void approveClinicRecordQc(id, undefined, {
+        score,
+        qcLevel: '甲级',
+        qcDoctor: qcDoctorName,
+        suggestions: target.qcOpinion || '',
+      }).catch((err: unknown) => {
         logger.error('门诊病历质控通过失败', err);
         toast.error('门诊病历质控状态同步失败，请稍后重试');
       });
@@ -380,7 +408,12 @@ export default function QualityListPage() {
         toast.error('质控评分已本地显示，但文书状态同步失败，请稍后重试');
       });
     } else if (target?.source === 'clinic') {
-      void approveClinicRecordQc(currentQcId, qcOpinion).catch((err: unknown) => {
+      void approveClinicRecordQc(currentQcId, qcOpinion, {
+        score,
+        qcLevel,
+        qcDoctor: qcDoctorName,
+        suggestions: qcOpinion,
+      }).catch((err: unknown) => {
         logger.error('门诊病历质控完成状态同步失败', err);
         toast.error('门诊病历质控状态同步失败，请稍后重试');
       });
