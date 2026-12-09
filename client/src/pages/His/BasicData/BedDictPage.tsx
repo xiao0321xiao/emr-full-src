@@ -391,7 +391,7 @@ export default function BedDictPage() {
             <BedDouble className="w-4 h-4 text-blue-600" />
             床位列表
             <Badge variant="outline" className="text-xs font-normal ml-2">
-              虚拟分页，每页 {PAGE_SIZE} 条
+              服务端床位，每页 {PAGE_SIZE} 条
             </Badge>
           </CardTitle>
         </CardHeader>
@@ -645,7 +645,7 @@ export default function BedDictPage() {
             <DialogTitle>确认删除</DialogTitle>
           </DialogHeader>
           <div className="py-2 text-sm text-slate-600">
-            确定要删除该床位吗？系统编制床位不可删除，仅自定义床位可删除。
+            确定要删除该床位吗？删除后床位字典中将不再显示该床位。
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => setDeleteConfirmId(null)}>
