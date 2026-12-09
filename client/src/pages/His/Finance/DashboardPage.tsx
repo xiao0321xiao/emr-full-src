@@ -1,4 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import {
+  getStatisticsOverview,
+  listFeeRecords,
+  listInpatients,
+} from '@client/src/api/his';
+import type { HisFeeRecord, HisStatisticsOverview } from '@shared/api.interface';
 import { TrendingUp, DollarSign, Users, Stethoscope, BarChart3, PieChart, Activity } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import {
@@ -17,33 +23,76 @@ import {
 } from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
 
-const dailyIncome = [
-  { date: '10-15', outpatient: 0, inpatient: 0, exam: 0, drug: 0 },
-  { date: '10-16', outpatient: 0, inpatient: 0, exam: 0, drug: 0 },
-  { date: '10-17', outpatient: 0, inpatient: 0, exam: 0, drug: 0 },
-  { date: '10-18', outpatient: 0, inpatient: 0, exam: 0, drug: 0 },
-  { date: '10-19', outpatient: 0, inpatient: 0, exam: 0, drug: 0 },
-  { date: '10-20', outpatient: 0, inpatient: 0, exam: 0, drug: 0 },
-  { date: '10-21', outpatient: 0, inpatient: 0, exam: 0, drug: 0 },
-];
-
-const deptRanking: { rank: number; name: string; income: number; patients: number; avg: number }[] = [];
-
-const todayStats = {
-  totalIncome: 0,
-  outpatientCount: 0,
-  inpatientCount: 0,
-  surgeryCount: 0,
-  avgOutpatientCost: 0,
-  avgInpatientCost: 0,
-  drugRatio: 0,
-  examRatio: 0,
-};
-
 export default function FinanceDashboardPage() {
   const [tab, setTab] = useState('income');
+  const [overview, setOverview] = useState<HisStatisticsOverview | null>(null);
+  const [fees, setFees] = useState<HisFeeRecord[]>([]);
+  const [inpatientCount, setInpatientCount] = useState(0);
 
-  const todayTotal = todayStats.totalIncome;
+  useEffect(() => {
+    getStatisticsOverview().then(setOverview).catch(() => setOverview(null));
+    listFeeRecords().then((rows) => setFees(rows || [])).catch(() => setFees([]));
+    listInpatients({ page: 1, pageSize: 1, status: 'admitted' })
+      .then((res) => setInpatientCount(Number(res.total) || 0))
+      .catch(() => setInpatientCount(0));
+  }, []);
+
+  const stats = useMemo(() => {
+    const paid = fees.filter((f) => f.status === 'paid');
+    const sumBy = (list: HisFeeRecord[]) => list.reduce((s, f) => s + Number(f.amount || 0), 0);
+    const drugFees = paid.filter((f) => String(f.feeType || '').includes('药'));
+    const examFees = paid.filter((f) => /检查|检验|化验/.test(String(f.feeType || '')));
+    const total = sumBy(paid);
+    const outpatientCount = overview?.todayOutpatientVisits ?? 0;
+    return {
+      totalIncome: Number(overview?.todayRevenue ?? 0),
+      outpatientCount,
+      inpatientCount,
+      surgeryCount: 0,
+      avgOutpatientCost: outpatientCount > 0 ? Math.round(Number(overview?.todayRevenue ?? 0) / outpatientCount) : 0,
+      avgInpatientCost: 0,
+      drugRatio: total > 0 ? Math.round((sumBy(drugFees) / total) * 100) : 0,
+      examRatio: total > 0 ? Math.round((sumBy(examFees) / total) * 100) : 0,
+    };
+  }, [overview, fees, inpatientCount]);
+
+  const dailyIncome = useMemo(() => {
+    const days: { date: string; outpatient: number; inpatient: number; exam: number; drug: number }[] = [];
+    for (let i = 6; i >= 0; i -= 1) {
+      const d = new Date();
+      d.setDate(d.getDate() - i);
+      const key = `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      days.push({ date: key, outpatient: 0, inpatient: 0, exam: 0, drug: 0 });
+    }
+    fees.forEach((f) => {
+      if (f.status !== 'paid') return;
+      const at = f.paidAt ? new Date(f.paidAt) : null;
+      if (!at || Number.isNaN(at.getTime())) return;
+      const key = `${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')}`;
+      const day = days.find((x) => x.date === key);
+      if (!day) return;
+      const amount = Number(f.amount || 0);
+      const ft = String(f.feeType || '');
+      if (ft.includes('药')) day.drug += amount;
+      else if (/检查|检验|化验/.test(ft)) day.exam += amount;
+      else if (f.sourceType === 'inpatient') day.inpatient += amount;
+      else day.outpatient += amount;
+    });
+    return days;
+  }, [fees]);
+
+  const deptRanking = useMemo(() => {
+    const list = [...(overview?.deptRevenueRanking ?? [])].sort((a, b) => Number(b.revenue) - Number(a.revenue));
+    return list.map((item, idx) => ({
+      rank: idx + 1,
+      name: item.deptName,
+      income: Number(item.revenue || 0),
+      patients: 0,
+      avg: 0,
+    }));
+  }, [overview]);
+
+  const todayTotal = stats.totalIncome;
 
   return (
     <div className="space-y-4">
@@ -62,7 +111,7 @@ export default function FinanceDashboardPage() {
             </div>
             <div className="text-2xl font-bold text-slate-800 mt-2">¥{todayTotal.toLocaleString()}</div>
             <div className="text-xs text-slate-400 mt-1">
-              暂无数据
+              {stats.totalIncome > 0 ? '今日已结算收费合计' : '今日暂无收费记录'}
             </div>
           </CardContent>
         </Card>
@@ -72,9 +121,9 @@ export default function FinanceDashboardPage() {
               <div className="text-sm text-slate-500">门诊人次</div>
               <Users className="w-5 h-5 text-blue-500" />
             </div>
-            <div className="text-2xl font-bold text-slate-800 mt-2">{todayStats.outpatientCount}</div>
+            <div className="text-2xl font-bold text-slate-800 mt-2">{stats.outpatientCount}</div>
             <div className="text-xs text-slate-400 mt-1">
-              人均 ¥{todayStats.avgOutpatientCost}
+              人均 ¥{stats.avgOutpatientCost}
             </div>
           </CardContent>
         </Card>
@@ -84,9 +133,9 @@ export default function FinanceDashboardPage() {
               <div className="text-sm text-slate-500">在院人数</div>
               <Stethoscope className="w-5 h-5 text-purple-500" />
             </div>
-            <div className="text-2xl font-bold text-slate-800 mt-2">{todayStats.inpatientCount}</div>
+            <div className="text-2xl font-bold text-slate-800 mt-2">{stats.inpatientCount}</div>
             <div className="text-xs text-slate-400 mt-1">
-              日均费用 ¥{todayStats.avgInpatientCost}
+              日均费用 ¥{stats.avgInpatientCost}
             </div>
           </CardContent>
         </Card>
@@ -96,7 +145,7 @@ export default function FinanceDashboardPage() {
               <div className="text-sm text-slate-500">今日手术</div>
               <Activity className="w-5 h-5 text-red-500" />
             </div>
-            <div className="text-2xl font-bold text-slate-800 mt-2">{todayStats.surgeryCount}台</div>
+            <div className="text-2xl font-bold text-slate-800 mt-2">{stats.surgeryCount}台</div>
             <div className="text-xs text-slate-400 mt-1">
               完成率 0%
             </div>
@@ -180,8 +229,8 @@ export default function FinanceDashboardPage() {
                           </TableCell>
                           <TableCell className="font-medium text-slate-700">{dept.name}</TableCell>
                           <TableCell className="font-bold text-slate-800">¥{dept.income.toLocaleString()}</TableCell>
-                          <TableCell className="text-slate-600">{dept.patients}人</TableCell>
-                          <TableCell className="text-slate-600">¥{dept.avg}</TableCell>
+                          <TableCell className="text-slate-600">{dept.patients > 0 ? `${dept.patients}人` : '—'}</TableCell>
+                          <TableCell className="text-slate-600">{dept.avg > 0 ? `¥${dept.avg}` : '—'}</TableCell>
                           <TableCell>
                             <div className="flex items-center gap-2">
                               <div className="w-24 h-2 bg-slate-200 rounded-full overflow-hidden">
@@ -244,21 +293,21 @@ export default function FinanceDashboardPage() {
                   <CardContent className="pt-0 space-y-2">
                     <div className="flex justify-between text-sm">
                       <span className="text-slate-500">诊疗人次</span>
-                      <span className="font-medium">{todayStats.outpatientCount}</span>
+                      <span className="font-medium">{stats.outpatientCount}</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-slate-500">人均费用</span>
-                      <span className="font-medium">¥{todayStats.avgOutpatientCost}</span>
+                      <span className="font-medium">¥{stats.avgOutpatientCost}</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-slate-500">药占比</span>
-                      <span className={todayStats.drugRatio > 30 ? 'text-amber-600 font-medium' : 'text-slate-700 font-medium'}>
-                        {todayStats.drugRatio}%
+                      <span className={stats.drugRatio > 30 ? 'text-amber-600 font-medium' : 'text-slate-700 font-medium'}>
+                        {stats.drugRatio}%
                       </span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-slate-500">检查占比</span>
-                      <span className="font-medium">{todayStats.examRatio}%</span>
+                      <span className="font-medium">{stats.examRatio}%</span>
                     </div>
                   </CardContent>
                 </Card>
@@ -272,11 +321,11 @@ export default function FinanceDashboardPage() {
                   <CardContent className="pt-0 space-y-2">
                     <div className="flex justify-between text-sm">
                       <span className="text-slate-500">在院人数</span>
-                      <span className="font-medium">{todayStats.inpatientCount}</span>
+                      <span className="font-medium">{stats.inpatientCount}</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-slate-500">床位使用率</span>
-                      <span className="font-medium">0%</span>
+                      <span className="font-medium">{overview?.bedOccupancyRate || '0%'}</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-slate-500">平均住院日</span>
@@ -284,7 +333,7 @@ export default function FinanceDashboardPage() {
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-slate-500">日均费用</span>
-                      <span className="font-medium">¥{todayStats.avgInpatientCost}</span>
+                      <span className="font-medium">¥{stats.avgInpatientCost}</span>
                     </div>
                   </CardContent>
                 </Card>
@@ -298,7 +347,7 @@ export default function FinanceDashboardPage() {
                   <CardContent className="pt-0 space-y-2">
                     <div className="flex justify-between text-sm">
                       <span className="text-slate-500">手术例数</span>
-                      <span className="font-medium">{todayStats.surgeryCount}</span>
+                      <span className="font-medium">{stats.surgeryCount}</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-slate-500">三日确诊率</span>
