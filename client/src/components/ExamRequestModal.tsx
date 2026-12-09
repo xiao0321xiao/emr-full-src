@@ -37,8 +37,8 @@ import {
   type ExamItem,
 } from '@client/src/data/exam-items';
 import { SCALE_LIST_FOR_EXAM, SCALE_CATEGORIES } from '@client/src/data/scales';
+import { createExamRequest } from '@client/src/api/his';
 
-const STORAGE_KEY = 'his_exam_requests';
 const SCALE_CATEGORY_NAME = '心理测评';
 
 // 量表分类 key → 显示名映射
@@ -201,17 +201,9 @@ export function ExamRequestModal({
       return;
     }
     if (initialRecordId) {
-      try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        const list: ExamRequestRecord[] = raw ? JSON.parse(raw) : [];
-        const record = list.find((r) => r.id === initialRecordId);
-        if (record) {
-          setSelectedItems(record.items || []);
-          setCurrentRecordId(record.id);
-        }
-      } catch {
-        // ignore
-      }
+      // 检查申请统一走服务端，弹窗内不再读取本地记录
+      setSelectedItems([]);
+      setCurrentRecordId(initialRecordId);
     } else {
       setSelectedItems([]);
       setCurrentRecordId('');
@@ -392,51 +384,34 @@ export function ExamRequestModal({
     toast.success(`已添加自定义项目：${name}`);
   };
 
-  const handleSave = (submit: boolean) => {
+  const handleSave = async (submit: boolean) => {
     if (selectedItems.length === 0) {
       toast.error('请至少选择一个检查项目');
       return;
     }
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      const list: ExamRequestRecord[] = raw ? JSON.parse(raw) : [];
-      if ((mode === 'edit' || mode === 'enter-result') && currentRecordId) {
-        const idx = list.findIndex((r) => r.id === currentRecordId);
-        if (idx >= 0) {
-          list[idx] = {
-            ...list[idx],
-            items: selectedItems,
-            totalPrice,
-            status: submit ? 'submitted' : list[idx].status,
-          };
-        }
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-        toast.success(submit ? '检查结果已保存' : '草稿已保存');
-        if (submit) {
-          onOpenChange(false);
-        }
-      } else {
-        const record: ExamRequestRecord = {
-          id: `exam_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-          patientId,
-          patientName,
-          department,
-          doctorName,
-          status: submit ? 'submitted' : 'draft',
-          items: selectedItems,
-          totalPrice,
-          createdAt: new Date().toISOString(),
-        };
-        list.push(record);
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
-        toast.success(submit ? '检查申请已提交' : '草稿已保存');
-        if (submit) {
-          handleReset();
-          onOpenChange(false);
-        }
+      // 全部检查申请写入服务端（每个项目一条申请，便于收费与结果回填）
+      let created = 0;
+      for (const si of selectedItems) {
+        await createExamRequest({
+          requestType: 'outpatient',
+          clinicRecordId: clinicRecordId || undefined,
+          examItem: si.item.name,
+          examCategory: si.item.category,
+          clinicalIndication: '',
+          orderingDoctor: doctorName || undefined,
+          departmentTo: department || undefined,
+        });
+        created += 1;
       }
-    } catch {
-      toast.error('保存失败');
+      toast.success(submit ? `检查申请已提交（${created} 项）` : `检查申请已保存（${created} 项）`);
+      if (submit) {
+        handleReset();
+        onOpenChange(false);
+      }
+    } catch (err) {
+      console.log('检查申请提交失败', err);
+      toast.error('保存失败，请稍后重试');
     }
   };
 
