@@ -316,17 +316,6 @@ export class ClinicController {
   /**
    * 兼容两种登录态：HIS 工号 token 换取平台用户 ID，平台登录直接用 userContext。
    */
-  private async resolveIdentity(req: Request): Promise<{ id?: string; allowAll: boolean }> {
-    const token = (req.headers['x-his-token'] as string)
-      || req.headers['authorization']?.replace('Bearer ', '')
-      || '';
-    if (token) {
-      const his = await this.clinicService.resolveHisIdentity(token);
-      if (his) return { id: his.id, allowAll: his.roles.includes('admin') };
-    }
-    return { id: req.userContext?.userId, allowAll: false };
-  }
-
   private async resolveUserId(req: Request): Promise<string | undefined> {
     const token = (req.headers['x-his-token'] as string)
       || req.headers['authorization']?.replace('Bearer ', '')
@@ -379,8 +368,8 @@ export class ClinicController {
     @Req() req: Request,
     @Param('id') id: string,
   ): Promise<ClinicRecord> {
-    const identity = await this.resolveIdentity(req);
-    return this.clinicService.getById(id, identity.id, identity.allowAll);
+    const userId = await this.resolveUserId(req);
+    return this.clinicService.getById(id, userId);
   }
 
   @Patch(':id')
