@@ -737,7 +737,7 @@ export default function QualityListPage() {
                   <TableCell className="font-mono text-sm">{row.recordNo || (row.source === 'doc' ? '—' : row.id)}</TableCell>
                   <TableCell>{row.patientName}</TableCell>
                   <TableCell>{row.department}</TableCell>
-                  <TableCell className={scoreColor(row.score)}>{row.source === 'clinic' && row.score === 0 ? '—' : `${row.score} 分`}</TableCell>
+                  <TableCell className={scoreColor(row.score)}>{row.score === 0 ? '未评分' : `${row.score} 分`}</TableCell>
                   <TableCell>{row.doctor}</TableCell>
                   <TableCell className="text-slate-500 text-sm">{row.time}</TableCell>
                   <TableCell>
@@ -863,7 +863,7 @@ export default function QualityListPage() {
               </div>
               <div className="text-center py-2">
                 <div className="text-slate-400 text-sm">质控评分</div>
-                <div className={`text-4xl font-bold ${scoreColor(currentViewRecord.score)}`}>{currentViewRecord.source === 'clinic' && currentViewRecord.score === 0 ? '—' : currentViewRecord.score}<span className="text-lg">{currentViewRecord.source === 'clinic' && currentViewRecord.score === 0 ? '' : ' 分'}</span></div>
+                <div className={`text-4xl font-bold ${scoreColor(currentViewRecord.score)}`}>{currentViewRecord.score === 0 ? '未评分' : currentViewRecord.score}<span className="text-lg">{currentViewRecord.score === 0 ? '' : ' 分'}</span></div>
               </div>
               <div>
                 <h4 className="text-sm font-semibold text-slate-700 mb-1">质控内容</h4>
