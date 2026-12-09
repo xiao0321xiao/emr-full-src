@@ -4489,9 +4489,9 @@ export class HisService implements OnModuleInit {
       .orderBy(sql`COALESCE(SUM(${hisFeeRecords.amount}::numeric), 0) DESC`)
       .limit(10);
 
-    // 床位使用率：占用床位 / 总床位 × 100%，保留 1 位小数
+    // 床位使用率：占用床位 / 总床位 × 100%，保留 2 位小数（避免少量占用被显示为 0.0%）
     const occupancy = Number(totalBeds) > 0
-      ? ((Number(occupiedBeds) / Number(totalBeds)) * 100).toFixed(1) + '%'
+      ? ((Number(occupiedBeds) / Number(totalBeds)) * 100).toFixed(2) + '%'
       : '0%';
 
     return {
