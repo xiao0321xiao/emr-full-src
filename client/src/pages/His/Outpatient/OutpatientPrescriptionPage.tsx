@@ -98,6 +98,7 @@ export default function OutpatientPrescriptionPage() {
   const [currentDosage, setCurrentDosage] = useState('');
   const [currentQty, setCurrentQty] = useState(1);
   const [submitting, setSubmitting] = useState(false);
+  const [sendingId, setSendingId] = useState('');
 
   const fetchPrescriptions = useCallback(async () => {
     setLoading(true);
@@ -231,6 +232,20 @@ export default function OutpatientPrescriptionPage() {
       toast.error('开具处方失败，请稍后重试');
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleSendToPayment = async (id: string) => {
+    setSendingId(id);
+    try {
+      await api.his.sendPrescriptionsToPayment([id]);
+      toast.success('已送收费，待收费员确认收费');
+      fetchPrescriptions();
+    } catch (error) {
+      logger.error('处方送收费失败', error);
+      toast.error('送收费失败，请稍后重试');
+    } finally {
+      setSendingId('');
     }
   };
 
@@ -402,6 +417,17 @@ export default function OutpatientPrescriptionPage() {
                           </Badge>
                         </TableCell>
                         <TableCell className="text-right">
+                          {p.status === 'draft' && (
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              disabled={sendingId === p.id}
+                              onClick={() => handleSendToPayment(p.id)}
+                            >
+                              {sendingId === p.id ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <DollarSign className="w-4 h-4 mr-1" />}
+                              送收费
+                            </Button>
+                          )}
                           <Button variant="ghost" size="sm" onClick={() => setDetail(p)}>
                             <Eye className="w-4 h-4 mr-1" />
                             查看
