@@ -4686,6 +4686,40 @@ export class HisService implements OnModuleInit {
     return { success: true, count: list.length };
   }
 
+  private static readonly DISCHARGE_MEDS_KEY = 'his_discharge_meds';
+
+  async getDischargeMeds(): Promise<Record<string, Record<string, unknown>[]>> {
+    const [row] = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, HisService.DISCHARGE_MEDS_KEY))
+      .limit(1);
+    if (!row) return {};
+    try {
+      const parsed = JSON.parse(row.settingValue);
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
+        ? (parsed as Record<string, Record<string, unknown>[]>)
+        : {};
+    } catch {
+      return {};
+    }
+  }
+
+  async saveDischargeMeds(payload: Record<string, unknown>): Promise<{ success: boolean; patientCount: number }> {
+    const map = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
+    const value = JSON.stringify(map);
+    await this.db
+      .insert(appSettings)
+      .values({ settingKey: HisService.DISCHARGE_MEDS_KEY, settingValue: value })
+      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
+    this.addAuditLog({
+      action: 'save_discharge_meds',
+      module: 'inpatient_discharge',
+      detail: `保存 ${Object.keys(map).length} 名患者的出院带药`,
+    });
+    return { success: true, patientCount: Object.keys(map).length };
+  }
+
   private static readonly PENDING_ADMISSIONS_KEY = 'his_pending_admissions';
 
   async getPendingAdmissions(): Promise<{ certificates: Record<string, unknown>[]; transfers: Record<string, unknown>[] }> {

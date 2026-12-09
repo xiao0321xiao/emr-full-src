@@ -1551,6 +1551,18 @@ export async function savePendingAdmissions(payload: {
   return res.data;
 }
 
+export async function getDischargeMeds(): Promise<Record<string, Record<string, unknown>[]>> {
+  const res = await axiosForBackend.get('/api/his/discharge-meds');
+  return res.data;
+}
+
+export async function saveDischargeMeds(
+  payload: Record<string, unknown>,
+): Promise<{ success: boolean; patientCount: number }> {
+  const res = await axiosForBackend.put('/api/his/discharge-meds', payload);
+  return res.data;
+}
+
 export async function getFeeDetail(id: string): Promise<Record<string, unknown> | null> {
   const res = await axiosForBackend.get(`/api/his/fee-details/${id}`);
   return res.data;

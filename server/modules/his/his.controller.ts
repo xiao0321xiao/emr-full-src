@@ -3083,6 +3083,18 @@ export class HisController {
     return this.hisService.savePendingAdmissions(body);
   }
 
+  @Get('discharge-meds')
+  async getDischargeMeds(): Promise<Record<string, Record<string, unknown>[]>> {
+    return this.hisService.getDischargeMeds();
+  }
+
+  @Put('discharge-meds')
+  async saveDischargeMeds(
+    @Body() body: Record<string, unknown>,
+  ): Promise<{ success: boolean; patientCount: number }> {
+    return this.hisService.saveDischargeMeds(body);
+  }
+
   @Get('fee-details/:id')
   async getFeeDetail(@Param('id') id: string): Promise<Record<string, unknown> | null> {
     return this.hisService.getFeeDetail(id);
