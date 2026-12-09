@@ -68,6 +68,40 @@ export class ClinicService {
   }
 
   /**
+   * 一次性归属迁移：历史病历没有 user_id，导致所有医生都能看到。
+   * 只把「医师签名与当前登录医生姓名一致」且当前无归属的记录划给本人，
+   * 不动其他医生的记录，重复调用幂等。
+   */
+  async claimUnownedRecords(userId?: string): Promise<{ updated: number; doctorName: string }> {
+    if (!userId) return { updated: 0, doctorName: '' };
+    const [user] = await this.db
+      .select({ realName: appUsers.realName })
+      .from(appUsers)
+      .where(eq(appUsers.id, userId))
+      .limit(1);
+    const doctorName = (user?.realName || '').trim();
+    if (!doctorName) return { updated: 0, doctorName: '' };
+    return this.db.transaction(async (tx) => {
+      // HIS 工号登录没有平台 userContext，需显式设置 RLS 身份才能写入
+      await tx.execute(sql`SELECT set_config('app.user_id', ${userId}, true)`);
+      const result = await tx.execute(sql`
+        UPDATE clinic_records
+        SET user_id = ROW(${userId}::text)::user_profile
+        WHERE doctor_name = ${doctorName}
+          AND (
+            (user_id).user_id IS NULL OR (user_id).user_id = ''
+          )
+          AND (
+            (_created_by).user_id IS NULL OR (_created_by).user_id = ''
+          )
+        RETURNING id
+      `);
+      const rows = Array.isArray(result) ? result : ((result as any)?.rows || []);
+      return { updated: rows.length, doctorName };
+    });
+  }
+
+  /**
    * HIS 端登录态不会注入平台 userContext，userId 为空时不做归属过滤；
    * 有平台用户时仍按 user_id/_created_by 隔离。
    */
