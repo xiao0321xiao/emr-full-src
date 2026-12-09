@@ -626,10 +626,13 @@ export class HisService implements OnModuleInit {
       let tables = '';
       try {
         const r = await this.db.execute(sql`
-          SELECT table_name FROM information_schema.tables
-          WHERE table_schema = current_schema() ORDER BY table_name
+          SELECT table_schema, table_name FROM information_schema.tables
+          WHERE table_schema NOT IN ('pg_catalog', 'information_schema')
+          ORDER BY table_schema, table_name
         `);
-        tables = ((r as unknown as { rows: { table_name: string }[] }).rows ?? []).map((x) => x.table_name).join(',');
+        tables = ((r as unknown as { rows: { table_schema: string; table_name: string }[] }).rows ?? [])
+          .map((x) => x.table_schema + '.' + x.table_name)
+          .join(',');
       } catch {
         tables = '读取表清单失败';
       }
