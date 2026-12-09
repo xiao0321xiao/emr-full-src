@@ -147,8 +147,9 @@ export default function TriagePage() {
   const [regType, setRegType] = useState<RegistrationType>('普通号');
   const [appointmentDate, setAppointmentDate] = useState('');
 
-  // 当前日期（用于过滤当日挂号）
-  const today = new Date().toISOString().split('T')[0];
+  // 当前日期（用于过滤当日挂号，按本地时区计算，避免 UTC 跨日）
+  const now = new Date();
+  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
 
   // 按科室/医生过滤
   const filtered = useMemo(() => {
@@ -342,7 +343,7 @@ export default function TriagePage() {
           <Button
             onClick={() => {
               resetForm();
-              setAppointmentDate(new Date().toISOString().split('T')[0]);
+              setAppointmentDate(today);
               setAppointmentOpen(true);
             }}
           >
