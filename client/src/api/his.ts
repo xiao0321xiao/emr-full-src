@@ -1388,6 +1388,45 @@ export async function deleteEmergencyPatient(id: string): Promise<{ success: boo
   return res.data;
 }
 
+export interface HisDrugDictEntry {
+  id: string;
+  code: string;
+  name: string;
+  spec: string;
+  unit: string;
+  category: string;
+  manufacturer: string;
+  price: number;
+  dosageForm?: string;
+  status: 'on' | 'off';
+  stock?: number;
+}
+
+export async function listDrugDictEntries(): Promise<HisDrugDictEntry[]> {
+  const res = await axiosForBackend.get('/api/his/drug-dict');
+  return res.data;
+}
+
+export async function createDrugDictEntry(data: {
+  code?: string;
+  name: string;
+  spec?: string;
+  unit?: string;
+  category?: string;
+  manufacturer?: string;
+  price?: number;
+  dosageForm?: string;
+}): Promise<HisDrugDictEntry> {
+  const res = await axiosForBackend.post('/api/his/drug-dict', data);
+  return res.data;
+}
+
+export async function deleteDrugDictEntry(id: string): Promise<{ success: boolean }> {
+  const res = await axiosForBackend.delete(`/api/his/drug-dict/${id}`);
+  return res.data;
+}
+
+
 
 
 

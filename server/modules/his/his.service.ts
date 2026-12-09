@@ -4522,6 +4522,59 @@ export class HisService implements OnModuleInit {
     return { success: true };
   }
 
+  private drugDictKey(id: string): string {
+    return `his_drug_dict:${id}`;
+  }
+
+  async listDrugDictEntries(): Promise<Record<string, unknown>[]> {
+    const rows = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(sql`${appSettings.settingKey} LIKE ${'his_drug_dict:%'}`);
+    return rows
+      .map((row) => {
+        try {
+          return JSON.parse(row.settingValue) as Record<string, unknown>;
+        } catch {
+          return null;
+        }
+      })
+      .filter((item): item is Record<string, unknown> => item !== null)
+      .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
+  }
+
+  async createDrugDictEntry(dto: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const record = {
+      id: genId(),
+      code: String(dto.code ?? `YP${Date.now().toString().slice(-6)}`),
+      name: String(dto.name ?? '').trim(),
+      spec: String(dto.spec ?? '-'),
+      unit: String(dto.unit ?? '盒'),
+      category: String(dto.category ?? '其他'),
+      manufacturer: String(dto.manufacturer ?? '-'),
+      price: Number(dto.price) || 0,
+      dosageForm: dto.dosageForm ? String(dto.dosageForm) : undefined,
+      status: 'on',
+      createdAt: new Date().toISOString(),
+    };
+    await this.db
+      .insert(appSettings)
+      .values({ settingKey: this.drugDictKey(record.id), settingValue: JSON.stringify(record) })
+      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: JSON.stringify(record) } });
+    this.addAuditLog({
+      action: 'create_drug_dict',
+      module: 'drug_dict',
+      targetId: record.id,
+      detail: `新增药品字典 ${record.code} ${record.name}`,
+    });
+    return record;
+  }
+
+  async deleteDrugDictEntry(id: string): Promise<{ success: boolean }> {
+    await this.db.delete(appSettings).where(eq(appSettings.settingKey, this.drugDictKey(id)));
+    return { success: true };
+  }
+
   private generateOrderNo(type: HisInventoryOrderType): string {
     const prefix = type === 'purchase' ? 'CG' : type === 'outbound' ? 'CK' : 'PD';
     return `${prefix}${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;

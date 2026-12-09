@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { listDrugInventory } from '@client/src/api/his';
+import { listDrugInventory, listDrugDictEntries, createDrugDictEntry } from '@client/src/api/his';
 import { Pill, Plus, Search, Package, X } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -45,20 +45,8 @@ interface DrugRow {
   dosageForm?: string;
 }
 
-const STORAGE_KEY = 'his_drug_dict_custom';
-
-function loadCustomDrugs(): DrugRow[] {
-  try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved) return JSON.parse(saved) as DrugRow[];
-  } catch {
-    // ignore
-  }
-  return [];
-}
-
 function buildInitialDrugs(): DrugRow[] {
-  const base = DRUG_LIST.map((d: DrugItem, i: number) => ({
+  return DRUG_LIST.map((d: DrugItem, i: number) => ({
     id: d.id,
     code: `YP${String(i + 1).padStart(6, '0')}`,
     name: d.genericName,
@@ -71,14 +59,45 @@ function buildInitialDrugs(): DrugRow[] {
     status: 'on' as const,
     dosageForm: d.defaultUsage,
   }));
-  const custom = loadCustomDrugs();
-  return [...custom, ...base];
 }
 
 export default function DrugDictPage() {
   const [searchText, setSearchText] = useState('');
   const [category, setCategory] = useState('');
   const [drugs, setDrugs] = useState<DrugRow[]>(() => buildInitialDrugs());
+
+  // 服务端新增的药品字典条目（与内置药品目录合并展示）
+  useEffect(() => {
+    let cancelled = false;
+    listDrugDictEntries()
+      .then((rows) => {
+        if (cancelled || rows.length === 0) return;
+        const mapped: DrugRow[] = rows.map((row) => ({
+          id: row.id,
+          code: row.code,
+          name: row.name,
+          spec: row.spec,
+          unit: row.unit,
+          category: row.category,
+          manufacturer: row.manufacturer,
+          price: row.price,
+          stock: -1,
+          status: row.status,
+          dosageForm: row.dosageForm,
+        }));
+        setDrugs((prev) => {
+          const exists = new Set(prev.map((d) => d.id));
+          return [...mapped.filter((d) => !exists.has(d.id)), ...prev];
+        });
+      })
+      .catch(() => {
+        // 服务端不可用时仅展示内置目录
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
 
   // 库存数取真实药品库存表，字典中未入库的药品显示“未维护”
   useEffect(() => {
@@ -136,7 +155,7 @@ export default function DrugDictPage() {
     });
   }, [drugs, searchText, category]);
 
-  const handleAdd = () => {
+  const handleAdd = async () => {
     if (!form.name.trim()) {
       toast.error('请输入药品名称');
       return;
@@ -146,29 +165,37 @@ export default function DrugDictPage() {
       toast.error('请输入正确的单价');
       return;
     }
-    const newDrug: DrugRow = {
-      id: `custom_${Date.now()}`,
-      code: `YP${String(drugs.length + 1).padStart(6, '0')}`,
-      name: form.name.trim(),
-      spec: form.spec.trim() || '-',
-      unit: form.unit.trim() || '盒',
-      category: form.dosageForm.trim() || '其他',
-      manufacturer: form.manufacturer.trim() || '-',
-      price: priceNum,
-      stock: -1,
-      status: 'on',
-    };
-    setDrugs((prev) => [newDrug, ...prev]);
-    // 保存到 localStorage
     try {
-      const existing = loadCustomDrugs();
-      localStorage.setItem(STORAGE_KEY, JSON.stringify([newDrug, ...existing]));
-    } catch {
-      // ignore
+      const saved = await createDrugDictEntry({
+        code: `YP${String(drugs.length + 1).padStart(6, '0')}`,
+        name: form.name.trim(),
+        spec: form.spec.trim() || '-',
+        unit: form.unit.trim() || '盒',
+        category: form.dosageForm.trim() || '其他',
+        manufacturer: form.manufacturer.trim() || '-',
+        price: priceNum,
+        dosageForm: form.dosageForm.trim() || undefined,
+      });
+      const newDrug: DrugRow = {
+        id: saved.id,
+        code: saved.code,
+        name: saved.name,
+        spec: saved.spec,
+        unit: saved.unit,
+        category: saved.category,
+        manufacturer: saved.manufacturer,
+        price: saved.price,
+        stock: -1,
+        status: 'on',
+        dosageForm: saved.dosageForm,
+      };
+      setDrugs((prev) => [newDrug, ...prev]);
+      setDialogOpen(false);
+      setForm({ name: '', spec: '', dosageForm: '', unit: '', price: '', manufacturer: '' });
+      toast.success(`已添加药品：${newDrug.name}`);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '药品保存失败');
     }
-    setDialogOpen(false);
-    setForm({ name: '', spec: '', dosageForm: '', unit: '', price: '', manufacturer: '' });
-    toast.success(`已添加药品：${newDrug.name}`);
   };
 
   return (

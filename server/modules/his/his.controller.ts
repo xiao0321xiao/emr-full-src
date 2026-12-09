@@ -2941,6 +2941,21 @@ export class HisController {
     return this.hisService.deleteEmergencyPatient(id);
   }
 
+  @Get('drug-dict')
+  async listDrugDictEntries(): Promise<Record<string, unknown>[]> {
+    return this.hisService.listDrugDictEntries();
+  }
+
+  @Post('drug-dict')
+  async createDrugDictEntry(@Body() dto: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.hisService.createDrugDictEntry(dto);
+  }
+
+  @Delete('drug-dict/:id')
+  async deleteDrugDictEntry(@Param('id') id: string): Promise<{ success: boolean }> {
+    return this.hisService.deleteDrugDictEntry(id);
+  }
+
   // 查询采购入库单列表（旧接口，兼容用）
   @Get('purchase-orders')
   async listPurchaseOrders(
