@@ -43,7 +43,7 @@ import {
   DropdownMenuItem,
 } from '@client/src/components/ui/dropdown-menu';
 import { toast } from 'sonner';
-import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
+import { listBeds, createBed, updateBed, deleteBed, listDepartments, type HisDepartment } from '@client/src/api/his';
 
 const STATUS_MAP: Record<string, { label: string; className: string }> = {
   empty: { label: '空床', className: 'bg-green-100 text-green-700 border-green-200' },
@@ -62,8 +62,6 @@ const BED_TYPE_MAP: Record<string, string> = {
 };
 
 const PAGE_SIZE = 20;
-const BEDS_PER_DEPT = 1000; // 每科1000张床位编制
-const BEDS_PER_ROOM = 4;    // 每间4床
 
 interface VirtualBed {
   id: string;
@@ -96,78 +94,62 @@ const EMPTY_FORM: BedFormData = {
   status: 'empty',
 };
 
-const STORAGE_KEY = 'his_bed_dict_custom';
-
-// 临床科室列表（只取临床科室用于床位编制）
-const CLINICAL_DEPTS = EXTRA_DEPARTMENTS.filter((d) => d.deptType === 'clinical');
-
-// 生成某科室的虚拟床位（第 N 页的数据）
-function generateBedsForDept(
-  dept: { id: string; name: string },
-  offset: number,
-  count: number,
-): VirtualBed[] {
-  const result: VirtualBed[] = [];
-  const deptCode = dept.id.split('-').pop() || dept.id;
-  const wards = ['一病区', '二病区', '三病区'];
-
-  for (let i = 0; i < count; i++) {
-    const bedIndex = offset + i;
-    if (bedIndex >= BEDS_PER_DEPT) break;
-    const roomNo = Math.floor(bedIndex / BEDS_PER_ROOM) + 1;
-    const bedInRoom = (bedIndex % BEDS_PER_ROOM) + 1;
-    const wardIndex = Math.floor(roomNo / 84) % wards.length; // 约83间房一个病区
-    const bedNo = `${String(roomNo).padStart(3, '0')}-${bedInRoom}`;
-    // 状态分布：约80%空床、10%在床、5%清洁、5%维修
-    const rand = (bedIndex * 37 + 7) % 100;
-    let status = 'empty';
-    if (rand < 65) status = 'empty';
-    else if (rand < 85) status = 'occupied';
-    else if (rand < 95) status = 'cleaning';
-    else status = 'maintenance';
-
-    const bedTypeRand = bedIndex % 20;
-    let bedType = 'general';
-    if (bedTypeRand === 0) bedType = 'vip';
-    else if (bedTypeRand === 5) bedType = 'isolation';
-
-    result.push({
-      id: `vbed_${deptCode}_${bedIndex}`,
-      deptId: dept.id,
-      deptName: dept.name,
-      bedNo,
-      ward: wards[wardIndex],
-      roomNo: String(roomNo),
-      bedType,
-      status,
-    });
-  }
-  return result;
-}
-
 export default function BedDictPage() {
-  const depts = CLINICAL_DEPTS;
+  const [depts, setDepts] = useState<Array<{ id: string; name: string }>>([]);
+  const [allBeds, setAllBeds] = useState<VirtualBed[]>([]);
+  const [loading, setLoading] = useState(false);
 
-  // 用户自定义床位（存储在 localStorage）
-  const [customBeds, setCustomBeds] = useState<VirtualBed[]>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      if (saved) return JSON.parse(saved) as VirtualBed[];
-    } catch {
-      // ignore
-    }
-    return [];
-  });
+  useEffect(() => {
+    void listDepartments('clinical')
+      .then((rows) => setDepts(rows.map((d: HisDepartment) => ({ id: d.id, name: d.name }))))
+      .catch(() => setDepts([]));
+  }, []);
 
-  // 保存自定义床位到 localStorage
-  const saveCustomBeds = useCallback((beds: VirtualBed[]) => {
-    setCustomBeds(beds);
+  const loadBeds = useCallback(async () => {
+    setLoading(true);
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(beds));
-    } catch {
-      // ignore
+      const first = await listBeds({ page: 1, pageSize: 500 });
+      const all: VirtualBed[] = [];
+      const mapBed = (bed: {
+        id: string;
+        deptId: string;
+        deptName?: string;
+        bedNo: string;
+        ward?: string;
+        roomNo?: string;
+        bedType: string;
+        status: string;
+        patientName?: string;
+      }): VirtualBed => ({
+        id: bed.id,
+        deptId: bed.deptId,
+        deptName: bed.deptName ?? '',
+        bedNo: bed.bedNo,
+        ward: bed.ward ?? '',
+        roomNo: bed.roomNo ?? '',
+        bedType: bed.bedType,
+        status: bed.status,
+        patientName: bed.patientName,
+        isCustom: true,
+      });
+      all.push(...first.items.map(mapBed));
+      const pages = Math.ceil(first.total / 500);
+      for (let p = 2; p <= pages; p += 1) {
+        const next = await listBeds({ page: p, pageSize: 500 });
+        all.push(...next.items.map(mapBed));
+      }
+      setAllBeds(all);
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '床位加载失败');
+      setAllBeds([]);
+    } finally {
+      setLoading(false);
     }
   }, []);
+
+  useEffect(() => {
+    void loadBeds();
+  }, [loadBeds]);
 
   const [page, setPage] = useState(1);
   const [deptId, setDeptId] = useState('');
@@ -180,107 +162,28 @@ export default function BedDictPage() {
 
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
 
-  // 计算总床位数
-  const total = useMemo(() => {
-    const activeDepts = deptId
-      ? depts.filter((d) => d.id === deptId)
-      : depts;
-    let baseCount = activeDepts.length * BEDS_PER_DEPT;
-    // 加上匹配筛选的自定义床位
-    const customCount = customBeds.filter(
-      (b) =>
-        (!deptId || b.deptId === deptId) &&
-        (!status || b.status === status) &&
-        (!keyword ||
-          b.bedNo.toLowerCase().includes(keyword.toLowerCase()) ||
-          b.roomNo.includes(keyword) ||
-          b.ward.includes(keyword)),
-    ).length;
-    return baseCount + customCount;
-  }, [depts, deptId, status, keyword, customBeds]);
+  const matchingBeds = useMemo(() => {
+    const kw = keyword.trim().toLowerCase();
+    return allBeds.filter((b) => {
+      if (deptId && b.deptId !== deptId) return false;
+      if (status && b.status !== status) return false;
+      if (!kw) return true;
+      return (
+        b.bedNo.toLowerCase().includes(kw) ||
+        b.roomNo.toLowerCase().includes(kw) ||
+        b.ward.toLowerCase().includes(kw) ||
+        b.deptName.toLowerCase().includes(kw)
+      );
+    });
+  }, [allBeds, deptId, status, keyword]);
 
+  const total = matchingBeds.length;
   const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
-  // 当前页的床位数据（虚拟生成 + 自定义）
   const items = useMemo<VirtualBed[]>(() => {
     const offset = (page - 1) * PAGE_SIZE;
-    const result: VirtualBed[] = [];
-
-    // 先加自定义床位（如果匹配筛选）
-    const matchingCustom = customBeds.filter(
-      (b) =>
-        (!deptId || b.deptId === deptId) &&
-        (!status || b.status === status) &&
-        (!keyword ||
-          b.bedNo.toLowerCase().includes(keyword.toLowerCase()) ||
-          b.roomNo.includes(keyword) ||
-          b.ward.includes(keyword)),
-    );
-
-    if (offset < matchingCustom.length) {
-      result.push(...matchingCustom.slice(offset, offset + PAGE_SIZE));
-    }
-
-    // 如果还不够，从虚拟床位中生成
-    if (result.length < PAGE_SIZE) {
-      const remaining = PAGE_SIZE - result.length;
-      const virtualOffset = Math.max(0, offset - matchingCustom.length);
-
-      if (deptId) {
-        // 单科室筛选
-        const dept = depts.find((d) => d.id === deptId);
-        if (dept) {
-          // 应用状态筛选
-          let generated = generateBedsForDept(dept, virtualOffset, remaining + 50);
-          if (status) {
-            generated = generated.filter((b) => b.status === status);
-          }
-          if (keyword) {
-            const kw = keyword.toLowerCase();
-            generated = generated.filter(
-              (b) =>
-                b.bedNo.toLowerCase().includes(kw) ||
-                b.roomNo.includes(keyword) ||
-                b.ward.includes(keyword),
-            );
-          }
-          result.push(...generated.slice(0, remaining));
-        }
-      } else {
-        // 全科室：按科室顺序生成
-        let deptIdx = 0;
-        let deptBedIdx = virtualOffset;
-        while (result.length < PAGE_SIZE && deptIdx < depts.length) {
-          const dept = depts[deptIdx];
-          if (deptBedIdx < BEDS_PER_DEPT) {
-            const bedsNeeded = PAGE_SIZE - result.length;
-            let generated = generateBedsForDept(dept, deptBedIdx, bedsNeeded + 20);
-            if (status) {
-              generated = generated.filter((b) => b.status === status);
-            }
-            if (keyword) {
-              const kw = keyword.toLowerCase();
-              generated = generated.filter(
-                (b) =>
-                  b.bedNo.toLowerCase().includes(kw) ||
-                  b.roomNo.includes(keyword) ||
-                  b.ward.includes(keyword),
-              );
-            }
-            if (generated.length > 0) {
-              result.push(...generated.slice(0, bedsNeeded));
-            }
-            deptBedIdx += 20; // 推进偏移量
-          } else {
-            deptIdx++;
-            deptBedIdx = 0;
-          }
-        }
-      }
-    }
-
-    return result.slice(0, PAGE_SIZE);
-  }, [page, deptId, status, keyword, depts, customBeds]);
+    return matchingBeds.slice(offset, offset + PAGE_SIZE);
+  }, [matchingBeds, page]);
 
   const handleSearch = (val: string) => {
     setKeyword(val);
@@ -320,7 +223,7 @@ export default function BedDictPage() {
     setDialogOpen(true);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!form.deptId) {
       toast.error('请选择科室');
       return;
@@ -330,90 +233,65 @@ export default function BedDictPage() {
       return;
     }
 
-    if (editingId) {
-      // 编辑：只有自定义床位能编辑
-      const bed = customBeds.find((b) => b.id === editingId);
-      if (!bed) {
-        toast.error('系统床位不支持编辑');
-        return;
+    try {
+      if (editingId) {
+        await updateBed(editingId, {
+          deptId: form.deptId,
+          bedNo: form.bedNo.trim(),
+          ward: form.ward.trim(),
+          roomNo: form.roomNo.trim(),
+          bedType: form.bedType,
+          status: form.status,
+        });
+        toast.success('更新成功');
+      } else {
+        await createBed({
+          deptId: form.deptId,
+          bedNo: form.bedNo.trim(),
+          ward: form.ward.trim(),
+          roomNo: form.roomNo.trim(),
+          bedType: form.bedType,
+          status: form.status,
+        });
+        toast.success('新增成功');
       }
-      const updated = customBeds.map((b) =>
-        b.id === editingId
-          ? {
-              ...b,
-              deptId: form.deptId,
-              deptName: getDeptName(form.deptId),
-              bedNo: form.bedNo.trim(),
-              ward: form.ward.trim(),
-              roomNo: form.roomNo.trim(),
-              bedType: form.bedType,
-              status: form.status,
-            }
-          : b,
-      );
-      saveCustomBeds(updated);
-      toast.success('更新成功');
-    } else {
-      // 新增
-      const newBed: VirtualBed = {
-        id: `custom_bed_${Date.now()}`,
-        deptId: form.deptId,
-        deptName: getDeptName(form.deptId),
-        bedNo: form.bedNo.trim(),
-        ward: form.ward.trim(),
-        roomNo: form.roomNo.trim(),
-        bedType: form.bedType,
-        status: form.status,
-        isCustom: true,
-      };
-      saveCustomBeds([newBed, ...customBeds]);
-      toast.success('新增成功');
-    }
-    setDialogOpen(false);
-  };
-
-  const handleDelete = (id: string) => {
-    const bed = customBeds.find((b) => b.id === id);
-    if (!bed) {
-      toast.error('系统床位不支持删除');
-      return;
-    }
-    const updated = customBeds.filter((b) => b.id !== id);
-    saveCustomBeds(updated);
-    toast.success('删除成功');
-    setDeleteConfirmId(null);
-    if (items.length === 1 && page > 1) {
-      setPage(page - 1);
+      setDialogOpen(false);
+      await loadBeds();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '床位保存失败');
     }
   };
 
-  const handleQuickStatusChange = (bed: VirtualBed, newStatus: string) => {
+  const handleDelete = async (id: string) => {
+    try {
+      await deleteBed(id);
+      toast.success('删除成功');
+      setDeleteConfirmId(null);
+      if (items.length === 1 && page > 1) {
+        setPage(page - 1);
+      }
+      await loadBeds();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '删除失败');
+    }
+  };
+
+  const handleQuickStatusChange = async (bed: VirtualBed, newStatus: string) => {
     if (bed.status === 'occupied') {
       toast.error('在床状态不能手动切换，请先办理出院');
       return;
     }
-    if (bed.isCustom) {
-      // 自定义床位直接更新
-      const updated = customBeds.map((b) =>
-        b.id === bed.id ? { ...b, status: newStatus } : b,
-      );
-      saveCustomBeds(updated);
+    try {
+      await updateBed(bed.id, { status: newStatus });
       toast.success('状态已更新');
-    } else {
-      // 虚拟床位：转成自定义床位并更新状态
-      const customBed: VirtualBed = {
-        ...bed,
-        isCustom: true,
-        status: newStatus,
-      };
-      // 同时从虚拟列表中"移除"通过添加到自定义列表
-      saveCustomBeds([customBed, ...customBeds]);
-      toast.success('状态已更新');
+      await loadBeds();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : '状态更新失败');
     }
   };
 
   // 总编制数（用于页面显示）
-  const total编制 = depts.length * BEDS_PER_DEPT;
+  const total编制 = allBeds.length;
 
   return (
     <div className="space-y-4">
@@ -422,8 +300,8 @@ export default function BedDictPage() {
         <div>
           <h1 className="text-2xl font-bold text-slate-800">床位字典</h1>
           <p className="text-sm text-slate-500 mt-1">
-            全院编制床位 {total编制.toLocaleString()} 张（每科{BEDS_PER_DEPT}床、每间{BEDS_PER_ROOM}床），当前筛选共{' '}
-            {total.toLocaleString()} 条
+            全院床位 {total编制.toLocaleString()} 张，当前筛选共 {total.toLocaleString()} 条
+            {loading ? '（加载中…）' : ''}
           </p>
         </div>
         <Button onClick={openCreateDialog}>
@@ -435,7 +313,7 @@ export default function BedDictPage() {
       {/* 编制概览卡片 */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3" data-ai-section-type="card-stat">
         {depts.slice(0, 4).map((dept) => {
-          const deptTotal = BEDS_PER_DEPT + customBeds.filter((b) => b.deptId === dept.id).length;
+          const deptTotal = allBeds.filter((b) => b.deptId === dept.id).length;
           return (
             <Card key={dept.id} className="hover:shadow-md transition-shadow">
               <CardContent className="p-4">
@@ -451,7 +329,7 @@ export default function BedDictPage() {
                     <div className="text-[11px] text-slate-400 mt-0.5">张床位</div>
                   </div>
                   <Badge variant="outline" className="bg-blue-50 text-blue-600 border-blue-200 text-xs">
-                    编制 {BEDS_PER_DEPT}
+                    实有 {deptTotal}
                   </Badge>
                 </div>
               </CardContent>
@@ -555,15 +433,9 @@ export default function BedDictPage() {
                         </Badge>
                       </TableCell>
                       <TableCell>
-                        {bed.isCustom ? (
-                          <Badge variant="outline" className="bg-purple-50 text-purple-600 border-purple-200 text-xs">
-                            自定义
-                          </Badge>
-                        ) : (
-                          <Badge variant="outline" className="bg-slate-50 text-slate-500 text-xs">
-                            编制床位
-                          </Badge>
-                        )}
+                        <Badge variant="outline" className="bg-slate-50 text-slate-500 text-xs">
+                          床位字典
+                        </Badge>
                       </TableCell>
                       <TableCell className="text-right">
                         <div className="flex items-center justify-end gap-2">
