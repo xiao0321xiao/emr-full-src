@@ -1295,5 +1295,41 @@ export async function listDocumentRecords(
   return res.data;
 }
 
+export interface HisRegistrationRecord {
+  id: string;
+  regNo: string;
+  patientName: string;
+  gender: '男' | '女';
+  age: number;
+  department: string;
+  doctor: string;
+  regType: '普通号' | '专家号' | '急诊号';
+  fee: number;
+  status: '已挂号' | '已就诊' | '已退号';
+  regTime: string;
+  outpatientNo?: string;
+  inpatientNo?: string;
+  ward?: string;
+  bedNo?: string;
+  admissionDate?: string;
+}
+
+export async function listRegistrations(): Promise<HisRegistrationRecord[]> {
+  const res = await axiosForBackend.get('/api/his/registrations');
+  return res.data;
+}
+
+export async function createRegistration(
+  data: Omit<HisRegistrationRecord, 'id' | 'regNo' | 'status' | 'regTime'>,
+): Promise<HisRegistrationRecord> {
+  const res = await axiosForBackend.post('/api/his/registrations', data);
+  return res.data;
+}
+
+export async function refundRegistration(id: string): Promise<HisRegistrationRecord> {
+  const res = await axiosForBackend.patch(`/api/his/registrations/${id}/refund`);
+  return res.data;
+}
+
 
 

@@ -2888,6 +2888,23 @@ export class HisController {
     return this.hisService.submitInventoryOrder(id);
   }
 
+  // ========== 门诊挂号 ==========
+
+  @Get('registrations')
+  async listRegistrations(): Promise<Record<string, unknown>[]> {
+    return this.hisService.listRegistrations();
+  }
+
+  @Post('registrations')
+  async createRegistration(@Body() dto: Record<string, unknown>): Promise<Record<string, unknown>> {
+    return this.hisService.createRegistration(dto);
+  }
+
+  @Patch('registrations/:id/refund')
+  async refundRegistration(@Param('id') id: string): Promise<Record<string, unknown>> {
+    return this.hisService.refundRegistration(id);
+  }
+
   // 查询采购入库单列表（旧接口，兼容用）
   @Get('purchase-orders')
   async listPurchaseOrders(

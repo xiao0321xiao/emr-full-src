@@ -40,6 +40,13 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import { toast } from 'sonner';
+import {
+  createRegistration,
+  listDepartments,
+  listRegistrations,
+  listUsers,
+  refundRegistration,
+} from '@client/src/api/his';
 
 type RegType = '普通号' | '专家号' | '急诊号';
 type RegStatus = '已挂号' | '已就诊' | '已退号';
@@ -69,17 +76,8 @@ const REG_TYPE_FEES: Record<RegType, number> = {
   '急诊号': 30,
 };
 
-function loadRegistrations(): RegistrationRecord[] {
-  try {
-    const raw = localStorage.getItem('his_registration_records');
-    return raw ? (JSON.parse(raw) as RegistrationRecord[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-const departments = ['内科', '外科', '儿科', '妇产科', '急诊科', '皮肤科', '眼科', '耳鼻喉科', '口腔科', '精神心理科'];
-const doctors = ['李医生', '王医生', '赵医生', '陈医生', '孙医生', '吴医生', '郑医生', '乐医生'];
+const departmentsDefault: string[] = [];
+const doctorsDefault: string[] = [];
 
 const statusMap: Record<RegStatus, { label: string; className: string }> = {
   '已挂号': { label: '已挂号', className: 'bg-blue-100 text-blue-700' },
@@ -88,15 +86,37 @@ const statusMap: Record<RegStatus, { label: string; className: string }> = {
 };
 
 export default function RegistrationPage() {
-  const [records, setRecords] = useState<RegistrationRecord[]>(() => loadRegistrations());
+  const [records, setRecords] = useState<RegistrationRecord[]>([]);
+  const [departments, setDepartments] = useState<string[]>(departmentsDefault);
+  const [doctors, setDoctors] = useState<string[]>(doctorsDefault);
   const [searchText, setSearchText] = useState('');
   const [deptFilter, setDeptFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
 
   useEffect(() => {
-    localStorage.setItem('his_registration_records', JSON.stringify(records));
-  }, [records]);
+    let cancelled = false;
+    listRegistrations()
+      .then((data) => {
+        if (!cancelled) setRecords(data ?? []);
+      })
+      .catch((err) => {
+        if (!cancelled) toast.error(err?.message || '挂号记录加载失败');
+      });
+    listDepartments('clinical')
+      .then((data) => {
+        if (!cancelled) setDepartments((data ?? []).map((item) => item.name));
+      })
+      .catch(() => undefined);
+    listUsers({ role: 'doctor' })
+      .then((data) => {
+        if (!cancelled) setDoctors((data?.items ?? []).map((item) => item.realName));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   // 表单状态
   const [formName, setFormName] = useState('');
@@ -139,7 +159,7 @@ export default function RegistrationPage() {
     setFormAdmissionDate('');
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!formName.trim()) {
       toast.error('请输入患者姓名');
       return;
@@ -154,34 +174,38 @@ export default function RegistrationPage() {
     }
 
     const fee = REG_TYPE_FEES[formRegType];
-    const now = new Date();
-    const newRecord: RegistrationRecord = {
-      id: formPatientId || `reg_${Date.now()}`,
-      regNo: `MZ${now.toISOString().slice(0, 10).replace(/-/g, '')}${String(records.length + 1).padStart(3, '0')}`,
-      patientName: formName.trim(),
-      gender: formGender,
-      age: Number(formAge) || 0,
-      department: formDept,
-      doctor: formDoctor,
-      regType: formRegType,
-      fee,
-      status: '已挂号',
-      regTime: now.toISOString().slice(0, 16).replace('T', ' '),
-      outpatientNo: formOutpatientNo || undefined,
-      inpatientNo: formInpatientNo || undefined,
-      ward: formWard || undefined,
-      bedNo: formBedNo || undefined,
-      admissionDate: formAdmissionDate || undefined,
-    };
-    setRecords((prev) => [newRecord, ...prev]);
-    toast.success(`挂号成功！${formName} - ${formRegType}，挂号费 ¥${fee}`);
-    setDialogOpen(false);
-    resetForm();
+    try {
+      const created = await createRegistration({
+        patientName: formName.trim(),
+        gender: formGender,
+        age: Number(formAge) || 0,
+        department: formDept,
+        doctor: formDoctor,
+        regType: formRegType,
+        fee,
+        outpatientNo: formOutpatientNo || undefined,
+        inpatientNo: formInpatientNo || undefined,
+        ward: formWard || undefined,
+        bedNo: formBedNo || undefined,
+        admissionDate: formAdmissionDate || undefined,
+      });
+      setRecords((prev) => [created, ...prev]);
+      toast.success(`挂号成功！${created.patientName} - ${created.regType}，挂号费 ¥${created.fee}`);
+      setDialogOpen(false);
+      resetForm();
+    } catch (err) {
+      toast.error((err as { message?: string })?.message || '挂号失败');
+    }
   };
 
-  const handleRefund = (id: string) => {
-    setRecords((prev) => prev.map((r) => (r.id === id ? { ...r, status: '已退号' as RegStatus } : r)));
-    toast.success('已办理退号');
+  const handleRefund = async (id: string) => {
+    try {
+      const updated = await refundRegistration(id);
+      setRecords((prev) => prev.map((r) => (r.id === id ? { ...r, status: updated.status } : r)));
+      toast.success('已办理退号');
+    } catch (err) {
+      toast.error((err as { message?: string })?.message || '退号失败');
+    }
   };
 
   return (
