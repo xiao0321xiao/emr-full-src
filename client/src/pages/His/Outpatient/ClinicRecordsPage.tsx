@@ -864,6 +864,8 @@ export default function ClinicRecordsPage() {
     setDetailRecord(record);
     setDetailLoading(true);
     setDetailAssessmentResults([]);
+    /* 切病历先把上一份病历的住院证清空，避免加载间隙点“查看住院证”看到别人的证 */
+    setHospitalCerts([]);
     try {
       const full = await getClinicRecord(record.id);
       setDetailRecord(full);
@@ -1724,28 +1726,32 @@ export default function ClinicRecordsPage() {
     }
   };
 
-  // 点击「查看住院证」按钮：已有数据直接打开第一条，无数据先拉取再决定
+  // 点击「查看住院证」按钮：每次都按当前病历 id 重新拉，杜绝用到上一份病历的缓存
   const handleViewHospitalCertClick = async (): Promise<void> => {
     if (!detailRecord) return;
-    if (hospitalCerts.length === 0) {
-      setHospitalCertLoading(true);
-      try {
-        const res = await listHospitalCertificates({
-          clinicRecordId: detailRecord.id,
-          page: 1,
-          pageSize: 50,
-        });
-        const certs = res.items || [];
-        setHospitalCerts(certs);
-      } catch (err: unknown) {
-        logger.error('查询住院证列表失败', err);
-        const msg =
-          (err as { response?: { data?: { error?: { message?: string } } } })
-            ?.response?.data?.error?.message || '查询住院证失败，请稍后重试';
-        toast.error(msg);
-      } finally {
-        setHospitalCertLoading(false);
+    setHospitalCertLoading(true);
+    try {
+      const res = await listHospitalCertificates({
+        clinicRecordId: detailRecord.id,
+        page: 1,
+        pageSize: 50,
+      });
+      const certs = res.items || [];
+      setHospitalCerts(certs);
+      if (!certs.length) {
+        toast.error('当前病历没有住院证');
+        return;
       }
+    } catch (err: unknown) {
+      logger.error('查询住院证列表失败', err);
+      const msg =
+        (err as { response?: { data?: { error?: { message?: string } } } })
+          ?.response?.data?.error?.message || '查询住院证失败，请稍后重试';
+      toast.error(msg);
+      setHospitalCerts([]);
+      return;
+    } finally {
+      setHospitalCertLoading(false);
     }
     setCertListOpen(true);
   };
