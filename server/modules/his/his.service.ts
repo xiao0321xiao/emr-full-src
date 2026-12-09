@@ -4622,6 +4622,38 @@ export class HisService implements OnModuleInit {
     return { success: true };
   }
 
+  private static readonly TREATMENT_ITEMS_KEY = 'his_treatment_items';
+
+  async getTreatmentItems(): Promise<Record<string, unknown>[]> {
+    const [row] = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, HisService.TREATMENT_ITEMS_KEY))
+      .limit(1);
+    if (!row) return [];
+    try {
+      const parsed = JSON.parse(row.settingValue);
+      return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async saveTreatmentItems(items: Record<string, unknown>[]): Promise<{ success: boolean; count: number }> {
+    const list = Array.isArray(items) ? items : [];
+    const value = JSON.stringify(list);
+    await this.db
+      .insert(appSettings)
+      .values({ settingKey: HisService.TREATMENT_ITEMS_KEY, settingValue: value })
+      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
+    this.addAuditLog({
+      action: 'save_treatment_items',
+      module: 'treatment_dict',
+      detail: `保存诊疗项目字典 ${list.length} 条`,
+    });
+    return { success: true, count: list.length };
+  }
+
   private generateOrderNo(type: HisInventoryOrderType): string {
     const prefix = type === 'purchase' ? 'CG' : type === 'outbound' ? 'CK' : 'PD';
     return `${prefix}${Date.now().toString().slice(-8)}${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`;
