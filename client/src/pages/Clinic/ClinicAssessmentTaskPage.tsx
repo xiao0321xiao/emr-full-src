@@ -870,6 +870,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
       if (genderParam) params.set('gender', genderParam);
       if (ageParam) params.set('age', ageParam);
       if (departmentParam) params.set('department', departmentParam);
+      if (selfParamKeys.length > 0) params.set('self', selfParamKeys.join(','));
       navigate(`/clinic/assessment-task?${params.toString()}`);
     };
     return (

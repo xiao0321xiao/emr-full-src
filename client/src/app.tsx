@@ -21,6 +21,7 @@ void getAllGlobalPatients();
 void syncGlobalPatientsFromApi().catch(() => {});
 
 import SiteGuard from './components/SiteGuard';
+import { GlobalAppBar } from './components/GlobalAppBar';
 import AdminAuthGuard from './components/AdminAuthGuard';
 import Layout from './components/Layout';
 import PageLoader from './components/PageLoader';
@@ -597,6 +598,7 @@ const RoutesComponent = () => {
       <DisclaimerModal />
     <HisAuthProvider>
       <SiteGuard>
+        <GlobalAppBar />
         <ErrorBoundary key={location.pathname} fallback={errorFallback}>
         <React.Suspense fallback={<PageLoader />}>
         <Routes>

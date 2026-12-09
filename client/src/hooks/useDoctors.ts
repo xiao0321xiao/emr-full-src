@@ -230,6 +230,7 @@ function hisUserToDoctor(user: HisUser): Doctor {
     id: user.id,
     name: user.realName,
     gender: user.gender,
+    empNo: user.employeeNo,
     department: dept,
     departments: depts,
     deptId: user.departmentId,
@@ -335,11 +336,16 @@ export function useDoctors(department?: string) {
         return deptList.some((deptName: string) => synSet.has(deptName));
       });
     }
-    // 排序：科主任置顶，其次按职称级别降序
+    // 排序：科主任置顶 → 工号 0002（科室副主任）紧随其后 → 其余按职称级别降序
+    const pinRank = (d: Doctor) => {
+      if (d.isDirector) return 0;
+      if (String(d.empNo || '') === '0002' || d.name === '黄昕柔') return 1;
+      return 2;
+    };
     return [...list].sort((a: Doctor, b: Doctor) => {
-      if (Boolean(a.isDirector) !== Boolean(b.isDirector)) {
-        return a.isDirector ? -1 : 1;
-      }
+      const pinA = pinRank(a);
+      const pinB = pinRank(b);
+      if (pinA !== pinB) return pinA - pinB;
       const rankA = getTitleRank(a.title);
       const rankB = getTitleRank(b.title);
       const rankOrder: Record<string, number> = {

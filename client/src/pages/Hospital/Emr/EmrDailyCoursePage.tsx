@@ -279,13 +279,31 @@ export default function EmrDailyCoursePage() {
 
   const handlePickDate = (date: Date | undefined) => {
     if (!date) return;
-    // 保留原时间部分，只替换日期
-    const timeMatch = editorDate.match(/(\d{1,2}:\d{2}(:\d{2})?)/);
-    const timePart = timeMatch ? timeMatch[1] : '09:00:00';
+    // 保留原时间部分，只替换日期（兼容 时/分 与 冒号 两种写法）
+    const timeMatch = editorDate.match(/(\d{1,2})[:时](\d{1,2})/);
+    const hh = timeMatch ? String(timeMatch[1]).padStart(2, '0') : '09';
+    const mm = timeMatch ? String(timeMatch[2]).padStart(2, '0') : '00';
     const y = date.getFullYear();
     const m = String(date.getMonth() + 1).padStart(2, '0');
     const d = String(date.getDate()).padStart(2, '0');
-    setEditorDate(`${y}/${m}/${d} ${timePart}`);
+    setEditorDate(`${y}/${m}/${d} ${hh}:${mm}:00`);
+  };
+
+  /* 记录时间：单独取 HH:mm，改时间时保留原日期 */
+  const editorTimeValue = (): string => {
+    const timeMatch = editorDate.match(/(\d{1,2})[:时](\d{1,2})/);
+    if (!timeMatch) return '09:00';
+    return `${String(timeMatch[1]).padStart(2, '0')}:${String(timeMatch[2]).padStart(2, '0')}`;
+  };
+
+  const handlePickTime = (value: string) => {
+    if (!value) return;
+    const dm = editorDate.match(/(\d{4})[\/\-年](\d{1,2})[\/\-月](\d{1,2})/);
+    const now = new Date();
+    const y = dm ? dm[1] : String(now.getFullYear());
+    const m = dm ? String(dm[2]).padStart(2, '0') : String(now.getMonth() + 1).padStart(2, '0');
+    const d = dm ? String(dm[3]).padStart(2, '0') : String(now.getDate()).padStart(2, '0');
+    setEditorDate(`${y}/${m}/${d} ${value}:00`);
   };
 
   const handleSaveEditor = () => {
@@ -790,11 +808,11 @@ export default function EmrDailyCoursePage() {
             />
             <div className="flex items-center gap-3">
               <span className="text-sm text-slate-600 shrink-0">签名医生：</span>
-              <div className="w-48">
+              <div className="min-w-[180px]">
                 <SignatureSelect
                   role="doctor"
                   value={editorDoctor || undefined}
-                  label=""
+                  label={editorDoctor ? '' : '选择签名医师'}
                   editable
                   variant="button"
                   onSelect={(doc) => setEditorDoctor(doc.name)}
@@ -802,13 +820,13 @@ export default function EmrDailyCoursePage() {
                 />
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-3 flex-wrap">
               <span className="text-sm text-slate-600 shrink-0 w-20">记录日期：</span>
               <Popover>
                 <PopoverTrigger asChild>
                   <Button variant="outline" size="sm" className="w-48 justify-start font-normal">
                     <Clock className="w-4 h-4 mr-2 text-slate-500" />
-                    {editorDate || '选择日期'}
+                    {editorDate.split(' ')[0] || '选择日期'}
                   </Button>
                 </PopoverTrigger>
                 <PopoverContent className="w-auto p-0" align="start">
@@ -820,6 +838,12 @@ export default function EmrDailyCoursePage() {
                   />
                 </PopoverContent>
               </Popover>
+              <Input
+                type="time"
+                value={editorTimeValue()}
+                onChange={(e) => handlePickTime(e.target.value)}
+                className="w-32 text-sm"
+              />
               <Input
                 type="text"
                 value={editorDate}
@@ -848,7 +872,11 @@ export default function EmrDailyCoursePage() {
         docTitle="日常病程记录"
         patient={patient}
         currentText={editorContent}
-        onApply={setEditorContent}
+        onApply={(text) => {
+          /* AI 写好的病程正文要落进“新增/编辑病程记录”弹窗，由医师选签名医生和时间后保存 */
+          if (!showEditor) handleOpenEditorNew();
+          setEditorContent(text);
+        }}
       />
     </div>
   );

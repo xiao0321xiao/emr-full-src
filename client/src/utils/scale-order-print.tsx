@@ -1,5 +1,7 @@
 /**
  * 心理量表检查单（开单凭条）HTML 生成
+ * 版式照《心理评估申请单》纸质单据复刻：抬头院徽+院名、执行科室与标题在框线外、
+ * 表头三行字段网格、病历摘要 / 检查 / 检查理由 / 检查部位及要求 / 注意事项 / 申请医师 / 地址。
  * 门诊编辑页与病历查看页共用同一份版式，避免两处样式跑偏。
  */
 import { QRCodeSVG } from 'qrcode.react';
@@ -21,15 +23,7 @@ export interface ScaleOrderRow {
   converted?: boolean;
 }
 
-const escapeHtml = (str: unknown): string =>
-  String(str ?? '')
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-
-export function buildScaleOrderHtml(opts: {
+export interface ScaleOrderOptions {
   rows: ScaleOrderRow[];
   patientName: string;
   gender: string;
@@ -41,7 +35,101 @@ export function buildScaleOrderHtml(opts: {
   hospitalName?: string;
   hospitalEnName?: string;
   doctorNames?: string[];
-}): string {
+  /** 诊断（多个用分号连接） */
+  diagnosis?: string;
+  /** 床号，门诊单一般为空 */
+  bedNo?: string;
+  /** 费别，默认「自费」 */
+  feeType?: string;
+  /** 申请单编号，不传则按就诊日期 + 病案号派生 */
+  applyNo?: string;
+  /** 病历摘要 */
+  summary?: string;
+  /** 检查内容 */
+  exam?: string;
+  /** 检查理由，默认「检查」 */
+  examReason?: string;
+  /** 检查地址（如「新综合楼4楼东」） */
+  location?: string;
+  /** 注意事项，不传写「无」 */
+  notice?: string;
+  /** 申请时间，默认取打印时刻 */
+  applyTime?: string;
+  /** 签名取图方式，默认走医生签名库 */
+  signatureFor?: (name: string) => string;
+}
+
+const escapeHtml = (str: unknown): string =>
+  String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+const pad2 = (n: number): string => String(n).padStart(2, '0');
+
+/** 申请时间：yyyy-MM-dd HH:mm:ss */
+const formatApplyTime = (): string => {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(
+    d.getMinutes(),
+  )}:${pad2(d.getSeconds())}`;
+};
+
+/** 申请单编号：03 + YYMMDD + 病案号后 8 位（缺位补 0），无病案号时用时间戳后 8 位 */
+const buildApplyNo = (visitDate: string, recordNo: string): string => {
+  const parsed = new Date(String(visitDate || '').replace(/\./g, '-').replace(/年|月/g, '-').replace(/日/g, ''));
+  const base = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  const ymd = `${pad2(base.getFullYear() % 100)}${pad2(base.getMonth() + 1)}${pad2(base.getDate())}`;
+  const digits = String(recordNo || '').replace(/[^0-9]/g, '');
+  const tail = digits ? digits.slice(-8).padStart(8, '0') : String(Date.now()).slice(-8);
+  return `03${ymd}${tail}`;
+};
+
+/** 姓名/年龄等字段值留空时保持格子空白，不塞占位符 */
+const val = (v?: string): string => escapeHtml(String(v ?? '').trim());
+
+const endWithDot = (text: string): string => (/[。！？.!?]$/.test(text) ? text : `${text}。`);
+
+/** 病历摘要：按纸质申请单的写法把主诉、现病史、既往史串成一段 */
+export const buildClinicSummary = (rec: {
+  chiefComplaint?: string;
+  presentIllness?: string;
+  pastHistory?: string;
+}): string => {
+  const cc = String(rec.chiefComplaint || '').trim().replace(/^主诉[:：]\s*/, '');
+  const pi = String(rec.presentIllness || '').trim().replace(/^现病史[:：]\s*/, '');
+  const ph = String(rec.pastHistory || '').trim().replace(/^既往史[:：]\s*/, '');
+  const parts: string[] = [];
+  if (cc) parts.push(`患者以“${cc.replace(/[。.]$/, '')}”来诊。`);
+  if (pi) parts.push(`现病史：${endWithDot(pi)}`);
+  if (ph) parts.push(`既往史：${endWithDot(ph)}`);
+  return parts.join('');
+};
+
+/** 诊断：取各项诊断名，疑似诊断前加「疑似」 */
+export const buildDiagnosisText = (
+  items?: {
+    displayName?: string;
+    customName?: string;
+    diseaseName?: string;
+    name?: string;
+    isSuspected?: boolean;
+  }[],
+): string =>
+  (items || [])
+    .map((d) => {
+      // 不同来源的诊断条目字段不统一（displayName / customName / diseaseName / name），逐个兜底
+      const raw = d.customName || d.displayName || d.diseaseName || d.name || '';
+      const name = String(raw).trim();
+      if (!name) return '';
+      return `${d.isSuspected ? '疑似' : ''}${name}`;
+    })
+    .filter(Boolean)
+    .join('；');
+
+export function buildScaleOrderHtml(opts: ScaleOrderOptions): string {
   const {
     rows,
     patientName,
@@ -51,10 +139,22 @@ export function buildScaleOrderHtml(opts: {
     recordNo,
     visitDate,
     clinicRecordId,
+    doctorNames = [],
     hospitalName = '奶龙国第一人民医院',
     hospitalEnName = "NAILONGUO FIRST PEOPLE'S HOSPITAL",
-    doctorNames = [],
+    diagnosis = '',
+    bedNo = '',
+    feeType = '自费',
+    summary = '',
+    exam = '',
+    examReason = '检查',
+    location = '',
+    signatureFor = getDoctorSignature,
   } = opts;
+
+  const applyNo = (opts.applyNo || '').trim() || buildApplyNo(visitDate, recordNo);
+  const applyTime = (opts.applyTime || '').trim() || formatApplyTime();
+  const deptName = (department || '').trim();
 
   const pending = rows.filter((r) => !r.done && !r.external && r.self).map((r) => r.key);
   /** 其中由医生从「他评」转成患者作答的项，状态与说明都要和纯自评区分开 */
@@ -69,137 +169,179 @@ export function buildScaleOrderHtml(opts: {
     if (gender) params.set('gender', gender);
     if (age) params.set('age', age);
     if (department) params.set('department', department);
+    // 患者扫码时通常未登录，读不到病历详情；把「他评转患者作答」的 key 带进链接
+    const convertedKeys = rows
+      .filter((r) => !r.done && !r.external && r.self && r.converted)
+      .map((r) => r.key);
+    if (convertedKeys.length > 0) params.set('self', convertedKeys.join(','));
     const url = resolveShareUrl(`/clinic/assessment-task?${params.toString()}`);
     qrSvg = renderToStaticMarkup(
       <QRCodeSVG value={url} size={150} level="M" includeMargin={false} />,
     );
   }
 
-  const tableRows = rows.length > 0
+  // 「（自评）/（他评）」由状态标注说明，名称里去掉可少折行
+  const cleanName = (it: ScaleOrderRow): string =>
+    it.name.replace(/（他评）|\(他评\)|（自评）|\(自评\)/g, '').trim();
+
+  const statusOf = (it: ScaleOrderRow): string =>
+    it.done ? '已完成' : it.external ? '需外部施测' : it.self ? '待患者扫码作答' : '待医护评定';
+
+  const orderLines = rows.length > 0
     ? rows
         .map((it, idx) => {
-          const status = it.done ? '已完成' : it.external ? '需外部施测' : it.self ? '待患者作答' : '待医护评定';
-          const color = it.done ? '#2f855a' : it.external ? '#b7791f' : '#1a202c';
-          // 「（自评）/（他评）」由状态列说明，名称里去掉可少折行；他评转作答的另标「原他评·已转作答」
-          const baseName = it.name.replace(/（他评）|\(他评\)|（自评）|\(自评\)/g, '').trim();
-          const rowName = it.converted ? `${baseName}（原他评·已转作答）` : baseName;
-          return `
-        <tr>
-          <td style="text-align:center;width:3em;">${idx + 1}</td>
-          <td>${escapeHtml(rowName)}</td>
-          <td style="text-align:center;width:8em;color:${color};">${status}</td>
-        </tr>`;
+          const baseName = cleanName(it);
+          const name = it.converted ? `${baseName}（原他评·已转作答）` : baseName;
+          const badge = it.done ? '' : `〔${statusOf(it)}〕`;
+          return `<div class="item">${idx + 1}. ${escapeHtml(name)}${badge}</div>`;
         })
         .join('')
-    : '<tr><td colspan="3" style="text-align:center;color:#94a3b8;padding:16px 0;">暂未选择心理量表</td></tr>';
+    : '<div class="item">暂未选择心理量表</div>';
+
+  // 注意事项没有专门内容时按纸质单据习惯写「无」，不留空冒号
+  const noticeText = (opts.notice || '').trim() || '无';
 
   const doctorsHtml = doctorNames
     .filter(Boolean)
     .map((name) => {
-      const sig = getDoctorSignature(name);
-      return `<div class="print-sign-doctor">
-        <span>${escapeHtml(name)}</span>
-        ${sig ? `<img src="${sig}" alt="${escapeHtml(name)}签名" />` : ''}
-      </div>`;
+      const sig = signatureFor(name);
+      return `<span class="doc">${escapeHtml(name)}${sig ? `<img src="${sig}" alt="${escapeHtml(name)}签名" />` : ''}</span>`;
     })
     .join('');
 
-  const hName = hospitalName || '奶龙国第一人民医院';
-  const hEn = hospitalEnName || '';
-
-  // 底部说明：只要不是“全部待患者扫码”，就说明清楚“几项能扫、其余为什么不用扫”
-  // 有“他评转患者作答”的项时，即使全部待扫也要写说明，避免表格里出现（他评）却标成可扫码自评而无解释。
-  const convertedNote = convertedPending > 0
-    ? `；含 ${convertedPending} 项原为他评、已由医生转为患者作答`
-    : '';
-  const noteHtml =
-    rows.length === 0 || (pending.length === rows.length && convertedPending === 0)
-      ? ''
-      : pending.length === 0
-        ? `<div style="margin-top:8px;font-size:12px;line-height:1.6;color:#64748b;">说明：共 ${rows.length} 项，本单没有需要患者扫码作答的量表；标注「待医护评定」的项由医师或护士在病历页完成，已完成的项无需重复作答。</div>`
-        : `<div style="margin-top:8px;font-size:12px;line-height:1.6;color:#64748b;">说明：共 ${rows.length} 项，其中 ${pending.length} 项可在手机上扫码作答（未完成、需患者作答${convertedNote}）；已完成项无需重做，标「待医护评定」的项由医师或护士在病历页完成。</div>`;
+  const summaryHtml = summary
+    ? `<p>${escapeHtml(summary)}</p>`
+    : '<p style="text-indent:0;color:#000">&nbsp;</p>';
 
   return `<!DOCTYPE html>
-<html><head><meta charset="utf-8">
-<title>心理量表检查单</title>
+<html lang="zh-CN"><head><meta charset="utf-8">
+<title>心理评估申请单</title>
 <style>
-  @page {
-    size: A4 portrait;
-    margin: 15mm;
-    @bottom-center {
-      content: "第 " counter(page) " 页 共 " counter(pages) " 页";
-      font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", sans-serif;
-      font-size: 10px;
-      color: #94a3b8;
-    }
+  @page { size: A4 portrait; margin: 13mm; }
+  * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html, body { margin: 0; background: #fff; }
+  /* 屏幕预览靠 body padding 留边，打印时交给 @page 的 13mm，避免双层留白 */
+  @media screen { body { padding: 13mm; } }
+  @media print { body { padding: 0; } }
+  .sheet {
+    width: 184mm; margin: 0 auto; padding-bottom: 2px;
+    font-family: "SimSun", "宋体", "Noto Serif CJK SC", serif;
+    font-size: 9pt; line-height: 1.55; color: #000;
   }
-  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 16mm 15mm; }
-  .print-header { display: flex; flex-direction: column; align-items: center; gap: 8px; }
-  .print-logo-wrap { display: flex; align-items: center; justify-content: center; gap: 6px; }
-  .print-logo { width: 64px; height: 64px; flex: 0 0 auto; border-radius: 50%; object-fit: cover; }
-  .print-hospital-text { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-start; justify-content: center; min-width: 0; }
-  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; white-space: nowrap; text-align: left; letter-spacing: 1px; }
-  .print-hospital-en { font-size: 10px; color: #64748b; margin-top: 2px; font-family: Georgia, serif; white-space: nowrap; text-align: left; letter-spacing: 0.12em; width: 100%; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 12px 0 18px 0; letter-spacing: 0.2em; }
-  .print-info-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px 16px; font-size: 13px; margin-bottom: 16px; }
-  .print-info-item { display: flex; }
-  .print-info-label { color: #64748b; flex-shrink: 0; }
-  .print-info-value { color: #1a202c; flex: 1; }
-  .scale-table { width: 100%; border-collapse: collapse; font-size: 14px; }
-  .scale-table th, .scale-table td { border: 1px solid #cbd5e0; padding: 8px 10px; }
-  .scale-table th { background: #edf2f7; font-weight: bold; color: #1e293b; white-space: nowrap; }
-  .order-body { display: flex; gap: 20px; align-items: flex-start; }
-  .order-table-wrap { flex: 1 1 auto; min-width: 0; }
-  .order-qr { flex: 0 0 170px; display: flex; flex-direction: column; align-items: center; gap: 8px; }
-  .order-qr .qr-box { border: 1px solid #e2e8f0; padding: 8px; background: #fff; }
-  .order-qr .qr-text { font-size: 12px; color: #2c5282; text-align: center; }
-  .print-sign-area { margin-top: 36px; position: relative; }
-  .print-sign-block { display: flex; align-items: center; justify-content: flex-end; }
-  .print-sign-label { font-size: 14px; color: #1a202c; flex: 0 0 auto; margin-right: 12px; }
-  .print-sign-doctors { display: flex; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 18px; flex: 0 0 auto; min-height: 60px; }
-  .print-sign-doctor { display: inline-flex; flex-direction: row; align-items: center; gap: 8px; }
-  .print-sign-doctor span { font-size: 13px; color: #1a202c; }
-  .print-sign-doctor img { height: 42px; width: auto; object-fit: contain; background: transparent; image-rendering: auto; filter: contrast(1.15) brightness(0.95); }
-  .print-date { text-align: right; font-size: 13px; color: #475569; margin-top: 12px; }
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-  img { max-width: 100%; }
-</style></head><body>
-  <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${NAILONG_EMBLEM_DATA_URL}" class="print-logo" alt="院徽" />
-      <div class="print-hospital-text">
-        <div class="print-hospital-name">${escapeHtml(hName)}</div>
-        <div class="print-hospital-en">${escapeHtml(hEn)}</div>
-      </div>
+  .hdr { display: flex; align-items: center; justify-content: center; gap: 2.2mm; margin-bottom: 2.2mm; }
+  .hdr img { width: 11mm; height: 11mm; border-radius: 50%; object-fit: cover; }
+  .hdr .cn { font-size: 15pt; font-weight: bold; letter-spacing: 2.5px; line-height: 1.15; }
+  .hdr .en { font-size: 6.5pt; font-family: Georgia, "Times New Roman", serif; letter-spacing: 0.12em; line-height: 1.2; margin-top: 0.4mm; }
+  .top { position: relative; height: 15mm; }
+  .top .dept { position: absolute; left: 1mm; top: 4.6mm; }
+  .top .ttl { text-align: center; padding-top: 1.4mm; font-size: 16pt; font-weight: bold; letter-spacing: 1.6px; }
+  /* border-collapse: separate + 逐格画右边/下边：
+     collapse 模式下外框那一 1px 会落在节点边界外，导出图片（html-to-image 抓节点尺寸）
+     时整圈外框会被裁掉；separate 时所有线都在节点内，导出、打印都不丢边。 */
+  /* 右边/下边留 1~2px 余量：导出图片时节点边界按像素取整会吃掉最外 1px，
+     表格宽度比试卷纸略窄，右侧竖线和最下面横线就不会被裁掉。 */
+  table.form { width: calc(100% - 2px); border-collapse: separate; border-spacing: 0; table-layout: fixed;
+    border-top: 1px solid #000; border-left: 1px solid #000; }
+  table.form td { border-right: 1px solid #000; border-bottom: 1px solid #000; padding: 1.2mm 2mm; vertical-align: middle; white-space: nowrap; }
+  table.form td.para { vertical-align: top; padding: 1.8mm 2.2mm; white-space: normal; }
+  /* 诊断可能很长（双相障碍+亚型+鉴别），这一格必须能换行，不能压到右侧「科别」格里 */
+  table.form td.dx { white-space: normal; word-break: break-all; overflow-wrap: anywhere; line-height: 1.45; vertical-align: middle; }
+  table.form td.para p { margin: 0; text-indent: 2em; }
+  table.form td.para .item { display: block; text-indent: 2em; }
+  table.form td.sign { border-right: 1px solid #000; }
+  table.form td.sign .t { display: inline-block; margin-left: 62mm; }
+  table.form td.sign .doc { display: inline-flex; align-items: center; gap: 1mm; }
+  table.form td.sign .doc img { height: 7mm; width: auto; object-fit: contain; vertical-align: middle; }
+  .fld { display: inline-block; }
+  .fld.w32 { width: 32mm; }
+  /* 性别 / 年龄 同占申请单编号那一列的宽度：内嵌表格撑出中间竖线，
+     两格各占一半、文字都靠左留 2mm，外框线仍由外层单元格给 */
+  table.form td.pair { padding: 0; }
+  table.form table.pair-t { width: 100%; height: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; }
+  table.form table.pair-t td { border-right: 0; border-bottom: 0; padding: 1.2mm 2mm; }
+  table.form table.pair-t td.sex { width: 50%; border-right: 1px solid #000; }
+  table.form table.pair-t td.age { width: 50%; }
+  .qr-box { display: flex; flex-direction: column; align-items: center; width: 24mm; margin: 3mm auto 1mm auto; }
+  .qr-box svg { width: 24mm; height: 24mm; display: block; }
+  .qr-box .cap { font-size: 7.5pt; line-height: 1.25; margin-top: 0.8mm; }
+  @media print { html, body { background: #fff; } }
+</style></head>
+<body><div class="sheet">
+
+  <div class="hdr">
+    <img src="${NAILONG_EMBLEM_DATA_URL}" alt="院徽" />
+    <div>
+      <div class="cn">${escapeHtml(hospitalName)}</div>
+      <div class="en">${escapeHtml(hospitalEnName)}</div>
     </div>
   </div>
-  <h1 class="print-title">心理量表检查单</h1>
-  <div class="print-info-grid">
-    <div class="print-info-item"><span class="print-info-label">姓&#12288;&#12288;名：</span><span class="print-info-value">${escapeHtml(patientName)}</span></div>
-    <div class="print-info-item"><span class="print-info-label">性&#12288;&#12288;别：</span><span class="print-info-value">${escapeHtml(gender)}</span></div>
-    <div class="print-info-item"><span class="print-info-label">年&#12288;&#12288;龄：</span><span class="print-info-value">${escapeHtml(age)}岁</span></div>
-    <div class="print-info-item"><span class="print-info-label">科&#12288;&#12288;室：</span><span class="print-info-value">${escapeHtml(department)}</span></div>
-    <div class="print-info-item"><span class="print-info-label">病&#12288;历&#12288;号：</span><span class="print-info-value">${escapeHtml(recordNo)}</span></div>
-    <div class="print-info-item"><span class="print-info-label">就诊日期：</span><span class="print-info-value">${escapeHtml(visitDate)}</span></div>
+
+  <div class="top">
+    <span class="dept">执行科室：${val(deptName)}</span>
+    <div class="ttl">心理评估申请单</div>
   </div>
-  <div class="order-body">
-    <div class="order-table-wrap">
-      <table class="scale-table">
-        <thead><tr><th>序号</th><th>量表名称</th><th>状态</th></tr></thead>
-        <tbody>${tableRows}</tbody>
-      </table>
-      ${rows.some((i) => i.external) ? '<div style="margin-top:8px;font-size:12px;line-height:1.6;color:#b7791f;">备注：标注「需外部施测」的量表暂无本地题本，请在纸质或外部系统完成后由医师录入结果。</div>' : ''}
-      ${noteHtml}
-    </div>
-    ${qrSvg ? `<div class="order-qr"><div class="qr-box">${qrSvg}</div><div class="qr-text">扫码作答 ${pending.length} 项<br/>（${convertedPending > 0 ? '含已转患者作答的他评量表' : '仅未完成、需患者作答'}）</div></div>` : ''}
-  </div>
-  <div class="print-sign-area">
-    <div class="print-sign-block">
-      <div class="print-sign-label">医师签名：</div>
-      <div class="print-sign-doctors">${doctorsHtml}</div>
-    </div>
-    <div class="print-date">就诊日期：${escapeHtml(visitDate)}</div>
-  </div>
-</body></html>`;
+
+  <table class="form">
+    <colgroup><col style="width:35%"><col style="width:24%"><col style="width:41%"></colgroup>
+
+    <tr>
+      <td>病案号：${val(recordNo)}</td>
+      <td>姓&#12288;名：${val(patientName)}</td>
+      <td>申请单编号：${val(applyNo)}</td>
+    </tr>
+    <tr>
+      <td>床&#12288;号：${val(bedNo)}</td>
+      <td>费&#12288;别：${val(feeType)}</td>
+      <td class="pair">
+        <table class="pair-t"><tr>
+          <td class="sex">性&#12288;别：${val(gender)}</td>
+          <td class="age">年&#12288;龄：${val(age)}${age ? '岁' : ''}</td>
+        </tr></table>
+      </td>
+    </tr>
+    <tr>
+      <td colspan="2" class="dx">诊断：${val(diagnosis)}</td>
+      <td>科&#12288;别：${val(deptName)}</td>
+    </tr>
+
+    <tr>
+      <td class="para" colspan="3" style="height:61mm">
+        <span>病历摘要：</span>
+        ${summaryHtml}
+      </td>
+    </tr>
+
+    <tr>
+      <td class="para" colspan="3"><span>检查：</span>${escapeHtml(exam)}</td>
+    </tr>
+
+    <tr>
+      <td class="para" colspan="3"><span>检查理由：</span>${escapeHtml(examReason)}</td>
+    </tr>
+
+    <tr>
+      <td class="para" colspan="3" style="height:52mm">
+        <span>检查部位及要求：</span>
+        ${orderLines}
+        ${rows.some((i) => i.external) ? '<div class="item">注：标〔需外部施测〕的量表暂无本地题本，需在纸质或外部系统完成后由医师录入结果。</div>' : ''}
+        ${pending.length > 0 ? `<div class="item">注：标〔待患者扫码作答〕的共 ${pending.length} 项${convertedPending > 0 ? `（含 ${convertedPending} 项原为他评、已由医生转为患者作答）` : ''}，患者扫码后在线作答；标〔待医护评定〕的由医师或护士在病历页录入。</div>` : ''}
+        ${qrSvg ? `<div class="qr-box">${qrSvg}<div class="cap">扫码作答 ${pending.length} 项</div></div>` : ''}
+      </td>
+    </tr>
+
+    <tr>
+      <td class="para" colspan="3">注意事项：${escapeHtml(noticeText)}</td>
+    </tr>
+
+    <tr>
+      <td class="sign" colspan="3">申请医师：${doctorsHtml}<span class="t">申请时间：${val(applyTime)}</span></td>
+    </tr>
+
+    <tr>
+      <td class="para" colspan="3" style="height:11mm">地址：<span style="display:inline-block; margin-left:12mm">${val(location)}</span></td>
+    </tr>
+  </table>
+
+</div></body></html>`;
 }
 

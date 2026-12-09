@@ -93,6 +93,7 @@ import {
   getAssessmentScaleDisplayName,
   cleanPendingMarkers,
   normalizeAuxExamText,
+  readScaleSelfKeys,
   type AuxExamCheckedItem,
   type ParsedAuxExamResult,
   TREATMENT_PLAN_TABS,
@@ -2164,8 +2165,12 @@ export default function ClinicRecordsPage() {
       pendingKeys = scaleKeys.filter((k) => !doneKeys.has(k.toLowerCase()));
       if (pendingKeys.length === 0) return null;
     }
+    const selfKeys = readScaleSelfKeys(
+      detailRecord as typeof detailRecord & { scaleSelfKeys?: string[]; signatureHidden?: string[] },
+    );
+    const selfQuery = selfKeys.length > 0 ? `&self=${encodeURIComponent(selfKeys.join(','))}` : '';
     const qrUrl = resolveShareUrl(
-      `/clinic/assessment-task?scales=${pendingKeys.join(',')}&clinicRecordId=${detailRecord.id}`,
+      `/clinic/assessment-task?scales=${pendingKeys.join(',')}&clinicRecordId=${detailRecord.id}${selfQuery}`,
     );
     return (
       <div className="flex flex-col items-center gap-1.5 mt-2">

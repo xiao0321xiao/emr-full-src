@@ -24,7 +24,16 @@ interface DoctorSelectProps {
   onMultiChange?: (doctors: Doctor[]) => void;
   /** 初始科室过滤值，不传则默认全部科室；与内部科室筛选 tab 联动 */
   deptFilter?: string;
+  /** 面板开合回调（外层弹窗需要临时放开 overflow 时用） */
+  onPanelOpenChange?: (open: boolean) => void;
 }
+
+const TITLE_RANK: Record<string, number> = {
+  主任医师: 5,
+  副主任医师: 4,
+  主治医师: 3,
+  住院医师: 2,
+};
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -41,6 +50,7 @@ export function DoctorSelect({
   multiValue = [],
   onMultiChange,
   deptFilter: initialDeptFilter = '全部科室',
+  onPanelOpenChange,
 }: DoctorSelectProps) {
   const { doctors, loading, addDoctor } = useDoctors();
   const { departments: allDepartments, loading: deptLoading } = useDepartmentSearch();
@@ -101,18 +111,23 @@ export function DoctorSelect({
     const priorityDept = (deptFilter && deptFilter !== '全部科室')
       ? deptFilter
       : preferredDept;
-    if (priorityDept) {
-      baseDoctors.sort((a: Doctor, b: Doctor) => {
+    /* 排序：科主任（乐可，1 号医生）永远置顶 → 本科室优先 → 职称高到低 → 姓名 */
+    baseDoctors.sort((a: Doctor, b: Doctor) => {
+      const aDir = a.isDirector || a.isAllDepartments ? 0 : 1;
+      const bDir = b.isDirector || b.isAllDepartments ? 0 : 1;
+      if (aDir !== bDir) return aDir - bDir;
+      if (priorityDept) {
         const aDepts = a.departments && a.departments.length > 0 ? a.departments : [a.department];
         const bDepts = b.departments && b.departments.length > 0 ? b.departments : [b.department];
         const aInDept = a.isAllDepartments || aDepts.includes(priorityDept) ? 0 : 1;
         const bInDept = b.isAllDepartments || bDepts.includes(priorityDept) ? 0 : 1;
         if (aInDept !== bInDept) return aInDept - bInDept;
-        return a.name.localeCompare(b.name, 'zh-CN');
-      });
-    } else {
-      baseDoctors.sort((a: Doctor, b: Doctor) => a.name.localeCompare(b.name, 'zh-CN'));
-    }
+      }
+      const ra = TITLE_RANK[a.title || ''] ?? 0;
+      const rb = TITLE_RANK[b.title || ''] ?? 0;
+      if (ra !== rb) return rb - ra;
+      return a.name.localeCompare(b.name, 'zh-CN');
+    });
 
     // 确保已选项始终在列表中（避免回显原始 ID）
     const selIds = multiple
@@ -345,6 +360,8 @@ export function DoctorSelect({
       maxVisible={500}
       onSearch={setSearchKeyword}
       disableClientFilter
+      panelMinWidth={520}
+      onOpenChange={onPanelOpenChange}
       headerExtra={deptFilterHeader}
       renderItem={(item: Doctor) => (
         <div className="flex items-center gap-2">

@@ -19,8 +19,13 @@ import { toast } from 'sonner';
 import { getClinicRecord, updateClinicRecord } from '@client/src/api/clinic';
 import { createAssessment, getAssessment, getAssessmentsByClinicRecordId, searchAssessments, deleteClinicAssessmentForRedo, listUnlinkedAssessments, linkAssessmentToClinicRecord, unlinkAssessmentFromClinicRecord } from '@client/src/api';
 import { getDoctorSignature, hasDoctorSignature, getSignatureDataUrl, preloadSignatures } from '@client/src/utils/doctor-signature';
-import { buildPrintHtml as buildClinicPrintHtml, preloadSignatureDataUrls } from '@client/src/utils/clinic-print';
-import { buildScaleOrderHtml, type ScaleOrderRow } from '@client/src/utils/scale-order-print';
+import { buildPrintHtml as buildClinicPrintHtml, preloadSignatureDataUrls, stripAuxScaleAnnotations } from '@client/src/utils/clinic-print';
+import {
+  buildScaleOrderHtml,
+  buildClinicSummary,
+  buildDiagnosisText,
+  type ScaleOrderRow,
+} from '@client/src/utils/scale-order-print';
 import type { ClinicRecord as SharedClinicRecord } from '@shared/api.interface';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { ErrorBoundary } from '@client/src/components/ErrorBoundary';
@@ -30,6 +35,7 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getClinicDepartmentDisplay } from '@client/src/data/departments-extra';
 import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
 import { fallbackAssessmentsByIdentity } from '@client/src/utils/clinic-assessment-fallback';
+import { getCurrentDoctorName } from '@client/src/utils/current-doctor';
 
 const escapeHtml = (str: unknown): string =>
   String(str ?? '')
@@ -648,7 +654,7 @@ const ClinicRecordPage = () => {
     const names = (record?.doctorName || '')
       .split(/[,，、]/)
       .filter((n) => n && n !== '未设置');
-    return names.length > 0 ? names : ['乐可'];
+    return names.length > 0 ? names : [getCurrentDoctorName('乐可')];
   }, [record?.doctorName]);
 
   // 初始化每位医生的签名显示状态：从record.signatureHidden读取持久化状态
@@ -1044,7 +1050,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
       }),
       nonDrugTreatment: apiRecord.nonDrugTreatment ?? '',
       healthEducation: apiRecord.healthEducation ?? '',
-      doctorName: (apiRecord as { doctorName?: string }).doctorName ?? '乐可',
+      doctorName: (apiRecord as { doctorName?: string }).doctorName || getCurrentDoctorName('乐可'),
       signatureHidden: (apiRecord as { signatureHidden?: string[] }).signatureHidden ?? [],
       createdAt: apiRecord.createdAt ? new Date(apiRecord.createdAt).getTime() : Date.now(),
     };
@@ -1155,39 +1161,66 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
     };
   }, [record, assessmentResults]);
 
-  const buildScaleOrderHtmlForRecord = (): string => {
-    if (!record) return '<!DOCTYPE html><html><body></body></html>';
-    const visitDateStr = record.visitDate || new Date().toLocaleDateString('zh-CN');
+  // 打印/预览前先拉一次最新病历，避免页面里的 record 是旧快照（诊断刚改过但没刷新）
+  const fetchFreshRecord = async (): Promise<SharedClinicRecord | null> => {
+    if (!record) return null;
+    try {
+      const fresh = await getClinicRecord(record.id);
+      if (fresh) {
+        // 诊断等内容用服务端最新，但签名医师以本地已选为准（选择签名医生可能还没回写服务端）
+        return { ...(fresh as SharedClinicRecord), doctorName: record.doctorName || (fresh as SharedClinicRecord).doctorName } as SharedClinicRecord;
+      }
+    } catch (e: unknown) {
+      logger.warn('打印前刷新病历失败，使用当前页面数据', e);
+    }
+    return record;
+  };
+
+  const buildScaleOrderHtmlForRecord = (rec: SharedClinicRecord | null = record): string => {
+    if (!rec) return '<!DOCTYPE html><html><body></body></html>';
+    const visitDateStr = rec.visitDate || new Date().toLocaleDateString('zh-CN');
     return buildScaleOrderHtml({
       rows: buildScaleOrderForRecord(),
-      patientName: record.patientName || '',
-      gender: record.gender || '',
-      age: record.age || '',
-      department: getClinicDepartmentDisplay(record.department, record.departments),
-      recordNo: record.recordNo || '',
+      patientName: rec.patientName || '',
+      gender: rec.gender || '',
+      age: rec.age || '',
+      department: getClinicDepartmentDisplay(rec.department, rec.departments),
+      recordNo: rec.recordNo || '',
       visitDate: visitDateStr,
-      clinicRecordId: id || record.id,
+      clinicRecordId: id || rec.id,
       hospitalName,
       hospitalEnName,
-      doctorNames: (record.doctorName || '').split(/[,，、]/).filter((n: string) => n && n !== '未设置'),
+      diagnosis: buildDiagnosisText(rec.diagnoses) || buildDiagnosisText(rec.preliminaryImpressions),
+      summary: buildClinicSummary(rec),
+      exam: stripAuxScaleAnnotations(rec.auxiliaryExam || ''),
+      doctorNames: (rec.doctorName || '').split(/[,，、]/).filter((n: string) => n && n !== '未设置'),
+      signatureFor: (name: string) => signatureMap[name] || getDoctorSignature(name),
     });
   };
 
-  const handlePreviewScaleOrder = () => {
-    setScaleOrderPreview(buildScaleOrderHtmlForRecord());
+  const handlePreviewScaleOrder = async (): Promise<void> => {
+    const fresh = await fetchFreshRecord();
+    if (fresh) setRecord(fresh);
+    setScaleOrderPreview(buildScaleOrderHtmlForRecord(fresh));
   };
 
-  const handlePrintScaleOrder = () => {
+  const handlePrintScaleOrder = async (): Promise<void> => {
     if (!record) return;
-    openPrintWindow(buildScaleOrderHtmlForRecord(), `心理量表检查单 - ${record.patientName || ''}`);
+    const fresh = await fetchFreshRecord();
+    if (fresh) setRecord(fresh);
+    openPrintWindow(
+      buildScaleOrderHtmlForRecord(fresh),
+      `心理量表检查单 - ${(fresh || record).patientName || ''}`,
+    );
   };
 
   const handleExportScaleOrderImage = async (): Promise<void> => {
     if (!record) return;
     setScaleExporting(true);
     try {
-      await exportHtmlAsA4Images(buildScaleOrderHtmlForRecord(), {
-        fileName: `心理量表检查单_${record.patientName || '患者'}`,
+      const fresh = await fetchFreshRecord();
+      await exportHtmlAsA4Images(buildScaleOrderHtmlForRecord(fresh), {
+        fileName: `心理量表检查单_${(fresh || record).patientName || '患者'}`,
         onNodeReady: async (node: HTMLElement) => {
           const sigImgs = node.querySelectorAll<HTMLImageElement>('img[alt$="签名"]');
           const sigNames: string[] = [];
@@ -2196,6 +2229,15 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                 病历列表
               </button>
             </div>
+            <button
+              type="button"
+              onClick={() => navigate(`/clinic/consult/${record.id}?cert=1`)}
+              className="flex items-center justify-center gap-1 w-full"
+              style={{ marginTop: 7, height: 29, borderRadius: 5, border: '1px solid #f6c988', background: '#fffaf0', color: '#b7791f', fontSize: 11, cursor: 'pointer' }}
+            >
+              <FileText className="w-3.5 h-3.5" />
+              开住院证
+            </button>
           </div>
 
           <div style={{ background: '#fff', border: '1px solid #bee3f8', borderRadius: 10, overflow: 'hidden', boxShadow: '0 4px 16px rgba(31,78,121,.06)' }}>
