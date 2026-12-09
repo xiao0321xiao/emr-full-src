@@ -40,6 +40,14 @@ export class ClinicService {
    * 这里按 session 用户名反查 app_users，保证门诊病历能按医生归属。
    */
   async resolveHisUserId(token?: string): Promise<string | undefined> {
+    return (await this.resolveHisIdentity(token))?.id;
+  }
+
+  /**
+   * HIS 工号登录态 → 平台用户 ID + 角色。
+   * 管理员（role 含 admin）可跨医生查看，普通医生只看到自己或未归属病历。
+   */
+  async resolveHisIdentity(token?: string): Promise<{ id: string; roles: string[] } | undefined> {
     if (!token) return undefined;
     try {
       const [session] = await this.db
@@ -49,11 +57,11 @@ export class ClinicService {
         .limit(1);
       if (!session) return undefined;
       const [user] = await this.db
-        .select({ id: appUsers.id })
+        .select({ id: appUsers.id, role: appUsers.role })
         .from(appUsers)
         .where(or(eq(appUsers.username, session.adminUsername), eq(appUsers.empNo, session.adminUsername)))
         .limit(1);
-      return user?.id;
+      return user ? { id: user.id, roles: Array.isArray(user.role) ? user.role : [] } : undefined;
     } catch {
       return undefined;
     }
@@ -370,13 +378,14 @@ export class ClinicService {
     return { id: recordId };
   }
 
-  async getById(id: string): Promise<ClinicRecord> {
+  async getById(id: string, userId?: string, allowAll = false): Promise<ClinicRecord> {
+    const owner = allowAll ? undefined : this.ownerCondition(userId);
     const rows = await this.db
       .select()
       .from(clinicRecords)
-      .where(eq(clinicRecords.id, id))
+      .where(owner ? and(eq(clinicRecords.id, id), owner) : eq(clinicRecords.id, id))
       .limit(1);
-    if (rows.length === 0) throw new NotFoundException('病历不存在');
+    if (rows.length === 0) throw new NotFoundException('病历不存在或无权限查看');
     return this.mapRow(rows[0]);
   }
 
