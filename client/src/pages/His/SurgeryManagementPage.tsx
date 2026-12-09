@@ -182,6 +182,8 @@ export default function SurgeryManagementPage() {
         anesthesiaType: formAnesthesia || '全麻',
         scheduledDate: formDate.slice(0, 10),
         scheduledTime: formDate.slice(11, 16),
+        /* 页面按钮语义就是“提交”，必须直接进入待科室审批，不能落成草稿 */
+        autoSubmit: true,
       });
       toast.success('手术申请已提交，等待审批');
       setDialogOpen(false);
