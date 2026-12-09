@@ -5608,6 +5608,43 @@ export class HisService implements OnModuleInit {
     const safePageSize = Math.min(100, Math.max(1, params.pageSize || 20));
     const offset = (safePage - 1) * safePageSize;
 
+    /* 早期住院证在「先开证、后存病历」时没有写 clinic_record_id，按病历查永远是 0 条。
+       这里做一次自愈：仅当该病历还没有任何已关联住院证时，按「同姓名 + 同门诊日期」回填关联，
+       保证只把该患者当天的证挂回本病历，不会把其他人的证拉进来。 */
+    if (params.clinicRecordId) {
+      const [linkedCount] = await this.db
+        .select({ count: count() })
+        .from(hospitalCertificates)
+        .where(eq(hospitalCertificates.clinicRecordId, params.clinicRecordId));
+      if (Number(linkedCount.count) === 0) {
+        const [rec] = await this.db
+          .select({ patientName: clinicRecords.patientName, visitDate: clinicRecords.visitDate })
+          .from(clinicRecords)
+          .where(eq(clinicRecords.id, params.clinicRecordId))
+          .limit(1);
+        const visitDay = rec?.visitDate ? String(rec.visitDate).slice(0, 10) : '';
+        if (rec?.patientName && visitDay) {
+          const orphans = await this.db
+            .select({ id: hospitalCertificates.id })
+            .from(hospitalCertificates)
+            .where(
+              and(
+                isNull(hospitalCertificates.clinicRecordId),
+                eq(hospitalCertificates.patientName, rec.patientName),
+                eq(hospitalCertificates.outpatientDate, visitDay),
+              ),
+            )
+            .limit(50);
+          if (orphans.length > 0) {
+            await this.db
+              .update(hospitalCertificates)
+              .set({ clinicRecordId: params.clinicRecordId })
+              .where(inArray(hospitalCertificates.id, orphans.map((o) => o.id)));
+          }
+        }
+      }
+    }
+
     const conditions = [];
     if (params.patientName) {
       conditions.push(ilike(hospitalCertificates.patientName, `%${params.patientName}%`));
@@ -5740,6 +5777,24 @@ export class HisService implements OnModuleInit {
     }
 
     // ===== 插入（带 registration_no 唯一冲突重试）=====
+    /* 门诊「先开住院证、后保存病历」时前端还没有病历 id，证会存成未关联，
+       回病历详情就永远查不到。保存证之前按「同姓名 + 同门诊日期」唯一命中回填一次。 */
+    let certClinicRecordId = safeUuid(dto.clinicRecordId);
+    if (!certClinicRecordId && outpatientDateVal) {
+      const candidates = await this.db
+        .select({ id: clinicRecords.id })
+        .from(clinicRecords)
+        .where(
+          and(
+            eq(clinicRecords.patientName, dto.patientName.trim()),
+            eq(clinicRecords.visitDate, outpatientDateVal),
+          ),
+        )
+        .limit(3);
+      if (candidates.length === 1) {
+        certClinicRecordId = candidates[0].id;
+      }
+    }
     const maxRetries = 5;
     let lastError: unknown = null;
 
@@ -5767,7 +5822,7 @@ export class HisService implements OnModuleInit {
           prescribingDoctorId: safeUuid(dto.prescribingDoctorId),
           prescribingDoctorName: dto.prescribingDoctorName || undefined,
           doctorSignature: dto.doctorSignature || undefined,
-          clinicRecordId: safeUuid(dto.clinicRecordId),
+          clinicRecordId: certClinicRecordId,
         };
 
         const [result] = await this.db
