@@ -6295,6 +6295,69 @@ export class HisService implements OnModuleInit {
     return undefined;
   }
 
+  /**
+   * 把没有 clinic_record_id 的早期住院证，按「同姓名 + 同门诊日期」回填到唯一匹配的门诊病历。
+   *
+   * 只在同名同日期恰好有一份病历时才回填；匹配到多份或零份的一律不动，避免把别人的证错挂过来。
+   * 每次列表打开都会跑一次，回填完就没有孤儿证了，后续请求提前返回。
+   */
+  private async linkOrphanHospitalCertificates(): Promise<void> {
+    const orphanRows = await this.db
+      .select({
+        id: hospitalCertificates.id,
+        patientName: hospitalCertificates.patientName,
+        outpatientDate: hospitalCertificates.outpatientDate,
+      })
+      .from(hospitalCertificates)
+      .where(and(
+        isNull(hospitalCertificates.clinicRecordId),
+        sql`${hospitalCertificates.patientName} NOT LIKE '%自测%'`,
+      ))
+      .limit(300);
+    if (orphanRows.length === 0) return;
+
+    const names = Array.from(new Set(orphanRows.map((row) => row.patientName).filter(Boolean)));
+    if (names.length === 0) return;
+
+    const recordRows = await this.db
+      .select({
+        id: clinicRecords.id,
+        patientName: clinicRecords.patientName,
+        visitDate: clinicRecords.visitDate,
+      })
+      .from(clinicRecords)
+      .where(inArray(clinicRecords.patientName, names));
+
+    const recordIdsByKey = new Map<string, string[]>();
+    for (const rec of recordRows) {
+      const day = rec.visitDate ? String(rec.visitDate).slice(0, 10) : '';
+      if (!rec.patientName || !day) continue;
+      const key = `${rec.patientName}|${day}`;
+      const ids = recordIdsByKey.get(key) ?? [];
+      ids.push(rec.id);
+      recordIdsByKey.set(key, ids);
+    }
+
+    const certIdsByRecord = new Map<string, string[]>();
+    for (const cert of orphanRows) {
+      const day = cert.outpatientDate ? String(cert.outpatientDate).slice(0, 10) : '';
+      if (!cert.patientName || !day) continue;
+      const matched = recordIdsByKey.get(`${cert.patientName}|${day}`);
+      if (!matched || matched.length !== 1) continue;
+      const recordId = matched[0];
+      const ids = certIdsByRecord.get(recordId) ?? [];
+      ids.push(cert.id);
+      certIdsByRecord.set(recordId, ids);
+    }
+
+    for (const [recordId, certIds] of certIdsByRecord) {
+      await this.db
+        .update(hospitalCertificates)
+        .set({ clinicRecordId: recordId })
+        .where(inArray(hospitalCertificates.id, certIds));
+    }
+  }
+
   // 住院证列表
   async listHospitalCertificates(params: {
     page: number;
@@ -6308,8 +6371,10 @@ export class HisService implements OnModuleInit {
     const offset = (safePage - 1) * safePageSize;
 
     /* 早期住院证在「先开证、后存病历」时没有写 clinic_record_id，按病历查永远是 0 条。
-       这里做一次自愈：仅当该病历还没有任何已关联住院证时，按「同姓名 + 同门诊日期」回填关联，
-       保证只把该患者当天的证挂回本病历，不会把其他人的证拉进来。 */
+       列表打开时先做一次全量自愈，把能唯一匹配的证挂回病历；实在匹配不上的证也照常展示，
+       不再因为「没有关联病历」而被整批隐藏。 */
+    await this.linkOrphanHospitalCertificates();
+
     if (params.clinicRecordId) {
       const [linkedCount] = await this.db
         .select({ count: count() })
@@ -6354,13 +6419,9 @@ export class HisService implements OnModuleInit {
     if (params.clinicRecordId) {
       conditions.push(eq(hospitalCertificates.clinicRecordId, params.clinicRecordId));
     }
-    /* 住院证管理默认只列“已归属到某份门诊病历”的证：联调期遗留的无主证（含“接口自测”类）
-       不属于任何真实患者，全部隐藏；按病历号或姓名显式查询时才放开，便于排查补挂。 */
+    /* 联调期遗留的“接口自测”证不属于真实患者，默认隐藏；按姓名显式查询时才放开。 */
     if (!params.patientName) {
       conditions.push(sql`${hospitalCertificates.patientName} NOT LIKE '%自测%'`);
-    }
-    if (!params.clinicRecordId && !params.patientName) {
-      conditions.push(sql`${hospitalCertificates.clinicRecordId} IS NOT NULL`);
     }
     const whereCondition = conditions.length > 0 ? and(...conditions) : undefined;
 
