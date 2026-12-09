@@ -89,7 +89,15 @@ export default function BedsPage() {
           : (raw as { items?: HisDepartment[] }).items ?? [];
         setDepartments(depts);
         if (depts.length > 0 && !selectedDeptId) {
-          setSelectedDeptId(depts[0].id);
+          let userDept = '';
+          try {
+            const rawUser = localStorage.getItem('his_user');
+            if (rawUser) userDept = (JSON.parse(rawUser) as { department?: string })?.department || '';
+          } catch {
+            userDept = '';
+          }
+          const mine = userDept ? depts.find((d) => d.name === userDept) : undefined;
+          setSelectedDeptId(mine ? mine.id : depts[0].id);
         }
       } catch (e: unknown) {
         logger.error('加载科室列表失败', e);
