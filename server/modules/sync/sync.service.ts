@@ -465,7 +465,12 @@ export class SyncService {
       const valuesSqls: SQL[] = columns.map((col: string) => {
         const val = row[col];
         // 将 undefined 转为 null
-        if (val === undefined) return sql`NULL`;
+        if (val === undefined || val === null) return sql`NULL`;
+        // jsonb / 数组列：对象和数组必须先序列化，否则驱动会把它拼成 [object Object]，
+        // 空数组还会被拼成 () 导致 SQL 语法错误
+        if (typeof val === 'object') {
+          return sql`${JSON.stringify(val)}`;
+        }
         return sql`${val}`;
       });
       rowSqls.push(sql`(${sql.join(valuesSqls, sql`, `)})`);
