@@ -183,7 +183,12 @@ export class SyncService {
   async applyImport(body: {
     token?: string;
     changes?: Array<{ table?: string; action?: string; rows?: unknown[] }>;
-  }): Promise<{ ok: true; applied: number }> {
+  }): Promise<{
+    ok: true;
+    applied: number;
+    failed: number;
+    failedRows: Array<{ table: string; id?: string; error: string }>;
+  }> {
     // defense in depth：再校验一次 token
     if (!this.validateToken(body.token)) {
       throw new BadRequestException('invalid token');
@@ -195,6 +200,7 @@ export class SyncService {
     }
 
     let applied = 0;
+    const failed: Array<{ table: string; id?: string; error: string }> = [];
 
     for (const change of changes) {
       const table = change.table;
@@ -216,17 +222,32 @@ export class SyncService {
       }
       if (rows.length === 0) continue;
 
-      if (action === 'upsert') {
-        const n = await this.upsertRows(realTable, rows as Record<string, unknown>[]);
-        applied += n;
-      } else {
-        // delete
-        await this.deleteRows(realTable, rows as Record<string, unknown>[]);
-        applied += rows.length;
+      /* 单表失败不能拖死整批：老版本客户端一次推多张表，其中一张脏表会让整批 500，
+         云端一条都进不来。这里逐表兜底，能写的先写，失败的行单独记下来返回。 */
+      try {
+        if (action === 'upsert') {
+          const result = await this.upsertRows(realTable, rows as Record<string, unknown>[]);
+          applied += result.written;
+          result.failed.forEach((f) => failed.push({ table: String(table), ...f }));
+        } else {
+          // delete
+          await this.deleteRows(realTable, rows as Record<string, unknown>[]);
+          applied += rows.length;
+        }
+      } catch (err) {
+        failed.push({
+          table: String(table),
+          error: err instanceof Error ? err.message : String(err),
+        });
       }
     }
 
-    return { ok: true, applied };
+    return {
+      ok: true,
+      applied,
+      failed: failed.length,
+      failedRows: failed.slice(0, 50),
+    };
   }
 
   /** 查询指定时间之后的变更（基于 _updated_at 的快照模式） */
@@ -295,15 +316,88 @@ export class SyncService {
    * - custom_diagnoses（icd）：按 name 去重，只取 name 列，多余字段忽略
    * - 其他表：按 id 主键 upsert（ON CONFLICT (id) DO UPDATE）
    */
-  private async upsertRows(table: WhitelistedTable, rows: Record<string, unknown>[]): Promise<number> {
-    if (rows.length === 0) return 0;
+  private async upsertRows(
+    table: WhitelistedTable,
+    rows: Record<string, unknown>[],
+  ): Promise<{ written: number; failed: Array<{ id?: string; error: string }> }> {
+    if (rows.length === 0) return { written: 0, failed: [] };
 
     if (table === 'custom_diagnoses') {
-      return this.upsertDiagnoses(rows);
+      return { written: await this.upsertDiagnoses(rows), failed: [] };
     }
 
-    await this.upsertRowsById(table, rows);
-    return rows.length;
+    /* 老版本客户端会多带 _created_at/_created_by 这类平台审计列，直接拼进 SQL 会报
+       "invalid column name" 让整批 400。这里先按库里的真实列名过滤，多出来的列直接忽略；
+       字段结构不一致的行按“列集合”分组批量写，某组失败再逐行回退，坏行跳过不阻塞其它行。 */
+    const allowed = await this.getAllowedColumns(table);
+    const groups = new Map<string, Record<string, unknown>[]>();
+    const failed: Array<{ id?: string; error: string }> = [];
+
+    for (const row of rows) {
+      if (!row || typeof row !== 'object') {
+        failed.push({ error: 'row must be object' });
+        continue;
+      }
+      const keys = Object.keys(row).filter((col) => allowed.has(col));
+      if (!keys.includes('id')) {
+        failed.push({ error: 'row missing id column' });
+        continue;
+      }
+      const clean: Record<string, unknown> = {};
+      keys.forEach((col) => {
+        clean[col] = row[col];
+      });
+      const sig = keys.slice().sort().join(',');
+      const list = groups.get(sig);
+      if (list) list.push(clean);
+      else groups.set(sig, [clean]);
+    }
+
+    let written = 0;
+    for (const list of groups.values()) {
+      try {
+        await this.upsertRowsById(table, list);
+        written += list.length;
+      } catch (err) {
+        const message = err instanceof Error ? err.message : String(err);
+        for (const row of list) {
+          try {
+            await this.upsertRowsById(table, [row]);
+            written += 1;
+          } catch (rowErr) {
+            failed.push({
+              id: row.id === undefined || row.id === null ? undefined : String(row.id),
+              error: rowErr instanceof Error ? rowErr.message : String(rowErr),
+            });
+          }
+        }
+        if (list.length > 1) {
+          console.warn('[sync] 分批写入失败已逐行回退', table, message);
+        }
+      }
+    }
+
+    return { written, failed };
+  }
+
+  /** 读一次表结构并缓存，用于过滤客户端多带的列（审计列等）。 */
+  private columnCache = new Map<string, Set<string>>();
+
+  private async getAllowedColumns(table: string): Promise<Set<string>> {
+    const cached = this.columnCache.get(table);
+    if (cached) return cached;
+    const result = await this.db.execute(sql`
+      SELECT column_name FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = ${table}
+    `);
+    const rows = this.extractRows(result) as Array<{ column_name?: string }>;
+    const set = new Set(
+      rows
+        .map((row) => String(row && row.column_name ? row.column_name : ''))
+        .filter((name) => name.length > 0),
+    );
+    if (set.size > 0) this.columnCache.set(table, set);
+    return set;
   }
 
   /**
