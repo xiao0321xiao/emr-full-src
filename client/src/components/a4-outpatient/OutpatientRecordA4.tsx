@@ -454,7 +454,7 @@ function renderPreliminaryImpression(
           {normalized.map((item, idx) => (
             <div key={idx} className="diag-line">
               <span className="diag-num">{idx + 1}.</span>
-              <span className="diag-name">{item.name}{item.isSuspected ? '？' : ''}</span>
+              <span className="diag-name">{item.name}{item.isSuspected && !/[？?]$/.test(item.name) ? '？' : ''}</span>
             </div>
           ))}
         </div>
@@ -543,3 +543,4 @@ function renderTreatmentSection(content: OutpatientRecordA4Props['content']): Re
 }
 
 export default OutpatientRecordA4;
+

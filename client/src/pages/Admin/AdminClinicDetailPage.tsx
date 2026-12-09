@@ -1906,7 +1906,7 @@ const AdminClinicDetailPage: React.FC = () => {
                         className="bg-gray-50 rounded-md p-3 text-[14px]"
                       >
                         <span className="text-gray-800 font-medium">
-                          {item.name}{item.isSuspected ? '？' : ''}
+                          {item.name}{item.isSuspected && !/[？?]$/.test(item.name) ? '？' : ''}
                         </span>
                       </div>
                    ))}
@@ -2506,3 +2506,4 @@ const AdminClinicDetailPage: React.FC = () => {
 };
 
 export default AdminClinicDetailPage;
+

@@ -392,7 +392,7 @@ export function buildPrintHtml(
   const prelimListHtml = normalizedPrelim.length > 0
     ? normalizedPrelim
       .map((item, idx: number) => {
-        return `<div><span class="diag-num">${idx + 1}.</span><span class="diag-name">${item.name}${item.isSuspected ? '？' : ''}</span></div>`;
+        return `<div><span class="diag-num">${idx + 1}.</span><span class="diag-name">${item.name}${item.isSuspected && !/[？?]$/.test(item.name) ? '？' : ''}</span></div>`;
       })
       .join('')
     : '';
@@ -411,7 +411,7 @@ export function buildPrintHtml(
   const diagnosisList = normalizedDiagnoses.length > 0
     ? normalizedDiagnoses
       .map((item, idx: number) => {
-        return `<div><span class="diag-num">${idx + 1}.</span><span class="diag-name">${item.name}${item.isSuspected ? '？' : ''}</span></div>`;
+        return `<div><span class="diag-num">${idx + 1}.</span><span class="diag-name">${item.name}${item.isSuspected && !/[？?]$/.test(item.name) ? '？' : ''}</span></div>`;
       })
       .join('')
     : '';
@@ -1727,3 +1727,4 @@ export async function exportClinicRecordImage(
 }
 
 export default printClinicRecord;
+
