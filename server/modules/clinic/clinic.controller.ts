@@ -336,6 +336,16 @@ export class ClinicController {
     return this.clinicService.create({ userId, dto });
   }
 
+  /**
+   * 一次性归属迁移：把「医师签名=当前医生姓名」的历史无归属病历划给本人。
+   * 幂等，只处理当前医生自己的旧病历。
+   */
+  @Post('claim-legacy-owner')
+  async claimLegacyOwner(@Req() req: Request): Promise<{ updated: number; doctorName: string }> {
+    const userId = await this.resolveUserId(req);
+    return this.clinicService.claimUnownedRecords(userId);
+  }
+
   @Get('mine')
   async listMine(
     @Req() req: Request,
