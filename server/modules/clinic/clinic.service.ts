@@ -362,10 +362,10 @@ export class ClinicService {
 
     const whereConditions = [
       or(
-        sql`(${clinicRecords.userId}).user_id = ${userId}`,
+        sql`(${clinicRecords.userId}).user_id = ${userId}::uuid`,
         sql`(${clinicRecords.userId}).user_id IS NULL`,
         sql`(${clinicRecords.userId}).user_id = ''`,
-        sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
+        sql`(${clinicRecords.createdBy}).user_id = ${userId}::uuid`,
         sql`(${clinicRecords.createdBy}).user_id IS NULL`,
         sql`(${clinicRecords.createdBy}).user_id = ''`,
       ),
@@ -410,10 +410,10 @@ export class ClinicService {
       .select({ id: clinicRecords.id })
       .from(clinicRecords)
       .where(and(eq(clinicRecords.id, id), or(
-        sql`(${clinicRecords.userId}).user_id = ${userId}`,
+        sql`(${clinicRecords.userId}).user_id = ${userId}::uuid`,
         sql`(${clinicRecords.userId}).user_id IS NULL`,
         sql`(${clinicRecords.userId}).user_id = ''`,
-        sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
+        sql`(${clinicRecords.createdBy}).user_id = ${userId}::uuid`,
         sql`(${clinicRecords.createdBy}).user_id IS NULL`,
         sql`(${clinicRecords.createdBy}).user_id = ''`,
       )))
@@ -431,10 +431,10 @@ export class ClinicService {
           .update(clinicRecords)
           .set(patch as typeof clinicRecords.$inferInsert)
           .where(and(eq(clinicRecords.id, id), or(
-            sql`(${clinicRecords.userId}).user_id = ${userId}`,
+            sql`(${clinicRecords.userId}).user_id = ${userId}::uuid`,
             sql`(${clinicRecords.userId}).user_id IS NULL`,
             sql`(${clinicRecords.userId}).user_id = ''`,
-            sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
+            sql`(${clinicRecords.createdBy}).user_id = ${userId}::uuid`,
             sql`(${clinicRecords.createdBy}).user_id IS NULL`,
             sql`(${clinicRecords.createdBy}).user_id = ''`,
           )));
@@ -540,10 +540,10 @@ export class ClinicService {
       .select({ id: clinicRecords.id })
       .from(clinicRecords)
       .where(and(eq(clinicRecords.id, id), or(
-        sql`(${clinicRecords.userId}).user_id = ${userId}`,
+        sql`(${clinicRecords.userId}).user_id = ${userId}::uuid`,
         sql`(${clinicRecords.userId}).user_id IS NULL`,
         sql`(${clinicRecords.userId}).user_id = ''`,
-        sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
+        sql`(${clinicRecords.createdBy}).user_id = ${userId}::uuid`,
         sql`(${clinicRecords.createdBy}).user_id IS NULL`,
         sql`(${clinicRecords.createdBy}).user_id = ''`,
       )))
@@ -581,10 +581,10 @@ export class ClinicService {
       .select({ id: clinicRecords.id })
       .from(clinicRecords)
       .where(and(inArray(clinicRecords.id, ids), or(
-        sql`(${clinicRecords.userId}).user_id = ${userId}`,
+        sql`(${clinicRecords.userId}).user_id = ${userId}::uuid`,
         sql`(${clinicRecords.userId}).user_id IS NULL`,
         sql`(${clinicRecords.userId}).user_id = ''`,
-        sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
+        sql`(${clinicRecords.createdBy}).user_id = ${userId}::uuid`,
         sql`(${clinicRecords.createdBy}).user_id IS NULL`,
         sql`(${clinicRecords.createdBy}).user_id = ''`,
       )));
@@ -661,7 +661,7 @@ export class ClinicService {
     }
 
     const userCondition = or(
-      sql`(${clinicRecords.userId}).user_id = ${userId}`,
+      sql`(${clinicRecords.userId}).user_id = ${userId}::uuid`,
       sql`(${clinicRecords.userId}).user_id IS NULL`,
       sql`(${clinicRecords.userId}).user_id = ''`,
     );
@@ -1314,3 +1314,4 @@ export class ClinicService {
     if (updated.length === 0) throw new NotFoundException('自定义诊断不存在');
   }
 }
+
