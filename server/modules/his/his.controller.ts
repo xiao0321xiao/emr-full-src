@@ -3707,12 +3707,14 @@ export class HisController {
   // 住院证列表
   @Get('hospital-certificates')
   async listHospitalCertificates(
+    @Req() req: Request,
     @Query('page') page: string = '1',
     @Query('pageSize') pageSize: string = '20',
     @Query('patientName') patientName?: string,
     @Query('department') department?: string,
     @Query('clinicRecordId') clinicRecordId?: string,
   ): Promise<HospitalCertificateListResponse> {
+    await this.validateHisToken(req);
     return this.hisService.listHospitalCertificates({
       page: parseInt(page, 10) || 1,
       pageSize: parseInt(pageSize, 10) || 20,
@@ -3725,33 +3727,41 @@ export class HisController {
   // 住院证详情
   @Get('hospital-certificates/:id')
   async getHospitalCertificate(
+    @Req() req: Request,
     @Param('id') id: string,
   ): Promise<HospitalCertificate> {
+    await this.validateHisToken(req);
     return this.hisService.getHospitalCertificate(id);
   }
 
   // 创建住院证
   @Post('hospital-certificates')
   async createHospitalCertificate(
+    @Req() req: Request,
     @Body() dto: CreateHospitalCertificateDto,
   ): Promise<HospitalCertificate> {
+    await this.validateHisToken(req);
     return this.hisService.createHospitalCertificate(dto);
   }
 
   // 更新住院证
   @Patch('hospital-certificates/:id')
   async updateHospitalCertificate(
+    @Req() req: Request,
     @Param('id') id: string,
     @Body() dto: UpdateHospitalCertificateDto,
   ): Promise<HospitalCertificate> {
+    await this.validateHisToken(req);
     return this.hisService.updateHospitalCertificate(id, dto);
   }
 
   // 删除住院证
   @Delete('hospital-certificates/:id')
   async deleteHospitalCertificate(
+    @Req() req: Request,
     @Param('id') id: string,
   ): Promise<{ success: boolean }> {
+    await this.validateHisToken(req);
     await this.hisService.deleteHospitalCertificate(id);
     return { success: true };
   }
