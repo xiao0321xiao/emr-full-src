@@ -2999,6 +2999,18 @@ export class HisController {
     return this.hisService.saveOperatingRooms(body);
   }
 
+  @Get('preop-visits')
+  async getPreopVisits(): Promise<Record<string, unknown>[]> {
+    return this.hisService.getPreopVisits();
+  }
+
+  @Put('preop-visits')
+  async savePreopVisits(
+    @Body() body: Record<string, unknown>[],
+  ): Promise<{ success: boolean; count: number }> {
+    return this.hisService.savePreopVisits(body);
+  }
+
   @Get('fee-details/:id')
   async getFeeDetail(@Param('id') id: string): Promise<Record<string, unknown> | null> {
     return this.hisService.getFeeDetail(id);

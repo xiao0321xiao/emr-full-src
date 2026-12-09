@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useLocalStorage } from './utils/useLocalStorage';
+import { getPreopVisits, savePreopVisits, listSurgeryRequests } from '@client/src/api/his';
 import { Stethoscope, Plus, Search, Eye, Edit, Download, AlertTriangle, X, Printer, ImageIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -211,21 +211,34 @@ const emptyForm: FormData = {
 export default function PreopVisitPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [rawVisits, setRawVisits] = useLocalStorage<(PreopVisit & { surgery?: string })[]>('or_preop_visits', EMPTY_VISITS);
-  const visits: PreopVisit[] = rawVisits.map((v) => ({
-    ...v,
-    surgeries: v.surgeries ?? (typeof v.surgery === 'string' && v.surgery ? [v.surgery] : []),
-  }));
+  const [visits, setVisitsState] = useState<PreopVisit[]>([]);
   const setVisits = (value: PreopVisit[] | ((prev: PreopVisit[]) => PreopVisit[])) => {
-    setRawVisits((prevRaw) => {
-      const prevMapped: PreopVisit[] = prevRaw.map((v) => ({
-        ...v,
-        surgeries: v.surgeries ?? (typeof v.surgery === 'string' && v.surgery ? [v.surgery] : []),
-      }));
-      const next = typeof value === 'function' ? value(prevMapped) : value;
-      return next as (PreopVisit & { surgery?: string })[];
+    setVisitsState((prev) => {
+      const next = typeof value === 'function' ? value(prev) : value;
+      savePreopVisits(next as unknown as Record<string, unknown>[]).catch(() => {
+        toast.error('术前访视记录保存失败');
+      });
+      return next;
     });
   };
+
+  useEffect(() => {
+    let cancelled = false;
+    getPreopVisits()
+      .then((rows) => {
+        if (cancelled) return;
+        setVisitsState(Array.isArray(rows) ? (rows as unknown as PreopVisit[]) : []);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setVisitsState([]);
+          toast.error('术前访视记录加载失败');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showViewDialog, setShowViewDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
@@ -268,23 +281,33 @@ export default function PreopVisitPage() {
 
   useEffect(() => {
     if (!showAddDialog && !showEditDialog) return;
-    try {
-      const raw = window.localStorage.getItem('or_surgery_requests');
-      if (raw) {
-        const all = JSON.parse(raw) as (SurgeryRequestSource & { surgery?: string; patientName?: string })[];
-        const migrated: SurgeryRequestSource[] = all.map((r) => ({
-          ...r,
-          patient: r.patient || r.patientName || '',
-          surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
-          diagnosis: Array.isArray(r.diagnosis) ? r.diagnosis : [],
+    let cancelled = false;
+    listSurgeryRequests({ page: 1, pageSize: 200 })
+      .then((result) => {
+        if (cancelled) return;
+        const migrated: SurgeryRequestSource[] = (result.items || []).map((r) => ({
+          id: r.id,
+          patient: r.patientName || '',
+          gender: r.patientGender || '男',
+          age: Number(r.patientAge) || 0,
+          dept: r.surgeryDepartment || r.department || '',
+          bedNo: r.bedNo || '',
+          patientNo: r.inpatientId || r.requestNo || '',
+          surgeries: r.surgeryName ? [r.surgeryName] : [],
+          level: r.surgeryLevel,
+          diagnosis: r.diagnosis ? [{ key: r.diagnosis, name: r.diagnosis }] : [],
+          anesthesiaType: r.anesthesiaType || '',
+          doctor: r.surgeonName || '',
+          status: r.status,
         }));
         setApprovedRequests(migrated);
-      } else {
-        setApprovedRequests([]);
-      }
-    } catch {
-      setApprovedRequests([]);
-    }
+      })
+      .catch(() => {
+        if (!cancelled) setApprovedRequests([]);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [showAddDialog, showEditDialog]);
 
   const calcBmi = (h: string, w: string): string => {

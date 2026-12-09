@@ -4686,8 +4686,39 @@ export class HisService implements OnModuleInit {
     return { success: true, count: list.length };
   }
 
-  async getFeeDetail(id: string): Promise<Record<string, unknown> | null> {
+  private static readonly PREOP_VISITS_KEY = 'his_preop_visits';
+
+  async getPreopVisits(): Promise<Record<string, unknown>[]> {
     const [row] = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, HisService.PREOP_VISITS_KEY))
+      .limit(1);
+    if (!row) return [];
+    try {
+      const parsed = JSON.parse(row.settingValue);
+      return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async savePreopVisits(visits: Record<string, unknown>[]): Promise<{ success: boolean; count: number }> {
+    const list = Array.isArray(visits) ? visits : [];
+    const value = JSON.stringify(list);
+    await this.db
+      .insert(appSettings)
+      .values({ settingKey: HisService.PREOP_VISITS_KEY, settingValue: value })
+      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
+    this.addAuditLog({
+      action: 'save_preop_visits',
+      module: 'preop_visit',
+      detail: `保存术前访视记录 ${list.length} 条`,
+    });
+    return { success: true, count: list.length };
+  }
+
+  async getFeeDetail(id: string): Promise<Record<string, unknown> | null> {    const [row] = await this.db
       .select({ settingValue: appSettings.settingValue })
       .from(appSettings)
       .where(eq(appSettings.settingKey, `his_fee_detail:${id}`))
