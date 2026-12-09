@@ -279,26 +279,7 @@ const ClinicRecordPage = () => {
     setLoading(true);
     setErrorType(null);
 
-    // 先查本地 localStorage；但缓存若是空壳（没有任何正文），仍要去后端取一次
-    const local = getRecordById(id);
-    const localHasBody = !!(
-      local
-      && (
-        (local.chiefComplaint && local.chiefComplaint.trim())
-        || (local.presentIllness && local.presentIllness.trim())
-        || (local.physicalExam && (local.physicalExam.general || '').trim())
-        || (local.diagnoses && local.diagnoses.length > 0)
-      )
-    );
-    if (local && (localHasBody || !UUID_REGEX.test(id) || locationState?.serverSaved === false)) {
-      const normalized = applyScaleSelfKeys(local, readScaleSelfKeys(local));
-      setRecord(normalized);
-      setLoading(false);
-      return;
-    }
-
-    // 本地没有，尝试从后端 API 获取
-    // 非 uuid 格式的 id 直接跳过 API 调用
+    // 只以服务端为准，本地缓存不再作为读取来源
     if (!UUID_REGEX.test(id)) {
       setErrorType('notFound');
       setLoading(false);
@@ -334,13 +315,7 @@ const ClinicRecordPage = () => {
         };
         const status = axiosErr.response?.status;
 
-        // 再次检查本地（可能并发写入）
-        const localRetry = getRecordById(id);
-        if (localRetry) {
-          setRecord(localRetry);
-          return;
-        }
-
+        // 服务端失败不再回退本地缓存，避免展示过期或非服务端数据
         if (status === 401) {
           setErrorType('unauthorized');
         } else if (status === 404) {
