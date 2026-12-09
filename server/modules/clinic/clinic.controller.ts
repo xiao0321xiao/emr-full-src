@@ -9,7 +9,6 @@
   Body,
   Req,
   NotFoundException,
-  BadRequestException,
 } from '@nestjs/common';
 import type { Request } from 'express';
 import {
@@ -319,7 +318,7 @@ export class ClinicController {
     @Req() req: Request,
     @Body() dto: CreateClinicRecordDto,
   ): Promise<{ id: string }> {
-    const { userId } = req.userContext;
+    const userId = req.userContext?.userId;
     return this.clinicService.create({ userId, dto });
   }
 
@@ -331,18 +330,13 @@ export class ClinicController {
     @Query('patientName') patientName?: string,
     @Query('department') department?: string,
   ): Promise<ClinicRecordListResponse> {
-    const { userId } = req.userContext;
-    try {
-      return await this.clinicService.listByUser(userId, {
-        page: parseInt(page, 10),
-        pageSize: parseInt(pageSize, 10),
-        patientName,
-        department,
-      });
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      throw new BadRequestException(`mine-query: ${message}`);
-    }
+    const userId = req.userContext?.userId;
+    return this.clinicService.listByUser(userId, {
+      page: parseInt(page, 10),
+      pageSize: parseInt(pageSize, 10),
+      patientName,
+      department,
+    });
   }
 
   /**
@@ -368,13 +362,13 @@ export class ClinicController {
     @Param('id') id: string,
     @Body() dto: UpdateClinicRecordDto,
   ): Promise<void> {
-    const { userId } = req.userContext;
+    const userId = req.userContext?.userId;
     await this.clinicService.update({ id, userId, dto });
   }
 
   @Delete(':id')
   async remove(@Req() req: Request, @Param('id') id: string): Promise<void> {
-    const { userId } = req.userContext;
+    const userId = req.userContext?.userId;
     await this.clinicService.delete(id, userId);
   }
 
@@ -383,7 +377,7 @@ export class ClinicController {
     @Req() req: Request,
     @Body() dto: BatchDeleteDto,
   ): Promise<BatchDeleteClinicRecordsResponse> {
-    const { userId } = req.userContext;
+    const userId = req.userContext?.userId;
     return this.clinicService.batchDelete(dto.ids, userId);
   }
 }
@@ -458,7 +452,7 @@ export class ClinicPatientsController {
     @Query('page') page: string,
     @Query('pageSize') pageSize: string,
   ): Promise<PatientSearchResponse> {
-    const { userId } = req.userContext;
+    const userId = req.userContext?.userId;
     return this.clinicService.searchPatients(userId, {
       keyword: keyword ?? '',
       page: parseInt(page, 10),
@@ -519,7 +513,7 @@ export class ClinicCustomDiagnosesController {
     @Req() req: Request,
     @Body() dto: CreateCustomDiagnosisDto,
   ): Promise<CustomDiagnosis> {
-    const { userId } = req.userContext;
+    const userId = req.userContext?.userId;
     return this.clinicService.createCustomDiagnosis(userId, dto);
   }
 
@@ -529,7 +523,7 @@ export class ClinicCustomDiagnosesController {
     @Param('id') id: string,
     @Body() dto: UpdateCustomDiagnosisDto,
   ): Promise<CustomDiagnosis> {
-    const { userId } = req.userContext;
+    const userId = req.userContext?.userId;
     return this.clinicService.updateCustomDiagnosis(userId, id, dto);
   }
 
@@ -538,7 +532,7 @@ export class ClinicCustomDiagnosesController {
     @Req() req: Request,
     @Param('id') id: string,
   ): Promise<void> {
-    const { userId } = req.userContext;
+    const userId = req.userContext?.userId;
     await this.clinicService.deleteCustomDiagnosis(userId, id);
   }
 }
