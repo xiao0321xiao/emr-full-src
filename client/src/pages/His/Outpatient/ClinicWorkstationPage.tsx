@@ -602,7 +602,7 @@ export default function ClinicWorkstationPage() {
   useEffect(() => {
     let cancelled = false;
     setQueueLoading(true);
-    api.listRegistrations()
+    hisApi.listRegistrations()
       .then((list) => {
         if (cancelled) return;
         const queue: Patient[] = (list ?? [])
@@ -1048,7 +1048,7 @@ export default function ClinicWorkstationPage() {
     if (!examResultListOpen) return;
     let cancelled = false;
     setExamResultListLoading(true);
-    api.listExamRequests()
+    hisApi.listExamRequests()
       .then((list) => {
         if (!cancelled) setExamResultList(list ?? []);
       })
@@ -1815,7 +1815,7 @@ export default function ClinicWorkstationPage() {
 
     // 加号同时写入服务端挂号记录，刷新页面后仍能从挂号列表恢复候诊队列
     try {
-      const registration = await api.createRegistration({
+      const registration = await hisApi.createRegistration({
         patientName: addPatient.name,
         gender,
         age,
@@ -6882,3 +6882,4 @@ export default function ClinicWorkstationPage() {
     </div>
   );
 }
+
