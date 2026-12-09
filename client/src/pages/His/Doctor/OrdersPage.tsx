@@ -40,71 +40,6 @@ import { createPrescriptionFromHisOrders } from '@client/src/utils/pharmacy-data
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 
 
-const INPATIENT_ORDERS_STORAGE_KEY = 'his_inpatient_orders';
-const ORDER_EXTRAS_STORAGE_KEY = 'his_order_extras';
-
-// 额外医嘱信息（前端维护，数据库不支持的字段）
-interface OrderExtras {
-  price?: number;
-  orderUrgency?: 'normal' | 'stat';
-}
-
-function loadOrderExtras(): Record<string, OrderExtras> {
-  try {
-    const raw = localStorage.getItem(ORDER_EXTRAS_STORAGE_KEY);
-    return raw ? JSON.parse(raw) : {};
-  } catch {
-    return {};
-  }
-}
-
-function saveOrderExtras(extras: Record<string, OrderExtras>) {
-  localStorage.setItem(ORDER_EXTRAS_STORAGE_KEY, JSON.stringify(extras));
-}
-
-const PATIENT_ALLERGY_STORAGE_KEY = 'his_patient_allergy';
-
-// 默认过敏史数据（演示用，按患者姓名匹配）
-const DEFAULT_ALLERGY_MAP: Record<string, string> = {};
-
-function loadAllergy(inpatientId: string, patientName: string): string {
-  try {
-    const raw = localStorage.getItem(PATIENT_ALLERGY_STORAGE_KEY);
-    const all = raw ? JSON.parse(raw) : {};
-    if (all[inpatientId]) return all[inpatientId];
-  } catch {
-    // ignore
-  }
-  // 返回默认值（按姓名）
-  return DEFAULT_ALLERGY_MAP[patientName] || '';
-}
-
-function saveAllergy(inpatientId: string, allergy: string) {
-  try {
-    const raw = localStorage.getItem(PATIENT_ALLERGY_STORAGE_KEY);
-    const all = raw ? JSON.parse(raw) : {};
-    all[inpatientId] = allergy;
-    localStorage.setItem(PATIENT_ALLERGY_STORAGE_KEY, JSON.stringify(all));
-  } catch {
-    // ignore
-  }
-}
-
-function enrichPatientsWithAllergy(patients: HisInpatient[]): HisInpatient[] {
-  return patients.map((p) => ({
-    ...p,
-    allergyHistory: p.allergyHistory || loadAllergy(p.id, p.patientName),
-  }));
-}
-
-function enrichOrdersWithExtras(orders: HisOrder[]): HisOrder[] {
-  const extras = loadOrderExtras();
-  return orders.map((o) => ({
-    ...o,
-    price: extras[o.id]?.price ?? o.price,
-    orderUrgency: extras[o.id]?.orderUrgency ?? o.orderUrgency ?? 'normal',
-  }));
-}
 
 const ORDER_CATEGORIES = [
   { value: 'drug', label: '药品医嘱', icon: Pill },
@@ -338,7 +273,7 @@ export default function OrdersPage() {
           status: 'admitted',
         });
         if (cancelled) return;
-        const enriched = enrichPatientsWithAllergy(res.items);
+        const enriched = res.items;
         setPatients(enriched);
         if (enriched.length > 0) {
           setSelectedPatient(enriched[0]);
@@ -381,9 +316,7 @@ export default function OrdersPage() {
         if (!cancelled) {
           // 本地接口可能忽略 inpatientId 过滤，这里按患者主档 id 再兜底收敛，避免把其他住院患者的医嘱串进来
           const scoped = data.filter((order) => !order.inpatientId || String(order.inpatientId) === String(patientScope));
-          const enriched = enrichOrdersWithExtras(scoped);
-          setOrders(enriched);
-          syncOrdersToStorage(enriched);
+          setOrders(scoped);
         }
       } catch (err) {
         logger.error('加载医嘱列表失败', err);
@@ -471,13 +404,10 @@ export default function OrdersPage() {
       content: getSkinTestOrderContent(pendingSkinTestDrug),
       route: '皮内注射',
       remark: `${pendingSkinTestDrug.genericName}皮试`,
+      orderUrgency: 'normal',
+      price: 15,
       doctorName: doctorName || undefined,
-    }).then((result: { id: string }) => {
-      // 保存皮试医嘱额外信息
-      const extras = loadOrderExtras();
-      extras[result.id] = { price: 15, orderUrgency: 'normal' };
-      saveOrderExtras(extras);
-
+    }).then(() => {
       toast.success(`已开立${pendingSkinTestDrug.genericName}皮试医嘱`);
       setSkinTestDialogOpen(false);
       // 皮试医嘱开立后，刷新列表但不开主药
@@ -486,9 +416,7 @@ export default function OrdersPage() {
           inpatientId: orderPatientId,
           orderType: 'temporary',
         }).then((data) => {
-          const enriched = enrichOrdersWithExtras(data);
-          setOrders(enriched);
-          syncOrdersToStorage(enriched);
+          setOrders(data);
         });
       }
       setPendingSkinTestDrug(null);
@@ -517,36 +445,6 @@ export default function OrdersPage() {
   const handleMfrClick = (mfr: string) => {
     setSelectedMfr(mfr);
     setSelectedSpecDrug(null);
-  };
-
-  // 同步住院药品医嘱到 localStorage（供药房发药页读取）
-  // 注意：合并方式：以当前 tab 的订单更新/覆盖已有同 ID 记录，保留另一 tab 的订单
-  const syncOrdersToStorage = (orderList: HisOrder[]) => {
-    try {
-      const drugOrders = orderList.filter((o) => o.orderCategory === 'drug');
-      // 读取已有数据
-      let existing: HisOrder[] = [];
-      const raw = localStorage.getItem(INPATIENT_ORDERS_STORAGE_KEY);
-      if (raw) {
-        try {
-          existing = JSON.parse(raw);
-        } catch {
-          existing = [];
-        }
-      }
-      // 以 id 去重合并：新的覆盖旧的，保留不在新列表里的
-      const map = new Map<string, HisOrder>();
-      for (const o of existing) {
-        map.set(o.id, o);
-      }
-      for (const o of drugOrders) {
-        map.set(o.id, o);
-      }
-      const merged = Array.from(map.values());
-      localStorage.setItem(INPATIENT_ORDERS_STORAGE_KEY, JSON.stringify(merged));
-    } catch (err) {
-      logger.error('同步医嘱到localStorage失败', err);
-    }
   };
 
   // 重置表单
@@ -639,9 +537,7 @@ export default function OrdersPage() {
       inpatientId: orderPatientId,
       orderType: queryType as 'long_term' | 'temporary',
     });
-    const enriched = enrichOrdersWithExtras(data);
-    setOrders(enriched);
-    syncOrdersToStorage(enriched);
+    setOrders(data);
   };
 
   const handleAiSuggest = async (doctorPrompt?: string): Promise<void> => {
@@ -792,7 +688,6 @@ export default function OrdersPage() {
 
     setSubmitting(true);
     try {
-      const allExtras = loadOrderExtras();
 
       if (orderCategory === 'examination') {
         // 检查医嘱：每个项目生成一条
@@ -808,7 +703,6 @@ export default function OrdersPage() {
             remark: remark.trim() || undefined,
             doctorName: doctorName || undefined,
           });
-          allExtras[result.id] = { price: item.price, orderUrgency: urgency };
         }
        } else if (orderCategory === 'drug') {
          // 药品医嘱：每个药品生成一条
@@ -847,10 +741,6 @@ export default function OrdersPage() {
              remark: itemRemark,
              doctorName: doctorName || undefined,
            });
-           allExtras[result.id] = {
-             price: item.price * item.quantity,
-             orderUrgency: urgency,
-           };
          }
       } else if (orderCategory === 'surgery' && selectedSurgery) {
         const gradePart = surgeryGrade ? `（${surgeryGrade}）` : '';
@@ -865,7 +755,6 @@ export default function OrdersPage() {
           remark: remark.trim() || undefined,
           doctorName: doctorName || undefined,
         });
-        allExtras[result.id] = { orderUrgency: urgency };
       } else if (orderCategory === 'treatment') {
         const result = await api.his.createOrder({
           inpatientId: orderPatientId,
@@ -877,7 +766,6 @@ export default function OrdersPage() {
           remark: remark.trim() || undefined,
           doctorName: doctorName || undefined,
         });
-        allExtras[result.id] = { orderUrgency: urgency };
       } else if (orderCategory === 'nursing') {
         const nursingDetail = selectedNursingItems.length > 0
           ? `；护理内容：${selectedNursingItems.join('、')}`
@@ -892,11 +780,9 @@ export default function OrdersPage() {
           remark: remark.trim() || undefined,
           doctorName: doctorName || undefined,
         });
-        allExtras[result.id] = { orderUrgency: urgency };
       }
 
       // 保存所有额外信息
-      saveOrderExtras(allExtras);
 
       // 刷新列表
       const queryType = activeTab === 'stat' ? 'temporary' : actualOrderType;
@@ -904,10 +790,7 @@ export default function OrdersPage() {
         inpatientId: orderPatientId,
         orderType: queryType,
       });
-      const enriched = enrichOrdersWithExtras(data);
-      setOrders(enriched);
-      // 同步到 localStorage
-      syncOrdersToStorage(enriched);
+      setOrders(data);
 
       // 药品医嘱同步到药房系统
       if (orderCategory === 'drug' && medicationItems.length > 0) {
@@ -956,9 +839,7 @@ export default function OrdersPage() {
           inpatientId: orderPatientId,
           orderType: queryType,
         });
-        const enriched = enrichOrdersWithExtras(data);
-        setOrders(enriched);
-        syncOrdersToStorage(enriched);
+        setOrders(data);
       }
       toast.success('医嘱已执行，费用已记账');
     } catch (err) {
@@ -978,9 +859,7 @@ export default function OrdersPage() {
           inpatientId: orderPatientId,
           orderType: queryType,
         });
-        const enriched = enrichOrdersWithExtras(data);
-        setOrders(enriched);
-        syncOrdersToStorage(enriched);
+        setOrders(data);
       }
       toast('医嘱已停止');
     } catch (err) {
@@ -995,7 +874,6 @@ export default function OrdersPage() {
       o.id === id ? { ...o, status: 'cancelled' as const, billingStatus: 'unbilled' as const } : o
     );
     setOrders(updated);
-    syncOrdersToStorage(updated);
     toast('医嘱已作废');
   };
 
@@ -2057,3 +1935,4 @@ export default function OrdersPage() {
     </div>
   );
 }
+
