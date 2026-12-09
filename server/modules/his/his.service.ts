@@ -4356,6 +4356,13 @@ export class HisService implements OnModuleInit {
       regType: dto.regType === '专家号' || dto.regType === '急诊号' ? dto.regType : '普通号',
       fee: Number(dto.fee ?? 0) || 0,
       status: '已挂号',
+      triageStatus: ['waiting', 'calling', 'examining', 'done', 'missed'].includes(String(dto.triageStatus ?? ''))
+        ? String(dto.triageStatus)
+        : 'waiting',
+      visitNo: String(todayCount + 1).padStart(3, '0'),
+      room: dto.room ? String(dto.room) : `${String(dto.department ?? '').slice(0, 2)}诊室`,
+      isAppointment: Boolean(dto.isAppointment),
+      appointmentDate: dto.appointmentDate ? String(dto.appointmentDate) : undefined,
       regTime: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
       outpatientNo: dto.outpatientNo ? String(dto.outpatientNo) : undefined,
       inpatientNo: dto.inpatientNo ? String(dto.inpatientNo) : undefined,
@@ -4395,6 +4402,25 @@ export class HisService implements OnModuleInit {
       targetId: id,
       detail: `退号 ${String(record.regNo ?? '')} ${String(record.patientName ?? '')}`,
     });
+    return record;
+  }
+
+  async updateRegistrationTriageStatus(id: string, status: string): Promise<Record<string, unknown>> {
+    const allowed = ['waiting', 'calling', 'examining', 'done', 'missed'];
+    if (!allowed.includes(status)) throw new BadRequestException('无效的分诊状态');
+    const rows = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, this.registrationKey(id)))
+      .limit(1);
+    if (rows.length === 0) throw new NotFoundException('挂号记录不存在');
+    const record = JSON.parse(rows[0].settingValue) as Record<string, unknown>;
+    record.triageStatus = status;
+    if (status === 'done') record.status = '已就诊';
+    await this.db
+      .update(appSettings)
+      .set({ settingValue: JSON.stringify(record) })
+      .where(eq(appSettings.settingKey, this.registrationKey(id)));
     return record;
   }
 

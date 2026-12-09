@@ -39,10 +39,12 @@ import type { Patient as PatientData } from '@client/src/data/patients';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { usePatients } from '@client/src/hooks/usePatients';
-
-const REGISTRATION_KEY = 'his_registrations';
-const QUEUE_STORAGE_KEY = 'his_clinic_queue';
-const APPOINTMENT_KEY = 'his_appointments';
+import {
+  createRegistration,
+  listRegistrations,
+  updateRegistrationTriageStatus,
+  type HisRegistrationRecord,
+} from '@client/src/api/his';
 
 type RegistrationType = '普通号' | '专家号' | '急诊号';
 type TriageStatus = 'waiting' | 'calling' | 'examining' | 'done' | 'missed';
@@ -82,53 +84,51 @@ const statusMap: Record<TriageStatus, { label: string; className: string }> = {
   missed: { label: '已过号', className: 'bg-red-100 text-red-700' },
 };
 
+function mapRegistration(r: HisRegistrationRecord): RegistrationRecord {
+  const triageStatus: TriageStatus =
+    r.triageStatus ||
+    (r.status === '已就诊' ? 'done' : r.status === '已退号' ? 'missed' : 'waiting');
+  return {
+    id: r.id,
+    patientId: '',
+    patientName: r.patientName,
+    gender: r.gender,
+    age: r.age,
+    department: r.department,
+    departmentId: '',
+    doctorId: '',
+    doctorName: r.doctor,
+    regType: r.regType,
+    fee: r.fee,
+    regNo: r.regNo,
+    visitNo: r.visitNo || r.regNo.slice(-3),
+    status: triageStatus,
+    registeredAt: r.regTime,
+    room: r.room || `${r.department.slice(0, 2)}诊室`,
+    isAppointment: r.isAppointment,
+    appointmentDate: r.appointmentDate,
+  };
+}
+
 export default function TriagePage() {
   const { doctors } = useDoctors();
   const { patients, addPatient } = usePatients();
   const [department, setDepartment] = useState('');
   const [doctor, setDoctor] = useState('');
 
-  // 从 localStorage 加载挂号记录
-  const [registrations, setRegistrations] = useState<RegistrationRecord[]>(() => {
-    try {
-      const saved = localStorage.getItem(REGISTRATION_KEY);
-      if (saved) {
-        const parsed = JSON.parse(saved) as RegistrationRecord[];
-        if (Array.isArray(parsed)) return parsed;
-      }
-    } catch {
-      // ignore
-    }
-    return [];
-  });
-
-  // 同步到 localStorage 并同步到候诊队列 key
+  // 挂号与分诊数据全部来自服务端
+  const [registrations, setRegistrations] = useState<RegistrationRecord[]>([]);
+  const [loading, setLoading] = useState(true);
+  const reload = () => {
+    setLoading(true);
+    listRegistrations()
+      .then((list) => setRegistrations((list ?? []).map(mapRegistration)))
+      .catch(() => setRegistrations([]))
+      .finally(() => setLoading(false));
+  };
   useEffect(() => {
-    try {
-      localStorage.setItem(REGISTRATION_KEY, JSON.stringify(registrations));
-      // 同时同步到门诊工作站使用的候诊队列 key
-      const queuePatients = registrations
-        .filter((r) => !r.isAppointment || r.appointmentDate === new Date().toISOString().split('T')[0])
-        .map((r) => ({
-          id: r.id,
-          name: r.patientName,
-          gender: r.gender,
-          age: r.age,
-          department: r.department,
-          status:
-            r.status === 'calling' || r.status === 'examining'
-              ? '接诊中'
-              : r.status === 'done'
-                ? '已完成'
-                : '待诊',
-          regNo: r.regNo,
-          visitNo: r.visitNo,
-        }));
-      localStorage.setItem(QUEUE_STORAGE_KEY, JSON.stringify(queuePatients));
-    } catch {
-      // ignore
-    }
-  }, [registrations]);
+    reload();
+  }, []);
 
   // 弹窗状态
   const [walkInOpen, setWalkInOpen] = useState(false);
@@ -153,8 +153,12 @@ export default function TriagePage() {
   // 按科室/医生过滤
   const filtered = useMemo(() => {
     return registrations.filter((r) => {
-      // 只显示今日非预约 + 今日预约的
-      if (r.isAppointment && r.appointmentDate !== today) return false;
+      // 只显示今日现场挂号 + 今日预约
+      if (r.isAppointment) {
+        if (r.appointmentDate !== today) return false;
+      } else if (r.registeredAt.slice(0, 10) !== today) {
+        return false;
+      }
       if (department && r.department !== department) return false;
       if (doctor && r.doctorName !== doctor) return false;
       return true;
@@ -177,7 +181,7 @@ export default function TriagePage() {
   };
 
   // 提交挂号
-  const handleRegistration = (isAppointment: boolean) => {
+  const handleRegistration = async (isAppointment: boolean) => {
     if (!selectedPatient) {
       toast.error('请选择患者');
       return;
@@ -191,90 +195,84 @@ export default function TriagePage() {
       return;
     }
 
-    const deptCode = selectedDept.code || 'DEPT';
-    const now = new Date();
-    const dateStr = now.toISOString().slice(0, 10).replace(/-/g, '');
-
-    // 计算该科室当日序号
-    const todayCount = registrations.filter(
-      (r) =>
-        r.department === selectedDept.name &&
-        r.registeredAt.slice(0, 10) === today
-    ).length;
-    const visitNo = String(todayCount + 1).padStart(3, '0');
-
-    const newRecord: RegistrationRecord = {
-      id: `reg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
-      patientId: selectedPatient.id,
-      patientName: selectedPatient.name,
-      gender: selectedPatient.gender,
-      age: Number(selectedPatient.age) || 0,
-      department: selectedDept.name,
-      departmentId: selectedDept.id,
-      doctorId: selectedDoctor.id,
-      doctorName: selectedDoctor.name,
-      regType,
-      fee: REG_TYPE_FEES[regType],
-      regNo: `${deptCode}${dateStr}${visitNo}`,
-      visitNo,
-      status: 'waiting',
-      registeredAt: now.toISOString(),
-      room: `${selectedDept.name.slice(0, 2)}诊室`,
-      isAppointment,
-      appointmentDate: isAppointment ? appointmentDate || today : undefined,
-    };
-
-    setRegistrations((prev) => [...prev, newRecord]);
-    toast.success(
-      isAppointment
-        ? `预约成功！${selectedPatient.name} - ${appointmentDate}`
-        : `挂号成功！${selectedPatient.name} 已加入候诊队列，${visitNo}号`
-    );
-
-    if (isAppointment) {
-      try {
-        const raw = localStorage.getItem(APPOINTMENT_KEY);
-        const list = raw ? JSON.parse(raw) : [];
-        list.push(newRecord);
-        localStorage.setItem(APPOINTMENT_KEY, JSON.stringify(list));
-      } catch {
-        // ignore
+    try {
+      const created = await createRegistration({
+        patientName: selectedPatient.name,
+        gender: selectedPatient.gender === '女' ? '女' : '男',
+        age: Number(selectedPatient.age) || 0,
+        department: selectedDept.name,
+        doctor: selectedDoctor.name,
+        regType,
+        fee: REG_TYPE_FEES[regType],
+        room: `${selectedDept.name.slice(0, 2)}诊室`,
+        isAppointment,
+        appointmentDate: isAppointment ? appointmentDate || today : undefined,
+      });
+      setRegistrations((prev) => [...prev, mapRegistration(created)]);
+      toast.success(
+        isAppointment
+          ? `预约成功！${selectedPatient.name} - ${appointmentDate}`
+          : `挂号成功！${selectedPatient.name} 已加入候诊队列，${created.visitNo || ''}号`
+      );
+      if (isAppointment) {
+        setAppointmentOpen(false);
+      } else {
+        setWalkInOpen(false);
       }
-      setAppointmentOpen(false);
-    } else {
-      setWalkInOpen(false);
+      resetForm();
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : '挂号失败');
     }
-    resetForm();
   };
 
   // 叫号
-  const handleCall = (id: string) => {
-    setRegistrations((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, status: 'calling' as TriageStatus } : r))
-    );
-    toast.success('已叫号');
+  const handleCall = async (id: string) => {
+    try {
+      await updateRegistrationTriageStatus(id, 'calling');
+      setRegistrations((prev) =>
+        prev.map((r) => (r.id === id ? { ...r, status: 'calling' as TriageStatus } : r))
+      );
+      toast.success('已叫号');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : '叫号失败');
+    }
   };
 
   // 开始接诊
-  const handleStartExam = (id: string) => {
-    setRegistrations((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, status: 'examining' as TriageStatus } : r))
-    );
+  const handleStartExam = async (id: string) => {
+    try {
+      await updateRegistrationTriageStatus(id, 'examining');
+      setRegistrations((prev) =>
+        prev.map((r) => (r.id === id ? { ...r, status: 'examining' as TriageStatus } : r))
+      );
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : '更新接诊状态失败');
+    }
   };
 
   // 过号
-  const handleMiss = (id: string) => {
-    setRegistrations((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, status: 'missed' as TriageStatus } : r))
-    );
-    toast.warning('已标记为过号');
+  const handleMiss = async (id: string) => {
+    try {
+      await updateRegistrationTriageStatus(id, 'missed');
+      setRegistrations((prev) =>
+        prev.map((r) => (r.id === id ? { ...r, status: 'missed' as TriageStatus } : r))
+      );
+      toast.warning('已标记为过号');
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : '过号失败');
+    }
   };
 
   // 重新叫号（过号后）
-  const handleRecall = (id: string) => {
-    setRegistrations((prev) =>
-      prev.map((r) => (r.id === id ? { ...r, status: 'calling' as TriageStatus } : r))
-    );
+  const handleRecall = async (id: string) => {
+    try {
+      await updateRegistrationTriageStatus(id, 'calling');
+      setRegistrations((prev) =>
+        prev.map((r) => (r.id === id ? { ...r, status: 'calling' as TriageStatus } : r))
+      );
+    } catch (err: unknown) {
+      toast.error(err instanceof Error ? err.message : '重新叫号失败');
+    }
   };
 
   // 按科室过滤医生（弹窗内使用）；isAllDepartments 医生（如乐可）始终显示
@@ -451,7 +449,9 @@ export default function TriagePage() {
         </CardHeader>
         <CardContent className="pt-0">
           <div className="space-y-2">
-             {queuePatients.length === 0 ? (
+             {loading ? (
+               <div className="text-center py-12 text-slate-500 text-sm">正在加载挂号与分诊数据...</div>
+             ) : queuePatients.length === 0 ? (
                <div className="text-center py-12 text-slate-400">
                  <Users className="w-10 h-10 mx-auto mb-2 opacity-30" />
                  <p className="text-sm">暂无候诊患者</p>
