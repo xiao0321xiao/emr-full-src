@@ -1,14 +1,15 @@
-import { useState, useMemo, useEffect } from 'react';
+import { useState, useMemo, useEffect, useCallback } from 'react';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
   FileText,
   Plus,
   Search,
   Pill,
   Filter,
-  X,
   Trash2,
   Eye,
   DollarSign,
+  Loader2,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -40,84 +41,128 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import { toast } from 'sonner';
+import * as api from '@client/src/api';
+import type { HisPrescription, HisPrescriptionStatus, HisDrugInventory } from '@shared/api.interface';
 
-type PrescriptionStatus = '待审核' | '已审核' | '已发药' | '已退药';
-
-interface PrescriptionItem {
-  id: string;
-  prescriptionNo: string;
-  patientName: string;
-  department: string;
-  doctor: string;
-  drugs: string[];
-  totalAmount: number;
-  status: PrescriptionStatus;
-  createTime: string;
+interface DrugOption {
+  key: string;
+  name: string;
+  spec: string;
+  unit: string;
+  price: number;
+  stock: number;
 }
 
-function loadPrescriptions(): PrescriptionItem[] {
-  try {
-    const raw = localStorage.getItem('his_outpatient_prescriptions');
-    return raw ? (JSON.parse(raw) as PrescriptionItem[]) : [];
-  } catch {
-    return [];
-  }
+interface SelectedDrug {
+  drugKey: string;
+  name: string;
+  spec: string;
+  unit: string;
+  price: number;
+  dosage: string;
+  quantity: number;
 }
 
-const drugOptions = [
-  '阿莫西林胶囊', '布洛芬缓释片', '头孢克肟片', '氯雷他定片',
-  '维生素C片', '叶酸片', '蒙脱石散', '奥美拉唑肠溶胶囊',
-  '小儿氨酚黄那敏颗粒', '云南白药气雾剂', '炉甘石洗剂', '地奈德乳膏',
-];
-
-const statusMap: Record<PrescriptionStatus, { label: string; className: string }> = {
-  '待审核': { label: '待审核', className: 'bg-amber-100 text-amber-700' },
-  '已审核': { label: '已审核', className: 'bg-blue-100 text-blue-700' },
-  '已发药': { label: '已发药', className: 'bg-green-100 text-green-700' },
-  '已退药': { label: '已退药', className: 'bg-slate-100 text-slate-500' },
+const statusMap: Record<HisPrescriptionStatus, { label: string; className: string }> = {
+  draft: { label: '草稿', className: 'bg-slate-100 text-slate-600' },
+  pending_payment: { label: '待缴费', className: 'bg-amber-100 text-amber-700' },
+  paid: { label: '已缴费', className: 'bg-emerald-100 text-emerald-700' },
+  pending_dispense: { label: '待发药', className: 'bg-blue-100 text-blue-700' },
+  dispensed: { label: '已发药', className: 'bg-green-100 text-green-700' },
+  cancelled: { label: '已取消', className: 'bg-slate-100 text-slate-400' },
 };
 
+const DEPARTMENTS = ['内科', '外科', '儿科', '妇产科', '皮肤科', '精神心理科'];
+
+function formatTime(value?: string) {
+  if (!value) return '—';
+  return value.slice(0, 16).replace('T', ' ');
+}
+
 export default function OutpatientPrescriptionPage() {
-  const [prescriptions, setPrescriptions] = useState<PrescriptionItem[]>(() => loadPrescriptions());
+  const [prescriptions, setPrescriptions] = useState<HisPrescription[]>([]);
+  const [loading, setLoading] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [deptFilter, setDeptFilter] = useState('');
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [detail, setDetail] = useState<HisPrescription | null>(null);
+  const [drugs, setDrugs] = useState<DrugOption[]>([]);
 
-  useEffect(() => {
-    localStorage.setItem('his_outpatient_prescriptions', JSON.stringify(prescriptions));
-  }, [prescriptions]);
-
-  // 处方表单
   const [formPatient, setFormPatient] = useState('');
   const [formPatientId, setFormPatientId] = useState('');
   const [formDept, setFormDept] = useState('');
   const [formDoctor, setFormDoctor] = useState('');
-  const [selectedDrugs, setSelectedDrugs] = useState<{ name: string; dosage: string; quantity: number }[]>([]);
-  const [currentDrug, setCurrentDrug] = useState('');
+  const [selectedDrugs, setSelectedDrugs] = useState<SelectedDrug[]>([]);
+  const [currentDrugKey, setCurrentDrugKey] = useState('');
   const [currentDosage, setCurrentDosage] = useState('');
   const [currentQty, setCurrentQty] = useState(1);
+  const [submitting, setSubmitting] = useState(false);
+
+  const fetchPrescriptions = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await api.his.listPrescriptions({ page: 1, pageSize: 100 });
+      setPrescriptions(res.items || []);
+    } catch (error) {
+      logger.error('获取门诊处方列表失败', error);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchPrescriptions();
+    api.his.listDrugInventory()
+      .then((list: HisDrugInventory[]) => {
+        setDrugs(list.map((d) => ({
+          key: d.drugKey || d.id,
+          name: d.drugName,
+          spec: d.specLabel || '',
+          unit: d.unit || '盒',
+          price: Number(d.unitPrice) || 0,
+          stock: Number(d.quantity) || 0,
+        })));
+      })
+      .catch((error) => logger.error('获取药品库存失败', error));
+  }, [fetchPrescriptions]);
 
   const filtered = useMemo(() => {
     return prescriptions.filter((p) => {
-      if (searchText && !p.patientName.includes(searchText) && !p.prescriptionNo.includes(searchText)) return false;
+      const kw = searchText.trim();
+      if (kw && !p.patientName.includes(kw) && !p.prescriptionNo.includes(kw)) return false;
       if (statusFilter && p.status !== statusFilter) return false;
       if (deptFilter && p.department !== deptFilter) return false;
       return true;
     });
   }, [prescriptions, searchText, statusFilter, deptFilter]);
 
-  const totalAmount = filtered.reduce((sum, p) => sum + p.totalAmount, 0);
+  const totalAmount = filtered.reduce((sum, p) => sum + Number(p.totalAmount || 0), 0);
+  const departments = Array.from(new Set(prescriptions.map((p) => p.department).filter(Boolean))) as string[];
 
-  const departments = Array.from(new Set(prescriptions.map((p) => p.department)));
+  const currentDrug = drugs.find((d) => d.key === currentDrugKey);
+  const estimateAmount = selectedDrugs.reduce((sum, d) => sum + d.price * d.quantity, 0);
 
   const addDrug = () => {
     if (!currentDrug) {
       toast.error('请选择药品');
       return;
     }
-    setSelectedDrugs((prev) => [...prev, { name: currentDrug, dosage: currentDosage || '口服 每日3次', quantity: currentQty }]);
-    setCurrentDrug('');
+    const qty = Number(currentQty) || 1;
+    if (qty > currentDrug.stock) {
+      toast.error(`库存不足，${currentDrug.name} 当前库存 ${currentDrug.stock} ${currentDrug.unit}`);
+      return;
+    }
+    setSelectedDrugs((prev) => [...prev, {
+      drugKey: currentDrug.key,
+      name: currentDrug.name,
+      spec: currentDrug.spec,
+      unit: currentDrug.unit,
+      price: currentDrug.price,
+      dosage: currentDosage || '口服 每日3次',
+      quantity: qty,
+    }]);
+    setCurrentDrugKey('');
     setCurrentDosage('');
     setCurrentQty(1);
   };
@@ -126,20 +171,18 @@ export default function OutpatientPrescriptionPage() {
     setSelectedDrugs((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const estimateAmount = selectedDrugs.length * 15 + 8; // 模拟计价
-
   const resetForm = () => {
     setFormPatient('');
     setFormPatientId('');
     setFormDept('');
     setFormDoctor('');
     setSelectedDrugs([]);
-    setCurrentDrug('');
+    setCurrentDrugKey('');
     setCurrentDosage('');
     setCurrentQty(1);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!formPatient.trim()) {
       toast.error('请输入患者姓名');
       return;
@@ -152,22 +195,43 @@ export default function OutpatientPrescriptionPage() {
       toast.error('请至少添加一种药品');
       return;
     }
-    const now = new Date();
-    const newRx: PrescriptionItem = {
-      id: `rx_${Date.now()}`,
-      prescriptionNo: `CF${now.toISOString().slice(0, 10).replace(/-/g, '')}${String(prescriptions.length + 1).padStart(3, '0')}`,
-      patientName: formPatient.trim(),
-      department: formDept,
-      doctor: formDoctor || '乐医生',
-      drugs: selectedDrugs.map((d) => `${d.name} ${d.dosage}`),
-      totalAmount: estimateAmount,
-      status: '待审核',
-      createTime: now.toISOString().slice(0, 16).replace('T', ' '),
-    };
-    setPrescriptions((prev) => [newRx, ...prev]);
-    toast.success(`处方已开具，合计 ¥${estimateAmount.toFixed(2)}`);
-    setDialogOpen(false);
-    resetForm();
+    setSubmitting(true);
+    try {
+      const user = (() => {
+        try {
+          return JSON.parse(localStorage.getItem('his_user') || '{}');
+        } catch {
+          return {};
+        }
+      })();
+      await api.his.createPrescription({
+        prescriptionType: 'outpatient',
+        patientName: formPatient.trim(),
+        patientNo: formPatientId || undefined,
+        department: formDept,
+        prescribingDoctor: formDoctor || user?.name || '乐可',
+        items: selectedDrugs.map((d, idx) => ({
+          drugKey: d.drugKey,
+          drugName: d.name,
+          specLabel: d.spec,
+          dosage: d.dosage,
+          quantity: d.quantity,
+          unit: d.unit,
+          unitPrice: d.price,
+          subtotal: d.price * d.quantity,
+          sortOrder: idx,
+        })),
+      });
+      toast.success(`处方已开具，合计 ¥${estimateAmount.toFixed(2)}`);
+      setDialogOpen(false);
+      resetForm();
+      fetchPrescriptions();
+    } catch (error) {
+      logger.error('开具处方失败', error);
+      toast.error('开具处方失败，请稍后重试');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -175,9 +239,7 @@ export default function OutpatientPrescriptionPage() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-slate-800">门诊处方</h1>
-          <p className="text-sm text-slate-500 mt-1">
-            门诊处方开具、审核与发药管理
-          </p>
+          <p className="text-sm text-slate-500 mt-1">门诊处方开具与发药状态管理</p>
         </div>
         <Button onClick={() => setDialogOpen(true)}>
           <Plus className="w-4 h-4 mr-2" />
@@ -185,7 +247,6 @@ export default function OutpatientPrescriptionPage() {
         </Button>
       </div>
 
-      {/* 统计 */}
       <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
         <Card>
           <CardContent className="p-4">
@@ -204,8 +265,10 @@ export default function OutpatientPrescriptionPage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-2xl font-bold text-slate-800">{prescriptions.filter((p) => p.status === '待审核').length}</div>
-                <div className="text-xs text-slate-500 mt-0.5">待审核</div>
+                <div className="text-2xl font-bold text-slate-800">
+                  {prescriptions.filter((p) => p.status === 'draft' || p.status === 'pending_payment').length}
+                </div>
+                <div className="text-xs text-slate-500 mt-0.5">待缴费</div>
               </div>
               <div className="w-10 h-10 rounded-lg bg-amber-50 flex items-center justify-center">
                 <Pill className="w-5 h-5 text-amber-600" />
@@ -230,7 +293,9 @@ export default function OutpatientPrescriptionPage() {
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <div className="text-2xl font-bold text-slate-800">{prescriptions.filter((p) => p.status === '已发药').length}</div>
+                <div className="text-2xl font-bold text-slate-800">
+                  {prescriptions.filter((p) => p.status === 'dispensed').length}
+                </div>
                 <div className="text-xs text-slate-500 mt-0.5">已发药</div>
               </div>
               <div className="w-10 h-10 rounded-lg bg-purple-50 flex items-center justify-center">
@@ -241,12 +306,12 @@ export default function OutpatientPrescriptionPage() {
         </Card>
       </div>
 
-      {/* 处方列表 */}
       <Card>
         <CardHeader className="pb-3">
           <CardTitle className="text-base font-medium flex items-center gap-2">
             <Filter className="w-4 h-4 text-blue-600" />
             处方列表
+            {loading && <Loader2 className="w-4 h-4 animate-spin text-slate-400" />}
           </CardTitle>
         </CardHeader>
         <CardContent className="pt-0 space-y-4">
@@ -285,10 +350,9 @@ export default function OutpatientPrescriptionPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="">全部状态</SelectItem>
-                  <SelectItem value="待审核">待审核</SelectItem>
-                  <SelectItem value="已审核">已审核</SelectItem>
-                  <SelectItem value="已发药">已发药</SelectItem>
-                  <SelectItem value="已退药">已退药</SelectItem>
+                  {(Object.keys(statusMap) as HisPrescriptionStatus[]).map((s) => (
+                    <SelectItem key={s} value={s}>{statusMap[s].label}</SelectItem>
+                  ))}
                 </SelectContent>
               </Select>
             </div>
@@ -313,36 +377,39 @@ export default function OutpatientPrescriptionPage() {
                 {filtered.length === 0 ? (
                   <TableRow>
                     <TableCell colSpan={9} className="text-center py-8 text-slate-400">
-                      暂无处方记录
+                      {loading ? '加载中...' : '暂无处方记录'}
                     </TableCell>
                   </TableRow>
                 ) : (
-                  filtered.map((p) => (
-                    <TableRow key={p.id}>
-                      <TableCell className="font-mono text-xs">{p.prescriptionNo}</TableCell>
-                      <TableCell className="font-medium">{p.patientName}</TableCell>
-                      <TableCell>{p.department}</TableCell>
-                      <TableCell>{p.doctor}</TableCell>
-                      <TableCell className="max-w-[200px]">
-                        <div className="text-sm text-slate-600 truncate" title={p.drugs.join('、')}>
-                          {p.drugs.join('、')}
-                        </div>
-                      </TableCell>
-                      <TableCell className="font-medium text-blue-600">¥{p.totalAmount.toFixed(2)}</TableCell>
-                      <TableCell className="text-sm text-slate-500">{p.createTime}</TableCell>
-                      <TableCell>
-                        <Badge className={statusMap[p.status].className}>
-                          {statusMap[p.status].label}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button variant="ghost" size="sm">
-                          <Eye className="w-4 h-4 mr-1" />
-                          查看
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))
+                  filtered.map((p) => {
+                    const drugsText = (p.items || []).map((it) => `${it.drugName} ×${it.quantity}`).join('、') || '—';
+                    return (
+                      <TableRow key={p.id}>
+                        <TableCell className="font-mono text-xs">{p.prescriptionNo}</TableCell>
+                        <TableCell className="font-medium">{p.patientName}</TableCell>
+                        <TableCell>{p.department || '—'}</TableCell>
+                        <TableCell>{p.prescribingDoctor || '—'}</TableCell>
+                        <TableCell className="max-w-[200px]">
+                          <div className="text-sm text-slate-600 truncate" title={drugsText}>{drugsText}</div>
+                        </TableCell>
+                        <TableCell className="font-medium text-blue-600">
+                          ¥{Number(p.totalAmount || 0).toFixed(2)}
+                        </TableCell>
+                        <TableCell className="text-sm text-slate-500">{formatTime(p.createdAt)}</TableCell>
+                        <TableCell>
+                          <Badge className={statusMap[p.status].className}>
+                            {statusMap[p.status].label}
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="text-right">
+                          <Button variant="ghost" size="sm" onClick={() => setDetail(p)}>
+                            <Eye className="w-4 h-4 mr-1" />
+                            查看
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
                 )}
               </TableBody>
             </Table>
@@ -350,7 +417,6 @@ export default function OutpatientPrescriptionPage() {
         </CardContent>
       </Card>
 
-      {/* 新建处方弹窗 */}
       <Dialog open={dialogOpen} onOpenChange={(open) => { setDialogOpen(open); if (!open) resetForm(); }}>
         <DialogContent className="sm:max-w-xl max-h-[85vh] overflow-y-auto">
           <DialogHeader>
@@ -378,7 +444,7 @@ export default function OutpatientPrescriptionPage() {
                     <SelectValue placeholder="请选择科室" />
                   </SelectTrigger>
                   <SelectContent>
-                    {['内科', '外科', '儿科', '妇产科', '皮肤科', '精神心理科'].map((d) => (
+                    {DEPARTMENTS.map((d) => (
                       <SelectItem key={d} value={d}>{d}</SelectItem>
                     ))}
                   </SelectContent>
@@ -386,7 +452,7 @@ export default function OutpatientPrescriptionPage() {
               </div>
             </div>
             <div className="space-y-2">
-              <Label>药品明细</Label>
+              <Label>药品明细（价格取药品库存实际售价）</Label>
               <div className="border border-slate-200 rounded-lg p-3 space-y-2">
                 {selectedDrugs.length === 0 ? (
                   <div className="text-center py-4 text-sm text-slate-400">暂无药品，请添加</div>
@@ -394,8 +460,8 @@ export default function OutpatientPrescriptionPage() {
                   selectedDrugs.map((d, idx) => (
                     <div key={idx} className="flex items-center justify-between p-2 bg-slate-50 rounded">
                       <div>
-                        <div className="text-sm font-medium">{d.name}</div>
-                        <div className="text-xs text-slate-500">{d.dosage} × {d.quantity}</div>
+                        <div className="text-sm font-medium">{d.name}{d.spec ? `（${d.spec}）` : ''}</div>
+                        <div className="text-xs text-slate-500">{d.dosage} × {d.quantity} {d.unit}，¥{(d.price * d.quantity).toFixed(2)}</div>
                       </div>
                       <Button variant="ghost" size="sm" onClick={() => removeDrug(idx)}>
                         <Trash2 className="w-3.5 h-3.5 text-red-500" />
@@ -405,13 +471,15 @@ export default function OutpatientPrescriptionPage() {
                 )}
                 <div className="pt-2 border-t border-slate-200 grid grid-cols-3 gap-2">
                   <div className="col-span-1">
-                    <Select value={currentDrug} onValueChange={setCurrentDrug}>
+                    <Select value={currentDrugKey} onValueChange={setCurrentDrugKey}>
                       <SelectTrigger>
                         <SelectValue placeholder="选择药品" />
                       </SelectTrigger>
                       <SelectContent>
-                        {drugOptions.map((d) => (
-                          <SelectItem key={d} value={d}>{d}</SelectItem>
+                        {drugs.map((d) => (
+                          <SelectItem key={d.key} value={d.key}>
+                            {d.name}{d.spec ? ` ${d.spec}` : ''} ¥{d.price.toFixed(2)}（库存 {d.stock}）
+                          </SelectItem>
                         ))}
                       </SelectContent>
                     </Select>
@@ -439,13 +507,53 @@ export default function OutpatientPrescriptionPage() {
               </div>
             </div>
             <div className="p-3 bg-slate-50 rounded-lg flex items-center justify-between">
-              <span className="text-sm text-slate-600">预估金额</span>
+              <span className="text-sm text-slate-600">合计金额</span>
               <span className="text-lg font-bold text-blue-600">¥{estimateAmount.toFixed(2)}</span>
             </div>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={() => { setDialogOpen(false); resetForm(); }}>取消</Button>
-            <Button onClick={handleSubmit}>开具处方</Button>
+            <Button onClick={handleSubmit} disabled={submitting}>
+              {submitting && <Loader2 className="w-4 h-4 mr-2 animate-spin" />}
+              开具处方
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!detail} onOpenChange={(open) => { if (!open) setDetail(null); }}>
+        <DialogContent className="sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>处方详情 {detail?.prescriptionNo}</DialogTitle>
+          </DialogHeader>
+          {detail && (
+            <div className="space-y-3 text-sm">
+              <div className="grid grid-cols-2 gap-2">
+                <div><span className="text-slate-500">患者：</span>{detail.patientName}</div>
+                <div><span className="text-slate-500">科室：</span>{detail.department || '—'}</div>
+                <div><span className="text-slate-500">医生：</span>{detail.prescribingDoctor || '—'}</div>
+                <div><span className="text-slate-500">状态：</span>{statusMap[detail.status].label}</div>
+                <div><span className="text-slate-500">开具时间：</span>{formatTime(detail.createdAt)}</div>
+                <div><span className="text-slate-500">合计：</span>¥{Number(detail.totalAmount || 0).toFixed(2)}</div>
+              </div>
+              <div className="border-t border-slate-200 pt-2 space-y-1.5">
+                {(detail.items || []).length === 0 ? (
+                  <div className="text-slate-400">无药品明细</div>
+                ) : (
+                  detail.items?.map((it) => (
+                    <div key={it.id} className="flex items-center justify-between">
+                      <span>{it.drugName}{it.specLabel ? `（${it.specLabel}）` : ''} {it.dosage || ''}</span>
+                      <span className="text-slate-600">
+                        ×{it.quantity} ¥{Number(it.subtotal ?? (it.unitPrice || 0) * it.quantity).toFixed(2)}
+                      </span>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDetail(null)}>关闭</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
