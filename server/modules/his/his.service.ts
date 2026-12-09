@@ -4654,6 +4654,38 @@ export class HisService implements OnModuleInit {
     return { success: true, count: list.length };
   }
 
+  private static readonly OPERATING_ROOMS_KEY = 'his_operating_rooms';
+
+  async getOperatingRooms(): Promise<Record<string, unknown>[]> {
+    const [row] = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, HisService.OPERATING_ROOMS_KEY))
+      .limit(1);
+    if (!row) return [];
+    try {
+      const parsed = JSON.parse(row.settingValue);
+      return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async saveOperatingRooms(rooms: Record<string, unknown>[]): Promise<{ success: boolean; count: number }> {
+    const list = Array.isArray(rooms) ? rooms : [];
+    const value = JSON.stringify(list);
+    await this.db
+      .insert(appSettings)
+      .values({ settingKey: HisService.OPERATING_ROOMS_KEY, settingValue: value })
+      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
+    this.addAuditLog({
+      action: 'save_operating_rooms',
+      module: 'operating_room',
+      detail: `保存手术间配置 ${list.length} 间`,
+    });
+    return { success: true, count: list.length };
+  }
+
   async getFeeDetail(id: string): Promise<Record<string, unknown> | null> {
     const [row] = await this.db
       .select({ settingValue: appSettings.settingValue })

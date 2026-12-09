@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { useLocalStorage } from './utils/useLocalStorage';
+import { getOperatingRooms, saveOperatingRooms } from '@client/src/api/his';
 import { INITIAL_ROOMS, normalizeRooms, type OperationRoom } from './constants';
 import {
   Plus,
@@ -65,45 +65,38 @@ const TYPE_OPTIONS = ['洁净手术室', '介入手术室', '门诊手术室', '
 const PAGE_SIZE = 10;
 
 export default function RoomsPage() {
-  const [rooms, setRooms] = useLocalStorage<OperationRoom[]>('or_rooms', INITIAL_ROOMS);
+  const [rooms, setRooms] = useState<OperationRoom[]>([]);
 
   useEffect(() => {
-    const raw = window.localStorage.getItem('or_rooms');
-    if (!raw) return;
-    try {
-      const parsed = JSON.parse(raw);
-      const normalized = normalizeRooms(parsed);
-      let changed = JSON.stringify(normalized) !== raw;
-
-      // 一次性迁移：所有手术间状态重置为空闲
-      const migrateKey = 'or_rooms_status_migrated_v1';
-      if (!window.localStorage.getItem(migrateKey)) {
-        const reset = normalized.map((r: OperationRoom) => ({ ...r, status: '空闲' as const, remark: r.status === '维护中' ? '' : r.remark }));
-        setRooms(reset);
-        window.localStorage.setItem(migrateKey, '1');
-        return;
-      }
-
-      // 一次性迁移：扩充手术间到115间（100普通+10门诊+5急诊）
-      const expandKey = 'or_rooms_expanded_v2_115';
-      if (!window.localStorage.getItem(expandKey)) {
-        const existingCodes = new Set(normalized.map((r: OperationRoom) => r.code));
-        const toAdd = INITIAL_ROOMS.filter((r) => !existingCodes.has(r.code));
-        if (toAdd.length > 0) {
-          setRooms((prev) => [...prev, ...toAdd]);
-          logger.info('手术间扩充完成，新增数量', toAdd.length);
+    let cancelled = false;
+    getOperatingRooms()
+      .then(async (rows) => {
+        if (cancelled) return;
+        if (Array.isArray(rows) && rows.length > 0) {
+          setRooms(normalizeRooms(rows as unknown as OperationRoom[]));
+          return;
         }
-        window.localStorage.setItem(expandKey, '1');
-        return;
-      }
-
-      if (changed) {
-        setRooms(normalized);
-      }
-    } catch {
-      // ignore
-    }
+        const seed = normalizeRooms(INITIAL_ROOMS);
+        setRooms(seed);
+        await saveOperatingRooms(seed as unknown as Record<string, unknown>[]);
+      })
+      .catch(() => {
+        if (!cancelled) setRooms(normalizeRooms(INITIAL_ROOMS));
+      });
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  const persistRooms = async (next: OperationRoom[]): Promise<boolean> => {
+    try {
+      await saveOperatingRooms(next as unknown as Record<string, unknown>[]);
+      return true;
+    } catch {
+      toast.error('手术间配置保存失败');
+      return false;
+    }
+  };
   const [searchText, setSearchText] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
   const [currentPage, setCurrentPage] = useState(1);
@@ -175,7 +168,7 @@ export default function RoomsPage() {
     setShowAddDialog(true);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!formData.name.trim()) {
       toast.error('请输入手术间名称');
       return;
@@ -185,30 +178,32 @@ export default function RoomsPage() {
       return;
     }
 
+    let next: OperationRoom[];
     if (editingRoom) {
-      setRooms((prev) =>
-        prev.map((r) =>
-          r.id === editingRoom.id
-            ? { ...r, ...formData }
-            : r
-        )
+      next = rooms.map((r) =>
+        r.id === editingRoom.id
+          ? { ...r, ...formData }
+          : r
       );
-      toast.success('手术间已更新');
     } else {
-      const newRoom: OperationRoom = {
-        id: `room-${Date.now()}`,
-        code: formData.code,
-        name: formData.name,
-        level: formData.level,
-        type: formData.type,
-        floor: formData.floor,
-        status: '空闲',
-        equipment: formData.equipment,
-        remark: formData.remark,
-      };
-      setRooms((prev) => [...prev, newRoom]);
-      toast.success('手术间已添加');
+      next = [
+        ...rooms,
+        {
+          id: `room-${Date.now()}`,
+          code: formData.code,
+          name: formData.name,
+          level: formData.level,
+          type: formData.type,
+          floor: formData.floor,
+          status: '空闲',
+          equipment: formData.equipment,
+          remark: formData.remark,
+        },
+      ];
     }
+    if (!(await persistRooms(next))) return;
+    setRooms(next);
+    toast.success(editingRoom ? '手术间已更新' : '手术间已添加');
     setShowAddDialog(false);
   };
 
@@ -216,9 +211,11 @@ export default function RoomsPage() {
     setDeleteTarget(room);
   };
 
-  const confirmDelete = () => {
+  const confirmDelete = async () => {
     if (!deleteTarget) return;
-    setRooms((prev) => prev.filter((r) => r.id !== deleteTarget.id));
+    const next = rooms.filter((r) => r.id !== deleteTarget.id);
+    if (!(await persistRooms(next))) return;
+    setRooms(next);
     toast.success(`已删除 ${deleteTarget.name}`);
     setDeleteTarget(null);
   };
