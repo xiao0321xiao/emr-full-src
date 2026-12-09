@@ -76,8 +76,8 @@ const REG_TYPE_FEES: Record<RegType, number> = {
   '急诊号': 30,
 };
 
-const departmentsDefault: string[] = [];
-const doctorsDefault: string[] = [];
+const departmentsDefault: { id: string; name: string }[] = [];
+const doctorsDefault: { id: string; realName: string; department?: string }[] = [];
 
 const statusMap: Record<RegStatus, { label: string; className: string }> = {
   '已挂号': { label: '已挂号', className: 'bg-blue-100 text-blue-700' },
@@ -87,8 +87,8 @@ const statusMap: Record<RegStatus, { label: string; className: string }> = {
 
 export default function RegistrationPage() {
   const [records, setRecords] = useState<RegistrationRecord[]>([]);
-  const [departments, setDepartments] = useState<string[]>(departmentsDefault);
-  const [doctors, setDoctors] = useState<string[]>(doctorsDefault);
+  const [departments, setDepartments] = useState<{ id: string; name: string }[]>(departmentsDefault);
+  const [doctors, setDoctors] = useState<{ id: string; realName: string; department?: string }[]>(doctorsDefault);
   const [searchText, setSearchText] = useState('');
   const [deptFilter, setDeptFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -105,12 +105,18 @@ export default function RegistrationPage() {
       });
     listDepartments('clinical')
       .then((data) => {
-        if (!cancelled) setDepartments((data ?? []).map((item) => item.name));
+        if (!cancelled) setDepartments((data ?? []).map((item) => ({ id: item.id, name: item.name })));
       })
       .catch(() => undefined);
     listUsers({ role: 'doctor' })
       .then((data) => {
-        if (!cancelled) setDoctors((data?.items ?? []).map((item) => item.realName));
+        if (!cancelled) {
+          setDoctors(
+            (data?.items ?? [])
+              .filter((item) => item.isActive !== false)
+              .map((item) => ({ id: item.id, realName: item.realName, department: item.department })),
+          );
+        }
       })
       .catch(() => undefined);
     return () => {
@@ -131,6 +137,12 @@ export default function RegistrationPage() {
   const [formWard, setFormWard] = useState('');
   const [formBedNo, setFormBedNo] = useState('');
   const [formAdmissionDate, setFormAdmissionDate] = useState('');
+
+  const deptNames = useMemo(() => departments.map((d) => d.name), [departments]);
+  const visibleDoctors = useMemo(() => {
+    const list = formDept ? doctors.filter((d) => d.department === formDept) : doctors;
+    return list.slice(0, 100);
+  }, [doctors, formDept]);
 
   const filtered = useMemo(() => {
     return records.filter((r) => {
@@ -309,7 +321,7 @@ export default function RegistrationPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="">全部科室</SelectItem>
-                  {departments.map((d) => (
+                  {deptNames.map((d) => (
                     <SelectItem key={d} value={d}>{d}</SelectItem>
                   ))}
                 </SelectContent>
@@ -523,7 +535,7 @@ export default function RegistrationPage() {
                   <SelectValue placeholder="请选择科室" />
                 </SelectTrigger>
                 <SelectContent>
-                  {departments.map((d) => (
+                  {deptNames.map((d) => (
                     <SelectItem key={d} value={d}>{d}</SelectItem>
                   ))}
                 </SelectContent>
@@ -536,8 +548,8 @@ export default function RegistrationPage() {
                   <SelectValue placeholder="请选择医生" />
                 </SelectTrigger>
                 <SelectContent>
-                  {doctors.map((d) => (
-                    <SelectItem key={d} value={d}>{d}</SelectItem>
+                  {visibleDoctors.map((d) => (
+                    <SelectItem key={d.id} value={d.realName}>{d.realName}</SelectItem>
                   ))}
                 </SelectContent>
               </Select>
