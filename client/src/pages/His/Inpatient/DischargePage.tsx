@@ -1,7 +1,8 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import ListLoader from '@client/src/components/ListLoader';
 import { FileText, Search, X, LogOut, Plus, Trash2, Pill } from 'lucide-react';
 import * as api from '@client/src/api';
+import * as hisApi from '@client/src/api/his';
 import type { HisInpatient, DischargeRequest } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
@@ -121,30 +122,31 @@ export default function DischargePage() {
     setSearchKeyword(searchInput.trim());
   };
 
-  // localStorage key for discharge meds
-  const getMedsStorageKey = (inpatientId: string) => `discharge_meds_${inpatientId}`;
+  const dischargeMedsMapRef = useRef<Record<string, DischargeMedItem[]>>({});
+
+  useEffect(() => {
+    let cancelled = false;
+    hisApi.getDischargeMeds()
+      .then((data) => {
+        if (cancelled) return;
+        dischargeMedsMapRef.current = (data || {}) as unknown as Record<string, DischargeMedItem[]>;
+      })
+      .catch(() => {
+        if (!cancelled) toast.error('出院带药加载失败');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const openDischarge = (ip: HisInpatient) => {
     setSelectedInpatient(ip);
     setDischargeDiagnosis(ip.diagnosis || '');
     setDischargeCondition('好转');
     setDischargeWay('步行');
-    // 从 localStorage 读取已保存的出院带药
-    try {
-      const saved = localStorage.getItem(getMedsStorageKey(ip.id));
-      if (saved) {
-        const parsed = JSON.parse(saved) as DischargeMedItem[];
-        if (Array.isArray(parsed)) {
-          setDischargeMeds(parsed);
-        } else {
-          setDischargeMeds([]);
-        }
-      } else {
-        setDischargeMeds([]);
-      }
-    } catch {
-      setDischargeMeds([]);
-    }
+    // 从服务端快照读取已保存的出院带药
+    const saved = dischargeMedsMapRef.current[ip.id];
+    setDischargeMeds(Array.isArray(saved) ? saved : []);
     setDischargeOrder('');
     setDrugQuery('');
     setShowModal(true);
@@ -195,18 +197,17 @@ export default function DischargePage() {
     setDischargeMeds((prev) => prev.filter((m) => m.id !== id));
   };
 
-  // 出院带药变更时保存到 localStorage
+  // 出院带药变更时保存到服务端
   useEffect(() => {
-    if (selectedInpatient && dischargeMeds.length >= 0) {
-      try {
-        localStorage.setItem(
-          getMedsStorageKey(selectedInpatient.id),
-          JSON.stringify(dischargeMeds)
-        );
-      } catch {
-        // ignore
-      }
-    }
+    if (!selectedInpatient) return;
+    const next = {
+      ...dischargeMedsMapRef.current,
+      [selectedInpatient.id]: dischargeMeds,
+    };
+    dischargeMedsMapRef.current = next;
+    hisApi.saveDischargeMeds(next as unknown as Record<string, unknown>).catch(() => {
+      toast.error('出院带药保存失败');
+    });
   }, [dischargeMeds, selectedInpatient]);
 
   // 出院带药合计金额
