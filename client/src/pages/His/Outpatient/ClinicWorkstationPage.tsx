@@ -109,7 +109,7 @@ import {
 } from '@client/src/data/anesthesia-options';
 import * as api from '@client/src/api';
 import { getAssessmentsByClinicRecordId, getCompletedScaleKeys } from '@client/src/api';
-import type { ClinicAssessmentResult } from '@shared/api.interface';
+import type { ClinicAssessmentResult, HisExamRequest } from '@shared/api.interface';
 import { createClinicRecord, updateClinicRecord } from '@client/src/api/his/clinic-records';
 import {
   saveRegistrationAsClinicDraft,
@@ -1023,6 +1023,30 @@ export default function ClinicWorkstationPage() {
   // 检查结果录入弹窗
   const [examResultListOpen, setExamResultListOpen] = useState(false);
   const [editingExamRecordId, setEditingExamRecordId] = useState<string>('');
+  const [examResultList, setExamResultList] = useState<HisExamRequest[]>([]);
+  const [examResultListLoading, setExamResultListLoading] = useState(false);
+
+  useEffect(() => {
+    if (!examResultListOpen) return;
+    let cancelled = false;
+    setExamResultListLoading(true);
+    api.listExamRequests()
+      .then((list) => {
+        if (!cancelled) setExamResultList(list ?? []);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) {
+          setExamResultList([]);
+          logger.error('加载检查申请列表失败', err);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setExamResultListLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [examResultListOpen]);
 
   // 分类 key → 中文名映射
   const scaleCategoryNameMap = useMemo(() => {
@@ -1461,14 +1485,6 @@ export default function ClinicWorkstationPage() {
         testUrl: fullUrl,
       };
     });
-    // 存 localStorage
-    try {
-      const raw = localStorage.getItem('his_scale_tasks');
-      const existing: ScaleTask[] = raw ? JSON.parse(raw) : [];
-      localStorage.setItem('his_scale_tasks', JSON.stringify([...tasks, ...existing]));
-    } catch {
-      // ignore
-    }
     setGeneratedScaleTasks(tasks);
     toast.success(`已生成 ${tasks.length} 个量表任务`);
   };
@@ -6311,16 +6327,14 @@ export default function ClinicWorkstationPage() {
             </DialogTitle>
           </DialogHeader>
           <div className="flex-1 overflow-y-auto px-6 py-4">
-            {(() => {
-              let list: Array<{ id: string; patientName: string; department: string; doctorName: string; status: string; items: Array<{ item: { name: string } }>; createdAt: string }> = [];
-              try {
-                const raw = localStorage.getItem('his_exam_requests');
-                list = raw ? JSON.parse(raw) : [];
-              } catch {
-                list = [];
-              }
-              const sorted = [...list].sort((a, b) =>
-                new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+            {examResultListLoading ? (
+              <div className="text-center py-12 text-slate-500 text-sm">
+                <div className="animate-spin w-6 h-6 border-2 border-teal-500 border-t-transparent rounded-full mx-auto mb-2"></div>
+                正在加载检查申请...
+              </div>
+            ) : (() => {
+              const sorted = [...examResultList].sort((a, b) =>
+                String(b.resultTime ?? '').localeCompare(String(a.resultTime ?? ''))
               );
               if (sorted.length === 0) {
                 return (
@@ -6337,7 +6351,7 @@ export default function ClinicWorkstationPage() {
                         <th className="px-3 py-2 text-left font-medium">患者</th>
                         <th className="px-3 py-2 text-left font-medium">科室</th>
                         <th className="px-3 py-2 text-left font-medium">申请医生</th>
-                        <th className="px-3 py-2 text-center font-medium w-20">项目数</th>
+                        <th className="px-3 py-2 text-center font-medium w-20">检查项目</th>
                         <th className="px-3 py-2 text-center font-medium w-24">状态</th>
                         <th className="px-3 py-2 text-left font-medium w-40">申请时间</th>
                         <th className="px-3 py-2 text-center font-medium w-28">操作</th>
@@ -6353,25 +6367,25 @@ export default function ClinicWorkstationPage() {
                             {record.department || '-'}
                           </td>
                           <td className="px-3 py-2.5 text-slate-600">
-                            {record.doctorName || '-'}
+                            {record.orderingDoctor || '-'}
                           </td>
                           <td className="px-3 py-2.5 text-center text-slate-700">
-                            {record.items?.length || 0}
+                            {record.examItem || '-'}
                           </td>
                           <td className="px-3 py-2.5 text-center">
                             <Badge
                               variant="secondary"
                               className={
-                                record.status === 'submitted'
+                                record.status === 'resulted'
                                   ? 'bg-green-50 text-green-600 border border-green-200'
                                   : 'bg-amber-50 text-amber-600 border border-amber-200'
                               }
                             >
-                              {record.status === 'submitted' ? '已提交' : '草稿'}
+                              {record.status === 'resulted' ? '已出结果' : record.status === 'processing' ? '检查中' : record.status === 'cancelled' ? '已取消' : '待检查'}
                             </Badge>
                           </td>
                           <td className="px-3 py-2.5 text-slate-500 text-xs">
-                            {new Date(record.createdAt).toLocaleString('zh-CN')}
+                            {record.resultTime ? new Date(record.resultTime).toLocaleString('zh-CN') : '-'}
                           </td>
                           <td className="px-3 py-2.5 text-center">
                             <Button

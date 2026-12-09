@@ -391,19 +391,6 @@ export default function ClinicRecordsPage() {
   const [duplicateGroupsLoaded, setDuplicateGroupsLoaded] = useState(false);
 
 
-  const getCertAdmitStatus = (certId: string): 'admitted' | 'pending' => {
-    try {
-      const raw = localStorage.getItem('his_admission_certificates');
-      if (!raw) return 'pending';
-      const list = JSON.parse(raw) as Array<{ id: string; status?: string }>;
-      if (!Array.isArray(list)) return 'pending';
-      const found = list.find((c) => c.id === certId);
-      return found?.status === 'admitted' ? 'admitted' : 'pending';
-    } catch {
-      return 'pending';
-    }
-  };
-
   const [assessmentResultsMap, setAssessmentResultsMap] = useState<Record<string, ClinicAssessmentResult[]>>({});
   const [detailAssessmentResults, setDetailAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
   const [editScaleKeys, setEditScaleKeys] = useState<string[]>([]);
@@ -1594,22 +1581,6 @@ export default function ClinicRecordsPage() {
     setCertDeleteOpen(false);
     try {
       await deleteHospitalCertificate(certId);
-      // 同步清理 localStorage 中对应记录
-      try {
-        const CERT_KEY = 'his_admission_certificates';
-        const raw = localStorage.getItem(CERT_KEY);
-        if (raw) {
-          const all = JSON.parse(raw) as Array<{ id: string }>;
-          if (Array.isArray(all)) {
-            const remaining = all.filter((c) => c.id !== certId);
-            if (remaining.length !== all.length) {
-              localStorage.setItem(CERT_KEY, JSON.stringify(remaining));
-            }
-          }
-        }
-      } catch (e: unknown) {
-        logger.error('清理 localStorage 住院证失败', e);
-      }
       toast.success('住院证已删除');
     } catch (err: unknown) {
       // 回滚
