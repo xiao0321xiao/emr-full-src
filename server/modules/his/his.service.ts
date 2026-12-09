@@ -4686,6 +4686,38 @@ export class HisService implements OnModuleInit {
     return { success: true, count: list.length };
   }
 
+  private static readonly PACU_RECORDS_KEY = 'his_pacu_records';
+
+  async getPacuRecords(): Promise<Record<string, unknown>[]> {
+    const [row] = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, HisService.PACU_RECORDS_KEY))
+      .limit(1);
+    if (!row) return [];
+    try {
+      const parsed = JSON.parse(row.settingValue);
+      return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  async savePacuRecords(records: Record<string, unknown>[]): Promise<{ success: boolean; count: number }> {
+    const list = Array.isArray(records) ? records : [];
+    const value = JSON.stringify(list);
+    await this.db
+      .insert(appSettings)
+      .values({ settingKey: HisService.PACU_RECORDS_KEY, settingValue: value })
+      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
+    this.addAuditLog({
+      action: 'save_pacu_records',
+      module: 'pacu',
+      detail: `保存术后复苏记录 ${list.length} 条`,
+    });
+    return { success: true, count: list.length };
+  }
+
   private static readonly OR_BILLING_KEY = 'his_or_billing';
 
   async getOrBilling(): Promise<{ items: Record<string, unknown>[]; bills: Record<string, unknown>[] }> {

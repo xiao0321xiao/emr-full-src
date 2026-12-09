@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { useLocalStorage } from './utils/useLocalStorage';
+import { getPacuRecords, savePacuRecords, listSurgeryRequests } from '@client/src/api/his';
 import { HeartPulse, Search, Eye, Edit, Download, Activity, Clock, AlertTriangle, CheckCircle, Printer, Image } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -115,7 +115,36 @@ const PACU_ROOMS = ['PACU-01', 'PACU-02', 'PACU-03', 'PACU-04', 'PACU-05', 'PACU
 export default function PacuPage() {
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
-  const [records, setRecords] = useLocalStorage<PacuRecord[]>('or_pacu_records', EMPTY_RECORDS);
+  const [records, setRecordsState] = useState<PacuRecord[]>(EMPTY_RECORDS);
+  const recordsRef = useRef<PacuRecord[]>(EMPTY_RECORDS);
+
+  const setRecords = (value: PacuRecord[] | ((prev: PacuRecord[]) => PacuRecord[])) => {
+    setRecordsState((prev) => {
+      const next = typeof value === 'function' ? value(prev) : value;
+      recordsRef.current = next;
+      savePacuRecords(next as unknown as Record<string, unknown>[]).catch(() => {
+        toast.error('术后复苏记录保存失败');
+      });
+      return next;
+    });
+  };
+
+  useEffect(() => {
+    let cancelled = false;
+    getPacuRecords()
+      .then((data) => {
+        if (cancelled) return;
+        const next = Array.isArray(data) ? (data as unknown as PacuRecord[]) : [];
+        recordsRef.current = next;
+        setRecordsState(next);
+      })
+      .catch(() => {
+        if (!cancelled) toast.error('术后复苏记录加载失败');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showViewA4Dialog, setShowViewA4Dialog] = useState(false);
   const [viewItem, setViewItem] = useState<PacuRecord | null>(null);
@@ -126,22 +155,33 @@ export default function PacuPage() {
 
   useEffect(() => {
     if (!showEditDialog) return;
-    try {
-      const raw = window.localStorage.getItem('or_surgery_requests');
-      if (raw) {
-        const all = JSON.parse(raw) as (SurgeryRequestSource & { surgery?: string; patientName?: string })[];
-        const migrated: SurgeryRequestSource[] = all.map((r) => ({
-          ...r,
-          patient: r.patient || r.patientName || '',
-          surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
+    let cancelled = false;
+    listSurgeryRequests({ page: 1, pageSize: 200 })
+      .then((result) => {
+        if (cancelled) return;
+        const source: SurgeryRequestSource[] = (result.items || []).map((r) => ({
+          id: r.id,
+          patient: r.patientName || '',
+          gender: r.patientGender || '',
+          age: Number(r.patientAge) || 0,
+          dept: r.surgeryDepartment || r.department || '',
+          bedNo: r.bedNo || '',
+          patientNo: r.inpatientId || r.requestNo || '',
+          surgeries: r.surgeryName ? [r.surgeryName] : [],
+          level: r.surgeryLevel || '',
+          diagnosis: [],
+          anesthesiaType: r.anesthesiaType || '',
+          doctor: r.surgeonName || '',
+          status: r.status,
         }));
-        setApprovedRequests(migrated);
-      } else {
-        setApprovedRequests([]);
-      }
-    } catch {
-      setApprovedRequests([]);
-    }
+        setApprovedRequests(source);
+      })
+      .catch(() => {
+        if (!cancelled) setApprovedRequests([]);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [showEditDialog]);
 
   const filtered = records.filter((r: PacuRecord) => {
