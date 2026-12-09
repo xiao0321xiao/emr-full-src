@@ -5655,10 +5655,13 @@ export class HisService implements OnModuleInit {
     if (params.clinicRecordId) {
       conditions.push(eq(hospitalCertificates.clinicRecordId, params.clinicRecordId));
     }
-    /* 联调期留下的“接口自测”类住院证不属于任何真实患者，列表默认隐藏，避免医护人员误看成别人的证；
-       按姓名精确搜索时才放出来，方便排查。 */
+    /* 住院证管理默认只列“已归属到某份门诊病历”的证：联调期遗留的无主证（含“接口自测”类）
+       不属于任何真实患者，全部隐藏；按病历号或姓名显式查询时才放开，便于排查补挂。 */
     if (!params.patientName) {
       conditions.push(sql`${hospitalCertificates.patientName} NOT LIKE '%自测%'`);
+    }
+    if (!params.clinicRecordId && !params.patientName) {
+      conditions.push(sql`${hospitalCertificates.clinicRecordId} IS NOT NULL`);
     }
     const whereCondition = conditions.length > 0 ? and(...conditions) : undefined;
 
