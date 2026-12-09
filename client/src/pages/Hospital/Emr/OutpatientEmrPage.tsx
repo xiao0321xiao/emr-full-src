@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
 import { formatAge } from '@shared/utils/age';
 import {
   FileText,
@@ -357,6 +358,7 @@ function fillFormFromRecord(record: ClinicRecord): EmrFormData {
 }
 
 export default function OutpatientEmrPage() {
+  const currentUser = useCurrentUserProfile();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [searchKeyword, setSearchKeyword] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');
@@ -728,7 +730,7 @@ export default function OutpatientEmrPage() {
         nonDrugTreatment: '',
         healthEducation: '',
         prescriptions: [],
-        doctorName: '乐可',
+        doctorName: currentUser?.name || '',
       };
 
       const result = await clinicApi.createClinicRecord(request);

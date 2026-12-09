@@ -3,6 +3,7 @@ import { formatAge } from '@shared/utils/age';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { formatPatientLine, deriveWardFromDept } from '@client/src/utils/patient-info';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
 import { toast } from 'sonner';
 import {
   Pill,
@@ -113,6 +114,7 @@ function getDisplayStatus(order: HisOrder): string {
 }
 
 export default function EmrLongTermOrdersPage() {
+  const currentUser = useCurrentUserProfile();
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [orders, setOrders] = useState<HisOrder[]>([]);
   const [loading, setLoading] = useState(false);
@@ -225,7 +227,7 @@ export default function EmrLongTermOrdersPage() {
         dosage: form.dosage || undefined,
         frequency: form.frequency || undefined,
         route: form.usage || undefined,
-        doctorName: '乐可',
+        doctorName: currentUser?.name || '',
         remark: remarkParts.length > 0 ? remarkParts.join('；') : undefined,
       };
       await createOrder(payload);
@@ -1006,3 +1008,4 @@ export default function EmrLongTermOrdersPage() {
     </div>
   );
 }
+
