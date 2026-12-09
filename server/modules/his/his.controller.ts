@@ -3011,6 +3011,18 @@ export class HisController {
     return this.hisService.savePreopVisits(body);
   }
 
+  @Get('or-billing')
+  async getOrBilling(): Promise<{ items: Record<string, unknown>[]; bills: Record<string, unknown>[] }> {
+    return this.hisService.getOrBilling();
+  }
+
+  @Put('or-billing')
+  async saveOrBilling(
+    @Body() body: { items?: unknown; bills?: unknown },
+  ): Promise<{ success: boolean; itemCount: number; billCount: number }> {
+    return this.hisService.saveOrBilling(body);
+  }
+
   @Get('fee-details/:id')
   async getFeeDetail(@Param('id') id: string): Promise<Record<string, unknown> | null> {
     return this.hisService.getFeeDetail(id);

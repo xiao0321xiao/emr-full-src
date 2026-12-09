@@ -1462,6 +1462,19 @@ export async function savePreopVisits(
   return res.data;
 }
 
+export async function getOrBilling(): Promise<{ items: Record<string, unknown>[]; bills: Record<string, unknown>[] }> {
+  const res = await axiosForBackend.get('/api/his/or-billing');
+  return res.data;
+}
+
+export async function saveOrBilling(payload: {
+  items: Record<string, unknown>[];
+  bills: Record<string, unknown>[];
+}): Promise<{ success: boolean; itemCount: number; billCount: number }> {
+  const res = await axiosForBackend.put('/api/his/or-billing', payload);
+  return res.data;
+}
+
 export async function getFeeDetail(id: string): Promise<Record<string, unknown> | null> {
   const res = await axiosForBackend.get(`/api/his/fee-details/${id}`);
   return res.data;

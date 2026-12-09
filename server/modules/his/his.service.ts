@@ -4686,6 +4686,42 @@ export class HisService implements OnModuleInit {
     return { success: true, count: list.length };
   }
 
+  private static readonly OR_BILLING_KEY = 'his_or_billing';
+
+  async getOrBilling(): Promise<{ items: Record<string, unknown>[]; bills: Record<string, unknown>[] }> {
+    const [row] = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, HisService.OR_BILLING_KEY))
+      .limit(1);
+    if (!row) return { items: [], bills: [] };
+    try {
+      const parsed = JSON.parse(row.settingValue) as { items?: unknown; bills?: unknown };
+      return {
+        items: Array.isArray(parsed.items) ? (parsed.items as Record<string, unknown>[]) : [],
+        bills: Array.isArray(parsed.bills) ? (parsed.bills as Record<string, unknown>[]) : [],
+      };
+    } catch {
+      return { items: [], bills: [] };
+    }
+  }
+
+  async saveOrBilling(payload: { items?: unknown; bills?: unknown }): Promise<{ success: boolean; itemCount: number; billCount: number }> {
+    const items = Array.isArray(payload?.items) ? payload.items : [];
+    const bills = Array.isArray(payload?.bills) ? payload.bills : [];
+    const value = JSON.stringify({ items, bills });
+    await this.db
+      .insert(appSettings)
+      .values({ settingKey: HisService.OR_BILLING_KEY, settingValue: value })
+      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
+    this.addAuditLog({
+      action: 'save_or_billing',
+      module: 'or_billing',
+      detail: `保存手术收费明细 ${items.length} 条、费用单 ${bills.length} 张`,
+    });
+    return { success: true, itemCount: items.length, billCount: bills.length };
+  }
+
   private static readonly PREOP_VISITS_KEY = 'his_preop_visits';
 
   async getPreopVisits(): Promise<Record<string, unknown>[]> {
