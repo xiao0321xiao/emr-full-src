@@ -1990,6 +1990,7 @@ export class HisService implements OnModuleInit {
 
   // 查询病程记录列表（按患者）
   async listProgressNotes(inpatientId: string): Promise<HisProgressNote[]> {
+    if (!inpatientId) return [];
     const rows = await this.db
       .select()
       .from(hisProgressNotes)
@@ -2039,6 +2040,7 @@ export class HisService implements OnModuleInit {
 
   // 查询生命体征记录，可按日期过滤
   async listVitalSigns(inpatientId: string, date?: string): Promise<HisVitalSign[]> {
+    if (!inpatientId) return [];
     const conditions = [eq(hisVitalSigns.inpatientId, inpatientId)];
     if (date) conditions.push(eq(hisVitalSigns.recordDate, date));
     const rows = await this.db
@@ -2084,6 +2086,7 @@ export class HisService implements OnModuleInit {
 
   // 查询护理记录列表（按患者）
   async listNursingRecords(inpatientId: string): Promise<HisNursingRecord[]> {
+    if (!inpatientId) return [];
     const rows = await this.db
       .select()
       .from(hisNursingRecords)
@@ -2333,6 +2336,7 @@ export class HisService implements OnModuleInit {
 
   // 查询预交金记录（按患者，按时间倒序）
   async listDeposits(inpatientId: string): Promise<HisDeposit[]> {
+    if (!inpatientId) return [];
     const rows = await this.db
       .select()
       .from(hisDeposits)
