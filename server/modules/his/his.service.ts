@@ -1869,17 +1869,37 @@ export class HisService implements OnModuleInit {
     if (orderType) conditions.push(eq(hisOrders.orderType, orderType));
     const where = conditions.length > 0 ? and(...conditions) : undefined;
 
-    const rows = await this.db
-      .select({
-        order: hisOrders,
-        patientName: hisInpatients.patientName,
-        bedNo: hisBeds.bedNo,
-      })
-      .from(hisOrders)
-      .leftJoin(hisInpatients, eq(hisOrders.inpatientId, hisInpatients.id))
-      .leftJoin(hisBeds, eq(hisInpatients.bedId, hisBeds.id))
-      .where(where)
-      .orderBy(desc(hisOrders.createdAt));
+    let rows: Array<{ order: any; patientName: string | null; bedNo: string | null }>;
+    try {
+      rows = await this.db
+        .select({
+          order: hisOrders,
+          patientName: hisInpatients.patientName,
+          bedNo: hisBeds.bedNo,
+        })
+        .from(hisOrders)
+        .leftJoin(hisInpatients, eq(hisOrders.inpatientId, hisInpatients.id))
+        .leftJoin(hisBeds, eq(hisInpatients.bedId, hisBeds.id))
+        .where(where)
+        .orderBy(desc(hisOrders.createdAt));
+    } catch (err) {
+      /* 云端库结构可能落后于代码（his_inpatients/his_beds 关联列缺失），退化为只查医嘱本体，
+         保证医嘱页能打开，不再整页 500；患者姓名/床号留空由前端展示。 */
+      const msg = err instanceof Error ? err.message : String(err);
+      this.logger.warn(`医嘱联表查询失败，退化为单表查询: ${msg}`);
+      try {
+        const bare = await this.db
+          .select()
+          .from(hisOrders)
+          .where(where)
+          .orderBy(desc(hisOrders.createdAt));
+        rows = bare.map((o: any) => ({ order: o, patientName: null, bedNo: null }));
+      } catch (err2) {
+        const msg2 = err2 instanceof Error ? err2.message : String(err2);
+        this.logger.error(`医嘱单表查询仍失败: ${msg2}`);
+        rows = [];
+      }
+    }
 
     return rows.map((row) => {
       const o = row.order as any;
