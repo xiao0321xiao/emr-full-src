@@ -98,7 +98,7 @@ export default function HisLoginDialog({
         </div>
         <DialogHeader>
           <DialogDescription className="text-center text-sm">
-            请使用工号登录医院系统
+            请使用工号登录医院系统（初始密码 123456，也可直接填本人工号）
           </DialogDescription>
         </DialogHeader>
 

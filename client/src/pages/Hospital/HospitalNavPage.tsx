@@ -117,6 +117,14 @@ const categories: CategorySection[] = [
          color: 'from-[#0369a1] to-[#0ea5e9]',
          iconBg: 'bg-sky-500/20',
        },
+       {
+         name: '住院工作站',
+         description: '办理住院·住院医嘱·病程记录·住院管理',
+         path: '/his/inpatient/station',
+         icon: <BedDouble size={28} />,
+         color: 'from-[#065f46] to-[#059669]',
+         iconBg: 'bg-emerald-500/20',
+       },
      ],
    },
   {

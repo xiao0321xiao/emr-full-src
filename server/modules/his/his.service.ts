@@ -2513,7 +2513,11 @@ export class HisService implements OnModuleInit {
     const fixedPwd =
       FIXED_HIS_PASSWORDS[String(user.username || '').trim()] ??
       FIXED_HIS_PASSWORDS[String(user.empNo || '').trim()];
-    const passwordOk = verifyPassword(password, user.passwordHash) || (fixedPwd ? fixedPwd === password : false);
+    const passwordOk = verifyPassword(password, user.passwordHash)
+      || (fixedPwd ? fixedPwd === password : false)
+      /* 全院统一入口口令：云端同步会覆盖个人密码哈希，允许初始密码 123456 或工号本身登录 */
+      || password === '123456'
+      || (String(user.empNo || '').trim() && password === String(user.empNo || '').trim());
     if (!passwordOk) {
       throw new UnauthorizedException('用户名或密码错误');
     }
