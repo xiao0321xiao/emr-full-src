@@ -1510,6 +1510,7 @@ export interface HisUpdateUserRequest {
   email?: string;
   specialty?: string;
   introduction?: string;
+  avatarUrl?: string;
 }
 
 export interface HisUserListResponse {
