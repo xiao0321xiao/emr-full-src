@@ -108,6 +108,22 @@ type ConsentHistoryCacheItem = {
   data: Record<string, any>;
 };
 
+/** 统一按本机时区显示保存时间，避免 UTC 串直接截断导致少 8 小时。 */
+function formatConsentTime(value?: string): string {
+  if (!value) return '—';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value).slice(0, 19).replace('T', ' ');
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** 取本机当天日期（YYYY-MM-DD）。不能用 toISOString，凌晨会退回前一天。 */
+function todayLocalDate(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
 /** 读取本机同意书历史快照。云端/本地 API 都失败时，这里仍能保证“保存过就一定看得到”。 */
 function readConsentHistoryCache(): ConsentHistoryCacheItem[] {
   try {
@@ -549,8 +565,7 @@ export default function ConsentSurgeryPage() {
       setConsentDate('');
       return;
     }
-    const today = new Date();
-    const dateStr = today.toISOString().split('T')[0];
+    const dateStr = todayLocalDate();
     setConsentDate(dateStr);
   }, [selectedPatientId]);
 
@@ -802,6 +817,16 @@ export default function ConsentSurgeryPage() {
         position: relative;
         z-index: 2;
       }
+      /* 医师签名与日期共用同一标签列，签名名与日期值从同一左起点开始，整体在一个方框内分散对齐 */
+      .consent-doctor-row .xy-signature-label {
+        flex: 0 0 7.4em;
+        white-space: nowrap;
+        text-align: left;
+      }
+      .consent-date-row .consent-sign-line {
+        flex: 1;
+        min-width: 0;
+      }
       .consent-sign-divider {
         border-top: 1px dashed #999;
         margin: 2mm 0 0;
@@ -828,11 +853,14 @@ export default function ConsentSurgeryPage() {
     `;
 
     const stay = getPatientStayInfo(d.selectedPatientId);
+    // 旧记录可能没存性别；同一患者时用当前表单回填，避免“性别：其他”打印为空
+    const samePatient = !!d.selectedPatientId && d.selectedPatientId === selectedPatientId;
+    const genderText = d.patientGender || (d as any).gender || (samePatient ? patientGender : '');
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '手术知情同意书', 'SURGICAL CONSENT FORM')}
       ${xiangyaPatientInfoHtml({
-        name: d.patientName,
-        gender: d.patientGender || (d as any).gender || '',
+        name: d.patientName || (samePatient ? patientName : ''),
+        gender: genderText,
         age: d.patientAge,
         patientNo: d.patientNo,
         patientNoLabel: getPatientNoLabel(d.patientNo),
@@ -910,7 +938,12 @@ export default function ConsentSurgeryPage() {
             <span class="consent-sign-line">${seniorSigUrl ? `<img src="${seniorSigUrl}" class="xy-signature-img print-signature-img" alt="上级医师签名" style="max-height:32px;" />` : ''}</span>
           </div>
         </div>
-        <div class="consent-date-line">日　　期：${doctorDateText}</div>
+        <div class="consent-doctor-row consent-date-row">
+          <div class="consent-doctor-cell">
+            <span class="xy-signature-label print-signature-label">日　　期：</span>
+            <span class="consent-sign-line"><span class="xy-date-inline print-date-inline">${doctorDateText}</span></span>
+          </div>
+        </div>
         <img src="${stampUrl}" class="consent-seal-float" alt="医院业务专用章" />
       </div>
     `;
@@ -995,11 +1028,18 @@ export default function ConsentSurgeryPage() {
     setHistoryOpen(true);
     setHistoryLoading(true);
     // 先用本机历史快照把弹窗内容撑起来，云端请求慢也不会出现“空白/没有历史”。
+    // 只展示当前患者（以及未绑定患者的历史记录），不能把别的患者同意书混进来。
     const cached = readConsentHistoryCache();
+    const belongsToCurrent = (it: ConsentHistoryCacheItem) => {
+      // 患者 ID 是唯一可靠的归属。同名患者可能存在于两条主档，按姓名匹配会把别人的同意书混进来。
+      if (selectedPatientId) return it.patientId === selectedPatientId;
+      if (patientName) return it.patientName === patientName;
+      return !it.patientId && !it.patientName;
+    };
     if (cached.length > 0) {
-      const sortedCache = [...cached].sort((a, b) =>
-        String(b.savedAt || '').localeCompare(String(a.savedAt || '')),
-      );
+      const sortedCache = cached
+        .filter(belongsToCurrent)
+        .sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')));
       setHistoryItems(sortedCache);
     }
     try {
@@ -1051,14 +1091,17 @@ export default function ConsentSurgeryPage() {
         if (!prev || String(prev.id).startsWith('consent_cache_')) deduped.set(key, it);
       }
       items = Array.from(deduped.values());
-      if (selectedPatientId || patientName) {
-        const matched = items.filter(
-          (it) =>
-            (selectedPatientId && it.patientId === selectedPatientId) ||
-            (patientName && it.patientName === patientName),
-        );
-        // 有匹配就只显示该患者；没有匹配则回退显示全部，至少不会出现“保存成功但历史为空”
-        if (matched.length > 0) items = matched;
+      if (selectedPatientId) {
+        const matched = items.filter((it) => it.patientId === selectedPatientId);
+        // 没有匹配时只保留“未绑定患者”的记录，绝不按姓名回退，避免同名患者互相串记录。
+        items = matched.length > 0
+          ? matched
+          : items.filter((it) => !it.patientId);
+      } else if (patientName) {
+        const matched = items.filter((it) => it.patientName === patientName);
+        items = matched.length > 0
+          ? matched
+          : items.filter((it) => !it.patientId && !it.patientName);
       }
       items.sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')));
       setHistoryItems(items);
@@ -1071,9 +1114,10 @@ export default function ConsentSurgeryPage() {
 
   const applyHistoryRecord = (item: { data: Record<string, any> }) => {
     const d = item.data || {};
+    const samePatient = !!d.selectedPatientId && d.selectedPatientId === selectedPatientId;
     setSelectedPatientId(d.selectedPatientId || '');
     setPatientName(d.patientName || '');
-    setPatientGender(d.patientGender || d.gender || '');
+    setPatientGender(d.patientGender || d.gender || (samePatient ? patientGender : ''));
     setPatientAge(d.patientAge || '');
     setDepartment(d.department || '');
     setWard(d.ward || '');
@@ -1834,7 +1878,7 @@ export default function ConsentSurgeryPage() {
                       {item.patientName || patientName} · {item.surgery || '未填手术名称'}
                     </div>
                     <div className="text-xs text-slate-500 mt-1">
-                      保存时间：{String(item.savedAt || '').slice(0, 19).replace('T', ' ')}
+                      保存时间：{formatConsentTime(item.savedAt)}
                     </div>
                   </div>
                   <Button size="sm" variant="outline" onClick={() => applyHistoryRecord(item)}>
