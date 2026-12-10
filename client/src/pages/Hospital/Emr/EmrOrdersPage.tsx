@@ -53,6 +53,8 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { getAiHealth } from '@client/src/api/ai';
+import { listDocRecords, getDocRecord } from '@client/src/api/emr-docs';
+import { searchAssessments } from '@client/src/api';
 import { generateOrderSuggestionText } from '@client/src/utils/ai-order-writer';
 import { parseAiOrderSuggestions, type AiOrderSuggestion } from '@client/src/utils/ai-orders';
 import { normalizeAiOrderSuggestions } from '@client/src/utils/ai-order-normalize';
@@ -81,6 +83,10 @@ interface OrderItem {
   status: string;
   doctor: string;
   stopTime?: string;
+  nurseName?: string;
+  nurseSignedAt?: string;
+  executedBy?: string;
+  executedAt?: string;
 }
 
 interface OrderTemplateItem {
@@ -294,6 +300,10 @@ const normalizeBackendOrder = (order: HisOrder): OrderItem => ({
   execTime: formatBackendDateTime(order.executedAt || order.startTime || order.createdAt),
   status: normalizeOrderStatus(order.status),
   doctor: order.doctorName || '',
+  nurseName: order.nurseName || '',
+  nurseSignedAt: formatBackendDateTime(order.nurseSignedAt || order.executedAt),
+  executedBy: order.nurseName || '',
+  executedAt: formatBackendDateTime(order.executedAt),
   stopTime: formatBackendDateTime(order.stopTime),
 });
 
@@ -757,6 +767,41 @@ export default function EmrOrdersPage() {
     return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
   };
 
+  /** 读取该患者全部门诊/住院病历与量表结果，AI 开医嘱前必须先看这些资料 */
+  const loadOrderClinicalContext = async (p: Patient): Promise<string> => {
+    const blocks: string[] = [];
+    try {
+      const res = await listDocRecords({ patientId: p.id });
+      const items = [...(res?.items || [])].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+      for (const item of items.slice(0, 20)) {
+        let rec = item;
+        if (!rec.richHtml) {
+          try {
+            rec = (await getDocRecord(item.id)) || item;
+          } catch {
+            rec = item;
+          }
+        }
+        const html = rec?.richHtml || '';
+        const text = html.replace(/<style[\s\S]*?<\/style>/gi, ' ').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim();
+        if (!text) continue;
+        blocks.push(`【${rec.docName || item.docName || '病历文书'}｜${String(rec.updatedAt || item.updatedAt || '').slice(0, 10)}】${text.slice(0, 1200)}`);
+        if (blocks.join('\n').length > 14000) break;
+      }
+    } catch (error) {
+      logger.warn('[AI医嘱] 读取病历失败', error);
+    }
+    try {
+      const res = await searchAssessments({ userName: p.name, pageSize: 20 });
+      for (const a of (res?.items || []).slice(0, 12)) {
+        blocks.push(`【量表｜${String(a.createdAt || '').slice(0, 10)}】${a.scaleName}：总分 ${a.totalScore ?? '—'}，分级 ${a.resultLevel || '—'}，结论 ${a.resultDiagnosis || '—'}，建议 ${a.resultSuggestion || '—'}`);
+      }
+    } catch (error) {
+      logger.warn('[AI医嘱] 读取量表失败', error);
+    }
+    return blocks.join('\n').slice(0, 16000);
+  };
+
   const handleAiSuggest = async (doctorPrompt?: string): Promise<void> => {
     if (!selectedPatient) {
       toast.error('请先选择患者');
@@ -773,6 +818,7 @@ export default function EmrOrdersPage() {
       const text = await generateOrderSuggestionText({
         patient: selectedPatient,
         existingOrders: existing,
+        clinicalHistory: await loadOrderClinicalContext(selectedPatient),
         instruction: [
           categoryConstraint,
           doctorPrompt?.trim() ? `医生补充要求：${doctorPrompt.trim()}` : '',
@@ -954,7 +1000,7 @@ export default function EmrOrdersPage() {
                 <td style="text-align:center;white-space:nowrap;">${startTime || '-'}</td>
                 <td>${contentHtml(order)}</td>
                 <td>${sigCell(order.doctor)}</td>
-                <td style="text-align:center;"></td>
+                <td>${sigCell(order.nurseName || order.executedBy || '')}</td>
                 <td style="text-align:center;white-space:nowrap;padding-left:2px;padding-right:2px;">${stopDate || ''}</td>
                 <td style="text-align:center;white-space:nowrap;padding-left:2px;padding-right:2px;">${stopTime || ''}</td>
                 <td></td>
@@ -997,7 +1043,7 @@ export default function EmrOrdersPage() {
                 <td style="text-align:center;white-space:nowrap;">${orderTime || '-'}</td>
                 <td>${contentHtml(order)}</td>
                 <td>${sigCell(order.doctor)}</td>
-                <td style="text-align:center;"></td>
+                <td>${sigCell(order.nurseName || order.executedBy || '')}</td>
                 <td style="text-align:center;white-space:nowrap;">${execDate || ''}</td>
                 <td style="text-align:center;white-space:nowrap;">${execTime || ''}</td>
                 <td style="text-align:center;"></td>
@@ -1037,6 +1083,9 @@ export default function EmrOrdersPage() {
   @page { size: A4 portrait; margin: 12mm 12mm; }
   @page { @bottom-center { content: "第 " counter(page) " 页"; font-size: 9pt; color: #666; } }
   body { font-family: "SimSun","宋体","SimHei",Georgia,serif; font-size:13px; line-height:1.6; color:#000; margin:0; padding:0; }
+  /* 屏幕预览按 A4 页边距留白；打印时由 @page 承担 */
+  @media screen { body { padding: 12mm; box-sizing: border-box; } }
+  @media print { body { padding: 0; } }
   .hospital-head { display:flex; flex-direction:column; align-items:center; margin-bottom:6px; }
   .logo-row { display:flex; align-items:center; gap:12px; }
   .print-logo { width:60px; height:60px; border-radius:50%; object-fit:cover; }
@@ -1072,6 +1121,7 @@ export default function EmrOrdersPage() {
     <div class="cell">性别：<span class="val">${escapeHtml(selectedPatient?.gender || '')}</span></div>
     <div class="cell">年龄：<span class="val">${selectedPatient?.age ? escapeHtml(formatAge(selectedPatient.age)) : ''}</span></div>
     <div class="cell wide">病区：<span class="val">${escapeHtml(ward)}</span></div>
+    <div class="cell">床号：<span class="val">${escapeHtml(selectedPatient?.bedNo || '')}</span></div>
     <div class="cell wide">${escapeHtml(noLabel)}：<span class="val">${escapeHtml(patientNo)}</span></div>
   </div>
   ${tableHtml}
