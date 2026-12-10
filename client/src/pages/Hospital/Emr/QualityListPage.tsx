@@ -1,3 +1,4 @@
+import { getLocalDateString } from '@client/src/utils/format-cn-datetime';
 import { useState, useEffect } from 'react';
 import { toast } from 'sonner';
 import { Eye, Printer, CheckCircle, Undo2, Pencil, Trash2, Send, Download, X, Save, Image as ImageIcon, ShieldCheck } from 'lucide-react';
@@ -327,7 +328,7 @@ export default function QualityListPage() {
 
   const handleApprove = (id: string) => {
     const target = records.find((r) => r.id === id);
-    const now = new Date().toISOString().slice(0, 10);
+    const now = getLocalDateString();
     const score = target && target.score > 0 ? target.score : 95;
     setRecords((prev) =>
       prev.map((r) =>
@@ -378,7 +379,7 @@ export default function QualityListPage() {
   const handleQcSubmit = () => {
     if (!currentQcId) return;
     const target = records.find((r) => r.id === currentQcId);
-    const now = new Date().toISOString().slice(0, 10);
+    const now = getLocalDateString();
     const score = qcLevel === '甲级' ? (qcScore >= 90 ? qcScore : 92)
       : qcLevel === '乙级' ? (qcScore >= 75 && qcScore < 90 ? qcScore : 82)
       : (qcScore < 75 ? qcScore : 70);
@@ -454,7 +455,7 @@ export default function QualityListPage() {
       return;
     }
     const target = records.find((r) => r.id === currentRejectId);
-    const now = new Date().toISOString().slice(0, 10);
+    const now = getLocalDateString();
     setRecords((prev) =>
       prev.map((r) =>
         r.id === currentRejectId
@@ -505,7 +506,7 @@ export default function QualityListPage() {
 <html><head><meta charset="utf-8">
 <title>病历质控记录</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
+  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; display:flex; align-items:center; justify-content:center; min-height: 80vh; }
   .print-empty { text-align: center; color: #94a3b8; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -522,7 +523,7 @@ export default function QualityListPage() {
 <html><head><meta charset="utf-8">
 <title>病历质控记录</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
+  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   .print-header { display: flex; align-items: center; justify-content: space-between; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
@@ -1122,3 +1123,4 @@ export default function QualityListPage() {
     </div>
   );
 }
+
