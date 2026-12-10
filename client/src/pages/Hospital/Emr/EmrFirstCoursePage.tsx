@@ -295,7 +295,7 @@ export default function EmrFirstCoursePage() {
       { label: '姓名', value: patient?.name || '' },
       { label: '性别', value: patient?.gender || '' },
       { label: '年龄', value: formatAge(patient?.age) },
-      { label: '科别', value: patient?.department || '' },
+      { label: '科别', value: dept || '' },
       { label: '病区', value: ward || '' },
       { label: '床号', value: bedNo || '' },
       { label: patientNoLabel, value: patientNo || '' },
@@ -356,8 +356,10 @@ export default function EmrFirstCoursePage() {
     }, 1000);
   };
 
-  const ward = patient?.department ? deriveWardFromDept(patient.department) : '';
-  const bedNo = patient?.bedNo || '';
+  const stay = getPatientStayInfo(patient?.id);
+  const department = patient?.department || (patient as any)?.currentDeptName || stay.department || '';
+  const ward = patient?.ward || (patient as any)?.currentWardName || stay.ward || deriveWardFromDept(department);
+  const bedNo = patient?.bedNo || stay.bedNo || '';
   const patientNo = patient?.patientNo || '';
   const patientNoLabel = getPatientNoLabel(patientNo);
 
@@ -372,10 +374,7 @@ export default function EmrFirstCoursePage() {
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-800">首次病程记录</h2>
             <p className="text-sm text-slate-500">
-              患者：{patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)} · {patient?.department || '-'}{(() => {
-                const wardText = (patient as any)?.ward || deriveWardFromDept(patient?.department || '');
-                return wardText ? ` · ${wardText}` : '';
-              })()}{patient?.bedNo ? ` · ${patient.bedNo}床` : ''} · 共 {notes.length} 条
+              患者：{patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)} · {department || '-'}{ward ? ` · ${ward}` : ''}{bedNo ? ` · ${bedNo}床` : ''} · 共 {notes.length} 条
               {loadingBackend && <span className="ml-2 text-blue-500">（加载中...）</span>}
             </p>
           </div>
