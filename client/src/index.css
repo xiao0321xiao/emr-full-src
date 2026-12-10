@@ -1300,6 +1300,7 @@ img[alt*="sig"] {
 .ProseMirror table,
 .rte-editor table {
   border-collapse: collapse;
+  table-layout: auto;
 }
 .ProseMirror table td,
 .ProseMirror table th,
@@ -1309,6 +1310,11 @@ img[alt*="sig"] {
 .rte-editor table th {
   border: 1px solid #1a202c !important;
   vertical-align: middle !important;
+  padding: 2px 4px !important;
+  line-height: 1.55 !important;
+  word-break: normal !important;
+  overflow-wrap: break-word !important;
+  white-space: normal !important;
 }
 .ProseMirror td p,
 .ProseMirror th p {
