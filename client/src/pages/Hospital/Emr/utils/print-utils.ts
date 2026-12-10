@@ -160,6 +160,8 @@ export function getPrintA4Css(): string {
 export function getPrintSignBlockCss(): string {
   return `
   .print-sign-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
     width: 320px;
     margin-left: auto;
     margin-right: 0;
