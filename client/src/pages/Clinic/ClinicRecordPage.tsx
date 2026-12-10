@@ -89,6 +89,18 @@ const ClinicRecordPage = () => {
   const [assessmentResults, setAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
   // 量表检查单预览（查看页入口）
   const [scaleOrderPreview, setScaleOrderPreview] = useState<string | null>(null);
+  const [scaleOrderPreviewUrl, setScaleOrderPreviewUrl] = useState<string | null>(null);
+  // srcDoc 在部分 WebView/桌面壳里会因为文档过大或编码问题被拦截成空白页，
+  // 改为 Blob URL 交给 iframe 正常加载，预览不再出现“渲染加载失败”。
+  useEffect(() => {
+    if (!scaleOrderPreview) {
+      setScaleOrderPreviewUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([scaleOrderPreview], { type: 'text/html;charset=utf-8' }));
+    setScaleOrderPreviewUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [scaleOrderPreview]);
   const [scaleExporting, setScaleExporting] = useState(false);
   const [scaleSavingKey, setScaleSavingKey] = useState<string | null>(null);
   // AI 复核面板：逐题重算得分/总分/分级并与报告比对
@@ -2467,7 +2479,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
               <div style={{ width: '794px', minWidth: '794px', margin: '0 auto', background: '#fff', boxShadow: '0 4px 24px rgba(0,0,0,.12)' }}>
                 <iframe
                   title="心理量表检查单预览"
-                  srcDoc={scaleOrderPreview}
+                  src={scaleOrderPreviewUrl || undefined}
                   onLoad={(e) => {
                     const iframe = e.currentTarget;
                     try {

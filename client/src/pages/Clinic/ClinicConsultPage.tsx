@@ -1115,6 +1115,17 @@ const ClinicConsultPage = () => {
   // 心理量表检查单预览弹窗
   const [scaleOrderOpen, setScaleOrderOpen] = useState(false);
   const [scaleOrderHtml, setScaleOrderHtml] = useState('');
+  const [scaleOrderHtmlUrl, setScaleOrderHtmlUrl] = useState<string | null>(null);
+  // 大白页 srcDoc 在 WebView/桌面壳中可能整页空白，用 Blob URL 加载更稳。
+  useEffect(() => {
+    if (!scaleOrderHtml) {
+      setScaleOrderHtmlUrl(null);
+      return;
+    }
+    const url = URL.createObjectURL(new Blob([scaleOrderHtml], { type: 'text/html;charset=utf-8' }));
+    setScaleOrderHtmlUrl(url);
+    return () => URL.revokeObjectURL(url);
+  }, [scaleOrderHtml]);
 
   const { hospitalName, hospitalEnName } = useHospitalName();
   const HOSPITAL_NAME = hospitalName;
@@ -10822,7 +10833,7 @@ const ClinicConsultPage = () => {
               <div style={{ width: '794px', minWidth: '794px', margin: '0 auto', background: '#fff', boxShadow: '0 4px 24px rgba(0,0,0,0.12)' }}>
                 <iframe
                   title="心理量表检查单预览"
-                  srcDoc={scaleOrderHtml}
+                  src={scaleOrderHtmlUrl || undefined}
                   onLoad={(e) => {
                     const iframe = e.currentTarget;
                     try {
