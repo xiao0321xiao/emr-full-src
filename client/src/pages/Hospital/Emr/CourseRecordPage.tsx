@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { useNavigate } from 'react-router-dom';
-import { formatPatientLine, getPatientNoLabel, deriveWardFromDept } from '@client/src/utils/patient-info';
+import { formatPatientLine, deriveWardFromDept } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   Printer,
@@ -20,7 +20,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { useEmrPatient } from './EmrPatientContext';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { printDocument } from './utils/print-utils';
+import { printDocument, buildPrintSignatureBlock, getPrintSignBlockCss } from './utils/print-utils';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import * as hisApi from '@client/src/api/his';
@@ -289,28 +289,27 @@ function buildFirstCourseStructureHtml(note: UnifiedCourseNote): string {
     .join('');
 }
 
-function buildSignersHtml(signers: UnifiedCourseNote['signers']): string {
+function buildSignersHtml(signers: UnifiedCourseNote['signers'], datetime = ''): string {
   if (!signers || signers.length === 0) return '';
-  const items = signers
-    .map(
-      (s) => `
-        <div class="cr-signer-item">
-          <div class="cr-signer-name-left">${escapeHtml(s.name)}${s.title ? `（${escapeHtml(s.title)}）` : ''}</div>
-          <div class="cr-signer-sig-right">
-            <img src="${getSignatureByName(s.name, 'doctor')}" alt="${escapeHtml(s.name)}签名" />
-          </div>
-        </div>
-      `,
-    )
+  const dateOnly = formatCourseDateTime(datetime).slice(0, 10);
+  return signers
+    .map((s) => buildPrintSignatureBlock(s.name, getSignatureByName(s.name, 'doctor'), dateOnly))
     .join('');
-  const datetime = '';  // 日期由调用方控制
-  return `
-    <div class="cr-signers-block">
-      <div class="cr-signers-row">
-        ${items}
-      </div>
-    </div>
-  `;
+}
+
+function formatCourseDateTime(raw: string): string {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  // 已是 2026-12-10 08:33:40 这类格式，截到秒即可
+  const direct = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/);
+  if (direct) {
+    const [, y, m, d, hh, mm, ss] = direct;
+    return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')} ${hh.padStart(2, '0')}:${mm.padStart(2, '0')}:${(ss || '00').padStart(2, '0')}`;
+  }
+  const dt = new Date(s);
+  if (Number.isNaN(dt.getTime())) return s;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())} ${p(dt.getHours())}:${p(dt.getMinutes())}:${p(dt.getSeconds())}`;
 }
 
 function buildNoteItemHtml(note: UnifiedCourseNote, index: number): string {
@@ -322,13 +321,13 @@ function buildNoteItemHtml(note: UnifiedCourseNote, index: number): string {
   return `
     <div class="cr-note-item" data-note-index="${index}">
       <div class="cr-note-heading">
-        <span class="cr-note-datetime">${escapeHtml(note.datetime)}</span>
+        <span class="cr-note-datetime">${escapeHtml(formatCourseDateTime(note.datetime))}</span>
         <span class="cr-note-type">${escapeHtml(note.typeLabel)}</span>
       </div>
       <div class="cr-note-body">
         ${bodyHtml}
       </div>
-      ${buildSignersHtml(note.signers)}
+      ${buildSignersHtml(note.signers, note.datetime)}
     </div>
   `;
 }
@@ -359,19 +358,21 @@ const COURSE_RECORD_STYLES = `
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
+  @page { size: A4 portrait; margin: 15mm 20mm; }
+  body {
+    margin: 0;
+    padding: 0;
+    background: #fff;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
   .cr-page {
     position: relative;
-    width: 210mm;
-    min-height: 297mm;
-    padding: 15mm 20mm 18mm 20mm;
+    width: auto;
+    min-height: 0;
+    padding: 0;
     box-sizing: border-box;
     background: #fff;
-    page-break-after: always;
-    break-after: page;
-  }
-  .cr-page:last-child {
-    page-break-after: auto;
-    break-after: auto;
   }
 
   /* ===== 页眉（湘雅二范本：左侧竖排院名+院徽，中间标题，右侧患者信息+页码） ===== */
@@ -471,7 +472,7 @@ const COURSE_RECORD_STYLES = `
   .cr-note-item {
     margin-bottom: 22px;
     page-break-inside: auto;
-    break-inside: avoid;
+    break-inside: auto;
   }
   .cr-note-heading {
     font-family: "SimHei", "微软雅黑", "Microsoft YaHei", sans-serif;
@@ -579,6 +580,69 @@ const COURSE_RECORD_STYLES = `
   }
 
   img { max-width: 100%; }
+
+  /* ===== 横排抬头（与日常病程记录一致） ===== */
+  .cr-header {
+    position: static !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    min-height: 0 !important;
+    border-bottom: none !important;
+    text-align: center;
+  }
+  .cr-hospital-vertical { display: none !important; }
+  .cr-hospital-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+  }
+  .cr-emblem {
+    width: 52px !important;
+    height: 52px !important;
+    flex-shrink: 0;
+  }
+  .cr-hospital-names {
+    text-align: left;
+  }
+  .cr-hospital-cn {
+    font-family: "SimHei", "微软雅黑", "Microsoft YaHei", sans-serif;
+    font-size: 24px;
+    font-weight: bold;
+    color: #1a1a1a;
+    line-height: 1.2;
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+  .cr-hospital-en {
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 10px;
+    color: #334155;
+    line-height: 1.3;
+    letter-spacing: 0.4px;
+    white-space: nowrap;
+  }
+  .cr-doc-title {
+    font-size: 22px !important;
+    margin: 10px 0 12px !important;
+    color: #1a1a1a !important;
+  }
+  .cr-patient-info {
+    border-top: 1.5px solid #1a202c;
+    border-bottom: 1.5px solid #1a202c;
+    padding: 8px 2px;
+    margin-bottom: 14px;
+  }
+  .cr-patient-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 26px;
+    font-family: "SimSun", "宋体", serif;
+    font-size: 13px;
+    line-height: 1.9;
+    color: #1a202c;
+    white-space: nowrap;
+  }
 `;
 
 /**
@@ -594,10 +658,20 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
   const ward = patient?.department ? deriveWardFromDept(patient.department) : '';
   const bedNo = patient?.bedNo || '';
   const patientNo = patient?.patientNo || '';
-  const patientNoLabel = getPatientNoLabel(patientNo);
 
-  const patientLineLeft = `姓名：${patientName || '＿＿＿'}　性别：${patientGender || '＿＿＿'}　年龄：${formatAge(patientAge)}`;
-  const patientLineRight = `病区：${ward || '＿＿＿'}　床号：${bedNo || '＿＿＿'}　${patientNoLabel}：${patientNo || '＿＿＿'}`;
+  const patientLine1 = [
+    `姓名：${patientName || '＿＿＿'}`,
+    `性别：${patientGender || '＿＿＿'}`,
+    `年龄：${formatAge(patientAge) || '＿＿＿'}`,
+    `科别：${patient?.department || '＿＿＿'}`,
+  ].join('　　');
+  const patientLine2 = [
+    `住院号：${patientNo || '＿＿＿'}`,
+    `病区：${ward || '＿＿＿'}`,
+    `床号：${bedNo || '＿＿＿'}`,
+    `入院日期：${String((patient as any)?.admissionDate || '').slice(0, 10) || '＿＿＿'}`,
+    `出院日期：${String((patient as any)?.dischargeDate || '').slice(0, 10) || '＿＿＿'}`,
+  ].join('　　');
 
   const notesHtml =
     notes.length === 0
@@ -608,23 +682,23 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <title>病程记录</title>
-<style>${COURSE_RECORD_STYLES}</style>
+<style>${COURSE_RECORD_STYLES}${getPrintSignBlockCss()}</style>
 </head><body>
   <div class="cr-page">
-    <!-- 页眉 -->
+    <!-- 页眉：院徽+横排院名，标题在下，患者信息两行 -->
     <div class="cr-header">
-      <div class="cr-hospital-vertical">
+      <div class="cr-hospital-row">
         <img src="${emblemUrl}" class="cr-emblem" alt="院徽" />
-        <div class="cr-hospital-v-text">
-          <div class="cr-hv-cn">${escapeHtml(hospitalName)}</div>
-          <div class="cr-hv-en">${escapeHtml(hospitalEnName)}</div>
+        <div class="cr-hospital-names">
+          <div class="cr-hospital-cn">${escapeHtml(hospitalName)}</div>
+          <div class="cr-hospital-en">${escapeHtml(hospitalEnName)}</div>
         </div>
       </div>
       <div class="cr-doc-title">病程记录</div>
-      <div class="cr-patient-bar">
-        <span>${patientLineLeft}</span>
-        <span>${patientLineRight}</span>
-      </div>
+    </div>
+    <div class="cr-patient-info">
+      <div class="cr-patient-row">${patientLine1}</div>
+      <div class="cr-patient-row">${patientLine2}</div>
     </div>
 
     <!-- 正文 -->
@@ -668,7 +742,7 @@ export default function CourseRecordPage() {
   const [editingType, setEditingType] = useState<UnifiedCourseNote['type']>('daily');
   const [editingDatetime, setEditingDatetime] = useState('');
   const [editingDoctor, setEditingDoctor] = useState('');
-  const [showNoteList, setShowNoteList] = useState(true);
+  const [showNoteList, setShowNoteList] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const notes = useUnifiedCourseNotes(patient?.id, patient, refreshKey);
 
@@ -1050,3 +1124,4 @@ export default function CourseRecordPage() {
     </div>
   );
 }
+

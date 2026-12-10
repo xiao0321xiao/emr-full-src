@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Clock, LogOut, ShieldCheck, UserRound } from 'lucide-react';
+import { Clock, Download, LogOut, ShieldCheck, UserRound } from 'lucide-react';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 
 const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
@@ -14,6 +14,29 @@ export const GlobalAppBar: React.FC = () => {
   const { isAuthenticated, user, logout } = useHisAuth();
   const navigate = useNavigate();
   const [now, setNow] = useState<Date>(() => new Date());
+  const [appVersion, setAppVersion] = useState<string>('2.3.0');
+  const [hasUpdate, setHasUpdate] = useState<boolean>(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const r = await fetch('/__shell/version', { cache: 'no-store' });
+        if (r.ok) {
+          const j = await r.json();
+          if (!cancelled && j?.version) setAppVersion(String(j.version));
+        }
+      } catch { /* 网页端没有该接口，忽略 */ }
+      try {
+        const r = await fetch('/__shell/update/check', { cache: 'no-store' });
+        if (r.ok) {
+          const j = await r.json();
+          if (!cancelled) setHasUpdate(Boolean(j?.update || j?.hasUpdate));
+        }
+      } catch { /* ignore */ }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
@@ -101,6 +124,27 @@ export const GlobalAppBar: React.FC = () => {
           ) : null}
         </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, flexShrink: 0 }}>
+          <span
+            title="当前应用版本"
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 4,
+              padding: '1px 7px', borderRadius: 9,
+              background: 'rgba(255,255,255,.16)', fontSize: 11,
+              fontVariantNumeric: 'tabular-nums',
+            }}
+          >
+            v{appVersion}
+          </span>
+          <span
+            style={{
+              display: 'inline-flex', alignItems: 'center', gap: 3,
+              fontSize: 11,
+              color: hasUpdate ? '#fde68a' : 'rgba(255,255,255,.78)',
+            }}
+          >
+            <Download size={11} />
+            {hasUpdate ? '有新版本' : '已是最新'}
+          </span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontVariantNumeric: 'tabular-nums' }}>
             <Clock size={13} />
             {timeText}

@@ -436,7 +436,7 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
   }, [showEditDropdown, debouncedEditQuery]);
 
   return (
-    <div className={`relative ${className}`} ref={wrapperRef}>
+    <div className={`relative w-full flex-1 min-w-0 ${className}`} ref={wrapperRef}>
       {label && (
         <label className="block text-sm text-slate-600 mb-1">{label}</label>
       )}
