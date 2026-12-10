@@ -31,8 +31,7 @@ const groups: StationNavGroup[] = [
   {
     title: '住院管理',
     items: [
-      // 这里不再放「住院工作台」子项：本页本身就是独立的住院工作站，
-      // 左侧只照搬原住院管理的业务子目录，避免看起来又变成“模块里套模块”。
+      { to: '/hospital/inpatient-station', label: '住院工作台', icon: <LayoutGrid size={16} />, end: true },
       { to: '/hospital/inpatient-station/admission', label: '办理住院', icon: <BedDouble size={16} /> },
       { to: '/hospital/inpatient-station/list', label: '在院患者', icon: <ClipboardList size={16} />, end: true },
       { to: '/hospital/inpatient-station/beds', label: '床位管理', icon: <BedDouble size={16} /> },
@@ -43,6 +42,7 @@ const groups: StationNavGroup[] = [
   {
     title: '住院病历',
     items: [
+      { to: '/hospital/inpatient-station/emr/inpatient-record', label: '住院病历', icon: <FileText size={16} /> },
       { to: '/hospital/inpatient-station/emr/daily-course', label: '日常病程记录', icon: <Stethoscope size={16} /> },
       { to: '/hospital/inpatient-station/course-record', label: '病程记录（合并成册）', icon: <FileText size={16} /> },
       { to: '/hospital/inpatient-station/emr/first-course', label: '首次病程记录', icon: <FileBarChart size={16} /> },
