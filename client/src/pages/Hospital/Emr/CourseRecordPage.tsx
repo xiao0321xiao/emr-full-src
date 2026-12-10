@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { useNavigate } from 'react-router-dom';
 import { formatPatientLine, deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
@@ -399,6 +399,13 @@ const COURSE_RECORD_STYLES = `
     box-sizing: border-box;
     background: #fff;
   }
+  /* 屏幕预览按 A4 页边距留白；打印时由 @page 承担，容器内边距归零 */
+  @media screen {
+    .cr-page { padding: 15mm 20mm !important; }
+  }
+  @media print {
+    .cr-page { padding: 0 !important; }
+  }
   .cr-view-container .cr-page { padding: 15mm 20mm; }
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; }
   /* 签名区整体贴右：块占满整行但每行内容右对齐，不再固定 298px 留出右侧空白 */
@@ -794,21 +801,6 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
   `;
 }
 
-/**
- * 提取只含页面内容（不含 html/body 包装）的 HTML，用于 dangerouslySetInnerHTML
- */
-function buildCourseRecordInnerHtml(params: BuildCourseRecordHtmlParams): string {
-  const fullHtml = buildCourseRecordHtml(params);
-  // 提取 <body> 内部内容
-  const bodyMatch = fullHtml.match(/<body[^>]*>([\s\S]*)<\/body>/i);
-  const bodyContent = bodyMatch ? bodyMatch[1] : fullHtml;
-  // 提取 <style> 内容
-  const styleMatch = fullHtml.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
-  const styleContent = styleMatch ? styleMatch[1] : '';
-
-  return `<style>${styleContent}</style>${bodyContent}`;
-}
-
 // ============== 页面组件 ==============
 
 const HOSPITAL_NAME_DEFAULT = '奶龙国第一人民医院';
@@ -818,7 +810,6 @@ export default function CourseRecordPage() {
   const navigate = useNavigate();
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [patient, setPatient] = useEmrPatient();
-  const viewContainerRef = useRef<HTMLDivElement>(null);
 
   const [editOpen, setEditOpen] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState('');
@@ -838,9 +829,10 @@ export default function CourseRecordPage() {
     return new URL(nailongEmblem, window.location.href).href;
   }, []);
 
+  const [viewHeight, setViewHeight] = useState(1123);
   // 构建查看模式 HTML（同一套渲染函数）
   const viewHtml = useMemo(() => {
-    return buildCourseRecordInnerHtml({
+    return buildCourseRecordHtml({
       notes,
       patient,
       hospitalName: hName,
@@ -1032,19 +1024,26 @@ export default function CourseRecordPage() {
         </div>
       )}
 
-      {/* A4 预览区 — 使用同一套 buildCourseRecordHtml 渲染 */}
+      {/* A4 预览区 — 用独立 iframe 承载完整 HTML，样式与字体不会串到工作台其它页面 */}
       <div className="flex justify-center">
-        <div
-          ref={viewContainerRef}
-          className="cr-view-container"
+        <iframe
+          title="病程记录预览"
+          srcDoc={viewHtml}
+          scrolling="no"
+          onLoad={(e) => {
+            const frame = e.currentTarget;
+            const h = frame.contentDocument?.documentElement?.scrollHeight || 1123;
+            setViewHeight(Math.max(1123, h));
+          }}
           style={{
             width: '210mm',
             maxWidth: '100%',
+            height: viewHeight,
+            border: 0,
             boxShadow: '0 2px 12px rgba(0,0,0,0.08)',
             background: '#fff',
-            overflow: 'hidden',
+            display: 'block',
           }}
-          dangerouslySetInnerHTML={{ __html: viewHtml }}
         />
       </div>
 

@@ -183,11 +183,17 @@ const formatDateTimeFull = (dtStr: string): string => {
 
 const splitDateTime = (dtStr: string): { date: string; time: string } => {
   if (!dtStr) return { date: '', time: '' };
-  const parts = dtStr.trim().split(/\s+/);
-  return {
-    date: parts[0] || '',
-    time: parts[1] || '00:00',
-  };
+  // 兼容 ISO / 带时区 / 带毫秒的值：统一只保留 YYYY-MM-DD 和 HH:MM(:SS)
+  const raw = String(dtStr).trim().replace('T', ' ');
+  const dateMatch = raw.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  const date = dateMatch
+    ? `${dateMatch[1]}-${dateMatch[2].padStart(2, '0')}-${dateMatch[3].padStart(2, '0')}`
+    : raw.split(/\s+/)[0] || '';
+  const timeMatch = raw.match(/(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  const time = timeMatch
+    ? `${timeMatch[1].padStart(2, '0')}:${timeMatch[2]}${timeMatch[3] ? `:${timeMatch[3]}` : ''}`
+    : '00:00';
+  return { date, time };
 };
 
 const SIGNATURE_ROLES: SignatureRole[] = ['doctor', 'nurse', 'technician', 'therapist', 'pharmacist'];
@@ -3933,9 +3939,10 @@ function renderFormSections(
             boxSizing: 'border-box',
             resize: 'vertical',
             overflow: 'auto',
-            border: '1px solid #cbd5e1',
-            borderRadius: '4px',
-            background: '#fff',
+            border: 'none',
+            borderBottom: '1px solid #333',
+            borderRadius: 0,
+            background: 'transparent',
             outline: 'none',
           }}
           ref={(el) => {

@@ -320,7 +320,16 @@ export default function ConsentSurgeryPage() {
       setDoctorSigned(Boolean(data.doctorSigned));
       setSeniorDoctorName(data.seniorDoctorName ?? '');
       setSeniorDoctorSigned(Boolean(data.seniorDoctorSigned));
-      if (Array.isArray(data.preDiagnosisItems)) setPreDiagnosisItems(data.preDiagnosisItems);
+      if (Array.isArray(data.preDiagnosisItems)) {
+        const seen = new Set<string>();
+        const unique = (data.preDiagnosisItems as DiagnosisOption[]).filter((it) => {
+          const nk = String(it?.name || '').replace(/\s+/g, '').trim();
+          if (!nk || seen.has(nk)) return false;
+          seen.add(nk);
+          return true;
+        });
+        setPreDiagnosisItems(unique);
+      }
       if (Array.isArray(data.customDiagnoses)) setCustomDiagnoses(data.customDiagnoses);
     } catch {
       // ignore
@@ -1243,7 +1252,7 @@ export default function ConsentSurgeryPage() {
                 </label>
                 <div className="print:hidden">
                   <SearchableSelect<DiagnosisOption>
-                    items={[...allDiagnosisOptions, ...preDiagnosisItems]}
+                    items={allDiagnosisOptions}
                     value={preDiagnosisItems.map((it: DiagnosisOption) => it.key)}
                     onChange={(items: DiagnosisOption | DiagnosisOption[]) => {
                       const arr = Array.isArray(items) ? items : [items];
