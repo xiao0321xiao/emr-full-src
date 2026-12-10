@@ -231,9 +231,12 @@ export async function generateDocText(params: GenerateDocParams): Promise<string
   const explicitTargetWords = wordMatch ? Math.round(Number(wordMatch[1]) * (wordMatch[2] === '千' ? 1000 : 1)) : 0;
   const targetWords = Math.max(explicitTargetWords, minimumWords);
 
-  // 输出额度：显式传入优先；否则按目标字数预留中文正文与模型推理额度，封顶 32768，默认 16384
+  // 输出额度：显式传入优先；日常病程是短文书，限制额度避免本地大模型长时间空转；
+  // 其他文书按目标字数预留中文正文与推理额度，封顶 32768，默认 16384。
   const resolvedMaxTokens = maxTokens
-    ?? (targetWords > 0 ? Math.min(Math.ceil(targetWords * 2.5), 32768) : 16384);
+    ?? (docType === 'daily-course'
+      ? Math.max(800, Math.min(targetWords * 2, 1600))
+      : (targetWords > 0 ? Math.min(Math.ceil(targetWords * 2.5), 32768) : 16384));
 
   const userLines: string[] = [`请撰写《${docTitle}》。`];
   if (!excludePatientContext) {
