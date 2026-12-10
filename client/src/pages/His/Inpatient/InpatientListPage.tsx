@@ -621,7 +621,21 @@ export default function InpatientListPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full text-sm">
+              <table className="w-full min-w-[1068px] table-fixed text-sm">
+                <colgroup>
+                  <col className="w-[40px]" />
+                  <col className="w-[112px]" />
+                  <col className="w-[60px]" />
+                  <col className="w-[40px]" />
+                  <col className="w-[56px]" />
+                  <col className="w-[86px]" />
+                  <col className="w-[112px]" />
+                  <col className="w-[44px]" />
+                  <col className="w-[180px]" />
+                  <col className="w-[92px]" />
+                  <col className="w-[60px]" />
+                  <col className="w-[176px]" />
+                </colgroup>
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-600">
                       <th className="w-12 py-3 px-3">
@@ -631,16 +645,16 @@ export default function InpatientListPage() {
                           aria-label="全选患者"
                         />
                       </th>
-                    <th className="text-left py-3 px-3 font-medium">住院号</th>
-                    <th className="text-left py-3 px-3 font-medium">姓名</th>
-                    <th className="text-left py-3 px-3 font-medium">性别</th>
-                    <th className="text-left py-3 px-3 font-medium">年龄</th>
-                    <th className="text-left py-3 px-3 font-medium">科室</th>
-                    <th className="text-left py-3 px-3 font-medium">病区</th>
-                    <th className="text-left py-3 px-3 font-medium">床号</th>
-                    <th className="text-left py-3 px-3 font-medium">诊断</th>
-                    <th className="text-left py-3 px-3 font-medium">入院日期</th>
-                    <th className="text-left py-3 px-3 font-medium">状态</th>
+                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">住院号</th>
+                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">姓名</th>
+                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">性别</th>
+                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">年龄</th>
+                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">科室</th>
+                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">病区</th>
+                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">床号</th>
+                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">诊断</th>
+                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">入院日期</th>
+                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">状态</th>
                     <th className="text-right py-3 px-3 font-medium">操作</th>
                   </tr>
                 </thead>
@@ -662,45 +676,47 @@ export default function InpatientListPage() {
                             aria-label={`选择患者 ${ip.patientName}`}
                           />
                         </td>
-                      <td className="py-3 px-3 font-mono text-blue-600">{ip.inpatientNo}</td>
-                      <td className="py-3 px-3 font-medium text-slate-800">{ip.patientName}</td>
+                      <td className="py-3 px-3 font-mono text-blue-600 whitespace-nowrap">{ip.inpatientNo}</td>
+                      <td className="py-3 px-3 font-medium text-slate-800 whitespace-nowrap">{ip.patientName}</td>
                       <td className="py-3 px-3 text-slate-600">
                         {getGenderDisplay(ip.gender)}
                       </td>
                        <td className="py-3 px-3 text-slate-600">
                          {formatAge(ip.age)}
                        </td>
-                      <td className="py-3 px-3 text-slate-600">{ip.currentDeptName}</td>
-                      <td className="py-3 px-3 text-slate-600">{ip.ward || '-'}</td>
-                      <td className="py-3 px-3 text-slate-600">{ip.bedNo || '-'}</td>
-                       <td className="py-3 px-3 text-slate-600 max-w-[240px] leading-relaxed whitespace-normal break-words">
+                      <td className="py-3 px-3 text-slate-600 whitespace-nowrap">{ip.currentDeptName}</td>
+                      <td className="py-3 px-3 text-slate-600 whitespace-nowrap">{ip.ward || '-'}</td>
+                      <td className="py-3 px-3 text-slate-600 whitespace-nowrap">{ip.bedNo || '-'}</td>
+                      <td className="py-3 px-3 text-slate-600 leading-relaxed whitespace-normal break-words">
                          {ip.diagnosis ? enrichDiagnosisText(ip.diagnosis) : '-'}
                        </td>
-                      <td className="py-3 px-3 text-slate-600 flex items-center gap-1">
+                      <td className="py-3 px-3 text-slate-600 whitespace-nowrap"><span className="inline-flex items-center gap-1">
                         <CalendarDays className="w-3 h-3" />
                         {ip.admissionDate?.toString().slice(0, 10) || '-'}
-                      </td>
+                      </span></td>
                       <td className="py-3 px-3">{getStatusBadge(ip.status)}</td>
                       <td className="py-3 px-3 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1">
                            <Button
                              size="sm"
                              variant="outline"
+                             className="h-7 w-7 p-0"
+                             title="查看患者档案"
                              onClick={() => {
                                setDetailPatient(ip);
                                setDetailDialogOpen(true);
                              }}
                              aria-label={`查看 ${ip.patientName} 的患者档案`}
                            >
-                             <Eye className="w-3 h-3 mr-1" />
-                             查看
+                             <Eye className="w-3.5 h-3.5" />
                            </Button>
                            {ip.status === 'admitted' && (
                              <>
                                <Button
                                  size="sm"
                                  variant="outline"
-                                 className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                                 className="h-7 w-7 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
+                                 title="编辑诊断"
                                  onClick={() => {
                                    setDiagnosisPatient(ip);
                                    setDiagnosisText(ip.diagnosis || '');
@@ -708,39 +724,39 @@ export default function InpatientListPage() {
                                  }}
                                  aria-label={`编辑 ${ip.patientName} 的诊断`}
                                >
-                                 <Stethoscope className="w-3 h-3 mr-1" />
-                                 编辑诊断
+                                 <Stethoscope className="w-3.5 h-3.5" />
                                </Button>
                                <Button
                                  size="sm"
                                  variant="outline"
-                                 className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                                 className="h-7 w-7 p-0 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
+                                 title="办理出院"
                                  onClick={() => handleDischarge(ip.id, ip.patientName)}
                                  aria-label={`${ip.patientName} 出院`}
                                >
-                                 <LogOut className="w-3 h-3 mr-1" />
-                                 出院
+                                 <LogOut className="w-3.5 h-3.5" />
                                </Button>
                                <Button
                                  size="sm"
                                  variant="outline"
-                                 className="text-purple-600 hover:text-purple-700 hover:bg-purple-50"
+                                 className="h-7 w-7 p-0 text-purple-600 hover:text-purple-700 hover:bg-purple-50"
+                                 title={ip.bedNo ? '调整床位' : '编排床位'}
                                  onClick={() => handleOpenBedAssign(ip)}
                                  aria-label={`为 ${ip.patientName} 编排床位`}
                                >
-                                 <BedDouble className="w-3 h-3 mr-1" />
-                                 {ip.bedNo ? '调整床位' : '编排床位'}
+                                 <BedDouble className="w-3.5 h-3.5" />
                                </Button>
                              </>
                            )}
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                            className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-50"
+                            title="删除患者"
                             onClick={() => handleDeleteClick(ip.id, ip.patientName)}
                             aria-label={`删除患者 ${ip.patientName}`}
                           >
-                            <Trash2 className="w-3 h-3" />
+                            <Trash2 className="w-3.5 h-3.5" />
                           </Button>
                         </div>
                       </td>
@@ -1196,3 +1212,7 @@ export default function InpatientListPage() {
     </div>
   );
 }
+
+
+
+
