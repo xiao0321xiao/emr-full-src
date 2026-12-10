@@ -859,7 +859,7 @@ export default function InpatientListPage() {
 
         {/* 编辑诊断弹窗 */}
         <Dialog open={diagnosisDialogOpen} onOpenChange={setDiagnosisDialogOpen}>
-          <DialogContent className="sm:max-w-xl">
+          <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle>编辑诊断</DialogTitle>
               <DialogDescription>

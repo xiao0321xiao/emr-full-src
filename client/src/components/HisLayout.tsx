@@ -250,6 +250,7 @@ const menuItems: MenuItem[] = [
     label: '住院管理',
     icon: <BedDouble size={18} />,
     children: [
+      { key: 'inpatient-station', label: '住院工作站', path: '/his/inpatient/station' },
       { key: 'inpatient-list', label: '在院患者', path: '/his/inpatient' },
       { key: 'admission', label: '入院登记', path: '/his/inpatient/admission' },
       { key: 'beds', label: '床位管理', path: '/his/inpatient/beds' },

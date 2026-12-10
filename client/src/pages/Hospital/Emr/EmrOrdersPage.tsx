@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { formatAge } from '@shared/utils/age';
 import { toast } from 'sonner';
 import { showConfirm } from '@lark-apaas/client-toolkit';
@@ -63,7 +64,7 @@ import { printDocument } from './utils/print-utils';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { deriveWardFromDept, resolvePatientDisplayNo, getPatientNoLabel } from '@client/src/utils/patient-info';
-import { listOrders, createOrder, stopOrder, deleteOrder } from '@client/src/api/his';
+import { listOrders, createOrder, stopOrder, deleteOrder, listInpatients } from '@client/src/api/his';
 import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import { useEmrPatientSafe } from '@client/src/pages/Hospital/Emr/EmrPatientContext';
 import type { HisOrder, CreateHisOrderRequest } from '@shared/api.interface';
@@ -84,6 +85,7 @@ interface OrderItem {
   doctor: string;
   stopTime?: string;
   nurseName?: string;
+  nurseSignatureUrl?: string;
   nurseSignedAt?: string;
   executedBy?: string;
   executedAt?: string;
@@ -301,6 +303,7 @@ const normalizeBackendOrder = (order: HisOrder): OrderItem => ({
   status: normalizeOrderStatus(order.status),
   doctor: order.doctorName || '',
   nurseName: order.nurseName || '',
+  nurseSignatureUrl: order.nurseSignatureUrl || '',
   nurseSignedAt: formatBackendDateTime(order.nurseSignedAt || order.executedAt),
   executedBy: order.nurseName || '',
   executedAt: formatBackendDateTime(order.executedAt),
@@ -336,9 +339,43 @@ export default function EmrOrdersPage() {
   const patientMasterId = selectedPatient?.id?.match(/^IN_(.+)_\d+$/)?.[1] || selectedPatient?.id || '';
   /* 与全局患者上下文同步：选中患者后其它工作台页签保持一致，未手动选择时自动带出当前患者 */
   const [globalPatient] = useEmrPatientSafe();
+  const [searchParams] = useSearchParams();
   useEffect(() => {
     if (!selectedPatient && globalPatient) setSelectedPatient(globalPatient);
   }, [globalPatient, selectedPatient]);
+  /* 从住院工作站带患者跳转过来时，直接按 URL 里的住院记录/患者主档定位，避免还要再选一次患者 */
+  useEffect(() => {
+    const targetId = searchParams.get('inpatientId') || searchParams.get('patientId');
+    if (!targetId || selectedPatient?.id === targetId) return;
+    let cancelled = false;
+    void listInpatients({ page: 1, pageSize: 500 })
+      .then((res) => {
+        if (cancelled) return;
+        const hit = res.items.find((p) => p.id === targetId || p.patientId === targetId || p.inpatientNo === targetId);
+        if (!hit) return;
+        setSelectedPatient({
+          id: hit.id,
+          patientKey: hit.patientId,
+          patientNo: hit.inpatientNo,
+          inpatientNo: hit.inpatientNo,
+          name: hit.patientName,
+          gender: hit.gender || '未知',
+          age: hit.age || '',
+          phone: hit.phone || '',
+          idCard: hit.idCard || '',
+          address: hit.address || '',
+          department: hit.currentDeptName || hit.admittingDeptName || '',
+          ward: hit.ward,
+          bedNo: hit.bedNo,
+          diagnosis: hit.diagnosis || '',
+          patientType: 'inpatient',
+        } as Patient);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [searchParams, selectedPatient?.id]);
   /* 开嘱人取当前登录医师实名，未登录时退回默认署名，避免医嘱开立人写死 */
   const { currentUser } = useHisAuth();
   const currentDoctorName = String(currentUser?.realName || currentUser?.username || '').trim() || '乐可';
@@ -962,11 +999,11 @@ export default function EmrOrdersPage() {
       ];
     };
 
-    const sigCell = (name?: string): string => {
-      const sigUrl = name ? getDoctorSignature(name) : '';
+    const sigCell = (name?: string, signatureUrl?: string): string => {
+      const sigUrl = signatureUrl || (name ? getDoctorSignature(name) : '');
       return `
         <div style="display:flex;align-items:flex-end;justify-content:center;min-height:30px;overflow:hidden;">
-          ${sigUrl && name ? `<img src="${sigUrl}" alt="签名" style="height:24px;width:auto;object-fit:contain;background:transparent;" />` : ''}
+          ${sigUrl ? `<img src="${sigUrl}" alt="签名" style="height:24px;width:auto;object-fit:contain;background:transparent;" />` : ''}
         </div>
         <div style="font-size:11px;color:#000;text-align:center;margin-top:2px;">${name ? escapeHtml(name) : ''}</div>`;
     };
@@ -1000,7 +1037,7 @@ export default function EmrOrdersPage() {
                 <td style="text-align:center;white-space:nowrap;">${startTime || '-'}</td>
                 <td>${contentHtml(order)}</td>
                 <td>${sigCell(order.doctor)}</td>
-                <td>${sigCell(order.nurseName || order.executedBy || '')}</td>
+                <td>${sigCell(order.nurseName || order.executedBy || '', order.nurseSignatureUrl)}</td>
                 <td style="text-align:center;white-space:nowrap;padding-left:2px;padding-right:2px;">${stopDate || ''}</td>
                 <td style="text-align:center;white-space:nowrap;padding-left:2px;padding-right:2px;">${stopTime || ''}</td>
                 <td></td>
@@ -1043,7 +1080,7 @@ export default function EmrOrdersPage() {
                 <td style="text-align:center;white-space:nowrap;">${orderTime || '-'}</td>
                 <td>${contentHtml(order)}</td>
                 <td>${sigCell(order.doctor)}</td>
-                <td>${sigCell(order.nurseName || order.executedBy || '')}</td>
+                <td>${sigCell(order.nurseName || order.executedBy || '', order.nurseSignatureUrl)}</td>
                 <td style="text-align:center;white-space:nowrap;">${execDate || ''}</td>
                 <td style="text-align:center;white-space:nowrap;">${execTime || ''}</td>
                 <td style="text-align:center;"></td>

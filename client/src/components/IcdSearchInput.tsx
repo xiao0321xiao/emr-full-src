@@ -729,11 +729,14 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
           onChange(deduped.join('\n'));
         }}
         rows={rows}
-        className="doc-field-textarea w-full mt-2 border border-slate-300 rounded-md px-1 py-0.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"
+        className="doc-field-textarea mt-2 block w-full max-w-full border border-slate-300 rounded-md px-1 py-0.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"
         style={{
           minHeight: '3.2em',
           lineHeight: '1.6',
           boxSizing: 'border-box',
+          overflowX: 'hidden',
+          overflowWrap: 'anywhere',
+          wordBreak: 'break-word',
         }}
         placeholder="已选诊断（可手动编辑）"
       />
