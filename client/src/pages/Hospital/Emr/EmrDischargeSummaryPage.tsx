@@ -156,7 +156,7 @@ export default function EmrDischargeSummaryPage() {
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${DOCUMENT_HEADER_CSS}
-  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; margin-bottom: 16px; }
+  .print-patient-info { text-align: left; font-size: 12px; color: #1a202c; line-height: 1.8; margin-bottom: 16px; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
   ${getPrintSignBlockCss()}
