@@ -493,7 +493,11 @@ export default function EmrFirstCoursePage() {
         docTitle="首次病程记录"
         patient={patient}
         currentText={newContent}
-        onApply={setNewContent}
+        onApply={(text) => {
+          setNewContent(text);
+          setNewNoteDoctor((prev) => prev || signingDoctor || notes[0]?.doctor || '');
+          setShowEditDialog(true);
+        }}
       />
     </div>
   );

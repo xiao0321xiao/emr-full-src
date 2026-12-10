@@ -159,8 +159,13 @@ export default function AiDocWriterPanel({
   const handleApply = () => {
     const content = result.trim();
     if (!content) return;
-    if (onApply) onApply(content);
-    else toast.info('当前文书暂不支持直接写入，可手动复制');
+    if (onApply) {
+      onApply(content);
+      toast.success('已写入正文，请核对后保存');
+      setOpen(false);
+    } else {
+      toast.info('当前文书暂不支持直接写入，可手动复制');
+    }
   };
 
   if (!enabled) return null;

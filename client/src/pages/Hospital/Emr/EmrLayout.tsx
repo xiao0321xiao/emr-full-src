@@ -66,6 +66,7 @@ const menuItems: MenuItem[] = [
       { key: 'ip-admission', label: '入院记录', path: '/hospital/emr/inpatient/admission' },
       { key: 'ip-readmission', label: '再次/多次入院记录', path: '/hospital/emr/inpatient/readmission' },
       { key: 'ip-record', label: '住院病历（大病历）', path: '/hospital/emr/inpatient/record' },
+      { key: 'ip-course-record', label: '病程记录', path: '/hospital/emr/inpatient/course-record' },
       { key: 'ip-first-course', label: '首次病程记录', path: '/hospital/emr/inpatient/first-course' },
       { key: 'ip-daily-course', label: '日常病程记录', path: '/hospital/emr/inpatient/daily-course' },
       { key: 'ip-rounds', label: '上级医师查房记录', path: '/hospital/emr/inpatient/rounds' },
