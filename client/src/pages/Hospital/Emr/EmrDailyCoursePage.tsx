@@ -93,7 +93,9 @@ function buildMultiSignBlock(doctorNames: string, signTime: string): string {
   const nameHtml = names
     .map((name) => {
       const img = getSignatureByName(name, 'doctor');
-      return `<span class="print-sign-name">${escapePrintHtml(name)}</span>${img ? `<img class="print-sign-img" src="${img}" alt="${escapePrintHtml(name)}签名" />` : ''}`;
+      return img
+        ? `<img class="print-sign-img" src="${img}" alt="${escapePrintHtml(name)}签名" title="${escapePrintHtml(name)}" />`
+        : `<span class="print-sign-name">${escapePrintHtml(name)}</span>`;
     })
     .join('<span class="print-sign-sep">/</span>');
   return `
@@ -542,15 +544,13 @@ export default function EmrDailyCoursePage() {
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
   ${getPrintSignBlockCss()}
   .print-note-item .print-sign-block { margin-top: 18px; }
-  .print-sign-block { width: 320px !important; margin-left: auto !important; align-items: stretch !important; }
-  .print-sign-row { width: 100% !important; }
-  .print-sign-label { text-align: left !important; }
-  .print-sign-row { width: auto !important; max-width: 100%; align-self: flex-end; }
-  .print-sign-label { width: auto !important; min-width: 80px !important; }
-  .print-sign-value { flex: 0 1 auto !important; min-width: 0 !important; }
+  .print-sign-block { width: 320px !important; margin-left: auto !important; align-items: stretch !important; gap: 6px !important; }
+  .print-sign-row { width: 100% !important; max-width: 100% !important; min-height: 36px !important; align-items: center !important; }
+  .print-sign-label { width: 120px !important; min-width: 120px !important; max-width: 120px !important; text-align: left !important; line-height: 30px !important; }
+  .print-sign-value { flex: 1 1 auto !important; min-width: 0 !important; min-height: 34px !important; align-items: center !important; line-height: 30px !important; }
   .print-sign-multi { white-space: nowrap !important; }
   .print-sign-sep { margin: 0 6px; font-size: 14px; color: #000; }
-  .print-sign-img { height: 38px !important; max-height: 38px !important; max-width: 150px !important; width: auto !important; object-fit: contain !important; display: inline-block !important; }
+  .print-sign-img { height: 30px !important; max-height: 30px !important; max-width: 140px !important; width: auto !important; object-fit: contain !important; display: inline-block !important; margin-left: 2px !important; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }

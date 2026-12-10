@@ -303,7 +303,10 @@ function buildSignersHtml(signers: UnifiedCourseNote['signers'], datetime = ''):
   const nameHtml = names
     .map((name) => {
       const img = getSignatureByName(name, 'doctor');
-      return `<span class="print-sign-name">${escapeHtml(name)}</span>${img ? `<img class="print-sign-img" src="${img}" alt="${escapeHtml(name)}签名" />` : ''}`;
+      // 有手写签名图时只显示签名，避免“印刷体姓名+手写签名”叠在一起
+      return img
+        ? `<img class="print-sign-img" src="${img}" alt="${escapeHtml(name)}签名" title="${escapeHtml(name)}" />`
+        : `<span class="print-sign-name">${escapeHtml(name)}</span>`;
     })
     .join('<span class="print-sign-sep">/</span>');
   return `
