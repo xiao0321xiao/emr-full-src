@@ -225,6 +225,8 @@ interface EmrSignatureBlockProps {
   signLabel?: string;
   dateLabel?: string;
   dateValue?: string;
+  /** 签名日期是否显示时分秒（病程记录类文书开启） */
+  showTime?: boolean;
   showSeal?: boolean;
   sealImgSrc?: string;
   editable?: boolean;
@@ -242,8 +244,26 @@ export function formatIsoDate(dateStr: string | undefined | null): string {
 }
 
 /** 文书屏幕签名区的日期：纯日期统一显示为“YYYY年MM月DD日”，已带中文/时间的只取年月日 */
-function formatSignatureDate(dateStr: string | undefined | null): string {
+function formatSignatureDate(dateStr: string | undefined | null, withTime = false): string {
   if (!dateStr) return '';
+  const pad = (n: number | string) => String(n).padStart(2, '0');
+  if (withTime) {
+    const cn = String(dateStr).match(/^(\d{4})年(\d{1,2})月(\d{1,2})日(?:\s*(\d{1,2})[：:时](\d{1,2})分?(?:[：:]?(\d{1,2})秒?)?)?/);
+    if (cn) {
+      const [, y, m, d, hh, mi, ss] = cn;
+      return `${y}年${pad(m)}月${pad(d)}日 ${pad(hh || 0)}:${pad(mi || 0)}:${pad(ss || 0)}`;
+    }
+    const iso = String(dateStr).match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2})[：:](\d{1,2})(?:[：:](\d{1,2}))?)?/);
+    if (iso) {
+      const [, y, m, d, hh, mi, ss] = iso;
+      return `${y}年${pad(m)}月${pad(d)}日 ${pad(hh || 0)}:${pad(mi || 0)}:${pad(ss || 0)}`;
+    }
+    const dt = new Date(dateStr);
+    if (!isNaN(dt.getTime())) {
+      return `${dt.getFullYear()}年${pad(dt.getMonth() + 1)}月${pad(dt.getDate())}日 ${pad(dt.getHours())}:${pad(dt.getMinutes())}:${pad(dt.getSeconds())}`;
+    }
+    return dateStr;
+  }
   const cn = String(dateStr).match(/^(\d{4})年(\d{1,2})月(\d{1,2})日/);
   if (cn) {
     const [, y, m, d] = cn;
@@ -255,7 +275,6 @@ function formatSignatureDate(dateStr: string | undefined | null): string {
   }
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return dateStr;
-  const pad = (n: number) => String(n).padStart(2, '0');
   return `${d.getFullYear()}年${pad(d.getMonth() + 1)}月${pad(d.getDate())}日`;
 }
 
@@ -265,6 +284,7 @@ export function EmrSignatureBlock({
   signLabel = '医师签名',
   dateLabel = '日　　期',
   dateValue,
+  showTime = false,
   showSeal = false,
   sealImgSrc,
   editable = false,
@@ -272,13 +292,11 @@ export function EmrSignatureBlock({
   onSelectDoctor,
   onRevoke,
 }: EmrSignatureBlockProps) {
-  const dateStr = dateValue ? formatSignatureDate(dateValue) : getTodayDateString();
+  const dateStr = dateValue ? formatSignatureDate(dateValue, showTime) : getTodayDateString();
   const dash = '';
 
   const labelWidth = 80;
   const labelGap = 8;
-  const valueWidth = 210;
-  const blockWidth = labelWidth + labelGap + valueWidth;
   const rowGap = 7;
 
   const labelStyle: React.CSSProperties = {
@@ -295,9 +313,9 @@ export function EmrSignatureBlock({
   };
 
   const valueStyle: React.CSSProperties = {
-    width: valueWidth,
-    minWidth: valueWidth,
-    maxWidth: valueWidth,
+    width: 'auto',
+    minWidth: 150,
+    maxWidth: '100%',
     flexShrink: 0,
     padding: '0 4px',
     textAlign: 'left',
@@ -322,7 +340,7 @@ export function EmrSignatureBlock({
 
   return (
     <div style={{ marginTop: '18px' }}>
-      <div className="relative" style={{ width: blockWidth, marginLeft: 'auto', marginRight: 0 }}>
+      <div className="relative" style={{ width: 'fit-content', maxWidth: '100%', marginLeft: 'auto', marginRight: 0 }}>
         <div
           style={{
             display: 'flex',

@@ -162,7 +162,9 @@ export function getPrintSignBlockCss(): string {
   .print-sign-block {
     break-inside: avoid;
     page-break-inside: avoid;
-    width: 320px;
+    width: fit-content;
+    min-width: 320px;
+    max-width: 100%;
     margin-left: auto;
     margin-right: 0;
     margin-top: 18px;

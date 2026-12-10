@@ -443,6 +443,7 @@ export default function EmrFirstCoursePage() {
                       signingDoctor={note.doctor}
                       signatureImgSrc={getSignatureByName(note.doctor, 'doctor')}
                       dateValue={note.signatureTime || note.date}
+                      showTime
                     />
                   </div>
                 ))}
