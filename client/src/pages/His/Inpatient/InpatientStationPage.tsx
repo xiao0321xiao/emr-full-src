@@ -17,6 +17,7 @@ import {
   Loader2,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
+import { savePatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
@@ -161,6 +162,18 @@ export default function InpatientStationPage() {
         deptName: departments.find((d) => d.id === (bedForm.deptId || selected.currentDeptId))?.name || '',
       });
       setInpatients((prev) => prev.map((p) => (p.id === updated.id ? { ...p, ...updated } : p)));
+      savePatientStayInfo(
+        [selected.patientId, selected.id, selected.inpatientNo],
+        {
+          department: departments.find((d) => d.id === (bedForm.deptId || selected.currentDeptId))?.name
+            || updated.currentDeptName || selected.currentDeptName || '',
+          ward: bedForm.ward || bed.ward || '',
+          bedNo: bed.bedNo,
+          admissionDate: selected.admissionDate || '',
+          dischargeDate: selected.dischargeDate || '',
+        },
+      );
+      window.dispatchEvent(new Event('emr-patient-changed'));
       setBedOpen(false);
       toast.success(`已编排：${bedForm.ward || bed.ward} ${bed.bedNo} 床`);
       void loadInpatients();
