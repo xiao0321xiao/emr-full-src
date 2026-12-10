@@ -843,7 +843,9 @@ export default function ConsentSurgeryPage() {
         createdAt: now,
         updatedAt: now,
       });
-      toast.success('手术同意书已保存，并已同步到云端历史记录');
+      toast.success('手术同意书已保存，已同步云端；正在打开历史记录供查看和打印');
+      // 保存后直接打开历史，避免用户找不到刚保存的同意书
+      await openHistory();
     } catch {
       toast.error('保存失败');
     }
