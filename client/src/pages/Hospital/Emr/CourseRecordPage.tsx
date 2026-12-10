@@ -413,17 +413,19 @@ const COURSE_RECORD_STYLES = `
   /* 签名区固定块宽靠右，标签列等宽左对齐，签名与日期值同一左起点 */
   .print-sign-block { width: 320px !important; margin-left: auto !important; margin-right: 0 !important; align-items: stretch !important; }
   .print-sign-row { width: 100% !important; max-width: 100%; align-self: auto; }
-  .print-sign-label { width: 120px !important; min-width: 120px !important; max-width: 120px !important; text-align: left !important; font-weight: 400 !important; }
-  .print-sign-value { flex: 1 1 auto !important; min-width: 0 !important; }
+  .print-sign-label { width: 120px !important; min-width: 120px !important; max-width: 120px !important; text-align: left !important; font-weight: 400 !important; line-height: 30px !important; }
+  .print-sign-value { flex: 1 1 auto !important; min-width: 0 !important; min-height: 34px !important; line-height: 30px !important; align-items: center !important; }
+  .print-sign-row { min-height: 36px !important; align-items: center !important; gap: 4px !important; }
+  .print-sign-block { gap: 4px !important; }
   .print-sign-multi { white-space: nowrap !important; }
   .print-sign-sep { margin: 0 6px; font-size: 14px; color: #000; }
   /* 签名图固定 38px 高，禁止被其它页面的全局图片规则放大 */
   .cr-view-container .print-sign-img,
   .print-sign-img {
-    height: 38px !important;
-    max-height: 38px !important;
+    height: 30px !important;
+    max-height: 30px !important;
     width: auto !important;
-    max-width: 150px !important;
+    max-width: 140px !important;
     object-fit: contain !important;
     display: inline-block !important;
     position: static !important;
@@ -954,7 +956,9 @@ export default function CourseRecordPage() {
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-800">病程记录（合并成册）</h2>
             <p className="text-sm text-slate-500">
-              患者：{patient?.name || '未选择'} · 共 {notes.length} 条病程记录
+              {patient
+                ? <>患者：{patient.name} · 共 {notes.length} 条病程记录</>
+                : '患者：未选择 · 请先选择患者后再查病程记录'}
             </p>
           </div>
         </div>
@@ -1030,28 +1034,36 @@ export default function CourseRecordPage() {
         </div>
       )}
 
-      {/* A4 预览区 — 用独立 iframe 承载完整 HTML，样式与字体不会串到工作台其它页面 */}
-      <div className="flex justify-center">
-        <iframe
-          title="病程记录预览"
-          srcDoc={viewHtml}
-          scrolling="no"
-          onLoad={(e) => {
-            const frame = e.currentTarget;
-            const h = frame.contentDocument?.documentElement?.scrollHeight || 1123;
-            setViewHeight(Math.max(1123, h));
-          }}
-          style={{
-            width: '210mm',
-            maxWidth: '100%',
-            height: viewHeight,
-            border: 0,
-            boxShadow: '0 2px 12px rgba(0,0,0,0.08)',
-            background: '#fff',
-            display: 'block',
-          }}
-        />
-      </div>
+      {/* A4 预览区 — 未选患者时不渲染空白文书，避免“共 0 条”误解 */}
+      {patient ? (
+        <div className="flex justify-center">
+          <iframe
+            title="病程记录预览"
+            srcDoc={viewHtml}
+            scrolling="no"
+            onLoad={(e) => {
+              const frame = e.currentTarget;
+              const h = frame.contentDocument?.documentElement?.scrollHeight || 1123;
+              setViewHeight(Math.max(1123, h));
+            }}
+            style={{
+              width: '210mm',
+              maxWidth: '100%',
+              height: viewHeight,
+              border: 0,
+              boxShadow: '0 2px 12px rgba(0,0,0,0.08)',
+              background: '#fff',
+              display: 'block',
+            }}
+          />
+        </div>
+      ) : (
+        <div className="max-w-4xl mx-auto mt-10 rounded-xl border border-dashed border-slate-300 bg-white py-16 text-center">
+          <BookOpen className="w-10 h-10 mx-auto text-slate-300" />
+          <p className="mt-3 text-base font-medium text-slate-600">请先选择患者</p>
+          <p className="mt-1 text-sm text-slate-400">选择患者后自动汇总首次病程、日常病程和查房记录</p>
+        </div>
+      )}
 
       {/* 编辑病程记录对话框 */}
       <Dialog open={editOpen} onOpenChange={(o) => !o && setEditOpen(false)}>
