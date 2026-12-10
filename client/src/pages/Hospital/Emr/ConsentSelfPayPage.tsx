@@ -513,7 +513,7 @@ export default function ConsentSelfPayPage() {
          </div>
          <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
-        <Card className="overflow-hidden">
+        <Card>
           <CardContent className="p-8">
             <h1 className="text-2xl font-bold text-center text-slate-800 mb-6">
               自费项目知情同意书
@@ -596,7 +596,7 @@ export default function ConsentSelfPayPage() {
                   <Plus className="w-3.5 h-3.5 mr-1" />添加项目
                 </Button>
               </div>
-              <div className="border border-slate-200 rounded-lg overflow-hidden">
+              <div className="border border-slate-200 rounded-lg">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-amber-50 text-slate-700">
@@ -888,4 +888,5 @@ export default function ConsentSelfPayPage() {
     </div>
   );
 }
+
 
