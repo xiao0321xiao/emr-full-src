@@ -46,6 +46,8 @@ import {
 } from '@client/src/utils/patient-store';
 import { toast } from 'sonner';
 import { listDocumentRecords } from '@client/src/api/his';
+import { listDocRecords } from '@client/src/api/emr-docs';
+import { searchAssessments } from '@client/src/api';
 import { aiChat, getAiHealth, type AiMessage } from '@client/src/api/ai';
 import { sanitizeNarrativeIdentity, dedupeNarrativeBlocks } from '@client/src/utils/ai-doc-writer';
 import { stripThink, cleanDocMarkdown } from '@client/src/utils/ai-parse';
@@ -187,6 +189,10 @@ export default function EmrWorkbenchPage() {
   const [aiLoading, setAiLoading] = useState(false);
   const aiContextHtmlRef = useRef('');
   const aiCtxRidRef = useRef('');
+  /** 该患者全部已保存病历 + 测评结果，AI 撰写时作为既往资料一并送入 */
+  const aiPatientHistoryRef = useRef('');
+  const [aiHistoryLoading, setAiHistoryLoading] = useState(false);
+  const [aiHistoryStats, setAiHistoryStats] = useState({ docs: 0, assessments: 0 });
   const nativeDocRef = useRef<{ id: string | number; name: string } | null>(null);
   const topBarHeight = 56;
   /* 本地端直接使用本机已下载的 HM Editor 源码（3071 本地演示页）；线上环境保留官方演示站兜底 */
@@ -528,9 +534,70 @@ export default function EmrWorkbenchPage() {
     sendBridgeMessage({ type: 'emr:getHtml', rid });
   };
 
+  /**
+   * 读取该患者全部历史资料：
+   * 1) 已保存的全部病历文书（入院记录、首次病程、日常病程、出院小结等）
+   * 2) 全部量表测评结果（分数、分级、诊断与建议）
+   * AI 撰写入院记录时必须能引用已经写好的病程，否则只会空写。
+   */
+  const loadPatientHistoryContext = async () => {
+    const p = currentPatient;
+    if (!p) {
+      aiPatientHistoryRef.current = '';
+      setAiHistoryStats({ docs: 0, assessments: 0 });
+      return;
+    }
+    setAiHistoryLoading(true);
+    const blocks: string[] = [];
+    let docCount = 0;
+    let assessmentCount = 0;
+    try {
+      const res = await listDocRecords({ patientId: p.id });
+      const items = [...(res?.items || [])].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+      for (const item of items.slice(0, 16)) {
+        let rec = item;
+        if (!rec.richHtml) {
+          try {
+            rec = (await getDocRecord(item.id)) || item;
+          } catch {
+            rec = item;
+          }
+        }
+        const text = stripAiHtml(rec?.richHtml || '').replace(/\s+/g, ' ').trim();
+        if (!text) continue;
+        const date = String(rec.updatedAt || item.updatedAt || '').slice(0, 10);
+        blocks.push(`【${rec.docName || item.docName || '病历文书'}｜${date}】\n${text.slice(0, 1400)}`);
+        docCount += 1;
+        if (blocks.join('\n\n').length > 18000) break;
+      }
+    } catch (error) {
+      logger.warn('[AI] 读取历史病历失败', error);
+    }
+    try {
+      const res = await searchAssessments({ userName: p.name, pageSize: 20 });
+      const items = res?.items || [];
+      for (const a of items.slice(0, 12)) {
+        const date = String(a.createdAt || '').slice(0, 10);
+        const factorText = a.factorScores && Object.keys(a.factorScores).length > 0
+          ? `；因子分：${Object.entries(a.factorScores).map(([k, v]) => `${k} ${v}`).join('、')}`
+          : '';
+        blocks.push(
+          `【量表测评｜${date}】${a.scaleName}：总分 ${a.totalScore ?? '—'}，分级 ${a.resultLevel || '—'}，结论 ${a.resultDiagnosis || '—'}，建议 ${a.resultSuggestion || '—'}${factorText}`
+        );
+        assessmentCount += 1;
+      }
+    } catch (error) {
+      logger.warn('[AI] 读取历史测评失败', error);
+    }
+    aiPatientHistoryRef.current = blocks.join('\n\n').slice(0, 20000);
+    setAiHistoryStats({ docs: docCount, assessments: assessmentCount });
+    setAiHistoryLoading(false);
+  };
+
   const openAiDialog = () => {
     loadAiHistory();
     requestAiContext();
+    void loadPatientHistoryContext();
     setAiOpen(true);
   };
 
@@ -545,9 +612,11 @@ export default function EmrWorkbenchPage() {
       patientBridgeInfo.doctorName ? `医师：${patientBridgeInfo.doctorName}` : '',
     ].filter(Boolean).join('；');
     const existingText = stripAiHtml(aiContextHtmlRef.current || nativeHtml).slice(0, 5000);
+    const historyText = aiPatientHistoryRef.current.slice(0, 16000);
     return [
       `当前文书：${docName}`,
       patientLine,
+      historyText ? `【该患者既往全部病历与测评资料（写当前文书必须据此保持连续、不得重复或矛盾；入院记录必须写清病程中已经出现的症状变化、用药与检查结果）】\n${historyText}` : '',
       existingText ? `现有正文（仅供理解上下文，不要整段照抄，更不要复述其中身份表头）：\n${existingText}` : '',
       `本次只处理用户要求的题目/分节/字段；不要补写其他未要求的分节。写作要求：${input}`,
     ].filter(Boolean).join('\n\n');
@@ -556,6 +625,10 @@ export default function EmrWorkbenchPage() {
   const handleAiSend = async () => {
     const input = aiInput.trim();
     if (!input || aiLoading) return;
+    if (aiHistoryLoading) {
+      toast.info('正在读取该患者的历史病历与测评，请稍候再发送');
+      return;
+    }
     setAiLoading(true);
     const nextUser: AiMessage = { role: 'user', content: input };
     const nextMessages = [...aiMessages, nextUser];
@@ -564,6 +637,7 @@ export default function EmrWorkbenchPage() {
     try {
       const system = [
         '你是医院电子病历写作助手。只输出可直接写入当前文书的中文病历内容；只处理用户本次指定的题目/分节/字段，不撰写其他分节或其他字段，不复述表头身份信息，不输出标题、签名区、Markdown 代码围栏或“以下是”之类的解释。',
+        '必须先通读用户提供的“该患者既往全部病历与测评资料”，把其中已记录的起病、症状演变、病程变化、用药调整、检查结果、量表分数与诊断结论作为事实依据写进当前文书；不得装作用户没写过病程而重新空写，也不得与既往记录矛盾。既往资料未提到的检查结果、诊断或用药不得编造。',
         '身份、编号、日期、签名等短字段只输出该字段所需值；病史、经过、记录、意见等叙事/正文类内容应完整、具体，默认不少于 5300 汉字，分段落充分展开；叙事正文只用“患者”指代，不要复述姓名、性别、年龄、床号、住院号、科室、病区或诊断全称。',
         '保持病历客观、规范；不得编造未提供的检查结果、诊断或用药；不确定的内容用“待补充”。',
       ].join('\n');
@@ -1764,6 +1838,20 @@ export default function EmrWorkbenchPage() {
                   <X size={14} />
                 </Button>
               </div>
+            </div>
+
+            <div
+              style={{
+                padding: '6px 18px',
+                fontSize: 12,
+                color: aiHistoryLoading ? '#b45309' : '#64748b',
+                background: '#f8fafc',
+                borderBottom: '1px solid #eef2f7',
+              }}
+            >
+              {aiHistoryLoading
+                ? '正在读取该患者全部历史病历与测评资料…'
+                : `已载入该患者历史病历 ${aiHistoryStats.docs} 份 · 测评 ${aiHistoryStats.assessments} 项`}
             </div>
 
             <div

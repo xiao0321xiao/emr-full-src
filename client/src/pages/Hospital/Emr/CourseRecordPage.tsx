@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { useNavigate } from 'react-router-dom';
-import { formatPatientLine, deriveWardFromDept } from '@client/src/utils/patient-info';
+import { formatPatientLine, deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   Printer,
@@ -20,7 +20,8 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { useEmrPatient } from './EmrPatientContext';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { printDocument, buildPrintSignatureBlock, getPrintSignBlockCss } from './utils/print-utils';
+import { printDocument, buildPrintSignatureBlock, getPrintSignBlockCss, buildPrintInfoBar } from './utils/print-utils';
+import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import * as hisApi from '@client/src/api/his';
@@ -345,26 +346,30 @@ interface BuildCourseRecordHtmlParams {
 }
 
 const COURSE_RECORD_STYLES = `
-  @page { size: A4 portrait; margin: 0; }
-  * { box-sizing: border-box; }
-  body {
+  @page { size: A4 portrait; margin: 15mm 20mm; }
+  .cr-view-container, .cr-view-container * { box-sizing: border-box; }
+  /* 只作用于预览容器，不能写成 body —— 内联 <style> 会串到整个工作台，导致全站字体突变 */
+  .cr-view-container {
     font-family: "SimSun", "宋体", "Songti SC", serif;
     font-size: 14px;
     line-height: 1.8;
     color: #1a202c;
-    margin: 0;
-    padding: 0;
     background: #fff;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  @page { size: A4 portrait; margin: 15mm 20mm; }
-  body {
-    margin: 0;
-    padding: 0;
-    background: #fff;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+  @media print {
+    body {
+      font-family: "SimSun", "宋体", "Songti SC", serif;
+      font-size: 14px;
+      line-height: 1.8;
+      color: #1a202c;
+      margin: 0;
+      padding: 0;
+      background: #fff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
   }
   .cr-page {
     position: relative;
@@ -374,6 +379,24 @@ const COURSE_RECORD_STYLES = `
     box-sizing: border-box;
     background: #fff;
   }
+  .cr-view-container .cr-page { padding: 15mm 20mm; }
+  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; }
+  /* 签名图固定 38px 高，禁止被其它页面的全局图片规则放大 */
+  .cr-view-container .print-sign-img,
+  .print-sign-img {
+    height: 38px !important;
+    max-height: 38px !important;
+    width: auto !important;
+    max-width: 150px !important;
+    object-fit: contain !important;
+    display: inline-block !important;
+    position: static !important;
+    float: none !important;
+    vertical-align: bottom !important;
+    margin: 0 0 0 6px !important;
+    background: transparent !important;
+  }
+  @media print { .cr-view-container .cr-page { padding: 0; } }
 
   /* ===== 页眉（湘雅二范本：左侧竖排院名+院徽，中间标题，右侧患者信息+页码） ===== */
   .cr-header {
@@ -579,7 +602,7 @@ const COURSE_RECORD_STYLES = `
     font-size: 14px;
   }
 
-  img { max-width: 100%; }
+  .cr-view-container img { max-width: 100%; }
 
   /* ===== 横排抬头（与日常病程记录一致） ===== */
   .cr-header {
@@ -690,28 +713,9 @@ const COURSE_RECORD_STYLES = `
 export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): string {
   const { notes, patient, hospitalName, hospitalEnName, emblemUrl, pageNumber = 1 } = params;
 
-  const patientName = patient?.name || '';
-  const patientGender = patient?.gender || '';
-  const patientAge = patient?.age ?? '';
   const ward = patient?.department ? deriveWardFromDept(patient.department) : '';
   const bedNo = patient?.bedNo || '';
   const patientNo = patient?.patientNo || '';
-
-  const patientLine1 = [
-    `姓名：${patientName || '＿＿＿'}`,
-    `性别：${patientGender || '＿＿＿'}`,
-    `年龄：${formatAge(patientAge) || '＿＿＿'}`,
-    `科别：${patient?.department || '＿＿＿'}`,
-  ].join('　　');
-  const patientLine2 = [
-    `住院号：${patientNo || '＿＿＿'}`,
-    `病区：${ward || '＿＿＿'}`,
-    `床号：${bedNo || '＿＿＿'}`,
-  ].join('　　');
-  const patientLine3 = [
-    `入院日期：${String((patient as any)?.admissionDate || '').slice(0, 10) || '＿＿＿'}`,
-    `出院日期：${String((patient as any)?.dischargeDate || '').slice(0, 10) || '＿＿＿'}`,
-  ].join('　　');
 
   const notesHtml =
     notes.length === 0
@@ -722,24 +726,36 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <title>病程记录</title>
-<style>${COURSE_RECORD_STYLES}${getPrintSignBlockCss()}</style>
+<style>${EMR_HEADER_CSS}${COURSE_RECORD_STYLES}${getPrintSignBlockCss()}</style>
 </head><body>
   <div class="cr-page">
-    <!-- 页眉：院徽+横排院名，标题在下，患者信息两行 -->
-    <div class="cr-header">
-      <div class="cr-hospital-row">
-        <img src="${emblemUrl}" class="cr-emblem" alt="院徽" />
-        <div class="cr-hospital-names">
-          <div class="cr-hospital-cn">${escapeHtml(hospitalName)}</div>
-          <div class="cr-hospital-en">${escapeHtml(hospitalEnName)}</div>
-        </div>
-      </div>
-      <div class="cr-doc-title">病程记录</div>
-    </div>
-    <div class="cr-patient-info">
-      <div class="cr-patient-row">${patientLine1}</div>
-      <div class="cr-patient-row">${patientLine2}</div>
-      <div class="cr-patient-row">${patientLine3}</div>
+    <!-- 表头直接复用「首次病程记录」的 print-letterhead + print-info-bar，保证与其它子目录完全一致 -->
+    <div class="print-letterhead">
+      ${buildPrintHeaderHtml({
+        emblemUrl,
+        hospitalName,
+        hospitalEn: hospitalEnName,
+        title: '病程记录',
+        showDivider: false,
+        cnFontSize: 22,
+        enFontSize: 11,
+        titleFontSize: 22,
+        cnLetterSpacing: '2px',
+        enLetterSpacing: '0.5px',
+        titleLetterSpacing: '0.15em',
+        nameBlockWidthRatio: 0.8,
+      })}
+      ${buildPrintInfoBar([
+        { label: '姓名', value: patient?.name || '' },
+        { label: '性别', value: patient?.gender || '' },
+        { label: '年龄', value: formatAge(patient?.age) },
+        { label: '科别', value: patient?.department || '' },
+        { label: '病区', value: ward || '' },
+        { label: '床号', value: bedNo || '' },
+        { label: getPatientNoLabel(patientNo), value: patientNo || '' },
+        { label: '入院日期', value: String((patient as any)?.admissionDate || '').slice(0, 10) },
+        { label: '出院日期', value: String((patient as any)?.dischargeDate || '').slice(0, 10) },
+      ], 6)}
     </div>
 
     <!-- 正文 -->
