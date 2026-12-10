@@ -592,7 +592,7 @@ export default function ConsentSpecialPage() {
          </div>
          <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
-        <Card className="overflow-hidden">
+        <Card>
           <CardContent className="p-8">
             <h1 className="text-2xl font-bold text-center text-slate-800 mb-6">
               {typeText}知情同意书
@@ -1304,6 +1304,7 @@ export default function ConsentSpecialPage() {
     </div>
   );
 }
+
 
 
 

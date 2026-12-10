@@ -1017,9 +1017,9 @@ export default function ConsentSurgeryPage() {
           </div>
           <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
-        <Card className="overflow-hidden">
+        <Card>
           <CardContent className="p-0">
-            <div className="bg-white p-4 sm:p-8 max-w-full overflow-x-hidden">
+            <div className="bg-white p-4 sm:p-8 max-w-full">
                <div className="flex flex-col items-center mb-6">
                  <div className="flex items-center gap-3 max-w-full">
                    <Image
@@ -1972,5 +1972,6 @@ export default function ConsentSurgeryPage() {
     </div>
   );
 }
+
 
 
