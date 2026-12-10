@@ -3,6 +3,7 @@ import { formatAge } from '@shared/utils/age';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { formatCnDateTime, formatCnDate } from '@client/src/utils/format-cn-datetime';
 import type { Patient } from '@client/src/data/patients';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
@@ -57,12 +58,21 @@ export function EmrDocumentHeader({
   const hEn = hospitalEnName || DEFAULT_HOSPITAL_EN;
 
   const bedNo = patient?.bedNo || '';
-  const patientNo = patient?.patientNo || '';
-  // 住院文书（有入院日期）一律显示“住院号”，不能沿用门诊号 MZ 前缀判断
+  // 住院文书优先用住院号（ZY 开头），不能把门诊号（MZ 开头）当住院号打印。
   const hasAdmissionInfo = Boolean(admissionDateValue || patient?.admissionDate);
-  const patientNoLabel = hasAdmissionInfo ? '住院号' : getPatientNoLabel(patient?.patientNo || '');
-  const dept = patient?.department || '';
-  const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
+  const patientNo =
+    (hasAdmissionInfo ? patient?.inpatientNo : patient?.patientNo) ||
+    patient?.patientNo ||
+    patient?.inpatientNo ||
+    (patient as any)?.inpatientNos?.[0] ||
+    '';
+  const patientNoLabel = hasAdmissionInfo ? '住院号' : getPatientNoLabel(patient?.patientNo || patientNo);
+  // 兼容旧数据/后端返回的不同字段名，避免已编排科室病区后病程表头仍显示空白。
+  // 同时从全局患者库/床位编排缓存兜底，床位编排后即使当前 patient 对象还是旧快照也能带出科室病区。
+  const stay = getPatientStayInfo(patient?.id);
+  const dept = patient?.department || (patient as any)?.deptName || (patient as any)?.currentDeptName || (patient as any)?.admissionDeptName || stay.department || '';
+  const ward = patient?.ward || (patient as any)?.wardName || (patient as any)?.currentWardName || stay.ward || deriveWardFromDept(dept);
+  const finalBedNo = bedNo || stay.bedNo || '';
   const wardDisplay = ward || '';
   const admitDate = admissionDateValue
     ? formatDateTime(admissionDateValue)
@@ -130,7 +140,7 @@ export function EmrDocumentHeader({
           </div>
           <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
           <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1 }}>
-            床号：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{bedNo}</span>
+            床号：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{finalBedNo}</span>
           </div>
         </div>
         {/* 第二行：住院号 / 入院日期 / 出院日期 */}
@@ -238,7 +248,7 @@ export function EmrSignatureBlock({
     maxWidth: labelWidth,
     flexShrink: 0,
     whiteSpace: 'nowrap',
-    textAlign: 'right',
+    textAlign: 'left',
     color: '#000',
     fontSize: 14,
     lineHeight: '28px',
@@ -278,6 +288,7 @@ export function EmrSignatureBlock({
           style={{
             display: 'flex',
             flexDirection: 'column',
+            alignItems: 'stretch',
             fontFamily: 'SimSun, 宋体, serif',
             color: '#000',
             fontSize: '14px',

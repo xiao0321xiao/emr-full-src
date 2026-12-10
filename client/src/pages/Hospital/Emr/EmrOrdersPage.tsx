@@ -62,6 +62,7 @@ import { normalizeAiOrderSuggestions } from '@client/src/utils/ai-order-normaliz
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { deriveWardFromDept, resolvePatientDisplayNo, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { listOrders, createOrder, stopOrder, deleteOrder, listInpatients } from '@client/src/api/his';
@@ -343,6 +344,33 @@ export default function EmrOrdersPage() {
   useEffect(() => {
     if (!selectedPatient && globalPatient) setSelectedPatient(globalPatient);
   }, [globalPatient, selectedPatient]);
+
+  /* 患者主档里不一定带最新住院病区/床号，按住院记录回填，保证医嘱单抬头病区、床号不为空 */
+  useEffect(() => {
+    if (!selectedPatient?.id) return;
+    if (selectedPatient.ward && selectedPatient.bedNo) return;
+    let cancelled = false;
+    void listInpatients({ page: 1, pageSize: 500 })
+      .then((res) => {
+        if (cancelled) return;
+        const hit = res.items.find((p) =>
+          p.id === selectedPatient.id
+          || p.patientId === selectedPatient.patientKey
+          || p.inpatientNo === selectedPatient.patientNo
+          || p.patientName === selectedPatient.name,
+        );
+        if (!hit) return;
+        setSelectedPatient((prev) => (prev ? {
+          ...prev,
+          ward: prev.ward || hit.ward || '',
+          bedNo: prev.bedNo || hit.bedNo || '',
+          department: prev.department || hit.currentDeptName || hit.admittingDeptName || '',
+          patientNo: prev.patientNo || hit.inpatientNo || '',
+        } : prev));
+      })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, [selectedPatient?.id, selectedPatient?.ward, selectedPatient?.bedNo]);
   /* 从住院工作站带患者跳转过来时，直接按 URL 里的住院记录/患者主档定位，避免还要再选一次患者 */
   useEffect(() => {
     const targetId = searchParams.get('inpatientId') || searchParams.get('patientId');
@@ -999,8 +1027,10 @@ export default function EmrOrdersPage() {
       ];
     };
 
-    const sigCell = (name?: string, signatureUrl?: string): string => {
-      const sigUrl = signatureUrl || (name ? getDoctorSignature(name) : '');
+    const sigCell = (name?: string, signatureUrl?: string, role: 'doctor' | 'nurse' = 'doctor'): string => {
+      const sigUrl = signatureUrl
+        || (name ? getSignatureByName(name, role) : '')
+        || (role === 'nurse' && name ? getDoctorSignature(name) : '');
       return `
         <div style="display:flex;align-items:flex-end;justify-content:center;min-height:30px;overflow:hidden;">
           ${sigUrl ? `<img src="${sigUrl}" alt="签名" style="height:24px;width:auto;object-fit:contain;background:transparent;" />` : ''}
@@ -1037,7 +1067,7 @@ export default function EmrOrdersPage() {
                 <td style="text-align:center;white-space:nowrap;">${startTime || '-'}</td>
                 <td>${contentHtml(order)}</td>
                 <td>${sigCell(order.doctor)}</td>
-                <td>${sigCell(order.nurseName || order.executedBy || '', order.nurseSignatureUrl)}</td>
+                <td>${sigCell(order.nurseName || order.executedBy || '', order.nurseSignatureUrl, 'nurse')}</td>
                 <td style="text-align:center;white-space:nowrap;padding-left:2px;padding-right:2px;">${stopDate || ''}</td>
                 <td style="text-align:center;white-space:nowrap;padding-left:2px;padding-right:2px;">${stopTime || ''}</td>
                 <td></td>
@@ -1080,7 +1110,7 @@ export default function EmrOrdersPage() {
                 <td style="text-align:center;white-space:nowrap;">${orderTime || '-'}</td>
                 <td>${contentHtml(order)}</td>
                 <td>${sigCell(order.doctor)}</td>
-                <td>${sigCell(order.nurseName || order.executedBy || '', order.nurseSignatureUrl)}</td>
+                <td>${sigCell(order.nurseName || order.executedBy || '', order.nurseSignatureUrl, 'nurse')}</td>
                 <td style="text-align:center;white-space:nowrap;">${execDate || ''}</td>
                 <td style="text-align:center;white-space:nowrap;">${execTime || ''}</td>
                 <td style="text-align:center;"></td>

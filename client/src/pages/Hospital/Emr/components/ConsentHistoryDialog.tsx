@@ -9,10 +9,12 @@ import {
 } from '@client/src/components/ui/dialog';
 import { Button } from '@client/src/components/ui/button';
 import { listDocRecords } from '@client/src/api/emr-docs';
+import { listLocalDocRecords } from '@client/src/utils/doc-storage';
 import { printDocument } from '@client/src/pages/Hospital/Emr/utils/print-utils';
 
 interface ConsentDocRow {
   id: string;
+  patientId?: string;
   updatedAt?: string;
   createdAt?: string;
   doctorName?: string;
@@ -33,19 +35,37 @@ export function ConsentHistoryDialog({ open, onOpenChange, patientId, docId, tit
   const [rows, setRows] = useState<ConsentDocRow[]>([]);
 
   const load = useCallback(async () => {
-    if (!patientId) {
-      setRows([]);
-      return;
-    }
     setLoading(true);
     try {
-      const res = await listDocRecords({ patientId });
-      const items = ((res?.items || []) as ConsentDocRow[])
-        .filter((it) => (it as unknown as { docId?: string }).docId === docId)
-        .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+      // 不能因为 patientId 为空就显示“暂无历史”：同意书保存时患者 ID 可能为空，
+      // 或与病历主档 ID 不一致。这里先按文书类型取全部，再按患者 ID 尽量匹配；
+      // 匹配不到时回退显示该类型全部记录，保证“保存过就一定能看到”。
+      const allLocal = listLocalDocRecords({ docId }) as ConsentDocRow[];
+      let cloudItems: ConsentDocRow[] = [];
+      try {
+        const res = await listDocRecords({});
+        const raw = Array.isArray(res) ? res : (res?.items || []);
+        cloudItems = (raw as ConsentDocRow[]).filter(
+          (it) => (it as unknown as { docId?: string }).docId === docId,
+        );
+      } catch {
+        cloudItems = [];
+      }
+      const merged = new Map<string, ConsentDocRow>();
+      for (const it of [...cloudItems, ...allLocal]) merged.set(String(it.id), it);
+      let items = Array.from(merged.values());
+      if (patientId) {
+        const matched = items.filter(
+          (it) => String((it as unknown as { patientId?: string }).patientId || '') === patientId,
+        );
+        if (matched.length > 0) items = matched;
+      }
+      items.sort((a, b) =>
+        String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')),
+      );
       setRows(items);
     } catch {
-      setRows([]);
+      setRows(listLocalDocRecords({ docId }) as ConsentDocRow[]);
     } finally {
       setLoading(false);
     }

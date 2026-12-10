@@ -379,7 +379,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
       <span className={`text-sm text-slate-700 inline-flex items-center gap-2 ${className}`} style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>
         {!hideLabel && defaultLabel && <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{defaultLabel}：</span>}
         <span
-          className="inline-flex items-center justify-center h-9 overflow-visible"
+          className="inline-flex items-center justify-start h-9 overflow-visible"
           style={{ width: width || 120, minWidth: 120 }}
         >
           <SignatureGroup />
@@ -423,7 +423,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
       >
         {!hideLabel && defaultLabel && <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{defaultLabel}：</span>}
         <span
-          className="inline-flex items-center justify-center h-9 overflow-visible"
+          className="inline-flex items-center justify-start h-9 overflow-visible"
           style={{ width, minWidth: selectedNames.length ? undefined : 96 }}
         >
           {selectedNames.length > 0 ? (

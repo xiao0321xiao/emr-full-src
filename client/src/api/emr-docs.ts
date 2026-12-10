@@ -20,6 +20,11 @@ export async function listDocRecords(
       url: `/api/emr-docs${qs ? `?${qs}` : ''}`,
       method: 'GET',
     });
+    // 云端返回 { items, total }；本地/平板内置服务直接返回数组，这里统一成同一结构，
+    // 否则历史弹窗读 res.items 永远是空数组（表现为“保存成功但历史记录为空”）。
+    if (Array.isArray(response.data)) {
+      return { items: response.data, total: response.data.length };
+    }
     return response.data;
   } catch (error) {
     logger.error('获取文书记录列表失败', error);

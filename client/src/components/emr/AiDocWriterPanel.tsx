@@ -168,7 +168,9 @@ export default function AiDocWriterPanel({
     }
   };
 
-  if (!enabled) return null;
+  // 即使健康检查暂未通过也保留入口，避免病程页完全看不到 AI 撰写功能；
+  // 真正生成时若网关未启用会给出明确错误提示。
+
 
   return (
     <>
@@ -176,6 +178,7 @@ export default function AiDocWriterPanel({
       <button
         type="button"
         onClick={openWindow}
+        title={enabled ? 'AI 撰写' : 'AI 服务未启用，点击可重试'}
         style={{
           position: 'fixed',
           right: 20,
