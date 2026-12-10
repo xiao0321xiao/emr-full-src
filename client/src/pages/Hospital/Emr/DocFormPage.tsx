@@ -4165,7 +4165,7 @@ function renderFormSections(
               gap: 0,
               width: '100%',
               minWidth: 0,
-              overflow: 'hidden',
+              overflow: 'visible',
               boxSizing: 'border-box',
             }}
           >
@@ -4196,14 +4196,14 @@ function renderFormSections(
               gap: '16px',
               width: '100%',
               minWidth: 0,
-              overflow: 'hidden',
+              overflow: 'visible',
               boxSizing: 'border-box',
             }}
           >
-            <div style={{ flex: '1 1 0', minWidth: 0, overflow: 'hidden', boxSizing: 'border-box' }}>
+            <div style={{ flex: '1 1 0', minWidth: 0, overflow: 'visible', boxSizing: 'border-box' }}>
               {renderFieldRow(field, section.fields)}
             </div>
-            <div style={{ flex: '1 1 0', minWidth: 0, overflow: 'hidden', boxSizing: 'border-box' }}>
+            <div style={{ flex: '1 1 0', minWidth: 0, overflow: 'visible', boxSizing: 'border-box' }}>
               {renderFieldRow(nextField, section.fields)}
             </div>
           </div>
@@ -4220,7 +4220,7 @@ function renderFormSections(
               gap: 0,
               width: '100%',
               minWidth: 0,
-              overflow: 'hidden',
+              overflow: 'visible',
               boxSizing: 'border-box',
             }}
           >

@@ -1295,3 +1295,40 @@ img[alt*="sig"] {
 [data-custom-element$="-watermark-mobile"] {
   display: none !important;
 }
+
+/* ============================================================
+ * 富文本编辑器（Tiptap）表格：补齐单元格竖线与垂直居中
+ * 之前仅靠单元格自身边框，合并单元格后出现“只剩横线没竖线”、
+ * 文字贴顶、括号被挤到上下两行的问题
+ * ============================================================ */
+.ProseMirror table,
+.rte-editor table {
+  border-collapse: collapse !important;
+  table-layout: auto !important;
+  width: 100% !important;
+  margin: 4px 0;
+}
+.ProseMirror table td,
+.ProseMirror table th,
+.ProseMirror .rich-cell,
+.ProseMirror .rich-th,
+.rte-editor table td,
+.rte-editor table th {
+  border: 1px solid #1a202c !important;
+  padding: 3px 6px !important;
+  vertical-align: middle !important;
+  line-height: 1.5 !important;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+.ProseMirror table th,
+.ProseMirror .rich-th {
+  font-weight: 500 !important;
+  text-align: center;
+  background: #fff;
+}
+.ProseMirror td p,
+.ProseMirror th p {
+  margin: 0 !important;
+  line-height: 1.5 !important;
+}

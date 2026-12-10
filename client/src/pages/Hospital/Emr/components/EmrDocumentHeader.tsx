@@ -58,7 +58,9 @@ export function EmrDocumentHeader({
 
   const bedNo = patient?.bedNo || '';
   const patientNo = patient?.patientNo || '';
-  const patientNoLabel = getPatientNoLabel(patient?.patientNo || '');
+  // 住院文书（有入院日期）一律显示“住院号”，不能沿用门诊号 MZ 前缀判断
+  const hasAdmissionInfo = Boolean(admissionDateValue || patient?.admissionDate);
+  const patientNoLabel = hasAdmissionInfo ? '住院号' : getPatientNoLabel(patient?.patientNo || '');
   const dept = patient?.department || '';
   const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
   const wardDisplay = ward || '';
@@ -85,8 +87,8 @@ export function EmrDocumentHeader({
         titleFontSize={21}
         titleLetterSpacing="0.1em"
         nameBlockWidthRatio={0.8}
-        showDivider={false}
-        dividerWidth="2px"
+        showDivider
+        dividerWidth="1.5px"
         rightContent={showPageNo ? <div className="text-xs text-slate-500">第 1 页</div> : undefined}
       />
       <div
