@@ -1046,7 +1046,7 @@ export default function ConsentSpecialPage() {
           [data-print-content] section,
           [data-print-content] .mb-4,
           [data-print-content] .mb-5 {
-            break-inside: avoid;
+            break-inside: auto;
             page-break-inside: auto;
           }
           [data-print-content] input,
