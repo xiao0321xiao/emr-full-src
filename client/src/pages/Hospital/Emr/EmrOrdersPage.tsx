@@ -300,6 +300,10 @@ const normalizeBackendOrder = (order: HisOrder): OrderItem => ({
   execTime: formatBackendDateTime(order.executedAt || order.startTime || order.createdAt),
   status: normalizeOrderStatus(order.status),
   doctor: order.doctorName || '',
+  nurseName: order.nurseName || '',
+  nurseSignedAt: formatBackendDateTime(order.nurseSignedAt || order.executedAt),
+  executedBy: order.nurseName || '',
+  executedAt: formatBackendDateTime(order.executedAt),
   stopTime: formatBackendDateTime(order.stopTime),
 });
 
@@ -1079,6 +1083,9 @@ export default function EmrOrdersPage() {
   @page { size: A4 portrait; margin: 12mm 12mm; }
   @page { @bottom-center { content: "第 " counter(page) " 页"; font-size: 9pt; color: #666; } }
   body { font-family: "SimSun","宋体","SimHei",Georgia,serif; font-size:13px; line-height:1.6; color:#000; margin:0; padding:0; }
+  /* 屏幕预览按 A4 页边距留白；打印时由 @page 承担 */
+  @media screen { body { padding: 12mm; box-sizing: border-box; } }
+  @media print { body { padding: 0; } }
   .hospital-head { display:flex; flex-direction:column; align-items:center; margin-bottom:6px; }
   .logo-row { display:flex; align-items:center; gap:12px; }
   .print-logo { width:60px; height:60px; border-radius:50%; object-fit:cover; }
