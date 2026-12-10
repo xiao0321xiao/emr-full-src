@@ -351,7 +351,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
       return <span className="text-slate-300 text-xs">{FULL_WIDTH_SPACES}</span>;
     }
     return (
-      <div className="flex items-center gap-2 flex-wrap w-full" style={{ minHeight: '40px' }}>
+      <div className="flex items-center gap-2 flex-wrap" style={{ minHeight: '40px', maxWidth: '100%' }}>
         {selectedNames.map((name, idx) => {
           const personRole = getPersonRole(name);
           const sigUrl = getSignatureByName(name, personRole);
@@ -418,18 +418,18 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
     : (
       <button
         type="button"
-        className={`text-sm text-slate-700 inline-flex items-center gap-2 cursor-pointer hover:text-blue-600 bg-transparent border-0 p-0 ${className}`}
+        className={`text-sm text-slate-700 inline-flex items-center gap-1 cursor-pointer hover:text-blue-600 bg-transparent border-0 p-0 ${className}`}
         style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}
       >
         {!hideLabel && defaultLabel && <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{defaultLabel}：</span>}
         <span
           className="inline-flex items-center justify-start h-9 overflow-visible"
-          style={{ width, minWidth: selectedNames.length ? undefined : 96 }}
+          style={{ width: 'auto', maxWidth: width, minWidth: selectedNames.length ? 120 : 0 }}
         >
           {selectedNames.length > 0 ? (
             <SignatureGroup />
           ) : (
-            <span className="text-xs text-slate-400 border-b border-dashed border-slate-400 px-2 leading-6 whitespace-nowrap">
+            <span className="text-xs text-slate-400 border-b border-dashed border-slate-400 px-1 leading-6 whitespace-nowrap">
               点击选择
             </span>
           )}

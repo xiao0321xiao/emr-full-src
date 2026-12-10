@@ -682,7 +682,7 @@ export const DOC_STYLES = `
 /* ---------- 字段行 ---------- */
 .doc-field-row {
   display: flex;
-  align-items: center;
+  align-items: flex-end;
   gap: 0;
   font-size: 14px;
   line-height: 1.8;
@@ -701,7 +701,7 @@ export const DOC_STYLES = `
   user-select: none;
   line-height: 1.7;
   text-align: left;
-  align-self: center;
+  align-self: flex-end;
 }
 .doc-field-row:has(.doc-field-textarea) {
   flex-direction: column;
@@ -870,7 +870,7 @@ export const DOC_STYLES = `
   text-align: left;
   margin-left: 0;
   margin-right: 0;
-  padding-left: 2px;
+  padding-left: 0;
   padding-right: 2px;
 }
 
