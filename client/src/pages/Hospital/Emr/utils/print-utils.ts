@@ -251,10 +251,30 @@ export function buildPrintSignatureBlock(
       </div>
       <div class="print-sign-row">
         <span class="print-sign-label">${dateLabel}：</span>
-        <span class="print-sign-value">${escapePrintHtml(dateValue)}</span>
+        <span class="print-sign-value">${escapePrintHtml(signDateOnly(dateValue))}</span>
       </div>
     </div>
   `;
+}
+
+/** 落款日期只保留年月日，避免把“16时36分”或秒级时间打进签名区 */
+function signDateOnly(raw: string): string {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const cn = s.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日/);
+  if (cn) {
+    const [, y, m, d] = cn;
+    return `${y}年${m.padStart(2, '0')}月${d.padStart(2, '0')}日`;
+  }
+  const exact = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  if (exact) {
+    const [, y, m, d] = exact;
+    return `${y}年${m.padStart(2, '0')}月${d.padStart(2, '0')}日`;
+  }
+  const dt = new Date(s);
+  if (Number.isNaN(dt.getTime())) return s;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${dt.getFullYear()}年${p(dt.getMonth() + 1)}月${p(dt.getDate())}日`;
 }
 
 /**
@@ -292,8 +312,15 @@ const INFO_ROW_STYLE = 'display:flex;flex-wrap:wrap;align-items:center;row-gap:2
  */
 export function buildPrintInfoBar(items: PrintInfoItem[], splitIndex = 6): string {
   if (!items || items.length === 0) return '';
-  const first = items.slice(0, splitIndex);
-  const rest = items.slice(splitIndex);
+  /* 空值字段（如在院患者还没有出院日期）不打印“出院日期：”这样的空标签，
+     避免信息栏出现只有标签没有内容的多余项。 */
+  const visible = items.filter((item) => {
+    const text = String(item.value ?? '').trim();
+    return text !== '' && !/^[-—–]+$/.test(text);
+  });
+  if (visible.length === 0) return '';
+  const first = visible.slice(0, splitIndex);
+  const rest = visible.slice(splitIndex);
   const rows: string[] = [];
   if (first.length) rows.push(`<div class="print-info-row" style="${INFO_ROW_STYLE}">${first.map(renderPrintInfoItem).join('')}</div>`);
   if (rest.length) rows.push(`<div class="print-info-row" style="${INFO_ROW_STYLE}margin-top:2px;">${rest.map(renderPrintInfoItem).join('')}</div>`);
