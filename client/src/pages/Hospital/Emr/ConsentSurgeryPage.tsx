@@ -28,6 +28,15 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
+import { saveDocRecord } from '@client/src/utils/doc-storage';
+import { listDocRecords } from '@client/src/api/emr-docs';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
 import DocumentPrintHeader from '@client/src/components/print/DocumentPrintHeader';
 import { Input } from '@client/src/components/ui/input';
 import { DatePicker } from '@client/src/components/ui/date-picker';
@@ -174,6 +183,8 @@ export default function ConsentSurgeryPage() {
   const [patientNo, setPatientNo] = useState('');
   const [editOpen, setEditOpen] = useState(true);
   const [viewOpen, setViewOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [historyItems, setHistoryItems] = useState<Array<{ id: string; savedAt: string; patientId: string; patientName: string; surgery: string; data: Record<string, any> }>>([]);
 
   // 科室/床位选择 ID（用于下拉回显）
   const [selectedDeptId, setSelectedDeptId] = useState('');
@@ -222,18 +233,20 @@ export default function ConsentSurgeryPage() {
   }, []);
 
   const allDiagnosisOptions = useMemo(() => {
-    const icdItems: DiagnosisOption[] = getIcd10Entries().map((entry: IcdEntry) => ({
-      key: entry.key,
-      name: entry.name,
-      code: entry.code,
-    }));
-    // 自定义诊断放在前面，确保选中时能从 items 中找到
-    const customMap = new Map<string, DiagnosisOption>();
-    for (const c of customDiagnoses) customMap.set(c.key, c);
-    for (const it of icdItems) {
-      if (!customMap.has(it.key)) customMap.set(it.key, it);
+    // ICD 库里同一诊断名可能有多个编码/重复条目，下拉只保留一个，
+    // 否则选一次会冒出两个同名标签，删一个又会把同 key 的全部删掉。
+    const nameKey = (name: string) => String(name || '').replace(/\s+/g, '').trim();
+    const byName = new Map<string, DiagnosisOption>();
+    for (const c of customDiagnoses) {
+      const nk = nameKey(c.name);
+      if (nk && !byName.has(nk)) byName.set(nk, c);
     }
-    return Array.from(customMap.values());
+    for (const entry of getIcd10Entries() as IcdEntry[]) {
+      const nk = nameKey(entry.name);
+      if (!nk || byName.has(nk)) continue;
+      byName.set(nk, { key: entry.key, name: entry.name, code: entry.code });
+    }
+    return Array.from(byName.values());
   }, [customDiagnoses, icd10Loaded]);
   const [surgeries, setSurgeries] = useState<string[]>(['']);
   const [surgeryGrade, setSurgeryGrade] = useState('');
@@ -505,6 +518,7 @@ export default function ConsentSurgeryPage() {
       toast.error('请填写患者签名');
       return;
     }
+    void handleSave();
     toast.success('手术同意书已提交');
   };
 
@@ -791,7 +805,9 @@ export default function ConsentSurgeryPage() {
     setSeniorDoctorSigned(true);
   };
 
-  const handleSave = () => {
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  const handleSave = async () => {
     try {
       const data = {
         selectedPatientId, patientName, patientGender, patientAge, department, ward, bedNo, patientNo,
@@ -802,10 +818,98 @@ export default function ConsentSurgeryPage() {
         preDiagnosisItems, customDiagnoses,
       };
       localStorage.setItem('consent_surgery_data', JSON.stringify(data));
-      toast.success('手术同意书已保存至本地');
+      // 同时写入云端文书记录，换设备/平板/手机都能在历史里查到
+      const now = new Date().toISOString();
+      await saveDocRecord({
+        id: `doc_consent_surgery_${selectedPatientId}_${Date.now()}`,
+        docId: 'consent_surgery',
+        docName: '手术知情同意书',
+        patientId: selectedPatientId,
+        patientName,
+        formData: { snapshot: JSON.stringify(data) },
+        richHtml: buildPrintHtml(),
+        doctorName: surgeonName,
+        doctorSigned,
+        status: 'saved',
+        createdAt: now,
+        updatedAt: now,
+      });
+      toast.success('手术同意书已保存，并已同步到云端历史记录');
     } catch {
       toast.error('保存失败');
     }
+  };
+
+  const openHistory = async () => {
+    if (!selectedPatientId) {
+      toast.info('请先选择患者');
+      return;
+    }
+    setHistoryOpen(true);
+    setHistoryLoading(true);
+    try {
+      const res = await listDocRecords({ patientId: selectedPatientId });
+      const items = (res?.items || [])
+        .filter((it) => it.docId === 'consent_surgery')
+        .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+      setHistoryItems(items.map((it) => {
+        let snapshot: Record<string, any> = {};
+        try {
+          const raw = it.formData?.snapshot;
+          snapshot = raw ? JSON.parse(String(raw)) : {};
+        } catch {
+          snapshot = {};
+        }
+        return {
+          id: it.id,
+          savedAt: it.updatedAt || it.createdAt || '',
+          patientId: it.patientId || '',
+          patientName: it.patientName || '',
+          surgery: (snapshot.surgeries || []).filter(Boolean).join('、'),
+          data: snapshot,
+        };
+      }));
+    } catch {
+      setHistoryItems([]);
+    } finally {
+      setHistoryLoading(false);
+    }
+  };
+
+  const applyHistoryRecord = (item: { data: Record<string, any> }) => {
+    const d = item.data || {};
+    setSelectedPatientId(d.selectedPatientId || '');
+    setPatientName(d.patientName || '');
+    setPatientGender(d.patientGender || '');
+    setPatientAge(d.patientAge || '');
+    setDepartment(d.department || '');
+    setWard(d.ward || '');
+    setBedNo(d.bedNo || '');
+    setPatientNo(d.patientNo || '');
+    setSurgeries(Array.isArray(d.surgeries) && d.surgeries.length ? d.surgeries : ['']);
+    setSurgeryGrade(d.surgeryGrade || '');
+    setSurgeryIcd9(d.surgeryIcd9 || '');
+    setAnesthesia(d.anesthesia || '');
+    setSelectedRisks(d.selectedRisks || []);
+    setOtherRisks(d.otherRisks || '');
+    setAlternative(d.alternative || '');
+    setConsentOpinion(d.consentOpinion || '');
+    setPatientSignature(d.patientSignature || '');
+    setPatientSigUrl(d.patientSigUrl || '');
+    setFamilySignature(d.familySignature || '');
+    setFamilySigUrl(d.familySigUrl || '');
+    setFamilyRelation(d.familyRelation || '');
+    setFamilySignDate(d.familySignDate || '');
+    setConsentDate(d.consentDate || '');
+    setSurgeonName(d.surgeonName || '乐可');
+    setDoctorSigned(Boolean(d.doctorSigned));
+    setSeniorDoctorName(d.seniorDoctorName || '');
+    setSeniorDoctorSigned(Boolean(d.seniorDoctorSigned));
+    setPreDiagnosisItems(d.preDiagnosisItems || []);
+    setCustomDiagnoses(d.customDiagnoses || []);
+    setHistoryOpen(false);
+    setEditOpen(false);
+    setViewOpen(true);
   };
 
   return (
@@ -935,6 +1039,9 @@ export default function ConsentSurgeryPage() {
            </Button>
           <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
             <Eye className="w-4 h-4 mr-1" /> 预览
+          </Button>
+          <Button variant="outline" onClick={openHistory}>
+            <FileText className="w-4 h-4 mr-1" /> 历史记录
           </Button>
           <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
             <Edit3 className="w-4 h-4 mr-1" /> 编辑
@@ -1139,7 +1246,16 @@ export default function ConsentSurgeryPage() {
                     items={[...allDiagnosisOptions, ...preDiagnosisItems]}
                     value={preDiagnosisItems.map((it: DiagnosisOption) => it.key)}
                     onChange={(items: DiagnosisOption | DiagnosisOption[]) => {
-                      setPreDiagnosisItems(Array.isArray(items) ? items : [items]);
+                      const arr = Array.isArray(items) ? items : [items];
+                      // 按诊断名去重，避免同一诊断因多个 ICD 条目被重复选中
+                      const seen = new Set<string>();
+                      const deduped = arr.filter((it) => {
+                        const nk = String(it.name || '').replace(/\s+/g, '').trim();
+                        if (!nk || seen.has(nk)) return false;
+                        seen.add(nk);
+                        return true;
+                      });
+                      setPreDiagnosisItems(deduped);
                     }}
                     searchKeys={['name', 'code']}
                     labelKey="name"
@@ -1483,6 +1599,41 @@ export default function ConsentSurgeryPage() {
         </Card>
         </div>
       </A4DocumentDialog>
+
+      {/* 历史知情同意书 */}
+      <Dialog open={historyOpen} onOpenChange={setHistoryOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] flex flex-col">
+          <DialogHeader>
+            <DialogTitle>历史手术知情同意书</DialogTitle>
+          </DialogHeader>
+          <div className="flex-1 overflow-y-auto space-y-2">
+            {historyLoading ? (
+              <div className="text-sm text-slate-500 py-8 text-center">正在读取云端历史记录…</div>
+            ) : historyItems.length === 0 ? (
+              <div className="text-sm text-slate-500 py-8 text-center">该患者暂无已保存的手术知情同意书</div>
+            ) : (
+              historyItems.map((item) => (
+                <div key={item.id} className="flex items-center justify-between gap-3 border border-slate-200 rounded-lg px-4 py-3">
+                  <div className="min-w-0">
+                    <div className="text-sm font-medium text-slate-800">
+                      {item.patientName || patientName} · {item.surgery || '未填手术名称'}
+                    </div>
+                    <div className="text-xs text-slate-500 mt-1">
+                      保存时间：{String(item.savedAt || '').slice(0, 19).replace('T', ' ')}
+                    </div>
+                  </div>
+                  <Button size="sm" variant="outline" onClick={() => applyHistoryRecord(item)}>
+                    <Eye className="w-3.5 h-3.5 mr-1" /> 查看
+                  </Button>
+                </div>
+              ))
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setHistoryOpen(false)}>关闭</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* 查看/预览弹窗 */}
       <A4DocumentDialog inline

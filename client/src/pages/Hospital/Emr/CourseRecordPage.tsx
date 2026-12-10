@@ -20,7 +20,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { useEmrPatient } from './EmrPatientContext';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { printDocument, buildPrintSignatureBlock, getPrintSignBlockCss, buildPrintInfoBar } from './utils/print-utils';
+import { printDocument, getPrintSignBlockCss, buildPrintInfoBar } from './utils/print-utils';
 import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -291,11 +291,31 @@ function buildFirstCourseStructureHtml(note: UnifiedCourseNote): string {
 }
 
 function buildSignersHtml(signers: UnifiedCourseNote['signers'], datetime = ''): string {
-  if (!signers || signers.length === 0) return '';
-  const dateOnly = formatCourseDateTime(datetime).slice(0, 10);
-  return signers
-    .map((s) => buildPrintSignatureBlock(s.name, getSignatureByName(s.name, 'doctor'), dateOnly))
-    .join('');
+  const names = (signers || [])
+    .flatMap((s) => String(s.name || '').split(/[\/、,，]/))
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (names.length === 0) return '';
+  // 签名日期必须带时分秒，多个医师用 / 分隔，整体靠右
+  const dateTime = formatCourseDateTime(datetime);
+  const nameHtml = names
+    .map((name) => {
+      const img = getSignatureByName(name, 'doctor');
+      return `<span class="print-sign-name">${escapeHtml(name)}</span>${img ? `<img class="print-sign-img" src="${img}" alt="${escapeHtml(name)}签名" />` : ''}`;
+    })
+    .join('<span class="print-sign-sep">/</span>');
+  return `
+    <div class="print-sign-block">
+      <div class="print-sign-row">
+        <span class="print-sign-label">医师签名：</span>
+        <span class="print-sign-value print-sign-multi">${nameHtml}</span>
+      </div>
+      <div class="print-sign-row">
+        <span class="print-sign-label">日　　期：</span>
+        <span class="print-sign-value">${escapeHtml(dateTime)}</span>
+      </div>
+    </div>
+  `;
 }
 
 function formatCourseDateTime(raw: string): string {
@@ -381,6 +401,13 @@ const COURSE_RECORD_STYLES = `
   }
   .cr-view-container .cr-page { padding: 15mm 20mm; }
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; }
+  /* 签名区整体贴右：块占满整行但每行内容右对齐，不再固定 298px 留出右侧空白 */
+  .print-sign-block { width: 100% !important; margin-left: 0 !important; margin-right: 0 !important; align-items: flex-end !important; }
+  .print-sign-row { width: auto !important; max-width: 100%; align-self: flex-end; }
+  .print-sign-label { width: auto !important; min-width: 80px !important; max-width: none !important; }
+  .print-sign-value { flex: 0 1 auto !important; min-width: 0 !important; }
+  .print-sign-multi { white-space: nowrap !important; }
+  .print-sign-sep { margin: 0 6px; font-size: 14px; color: #000; }
   /* 签名图固定 38px 高，禁止被其它页面的全局图片规则放大 */
   .cr-view-container .print-sign-img,
   .print-sign-img {

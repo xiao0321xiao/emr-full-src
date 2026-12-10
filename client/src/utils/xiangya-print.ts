@@ -28,8 +28,12 @@ export function xiangyaBaseStyles(): string {
       line-height: 1.8;
       color: #000;
       margin: 0;
-      padding: 0;
+      /* 屏幕预览用与打印一致的页边距；打印时由 @page 承担，body 内边距归零 */
+      padding: 18mm 16mm;
       background: #fff;
+    }
+    @media print {
+      body { padding: 0; margin: 0; }
     }
     /* 页眉：院徽 + 中英文院名 */
 ${PRINT_HEADER_CSS}
