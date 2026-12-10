@@ -815,10 +815,11 @@ export default function ConsentSurgeryPage() {
       }
       .consent-seal-float {
         position: absolute;
-        left: 28mm;
-        bottom: -6mm;
-        width: 42mm;
-        height: 42mm;
+        left: auto;
+        right: 0mm;
+        bottom: -4mm;
+        width: 40mm;
+        height: 40mm;
         z-index: 0;
         opacity: 0.8;
         pointer-events: none;
