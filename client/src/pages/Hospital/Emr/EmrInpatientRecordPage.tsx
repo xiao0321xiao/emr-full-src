@@ -381,13 +381,15 @@ export default function EmrInpatientRecordPage() {
               <div>
                 <div className="font-bold text-slate-800 text-lg">
                   {patient?.name || '未选择'}
-                  <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {formatAge(patient?.age)}</span>
+                  {patient ? <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {formatAge(patient?.age)}</span> : <span className="text-sm font-normal text-slate-500 ml-2">请选择患者开始填写</span>}
                 </div>
+                {patient && (
                 <div className="text-sm text-slate-500 flex items-center gap-3">
                   <span><BedDouble className="w-3 h-3 inline mr-1" />{patient?.bedNo || '-'} 床</span>
                   <span><Calendar className="w-3 h-3 inline mr-1" />入院：{patient?.admissionDate || '-'}</span>
                   <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</span>
                 </div>
+                )}
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -489,7 +491,7 @@ export default function EmrInpatientRecordPage() {
               </div>
                 <div className="text-right text-xs text-slate-600">
                   <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{formatAge(patient?.age)}</div>
-                  <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+                  <div>{formatPatientLine({ department: patient?.department, ward: patient?.ward, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
                 </div>
             </div>
             <h2 className="text-2xl font-bold text-center text-slate-800 mb-6">住 院 病 历</h2>
@@ -568,7 +570,7 @@ export default function EmrInpatientRecordPage() {
             </div>
             <div className="print-patient-info">
               <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{formatAge(patient?.age)}</div>
-              <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+              <div>{formatPatientLine({ department: patient?.department, ward: patient?.ward, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
             </div>
           </div>
 
@@ -659,3 +661,4 @@ export default function EmrInpatientRecordPage() {
     </div>
   );
 }
+
