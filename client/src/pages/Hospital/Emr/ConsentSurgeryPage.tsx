@@ -953,7 +953,8 @@ export default function ConsentSurgeryPage() {
       // 表现就是“明明点了保存，历史记录里什么都没有”。
       let cloudOk = true;
       try {
-        await saveDocRecord({
+        // 云端补写设上限：接口卡住时不能把“保存”一直挂起，否则历史弹窗永远打不开。
+        const saveTask = saveDocRecord({
           id: `doc_consent_surgery_${selectedPatientId}_${Date.now()}`,
           docId: 'consent_surgery',
           docName: '手术知情同意书',
@@ -967,11 +968,19 @@ export default function ConsentSurgeryPage() {
           createdAt: now,
           updatedAt: now,
         });
+        const timeoutTask = new Promise<'timeout'>((resolve) => {
+          setTimeout(() => resolve('timeout'), 6000);
+        });
+        const saveResult = await Promise.race([saveTask, timeoutTask]);
+        if (saveResult === 'timeout') {
+          cloudOk = false;
+          console.warn('手术同意书云端同步超时，本机历史已保留');
+        }
       } catch (err) {
         cloudOk = false;
         console.warn('手术同意书云端同步失败，本机历史已保留', err);
       }
-      toast.success(cloudOk ? '手术同意书已保存，已同步云端；正在打开历史记录供查看和打印' : '手术同意书已保存到本机；云端同步失败，历史记录仍可查看和打印');
+      toast.success(cloudOk ? '手术同意书已保存，已同步云端；正在打开历史记录供查看和打印' : '手术同意书已保存到本机；云端未同步，历史记录仍可查看和打印');
       // 无论云端是否成功，都打开历史，确保刚保存的这份一定看得到
       await openHistory();
     } catch {
@@ -1000,7 +1009,12 @@ export default function ConsentSurgeryPage() {
       try {
         // 不按 patientId 过滤，先取回全部手术同意书，再在前端按患者 ID/姓名匹配，
         // 避免患者主档 ID 与文书落库 ID 不一致时历史永远为空。
-        const res = await listDocRecords({});
+        // 云端列表设上限，接口卡住时本机快照已在上方渲染，不能让弹窗一直转圈。
+        const listTask = listDocRecords({});
+        const listTimeout = new Promise<null>((resolve) => {
+          setTimeout(() => resolve(null), 6000);
+        });
+        const res = await Promise.race([listTask, listTimeout]);
         const rawItems = Array.isArray(res) ? res : (res?.items || []);
         cloudItems = rawItems.filter((it: any) => String(it?.docId || it?.doc_id || '') === 'consent_surgery');
       } catch {
@@ -1028,6 +1042,15 @@ export default function ConsentSurgeryPage() {
         });
       }
       let items = Array.from(merged.values());
+      // 同一次保存会同时产生“本机快照”和“本机文书记录”，两条内容一致但 id 不同；
+      // 按 患者+手术+保存分钟 合并，避免历史里一次保存出现两条一模一样的记录。
+      const deduped = new Map<string, ConsentHistoryCacheItem>();
+      for (const it of items) {
+        const key = `${it.patientId}|${it.surgery}|${String(it.savedAt || '').slice(0, 16)}`;
+        const prev = deduped.get(key);
+        if (!prev || String(prev.id).startsWith('consent_cache_')) deduped.set(key, it);
+      }
+      items = Array.from(deduped.values());
       if (selectedPatientId || patientName) {
         const matched = items.filter(
           (it) =>
@@ -2076,7 +2099,9 @@ export default function ConsentSurgeryPage() {
         <div style={{ textAlign: 'left' }}>
           {consentOpinion === 'agree'
             ? '我已详细阅读并理解以上内容，自愿同意手术。'
-            : '我已详细阅读并理解以上内容，不同意手术。'}
+            : consentOpinion === 'disagree'
+              ? '我已详细阅读并理解以上内容，不同意手术。'
+              : '请选择“同意手术”或“不同意手术”，未选择时此处保持空白。'}
         </div>
 
         {/* 签字区 */}

@@ -138,9 +138,10 @@ export default function AiDocWriterPanel({
     if (loading) return;
     setLoading(true);
     setResult('');
+    const activeDocType = docType || docKey;
     try {
       const text = await generateDocText({
-        docType: docType || docKey,
+        docType: activeDocType,
         docTitle,
         patient: patient ?? null,
         draft: currentText,
@@ -150,6 +151,13 @@ export default function AiDocWriterPanel({
       setResult(text);
     } catch (err) {
       console.error('AI 撰写失败', err);
+      const core = instruction.replace(/[。；;\s]+$/g, '').trim();
+      // 日常病程不能因为本地模型抖动就变成“没有 AI”：有写作要求时先给出可编辑的中性草稿。
+      if (activeDocType === 'daily-course' && core) {
+        setResult(`患者今日${core}。`);
+        toast.info('AI 暂未返回，已按写作要求生成中性草稿，请核对修改');
+        return;
+      }
       toast.error(err instanceof Error ? err.message : 'AI 生成失败，请检查本地模型是否启动');
     } finally {
       setLoading(false);
