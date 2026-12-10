@@ -855,10 +855,10 @@ export default function InpatientEmrPage() {
           body { overflow: visible !important; }
           .overflow-hidden, .card { overflow: visible !important; }
           * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-          @page { margin: 12mm 15mm 18mm 18mm; size: A4 portrait; }
+          @page { margin: 12mm 15mm 15mm 18mm; size: A4 portrait; }
           @page { @bottom-center { content: "第 " counter(page) " 页 / 共 " counter(pages) " 页"; font-size: 9pt; color: #666; } }
           @page :first { margin-top: 12mm; }
-          section { break-inside: avoid; page-break-inside: auto; }
+          section { break-inside: avoid; page-break-inside: avoid; }
         }
       `}</style>
     </div>
