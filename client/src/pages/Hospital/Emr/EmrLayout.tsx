@@ -384,7 +384,10 @@ export default function EmrLayout() {
             </span>
           </div>
         </header>
-        <main className={`flex-1 overflow-auto ${location.pathname === '/hospital/emr/workbench' ? 'p-0' : 'p-4'}`}><EmrPatientProvider><Outlet /></EmrPatientProvider></main>
+        <main
+          className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden ${location.pathname === '/hospital/emr/workbench' ? 'p-0' : 'p-4'}`}
+          style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y', overscrollBehaviorY: 'contain' }}
+        ><EmrPatientProvider><Outlet /></EmrPatientProvider></main>
       </div>
     </div>
   );
