@@ -129,6 +129,13 @@ export default function EmrAdmissionNotePage() {
             setSigningDoctor(admissionNote.doctorName || '乐可');
             setStatus('completed');
             setIsEditing(false);
+          } else if (!cancelled) {
+            // 后端还没有入院记录时，必须给出可填写的空白模板并直接进入编辑，
+            // 否则页面只剩表头和签名区，医生会以为“入院记录打不开”。
+            setContent(BLANK_ADMISSION_TEMPLATE);
+            setSigningDoctor('');
+            setStatus('draft');
+            setIsEditing(true);
           }
         } catch (err) {
           logger.warn('从后端加载入院记录失败', err);
@@ -142,6 +149,7 @@ export default function EmrAdmissionNotePage() {
           setContent(BLANK_ADMISSION_TEMPLATE);
           setSigningDoctor('');
           setStatus('draft');
+          setIsEditing(true);
         }
       }
     };
@@ -337,10 +345,10 @@ export default function EmrAdmissionNotePage() {
                   {patient?.name || '未选择'}
                   <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {formatAge(patient?.age)}</span>
                 </div>
-                <div className="text-sm text-slate-500 flex items-center gap-3">
-                  <span><BedDouble className="w-3 h-3 inline mr-1" />{patient?.bedNo || '-'} 床</span>
-                  <span><Calendar className="w-3 h-3 inline mr-1" />入院：{formatDateTime(patient?.admissionDate) || '-'}</span>
-                  <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</span>
+                <div className="text-sm text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="whitespace-nowrap"><BedDouble className="w-3 h-3 inline mr-1" />{patient?.bedNo || '-'} 床</span>
+                  <span className="whitespace-nowrap"><Calendar className="w-3 h-3 inline mr-1" />入院：{formatDateTime(patient?.admissionDate) || '-'}</span>
+                  <span className="whitespace-nowrap">{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</span>
                   {loadingBackend && <span className="text-blue-500">（加载中...）</span>}
                 </div>
               </div>
