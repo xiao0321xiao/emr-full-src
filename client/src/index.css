@@ -1150,6 +1150,19 @@ textarea.doc-field-textarea {
     page-break-inside: avoid !important;
     overflow: visible !important;
   }
+  /* 长文本字段允许自然跨页续写，避免“下面还有空白却整段跳页” */
+  [data-print-content] .doc-field-row-long,
+  [data-print-content] .doc-field-row-long .print-value-text {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+  [data-print-content] .doc-field-row-long .print-value-text {
+    border: 1px solid #1a202c !important;
+    padding: 1px 6px !important;
+    background: #fff !important;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
   [data-print-content] .section-title,
   [data-print-content] > div > div.mb-5 > div.font-bold {
     color: #1a202c !important;

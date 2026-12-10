@@ -1891,6 +1891,7 @@ export default function DocFormPage() {
       orientation: 'portrait',
       pageMargin: '0',
       removeInputBorders: false,
+      convertFormControlsToText: true,
       extraCss: `
         /* 页边距改为容器内边距：去掉浏览器自动添加的 EMR 标题/网址页眉页脚 */
         @page {
@@ -4070,7 +4071,7 @@ function renderFormSections(
     return (
       <div
         key={field.key}
-        className={`doc-field-row${stacked ? ' doc-stacked-field' : ''}`}
+        className={`doc-field-row${stacked ? ' doc-stacked-field' : ''}${field.type === 'textarea' ? ' doc-field-row-long' : ''}`}
         style={{
           display: 'flex',
           flexWrap: stacked ? 'wrap' : 'nowrap',
