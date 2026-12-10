@@ -209,7 +209,8 @@ export function EmrA4Container({ children, className = '' }: EmrA4ContainerProps
         height: 'auto',
         maxHeight: 'none',
         overflow: 'visible',
-        padding: '20mm 18mm',
+        // 屏幕预览与 A4 打印页边距保持一致，避免“预览留白大、打印边距小”的错位
+        padding: '12mm 15mm 15mm 18mm',
         boxSizing: 'border-box',
       }}
     >
