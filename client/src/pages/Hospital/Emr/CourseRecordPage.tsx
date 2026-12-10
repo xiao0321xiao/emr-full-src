@@ -643,6 +643,44 @@ const COURSE_RECORD_STYLES = `
     color: #1a202c;
     white-space: nowrap;
   }
+  /* 本院病程记录实际使用的横排院名结构 */
+  .cr-hospital-h {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+  }
+  .cr-hospital-names { text-align: left; }
+  .cr-hv-cn {
+    writing-mode: horizontal-tb !important;
+    -webkit-writing-mode: horizontal-tb !important;
+    text-orientation: mixed !important;
+    font-family: "SimHei", "微软雅黑", "Microsoft YaHei", sans-serif;
+    font-size: 24px;
+    font-weight: bold;
+    color: #1a1a1a;
+    line-height: 1.2;
+    letter-spacing: 1px;
+    white-space: nowrap;
+  }
+  .cr-hv-en {
+    writing-mode: horizontal-tb !important;
+    -webkit-writing-mode: horizontal-tb !important;
+    text-orientation: mixed !important;
+    font-family: Georgia, "Times New Roman", serif;
+    font-size: 10px;
+    color: #334155;
+    line-height: 1.3;
+    letter-spacing: .4px;
+    white-space: nowrap;
+  }
+  .cr-patient-info {
+    font-family: "SimSun", "宋体", serif;
+    font-size: 13px;
+    line-height: 1.9;
+    color: #1a202c;
+  }
+  .cr-patient-info > div { white-space: normal; }
 `;
 
 /**
@@ -742,7 +780,7 @@ export default function CourseRecordPage() {
   const [editingType, setEditingType] = useState<UnifiedCourseNote['type']>('daily');
   const [editingDatetime, setEditingDatetime] = useState('');
   const [editingDoctor, setEditingDoctor] = useState('');
-  const [showNoteList, setShowNoteList] = useState(false);
+  const [showNoteList] = useState(false);
   const [refreshKey, setRefreshKey] = useState(0);
   const notes = useUnifiedCourseNotes(patient?.id, patient, refreshKey);
 
@@ -893,12 +931,6 @@ export default function CourseRecordPage() {
             <ImageIcon className="w-4 h-4 mr-1" />
             导出图片
           </Button>
-          {notes.length > 0 && (
-            <Button variant="outline" onClick={() => setShowNoteList((v) => !v)}>
-              <Edit3 className="w-4 h-4 mr-1" />
-              {showNoteList ? '隐藏列表' : '编辑病程'}
-            </Button>
-          )}
         </div>
       </div>
 
