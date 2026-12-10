@@ -326,16 +326,21 @@ function buildSignersHtml(signers: UnifiedCourseNote['signers'], datetime = ''):
 function formatCourseDateTime(raw: string): string {
   const s = String(raw || '').trim();
   if (!s) return '';
-  // 已是 2026-12-10 08:33:40 这类格式，截到秒即可
-  const direct = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/);
+  // 落款只保留年月日，避免把时分秒打进签名区
+  const direct = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
   if (direct) {
-    const [, y, m, d, hh, mm, ss] = direct;
-    return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')} ${hh.padStart(2, '0')}:${mm.padStart(2, '0')}:${(ss || '00').padStart(2, '0')}`;
+    const [, y, m, d] = direct;
+    return `${y}年${m.padStart(2, '0')}月${d.padStart(2, '0')}日`;
+  }
+  const cn = s.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日/);
+  if (cn) {
+    const [, y, m, d] = cn;
+    return `${y}年${m.padStart(2, '0')}月${d.padStart(2, '0')}日`;
   }
   const dt = new Date(s);
   if (Number.isNaN(dt.getTime())) return s;
   const p = (n: number) => String(n).padStart(2, '0');
-  return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())} ${p(dt.getHours())}:${p(dt.getMinutes())}:${p(dt.getSeconds())}`;
+  return `${dt.getFullYear()}年${p(dt.getMonth() + 1)}月${p(dt.getDate())}日`;
 }
 
 function buildNoteItemHtml(note: UnifiedCourseNote, index: number): string {
