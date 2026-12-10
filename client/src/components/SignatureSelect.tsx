@@ -48,6 +48,8 @@ export interface SignatureSelectProps {
   multiple?: boolean;
   /** 混合角色模式：同时展示多种角色人员（如评估者=医师+治疗师） */
   mixedRoles?: SignatureRole[];
+  /** 外部已渲染字段标题时，隐藏选择器自带的“标题：”，避免同一行出现两份标题 */
+  hideLabel?: boolean;
 }
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
@@ -66,6 +68,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
   width = 90,
   multiple = false,
   mixedRoles,
+  hideLabel = false,
 }) => {
   const { doctors } = useDoctors();
   const { users: nurseUsers } = useRoleUsers({ role: 'nurse' });
@@ -82,9 +85,8 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
 
   // 当前选中的名字数组（统一用数组表示）
   const selectedNames = useMemo(() => {
-    if (values && values.length > 0) return values;
-    if (value) return [value];
-    return [];
+    const raw = values && values.length > 0 ? values : value ? [value] : [];
+    return Array.from(new Set(raw.map((n) => String(n || '').trim()).filter(Boolean)));
   }, [value, values]);
 
   const isSigned = selectedNames.length > 0;
@@ -375,7 +377,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
   if (!editable && variant === 'text') {
     return (
       <span className={`text-sm text-slate-700 inline-flex items-center gap-2 ${className}`} style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>
-        {defaultLabel && <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{defaultLabel}：</span>}
+        {!hideLabel && defaultLabel && <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{defaultLabel}：</span>}
         <span
           className="inline-flex items-center justify-center h-9 overflow-visible"
           style={{ width: width || 120, minWidth: 120 }}
@@ -419,7 +421,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
         className={`text-sm text-slate-700 inline-flex items-center gap-2 cursor-pointer hover:text-blue-600 bg-transparent border-0 p-0 ${className}`}
         style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}
       >
-        {defaultLabel && <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{defaultLabel}：</span>}
+        {!hideLabel && defaultLabel && <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{defaultLabel}：</span>}
         <span
           className="inline-flex items-center justify-center h-9 overflow-visible"
           style={{ width }}

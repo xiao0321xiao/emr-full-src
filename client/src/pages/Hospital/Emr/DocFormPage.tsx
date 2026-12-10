@@ -1263,11 +1263,12 @@ export default function DocFormPage() {
   };
 
   const updateFieldArray = (key: string, values: string[]) => {
+    const normalized = Array.from(new Set((values || []).map((n) => String(n || '').trim()).filter(Boolean)));
     setRecord((prev) => {
       if (!prev) return prev;
       return {
         ...prev,
-        formData: { ...prev.formData, [key]: values },
+        formData: { ...prev.formData, [key]: normalized },
       };
     });
   };
@@ -2595,14 +2596,16 @@ export default function DocFormPage() {
         style={{
           backgroundColor: '#f1f5f9',
           maxHeight: 'calc(100vh - 140px)',
+          minHeight: 0,
           display: 'flex',
           flexDirection: 'column',
+          overflow: 'hidden',
         }}
       >
         {/* 编辑区内部可滚动 */}
         <div
-          className="overflow-auto flex-1 p-4 print:overflow-visible print:p-0"
-          style={{ scrollbarWidth: 'thin' }}
+          className="overflow-y-auto overflow-x-hidden flex-1 p-4 print:overflow-visible print:p-0"
+          style={{ scrollbarWidth: 'thin', minHeight: 0, WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}
         >
         <div
           ref={printRef}
@@ -2827,7 +2830,15 @@ export default function DocFormPage() {
                     ) : undefined,
                     aiAvailable ? (f: DocField) => openAiPrompt(f) : undefined,
                     aiTargetField?.key ?? null,
-                    aiLoading
+                    aiLoading,
+                    (name: string) => setRecord((prev) => {
+                      if (!prev) return prev;
+                      return {
+                        ...prev,
+                        doctorName: name || prev.doctorName,
+                        doctorSigned: Boolean(name) || prev.doctorSigned,
+                      };
+                    })
                   )}
             </div>
 
@@ -3331,7 +3342,8 @@ function renderFormSections(
   patientInfoBar?: React.ReactNode,
   onAiField?: (field: DocField) => void,
   aiTargetKey?: string | null,
-  aiBusy?: boolean
+  aiBusy?: boolean,
+  onDoctorSignatureChange?: (name: string) => void
 ) {
   const sections: { name: string; fields: DocField[] }[] = [];
   let currentSection = '';
@@ -3364,9 +3376,11 @@ function renderFormSections(
   const getArr = (key: string): string[] => {
     const v = formData[key];
     if (!v) return [];
-    // 向后兼容：字符串转数组
-    if (typeof v === 'string') return v ? [v] : [];
-    return v;
+    // 向后兼容：字符串转数组；历史数据里同一姓名可能被重复拼接，这里统一去重
+    const raw = typeof v === 'string'
+      ? v.split(/[、,，;；\s]+/)
+      : Array.isArray(v) ? v : [String(v)];
+    return Array.from(new Set(raw.map((n) => String(n || '').trim()).filter(Boolean)));
   };
 
   // 找同 section 的签名字段关联日期字段
@@ -3426,6 +3440,7 @@ function renderFormSections(
         <SignatureSelect
           role="pharmacist"
           label={field.label}
+          hideLabel
           values={getArr(field.key)}
           onChange={(vals) => updateFieldArray(field.key, vals)}
           editable
@@ -3439,6 +3454,7 @@ function renderFormSections(
         <SignatureSelect
           role="nurse"
           label={field.label}
+          hideLabel
           values={getArr(field.key)}
           onChange={(vals) => updateFieldArray(field.key, vals)}
           editable
@@ -3453,6 +3469,7 @@ function renderFormSections(
           role="therapist"
           mixedRoles={['doctor', 'therapist']}
           label={field.label}
+          hideLabel
           values={getArr(field.key)}
           onChange={(vals) => updateFieldArray(field.key, vals)}
           editable
@@ -3466,6 +3483,7 @@ function renderFormSections(
         <SignatureSelect
           role="technician"
           label={field.label}
+          hideLabel
           values={getArr(field.key)}
           onChange={(vals) => updateFieldArray(field.key, vals)}
           editable
@@ -3591,6 +3609,11 @@ function renderFormSections(
               values={names}
               onChange={(vals) => {
                 updateFieldArray(field.key, vals);
+                if (sigRole === 'doctor' || isAssessor) {
+                  const primary = vals[0] || '';
+                  onDoctorSignatureChange?.(primary);
+                  if (primary) updateField('doctorName', primary);
+                }
                 if (vals.length === 0 && dateField) updateField(dateField.key, '');
               }}
               editable
@@ -4049,7 +4072,7 @@ function renderFormSections(
           display: 'flex',
           flexWrap: stacked ? 'wrap' : 'nowrap',
           flexDirection: stacked ? 'column' : 'row',
-          alignItems: 'flex-start',
+          alignItems: stacked ? 'flex-start' : 'center',
           gap: stacked ? '2px' : '4px',
           width: '100%',
           minWidth: 0,
@@ -4063,15 +4086,19 @@ function renderFormSections(
             className={`text-slate-700 ${isSelectorField ? 'doc-selector-label' : ''} ${signatureField ? 'doc-signature-label' : ''}`}
             contentEditable={false}
             style={{
-              flex: '0 0 84px',
-              width: '84px',
-              minWidth: 0,
-              alignSelf: 'flex-start',
+              flex: '0 0 112px',
+              width: '112px',
+              minWidth: '112px',
+              display: 'inline-flex',
+              alignItems: 'center',
+              alignSelf: stacked ? 'flex-start' : 'center',
               whiteSpace: 'nowrap',
               textAlign: 'left',
               userSelect: 'none',
               paddingTop: 0,
-              lineHeight: stacked || field.type === 'textarea' ? '1.6' : isSelectorField ? '1.35' : '1',
+              paddingRight: '2px',
+              height: stacked ? 'auto' : '22px',
+              lineHeight: stacked ? '1.6' : '22px',
               fontSize: isSelectorField ? '13px' : '14px',
               color: isSelectorField ? '#2563eb' : undefined,
             }}
@@ -4099,7 +4126,7 @@ function renderFormSections(
             background: 'transparent',
             display: 'flex',
             flexDirection: stacked ? 'column' : 'row',
-            alignItems: 'flex-start',
+            alignItems: stacked ? 'flex-start' : 'center',
             gap: '4px',
           }}
         >
