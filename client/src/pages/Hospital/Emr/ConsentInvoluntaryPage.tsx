@@ -364,7 +364,7 @@ export default function ConsentInvoluntaryPage() {
         display: inline-block;
         min-width: 60mm;
         text-align: center;
-        padding: 20mm 18mm 18mm;
+        padding: 12mm 15mm 15mm 18mm;
         break-inside: avoid;
         page-break-inside: avoid;
         overflow: visible;

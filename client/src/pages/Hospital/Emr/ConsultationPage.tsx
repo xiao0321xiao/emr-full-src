@@ -734,7 +734,7 @@ export default function ConsultationPage() {
 <style>
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
-  .print-page { position: relative; width: 210mm; padding: 20mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
+  .print-page { position: relative; width: 210mm; padding: 12mm 15mm 15mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
   .print-header { display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 12px; }
   .header-left { display: flex; align-items: center; gap: 10px; justify-content: center; }
   .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
