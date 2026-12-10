@@ -54,7 +54,13 @@ export function ConsentHistoryDialog({ open, onOpenChange, patientId, docId, tit
       const allLocal = listLocalDocRecords({ docId }) as ConsentDocRow[];
       let cloudItems: ConsentDocRow[] = [];
       try {
-        const res = await listDocRecords({});
+        // 云端慢或卡住时不能把整个历史弹窗一直卡在“正在读取”：最多等 5 秒，
+        // 超时后直接用本机已保存的记录，保证刚保存的同意书一定看得到。
+        const cloudPromise = listDocRecords({});
+        const timeout = new Promise<never>((_, reject) =>
+          setTimeout(() => reject(new Error('consent-history-timeout')), 5000),
+        );
+        const res = await Promise.race([cloudPromise, timeout]);
         const raw = Array.isArray(res) ? res : (res?.items || []);
         cloudItems = (raw as ConsentDocRow[]).filter(
           (it) => (it as unknown as { docId?: string }).docId === docId,
