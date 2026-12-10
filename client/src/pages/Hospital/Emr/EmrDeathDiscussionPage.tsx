@@ -1,3 +1,4 @@
+import { getLocalDateString } from '@client/src/utils/format-cn-datetime';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -312,7 +313,7 @@ img { max-width: 100%; }
       toast.info('请先选择患者');
       return;
     }
-    const dateStr = new Date().toISOString().slice(0, 10);
+    const dateStr = getLocalDateString();
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
     iframe.onload = () => {
@@ -654,8 +655,8 @@ img { max-width: 100%; }
             padding: 0 !important; margin: 0 !important;
           }
           .print-page {
-            width: 100%; min-height: 100vh; background: #fff !important;
-            padding: 15mm; box-sizing: border-box;
+            width: 100%; min-height: 0; background: #fff !important;
+            padding: 0; box-sizing: border-box;
             font-family: "SimSun", "宋体", "SimHei", Georgia, serif; color: #1a202c;
           }
           .print-header {
@@ -728,7 +729,7 @@ img { max-width: 100%; }
           }
           body { overflow: visible !important; margin: 0 !important; padding: 0 !important; background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
           * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-          @page { size: A4 portrait !important; margin: 0 !important; }
+          @page { size: A4 portrait !important; margin: 12mm 15mm 15mm 18mm !important; }
           img { max-width: 100% !important; }
         }
       `}</style>
@@ -742,3 +743,4 @@ img { max-width: 100%; }
     </div>
   );
 }
+
