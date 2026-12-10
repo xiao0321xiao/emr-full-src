@@ -520,6 +520,16 @@ export default function EmrDailyCoursePage() {
     handleInlineSaveContent(noteId, inlineDraft);
   };
 
+  /* A4 视图里直接点签名区可多选医师；改完立即回写本条病程，避免只改显示不改数据 */
+  const handleNoteSign = (noteId: string, names: string[]) => {
+    const doctor = names.filter(Boolean).join('/');
+    const signTime = new Date().toISOString();
+    setNotes((prev) => prev.map((n) => (n.id === noteId ? { ...n, doctor, signatureTime: signTime } : n)));
+    if (!noteId.startsWith('DC-')) {
+      updateProgressNote(noteId, { doctorName: doctor, noteTime: signTime }).catch(() => {});
+    }
+  };
+
 
 
   const buildPrintHtml = (): string => {
@@ -795,6 +805,10 @@ export default function EmrDailyCoursePage() {
                     signatureImgSrc={getSignatureByName(note.doctor, 'doctor')}
                     dateValue={note.signatureTime || note.date}
                     showTime
+                    editable
+                    multiple
+                    role="doctor"
+                    onSelectDoctors={(names) => handleNoteSign(note.id, names)}
                   />
                 </div>
               ))}

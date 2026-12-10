@@ -230,8 +230,12 @@ interface EmrSignatureBlockProps {
   showSeal?: boolean;
   sealImgSrc?: string;
   editable?: boolean;
+  /** 是否允许一次选择多名医师（病程签名用） */
+  multiple?: boolean;
   role?: SignatureRole;
   onSelectDoctor?: (name: string) => void;
+  /** 多医师模式下的选择回调 */
+  onSelectDoctors?: (names: string[]) => void;
   onRevoke?: () => void;
 }
 
@@ -288,8 +292,10 @@ export function EmrSignatureBlock({
   showSeal = false,
   sealImgSrc,
   editable = false,
+  multiple = false,
   role = 'doctor',
   onSelectDoctor,
+  onSelectDoctors,
   onRevoke,
 }: EmrSignatureBlockProps) {
   const dateStr = dateValue ? formatSignatureDate(dateValue, showTime) : getTodayDateString();
@@ -357,7 +363,18 @@ export function EmrSignatureBlock({
               {signLabel}：
             </span>
             <div style={valueStyle}>
-              {editable ? (
+              {editable && multiple ? (
+                <SignatureSelect
+                  role={role}
+                  multiple
+                  values={String(signingDoctor || '').split(/[\/、,，]/).map((n) => n.trim()).filter(Boolean)}
+                  label={signingDoctor ? '' : '选择医师（可多选）'}
+                  editable
+                  variant="button"
+                  onChange={(names) => onSelectDoctors && onSelectDoctors(names)}
+                  onRevoke={onRevoke}
+                />
+              ) : editable ? (
                 <SignatureSelect
                   role={role}
                   value={signingDoctor || undefined}
