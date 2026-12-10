@@ -331,7 +331,7 @@ export default function ConsentNarcoticsPage() {
          <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">${getPatientNoLabel(d.patientNo)}：</span><span class="print-value">${d.patientNo || ''}</span></div>
          <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">身份证号：</span><span class="print-value">${d.idCardNo || ''}</span></div>
          <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">入院日期：</span><span class="print-value">${admissionDate}</span></div>
-         <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">出院日期：</span><span class="print-value">${dischargeDate}</span></div>
+         ${dischargeDate ? `<div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">出院日期：</span><span class="print-value">${dischargeDate}</span></div>` : ''}
        </div>
 
        <div class="clauses">

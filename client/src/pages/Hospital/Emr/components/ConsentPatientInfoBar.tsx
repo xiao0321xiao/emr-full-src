@@ -39,6 +39,13 @@ export function ConsentPatientInfoBar({
   const noLabel = getPatientNoLabel(patientNo);
   const admit = admissionDate || stay.admissionDate;
   const discharge = dischargeDate || stay.dischargeDate;
+  const isRealValue = (value?: string | number | null) => {
+    const text = String(value ?? '').trim();
+    return text !== '' && !/^[-—–]+$/.test(text);
+  };
+  const showPatientNo = isRealValue(patientNo);
+  const showAdmit = isRealValue(admit);
+  const showDischarge = isRealValue(discharge);
 
   const itemStyle: React.CSSProperties = {
     display: 'flex',
@@ -78,9 +85,9 @@ export function ConsentPatientInfoBar({
         <div style={itemStyle}><span>床号：</span><span style={valueStyle}>{bedNo}</span></div>
       </div>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, width: '100%' }}>
-        <div style={{ ...itemStyle, flex: 1.2 }}><span>{noLabel}：</span><span style={valueStyle}>{patientNo}</span></div>
-        <div style={{ ...itemStyle, flex: 1.2 }}><span>入院日期：</span><span style={valueStyle}>{admit}</span></div>
-        <div style={{ ...itemStyle, flex: 1.2 }}><span>出院日期：</span><span style={valueStyle}>{discharge}</span></div>
+        {showPatientNo && <div style={{ ...itemStyle, flex: 1.2 }}><span>{noLabel}：</span><span style={valueStyle}>{patientNo}</span></div>}
+        {showAdmit && <div style={{ ...itemStyle, flex: 1.2 }}><span>入院日期：</span><span style={valueStyle}>{admit}</span></div>}
+        {showDischarge && <div style={{ ...itemStyle, flex: 1.2 }}><span>出院日期：</span><span style={valueStyle}>{discharge}</span></div>}
       </div>
     </div>
   );
