@@ -1865,21 +1865,20 @@ export default function DocFormPage() {
       printHtml(html, {
         title: template.name,
         orientation: 'portrait',
-        pageMargin: '20mm',
+        pageMargin: '0',
+        removeInputBorders: false,
         extraCss: `
           @page {
             size: A4 portrait;
-            margin: 20mm !important;
-            @bottom-center {
-              content: "第 " counter(page) " 页 共 " counter(pages) " 页";
-              font-size: 9pt;
-              color: #666;
-            }
+            margin: 0 !important;
           }
+          html, body { margin: 0 !important; padding: 0 !important; }
+          .rich-doc-body { padding: 14mm 18mm !important; box-sizing: border-box !important; }
           .rich-doc-body img { max-width: 100%; height: auto; }
           .rich-doc-body table { width: 100%; border-collapse: collapse; table-layout: fixed; }
-          .rich-doc-body th, .rich-doc-body td { border: 1px solid #cbd5e0; padding: 6px 8px; vertical-align: top; word-break: break-word; }
+          .rich-doc-body th, .rich-doc-body td { border: 1px solid #1a202c; padding: 6px 8px; vertical-align: top; word-break: break-word; }
           .rich-doc-body th { background: #f1f5f9; font-weight: bold; }
+          .rich-doc-body p, .rich-doc-body div { break-inside: avoid; page-break-inside: avoid; }
         `,
       });
       return;
@@ -1890,30 +1889,28 @@ export default function DocFormPage() {
     printElement(printRef.current, {
       title: template?.name || '病历文书',
       orientation: 'portrait',
-      pageMargin: '20mm',
+      pageMargin: '0',
+      removeInputBorders: false,
+      convertFormControlsToText: true,
       extraCss: `
-        /* A4 20mm 四边统一边距；页码仅底部中间 */
+        /* 页边距改为容器内边距：去掉浏览器自动添加的 EMR 标题/网址页眉页脚 */
         @page {
           size: A4 portrait;
-          margin: 20mm !important;
-          @bottom-left { content: none !important; }
-          @bottom-right { content: none !important; }
-          @bottom-center {
-            content: "第 " counter(page) " 页 共 " counter(pages) " 页";
-            font-size: 9pt;
-            color: #666;
-          }
+          margin: 0 !important;
         }
         @page :first {
-          margin-top: 20mm !important;
+          margin-top: 0 !important;
         }
-        /* 打印容器清零：顶部不留多余空白，由 @page margin 控制 */
+        /* 打印容器：A4 满页 + 内边距，保证不贴边且页眉页脚不再出现 */
         [data-print-content] {
-          padding: 0 !important;
+          width: 210mm !important;
+          min-height: 297mm !important;
+          padding: 14mm 18mm !important;
           margin: 0 !important;
-          min-height: 0 !important;
           box-shadow: none !important;
           background: #fff !important;
+          box-sizing: border-box !important;
+          overflow: visible !important;
         }
         /* 清空所有可能把正文下推的顶部间距 */
         [data-print-content] > *,
@@ -2995,8 +2992,15 @@ function isPureDateField(field: DocField): boolean {
   const label = field.label || '';
   const key = field.key || '';
   if (/时间/.test(label)) return false;
+  // 入院/出院日期在病案首页等文书中需要精确到时分，不能只保留年月日
+  if (/^(admissionDate|dischargeDate)$/i.test(key) || /^(入院日期|出院日期)$/.test(label.replace(/[：:\s]/g, ''))) return false;
   if (/time/i.test(key) && !/date/i.test(key)) return false;
   return true;
+}
+
+// 日期+时分字段：独占整行，避免日期时间被双列挤断
+function isDateTimeField(field: DocField): boolean {
+  return isDateField(field) && !isPureDateField(field);
 }
 
 // 判断字段是否为评估者字段（混合医师+治疗师）
@@ -4043,7 +4047,7 @@ function renderFormSections(
 
   const renderFieldRow = (field: DocField, sectionFields: DocField[]): React.ReactNode => {
     const stacked = isStackedField(field) || field.type === 'textarea';
-    const isFullRow = field.fullWidth || (field.span || 1) === 2 || field.type === 'textarea' || isLongLabelField(field);
+    const isFullRow = field.fullWidth || (field.span || 1) === 2 || field.type === 'textarea' || isLongLabelField(field) || isDateTimeField(field);
     const isSelectorField =
       field.type === 'surgery' ||
       isDateField(field) ||
@@ -4067,7 +4071,7 @@ function renderFormSections(
     return (
       <div
         key={field.key}
-        className={stacked ? 'doc-stacked-field' : undefined}
+        className={`doc-field-row${stacked ? ' doc-stacked-field' : ''}${field.type === 'textarea' ? ' doc-field-row-long' : ''}`}
         style={{
           display: 'flex',
           flexWrap: stacked ? 'wrap' : 'nowrap',
@@ -4144,7 +4148,7 @@ function renderFormSections(
       const field = fields[i];
       const span = field.span || 1;
       // 长标签字段整行独占（标签一行、方框下一行通栏），不再挤在双列网格里
-      const isFullRow = field.fullWidth || span === 2 || field.type === 'textarea' || isLongLabelField(field);
+      const isFullRow = field.fullWidth || span === 2 || field.type === 'textarea' || isLongLabelField(field) || isDateTimeField(field);
       const stacked = isStackedField(field);
 
       if (isFullRow) {

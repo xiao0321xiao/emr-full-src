@@ -68,6 +68,8 @@ export interface PrintOptions {
   extraCss?: string;
   /** 移除输入框边框 */
   removeInputBorders?: boolean;
+  /** 打印前把 input/textarea 转成普通文本块：长文可自然跨页，不被控件滚动区截断 */
+  convertFormControlsToText?: boolean;
 }
 
 /**
@@ -208,6 +210,33 @@ ${html}
  * 从 DOM 元素打印：克隆节点 + 复制所有样式表到 iframe
  * 复制 <style> 内联样式 + <link> 外部样式表（等加载），等字体与图片就绪后打印
  */
+function convertFormControlsToText(root: HTMLElement): void {
+  root.querySelectorAll('textarea, input').forEach((node) => {
+    const el = node as HTMLTextAreaElement | HTMLInputElement;
+    const type = (el as HTMLInputElement).type || '';
+    if (type === 'checkbox' || type === 'radio' || type === 'button' || type === 'submit') return;
+    const value = el.value || '';
+    const div = document.createElement('div');
+    div.className = `${el.className || ''} print-value-text`.trim();
+    // 复制编辑态内联样式，保证字号、行高、内边距、边框与原方框一致
+    div.style.cssText = el.style.cssText || '';
+    div.style.height = 'auto';
+    div.style.minHeight = '1.8em';
+    div.style.maxHeight = 'none';
+    div.style.overflow = 'visible';
+    div.style.whiteSpace = 'pre-wrap';
+    div.style.wordBreak = 'break-word';
+    div.style.overflowWrap = 'anywhere';
+    div.style.border = '1px solid #1a202c';
+    div.style.borderRadius = '0';
+    div.style.padding = '1px 6px';
+    div.style.background = '#fff';
+    div.style.boxSizing = 'border-box';
+    div.textContent = value;
+    el.replaceWith(div);
+  });
+}
+
 export function printElement(el: HTMLElement, options: PrintOptions = {}): void {
   if (!el) return;
 
@@ -217,9 +246,13 @@ export function printElement(el: HTMLElement, options: PrintOptions = {}): void 
     pageMargin = '0',
     extraCss = '',
     removeInputBorders = true,
+    convertFormControlsToText: convertControls = false,
   } = options;
 
   const clone = el.cloneNode(true) as HTMLElement;
+  if (convertControls) {
+    convertFormControlsToText(clone);
+  }
   clone.querySelectorAll('[data-edit-only]').forEach((node) => {
     if (node.parentNode) node.parentNode.removeChild(node);
   });
