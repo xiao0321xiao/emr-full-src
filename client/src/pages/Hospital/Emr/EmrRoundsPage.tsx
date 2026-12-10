@@ -551,7 +551,7 @@ export default function EmrRoundsPage() {
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-800 whitespace-nowrap">上级医师查房记录</h2>
-            <p className="text-sm text-slate-500 whitespace-nowrap truncate">{patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)} · {patient?.department || '-'} · 共 {records.length} 条
+            <p className="text-sm text-slate-500 whitespace-nowrap truncate">{patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)} · {patient?.department || '-'}{ward ? ` · ${ward}` : ''}{patient?.bedNo ? ` · ${patient.bedNo}床` : ''} · 共 {records.length} 条
               {loadingBackend && <span className="ml-2 text-blue-500">（加载中...）</span>}
             </p>
           </div>
