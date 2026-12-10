@@ -153,10 +153,13 @@ function pushConsentHistoryCache(data: Record<string, any>, savedAt: string): Co
     data,
   };
   const all = readConsentHistoryCache();
-  // 同一患者同一手术同一天重复保存时覆盖，避免历史里堆一串一模一样的条目
-  const dedupKey = `${item.patientId}|${item.surgery}|${savedAt.slice(0, 10)}`;
+  // 同一患者同一手术反复保存时，只有“正文完全一样”的那一份才覆盖（更新保存时间），
+  // 不能按天覆盖：同一天改内容再保存多次，旧版本必须留在历史里，否则用户会觉得记录丢了。
+  const bodyKey = JSON.stringify(data).slice(0, 160);
   const rest = all.filter(
-    (it) => `${it.patientId}|${it.surgery}|${String(it.savedAt || '').slice(0, 10)}` !== dedupKey,
+    (it) =>
+      `${it.patientId}|${it.surgery}|${JSON.stringify(it.data || {}).slice(0, 160)}` !==
+      `${item.patientId}|${item.surgery}|${bodyKey}`,
   );
   writeConsentHistoryCache([item, ...rest]);
   return item;
@@ -1086,7 +1089,12 @@ export default function ConsentSurgeryPage() {
       // 按 患者+手术+保存分钟 合并，避免历史里一次保存出现两条一模一样的记录。
       const deduped = new Map<string, ConsentHistoryCacheItem>();
       for (const it of items) {
-        const key = `${it.patientId}|${it.surgery}|${String(it.savedAt || '').slice(0, 16)}`;
+        // 同一分钟内可能连续保存两次，不能只按分钟合并，否则历史里会少一次。
+      // 改成「患者 + 手术 + 表单正文指纹」，只有同一次保存的本机/云端两份才合并。
+      const bodyKey = JSON.stringify(it.data || {}).slice(0, 160);
+      const key = bodyKey
+        ? `${it.patientId}|${it.surgery}|${bodyKey}`
+        : `${it.patientId}|${it.surgery}|${String(it.savedAt || '').slice(0, 16)}`;
         const prev = deduped.get(key);
         if (!prev || String(prev.id).startsWith('consent_cache_')) deduped.set(key, it);
       }
