@@ -20,7 +20,7 @@ import { getPatientNoLabel } from '@client/src/utils/patient-info';
 /** 构建湘雅版式的全局 CSS（A4 打印规范） */
 export function xiangyaBaseStyles(): string {
   return `
-    @page { size: A4 portrait; margin: 18mm 16mm 18mm; }
+    @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
     * { box-sizing: border-box; }
     body {
       font-family: "SimHei", "黑体", "SimSun", "宋体", serif;
@@ -29,7 +29,7 @@ export function xiangyaBaseStyles(): string {
       color: #000;
       margin: 0;
       /* 屏幕预览用与打印一致的页边距；打印时由 @page 承担，body 内边距归零 */
-      padding: 18mm 16mm;
+      padding: 12mm 15mm 15mm 18mm;
       background: #fff;
     }
     @media print {
