@@ -694,9 +694,9 @@ export const DOC_STYLES = `
   flex: 0 0 auto;
   min-width: 0;
   color: #334155;
-  white-space: normal;
-  overflow-wrap: break-word;
-  word-break: normal;
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: keep-all;
   margin-right: 4px;
   user-select: none;
   line-height: 1.7;
@@ -860,12 +860,18 @@ export const DOC_STYLES = `
   }
 }
 
-/* ---------- 签名字段右对齐 ---------- */
+/* ---------- 签名字段紧跟标签，不再右对齐留出大片空白 ---------- */
 .doc-field-signature {
-  display: block;
-  width: 100%;
-  text-align: right;
-  min-width: 120px;
+  display: inline-flex;
+  width: auto;
+  max-width: 100%;
+  min-width: 0;
+  justify-content: flex-start;
+  text-align: left;
+  margin-left: 0;
+  margin-right: 0;
+  padding-left: 2px;
+  padding-right: 2px;
 }
 
 /* ---------- 打印优化 ---------- */
