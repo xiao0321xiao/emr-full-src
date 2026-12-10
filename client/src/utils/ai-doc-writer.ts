@@ -148,7 +148,7 @@ const DOC_SYSTEM: Record<string, string> = {
   'first-course':
     '你是精神科首次病程记录书写助理。请撰写首次病程记录：病例特点、初步诊断、诊断依据、鉴别诊断、诊疗计划。信息不足处留占位，不得编造。',
   'daily-course':
-    '你是精神科日常病程记录书写助理。请依据患者信息与现有草稿撰写当日病程：病情变化、查体要点、辅助检查、诊疗调整、下一步计划。信息不足处留占位，不得编造具体数值。',
+    '你是精神科日常病程记录书写助理。只写“本次写作要求”和现有草稿中明确出现的信息，允许同义扩写，但严禁新增任何未出现的症状、情绪、睡眠、饮食、二便、体重、行为、自杀或自伤意念、查体体征、检查结果、药物与剂量。可补充“继续观察病情变化、按计划治疗”这类不含具体事实的通用医嘱；信息不足时直接收尾，不要虚构细节凑字数。',
   'consultation':
     '你是会诊记录书写助理。请撰写会诊意见：病情摘要、会诊目的、会诊所见、建议与处理意见。信息不足处留占位。',
   'discussion':
@@ -249,6 +249,11 @@ export async function generateDocText(params: GenerateDocParams): Promise<string
   if (docType === 'clinic-field') {
     userLines.push('只写患者本次明确提供的信息；未采集到的既往史、个人史、家族史写“未提供”，不得默认用“否认”“无”代替，也不得编造。');
   }
+  // 病历类文书统一的事实边界：可以按临床逻辑组织语言，但不能凭空新增事实。
+  userLines.push('事实边界：只能使用患者信息、现有草稿、补充资料和本次写作要求中出现的内容；不得新增未提供的症状、体征、阳性或阴性结果、检查检验数值、用药名称与剂量、既往史、手术史、过敏史。信息不足时只做客观概括或写“未提供/待补充”，不得为了凑字数虚构具体临床细节。');
+  if (docType === 'daily-course') {
+    userLines.push('日常病程严格模式：本次只做同义扩写。除写作要求、现有草稿、患者信息中已有的内容外，不得添加任何新事实，尤其不得添加幻觉、妄想、自杀自伤、情绪低落、睡眠饮食改变、体重变化、查体阳性或阴性所见、检查检验数值、换药或调药方案。没有的内容直接不写，不要用推测句补足。');
+  }
   if (targetWords > 0) {
     userLines.push(`篇幅硬性要求：本字段正文不少于 ${targetWords} 个汉字；各段落充分展开、内容充实，逐条写明；严禁过早收尾、严禁大量留空或只写提纲；信息不足处按病历规范合理展开表述，但不得编造具体检查数值与既往病史。`);
   }
@@ -265,7 +270,7 @@ export async function generateDocText(params: GenerateDocParams): Promise<string
     const res = await aiChat({
       system,
       messages,
-      temperature: 0.5,
+      temperature: 0.35,
       maxTokens: resolvedMaxTokens,
     });
     let part = cleanDocMarkdown(stripThink(res.reply || ''));
@@ -273,8 +278,12 @@ export async function generateDocText(params: GenerateDocParams): Promise<string
     if (!excludePatientContext) part = sanitizeNarrativeIdentity(part, patient);
     cleaned = round === 0 ? part : `${cleaned}\n${part}`;
     cleaned = dedupeNarrativeBlocks(cleaned);
-    // 首轮即空回复（模型拒答/上游异常空包）时直接返回，避免空转续写凑字数
-    if (round === 0 && !part.trim()) return '';
+    // 首轮即空回复（模型拒答/上游异常空包）时直接返回：日常病程有明确写作要求时
+    // 退回中性模板，保证“写入正文”始终可用，不把空白结果丢给医生。
+    if (round === 0 && !part.trim()) {
+      const core = instruction.replace(/[。；;\s]+$/g, '').trim();
+      return docType === 'daily-course' && core ? `患者今日${core}。` : '';
+    }
     // 回灌清洗后的正文，避免把 R1 推理链原样塞回上下文导致多轮续写时上下文膨胀/重复输出
     messages.push({ role: 'assistant', content: part });
 
@@ -285,7 +294,60 @@ export async function generateDocText(params: GenerateDocParams): Promise<string
       content: `继续围绕当前字段续写：当前正文约 ${han} 个汉字，需补足到不少于 ${targetWords} 个汉字；请换用尚未展开的角度补充，不要重复上文已写段落，不要新增其他分节、其他字段，不要复述表头身份信息，不要输出标题或签名区。`,
     });
   }
-  return dedupeNarrativeBlocks(cleaned);
+  const guarded = docType === 'daily-course'
+    ? sanitizeDailyCourse(
+        cleaned,
+        [instruction, draft, extraContext, patientContextLine(patient)].join('\n'),
+        instruction,
+      )
+    : cleaned;
+  return dedupeNarrativeBlocks(guarded);
+}
+
+/**
+ * 日常病程事实闸门：模型容易自行补出“情绪、睡眠、体重、查体、幻觉妄想”等未提供细节。
+ * 逐句丢弃含“未在写作要求/草稿/患者信息中出现”的临床细节句，并去掉重复句；
+ * 若过滤后为空，则退回按写作要求生成的中性模板，绝不让虚构内容进入正文。
+ */
+function sanitizeDailyCourse(text: string, sourceText: string, instruction: string): string {
+  const allowed = sourceText || '';
+  const detailWords = [
+    '幻觉', '妄想', '自杀', '自伤', '冲动', '哭泣', '绝望', '疲惫', '兴趣', '精力',
+    '睡眠', '失眠', '入睡', '早醒', '梦境', '噩梦', '饮食', '食欲', '进食', '体重',
+    '二便', '大小便', '情绪', '焦虑', '抑郁', '低落', '查体', '生命体征', '血压',
+    '心率', '神经', '病理', '化验', '检查', '药物', '剂量', '换药', '调药', '加药', '减药',
+  ];
+  const split = text
+    .replace(/\r/g, '')
+    .split(/(?<=[。！？；\n])/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  for (const sentence of split) {
+    const norm = sentence.replace(/[，,。；;、\s]/g, '');
+    if (!norm || seen.has(norm)) continue;
+    const hasUnknownDetail = detailWords.some((w) => sentence.includes(w) && !allowed.includes(w));
+    if (hasUnknownDetail) continue;
+    seen.add(norm);
+    kept.push(sentence);
+  }
+  const result = kept.join('').trim();
+  const core = instruction.replace(/[。；;\s]+$/g, '').trim();
+  if (result.replace(/[，,。；;、\s]/g, '').length >= 8) {
+    // 生成结果必须覆盖写作要求里的“实质信息段”，不能只靠“继续观察/按计划治疗”
+    // 这类通用句过关；跑题成诊断复述或空话时，直接退回按写作要求生成的中性句子。
+    const genericSegments = [
+      '继续观察', '观察病情', '病情变化', '继续治疗', '按计划治疗', '对症处理',
+      '目前诊断', '本次诊断', '患者未主动陈述主诉', '继续用药', '维持治疗',
+    ];
+    const segments = core
+      .split(/[，,。；;、]/)
+      .map((s) => s.trim())
+      .filter((s) => s.length >= 2 && !genericSegments.includes(s));
+    if (!segments.length || segments.some((s) => result.includes(s))) return result;
+  }
+  return core ? `患者今日${core}。` : '';
 }
 
 /**
