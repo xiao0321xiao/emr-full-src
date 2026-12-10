@@ -990,7 +990,7 @@ export default function ConsentInvoluntaryPage() {
           }
             @page {
              size: A4 portrait;
-             margin: 20mm;
+             margin: 12mm 15mm 15mm 18mm;
            }
            .seal-date-wrap,
            [data-seal-area] {
@@ -1059,5 +1059,6 @@ export default function ConsentInvoluntaryPage() {
     </div>
   );
 }
+
 
 

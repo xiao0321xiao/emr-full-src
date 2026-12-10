@@ -1201,7 +1201,7 @@ export default function ConsentSurgeryPage() {
           }
            @page {
              size: A4 portrait;
-             margin: 20mm;
+             margin: 12mm 15mm 15mm 18mm;
            }
            [data-seal-area],
            .seal-area,
@@ -2384,6 +2384,7 @@ export default function ConsentSurgeryPage() {
     </div>
   );
 }
+
 
 
 
