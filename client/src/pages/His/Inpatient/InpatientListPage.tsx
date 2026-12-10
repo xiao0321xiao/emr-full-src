@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { findExistingPatient } from '@client/src/utils/patient-store';
 import ListLoader from '@client/src/components/ListLoader';
 import { Spinner } from '@client/src/components/ui/spinner';
 import { useNavigate } from 'react-router-dom';
@@ -227,8 +228,11 @@ export default function InpatientListPage() {
     try {
       const dept = departments.find((d) => d.id === newDeptId);
       const bed = newBeds.find((b) => b.id === newBedId);
+      // 手工新增住院患者时也要尽量绑定已存在的患者主档，避免住院记录 patientId 为空。
+      const existingPatient = findExistingPatient(newName.trim());
       const result = await api.his.admitInpatient({
         patientName: newName.trim(),
+        patientId: existingPatient?.id || undefined,
         gender: normalizeGenderForSubmit(newGender),
         age: newAge,
         deptId: newDeptId,

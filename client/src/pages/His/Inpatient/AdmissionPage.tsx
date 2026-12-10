@@ -33,6 +33,7 @@ import type { BedItem } from '@client/src/data/beds';
 import { GENDER_OPTIONS, type Patient } from '@client/src/data/patients';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
+import { findExistingPatient } from '@client/src/utils/patient-store';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
 import {
@@ -1739,8 +1740,14 @@ export default function AdmissionPage() {
     try {
       setSubmitting(true);
       setError('');
+      // 关键：住院记录必须绑定患者主档 ID。之前只传姓名，落库后 patientName/patientId 为空，
+      // 住院工作站选患者时表头、病程归属都会丢，甚至多个患者共用空身份。
+      const existingPatient = findExistingPatient(selectedRecord.patientName.trim(), selectedRecord.phone || undefined);
+      const selectedPatientId =
+        (selectedRecord as ClinicRecord & { patientId?: string }).patientId || existingPatient?.id || undefined;
       const result = await api.his.admitInpatient({
         patientName: selectedRecord.patientName.trim(),
+        patientId: selectedPatientId,
         gender: genderFinal.trim(),
         age: ageNum,
         phone: selectedRecord.phone || undefined,
