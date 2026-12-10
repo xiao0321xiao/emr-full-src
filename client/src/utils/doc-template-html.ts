@@ -370,7 +370,7 @@ function renderFieldRows(
   const items: string[] = [];
   const keySet = seenKeys || new Set<string>();
   for (const field of fields) {
-    const longLabel = String(field.label || '').length > 18;
+    const longLabel = String(field.label || '').length > 10;
     const wantFullRow = field.type === 'textarea' || longLabel || field.fullWidth;
     const span = wantFullRow ? cols : Math.min(Math.max(field.span || 1, 1), cols);
     let uniqueKey = field.key;
@@ -654,6 +654,23 @@ export const DOC_STYLES = `
 .doc-fields-grid--table .doc-field-item {
   border: 1px solid #cbd5e1;
   padding: 4px 6px;
+}
+/* 三列表格模式下单元格很窄：标签与输入框一律上下排，避免输入框压住标题文字 */
+.doc-fields-grid--table .doc-field-row {
+  flex-direction: column;
+  align-items: stretch;
+}
+.doc-fields-grid--table .doc-field-label {
+  margin-right: 0;
+  margin-bottom: 3px;
+  align-self: flex-start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.doc-fields-grid--table .doc-field {
+  display: block;
+  width: 100%;
+  max-width: 100%;
 }
 .doc-fields-grid--narrow {
   grid-template-columns: minmax(0, 1fr);
