@@ -223,7 +223,9 @@ function hisUserToDoctor(user: HisUser): Doctor {
   const depts = user.department ? [user.department] : ['未分配'];
   const deptIds = user.departmentId ? [user.departmentId] : undefined;
   const title = user.title || '医师';
-  const { specialty, clinicHours } = generateDoctorInfo(dept, title, user.realName);
+  const generated = generateDoctorInfo(dept, title, user.realName);
+  const specialty = (user.specialty || '').trim() || generated.specialty;
+  const clinicHours = generated.clinicHours;
   const bio = user.introduction || generateDoctorBio(dept, title, user.realName, specialty);
   // 乐可：全科室医生，所有科室科主任
   const isAllDepts = user.realName === '乐可';
