@@ -225,6 +225,21 @@ export function getPrintSignBlockCss(): string {
     background: transparent;
     margin-left: 2px;
   }
+  .print-sign-multi {
+    flex-wrap: wrap;
+    white-space: normal;
+    row-gap: 2px;
+  }
+  .print-sign-img-multi {
+    max-width: 96px;
+    margin: 0 2px;
+  }
+  .print-sign-sep {
+    color: #000;
+    font-size: 14px;
+    line-height: 28px;
+    margin: 0 2px;
+  }
   `;
 }
 
@@ -276,6 +291,40 @@ export function buildPrintSignatureBlock(
       </div>
       <div class="print-sign-row">
         <span class="print-sign-label">${dateLabel}：</span>
+        <span class="print-sign-value">${escapePrintHtml(showTime ? signDateTime(dateValue) : signDateOnly(dateValue))}</span>
+      </div>
+    </div>
+  `;
+}
+
+/** 多名医师联合签名：姓名/签名图按“/”并列，日期可带时分秒 */
+export function buildPrintMultiSignatureBlock(
+  doctorNames: string,
+  dateValue: string,
+  resolveSignature: (name: string) => string,
+  showTime = true,
+): string {
+  const names = String(doctorNames || '')
+    .split(/[\/、,，]/)
+    .map((n) => n.trim())
+    .filter(Boolean);
+  if (names.length === 0) return '';
+  const valueHtml = names
+    .map((name) => {
+      const img = resolveSignature(name);
+      return img
+        ? `<img class="print-sign-img print-sign-img-multi" src="${img}" alt="${escapePrintHtml(name)}签名" title="${escapePrintHtml(name)}" />`
+        : `<span class="print-sign-name">${escapePrintHtml(name)}</span>`;
+    })
+    .join('<span class="print-sign-sep">/</span>');
+  return `
+    <div class="print-sign-block">
+      <div class="print-sign-row">
+        <span class="print-sign-label">医师签名：</span>
+        <span class="print-sign-value print-sign-multi">${valueHtml}</span>
+      </div>
+      <div class="print-sign-row">
+        <span class="print-sign-label">日　　期：</span>
         <span class="print-sign-value">${escapePrintHtml(showTime ? signDateTime(dateValue) : signDateOnly(dateValue))}</span>
       </div>
     </div>

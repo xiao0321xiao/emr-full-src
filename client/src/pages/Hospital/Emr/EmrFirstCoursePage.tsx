@@ -32,7 +32,7 @@ import { useEmrPatient } from './EmrPatientContext';
 import {
   printDocument,
   getPrintSignBlockCss,
-  buildPrintSignatureBlock,
+  buildPrintMultiSignatureBlock,
   buildPrintInfoBar,
   escapePrintHtml,
 } from './utils/print-utils';
@@ -237,7 +237,6 @@ export default function EmrFirstCoursePage() {
     const notesHtml = notes.length === 0
       ? '<p class="print-empty">暂无病程记录</p>'
       : notes.map((note: CourseNote, idx: number) => {
-          const sigUrl = getSignatureByName(note.doctor, 'doctor');
           const sigDate = note.signatureTime || note.date;
           return `
             <div class="print-note-item">
@@ -246,7 +245,7 @@ export default function EmrFirstCoursePage() {
                 <span>${formatDateTime(note.date)}</span>
               </div>
               <pre class="print-pre">${escapePrintHtml(note.content)}</pre>
-              ${buildPrintSignatureBlock(note.doctor, sigUrl, sigDate, '医师签名', '日　　期', true)}
+              ${buildPrintMultiSignatureBlock(note.doctor, sigDate, (name) => getSignatureByName(name, 'doctor'), true)}
             </div>
           `;
         }).join('');
