@@ -1079,7 +1079,7 @@ export default function ConsentSpecialPage() {
           }
            @page {
              size: A4 portrait;
-             margin: 20mm;
+             margin: 12mm 15mm 15mm 18mm;
            }
         }
       `}</style>
@@ -1348,6 +1348,7 @@ export default function ConsentSpecialPage() {
     </div>
   );
 }
+
 
 
 

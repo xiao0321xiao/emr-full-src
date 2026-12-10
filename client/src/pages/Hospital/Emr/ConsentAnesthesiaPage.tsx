@@ -58,6 +58,7 @@ import {
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
 import { printDocument } from './utils/print-utils';
+import { getLocalDateString } from '@client/src/utils/format-cn-datetime';
 import ConsentAiFillButton from './components/ConsentAiFillButton';
 import { saveDocRecord } from '@client/src/utils/doc-storage';
 import { ConsentHistoryDialog } from './components/ConsentHistoryDialog';
@@ -330,6 +331,34 @@ export default function ConsentAnesthesiaPage() {
       : '';
 
     const stay = getPatientStayInfo(d.selectedPatientId);
+    const extraStyles = `
+      .anesthesia-sign-row {
+        display: flex;
+        align-items: baseline;
+        margin: 0 0 4px;
+        font-family: 'SimSun', '宋体', serif;
+        font-size: 14px;
+        line-height: 1.6;
+        position: relative;
+        z-index: 1;
+      }
+      .anesthesia-sign-row .anesthesia-sign-label {
+        flex: 0 0 7.6em;
+        white-space: nowrap;
+        text-align: left;
+      }
+      .anesthesia-sign-row .anesthesia-sign-value {
+        flex: 1;
+        min-width: 0;
+        min-height: 26px;
+        border-bottom: 1px solid #000;
+        display: flex;
+        align-items: center;
+      }
+      .anesthesia-sign-row .xy-signature-img {
+        max-height: 30px;
+      }
+    `;
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '麻醉知情同意书', 'ANESTHESIA CONSENT FORM')}
       ${xiangyaPatientInfoHtml({
@@ -374,19 +403,20 @@ export default function ConsentAnesthesiaPage() {
         <div class="xy-signature-row print-signature-row">
           ${xiangyaSignatureLineHtml('患者签名')}
           ${familyCol}
-          ${xiangyaSignatureLineHtml(
-            '麻醉医师签名',
-            doctorSigUrl || undefined
-          )}
         </div>
         ${familySub}
-        <div style="margin-top:16px;text-align:right;font-size:14px;font-family:'SimSun','宋体',serif;">
-          日　　期：${doctorDateText}
+        <div class="anesthesia-sign-row">
+          <span class="anesthesia-sign-label xy-signature-label print-signature-label">麻醉医师签名：</span>
+          <span class="anesthesia-sign-value">${doctorSigUrl ? `<img src="${doctorSigUrl}" class="xy-signature-img print-signature-img" alt="麻醉医师签名" />` : ''}</span>
+        </div>
+        <div class="anesthesia-sign-row">
+          <span class="anesthesia-sign-label xy-signature-label print-signature-label">日　　期：</span>
+          <span class="anesthesia-sign-value">${doctorDateText}</span>
         </div>
       </div>
     `;
 
-    return xiangyaWrapHtml('麻醉知情同意书', '', body);
+    return xiangyaWrapHtml('麻醉知情同意书', extraStyles, body);
   };
 
   const handleExportTemplate = () => {
@@ -432,7 +462,7 @@ export default function ConsentAnesthesiaPage() {
         return;
       }
       const now = new Date().toISOString();
-      await saveDocRecord({
+      const saveTask = saveDocRecord({
         id: `doc_consent_anesthesia_${form.selectedPatientId}_${Date.now()}`,
         docId: 'consent_anesthesia',
         docName: '麻醉知情同意书',
@@ -446,7 +476,12 @@ export default function ConsentAnesthesiaPage() {
         createdAt: now,
         updatedAt: now,
       });
-      toast.success('麻醉同意书已保存并同步云端，可在历史记录中查看和打印');
+      // 云端慢或卡住时不能一直转圈：本机已先落盘，最多等 6 秒就直接打开历史
+      await Promise.race([
+        saveTask,
+        new Promise((resolve) => setTimeout(resolve, 6000)),
+      ]);
+      toast.success('麻醉同意书已保存，可在历史记录中查看和打印');
       setHistoryOpen(true);
     } catch {
       toast.error('保存失败');
@@ -459,7 +494,7 @@ export default function ConsentAnesthesiaPage() {
       ...prev,
       doctorName: person.name,
       doctorSigned: true,
-      signatureDate: new Date().toLocaleString('zh-CN', { hour12: false }),
+      signatureDate: getLocalDateString(),
     }));
   };
 
@@ -856,7 +891,7 @@ export default function ConsentAnesthesiaPage() {
                   <div className="text-right">
                     <span className="text-xs text-slate-500">
                       <Calendar className="w-3.5 h-3.5 inline mr-1" />
-                      {form.signatureDate}
+                      {formatDateChinese(form.signatureDate)}
                     </span>
                   </div>
                 </div>
@@ -930,7 +965,7 @@ export default function ConsentAnesthesiaPage() {
           }
            @page {
              size: A4 portrait;
-             margin: 20mm;
+             margin: 12mm 15mm 15mm 18mm;
            }
         }
       `}</style>
@@ -1015,3 +1050,4 @@ export default function ConsentAnesthesiaPage() {
     </div>
   );
 }
+

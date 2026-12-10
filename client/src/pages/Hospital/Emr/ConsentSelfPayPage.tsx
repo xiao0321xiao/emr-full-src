@@ -216,7 +216,7 @@ export default function ConsentSelfPayPage() {
       <html><head><meta charset="utf-8">
       <title>自费项目知情同意书</title>
       <style>
-        @page { size: A4; margin: 20mm; }
+        @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
         body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; }
         .print-header { text-align: center; margin-bottom: 20px; }
         .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; margin: 0 auto; display: block; }
@@ -924,12 +924,13 @@ export default function ConsentSelfPayPage() {
           }
            @page {
              size: A4 portrait;
-             margin: 20mm;
+             margin: 12mm 15mm 15mm 18mm;
            }
         }
       `}</style>
     </div>
   );
 }
+
 
 
