@@ -381,9 +381,9 @@ function renderFieldRows(fields: DocField[], info?: PatientInfo, seenKeys?: Set<
 
 /* ---------- 患者信息栏 ---------- */
 
-function renderPatientInfo(patientInfo?: PatientInfo): string {
+function renderPatientInfo(patientInfo?: PatientInfo, isInpatient = false): string {
   const info = patientInfo || {};
-  const isOutpatient = info.patientType === '门诊';
+  const isOutpatient = !isInpatient && info.patientType === '门诊';
   const primaryInpatientNo = info.inpatientNo || info.inpatientNos?.[0] || '';
   const primaryOutpatientNo = info.outpatientNo || info.outpatientNos?.[0] || '';
   const primaryNo = isOutpatient
@@ -411,18 +411,18 @@ function renderPatientInfo(patientInfo?: PatientInfo): string {
   for (const [label, value] of rows) {
     const patientValue = value && String(value).trim() ? escapeHtml(value) : '<br>';
     cells.push(
-      `<div class="doc-patient-cell">` +
-      `<span class="doc-patient-label" contenteditable="false">${label}：</span>` +
+      `<div class="doc-patient-cell" style="display:flex;align-items:flex-start;font-size:12px;line-height:1.6;min-width:0;">` +
+      `<span class="doc-patient-label" contenteditable="false" style="width:76px;flex-shrink:0;color:#000;white-space:nowrap;font-size:12px;">${label}：</span>` +
       `<span class="doc-patient-value doc-field doc-field-placeholder" ` +
       `contenteditable="true" data-key="patient_${label}" ` +
-      `data-placeholder="[请填写]">${patientValue}</span>` +
+      `data-placeholder="[请填写]" style="flex:1;min-width:0;border-bottom:1px solid #1a202c;min-height:22px;display:inline-block;padding:0 4px;font-size:12px;overflow-wrap:anywhere;word-break:break-word;white-space:normal;">${patientValue}</span>` +
       `</div>`,
     );
   }
 
   return (
-    `<div class="doc-patient-info" style="border:1px solid #cbd5e1;background:#fff;padding:12px 16px;">` +
-    `<div class="doc-patient-grid">${cells.join('\n')}</div>` +
+    `<div class="doc-patient-info" style="border:1px solid #1a202c;background:#fff;padding:10px 14px;margin-bottom:16px;">` +
+    `<div class="doc-patient-grid" style="display:grid;grid-template-columns:1fr 1fr;gap:6px 24px;">${cells.join('\n')}</div>` +
     `</div>`
   );
 }
@@ -442,7 +442,7 @@ function renderHeader(template: DocTemplate): string {
     `</div>` +
     `</div>` +
     `<div class="doc-title">${docName}</div>` +
-    `<div class="doc-divider"></div>` +
+    `<div class="doc-divider" contenteditable="false" style="border-bottom:1.5px solid #1a202c;height:0;line-height:0;font-size:0;margin:6px 0 12px;">&nbsp;</div>` +
     `</div>`
   );
 }
@@ -473,7 +473,8 @@ export function generateFullDocumentHtml(
   patientInfo?: PatientInfo,
 ): string {
   const header = renderHeader(template);
-  const patientInfoHtml = template.id === 10 ? '' : renderPatientInfo(patientInfo);
+  const isInpatientDoc = /住院|病案/.test(String(template.cat || ''));
+  const patientInfoHtml = template.id === 10 ? '' : renderPatientInfo(patientInfo, isInpatientDoc);
   const body = renderBodySections(template, patientInfo);
 
   return (
