@@ -239,7 +239,6 @@ export default function EmrFirstCoursePage() {
       : notes.map((note: CourseNote, idx: number) => {
           const sigUrl = getSignatureByName(note.doctor, 'doctor');
           const sigDate = note.signatureTime || note.date;
-          const sigDateFormatted = formatIsoDate(sigDate);
           return `
             <div class="print-note-item">
               <div class="print-note-meta">
@@ -247,7 +246,7 @@ export default function EmrFirstCoursePage() {
                 <span>${formatDateTime(note.date)}</span>
               </div>
               <pre class="print-pre">${escapePrintHtml(note.content)}</pre>
-              ${buildPrintSignatureBlock(note.doctor, sigUrl, sigDateFormatted)}
+              ${buildPrintSignatureBlock(note.doctor, sigUrl, sigDate, '医师签名', '日　　期', true)}
             </div>
           `;
         }).join('');

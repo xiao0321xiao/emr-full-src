@@ -228,6 +228,26 @@ export function getPrintSignBlockCss(): string {
   `;
 }
 
+/** 病程类文书签名日期：年月日 + 时分秒，缺秒补 00 */
+function signDateTime(raw: string): string {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const p = (n: number | string) => String(n).padStart(2, '0');
+  const cn = s.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日(?:\s*(\d{1,2})[：:时](\d{1,2})分?(?:[：:]?(\d{1,2})秒?)?)?/);
+  if (cn) {
+    const [, y, m, d, hh, mi, ss] = cn;
+    return `${y}年${p(m)}月${p(d)}日 ${p(hh || 0)}:${p(mi || 0)}:${p(ss || 0)}`;
+  }
+  const iso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2})[：:](\d{1,2})(?:[：:](\d{1,2}))?)?/);
+  if (iso) {
+    const [, y, m, d, hh, mi, ss] = iso;
+    return `${y}年${p(m)}月${p(d)}日 ${p(hh || 0)}:${p(mi || 0)}:${p(ss || 0)}`;
+  }
+  const dt = new Date(s);
+  if (Number.isNaN(dt.getTime())) return s;
+  return `${dt.getFullYear()}年${p(dt.getMonth() + 1)}月${p(dt.getDate())}日 ${p(dt.getHours())}:${p(dt.getMinutes())}:${p(dt.getSeconds())}`;
+}
+
 /**
  * 构建打印版签名区 HTML
  * @param doctorName 医师姓名
@@ -242,6 +262,7 @@ export function buildPrintSignatureBlock(
   dateValue: string,
   signLabel = '医师签名',
   dateLabel = '日　　期',
+  showTime = false,
 ): string {
   return `
     <div class="print-sign-block">
@@ -255,7 +276,7 @@ export function buildPrintSignatureBlock(
       </div>
       <div class="print-sign-row">
         <span class="print-sign-label">${dateLabel}：</span>
-        <span class="print-sign-value">${escapePrintHtml(signDateOnly(dateValue))}</span>
+        <span class="print-sign-value">${escapePrintHtml(showTime ? signDateTime(dateValue) : signDateOnly(dateValue))}</span>
       </div>
     </div>
   `;
