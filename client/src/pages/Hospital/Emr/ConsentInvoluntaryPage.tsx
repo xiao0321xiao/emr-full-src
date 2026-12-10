@@ -58,6 +58,9 @@ import {
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
 import { printDocument } from './utils/print-utils';
+import ConsentAiFillButton from './components/ConsentAiFillButton';
+import { saveDocRecord } from '@client/src/utils/doc-storage';
+import { ConsentHistoryDialog } from './components/ConsentHistoryDialog';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
 
@@ -150,6 +153,7 @@ export default function ConsentInvoluntaryPage() {
   ), [icd10Loaded]);
   const [editOpen, setEditOpen] = useState(true);
   const [viewOpen, setViewOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   // 初始化日期
   useEffect(() => {
@@ -442,7 +446,7 @@ export default function ConsentInvoluntaryPage() {
     return xiangyaWrapHtml('非自愿住院治疗通知书', extraStyles, body);
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     try {
       const data = {
         selectedPatientId, patientName, patientGender, patientAge,
@@ -454,7 +458,27 @@ export default function ConsentInvoluntaryPage() {
         doctorName, doctorSigned, noticeDate,
       };
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      toast.success('非自愿住院通知书已保存');
+      if (!selectedPatientId) {
+        toast.error('请先选择患者再保存');
+        return;
+      }
+      const now = new Date().toISOString();
+      await saveDocRecord({
+        id: `doc_consent_involuntary_${selectedPatientId}_${Date.now()}`,
+        docId: 'consent_involuntary',
+        docName: '非自愿住院知情同意书',
+        patientId: selectedPatientId,
+        patientName,
+        formData: { snapshot: JSON.stringify(data) },
+        richHtml: buildPrintHtml(),
+        doctorName,
+        doctorSigned,
+        status: 'saved',
+        createdAt: now,
+        updatedAt: now,
+      });
+      toast.success('非自愿住院通知书已保存并同步云端，可在历史记录中查看和打印');
+      setHistoryOpen(true);
     } catch {
       toast.error('保存失败');
     }
@@ -502,6 +526,19 @@ export default function ConsentInvoluntaryPage() {
                 打印时请在浏览器打印设置中关闭「页眉和页脚」选项，以获得最佳打印效果
              </div>
              <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}><Eye className="w-4 h-4 mr-1" /> 预览</Button>
+             <Button variant="outline" onClick={() => setHistoryOpen(true)}><FileText className="w-4 h-4 mr-1" /> 历史记录</Button>
+             <ConsentAiFillButton
+               docTitle="非自愿住院知情同意书"
+               context={`患者${patientName}，${patientGender}，${patientAge}岁，科室${department}，床号${bedNo}，诊断${diagnosisText}，已选非自愿依据${selectedBases.join('、')}`}
+               fields={[
+                 { key: 'customBasisDetail', label: '非自愿住院依据的具体事实', hint: '结合病史与当前表现，客观描述符合非自愿住院条件的依据，分条书写' },
+                 { key: 'medicalOpinion', label: '医师诊疗意见', hint: '说明建议住院治疗的必要性、治疗方案与风险' },
+               ]}
+               onFill={(data) => {
+                 if (data.customBasisDetail) setCustomBasisDetail(data.customBasisDetail);
+                 if (data.medicalOpinion) setMedicalOpinion(data.medicalOpinion);
+               }}
+             />
              <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}><Edit3 className="w-4 h-4 mr-1" /> 编辑</Button>
              <Button variant="default" onClick={() => { handleSave(); setEditOpen(false); }}><Save className="w-4 h-4 mr-1" /> 保存</Button>
            </div>
@@ -1012,6 +1049,13 @@ export default function ConsentInvoluntaryPage() {
           }}
         />
       </A4DocumentDialog>
+      <ConsentHistoryDialog
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        patientId={selectedPatientId}
+        docId="consent_involuntary"
+        title="非自愿住院知情同意书"
+      />
     </div>
   );
 }

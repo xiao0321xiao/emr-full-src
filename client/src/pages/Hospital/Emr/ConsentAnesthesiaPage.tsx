@@ -58,6 +58,9 @@ import {
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
 import { printDocument } from './utils/print-utils';
+import ConsentAiFillButton from './components/ConsentAiFillButton';
+import { saveDocRecord } from '@client/src/utils/doc-storage';
+import { ConsentHistoryDialog } from './components/ConsentHistoryDialog';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 
 const ANESTHESIA_RISKS = [
@@ -219,6 +222,7 @@ export default function ConsentAnesthesiaPage() {
   });
   const [editOpen, setEditOpen] = useState(true);
   const [viewOpen, setViewOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
   const [surgeryPickerTargetIndex, setSurgeryPickerTargetIndex] = useState<number>(0);
@@ -420,10 +424,30 @@ export default function ConsentAnesthesiaPage() {
   const handlePrint = () => {
     printDocument(buildPrintHtml(), '麻醉知情同意书');
   };
-  const handleSave = () => {
+  const handleSave = async () => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
-      toast.success('麻醉同意书已保存至本地');
+      if (!form.selectedPatientId) {
+        toast.error('请先选择患者再保存');
+        return;
+      }
+      const now = new Date().toISOString();
+      await saveDocRecord({
+        id: `doc_consent_anesthesia_${form.selectedPatientId}_${Date.now()}`,
+        docId: 'consent_anesthesia',
+        docName: '麻醉知情同意书',
+        patientId: form.selectedPatientId,
+        patientName: form.patientName,
+        formData: { snapshot: JSON.stringify(form) },
+        richHtml: buildPrintHtml(),
+        doctorName: form.doctorName || '',
+        doctorSigned: Boolean(form.doctorSigned),
+        status: 'saved',
+        createdAt: now,
+        updatedAt: now,
+      });
+      toast.success('麻醉同意书已保存并同步云端，可在历史记录中查看和打印');
+      setHistoryOpen(true);
     } catch {
       toast.error('保存失败');
     }
@@ -462,6 +486,18 @@ export default function ConsentAnesthesiaPage() {
            <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
              <Eye className="w-4 h-4 mr-1" /> 预览
            </Button>
+           <Button variant="outline" onClick={() => setHistoryOpen(true)}>
+             <FileText className="w-4 h-4 mr-1" /> 历史记录
+           </Button>
+           <ConsentAiFillButton
+             docTitle="麻醉知情同意书"
+             context={`患者${form.patientName}，${form.patientGender}，${form.patientAge}岁，科室${form.department}，床号${form.bedNo}，术前诊断${form.preDiagnosis}，拟行手术${form.surgeries.join('、')}，麻醉方式${form.anesthesia}`}
+             fields={[
+               { key: 'otherRisks', label: '其他风险与并发症', hint: '除已勾选风险外需补充说明的风险，分条书写' },
+               { key: 'consentOpinion', label: '患方理解与意见', hint: '患方对麻醉方式、风险及配合事项的理解与同意表述' },
+             ]}
+             onFill={(data) => setForm((prev) => ({ ...prev, ...data }))}
+           />
            <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
              <Edit3 className="w-4 h-4 mr-1" /> 编辑
            </Button>
@@ -969,6 +1005,13 @@ export default function ConsentAnesthesiaPage() {
           }}
         />
       </A4DocumentDialog>
+      <ConsentHistoryDialog
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        patientId={form.selectedPatientId}
+        docId="consent_anesthesia"
+        title="麻醉知情同意书"
+      />
     </div>
   );
 }

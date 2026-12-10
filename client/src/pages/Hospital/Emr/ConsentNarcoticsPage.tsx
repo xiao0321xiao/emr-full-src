@@ -26,6 +26,8 @@ import { getAiHealth, aiChat } from '@client/src/api/ai';
 import { stripThink, cleanDocMarkdown } from '@client/src/utils/ai-parse';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
+import { saveDocRecord } from '@client/src/utils/doc-storage';
+import { ConsentHistoryDialog } from './components/ConsentHistoryDialog';
 import { exportXiangyaImage } from '@client/src/utils/xiangya-print';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
@@ -118,6 +120,7 @@ export default function ConsentNarcoticsPage() {
   });
   const [editOpen, setEditOpen] = useState(true);
   const [viewOpen, setViewOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [aiEnabled, setAiEnabled] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
 
@@ -435,10 +438,30 @@ export default function ConsentNarcoticsPage() {
     printDocument(buildPrintHtml(), '麻醉药品第一类精神药品使用知情同意书');
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
-      toast.success('知情同意书已保存至本地');
+      if (!form.selectedPatientId) {
+        toast.error('请先选择患者再保存');
+        return;
+      }
+      const now = new Date().toISOString();
+      await saveDocRecord({
+        id: `doc_consent_narcotics_${form.selectedPatientId}_${Date.now()}`,
+        docId: 'consent_narcotics',
+        docName: '麻醉药品第一类精神药品使用知情同意书',
+        patientId: form.selectedPatientId,
+        patientName: form.patientName,
+        formData: { snapshot: JSON.stringify(form) },
+        richHtml: buildPrintHtml(),
+        doctorName: form.doctorName || '',
+        doctorSigned: Boolean(form.doctorSigned),
+        status: 'saved',
+        createdAt: now,
+        updatedAt: now,
+      });
+      toast.success('知情同意书已保存并同步云端，可在历史记录中查看和打印');
+      setHistoryOpen(true);
     } catch {
       toast.error('保存失败');
     }
@@ -499,6 +522,10 @@ export default function ConsentNarcoticsPage() {
           <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
             <Edit3 className="w-4 h-4 mr-1" />
             编辑
+          </Button>
+          <Button variant="outline" onClick={() => setHistoryOpen(true)}>
+            <FileText className="w-4 h-4 mr-1" />
+            历史记录
           </Button>
           <Button variant="default" onClick={() => { handleSave(); setEditOpen(false); }}>
             <Save className="w-4 h-4 mr-1" />
@@ -832,6 +859,13 @@ export default function ConsentNarcoticsPage() {
           }}
         />
       </A4DocumentDialog>
+      <ConsentHistoryDialog
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        patientId={form.selectedPatientId}
+        docId="consent_narcotics"
+        title="麻醉药品第一类精神药品使用知情同意书"
+      />
 
       <style>{`
         @media print {

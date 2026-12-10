@@ -44,6 +44,9 @@ import {
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
 import { printDocument } from './utils/print-utils';
+import ConsentAiFillButton from './components/ConsentAiFillButton';
+import { saveDocRecord } from '@client/src/utils/doc-storage';
+import { ConsentHistoryDialog } from './components/ConsentHistoryDialog';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, loadIcd10, type IcdEntry } from '@client/src/data/icd-search';
 import {
@@ -136,6 +139,7 @@ export default function ConsentCriticalPage() {
   });
   const [editOpen, setEditOpen] = useState(true);
   const [viewOpen, setViewOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -343,10 +347,30 @@ export default function ConsentCriticalPage() {
     printDocument(buildPrintHtml(), '病危病重通知书');
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
-      toast.success('通知书已保存至本地');
+      if (!form.selectedPatientId) {
+        toast.error('请先选择患者再保存');
+        return;
+      }
+      const now = new Date().toISOString();
+      await saveDocRecord({
+        id: `doc_consent_critical_${form.selectedPatientId}_${Date.now()}`,
+        docId: 'consent_critical',
+        docName: '病危病重通知书',
+        patientId: form.selectedPatientId,
+        patientName: form.patientName,
+        formData: { snapshot: JSON.stringify(form) },
+        richHtml: buildPrintHtml(),
+        doctorName: form.doctorName || '',
+        doctorSigned: Boolean(form.doctorSigned),
+        status: 'saved',
+        createdAt: now,
+        updatedAt: now,
+      });
+      toast.success('病危病重通知书已保存并同步云端，可在历史记录中查看和打印');
+      setHistoryOpen(true);
     } catch {
       toast.error('保存失败');
     }
@@ -398,6 +422,19 @@ export default function ConsentCriticalPage() {
           <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
             <Eye className="w-4 h-4 mr-1" /> 预览
           </Button>
+          <Button variant="outline" onClick={() => setHistoryOpen(true)}>
+            <FileText className="w-4 h-4 mr-1" /> 历史记录
+          </Button>
+          <ConsentAiFillButton
+            docTitle="病危病重通知书"
+            context={`患者${form.patientName}，${form.patientGender}，${form.patientAge}岁，科室${form.department}，床号${form.bedNo}，诊断${form.diagnosis}，目前病情${form.condition}`}
+            fields={[
+              { key: 'condition', label: '目前病情与主要表现', hint: '客观描述当前危重程度、生命体征与精神症状' },
+              { key: 'measures', label: '已采取的抢救与治疗措施', hint: '分条列出监护、用药、约束、会诊等措施' },
+              { key: 'known', label: '家属已知情内容', hint: '说明已向家属告知的病情、风险与预后' },
+            ]}
+            onFill={(data) => setForm((prev) => ({ ...prev, ...data }))}
+          />
           <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
             <Edit3 className="w-4 h-4 mr-1" /> 编辑
           </Button>
@@ -850,6 +887,13 @@ export default function ConsentCriticalPage() {
           }}
         />
       </A4DocumentDialog>
+      <ConsentHistoryDialog
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        patientId={form.selectedPatientId}
+        docId="consent_critical"
+        title="病危病重通知书"
+      />
     </div>
   );
 }
