@@ -693,7 +693,6 @@ const COURSE_RECORD_STYLES = `
   }
   .cr-patient-info {
     border-top: 1.5px solid #1a202c;
-    border-bottom: 1.5px solid #1a202c;
     padding: 8px 2px;
     margin-bottom: 14px;
   }
