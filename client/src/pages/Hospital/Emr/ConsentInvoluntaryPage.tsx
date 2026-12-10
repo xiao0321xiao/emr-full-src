@@ -894,7 +894,7 @@ export default function ConsentInvoluntaryPage() {
                             className="relative inline-block text-center"
                             style={{ 
                               minWidth: '60mm',
-                              padding: '20mm 18mm 18mm',
+                              padding: '12mm 15mm 15mm 18mm',
                               breakInside: 'avoid',
                               pageBreakInside: 'avoid',
                               overflow: 'visible',

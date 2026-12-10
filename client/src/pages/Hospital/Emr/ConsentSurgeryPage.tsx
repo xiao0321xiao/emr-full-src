@@ -2012,7 +2012,7 @@ export default function ConsentSurgeryPage() {
           fontSize: '14px',
           lineHeight: 1.8,
           color: '#000',
-          padding: '20mm 18mm 18mm',
+          padding: '12mm 15mm 15mm 18mm',
           boxSizing: 'border-box',
         }}
       >
@@ -2363,7 +2363,7 @@ export default function ConsentSurgeryPage() {
               display: 'inline-block',
               minWidth: '60mm',
               textAlign: 'center',
-              padding: '20mm 18mm 18mm',
+              padding: '12mm 15mm 15mm 18mm',
               breakInside: 'avoid',
               pageBreakInside: 'avoid',
               overflow: 'visible',
