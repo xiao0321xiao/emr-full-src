@@ -424,9 +424,15 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
         {!hideLabel && defaultLabel && <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{defaultLabel}：</span>}
         <span
           className="inline-flex items-center justify-center h-9 overflow-visible"
-          style={{ width }}
+          style={{ width, minWidth: selectedNames.length ? undefined : 96 }}
         >
-          <SignatureGroup />
+          {selectedNames.length > 0 ? (
+            <SignatureGroup />
+          ) : (
+            <span className="text-xs text-slate-400 border-b border-dashed border-slate-400 px-2 leading-6 whitespace-nowrap">
+              点击选择
+            </span>
+          )}
         </span>
       </button>
     );

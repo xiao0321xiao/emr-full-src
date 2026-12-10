@@ -824,7 +824,10 @@ export default function EmrRoundsPage() {
         docTitle="上级医师查房记录"
         patient={patient}
         currentText={editorContent}
-        onApply={setEditorContent}
+        onApply={(text) => {
+          if (!showEditor) handleOpenEditorNew();
+          setEditorContent(text);
+        }}
       />
     </div>
   );

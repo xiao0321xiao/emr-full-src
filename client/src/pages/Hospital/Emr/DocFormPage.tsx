@@ -4005,9 +4005,10 @@ function renderFormSections(
             resize: 'vertical',
             overflow: 'auto',
             whiteSpace: isScoreField ? 'pre-wrap' : 'normal',
-            border: '1px solid #d5dbe5',
-            borderRadius: '4px',
-            background: '#fff',
+            border: 'none',
+            borderBottom: '1px solid #cbd5e1',
+            borderRadius: 0,
+            background: 'transparent',
             outline: 'none',
           }}
         ref={(el) => {
@@ -4079,7 +4080,7 @@ function renderFormSections(
           display: 'flex',
           flexWrap: stacked ? 'wrap' : 'nowrap',
           flexDirection: stacked ? 'column' : 'row',
-          alignItems: stacked ? 'flex-start' : 'center',
+          alignItems: stacked || field.type === 'textarea' ? 'flex-start' : 'center',
           gap: stacked ? '2px' : '4px',
           width: '100%',
           minWidth: 0,
@@ -4093,12 +4094,13 @@ function renderFormSections(
             className={`text-slate-700 ${isSelectorField ? 'doc-selector-label' : ''} ${signatureField ? 'doc-signature-label' : ''}`}
             contentEditable={false}
             style={{
-              flex: '0 0 112px',
-              width: '112px',
-              minWidth: '112px',
+              flex: '0 0 auto',
+              width: 'auto',
+              minWidth: '4.6em',
+              maxWidth: '7.2em',
               display: 'inline-flex',
               alignItems: 'center',
-              alignSelf: stacked ? 'flex-start' : 'center',
+              alignSelf: stacked || field.type === 'textarea' ? 'flex-start' : 'center',
               whiteSpace: 'nowrap',
               textAlign: 'left',
               userSelect: 'none',
@@ -4128,7 +4130,7 @@ function renderFormSections(
             width: stacked ? '100%' : undefined,
             minWidth: 0,
             maxWidth: '100%',
-            overflow: isDiagnosisField(field) ? 'visible' : 'hidden',
+            overflow: 'visible',
             boxSizing: 'border-box',
             background: 'transparent',
             display: 'flex',
@@ -5592,3 +5594,4 @@ function buildSurgerySafetyPrint(
     ${signTable}
   `;
 }
+
