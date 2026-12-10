@@ -24,6 +24,7 @@ import {
   printDocument,
   getPrintSignBlockCss,
   buildPrintSignatureBlock,
+  buildPrintInfoBar,
   escapePrintHtml,
 } from './utils/print-utils';
 import { showConfirm } from '@lark-apaas/client-toolkit';
@@ -153,7 +154,7 @@ export default function EmrDischargeSummaryPage() {
 <html><head><meta charset="utf-8">
 <title>出院小结</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
+  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${DOCUMENT_HEADER_CSS}
   .print-patient-info { text-align: left; font-size: 12px; color: #1a202c; line-height: 1.8; margin-bottom: 16px; }
@@ -165,15 +166,21 @@ export default function EmrDischargeSummaryPage() {
   img { max-width: 100%; }
 </style></head><body>
   ${buildDocumentHeaderHtml({ title: '出院小结', titleEn: 'DISCHARGE SUMMARY', emblemUrl })}
-  <div class="print-patient-info">
-    <div>姓名：${escapePrintHtml(patient?.name || '')} &nbsp; 性别：${escapePrintHtml(patient?.gender || '')} &nbsp; 年龄：${formatAge(patient?.age)}</div>
-    <div>科别：${escapePrintHtml(patient?.department || '')} &nbsp; 病区：${escapePrintHtml(ward || '')} &nbsp; 床号：${escapePrintHtml(patient?.bedNo || '')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${escapePrintHtml(patient?.patientNo || '')}</div>
-    <div>入院：${escapePrintHtml(formatDateTime(patient?.admissionDate) || '')} &nbsp; 出院：-</div>
-  </div>
+  ${buildPrintInfoBar([
+    { label: '姓名', value: patient?.name || '' },
+    { label: '性别', value: patient?.gender || '' },
+    { label: '年龄', value: formatAge(patient?.age) },
+    { label: '科别', value: patient?.department || '' },
+    { label: '病区', value: ward || '' },
+    { label: '床号', value: patient?.bedNo || '' },
+    { label: getPatientNoLabel(patient?.patientNo || ''), value: patient?.patientNo || '' },
+    { label: '入院日期', value: formatDateTime(patient?.admissionDate) || '' },
+    { label: '出院日期', value: formatDateTime((patient as any)?.dischargeDate) || '' },
+  ], 6)}
   <div class="print-body">
     <pre class="print-pre">${escapePrintHtml(content)}</pre>
   </div>
-  ${buildPrintSignatureBlock(signingDoctor, signImgUrl, today)}
+  ${buildPrintSignatureBlock(signingDoctor, signImgUrl, today.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$1年$2月$3日'))}
 </body></html>
     `;
   };

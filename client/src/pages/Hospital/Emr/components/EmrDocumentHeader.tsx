@@ -80,6 +80,14 @@ export function EmrDocumentHeader({
   const dischargeDate = dischargeDateValue
     ? formatDateTime(dischargeDateValue)
     : formatDateTime(patient?.dischargeDate);
+  const isRealValue = (value: string) => {
+    const text = String(value || '').trim();
+    return text !== '' && !/^[-—–]+$/.test(text);
+  };
+  const showPatientNo = isRealValue(patientNo);
+  const showAdmitDate = isRealValue(admitDate);
+  const showDischargeDate = isRealValue(dischargeDate);
+  const showSecondRow = showPatientNo || showAdmitDate || showDischargeDate || Boolean(extraRightInfo);
 
   const dash = '';
 
@@ -143,7 +151,8 @@ export function EmrDocumentHeader({
             床号：<span style={{ display: 'inline-block', flex: 1, minWidth: '3em', maxWidth: '6em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center' }}>{finalBedNo}</span>
           </div>
         </div>
-        {/* 第二行：住院号 / 入院日期 / 出院日期 */}
+        {/* 第二行：住院号 / 入院日期 / 出院日期；空值与「-」不显示 */}
+        {showSecondRow && (
         <div
           style={{
             display: 'flex',
@@ -151,24 +160,35 @@ export function EmrDocumentHeader({
             justifyContent: 'space-between',
           }}
         >
-          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 2 }}>
-            {patientNoLabel}：<span style={{ display: 'inline-block', flex: 1, minWidth: '8em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{patientNo}</span>
-          </div>
-          <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
+          {showPatientNo && (
+            <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 2 }}>
+              {patientNoLabel}：<span style={{ display: 'inline-block', flex: 1, minWidth: '8em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{patientNo}</span>
+            </div>
+          )}
+          {showPatientNo && (extraRightInfo || showAdmitDate || showDischargeDate) && (
+            <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
+          )}
           {extraRightInfo && (
             <>
               <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 1 }}>{extraRightInfo}</div>
-              <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
+              {(showAdmitDate || showDischargeDate) && <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>}
             </>
           )}
-          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 3 }}>
-            {admissionDateLabel}：<span style={{ display: 'inline-block', flex: 1, minWidth: '12em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{admitDate}</span>
-          </div>
-          <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
-          <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 3 }}>
-            出院日期：<span style={{ display: 'inline-block', flex: 1, minWidth: '12em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{dischargeDate}</span>
-          </div>
+          {showAdmitDate && (
+            <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 3 }}>
+              {admissionDateLabel}：<span style={{ display: 'inline-block', flex: 1, minWidth: '12em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{admitDate}</span>
+            </div>
+          )}
+          {showAdmitDate && showDischargeDate && (
+            <span style={{ margin: '0 4px', flexShrink: 0 }}>　</span>
+          )}
+          {showDischargeDate && (
+            <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 3 }}>
+              出院日期：<span style={{ display: 'inline-block', flex: 1, minWidth: '12em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{dischargeDate}</span>
+            </div>
+          )}
         </div>
+        )}
       </div>
     </div>
   );
@@ -220,6 +240,24 @@ export function formatIsoDate(dateStr: string | undefined | null): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+/** 文书屏幕签名区的日期：纯日期统一显示为“YYYY年MM月DD日”，已带中文/时间的只取年月日 */
+function formatSignatureDate(dateStr: string | undefined | null): string {
+  if (!dateStr) return '';
+  const cn = String(dateStr).match(/^(\d{4})年(\d{1,2})月(\d{1,2})日/);
+  if (cn) {
+    const [, y, m, d] = cn;
+    return `${y}年${m.padStart(2, '0')}月${d.padStart(2, '0')}日`;
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(dateStr) || /^\d{4}\/\d{2}\/\d{2}$/.test(dateStr)) {
+    const [y, m, d] = dateStr.split(/[-\/]/);
+    return `${y}年${m}月${d}日`;
+  }
+  const d = new Date(dateStr);
+  if (isNaN(d.getTime())) return dateStr;
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}年${pad(d.getMonth() + 1)}月${pad(d.getDate())}日`;
+}
+
 export function EmrSignatureBlock({
   signingDoctor,
   signatureImgSrc,
@@ -233,7 +271,7 @@ export function EmrSignatureBlock({
   onSelectDoctor,
   onRevoke,
 }: EmrSignatureBlockProps) {
-  const dateStr = dateValue ? formatIsoDate(dateValue) : getTodayDateString();
+  const dateStr = dateValue ? formatSignatureDate(dateValue) : getTodayDateString();
   const dash = '';
 
   const labelWidth = 80;
@@ -311,7 +349,21 @@ export function EmrSignatureBlock({
                   onRevoke={onRevoke}
                 />
               ) : signingDoctor ? (
-                <>
+                signatureImgSrc ? (
+                  <Image
+                    src={signatureImgSrc}
+                    alt={signingDoctor}
+                    title={signingDoctor}
+                    style={{
+                      height: '30px',
+                      width: 'auto',
+                      maxWidth: '140px',
+                      objectFit: 'contain',
+                      verticalAlign: 'middle',
+                      backgroundColor: 'transparent',
+                    }}
+                  />
+                ) : (
                   <span
                     style={{
                       whiteSpace: 'nowrap',
@@ -323,21 +375,7 @@ export function EmrSignatureBlock({
                   >
                     {signingDoctor}
                   </span>
-                  {signatureImgSrc && (
-                    <Image
-                      src={signatureImgSrc}
-                      alt="电子签名"
-                      style={{
-                        height: '38px',
-                        width: 'auto',
-                        objectFit: 'contain',
-                        verticalAlign: 'bottom',
-                        backgroundColor: 'transparent',
-                        marginLeft: '5px',
-                      }}
-                    />
-                  )}
-                </>
+                )
               ) : (
                 <span style={{ color: '#94a3b8' }}>{dash}</span>
               )}
