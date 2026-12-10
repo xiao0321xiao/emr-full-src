@@ -1445,7 +1445,15 @@ export class HisService implements OnModuleInit {
       .limit(1);
     if (!newBed) throw new NotFoundException('目标床位不存在');
     if (newBed.status === 'occupied' && newBed.id !== inpatient.bedId) {
-      throw new ConflictException('目标床位已被占用');
+      /* 床位状态可能是旧数据（患者已出院但床位没释放）：只有真的还有在院患者占用时才拒绝 */
+      const [occupant] = await this.db
+        .select({ id: hisInpatients.id, patientName: hisInpatients.patientName })
+        .from(hisInpatients)
+        .where(and(eq(hisInpatients.bedId, newBed.id), eq(hisInpatients.status, 'admitted')))
+        .limit(1);
+      if (occupant && occupant.id !== inpatientId) {
+        throw new ConflictException(`目标床位已被 ${occupant.patientName || '其他患者'} 占用`);
+      }
     }
 
     await this.db.transaction(async (tx) => {

@@ -76,6 +76,7 @@ const UserProfilePage = React.lazy(() => import('./pages/User/ProfilePage'));
 const HisLayout = React.lazy(() => import('./components/HisLayout'));
 const HisDashboardPage = React.lazy(() => import('./pages/His/Dashboard/HisDashboardPage'));
 const AdmissionPage = React.lazy(() => import('./pages/His/Inpatient/AdmissionPage'));
+const InpatientStationPage = React.lazy(() => import('./pages/His/Inpatient/InpatientStationPage'));
 const InpatientListPage = React.lazy(() => import('./pages/His/Inpatient/InpatientListPage'));
 const BedsPage = React.lazy(() => import('./pages/His/Inpatient/BedsPage'));
 const DischargePage = React.lazy(() => import('./pages/His/Inpatient/DischargePage'));
@@ -428,6 +429,7 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/his\/outpatient\/records$/, title: '门诊病历' },
   { pattern: /^\/his\/outpatient\/triage$/, title: '分诊台' },
   { pattern: /^\/his\/inpatient\/admission$/, title: '入院登记' },
+  { pattern: /^\/his\/inpatient\/station$/, title: '住院工作站' },
   { pattern: /^\/his\/inpatient\/list$/, title: '住院患者列表' },
   { pattern: /^\/his\/inpatient\/beds$/, title: '床位管理' },
   { pattern: /^\/his\/inpatient\/discharge$/, title: '出院办理' },
@@ -651,6 +653,7 @@ const RoutesComponent = () => {
           <Route index element={<HisDashboardPage />} />
           <Route path="dashboard" element={<HisDashboardPage />} />
           <Route path="inpatient" element={<InpatientListPage />} />
+          <Route path="inpatient/station" element={<InpatientStationPage />} />
           <Route path="inpatient/admission" element={<AdmissionPage />} />
           <Route path="inpatient/beds" element={<BedsPage />} />
           <Route path="inpatient/discharge" element={<DischargePage />} />

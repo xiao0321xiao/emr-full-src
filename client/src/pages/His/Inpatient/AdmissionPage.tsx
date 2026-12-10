@@ -674,6 +674,14 @@ export default function AdmissionPage() {
           if (bed.status === 'empty') stat.available += 1;
           wardMap.set(wardName, stat);
         }
+        /* 床位编制可能只录了部分病区，未建床的病区也要能选，按科室补齐 5 个病区 */
+        const deptName = departments.find((d) => d.id === selectedDeptId)?.name;
+        if (deptName) {
+          for (let i = 1; i <= 5; i++) {
+            const wardName = generateWardName(deptName, i);
+            if (!wardMap.has(wardName)) wardMap.set(wardName, { total: 0, available: 0 });
+          }
+        }
         setWardOptions(
           Array.from(wardMap.entries())
             .sort(([a], [b]) => a.localeCompare(b, 'zh-CN'))
@@ -703,7 +711,7 @@ export default function AdmissionPage() {
       }
     };
     void load();
-  }, [selectedDeptId, bedIdParam, selectedWard]);
+  }, [selectedDeptId, bedIdParam, selectedWard, departments]);
 
   useEffect(() => {
     if (!outpatientDeptId) {
