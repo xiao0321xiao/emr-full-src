@@ -847,10 +847,20 @@ export const DOC_STYLES = `
 
 /* ---------- 打印优化 ---------- */
 @media print {
+  @page { size: A4 portrait; margin: 15mm 20mm; }
+  html, body { margin: 0 !important; padding: 0 !important; }
+  /* 屏幕态固定 794×1123 只用于编辑预览。
+     打印时若保留 794px 宽 + 48/52 padding + 1123 最小高，
+     实际内容会超过可打印区，第一页明明有空间也会被推到第二页。 */
   .doc-full-document {
+    width: 100% !important;
+    min-height: 0 !important;
+    height: auto !important;
+    margin: 0 !important;
+    padding: 0 !important;
     box-shadow: none;
-    padding: 0;
   }
+  .doc-body { page-break-inside: auto; }
   .doc-field-textarea {
     border: none;
     border-bottom: 1px solid #1a202c;
