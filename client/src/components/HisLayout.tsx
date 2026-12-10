@@ -244,13 +244,19 @@ const menuItems: MenuItem[] = [
       { key: 'qc-clinic', label: '门诊病历质控', path: '/his/qc/clinic-records' },
     ],
   },
-  // 七、住院
+  // 七、住院工作站（独立一级模块）
+  {
+    key: 'inpatient-station',
+    label: '住院工作站',
+    icon: <LayoutGrid size={18} />,
+    path: '/hospital/inpatient-station',
+  },
+  // 七A、住院管理
   {
     key: 'inpatient',
     label: '住院管理',
     icon: <BedDouble size={18} />,
     children: [
-      { key: 'inpatient-station', label: '住院工作站', path: '/his/inpatient/station' },
       { key: 'inpatient-list', label: '在院患者', path: '/his/inpatient' },
       { key: 'admission', label: '入院登记', path: '/his/inpatient/admission' },
       { key: 'beds', label: '床位管理', path: '/his/inpatient/beds' },

@@ -63,6 +63,17 @@ ${PRINT_HEADER_CSS}
       flex: 1 1 0%;
       min-width: 0;
     }
+    /* 六列信息按内容分配宽度：科别/病区不能被平均列宽压成两行，
+       住院号较长单独加宽，日期列保持可读。 */
+    .xy-patient-row-6 .xy-patient-item:nth-child(1) { flex: 1.15 1 0%; }
+    .xy-patient-row-6 .xy-patient-item:nth-child(2) { flex: 0.8 1 0%; }
+    .xy-patient-row-6 .xy-patient-item:nth-child(3) { flex: 0.75 1 0%; }
+    .xy-patient-row-6 .xy-patient-item:nth-child(4) { flex: 1.25 1 0%; }
+    .xy-patient-row-6 .xy-patient-item:nth-child(5) { flex: 1.35 1 0%; }
+    .xy-patient-row-6 .xy-patient-item:nth-child(6) { flex: 0.8 1 0%; }
+    .xy-patient-row-3 .xy-patient-item:nth-child(1) { flex: 1.5 1 0%; }
+    .xy-patient-row-3 .xy-patient-item:nth-child(2),
+    .xy-patient-row-3 .xy-patient-item:nth-child(3) { flex: 1.1 1 0%; }
     .xy-patient-label,
     .print-label {
       white-space: nowrap;
@@ -112,11 +123,14 @@ ${PRINT_HEADER_CSS}
     /* 签名区（统一使用 print-* 类体系）
      * 格式：打印体名字在左 + 电子签名图在右
      * 日期标签：日　　期：（4个全角空格+冒号）
+     * 注意：整块不能用 page-break-inside: avoid，否则页尾明明有空间也会被整体推到下一页；
+     * 改为按行 avoid，保证每一行签名不被拆开即可。
      */
     .xy-signature-block,
     .print-signature-block {
-      margin-top: 28px;
-      page-break-inside: avoid;
+      margin-top: 12px;
+      page-break-inside: auto;
+      break-inside: auto;
     }
     .xy-signature-row,
     .print-signature-row {
@@ -124,6 +138,8 @@ ${PRINT_HEADER_CSS}
       justify-content: space-between;
       margin-bottom: 14px;
       gap: 24px;
+      page-break-inside: avoid;
+      break-inside: avoid;
     }
     .xy-signature-col,
     .print-signature-col {

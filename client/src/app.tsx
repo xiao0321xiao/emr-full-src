@@ -76,7 +76,7 @@ const UserProfilePage = React.lazy(() => import('./pages/User/ProfilePage'));
 const HisLayout = React.lazy(() => import('./components/HisLayout'));
 const HisDashboardPage = React.lazy(() => import('./pages/His/Dashboard/HisDashboardPage'));
 const AdmissionPage = React.lazy(() => import('./pages/His/Inpatient/AdmissionPage'));
-const InpatientStationPage = React.lazy(() => import('./pages/His/Inpatient/InpatientStationPage'));
+const InpatientStationLayout = React.lazy(() => import('./pages/His/Inpatient/InpatientStationLayout'));
 const InpatientListPage = React.lazy(() => import('./pages/His/Inpatient/InpatientListPage'));
 const BedsPage = React.lazy(() => import('./pages/His/Inpatient/BedsPage'));
 const DischargePage = React.lazy(() => import('./pages/His/Inpatient/DischargePage'));
@@ -653,7 +653,8 @@ const RoutesComponent = () => {
           <Route index element={<HisDashboardPage />} />
           <Route path="dashboard" element={<HisDashboardPage />} />
           <Route path="inpatient" element={<InpatientListPage />} />
-          <Route path="inpatient/station" element={<InpatientStationPage />} />
+          <Route path="inpatient/station" element={<Navigate to="/hospital/inpatient-station" replace />} />
+          <Route path="inpatient/station/*" element={<Navigate to="/hospital/inpatient-station" replace />} />
           <Route path="inpatient/admission" element={<AdmissionPage />} />
           <Route path="inpatient/beds" element={<BedsPage />} />
           <Route path="inpatient/discharge" element={<DischargePage />} />
@@ -734,6 +735,35 @@ const RoutesComponent = () => {
         </Route>
         <Route path="hospital" element={<HisAuthGuard><Outlet /></HisAuthGuard>}>
           <Route index element={<HospitalNavPage />} />
+          {/* 住院工作站：独立板块，只带自己的左侧目录，不套 HIS 全站菜单 */}
+          <Route path="inpatient-station" element={<InpatientStationLayout />}>
+            <Route index element={<InpatientListPage />} />
+            <Route path="admission" element={<AdmissionPage />} />
+            <Route path="list" element={<InpatientListPage />} />
+            <Route path="beds" element={<BedsPage />} />
+            <Route path="discharge" element={<DischargePage />} />
+            <Route path="transfer" element={<TransferPage />} />
+            <Route path="emr" element={<InpatientEmrPage />} />
+            <Route path="course-record" element={<CourseRecordPage />} />
+            <Route path="emr/first-course" element={<EmrFirstCoursePage />} />
+            <Route path="emr/daily-course" element={<EmrDailyCoursePage />} />
+            <Route path="emr/rounds" element={<EmrRoundsPage />} />
+            <Route path="emr/admission-note" element={<EmrAdmissionNotePage />} />
+            <Route path="emr/discharge-summary" element={<EmrDischargeSummaryPage />} />
+            <Route path="emr/consent/surgery" element={<ConsentSurgeryPage />} />
+            <Route path="emr/consent/anesthesia" element={<ConsentAnesthesiaPage />} />
+            <Route path="doctor/orders" element={<OrdersPage />} />
+            <Route path="doctor/progress" element={<ProgressPage />} />
+            <Route path="nurse/execute" element={<ExecutePage />} />
+            <Route path="nurse/vital" element={<VitalPage />} />
+            <Route path="nurse/nursing" element={<NursingPage />} />
+            <Route path="nurse/bed-board" element={<BedBoardPage />} />
+            <Route path="orders" element={<EmrOrdersPage />} />
+            <Route path="orders/long-term" element={<EmrLongTermOrdersPage />} />
+            <Route path="orders/temporary" element={<EmrTemporaryOrdersPage />} />
+            <Route path="orders/execution" element={<EmrOrderExecutionPage />} />
+            <Route path="prescription" element={<EmrPrescriptionPage />} />
+          </Route>
           <Route path="emr" element={<EmrLayout />}>
             <Route index element={<EmrDashboardPage />} />
             <Route path="dashboard" element={<EmrDashboardPage />} />

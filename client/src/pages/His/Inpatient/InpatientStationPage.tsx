@@ -286,11 +286,11 @@ export default function InpatientStationPage() {
               </CardHeader>
               <CardContent className="space-y-4 pt-4">
                 <div className="grid grid-cols-2 gap-2 md:grid-cols-3 xl:grid-cols-6">
-                  <Button variant="outline" onClick={() => goto('/hospital/emr/inpatient')}><FileText className="mr-1 h-4 w-4" /> 住院病历</Button>
-                  <Button variant="outline" onClick={() => goto('/hospital/emr/inpatient/course-record')}><Stethoscope className="mr-1 h-4 w-4" /> 病程记录</Button>
-                  <Button variant="outline" onClick={() => goto('/hospital/emr/orders')}><Syringe className="mr-1 h-4 w-4" /> 开药 / 医嘱</Button>
+                  <Button variant="outline" onClick={() => goto('/his/inpatient/station/emr')}><FileText className="mr-1 h-4 w-4" /> 住院病历</Button>
+                  <Button variant="outline" onClick={() => goto('/his/inpatient/station/course-record')}><Stethoscope className="mr-1 h-4 w-4" /> 病程记录</Button>
+                  <Button variant="outline" onClick={() => goto('/his/inpatient/station/orders')}><Syringe className="mr-1 h-4 w-4" /> 开药 / 医嘱</Button>
                   <Button variant="outline" onClick={() => goto('/his/nurse/nursing')}><ClipboardList className="mr-1 h-4 w-4" /> 护理记录</Button>
-                  <Button variant="outline" onClick={() => goto('/his/inpatient/discharge')}><LogOut className="mr-1 h-4 w-4" /> 办理出院</Button>
+                  <Button variant="outline" onClick={() => goto('/his/inpatient/station/discharge')}><LogOut className="mr-1 h-4 w-4" /> 办理出院</Button>
                   <Button variant="outline" onClick={() => goto('/hospital/emr/consent/surgery')}><Printer className="mr-1 h-4 w-4" /> 知情同意书</Button>
                 </div>
 
@@ -298,7 +298,7 @@ export default function InpatientStationPage() {
                   <div>
                     <div className="mb-2 flex items-center justify-between">
                       <h3 className="text-sm font-semibold text-slate-700">住院病历文书（{docs.length}）</h3>
-                      <Button size="sm" variant="ghost" onClick={() => goto('/hospital/emr/inpatient')}>查看全部</Button>
+                      <Button size="sm" variant="ghost" onClick={() => goto('/his/inpatient/station/emr')}>查看全部</Button>
                     </div>
                     <div className="divide-y rounded-md border">
                       {docs.length === 0 ? (
@@ -317,7 +317,7 @@ export default function InpatientStationPage() {
                   <div>
                     <div className="mb-2 flex items-center justify-between">
                       <h3 className="text-sm font-semibold text-slate-700">病程记录（{progressNotes.length}）</h3>
-                      <Button size="sm" variant="ghost" onClick={() => goto('/hospital/emr/inpatient/course-record')}>去书写</Button>
+                      <Button size="sm" variant="ghost" onClick={() => goto('/his/inpatient/station/course-record')}>去书写</Button>
                     </div>
                     <div className="divide-y rounded-md border">
                       {progressNotes.length === 0 ? (
@@ -340,7 +340,7 @@ export default function InpatientStationPage() {
                 <div>
                   <div className="mb-2 flex items-center justify-between">
                     <h3 className="text-sm font-semibold text-slate-700">医嘱（{orders.length}）</h3>
-                    <Button size="sm" variant="ghost" onClick={() => goto('/hospital/emr/orders')}>开药 / 调整医嘱</Button>
+                    <Button size="sm" variant="ghost" onClick={() => goto('/his/inpatient/station/orders')}>开药 / 调整医嘱</Button>
                   </div>
                   <div className="divide-y rounded-md border">
                     {orders.length === 0 ? (

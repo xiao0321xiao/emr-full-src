@@ -171,10 +171,10 @@ function SignatureItem({
 }) {
   const sigUrl = doctorName ? getSignatureByName(doctorName, 'doctor') : '';
 
-  // 统一签名尺寸：标签固定宽度右对齐（冒号对齐），下划线长度一致
-  const labelWidth = 72;
-  const valueWidth = 160;
-  const minUnderlineWidth = 120;
+  // 统一签名尺寸：标签列固定宽度左对齐（“医/日”同一起点、冒号同一起点），签名与日期值同一左起点
+  const labelWidth = 120;
+  const valueWidth = 190;
+  const minUnderlineWidth = 150;
   const gap = 6;
   const lineHeight = 26;
 
@@ -183,7 +183,7 @@ function SignatureItem({
     minWidth: labelWidth,
     flexShrink: 0,
     whiteSpace: 'nowrap',
-    textAlign: 'right',
+    textAlign: 'left',
     color: '#000',
     fontSize: '10.5pt',
     lineHeight: `${lineHeight}px`,
@@ -212,6 +212,7 @@ function SignatureItem({
     display: 'flex',
     alignItems: 'flex-end',
     gap: `${gap}px`,
+    width: '100%',
     color: '#000',
     marginBottom: '3px',
   };
@@ -222,7 +223,7 @@ function SignatureItem({
   };
 
   return (
-    <div className="progress-signature-item">
+    <div className="progress-signature-item" style={{ width: labelWidth + gap + valueWidth }}>
       <div style={rowStyle}>
         <span style={labelStyle}>{label}：</span>
         <div style={valueStyle}>

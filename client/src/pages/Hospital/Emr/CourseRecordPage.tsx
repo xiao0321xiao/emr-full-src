@@ -2,6 +2,7 @@ import { useState, useEffect, useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { useNavigate } from 'react-router-dom';
 import { formatPatientLine, deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
   Printer,
@@ -17,6 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Label } from '@client/src/components/ui/label';
 import { Input } from '@client/src/components/ui/input';
 import PatientSelect from '@client/src/components/PatientSelect';
+import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
 import { type Patient } from '@client/src/data/patients';
 import { useEmrPatient } from './EmrPatientContext';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -366,7 +368,7 @@ interface BuildCourseRecordHtmlParams {
 }
 
 const COURSE_RECORD_STYLES = `
-  @page { size: A4 portrait; margin: 15mm 20mm; }
+  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   .cr-view-container, .cr-view-container * { box-sizing: border-box; }
   /* 只作用于预览容器，不能写成 body —— 内联 <style> 会串到整个工作台，导致全站字体突变 */
   .cr-view-container {
@@ -401,18 +403,18 @@ const COURSE_RECORD_STYLES = `
   }
   /* 屏幕预览按 A4 页边距留白；打印时由 @page 承担，容器内边距归零 */
   @media screen {
-    .cr-page { padding: 15mm 20mm !important; }
+    .cr-page { padding: 20mm 18mm !important; }
   }
   @media print {
     .cr-page { padding: 0 !important; }
   }
-  .cr-view-container .cr-page { padding: 15mm 20mm; }
+  .cr-view-container .cr-page { padding: 20mm 18mm; }
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; }
-  /* 签名区整体贴右：块占满整行但每行内容右对齐，不再固定 298px 留出右侧空白 */
-  .print-sign-block { width: 100% !important; margin-left: 0 !important; margin-right: 0 !important; align-items: flex-end !important; }
-  .print-sign-row { width: auto !important; max-width: 100%; align-self: flex-end; }
-  .print-sign-label { width: auto !important; min-width: 80px !important; max-width: none !important; }
-  .print-sign-value { flex: 0 1 auto !important; min-width: 0 !important; }
+  /* 签名区固定块宽靠右，标签列等宽左对齐，签名与日期值同一左起点 */
+  .print-sign-block { width: 320px !important; margin-left: auto !important; margin-right: 0 !important; align-items: stretch !important; }
+  .print-sign-row { width: 100% !important; max-width: 100%; align-self: auto; }
+  .print-sign-label { width: 120px !important; min-width: 120px !important; max-width: 120px !important; text-align: left !important; font-weight: 400 !important; }
+  .print-sign-value { flex: 1 1 auto !important; min-width: 0 !important; }
   .print-sign-multi { white-space: nowrap !important; }
   .print-sign-sep { margin: 0 6px; font-size: 14px; color: #000; }
   /* 签名图固定 38px 高，禁止被其它页面的全局图片规则放大 */
@@ -747,9 +749,11 @@ const COURSE_RECORD_STYLES = `
 export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): string {
   const { notes, patient, hospitalName, hospitalEnName, emblemUrl, pageNumber = 1 } = params;
 
-  const ward = patient?.department ? deriveWardFromDept(patient.department) : '';
-  const bedNo = patient?.bedNo || '';
-  const patientNo = patient?.patientNo || '';
+  const stay = getPatientStayInfo(patient?.id);
+  const ward = patient?.ward || (patient as any)?.wardName || (patient as any)?.currentWardName || stay.ward || (patient?.department ? deriveWardFromDept(patient.department) : '');
+  const bedNo = patient?.bedNo || stay.bedNo || '';
+  const patientNo = patient?.inpatientNo || patient?.patientNo || (patient as any)?.inpatientNos?.[0] || '';
+  const dept = patient?.department || (patient as any)?.deptName || (patient as any)?.currentDeptName || (patient as any)?.admissionDeptName || stay.department || '';
 
   const notesHtml =
     notes.length === 0
@@ -770,7 +774,7 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
         hospitalName,
         hospitalEn: hospitalEnName,
         title: '病程记录',
-        showDivider: false,
+        showDivider: true,
         cnFontSize: 22,
         enFontSize: 11,
         titleFontSize: 22,
@@ -779,17 +783,19 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
         titleLetterSpacing: '0.15em',
         nameBlockWidthRatio: 0.8,
       })}
+      <div style="border-bottom:1px solid #000;padding-bottom:4px;margin-bottom:8px;">
       ${buildPrintInfoBar([
         { label: '姓名', value: patient?.name || '' },
         { label: '性别', value: patient?.gender || '' },
         { label: '年龄', value: formatAge(patient?.age) },
-        { label: '科别', value: patient?.department || '' },
+        { label: '科别', value: dept },
         { label: '病区', value: ward || '' },
         { label: '床号', value: bedNo || '' },
         { label: getPatientNoLabel(patientNo), value: patientNo || '' },
-        { label: '入院日期', value: String((patient as any)?.admissionDate || '').slice(0, 10) },
-        { label: '出院日期', value: String((patient as any)?.dischargeDate || '').slice(0, 10) },
+        { label: '入院日期', value: String((patient as any)?.admissionDate || stay.admissionDate || '').slice(0, 10) },
+        { label: '出院日期', value: String((patient as any)?.dischargeDate || stay.dischargeDate || '').slice(0, 10) },
       ], 6)}
+      </div>
     </div>
 
     <!-- 正文 -->
@@ -1198,6 +1204,49 @@ export default function CourseRecordPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AiDocWriterPanel
+        docKey="course_record"
+        docType="daily-course"
+        docTitle="病程记录（合并成册）"
+        patient={patient}
+        currentText={editingContent}
+        onApply={(text) => {
+          if (!patient?.id) {
+            toast.error('请先选择患者');
+            return;
+          }
+          // AI 写入必须生成一条有效的新病程：之前只填 editingContent、不生成 editingNoteId，
+          // 保存按钮会因 !editingNoteId 直接 return，表现为“AI 有结果但写不进病程记录”。
+          const now = new Date();
+          const pad = (n: number) => String(n).padStart(2, '0');
+          const dt = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+          const noteId = `ai_course_${Date.now()}`;
+          const key = `emr_daily_course_${patient.id}`;
+          try {
+            const raw = localStorage.getItem(key);
+            const list: any[] = raw ? JSON.parse(raw) : [];
+            list.push({
+              id: noteId,
+              date: dt,
+              doctor: '',
+              type: '病程记录',
+              content: text,
+            });
+            localStorage.setItem(key, JSON.stringify(list));
+          } catch {
+            toast.error('AI 内容写入失败');
+            return;
+          }
+          setEditingNoteId(noteId);
+          setEditingType('daily');
+          setEditingDatetime(dt);
+          setEditingContent(text);
+          setEditOpen(true);
+          setRefreshKey((k) => k + 1);
+          toast.success('AI 内容已写入日常病程记录');
+        }}
+      />
     </div>
   );
 }

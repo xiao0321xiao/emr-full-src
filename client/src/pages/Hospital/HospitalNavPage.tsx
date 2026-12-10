@@ -61,6 +61,7 @@ const defaultQuickNames = ['HIS系统', 'EMR电子病历', 'LIS检验', 'PACS影
 const allQuickSystems = [
   { name: 'HIS系统', path: '/his', icon: <Building2 size={18} />, color: 'bg-blue-600' },
   { name: 'EMR电子病历', path: '/hospital/emr', icon: <FileText size={18} />, color: 'bg-indigo-600' },
+  { name: '住院工作站', path: '/hospital/inpatient-station', icon: <BedDouble size={18} />, color: 'bg-emerald-600' },
   { name: 'LIS检验', path: '/hospital/lis', icon: <FlaskConical size={18} />, color: 'bg-emerald-600' },
   { name: 'PACS影像', path: '/hospital/pacs', icon: <Image size={18} />, color: 'bg-cyan-600' },
   { name: 'RIS放射系统', path: '/hospital/ris', icon: <Radio size={18} />, color: 'bg-teal-600' },
@@ -120,7 +121,7 @@ const categories: CategorySection[] = [
        {
          name: '住院工作站',
          description: '办理住院·住院医嘱·病程记录·住院管理',
-         path: '/his/inpatient/station',
+         path: '/hospital/inpatient-station',
          icon: <BedDouble size={28} />,
          color: 'from-[#065f46] to-[#059669]',
          iconBg: 'bg-emerald-500/20',

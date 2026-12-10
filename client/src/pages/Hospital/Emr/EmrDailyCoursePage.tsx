@@ -1,6 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
   FileText,
@@ -184,6 +185,8 @@ export default function EmrDailyCoursePage() {
   const [editingInlineId, setEditingInlineId] = useState<string | null>(null);
   // 就地编辑的本地草稿（编辑态下实时变化，失焦时保存）
   const [inlineDraft, setInlineDraft] = useState<string>('');
+  /** 当前 notes 实际所属患者，防止切换患者时旧数据被写进新患者缓存 */
+  const notesPatientIdRef = useRef<string>('');
 
   const STORAGE_KEY = 'emr_daily_course';
 
@@ -229,6 +232,7 @@ export default function EmrDailyCoursePage() {
         const sorted = [...localNotes].sort(
           (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
         );
+        notesPatientIdRef.current = patient.id;
         setNotes(sorted);
         setSigningDoctor(localSigningDoctor);
       }
@@ -257,6 +261,7 @@ export default function EmrDailyCoursePage() {
           // 按时间正序展示（最早在前）
           dailyNotes.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
           if (!cancelled) {
+            notesPatientIdRef.current = patient.id;
             setNotes(dailyNotes);
           }
         } catch (err) {
@@ -284,6 +289,8 @@ export default function EmrDailyCoursePage() {
   // 保存到 localStorage（仅用户新增的本地病程）
   useEffect(() => {
     if (!patient) return;
+    // 患者切换后的首轮渲染里 notes 还是上一位患者的，绝不能写进新患者缓存
+    if (notesPatientIdRef.current !== patient.id) return;
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
       localStorage.setItem(key, JSON.stringify({ notes, signingDoctor }));
@@ -484,11 +491,14 @@ export default function EmrDailyCoursePage() {
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
-    const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
-    const bedNo = patient?.bedNo || '';
-    const patientNo = patient?.patientNo || '';
+    const stay = getPatientStayInfo(patient?.id);
+    const dept = patient?.department || (patient as any)?.currentDeptName || stay.department || '';
+    const ward = patient?.ward || (patient as any)?.currentWardName || stay.ward || deriveWardFromDept(dept);
+    const bedNo = patient?.bedNo || stay.bedNo || '';
+    const patientNo = patient?.inpatientNo || patient?.patientNo || '';
     const patientNoLabel = getPatientNoLabel(patientNo);
-    const admitDateStr = formatDateTime(patient?.admissionDate);
+    const admitDateStr = formatDateTime(patient?.admissionDate || stay.admissionDate);
+    const dischargeDateStr = formatDateTime(patient?.dischargeDate || stay.dischargeDate);
 
     // 打印也按时间正序
     const sortedNotes = [...notes].sort(
@@ -532,7 +542,9 @@ export default function EmrDailyCoursePage() {
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
   ${getPrintSignBlockCss()}
   .print-note-item .print-sign-block { margin-top: 18px; }
-  .print-sign-block { width: 100% !important; margin-left: 0 !important; align-items: flex-end !important; }
+  .print-sign-block { width: 320px !important; margin-left: auto !important; align-items: stretch !important; }
+  .print-sign-row { width: 100% !important; }
+  .print-sign-label { text-align: left !important; }
   .print-sign-row { width: auto !important; max-width: 100%; align-self: flex-end; }
   .print-sign-label { width: auto !important; min-width: 80px !important; }
   .print-sign-value { flex: 0 1 auto !important; min-width: 0 !important; }
@@ -550,7 +562,7 @@ export default function EmrDailyCoursePage() {
       hospitalName: hName,
       hospitalEn: hEn,
       title: '日常病程记录',
-      showDivider: false,
+      showDivider: true,
       cnFontSize: 22,
       enFontSize: 11,
       titleFontSize: 22,
@@ -563,11 +575,12 @@ export default function EmrDailyCoursePage() {
       { label: '姓名', value: patient?.name || '' },
       { label: '性别', value: patient?.gender || '' },
       { label: '年龄', value: formatAge(patient?.age) },
-      { label: '科别', value: patient?.department || '' },
+      { label: '科别', value: dept || '' },
       { label: '病区', value: ward || '' },
       { label: '床号', value: bedNo || '' },
       { label: patientNoLabel, value: patientNo || '' },
       { label: '入院日期', value: admitDateStr || '' },
+      { label: '出院日期', value: dischargeDateStr || '' },
     ])}
   </div>
   <div class="print-body">${notesHtml}</div>
@@ -629,9 +642,11 @@ export default function EmrDailyCoursePage() {
     '主任查房': 'bg-purple-100 text-purple-700',
   };
 
-  const ward = patient?.department ? deriveWardFromDept(patient.department) : '';
-  const bedNo = patient?.bedNo || '';
-  const patientNo = patient?.patientNo || '';
+  const stay = getPatientStayInfo(patient?.id);
+  const dept = patient?.department || (patient as any)?.currentDeptName || stay.department || '';
+  const ward = patient?.ward || (patient as any)?.currentWardName || stay.ward || deriveWardFromDept(dept);
+  const bedNo = patient?.bedNo || stay.bedNo || '';
+  const patientNo = patient?.inpatientNo || patient?.patientNo || '';
   const patientNoLabel = getPatientNoLabel(patientNo);
 
   return (
@@ -645,7 +660,7 @@ export default function EmrDailyCoursePage() {
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-800">日常病程记录</h2>
             <p className="text-sm text-slate-500">
-              {patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)} · {patient?.department || '-'} · 共 {notes.length} 条
+              {patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)} · {dept || '-'} · {ward || '-'} · 床 {bedNo || '-'} · 共 {notes.length} 条
               {loadingBackend && <span className="ml-2 text-blue-500">（加载中...）</span>}
             </p>
           </div>

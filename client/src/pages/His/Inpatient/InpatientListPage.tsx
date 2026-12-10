@@ -43,6 +43,7 @@ import type { HisInpatient, HisDepartment, HisBed } from '@shared/api.interface'
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
+import { savePatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { DoctorSelect, DepartmentSelect, BedSelect } from '@client/src/components/selectors';
 import type { Doctor } from '@client/src/data/doctors';
 import { enrichDiagnosisText } from '@client/src/data/icd-search';
@@ -441,13 +442,31 @@ export default function InpatientListPage() {
     if (!selectedBed) return;
     setAssignSubmitting(true);
     try {
-      await api.his.updateInpatientBed(bedAssignPatient.id, {
+      const payload = {
         bedId: assignBedId,
         bedNo: selectedBed.bedNo,
         ward: assignWard || selectedBed.ward,
         deptId: assignDeptId,
-        deptName: departments.find((d) => d.id === assignDeptId)?.name || '',
-      });
+        deptName:
+          departments.find((d) => d.id === assignDeptId)?.name ||
+          (selectedBed as any).deptName ||
+          departments.find((d) => d.id === (selectedBed as any).deptId)?.name ||
+          bedAssignPatient.currentDeptName ||
+          bedAssignPatient.admittingDeptName ||
+          (bedAssignPatient as any).department ||
+          '',
+      };
+      try {
+        await api.his.updateInpatientBed(bedAssignPatient.id, payload);
+      } catch (firstErr) {
+        // 兼容住院记录 id 与患者主档 id 不一致：用住院号再试一次，避免“床位编排失败，请重试”
+        const inpatientNo = String((bedAssignPatient as any).inpatientNo || '');
+        if (inpatientNo && inpatientNo !== bedAssignPatient.id) {
+          await api.his.updateInpatientBed(inpatientNo, payload);
+        } else {
+          throw firstErr;
+        }
+      }
       // 更新 localStorage 缓存
       try {
         const cacheKey = 'his_bed_status_cache';
@@ -463,7 +482,32 @@ export default function InpatientListPage() {
       } catch {
         // 忽略
       }
+      // 编排结果立即写入住院位置缓存：病程记录表头、同意书信息栏马上能带出科别/病区/床号，
+      // 不需要等全局患者列表下一次同步。
+      const newDeptName =
+        departments.find((d) => d.id === assignDeptId)?.name ||
+        (selectedBed as any).deptName ||
+        departments.find((d) => d.id === (selectedBed as any).deptId)?.name ||
+        bedAssignPatient.currentDeptName ||
+        bedAssignPatient.admittingDeptName ||
+        (bedAssignPatient as any).department ||
+        '';
+      savePatientStayInfo(
+        [
+          bedAssignPatient.patientId,
+          bedAssignPatient.id,
+          bedAssignPatient.inpatientNo,
+        ],
+        {
+          department: newDeptName,
+          ward: assignWard || selectedBed.ward,
+          bedNo: selectedBed.bedNo,
+          admissionDate: bedAssignPatient.admissionDate || '',
+          dischargeDate: bedAssignPatient.dischargeDate || '',
+        },
+      );
       toast.success('床位编排成功');
+      window.dispatchEvent(new Event('emr-patient-changed'));
       setBedAssignDialogOpen(false);
       loadData();
     } catch (e: unknown) {

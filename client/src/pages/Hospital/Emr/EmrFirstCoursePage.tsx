@@ -26,6 +26,7 @@ import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
+import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
 import { useEmrPatient } from './EmrPatientContext';
 import {
@@ -224,11 +225,14 @@ export default function EmrFirstCoursePage() {
     const hName = hospitalName || HOSPITAL_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = NAILONG_EMBLEM_DATA_URL;
-    const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
-    const bedNo = patient?.bedNo || '';
+    const stay = getPatientStayInfo(patient?.id);
+    const dept = patient?.department || (patient as any)?.currentDeptName || stay.department || '';
+    const ward = patient?.ward || (patient as any)?.currentWardName || stay.ward || deriveWardFromDept(dept);
+    const bedNo = patient?.bedNo || stay.bedNo || '';
     const patientNo = patient?.patientNo || '';
     const patientNoLabel = getPatientNoLabel(patientNo);
-    const admitDateStr = formatDateTime(patient?.admissionDate);
+    const admitDateStr = formatDateTime(patient?.admissionDate || stay.admissionDate);
+    const dischargeDateStr = formatDateTime(patient?.dischargeDate || stay.dischargeDate);
 
     const notesHtml = notes.length === 0
       ? '<p class="print-empty">暂无病程记录</p>'
@@ -278,7 +282,7 @@ export default function EmrFirstCoursePage() {
       hospitalName: hName,
       hospitalEn: hEn,
       title: '首次病程记录',
-      showDivider: false,
+      showDivider: true,
       cnFontSize: 22,
       enFontSize: 11,
       titleFontSize: 22,
@@ -296,6 +300,7 @@ export default function EmrFirstCoursePage() {
       { label: '床号', value: bedNo || '' },
       { label: patientNoLabel, value: patientNo || '' },
       { label: '入院日期', value: admitDateStr || '' },
+      { label: '出院日期', value: dischargeDateStr || '' },
     ])}
   </div>
   <div class="print-body">${notesHtml}</div>

@@ -160,12 +160,13 @@ export function getPrintA4Css(): string {
 export function getPrintSignBlockCss(): string {
   return `
   .print-sign-block {
-    width: 298px;
+    width: 320px;
     margin-left: auto;
     margin-right: 0;
     margin-top: 18px;
     display: flex;
     flex-direction: column;
+    align-items: stretch;
     gap: 7px;
     font-family: "SimSun", "宋体", serif;
     font-size: 14px;
@@ -178,12 +179,12 @@ export function getPrintSignBlockCss(): string {
     color: #000;
   }
   .print-sign-label {
-    width: 80px;
-    min-width: 80px;
-    max-width: 80px;
+    width: 120px;
+    min-width: 120px;
+    max-width: 120px;
     flex: none;
     white-space: nowrap;
-    text-align: right;
+    text-align: left;
     color: #000;
     font-size: 14px;
     line-height: 28px;
