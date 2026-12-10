@@ -900,7 +900,7 @@ export default function ConsentNarcoticsPage() {
           [data-print-content] .mb-4,
           [data-print-content] .mb-5,
           [data-print-content] .mb-6 {
-            break-inside: avoid;
+            break-inside: auto;
             page-break-inside: auto;
           }
           [data-print-content] input {
