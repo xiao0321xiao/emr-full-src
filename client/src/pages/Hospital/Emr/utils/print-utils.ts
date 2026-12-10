@@ -10,10 +10,12 @@ export function printDocument(bodyHtml: string, title = '打印'): void {
   }
 
   const extraCss = `
-body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.6; color: #1a1a1a; background: #fff; width: 210mm; }
+@page { size: A4 portrait; margin: 12mm 14mm; }
+body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.6; color: #1a1a1a; background: #fff; width: 100%; margin: 0; }
+.rich-doc-body, .doc-page, .a4-page { padding: 0 !important; margin: 0 auto !important; }
 img { max-width: 100%; }
   `;
-  printHtml(bodyHtml, { title, extraCss, removeInputBorders: true });
+  printHtml(bodyHtml, { title, extraCss, removeInputBorders: true, pageMargin: '12mm 14mm' });
 }
 
 export function printFullHtml(fullHtml: string, title = '打印'): void {

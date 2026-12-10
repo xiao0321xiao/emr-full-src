@@ -176,9 +176,9 @@ export function EmrA4Container({ children, className = '' }: EmrA4ContainerProps
       style={{
         width: '210mm',
         maxWidth: '100%',
-        height: '297mm',
-        maxHeight: 'calc(100vh - 120px)',
-        overflow: 'auto',
+        height: 'auto',
+        maxHeight: 'none',
+        overflow: 'visible',
         padding: '20mm 18mm',
         boxSizing: 'border-box',
       }}

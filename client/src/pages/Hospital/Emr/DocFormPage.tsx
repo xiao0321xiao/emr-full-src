@@ -788,10 +788,12 @@ function EditablePatientField({
             maxWidth: '100%',
             width: 'auto',
             cursor: 'text',
-            whiteSpace: 'nowrap',
+            whiteSpace: noEllipsis ? 'normal' : 'nowrap',
             overflow: noEllipsis ? 'visible' : 'hidden',
             textOverflow: 'clip',
-            fontSize: '9px',
+            fontSize: noEllipsis ? '10px' : '9px',
+            lineHeight: noEllipsis ? '1.25' : '1.4',
+            overflowWrap: noEllipsis ? 'anywhere' : 'normal',
             letterSpacing: 0,
             color: '#000',
             padding: '1px 0',
@@ -3447,7 +3449,6 @@ function renderFormSections(
         <SignatureSelect
           role="pharmacist"
           label={field.label}
-          hideLabel
           values={getArr(field.key)}
           onChange={(vals) => updateFieldArray(field.key, vals)}
           editable
@@ -3461,7 +3462,6 @@ function renderFormSections(
         <SignatureSelect
           role="nurse"
           label={field.label}
-          hideLabel
           values={getArr(field.key)}
           onChange={(vals) => updateFieldArray(field.key, vals)}
           editable
@@ -3476,7 +3476,6 @@ function renderFormSections(
           role="therapist"
           mixedRoles={['doctor', 'therapist']}
           label={field.label}
-          hideLabel
           values={getArr(field.key)}
           onChange={(vals) => updateFieldArray(field.key, vals)}
           editable
@@ -3490,7 +3489,6 @@ function renderFormSections(
         <SignatureSelect
           role="technician"
           label={field.label}
-          hideLabel
           values={getArr(field.key)}
           onChange={(vals) => updateFieldArray(field.key, vals)}
           editable
@@ -4089,7 +4087,7 @@ function renderFormSections(
           lineHeight: '1.8',
         }}
       >
-        {!stacked && (
+        {!stacked && !signatureField && (
           <span
             className={`text-slate-700 ${isSelectorField ? 'doc-selector-label' : ''} ${signatureField ? 'doc-signature-label' : ''}`}
             contentEditable={false}
@@ -5594,4 +5592,5 @@ function buildSurgerySafetyPrint(
     ${signTable}
   `;
 }
+
 
