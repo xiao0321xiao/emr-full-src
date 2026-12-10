@@ -787,7 +787,7 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
         titleLetterSpacing: '0.15em',
         nameBlockWidthRatio: 0.8,
       })}
-      <div style="border-bottom:1px solid #000;padding-bottom:4px;margin-bottom:8px;">
+      <div style="padding-bottom:4px;margin-bottom:8px;">
       ${buildPrintInfoBar([
         { label: '姓名', value: patient?.name || '' },
         { label: '性别', value: patient?.gender || '' },
