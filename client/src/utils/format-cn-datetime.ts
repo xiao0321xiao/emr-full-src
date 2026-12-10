@@ -29,3 +29,9 @@ export function formatIsoDateTime(dateStr: string | undefined | null | Date): st
   }
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+
+/** 本机当天日期 YYYY-MM-DD。不要用 toISOString().slice(0,10)：凌晨会退回前一天。 */
+export function getLocalDateString(date: Date = new Date()): string {
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
+}
