@@ -112,14 +112,14 @@ export function getPatientStayInfo(patientId?: string): PatientStayInfo {
   } catch {
     patient = undefined;
   }
-  // 住院位置可能按患者主档 ID、住院记录 ID 或住院号任一键写入，这里全部尝试，
-  // 避免“重新设置了科别病区，病程记录仍为空”。
+  // 只按当前患者自己的几个键查缓存：患者主档 ID、住院号、住院记录 ID。
+  // 不能用“全部患者的 inpatientId”兜底，否则某个患者没有缓存时会拿到
+  // 另一个患者的科室/病区，出现病程表头串患者。
   const cacheKeys = [
     patientId,
     patient?.id,
     (patient as any)?.inpatientNo,
     (patient as any)?.inpatientId,
-    ...all.map((p) => (p as any)?.inpatientId),
   ];
   let cached: StayCacheRow = {};
   for (const key of cacheKeys) {
