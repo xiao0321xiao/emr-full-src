@@ -426,12 +426,12 @@ const COURSE_RECORD_STYLES = `
   }
   /* 屏幕预览按 A4 页边距留白；打印时由 @page 承担，容器内边距归零 */
   @media screen {
-    .cr-page { padding: 20mm 18mm !important; }
+    .cr-page { padding: 12mm 15mm 15mm 18mm !important; }
   }
   @media print {
     .cr-page { padding: 0 !important; }
   }
-  .cr-view-container .cr-page { padding: 20mm 18mm; }
+  .cr-view-container .cr-page { padding: 12mm 15mm 15mm 18mm; }
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; }
   /* 签名区固定块宽靠右，标签列等宽左对齐，签名与日期值同一左起点 */
   .print-sign-block { width: 320px !important; margin-left: auto !important; margin-right: 0 !important; align-items: stretch !important; }

@@ -1,3 +1,4 @@
+import { getLocalDateString } from '@client/src/utils/format-cn-datetime';
 import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
@@ -194,7 +195,7 @@ export default function EmrSurgeryNotePage() {
         surgeon: signingDoctor || '',
         anesthetist: existing?.anesthetist || '',
         room: existing?.room || '',
-        date: existing?.date || new Date().toISOString().slice(0, 10),
+        date: existing?.date || getLocalDateString(),
         duration: existing?.duration || '',
         status,
         anesthesiaType: existing?.anesthesiaType || '',
@@ -261,7 +262,7 @@ export default function EmrSurgeryNotePage() {
     return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <title>手术记录</title>
 <style>
-@page { size: A4 portrait; margin: 15mm; }
+@page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
 img { max-width: 100%; }
@@ -419,7 +420,7 @@ img { max-width: 100%; }
       toast.info('请先选择患者');
       return;
     }
-    const dateStr = new Date().toISOString().slice(0, 10);
+    const dateStr = getLocalDateString();
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
     iframe.onload = () => {
@@ -724,7 +725,7 @@ img { max-width: 100%; }
             width: 100%;
             min-height: 100vh;
             background: #fff !important;
-            padding: 20mm 18mm;
+            padding: 12mm 15mm 15mm 18mm;
             box-sizing: border-box;
             font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
             color: #1a202c;
@@ -962,3 +963,5 @@ img { max-width: 100%; }
     </>
   );
 }
+
+

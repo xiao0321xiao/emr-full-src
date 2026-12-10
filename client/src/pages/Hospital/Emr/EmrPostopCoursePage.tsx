@@ -1,3 +1,4 @@
+import { getLocalDateString } from '@client/src/utils/format-cn-datetime';
 import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
@@ -23,6 +24,7 @@ import {
   printDocument,
   getPrintSignBlockCss,
   buildPrintSignatureBlock,
+  buildPrintInfoBar,
 } from './utils/print-utils';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
@@ -170,7 +172,7 @@ export default function EmrPostopCoursePage() {
     return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <title>术后首次病程记录</title>
 <style>
-@page { size: A4 portrait; margin: 15mm; }
+@page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
 ${DOCUMENT_HEADER_CSS}
 .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; margin-bottom: 4mm; }
@@ -182,10 +184,16 @@ img { max-width: 100%; }
 </style></head><body>
 <div class="a4-page">
   ${buildDocumentHeaderHtml({ title: '术后首次病程记录', emblemUrl })}
-  <div class="print-patient-info">
-    <div>姓名：${escapeHtml(patient?.name || '')} &nbsp; 性别：${escapeHtml(patient?.gender || '')} &nbsp; 年龄：${formatAge(patient?.age)}</div>
-    <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo }, { escape: true })} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
-  </div>
+  ${buildPrintInfoBar([
+    { label: '姓名', value: patient?.name || '' },
+    { label: '性别', value: patient?.gender || '' },
+    { label: '年龄', value: formatAge(patient?.age) },
+    { label: '科别', value: patient?.department || '' },
+    { label: '病区', value: patient?.ward || '' },
+    { label: '床号', value: patient?.bedNo || '' },
+    { label: getPatientNoLabel(patient?.patientNo || ''), value: patient?.patientNo || '' },
+    { label: '入院日期', value: formatDateTime(patient?.admissionDate) },
+  ], 6)}
   <div class="print-body">
     <pre class="print-pre">${contentHtml}</pre>
   </div>
@@ -207,7 +215,7 @@ img { max-width: 100%; }
       toast.info('请先选择患者');
       return;
     }
-    const dateStr = new Date().toISOString().slice(0, 10);
+    const dateStr = getLocalDateString();
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
     iframe.onload = () => {
@@ -333,7 +341,7 @@ img { max-width: 100%; }
               </div>
                 <div className="text-right text-xs text-slate-600">
                   <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{formatAge(patient?.age)}</div>
-                  <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+                  <div>{formatPatientLine({ department: patient?.department, ward: patient?.ward, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
                 </div>
             </div>
             <h2 className="text-2xl font-bold text-center text-slate-800 mb-6">术后首次病程记录</h2>
@@ -381,7 +389,7 @@ img { max-width: 100%; }
             </div>
             <div className="print-patient-info">
               <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{formatAge(patient?.age)}</div>
-              <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+              <div>{formatPatientLine({ department: patient?.department, ward: patient?.ward, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
             </div>
           </div>
 
@@ -441,7 +449,7 @@ img { max-width: 100%; }
             width: 100%;
             min-height: 100vh;
             background: #fff !important;
-            padding: 20mm 18mm;
+            padding: 12mm 15mm 15mm 18mm;
             box-sizing: border-box;
             font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
             color: #1a202c;
@@ -598,3 +606,6 @@ img { max-width: 100%; }
     </div>
   );
 }
+
+
+
