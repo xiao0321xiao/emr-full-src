@@ -707,6 +707,8 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
     `住院号：${patientNo || '＿＿＿'}`,
     `病区：${ward || '＿＿＿'}`,
     `床号：${bedNo || '＿＿＿'}`,
+  ].join('　　');
+  const patientLine3 = [
     `入院日期：${String((patient as any)?.admissionDate || '').slice(0, 10) || '＿＿＿'}`,
     `出院日期：${String((patient as any)?.dischargeDate || '').slice(0, 10) || '＿＿＿'}`,
   ].join('　　');
@@ -737,6 +739,7 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
     <div class="cr-patient-info">
       <div class="cr-patient-row">${patientLine1}</div>
       <div class="cr-patient-row">${patientLine2}</div>
+      <div class="cr-patient-row">${patientLine3}</div>
     </div>
 
     <!-- 正文 -->
