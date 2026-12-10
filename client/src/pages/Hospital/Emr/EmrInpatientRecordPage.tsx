@@ -374,14 +374,14 @@ export default function EmrInpatientRecordPage() {
       <Card className="print:hidden">
         <CardHeader className="py-3 px-4 border-b border-slate-200">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-4">
-              <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
+            <div className="flex items-center gap-3">
+              <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center shrink-0">
                 <User className="w-6 h-6 text-blue-600" />
               </div>
-              <div>
-                <div className="font-bold text-slate-800 text-lg">
+              <div className="min-w-0">
+                <div className="font-bold text-slate-800 text-lg whitespace-nowrap">
                   {patient?.name || '未选择'}
-                  {patient ? <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {formatAge(patient?.age)}</span> : <span className="text-sm font-normal text-slate-500 ml-2">请选择患者开始填写</span>}
+                  {patient && <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {formatAge(patient?.age)}</span>}
                 </div>
                 {patient && (
                 <div className="text-sm text-slate-500 flex items-center gap-3">
