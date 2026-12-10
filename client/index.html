@@ -16,14 +16,15 @@
 </head>
 
 <body>
-  <div id="root"></div>
+  <div id="root">
+    <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;font-family:system-ui,-apple-system,'Microsoft YaHei',sans-serif;color:#64748b;font-size:14px;background:#f8fafc">正在加载，请稍候…</div>
+  </div>
   <script>
     (function () {
       window.__APP_MOUNTED__ = false;
       setTimeout(function () {
         try {
-          var root = document.getElementById('root');
-          if (window.__APP_MOUNTED__ || (root && root.childElementCount > 0)) return;
+          if (window.__APP_MOUNTED__) return;
           var key = 'emr_boot_reload';
           var last = Number(sessionStorage.getItem(key) || '0');
           if (Date.now() - last < 60000) return;

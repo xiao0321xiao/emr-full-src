@@ -1,3 +1,4 @@
+import React from 'react';
 import { NavLink, Outlet } from 'react-router-dom';
 import { EmrPatientProvider } from '@client/src/pages/Hospital/Emr/EmrPatientContext';
 import {
@@ -71,6 +72,45 @@ const groups: StationNavGroup[] = [
   },
 ];
 
+/* 住院工作站子页加载/渲染失败时，兜底显示可操作的错误卡片，绝不留下整片白屏 */
+class StationErrorBoundary extends React.Component<
+  { children: React.ReactNode },
+  { error: Error | null }
+> {
+  constructor(props: { children: React.ReactNode }) {
+    super(props);
+    this.state = { error: null };
+  }
+
+  componentDidCatch(error: Error) {
+    this.setState({ error });
+  }
+
+  render() {
+    if (this.state.error) {
+      return (
+        <div className="flex min-h-[60vh] flex-col items-center justify-center gap-4 rounded-xl border border-slate-200 bg-white px-6 text-center">
+          <div className="text-base font-semibold text-slate-800">该住院页面加载失败</div>
+          <div className="max-w-xl break-all text-xs text-slate-500">
+            {this.state.error.message || '未知错误'}
+          </div>
+          <button
+            type="button"
+            className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700"
+            onClick={() => {
+              this.setState({ error: null });
+              window.location.reload();
+            }}
+          >
+            重新加载
+          </button>
+        </div>
+      );
+    }
+    return this.props.children;
+  }
+}
+
 export default function InpatientStationLayout() {
   return (
     <div className="flex min-h-screen bg-slate-50">
@@ -121,7 +161,9 @@ export default function InpatientStationLayout() {
         {/* 住院病历子目录直接复用 EMR 页面，必须提供同一个患者上下文；
             否则日常病程、首次病程等页面调用 useEmrPatient() 会直接抛错，切患者时表头也不刷新。 */}
         <EmrPatientProvider>
-          <Outlet />
+          <StationErrorBoundary>
+            <Outlet />
+          </StationErrorBoundary>
         </EmrPatientProvider>
       </main>
     </div>
