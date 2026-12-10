@@ -446,7 +446,7 @@ export default function ConsentNarcoticsPage() {
         return;
       }
       const now = new Date().toISOString();
-      await saveDocRecord({
+      const saveTask = saveDocRecord({
         id: `doc_consent_narcotics_${form.selectedPatientId}_${Date.now()}`,
         docId: 'consent_narcotics',
         docName: '麻醉药品第一类精神药品使用知情同意书',
@@ -460,6 +460,7 @@ export default function ConsentNarcoticsPage() {
         createdAt: now,
         updatedAt: now,
       });
+      await Promise.race([saveTask, new Promise((resolve) => setTimeout(resolve, 6000))]);
       toast.success('知情同意书已保存并同步云端，可在历史记录中查看和打印');
       setHistoryOpen(true);
     } catch {

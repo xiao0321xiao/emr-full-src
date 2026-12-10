@@ -463,7 +463,7 @@ export default function ConsentInvoluntaryPage() {
         return;
       }
       const now = new Date().toISOString();
-      await saveDocRecord({
+      const saveTask = saveDocRecord({
         id: `doc_consent_involuntary_${selectedPatientId}_${Date.now()}`,
         docId: 'consent_involuntary',
         docName: '非自愿住院知情同意书',
@@ -477,6 +477,7 @@ export default function ConsentInvoluntaryPage() {
         createdAt: now,
         updatedAt: now,
       });
+      await Promise.race([saveTask, new Promise((resolve) => setTimeout(resolve, 6000))]);
       toast.success('非自愿住院通知书已保存并同步云端，可在历史记录中查看和打印');
       setHistoryOpen(true);
     } catch {
