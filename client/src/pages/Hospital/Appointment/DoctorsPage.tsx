@@ -308,7 +308,7 @@ export default function DoctorsPage() {
                 <button
                   type="button"
                   onClick={() => setDetailTab('schedule')}
-                  className={`py-3 text-[15px] transition-colors ${
+                  className={`py-3 text-[15px] transition-colors focus:outline-none focus-visible:outline-none ${
                     detailTab === 'schedule'
                       ? 'font-semibold text-[#2aa895] border-b-2 border-[#37bfae]'
                       : 'text-slate-500 hover:text-slate-700'
@@ -319,7 +319,7 @@ export default function DoctorsPage() {
                 <button
                   type="button"
                   onClick={() => setDetailTab('intro')}
-                  className={`py-3 text-[15px] transition-colors ${
+                  className={`py-3 text-[15px] transition-colors focus:outline-none focus-visible:outline-none ${
                     detailTab === 'intro'
                       ? 'font-semibold text-[#2aa895] border-b-2 border-[#37bfae]'
                       : 'text-slate-500 hover:text-slate-700'
