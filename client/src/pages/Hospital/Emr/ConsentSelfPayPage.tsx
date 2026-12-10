@@ -36,6 +36,9 @@ import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
+import { saveDocRecord } from '@client/src/utils/doc-storage';
+import { ConsentHistoryDialog } from './components/ConsentHistoryDialog';
+import ConsentAiFillButton from './components/ConsentAiFillButton';
 import { exportXiangyaImage } from '@client/src/utils/xiangya-print';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
@@ -116,6 +119,7 @@ export default function ConsentSelfPayPage() {
   });
   const [editOpen, setEditOpen] = useState(true);
   const [viewOpen, setViewOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -403,10 +407,30 @@ export default function ConsentSelfPayPage() {
     printDocument(buildPrintHtml(), '自费项目知情同意书');
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
-      toast.success('同意书已保存至本地');
+      if (!form.selectedPatientId) {
+        toast.error('请先选择患者再保存');
+        return;
+      }
+      const now = new Date().toISOString();
+      await saveDocRecord({
+        id: `doc_consent_selfpay_${form.selectedPatientId}_${Date.now()}`,
+        docId: 'consent_selfpay',
+        docName: '自费项目知情同意书',
+        patientId: form.selectedPatientId,
+        patientName: form.patientName,
+        formData: { snapshot: JSON.stringify(form) },
+        richHtml: buildPrintHtml(),
+        doctorName: form.doctorName || '',
+        doctorSigned: Boolean((form as unknown as { doctorSigned?: boolean }).doctorSigned),
+        status: 'saved',
+        createdAt: now,
+        updatedAt: now,
+      });
+      toast.success('自费项目知情同意书已保存并同步云端，可在历史记录中查看和打印');
+      setHistoryOpen(true);
     } catch {
       toast.error('保存失败');
     }
@@ -442,6 +466,18 @@ export default function ConsentSelfPayPage() {
           <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
             <Eye className="w-4 h-4 mr-1" /> 预览
           </Button>
+          <Button variant="outline" onClick={() => setHistoryOpen(true)}>
+            <FileText className="w-4 h-4 mr-1" /> 历史记录
+          </Button>
+          <ConsentAiFillButton
+            docTitle="自费项目知情同意书"
+            context={`患者${form.patientName}，${form.patientGender}，${form.patientAge}岁，科室${form.department}，床号${form.bedNo}，自费项目${form.items.map((item) => `${item.name}${item.amount ? `（${item.amount}元）` : ''}`).join('、')}`}
+            fields={[
+              { key: 'noticeContent', label: '自费项目告知内容', hint: '逐项说明项目名称、用途、自费原因、费用及可替代方案' },
+              { key: 'consentOpinion', label: '患方知情与选择意见', hint: '患者或家属对自费项目的知情、自愿选择及同意表述' },
+            ]}
+            onFill={(data) => setForm((prev) => ({ ...prev, ...data }))}
+          />
           <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
             <Edit3 className="w-4 h-4 mr-1" /> 编辑
           </Button>
@@ -811,6 +847,13 @@ export default function ConsentSelfPayPage() {
           }}
         />
       </A4DocumentDialog>
+      <ConsentHistoryDialog
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        patientId={form.selectedPatientId}
+        docId="consent_selfpay"
+        title="自费项目知情同意书"
+      />
 
       <style>{`
         @media print {

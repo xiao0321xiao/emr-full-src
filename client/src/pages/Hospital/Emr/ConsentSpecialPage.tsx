@@ -55,6 +55,9 @@ import {
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
 import { printDocument } from './utils/print-utils';
+import { saveDocRecord } from '@client/src/utils/doc-storage';
+import { ConsentHistoryDialog } from './components/ConsentHistoryDialog';
+import ConsentAiFillButton from './components/ConsentAiFillButton';
 
 const SPECIAL_RISKS = [
   { id: 's1', name: '造影剂过敏反应（皮疹、瘙痒、过敏性休克等）' },
@@ -244,6 +247,7 @@ export default function ConsentSpecialPage() {
   });
   const [editOpen, setEditOpen] = useState(true);
   const [viewOpen, setViewOpen] = useState(false);
+  const [historyOpen, setHistoryOpen] = useState(false);
 
   const [treatmentSearch, setTreatmentSearch] = useState('');
   const [showTreatmentDropdown, setShowTreatmentDropdown] = useState(false);
@@ -480,10 +484,30 @@ export default function ConsentSpecialPage() {
     printDocument(buildPrintHtml(), '特殊检查治疗知情同意书');
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
-      toast.success('同意书已保存至本地');
+      if (!form.selectedPatientId) {
+        toast.error('请先选择患者再保存');
+        return;
+      }
+      const now = new Date().toISOString();
+      await saveDocRecord({
+        id: `doc_consent_special_${form.selectedPatientId}_${Date.now()}`,
+        docId: 'consent_special',
+        docName: '特殊检查治疗知情同意书',
+        patientId: form.selectedPatientId,
+        patientName: form.patientName,
+        formData: { snapshot: JSON.stringify(form) },
+        richHtml: buildPrintHtml(),
+        doctorName: form.doctorName || '',
+        doctorSigned: Boolean((form as unknown as { doctorSigned?: boolean }).doctorSigned),
+        status: 'saved',
+        createdAt: now,
+        updatedAt: now,
+      });
+      toast.success('特殊检查治疗知情同意书已保存并同步云端，可在历史记录中查看和打印');
+      setHistoryOpen(true);
     } catch {
       toast.error('保存失败');
     }
@@ -524,6 +548,19 @@ export default function ConsentSpecialPage() {
            <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
              <Edit3 className="w-4 h-4 mr-1" /> 编辑
            </Button>
+          <Button variant="outline" onClick={() => setHistoryOpen(true)}>
+            <FileText className="w-4 h-4 mr-1" /> 历史记录
+          </Button>
+          <ConsentAiFillButton
+            docTitle={`${typeText}知情同意书`}
+            context={`患者${form.patientName}，${form.patientGender}，${form.patientAge}岁，科室${form.department}，床号${form.bedNo}，诊断${form.diagnosis}，拟行${typeText}项目${form.itemName}`}
+            fields={[
+              { key: 'otherRisks', label: '其他风险与并发症', hint: '除已勾选风险外需补充的风险，分条书写' },
+              { key: 'consentOpinion', label: '患方理解与意见', hint: '患方对该项目的必要性、风险及配合事项的理解与同意表述' },
+              { key: 'refusedTreatmentDetail', label: '拒绝治疗情况说明', hint: '如患方拒绝，写明拒绝的项目、原因及已告知的不良后果；未拒绝可写“无”' },
+            ]}
+            onFill={(data) => setForm((prev) => ({ ...prev, ...data }))}
+          />
           <Button variant="default" onClick={() => { handleSave(); setEditOpen(false); }}>
             <Save className="w-4 h-4 mr-1" /> 保存
           </Button>
@@ -1301,6 +1338,13 @@ export default function ConsentSpecialPage() {
           }}
         />
       </A4DocumentDialog>
+      <ConsentHistoryDialog
+        open={historyOpen}
+        onOpenChange={setHistoryOpen}
+        patientId={form.selectedPatientId}
+        docId="consent_special"
+        title={`${typeText}知情同意书`}
+      />
     </div>
   );
 }
