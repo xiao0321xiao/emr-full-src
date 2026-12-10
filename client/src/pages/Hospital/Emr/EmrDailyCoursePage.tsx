@@ -73,20 +73,22 @@ const INITIAL_NOTES: DailyCourseNote[] = [];
 function formatSignDate(raw: string): string {
   const s = String(raw || '').trim();
   if (!s) return '';
-  const cn = s.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日/);
+  const p = (n: number | string) => String(n).padStart(2, '0');
+  const cn = s.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日(?:\s*(\d{1,2})[：:时](\d{1,2})分?(?:[：:]?(\d{1,2})秒?)?)?/);
   if (cn) {
-    const [, y, m, d] = cn;
-    return `${y}年${m.padStart(2, '0')}月${d.padStart(2, '0')}日`;
+    const [, y, m, d, hh, mi, ss] = cn;
+    const time = `${p(hh || 0)}:${p(mi || 0)}:${p(ss || 0)}`;
+    return `${y}年${p(m)}月${p(d)}日 ${time}`;
   }
-  const direct = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  const direct = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2})[：:](\d{1,2})(?:[：:](\d{1,2}))?)?/);
   if (direct) {
-    const [, y, m, d] = direct;
-    return `${y}年${m.padStart(2, '0')}月${d.padStart(2, '0')}日`;
+    const [, y, m, d, hh, mi, ss] = direct;
+    const time = `${p(hh || 0)}:${p(mi || 0)}:${p(ss || 0)}`;
+    return `${y}年${p(m)}月${p(d)}日 ${time}`;
   }
   const dt = new Date(s);
   if (Number.isNaN(dt.getTime())) return s;
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${dt.getFullYear()}年${p(dt.getMonth() + 1)}月${p(dt.getDate())}日`;
+  return `${dt.getFullYear()}年${p(dt.getMonth() + 1)}月${p(dt.getDate())}日 ${p(dt.getHours())}:${p(dt.getMinutes())}:${p(dt.getSeconds())}`;
 }
 
 function buildMultiSignBlock(doctorNames: string, signTime: string): string {
@@ -792,6 +794,7 @@ export default function EmrDailyCoursePage() {
                     signingDoctor={note.doctor}
                     signatureImgSrc={getSignatureByName(note.doctor, 'doctor')}
                     dateValue={note.signatureTime || note.date}
+                    showTime
                   />
                 </div>
               ))}
@@ -856,6 +859,7 @@ export default function EmrDailyCoursePage() {
                         signingDoctor={note.doctor}
                         signatureImgSrc={getSignatureByName(note.doctor, 'doctor')}
                         dateValue={note.signatureTime || note.date}
+                        showTime
                       />
                     </CardContent>
                   </Card>
