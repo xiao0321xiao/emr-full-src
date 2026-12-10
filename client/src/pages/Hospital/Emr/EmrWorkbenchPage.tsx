@@ -170,9 +170,13 @@ export default function EmrWorkbenchPage() {
   /* 线上环境 HM 演示站没有桥接脚本：等待握手超时后自动切到内置富文本内核，
      保证云端也能选本院 309 份文书、编辑、保存、打印，而不是一个空编辑器。 */
   const [bridgeReady, setBridgeReady] = useState(false);
-  const [nativeMode, setNativeMode] = useState(
-    typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('native') === '1'
-  );
+  const [nativeMode, setNativeMode] = useState(() => {
+    if (typeof window === 'undefined') return false;
+    const host = window.location.hostname;
+    const queryNative = new URLSearchParams(window.location.search).get('native') === '1';
+    // 线上没有可用的 HMEditor 桥接时直接用内置内核；本地仍优先用 3071 源码编辑器
+    return queryNative || host !== 'localhost' && host !== '127.0.0.1';
+  });
   const [nativeHtml, setNativeHtml] = useState('');
   const [nativeDocName, setNativeDocName] = useState('');
   const autoDocId = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('doc') || '' : '';
@@ -623,7 +627,9 @@ export default function EmrWorkbenchPage() {
       const type = typeof d.type === 'string' ? d.type : '';
       if (type === 'emr:ready') {
         setBridgeReady(true);
-        setNativeMode(false);
+        // 线上远端 HMEditor 虽然能握手，但不会按 doc 参数打开指定文书，
+        // 表格/列宽也由第三方 iframe 控制。线上固定用内置内核，保证 309 份文书可选中、可套用统一版式。
+        setNativeMode(!isLocalHost);
         sendBridgeMessage({ type: 'emr:templates', templates: bridgeTemplates });
         sendBridgeMessage({ type: 'emr:patient', patient: patientBridgeInfo });
         const autoTpl = autoDocId ? docTemplates.find((t) => String(t.id) === String(autoDocId)) : undefined;
