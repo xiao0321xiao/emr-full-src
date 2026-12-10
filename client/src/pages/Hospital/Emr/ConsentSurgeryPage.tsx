@@ -71,6 +71,7 @@ import {
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
 import { printDocument } from './utils/print-utils';
+import ConsentAiFillButton from './components/ConsentAiFillButton';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { DepartmentSelect, BedSelect } from '@client/src/components/selectors';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
@@ -1054,6 +1055,20 @@ export default function ConsentSurgeryPage() {
           <Button variant="outline" onClick={openHistory}>
             <FileText className="w-4 h-4 mr-1" /> 历史记录
           </Button>
+          <ConsentAiFillButton
+            docTitle="手术知情同意书"
+            context={`患者${patientName}，${patientGender}，${patientAge}岁，科室${department}，床号${bedNo}，术前诊断${preDiagnosisItems.map((item) => item.name).join('；')}，拟行手术${surgeries.filter(Boolean).join('、')}，麻醉方式${anesthesia}`}
+            fields={[
+              { key: 'otherRisks', label: '其他风险与并发症', hint: '除已勾选风险外需补充的风险，分条书写' },
+              { key: 'alternative', label: '可替代治疗方案', hint: '说明药物、物理、心理等保守治疗替代方案及其利弊' },
+              { key: 'consentOpinion', label: '患方理解与意见', hint: '患方对手术必要性、风险及配合事项的理解与同意表述' },
+            ]}
+            onFill={(data) => {
+              if (data.otherRisks) setOtherRisks(data.otherRisks);
+              if (data.alternative) setAlternative(data.alternative);
+              if (data.consentOpinion) setConsentOpinion(data.consentOpinion);
+            }}
+          />
           <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
             <Edit3 className="w-4 h-4 mr-1" /> 编辑
           </Button>
