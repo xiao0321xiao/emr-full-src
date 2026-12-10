@@ -1112,18 +1112,43 @@ textarea.doc-field-textarea {
     print-color-adjust: exact !important;
   }
   [data-print-content] input[type="text"],
-  [data-print-content] input[type="number"],
-  [data-print-content] textarea.doc-field-input {
-    border: none !important;
+  [data-print-content] input[type="number"] {
+    border: 1px solid #1a202c !important;
     border-radius: 0 !important;
-    padding: 0 !important;
+    padding: 1px 6px !important;
     color: #1a202c !important;
-    background: transparent !important;
+    background: #fff !important;
     box-shadow: none !important;
     outline: none !important;
     width: auto !important;
-    min-height: 1.5em !important;
+    min-height: 1.6em !important;
+    height: auto !important;
+    overflow: visible !important;
+    field-sizing: content !important;
     resize: none !important;
+  }
+  /* 填表式编辑器：打印时保留黑色方框，短文本与多行文本都不裁切 */
+  [data-print-content] textarea.doc-field-input,
+  [data-print-content] textarea.doc-field-textarea {
+    border: 1px solid #1a202c !important;
+    border-radius: 0 !important;
+    padding: 1px 6px !important;
+    color: #1a202c !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    outline: none !important;
+    min-height: 1.8em !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    field-sizing: content !important;
+    resize: none !important;
+  }
+  /* 字段行不跨页截断，避免方框和文字被页面边界拦腰切开 */
+  [data-print-content] .doc-field-row {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    overflow: visible !important;
   }
   [data-print-content] .section-title,
   [data-print-content] > div > div.mb-5 > div.font-bold {
