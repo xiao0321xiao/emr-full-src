@@ -167,15 +167,16 @@ export function getPrintSignBlockCss(): string {
     display: flex;
     flex-direction: column;
     align-items: stretch;
-    gap: 7px;
+    gap: 6px;
     font-family: "SimSun", "宋体", serif;
     font-size: 14px;
     color: #000;
   }
   .print-sign-row {
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     gap: 8px;
+    min-height: 34px;
     color: #000;
   }
   .print-sign-label {
@@ -187,7 +188,7 @@ export function getPrintSignBlockCss(): string {
     text-align: left;
     color: #000;
     font-size: 14px;
-    line-height: 28px;
+    line-height: 30px;
     font-family: "SimSun", "宋体", serif;
   }
   .print-sign-value {
@@ -195,11 +196,11 @@ export function getPrintSignBlockCss(): string {
     min-width: 0;
     padding: 0 4px 2px 4px;
     text-align: left;
-    line-height: 28px;
-    min-height: 30px;
+    line-height: 30px;
+    min-height: 34px;
     white-space: nowrap;
     display: flex;
-    align-items: flex-end;
+    align-items: center;
     color: #000;
     font-size: 14px;
     font-family: "SimSun", "宋体", serif;
@@ -212,13 +213,13 @@ export function getPrintSignBlockCss(): string {
     line-height: 28px;
   }
   .print-sign-img {
-    height: 38px;
+    height: 30px;
     width: auto;
-    max-width: none;
+    max-width: 140px;
     object-fit: contain;
     vertical-align: bottom;
     background: transparent;
-    margin-left: 5px;
+    margin-left: 2px;
   }
   `;
 }
@@ -243,8 +244,9 @@ export function buildPrintSignatureBlock(
       <div class="print-sign-row">
         <span class="print-sign-label">${signLabel}：</span>
         <span class="print-sign-value">
-          <span class="print-sign-name">${escapePrintHtml(doctorName)}</span>
-          ${signImgUrl ? `<img class="print-sign-img" src="${signImgUrl}" alt="医师签名" />` : ''}
+          ${signImgUrl
+            ? `<img class="print-sign-img" src="${signImgUrl}" alt="医师签名" />`
+            : `<span class="print-sign-name">${escapePrintHtml(doctorName)}</span>`}
         </span>
       </div>
       <div class="print-sign-row">
