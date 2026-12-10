@@ -101,3 +101,4 @@ const MainApp = () => {
 };
 
 createRoot(document.getElementById('root')!).render(<MainApp />);
+(window as any).__APP_MOUNTED__ = true;
