@@ -569,13 +569,13 @@ function HospitalHeader({
 
       {/* 第四行：患者信息行（上下不超横线范围，左右留距） */}
       {patientInfo && showPatientInfo && (
-        <div
-          style={{
-            width: '100%',
-            maxWidth: '100%',
-            overflow: 'hidden',
-          }}
-        >
+          <div
+            style={{
+              width: '100%',
+              maxWidth: '100%',
+              overflow: 'visible',
+            }}
+          >
           <div
             style={{
               fontSize: '11px',
@@ -4514,9 +4514,10 @@ function renderSurgerySafetyForm(
                         lineHeight: '1.6',
                         boxSizing: 'border-box',
                         resize: 'vertical',
-                        overflow: 'auto',
-                        border: '1px solid #cbd5e1',
-                        borderRadius: '4px',
+                        overflow: 'visible',
+                        border: 'none',
+                        borderBottom: '1px solid #cbd5e1',
+                        borderRadius: 0,
                       }}
                       ref={(el) => {
                         if (el) {
