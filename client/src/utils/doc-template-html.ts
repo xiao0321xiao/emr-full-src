@@ -334,7 +334,7 @@ function renderBodySections(template: DocTemplate, info?: PatientInfo): string {
 
   sections.forEach((section, idx) => {
     const sectionTitle = escapeHtml(section.name);
-    const rowsHtml = renderFieldRows(section.fields, info, seenKeys);
+    const rowsHtml = renderFieldRows(section.fields, info, seenKeys, template.layout || 'default');
 
     parts.push(
       `<div class="doc-section" data-section-index="${idx}">` +
@@ -354,17 +354,25 @@ function renderBodySections(template: DocTemplate, info?: PatientInfo): string {
 }
 
 /**
- * 字段按 row 排列：span=1 一行两个，span=2 占一整行
+ * 字段按 row 排列：
+ * - default：两列，span=1 占一格、span=2 占整行
+ * - table：三列，量表报告单的基本信息与条目并排，避免 54 个字段拉成几十行
+ * - narrow：单列，精神检查/鉴定意见这类长文本按条目逐行留足书写空间
  * 用 CSS grid 布局实现
  */
-function renderFieldRows(fields: DocField[], info?: PatientInfo, seenKeys?: Set<string>): string {
-  // 直接输出所有 field row，由 CSS grid 控制两列布局
-  // span=1 → grid-column: span 1；span=2 → grid-column: span 2
+function renderFieldRows(
+  fields: DocField[],
+  info?: PatientInfo,
+  seenKeys?: Set<string>,
+  layout: 'default' | 'table' | 'narrow' = 'default',
+): string {
+  const cols = layout === 'table' ? 3 : layout === 'narrow' ? 1 : 2;
   const items: string[] = [];
   const keySet = seenKeys || new Set<string>();
   for (const field of fields) {
     const longLabel = String(field.label || '').length > 18;
-    const span = field.type === 'textarea' || longLabel || field.fullWidth ? 2 : field.span || 1;
+    const wantFullRow = field.type === 'textarea' || longLabel || field.fullWidth;
+    const span = wantFullRow ? cols : Math.min(Math.max(field.span || 1, 1), cols);
     let uniqueKey = field.key;
     let keySeq = 2;
     while (keySet.has(uniqueKey)) {
@@ -376,7 +384,7 @@ function renderFieldRows(fields: DocField[], info?: PatientInfo, seenKeys?: Set<
     items.push(`<div class="doc-field-item doc-field-span-${span}">${fieldHtml}</div>`);
   }
 
-  return `<div class="doc-fields-grid">${items.join('\n')}</div>`;
+  return `<div class="doc-fields-grid doc-fields-grid--${layout}">${items.join('\n')}</div>`;
 }
 
 /* ---------- 患者信息栏 ---------- */
@@ -639,8 +647,23 @@ export const DOC_STYLES = `
 .doc-field-item {
   display: block;
 }
+.doc-fields-grid--table {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px 12px;
+}
+.doc-fields-grid--table .doc-field-item {
+  border: 1px solid #cbd5e1;
+  padding: 4px 6px;
+}
+.doc-fields-grid--narrow {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
 .doc-field-span-2 {
   grid-column: span 2;
+}
+.doc-field-span-3 {
+  grid-column: span 3;
 }
 .doc-field-row-long-label,
 .doc-field-full-width {
