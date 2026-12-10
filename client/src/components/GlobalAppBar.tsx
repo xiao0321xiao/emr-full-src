@@ -14,7 +14,7 @@ export const GlobalAppBar: React.FC = () => {
   const { isAuthenticated, user, logout } = useHisAuth();
   const navigate = useNavigate();
   const [now, setNow] = useState<Date>(() => new Date());
-  const [appVersion, setAppVersion] = useState<string>('1.9.41');
+  const [appVersion, setAppVersion] = useState<string>('1.9.43');
   const [hasUpdate, setHasUpdate] = useState<boolean>(false);
   const [isShellClient, setIsShellClient] = useState<boolean>(false);
 
