@@ -421,9 +421,9 @@ const COURSE_RECORD_STYLES = `
   /* 签名区固定块宽靠右，标签列等宽左对齐，签名与日期值同一左起点 */
   .print-sign-block { width: 320px !important; margin-left: auto !important; margin-right: 0 !important; align-items: stretch !important; }
   .print-sign-row { width: 100% !important; max-width: 100%; align-self: auto; }
-  .print-sign-label { width: 120px !important; min-width: 120px !important; max-width: 120px !important; text-align: left !important; font-weight: 400 !important; line-height: 30px !important; }
-  .print-sign-value { flex: 1 1 auto !important; min-width: 0 !important; min-height: 34px !important; line-height: 30px !important; align-items: center !important; }
-  .print-sign-row { min-height: 36px !important; align-items: center !important; gap: 4px !important; }
+  .print-sign-label { text-align: left !important; font-weight: 400 !important; line-height: 30px !important; }
+  .print-sign-value { min-width: 0 !important; min-height: 34px !important; line-height: 30px !important; align-items: center !important; }
+  .print-sign-row { min-height: 36px !important; align-items: center !important; }
   .print-sign-block { gap: 4px !important; }
   .print-sign-multi { white-space: nowrap !important; }
   .print-sign-sep { margin: 0 6px; font-size: 14px; color: #000; }

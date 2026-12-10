@@ -15,6 +15,7 @@ import { printDocument } from '@client/src/pages/Hospital/Emr/utils/print-utils'
 interface ConsentDocRow {
   id: string;
   patientId?: string;
+  patientName?: string;
   updatedAt?: string;
   createdAt?: string;
   doctorName?: string;
@@ -27,6 +28,16 @@ interface Props {
   patientId: string;
   docId: string;
   title: string;
+}
+
+// 历史记录里的时间统一按本机时区显示。云端返回的是带 Z 的 UTC 串，
+// 直接截取前 19 位会少 8 小时，出现“凌晨保存却显示前一天下午”的问题。
+function formatSavedTime(value?: string): string {
+  if (!value) return '';
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return String(value).slice(0, 19).replace('T', ' ');
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
 }
 
 /** 通用知情同意书历史记录：按患者+文书类型读取云端记录，可直接打印已保存文书 */
@@ -54,11 +65,25 @@ export function ConsentHistoryDialog({ open, onOpenChange, patientId, docId, tit
       const merged = new Map<string, ConsentDocRow>();
       for (const it of [...cloudItems, ...allLocal]) merged.set(String(it.id), it);
       let items = Array.from(merged.values());
+      // 一次保存可能同时产生“本机记录”和“云端记录”，两者 id 不同但内容相同。
+      // 按 患者 + 保存分钟 合并，避免历史列表里一保存出现两条一模一样的同意书。
+      const deduped = new Map<string, ConsentDocRow>();
+      for (const it of items) {
+        const anyIt = it as unknown as { patientId?: string; updatedAt?: string; createdAt?: string };
+        const key = `${String(anyIt.patientId || '')}|${String(anyIt.updatedAt || anyIt.createdAt || '').slice(0, 16)}`;
+        const prev = deduped.get(key);
+        const prevIsLocal = prev && String(prev.id).startsWith('doc_');
+        if (!prev || prevIsLocal) deduped.set(key, it);
+      }
+      items = Array.from(deduped.values());
       if (patientId) {
         const matched = items.filter(
           (it) => String((it as unknown as { patientId?: string }).patientId || '') === patientId,
         );
-        if (matched.length > 0) items = matched;
+        // 匹配不到时不能再把记录全部藏起来：患者 ID 可能来自旧主档，或保存时
+        // 尚未选中患者。这里回退展示该文书类型的全部已保存记录（列表里标出患者名），
+        // 保证“明明点了保存，历史里一定看得到”。
+        items = matched.length > 0 ? matched : items;
       }
       items.sort((a, b) =>
         String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')),
@@ -89,7 +114,7 @@ export function ConsentHistoryDialog({ open, onOpenChange, patientId, docId, tit
         ) : (
           <div className="space-y-3">
             {rows.map((row, index) => {
-              const time = String(row.updatedAt || row.createdAt || '').slice(0, 19).replace('T', ' ');
+              const time = formatSavedTime(row.updatedAt || row.createdAt);
               return (
                 <div key={row.id || index} className="flex items-center justify-between gap-3 rounded-lg border border-slate-200 px-4 py-3">
                   <div className="min-w-0">
@@ -98,7 +123,7 @@ export function ConsentHistoryDialog({ open, onOpenChange, patientId, docId, tit
                       {title}（第 {rows.length - index} 次保存）
                     </div>
                     <div className="mt-1 text-xs text-slate-500">
-                      保存时间：{time || '—'}{row.doctorName ? `　医师：${row.doctorName}` : ''}
+                      保存时间：{time || '—'}{row.patientName ? `　患者：${row.patientName}` : ''}{row.doctorName ? `　医师：${row.doctorName}` : ''}
                     </div>
                   </div>
                   <Button
