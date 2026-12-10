@@ -14,8 +14,9 @@ export const GlobalAppBar: React.FC = () => {
   const { isAuthenticated, user, logout } = useHisAuth();
   const navigate = useNavigate();
   const [now, setNow] = useState<Date>(() => new Date());
-  const [appVersion, setAppVersion] = useState<string>('2.3.0');
+  const [appVersion, setAppVersion] = useState<string>('1.9.40');
   const [hasUpdate, setHasUpdate] = useState<boolean>(false);
+  const [isShellClient, setIsShellClient] = useState<boolean>(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -24,7 +25,10 @@ export const GlobalAppBar: React.FC = () => {
         const r = await fetch('/__shell/version', { cache: 'no-store' });
         if (r.ok) {
           const j = await r.json();
-          if (!cancelled && j?.version) setAppVersion(String(j.version));
+          if (!cancelled && j?.version) {
+            setAppVersion(String(j.version));
+            setIsShellClient(true);
+          }
         }
       } catch { /* 网页端没有该接口，忽略 */ }
       try {
@@ -143,7 +147,7 @@ export const GlobalAppBar: React.FC = () => {
             }}
           >
             <Download size={11} />
-            {hasUpdate ? '有新版本' : '已是最新'}
+            {isShellClient ? (hasUpdate ? '有新版本' : '已是最新') : '网页版'}
           </span>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontVariantNumeric: 'tabular-nums' }}>
             <Clock size={13} />
