@@ -799,6 +799,8 @@ export default function ConsentSurgeryPage() {
         display: flex;
         align-items: baseline;
         min-width: 0;
+        position: relative;
+        z-index: 2;
       }
       .consent-sign-divider {
         border-top: 1px dashed #999;
@@ -813,12 +815,12 @@ export default function ConsentSurgeryPage() {
       }
       .consent-seal-float {
         position: absolute;
-        left: 10mm;
+        left: 28mm;
         bottom: -6mm;
         width: 42mm;
         height: 42mm;
         z-index: 0;
-        opacity: 0.86;
+        opacity: 0.8;
         pointer-events: none;
         object-fit: contain;
       }
