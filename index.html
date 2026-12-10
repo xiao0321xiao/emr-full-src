@@ -17,6 +17,26 @@
 
 <body>
   <div id="root"></div>
+  <script>
+    /* 版本更新后旧入口 JS 可能 404，页面会整片白屏且自身无法恢复。
+       这里做启动看门狗：10 秒内 React 仍未挂载任何节点，就带时间戳强制重载拿最新 index.html。
+       60 秒内只重载一次，避免真正断网时反复刷新。 */
+    (function () {
+      window.__APP_MOUNTED__ = false;
+      setTimeout(function () {
+        try {
+          var root = document.getElementById('root');
+          if (window.__APP_MOUNTED__ || (root && root.childElementCount > 0)) return;
+          var key = 'emr_boot_reload';
+          var last = Number(sessionStorage.getItem(key) || '0');
+          if (Date.now() - last < 60000) return;
+          sessionStorage.setItem(key, String(Date.now()));
+          var u = location.pathname + '?_r=' + Date.now() + location.hash;
+          location.replace(u);
+        } catch (e) { /* 忽略 */ }
+      }, 10000);
+    })();
+  </script>
   <script type="module" src="/client/src/index.tsx"></script>
 </body>
 

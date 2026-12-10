@@ -17,6 +17,22 @@
 
 <body>
   <div id="root"></div>
+  <script>
+    (function () {
+      window.__APP_MOUNTED__ = false;
+      setTimeout(function () {
+        try {
+          var root = document.getElementById('root');
+          if (window.__APP_MOUNTED__ || (root && root.childElementCount > 0)) return;
+          var key = 'emr_boot_reload';
+          var last = Number(sessionStorage.getItem(key) || '0');
+          if (Date.now() - last < 60000) return;
+          sessionStorage.setItem(key, String(Date.now()));
+          location.replace(location.pathname + '?_r=' + Date.now() + location.hash);
+        } catch (e) { /* 忽略 */ }
+      }, 10000);
+    })();
+  </script>
   <script type="module" src="/client/src/index.tsx"></script>
 </body>
 
