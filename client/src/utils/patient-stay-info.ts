@@ -1,4 +1,4 @@
-import { getAllGlobalPatients } from '@client/src/utils/patient-store';
+import { getAllGlobalPatients, upsertGlobalPatient } from '@client/src/utils/patient-store';
 import { deriveWardFromDept } from '@client/src/utils/patient-info';
 import { formatCnDate } from '@client/src/utils/format-cn-datetime';
 
@@ -54,6 +54,27 @@ export function savePatientStayInfo(
       if (k) cache[k] = row;
     }
     localStorage.setItem(STAY_CACHE_KEY, JSON.stringify(cache));
+
+    // 同步回全局患者库：只靠缓存时，页面若拿患者主档快照仍会显示空科别/病区。
+    // 按患者 ID、住院记录 ID、住院号匹配，把最新的住院位置写回主档。
+    const validKeys = keys.map((k) => String(k || '').trim()).filter(Boolean);
+    if (validKeys.length) {
+      for (const p of getAllGlobalPatients()) {
+        const anyP = p as typeof p & { inpatientNo?: string; inpatientId?: string };
+        const hit = validKeys.some(
+          (k) => k === String(p.id || '') || k === String(anyP.inpatientNo || '') || k === String(anyP.inpatientId || ''),
+        );
+        if (!hit) continue;
+        upsertGlobalPatient({
+          ...p,
+          department: row.department || p.department,
+          ward: row.ward || p.ward,
+          bedNo: row.bedNo || p.bedNo,
+          admissionDate: row.admissionDate || p.admissionDate,
+          dischargeDate: row.dischargeDate || p.dischargeDate,
+        });
+      }
+    }
   } catch {
     // ignore
   }
