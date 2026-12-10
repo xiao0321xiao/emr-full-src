@@ -41,7 +41,6 @@ import { useEmrPatient } from './EmrPatientContext';
 import {
   printDocument,
   getPrintSignBlockCss,
-  buildPrintSignatureBlock,
   buildPrintInfoBar,
   escapePrintHtml,
 } from './utils/print-utils';
@@ -50,7 +49,6 @@ import {
   EmrSignatureBlock,
   EmrA4Container,
   formatDateTime,
-  formatIsoDate,
 } from './components/EmrDocumentHeader';
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
@@ -70,6 +68,46 @@ const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 const INITIAL_NOTES: DailyCourseNote[] = [];
+
+function formatSignDateTime(raw: string): string {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  const direct = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/);
+  if (direct) {
+    const [, y, m, d, hh, mm, ss] = direct;
+    return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')} ${hh.padStart(2, '0')}:${mm.padStart(2, '0')}:${(ss || '00').padStart(2, '0')}`;
+  }
+  const dt = new Date(s);
+  if (Number.isNaN(dt.getTime())) return s;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())} ${p(dt.getHours())}:${p(dt.getMinutes())}:${p(dt.getSeconds())}`;
+}
+
+function buildMultiSignBlock(doctorNames: string, signTime: string): string {
+  const names = String(doctorNames || '')
+    .split(/[\/、,，]/)
+    .map((n) => n.trim())
+    .filter(Boolean);
+  if (names.length === 0) return '';
+  const nameHtml = names
+    .map((name) => {
+      const img = getSignatureByName(name, 'doctor');
+      return `<span class="print-sign-name">${escapePrintHtml(name)}</span>${img ? `<img class="print-sign-img" src="${img}" alt="${escapePrintHtml(name)}签名" />` : ''}`;
+    })
+    .join('<span class="print-sign-sep">/</span>');
+  return `
+    <div class="print-sign-block">
+      <div class="print-sign-row">
+        <span class="print-sign-label">医师签名：</span>
+        <span class="print-sign-value print-sign-multi">${nameHtml}</span>
+      </div>
+      <div class="print-sign-row">
+        <span class="print-sign-label">日　　期：</span>
+        <span class="print-sign-value">${escapePrintHtml(formatSignDateTime(signTime))}</span>
+      </div>
+    </div>
+  `;
+}
 
 function noteTypeFromTitle(title: string): DailyCourseNote['type'] | null {
   if (title.includes('主任查房')) return '主任查房';
@@ -459,9 +497,7 @@ export default function EmrDailyCoursePage() {
     const notesHtml = sortedNotes.length === 0
       ? '<p class="print-empty">暂无病程记录</p>'
       : sortedNotes.map((note: DailyCourseNote, idx: number) => {
-          const sigUrl = getSignatureByName(note.doctor, 'doctor');
           const sigDate = note.signatureTime || note.date;
-          const sigDateFormatted = formatIsoDate(sigDate);
           return `
             <div class="print-note-item">
               <div class="print-note-meta">
@@ -470,7 +506,7 @@ export default function EmrDailyCoursePage() {
                 <span>${formatDateTime(note.date)}</span>
               </div>
               <div class="print-content">${escapePrintHtml(note.content)}</div>
-              ${buildPrintSignatureBlock(note.doctor, sigUrl, sigDateFormatted)}
+              ${buildMultiSignBlock(note.doctor, sigDate)}
             </div>
           `;
         }).join('');
@@ -496,6 +532,13 @@ export default function EmrDailyCoursePage() {
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
   ${getPrintSignBlockCss()}
   .print-note-item .print-sign-block { margin-top: 18px; }
+  .print-sign-block { width: 100% !important; margin-left: 0 !important; align-items: flex-end !important; }
+  .print-sign-row { width: auto !important; max-width: 100%; align-self: flex-end; }
+  .print-sign-label { width: auto !important; min-width: 80px !important; }
+  .print-sign-value { flex: 0 1 auto !important; min-width: 0 !important; }
+  .print-sign-multi { white-space: nowrap !important; }
+  .print-sign-sep { margin: 0 6px; font-size: 14px; color: #000; }
+  .print-sign-img { height: 38px !important; max-height: 38px !important; max-width: 150px !important; width: auto !important; object-fit: contain !important; display: inline-block !important; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -811,11 +854,12 @@ export default function EmrDailyCoursePage() {
               <div className="min-w-[180px]">
                 <SignatureSelect
                   role="doctor"
-                  value={editorDoctor || undefined}
-                  label={editorDoctor ? '' : '选择签名医师'}
+                  multiple
+                  values={editorDoctor ? editorDoctor.split('/').filter(Boolean) : []}
+                  label={editorDoctor ? '' : '选择签名医师（可多选）'}
                   editable
                   variant="button"
-                  onSelect={(doc) => setEditorDoctor(doc.name)}
+                  onChange={(names) => setEditorDoctor(names.join('/'))}
                   onRevoke={() => setEditorDoctor('')}
                 />
               </div>

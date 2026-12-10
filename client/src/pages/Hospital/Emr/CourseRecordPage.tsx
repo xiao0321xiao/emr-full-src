@@ -1,7 +1,7 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { useNavigate } from 'react-router-dom';
-import { formatPatientLine, deriveWardFromDept } from '@client/src/utils/patient-info';
+import { formatPatientLine, deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   Printer,
@@ -20,7 +20,8 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { useEmrPatient } from './EmrPatientContext';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { printDocument, buildPrintSignatureBlock, getPrintSignBlockCss } from './utils/print-utils';
+import { printDocument, getPrintSignBlockCss, buildPrintInfoBar } from './utils/print-utils';
+import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import * as hisApi from '@client/src/api/his';
@@ -290,11 +291,31 @@ function buildFirstCourseStructureHtml(note: UnifiedCourseNote): string {
 }
 
 function buildSignersHtml(signers: UnifiedCourseNote['signers'], datetime = ''): string {
-  if (!signers || signers.length === 0) return '';
-  const dateOnly = formatCourseDateTime(datetime).slice(0, 10);
-  return signers
-    .map((s) => buildPrintSignatureBlock(s.name, getSignatureByName(s.name, 'doctor'), dateOnly))
-    .join('');
+  const names = (signers || [])
+    .flatMap((s) => String(s.name || '').split(/[\/、,，]/))
+    .map((s) => s.trim())
+    .filter(Boolean);
+  if (names.length === 0) return '';
+  // 签名日期必须带时分秒，多个医师用 / 分隔，整体靠右
+  const dateTime = formatCourseDateTime(datetime);
+  const nameHtml = names
+    .map((name) => {
+      const img = getSignatureByName(name, 'doctor');
+      return `<span class="print-sign-name">${escapeHtml(name)}</span>${img ? `<img class="print-sign-img" src="${img}" alt="${escapeHtml(name)}签名" />` : ''}`;
+    })
+    .join('<span class="print-sign-sep">/</span>');
+  return `
+    <div class="print-sign-block">
+      <div class="print-sign-row">
+        <span class="print-sign-label">医师签名：</span>
+        <span class="print-sign-value print-sign-multi">${nameHtml}</span>
+      </div>
+      <div class="print-sign-row">
+        <span class="print-sign-label">日　　期：</span>
+        <span class="print-sign-value">${escapeHtml(dateTime)}</span>
+      </div>
+    </div>
+  `;
 }
 
 function formatCourseDateTime(raw: string): string {
@@ -345,26 +366,30 @@ interface BuildCourseRecordHtmlParams {
 }
 
 const COURSE_RECORD_STYLES = `
-  @page { size: A4 portrait; margin: 0; }
-  * { box-sizing: border-box; }
-  body {
+  @page { size: A4 portrait; margin: 15mm 20mm; }
+  .cr-view-container, .cr-view-container * { box-sizing: border-box; }
+  /* 只作用于预览容器，不能写成 body —— 内联 <style> 会串到整个工作台，导致全站字体突变 */
+  .cr-view-container {
     font-family: "SimSun", "宋体", "Songti SC", serif;
     font-size: 14px;
     line-height: 1.8;
     color: #1a202c;
-    margin: 0;
-    padding: 0;
     background: #fff;
     -webkit-print-color-adjust: exact;
     print-color-adjust: exact;
   }
-  @page { size: A4 portrait; margin: 15mm 20mm; }
-  body {
-    margin: 0;
-    padding: 0;
-    background: #fff;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
+  @media print {
+    body {
+      font-family: "SimSun", "宋体", "Songti SC", serif;
+      font-size: 14px;
+      line-height: 1.8;
+      color: #1a202c;
+      margin: 0;
+      padding: 0;
+      background: #fff;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
   }
   .cr-page {
     position: relative;
@@ -374,6 +399,38 @@ const COURSE_RECORD_STYLES = `
     box-sizing: border-box;
     background: #fff;
   }
+  /* 屏幕预览按 A4 页边距留白；打印时由 @page 承担，容器内边距归零 */
+  @media screen {
+    .cr-page { padding: 15mm 20mm !important; }
+  }
+  @media print {
+    .cr-page { padding: 0 !important; }
+  }
+  .cr-view-container .cr-page { padding: 15mm 20mm; }
+  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; }
+  /* 签名区整体贴右：块占满整行但每行内容右对齐，不再固定 298px 留出右侧空白 */
+  .print-sign-block { width: 100% !important; margin-left: 0 !important; margin-right: 0 !important; align-items: flex-end !important; }
+  .print-sign-row { width: auto !important; max-width: 100%; align-self: flex-end; }
+  .print-sign-label { width: auto !important; min-width: 80px !important; max-width: none !important; }
+  .print-sign-value { flex: 0 1 auto !important; min-width: 0 !important; }
+  .print-sign-multi { white-space: nowrap !important; }
+  .print-sign-sep { margin: 0 6px; font-size: 14px; color: #000; }
+  /* 签名图固定 38px 高，禁止被其它页面的全局图片规则放大 */
+  .cr-view-container .print-sign-img,
+  .print-sign-img {
+    height: 38px !important;
+    max-height: 38px !important;
+    width: auto !important;
+    max-width: 150px !important;
+    object-fit: contain !important;
+    display: inline-block !important;
+    position: static !important;
+    float: none !important;
+    vertical-align: bottom !important;
+    margin: 0 0 0 6px !important;
+    background: transparent !important;
+  }
+  @media print { .cr-view-container .cr-page { padding: 0; } }
 
   /* ===== 页眉（湘雅二范本：左侧竖排院名+院徽，中间标题，右侧患者信息+页码） ===== */
   .cr-header {
@@ -579,7 +636,7 @@ const COURSE_RECORD_STYLES = `
     font-size: 14px;
   }
 
-  img { max-width: 100%; }
+  .cr-view-container img { max-width: 100%; }
 
   /* ===== 横排抬头（与日常病程记录一致） ===== */
   .cr-header {
@@ -690,28 +747,9 @@ const COURSE_RECORD_STYLES = `
 export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): string {
   const { notes, patient, hospitalName, hospitalEnName, emblemUrl, pageNumber = 1 } = params;
 
-  const patientName = patient?.name || '';
-  const patientGender = patient?.gender || '';
-  const patientAge = patient?.age ?? '';
   const ward = patient?.department ? deriveWardFromDept(patient.department) : '';
   const bedNo = patient?.bedNo || '';
   const patientNo = patient?.patientNo || '';
-
-  const patientLine1 = [
-    `姓名：${patientName || '＿＿＿'}`,
-    `性别：${patientGender || '＿＿＿'}`,
-    `年龄：${formatAge(patientAge) || '＿＿＿'}`,
-    `科别：${patient?.department || '＿＿＿'}`,
-  ].join('　　');
-  const patientLine2 = [
-    `住院号：${patientNo || '＿＿＿'}`,
-    `病区：${ward || '＿＿＿'}`,
-    `床号：${bedNo || '＿＿＿'}`,
-  ].join('　　');
-  const patientLine3 = [
-    `入院日期：${String((patient as any)?.admissionDate || '').slice(0, 10) || '＿＿＿'}`,
-    `出院日期：${String((patient as any)?.dischargeDate || '').slice(0, 10) || '＿＿＿'}`,
-  ].join('　　');
 
   const notesHtml =
     notes.length === 0
@@ -722,24 +760,36 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <title>病程记录</title>
-<style>${COURSE_RECORD_STYLES}${getPrintSignBlockCss()}</style>
+<style>${EMR_HEADER_CSS}${COURSE_RECORD_STYLES}${getPrintSignBlockCss()}</style>
 </head><body>
   <div class="cr-page">
-    <!-- 页眉：院徽+横排院名，标题在下，患者信息两行 -->
-    <div class="cr-header">
-      <div class="cr-hospital-row">
-        <img src="${emblemUrl}" class="cr-emblem" alt="院徽" />
-        <div class="cr-hospital-names">
-          <div class="cr-hospital-cn">${escapeHtml(hospitalName)}</div>
-          <div class="cr-hospital-en">${escapeHtml(hospitalEnName)}</div>
-        </div>
-      </div>
-      <div class="cr-doc-title">病程记录</div>
-    </div>
-    <div class="cr-patient-info">
-      <div class="cr-patient-row">${patientLine1}</div>
-      <div class="cr-patient-row">${patientLine2}</div>
-      <div class="cr-patient-row">${patientLine3}</div>
+    <!-- 表头直接复用「首次病程记录」的 print-letterhead + print-info-bar，保证与其它子目录完全一致 -->
+    <div class="print-letterhead">
+      ${buildPrintHeaderHtml({
+        emblemUrl,
+        hospitalName,
+        hospitalEn: hospitalEnName,
+        title: '病程记录',
+        showDivider: false,
+        cnFontSize: 22,
+        enFontSize: 11,
+        titleFontSize: 22,
+        cnLetterSpacing: '2px',
+        enLetterSpacing: '0.5px',
+        titleLetterSpacing: '0.15em',
+        nameBlockWidthRatio: 0.8,
+      })}
+      ${buildPrintInfoBar([
+        { label: '姓名', value: patient?.name || '' },
+        { label: '性别', value: patient?.gender || '' },
+        { label: '年龄', value: formatAge(patient?.age) },
+        { label: '科别', value: patient?.department || '' },
+        { label: '病区', value: ward || '' },
+        { label: '床号', value: bedNo || '' },
+        { label: getPatientNoLabel(patientNo), value: patientNo || '' },
+        { label: '入院日期', value: String((patient as any)?.admissionDate || '').slice(0, 10) },
+        { label: '出院日期', value: String((patient as any)?.dischargeDate || '').slice(0, 10) },
+      ], 6)}
     </div>
 
     <!-- 正文 -->
@@ -751,21 +801,6 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
   `;
 }
 
-/**
- * 提取只含页面内容（不含 html/body 包装）的 HTML，用于 dangerouslySetInnerHTML
- */
-function buildCourseRecordInnerHtml(params: BuildCourseRecordHtmlParams): string {
-  const fullHtml = buildCourseRecordHtml(params);
-  // 提取 <body> 内部内容
-  const bodyMatch = fullHtml.match(/<body[^>]*>([\s\S]*)<\/body>/i);
-  const bodyContent = bodyMatch ? bodyMatch[1] : fullHtml;
-  // 提取 <style> 内容
-  const styleMatch = fullHtml.match(/<style[^>]*>([\s\S]*?)<\/style>/i);
-  const styleContent = styleMatch ? styleMatch[1] : '';
-
-  return `<style>${styleContent}</style>${bodyContent}`;
-}
-
 // ============== 页面组件 ==============
 
 const HOSPITAL_NAME_DEFAULT = '奶龙国第一人民医院';
@@ -775,7 +810,6 @@ export default function CourseRecordPage() {
   const navigate = useNavigate();
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [patient, setPatient] = useEmrPatient();
-  const viewContainerRef = useRef<HTMLDivElement>(null);
 
   const [editOpen, setEditOpen] = useState(false);
   const [editingNoteId, setEditingNoteId] = useState('');
@@ -795,9 +829,10 @@ export default function CourseRecordPage() {
     return new URL(nailongEmblem, window.location.href).href;
   }, []);
 
+  const [viewHeight, setViewHeight] = useState(1123);
   // 构建查看模式 HTML（同一套渲染函数）
   const viewHtml = useMemo(() => {
-    return buildCourseRecordInnerHtml({
+    return buildCourseRecordHtml({
       notes,
       patient,
       hospitalName: hName,
@@ -989,19 +1024,26 @@ export default function CourseRecordPage() {
         </div>
       )}
 
-      {/* A4 预览区 — 使用同一套 buildCourseRecordHtml 渲染 */}
+      {/* A4 预览区 — 用独立 iframe 承载完整 HTML，样式与字体不会串到工作台其它页面 */}
       <div className="flex justify-center">
-        <div
-          ref={viewContainerRef}
-          className="cr-view-container"
+        <iframe
+          title="病程记录预览"
+          srcDoc={viewHtml}
+          scrolling="no"
+          onLoad={(e) => {
+            const frame = e.currentTarget;
+            const h = frame.contentDocument?.documentElement?.scrollHeight || 1123;
+            setViewHeight(Math.max(1123, h));
+          }}
           style={{
             width: '210mm',
             maxWidth: '100%',
+            height: viewHeight,
+            border: 0,
             boxShadow: '0 2px 12px rgba(0,0,0,0.08)',
             background: '#fff',
-            overflow: 'hidden',
+            display: 'block',
           }}
-          dangerouslySetInnerHTML={{ __html: viewHtml }}
         />
       </div>
 
