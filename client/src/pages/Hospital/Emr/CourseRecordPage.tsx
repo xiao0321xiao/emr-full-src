@@ -801,9 +801,9 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
         { label: '病区', value: ward || '' },
         { label: '床号', value: bedNo || '' },
         { label: getPatientNoLabel(patientNo), value: patientNo || '' },
-        { label: '入院日期', value: String((patient as any)?.admissionDate || stay.admissionDate || '').slice(0, 10) },
-        { label: '出院日期', value: String((patient as any)?.dischargeDate || stay.dischargeDate || '').slice(0, 10) },
-      ], 6)}
+        { label: '入院日期', value: formatCourseDateTime(String((patient as any)?.admissionDate || stay.admissionDate || '')) },
+        { label: '出院日期', value: formatCourseDateTime(String((patient as any)?.dischargeDate || stay.dischargeDate || '')) },
+      ], 5)}
       </div>
     </div>
 
