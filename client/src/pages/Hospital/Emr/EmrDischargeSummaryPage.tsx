@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
-import { formatPatientLine, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   LogOut,
@@ -27,7 +27,6 @@ import {
   escapePrintHtml,
 } from './utils/print-utils';
 import { showConfirm } from '@lark-apaas/client-toolkit';
-import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
 import { type Patient } from '@client/src/data/patients';
@@ -38,6 +37,7 @@ import { buildDocumentHeaderHtml, DOCUMENT_HEADER_CSS } from '@client/src/compon
 import { useEmrPatientSafe } from './EmrPatientContext';
 import {
   EmrSignatureBlock,
+  EmrDocumentHeader,
   formatDateTime,
   getNowDateTimeString,
   getTodayDateString,
@@ -45,6 +45,20 @@ import {
 
 const HOSPITAL_NAME = '奶龙国第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
+const BLANK_DISCHARGE_TEMPLATE = `【出院日期】
+
+【住院天数】
+
+【入院情况】
+
+【诊疗经过】
+
+【出院诊断】
+
+【出院情况】
+
+【出院医嘱】
+`;
 
 export default function EmrDischargeSummaryPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -70,19 +84,21 @@ export default function EmrDischargeSummaryPage() {
       const saved = localStorage.getItem(key);
       if (saved) {
         const data = JSON.parse(saved);
-        setContent(data.content || '');
+        setContent(data.content || BLANK_DISCHARGE_TEMPLATE);
         setSigningDoctor(data.signingDoctor || '');
         setStatus(data.status || 'draft');
+        setIsEditing(false);
       } else {
-        setContent('');
+        setContent(BLANK_DISCHARGE_TEMPLATE);
         setSigningDoctor('');
         setStatus('draft');
+        setIsEditing(true);
       }
-      setIsEditing(false);
     } catch {
-      setContent('');
+      setContent(BLANK_DISCHARGE_TEMPLATE);
       setSigningDoctor('');
       setStatus('draft');
+      setIsEditing(true);
     }
   }, [patient]);
 
@@ -130,6 +146,7 @@ export default function EmrDischargeSummaryPage() {
     const signImgUrl = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
       : '';
+    const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
 
     return `
 <!DOCTYPE html>
@@ -147,10 +164,11 @@ export default function EmrDischargeSummaryPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  ${buildDocumentHeaderHtml({ title: '出院记录', titleEn: 'DISCHARGE SUMMARY', emblemUrl })}
+  ${buildDocumentHeaderHtml({ title: '出院小结', titleEn: 'DISCHARGE SUMMARY', emblemUrl })}
   <div class="print-patient-info">
     <div>姓名：${escapePrintHtml(patient?.name || '')} &nbsp; 性别：${escapePrintHtml(patient?.gender || '')} &nbsp; 年龄：${formatAge(patient?.age)}</div>
-    <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo }, { escape: true })} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
+    <div>科别：${escapePrintHtml(patient?.department || '')} &nbsp; 病区：${escapePrintHtml(ward || '')} &nbsp; 床号：${escapePrintHtml(patient?.bedNo || '')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${escapePrintHtml(patient?.patientNo || '')}</div>
+    <div>入院：${escapePrintHtml(formatDateTime(patient?.admissionDate) || '')} &nbsp; 出院：-</div>
   </div>
   <div class="print-body">
     <pre class="print-pre">${escapePrintHtml(content)}</pre>
@@ -214,7 +232,7 @@ export default function EmrDischargeSummaryPage() {
     <div className="space-y-4">
       <Card className="print:hidden">
         <CardHeader className="py-3 px-4 border-b border-slate-200">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-4">
               <div className="w-12 h-12 rounded-full bg-emerald-100 flex items-center justify-center">
                 <LogOut className="w-6 h-6 text-emerald-600" />
@@ -222,16 +240,16 @@ export default function EmrDischargeSummaryPage() {
               <div>
                 <div className="font-bold text-slate-800 text-lg">
                   {patient?.name || ''}
-                  <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {formatAge(patient?.age)} · {patient?.department || '-'}</span>
+                  <span className="text-sm font-normal text-slate-500 ml-2">· {patient?.gender || '-'} · {formatAge(patient?.age)} · {patient?.department || '-'}</span>
                 </div>
-                <div className="text-sm text-slate-500 flex items-center gap-3">
-                  <span><Calendar className="w-3 h-3 inline mr-1" />入院：{formatDateTime(patient?.admissionDate)}</span>
-                  <span><LogOut className="w-3 h-3 inline mr-1" />出院：-</span>
-                  <span>住院天数：-天</span>
+                <div className="text-sm text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
+                  <span className="whitespace-nowrap"><Calendar className="w-3 h-3 inline mr-1" />入院：{formatDateTime(patient?.admissionDate)}</span>
+                  <span className="whitespace-nowrap"><LogOut className="w-3 h-3 inline mr-1" />出院：-</span>
+                  <span className="whitespace-nowrap">住院天数：-天</span>
                 </div>
               </div>
             </div>
-            <div className="flex items-center gap-2">
+            <div className="flex flex-wrap items-center justify-end gap-2">
               <div className="w-56">
                 <PatientSelect
                   value={patient?.id}
@@ -303,27 +321,7 @@ export default function EmrDischargeSummaryPage() {
         </CardHeader>
         <CardContent>
           <div data-print-content className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8 print:border-0 print:shadow-none">
-            {/* 打印抬头 */}
-            <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800">
-              <div className="flex items-center gap-3">
-                <Image src={nailongEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
-                <div>
-                  <div className="text-3xl font-bold text-slate-900">奶龙国第一人民医院</div>
-                   <div
-                     className="text-xs text-slate-600 mt-0.5"
-                     style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
-                   >
-                      {HOSPITAL_EN}
-                   </div>
-                </div>
-              </div>
-                <div className="text-right text-xs text-slate-600">
-                  <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{formatAge(patient?.age)}</div>
-                  <div>科室：{patient?.department || ''} &nbsp; 入院：{formatDateTime(patient?.admissionDate)} &nbsp; 出院：-</div>
-                  <div>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || ''} &nbsp; 住院天数：-天</div>
-              </div>
-            </div>
-            <h2 className="text-2xl font-bold text-center text-slate-800 mb-6">出 院 小 结</h2>
+            <EmrDocumentHeader title="出院小结" patient={patient} />
             {isEditing ? (
               <Textarea
                 value={content}
@@ -362,3 +360,4 @@ export default function EmrDischargeSummaryPage() {
     </div>
   );
 }
+
