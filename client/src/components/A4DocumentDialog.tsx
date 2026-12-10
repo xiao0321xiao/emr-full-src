@@ -46,8 +46,8 @@ export function A4DocumentDialog({
         </div>
         <div
           style={{
-            overflowX: 'hidden',
-            overscrollBehavior: 'contain',
+            overflow: 'visible',
+            overscrollBehavior: 'auto',
             backgroundColor: '#f1f5f9',
             padding: '24px',
             borderRadius: 8,
@@ -60,6 +60,7 @@ export function A4DocumentDialog({
               minWidth: 0,
               minHeight: '1123px',
               height: 'auto',
+              maxHeight: 'none',
               margin: '0 auto',
               flexShrink: 0,
               padding: paperPadding,
@@ -67,7 +68,8 @@ export function A4DocumentDialog({
               border: '1px solid #cbd5e1',
               boxShadow: '0 2px 12px rgba(0, 0, 0, 0.08)',
               boxSizing: 'border-box',
-              contain: 'layout paint',
+              contain: 'none',
+              overflow: 'visible',
             }}
           >
             {children}
