@@ -418,7 +418,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
     : (
       <button
         type="button"
-        className={`text-sm text-slate-700 inline-flex items-center gap-1 cursor-pointer hover:text-blue-600 bg-transparent border-0 p-0 ${className}`}
+        className={`text-sm text-slate-700 inline-flex items-center gap-0.5 cursor-pointer hover:text-blue-600 bg-transparent border-0 p-0 ${className}`}
         style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}
       >
         {!hideLabel && defaultLabel && <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{defaultLabel}：</span>}
@@ -429,7 +429,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
           {selectedNames.length > 0 ? (
             <SignatureGroup />
           ) : (
-            <span className="text-xs text-slate-400 border-b border-dashed border-slate-400 px-1 leading-6 whitespace-nowrap">
+            <span className="text-xs text-slate-400 border-b border-dashed border-slate-400 px-0.5 leading-6 whitespace-nowrap">
               点击选择
             </span>
           )}
@@ -654,3 +654,4 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
 };
 
 export default SignatureSelect;
+
