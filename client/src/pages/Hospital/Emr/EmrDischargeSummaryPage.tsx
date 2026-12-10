@@ -69,6 +69,15 @@ export default function EmrDischargeSummaryPage() {
   const [signingDoctor, setSigningDoctor] = useState('');
   const [patient, setPatient] = useEmrPatientSafe();
 
+  const admissionDateSource = patient?.admissionDate ? new Date(patient.admissionDate) : null;
+  const dischargeDateSource = (patient as any)?.dischargeDate ? new Date((patient as any).dischargeDate) : null;
+  const hasAdmissionDate = Boolean(admissionDateSource && !Number.isNaN(admissionDateSource.getTime()));
+  const hasDischargeDate = Boolean(dischargeDateSource && !Number.isNaN(dischargeDateSource.getTime()));
+  const hospitalDays =
+    hasAdmissionDate && hasDischargeDate && dischargeDateSource && admissionDateSource
+      ? Math.max(1, Math.ceil((dischargeDateSource.getTime() - admissionDateSource.getTime()) / 86400000))
+      : null;
+
   const STORAGE_KEY = 'emr_discharge_summary';
 
   // 切换患者时加载对应数据
@@ -251,8 +260,12 @@ export default function EmrDischargeSummaryPage() {
                 </div>
                 <div className="text-sm text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span className="whitespace-nowrap"><Calendar className="w-3 h-3 inline mr-1" />入院：{formatDateTime(patient?.admissionDate)}</span>
-                  <span className="whitespace-nowrap"><LogOut className="w-3 h-3 inline mr-1" />出院：-</span>
-                  <span className="whitespace-nowrap">住院天数：-天</span>
+                  {hasDischargeDate ? (
+                    <span className="whitespace-nowrap"><LogOut className="w-3 h-3 inline mr-1" />出院：{formatDateTime((patient as any)?.dischargeDate)}</span>
+                  ) : (
+                    <span className="whitespace-nowrap"><LogOut className="w-3 h-3 inline mr-1" />未办理出院</span>
+                  )}
+                  {hospitalDays !== null && <span className="whitespace-nowrap">住院天数：{hospitalDays}天</span>}
                 </div>
               </div>
             </div>
