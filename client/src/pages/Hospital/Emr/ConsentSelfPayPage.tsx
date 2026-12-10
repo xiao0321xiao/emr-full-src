@@ -335,13 +335,13 @@ export default function ConsentSelfPayPage() {
           <div style="display:flex;flex:1;min-width:0;"><span class="print-label">性别：</span><span class="print-value">${d.patientGender || ''}</span></div>
           <div style="display:flex;flex:1;min-width:0;"><span class="print-label">年龄：</span><span class="print-value">${formatAge(d.patientAge)}</span></div>
           <div style="display:flex;flex:1;min-width:0;"><span class="print-label">科别：</span><span class="print-value">${d.department || ''}</span></div>
-          <div style="display:flex;flex:1;min-width:0;"><span class="print-label">病区：</span><span class="print-value">${d.department || ''}</span></div>
+          <div style="display:flex;flex:1;min-width:0;"><span class="print-label">病区：</span><span class="print-value">${stay.ward || d.department || ''}</span></div>
           <div style="display:flex;flex:1;min-width:0;"><span class="print-label">床号：</span><span class="print-value">${d.bedNo || ''}</span></div>
         </div>
         <div style="display:flex;align-items:baseline;gap:8px;width:100%;line-height:1.8;">
           <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">${getPatientNoLabel(d.patientNo)}：</span><span class="print-value">${d.patientNo || ''}</span></div>
           <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">入院日期：</span><span class="print-value">${admissionDate}</span></div>
-          <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">出院日期：</span><span class="print-value">${dischargeDate}</span></div>
+          ${dischargeDate ? `<div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">出院日期：</span><span class="print-value">${dischargeDate}</span></div>` : ''}
         </div>
       </div>
       <div class="section-title">自费项目明细</div>
