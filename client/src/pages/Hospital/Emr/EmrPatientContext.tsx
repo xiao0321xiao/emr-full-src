@@ -2,6 +2,7 @@ import { createContext, useContext, useState, useEffect, type ReactNode } from '
 import type { Patient } from '@client/src/data/patients';
 import { getAllGlobalPatients, syncGlobalPatientsFromApi } from '@client/src/utils/patient-store';
 import { listInpatients } from '@client/src/api/his';
+import { savePatientStayInfo } from '@client/src/utils/patient-stay-info';
 import type { HisInpatient } from '@shared/api.interface';
 
 const STORAGE_KEY = 'emr_selected_patient';
@@ -77,6 +78,16 @@ function enrichPatientFromInpatient(p: Patient | null, inpatients: HisInpatient[
     dischargeDate: hit.dischargeDate || p.dischargeDate,
     diagnosis: hit.diagnosis || p.diagnosis,
   };
+  // 把在院记录里的科别/病区/床号写入住院位置缓存，同意书、病程表头等
+  // 只拿 patientId 查询的页面也能立即带出，不用依赖患者对象是否已刷新。
+  savePatientStayInfo([p.id, hit.patientId, hit.id, hit.inpatientNo], {
+    department: merged.department || '',
+    ward: merged.ward || '',
+    bedNo: merged.bedNo || '',
+    admissionDate: merged.admissionDate || '',
+    dischargeDate: merged.dischargeDate || '',
+  });
+
   const changed = (Object.keys(merged) as Array<keyof Patient>).some((k) => merged[k] !== p[k]);
   return changed ? merged : p;
 }
@@ -111,7 +122,7 @@ export function EmrPatientProvider({ children }: { children: ReactNode }) {
       setPatientState((prev) => enrichPatientFromStore(prev));
       // 患者主档不含最新床位/转科结果，再取在院记录补当前科别、病区、床号
       try {
-        const res = await listInpatients({ page: 1, pageSize: 500, status: 'admitted' });
+        const res = await listInpatients({ page: 1, pageSize: 500 });
         if (alive) setPatientState((prev) => enrichPatientFromInpatient(prev, res.items || []));
       } catch {
         // 后端不可用时保留主档信息
@@ -152,7 +163,7 @@ export function EmrPatientProvider({ children }: { children: ReactNode }) {
     const base = enrichPatientFromStore(p) || p;
     setPatientState(base);
     const targetId = base.id;
-    void listInpatients({ page: 1, pageSize: 500, status: 'admitted' })
+    void listInpatients({ page: 1, pageSize: 500 })
       .then((res) => {
         setPatientState((prev) =>
           prev && prev.id === targetId ? enrichPatientFromInpatient(prev, res.items || []) : prev,
