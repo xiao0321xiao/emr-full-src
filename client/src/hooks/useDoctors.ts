@@ -5,6 +5,7 @@ import type { Doctor } from '@client/src/data/doctors';
 import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { DEPT_ALIAS_GROUPS } from '@client/src/data/departments-extra';
+import lekeAvatar from '@client/src/assets/hospital/doctor-leke.jpg';
 
 // ========== 医生列表全局缓存 ==========
 // 模块级 promise 缓存：同一时刻只发一次请求，5 分钟内复用结果
@@ -239,6 +240,7 @@ function hisUserToDoctor(user: HisUser): Doctor {
     level: user.level,
     specialty,
     bio,
+    avatarUrl: user.avatarUrl || (user.realName === '乐可' ? lekeAvatar : undefined),
     clinicHours,
     hasSignature: true,
     signatureData: user.signatureUrl || getDoctorSignature(user.realName),

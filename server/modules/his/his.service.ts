@@ -3303,6 +3303,8 @@ export class HisService implements OnModuleInit {
     if (dto.email !== undefined) patch.email = dto.email;
     if (dto.password) patch.passwordHash = hashPassword(dto.password);
     if ((dto as any).introduction !== undefined) patch.introduction = (dto as any).introduction;
+    if ((dto as any).specialty !== undefined) patch.specialty = (dto as any).specialty;
+    if ((dto as any).avatarUrl !== undefined) patch.avatarUrl = (dto as any).avatarUrl || null;
 
     let updatedRow = existing;
     if (Object.keys(patch).length > 0) {

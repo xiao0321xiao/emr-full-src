@@ -1,4 +1,5 @@
 import { DEPARTMENT_NAMES } from './departments-extra';
+import lekeAvatar from '@client/src/assets/hospital/doctor-leke.jpg';
 
 /** 全部科室名称，用于全科室医生的 departments 字段 */
 const ALL_DEPARTMENT_NAMES: string[] = DEPARTMENT_NAMES;
@@ -21,6 +22,8 @@ export interface Doctor {
   specialty?: string;
   /** 医生介绍 */
   bio?: string;
+  /** 医生头像（缺省时列表使用姓名首字头像） */
+  avatarUrl?: string;
   clinicHours?: string;
   hasSignature?: boolean;
   signatureData?: string; // base64 data URL
@@ -43,6 +46,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
     isDirector: true,
     isAllDepartments: true,
     specialty: '全科医学、常见病诊疗、心理咨询',
+    avatarUrl: lekeAvatar,
     clinicHours: '周一至周五 上午',
   },
   {

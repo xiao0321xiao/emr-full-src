@@ -105,7 +105,7 @@ export const buildClinicSummary = (rec: {
   if (cc) parts.push(`患者以“${cc.replace(/[。.]$/, '')}”来诊。`);
   if (pi) parts.push(`现病史：${endWithDot(pi)}`);
   if (ph) parts.push(`既往史：${endWithDot(ph)}`);
-  return parts.join('');
+  return parts.join('\u3000');
 };
 
 /** 诊断：取各项诊断名，疑似诊断前加「疑似」 */
@@ -224,7 +224,7 @@ export function buildScaleOrderHtml(opts: ScaleOrderOptions): string {
   @media screen { body { padding: 13mm; } }
   @media print { body { padding: 0; } }
   .sheet {
-    width: 184mm; margin: 0 auto; padding-bottom: 2px;
+    width: 184mm; margin: 0 auto; padding-bottom: 4mm;
     font-family: "SimSun", "宋体", "Noto Serif CJK SC", serif;
     font-size: 9pt; line-height: 1.55; color: #000;
   }
