@@ -66,11 +66,20 @@ export function ConsentHistoryDialog({ open, onOpenChange, patientId, docId, tit
       for (const it of [...cloudItems, ...allLocal]) merged.set(String(it.id), it);
       let items = Array.from(merged.values());
       // 一次保存可能同时产生“本机记录”和“云端记录”，两者 id 不同但内容相同。
-      // 按 患者 + 保存分钟 合并，避免历史列表里一保存出现两条一模一样的同意书。
+      // 只按“患者 + 文书正文”合并完全相同的同一次保存；不能只按分钟合并，
+      // 否则同一分钟内连续保存两次会被误判成一条，历史里看起来像少了一次。
       const deduped = new Map<string, ConsentDocRow>();
       for (const it of items) {
-        const anyIt = it as unknown as { patientId?: string; updatedAt?: string; createdAt?: string };
-        const key = `${String(anyIt.patientId || '')}|${String(anyIt.updatedAt || anyIt.createdAt || '').slice(0, 16)}`;
+        const anyIt = it as unknown as {
+          patientId?: string;
+          richHtml?: string;
+          updatedAt?: string;
+          createdAt?: string;
+        };
+        const bodyKey = String(anyIt.richHtml || '').slice(0, 160);
+        const key = bodyKey
+          ? `${String(anyIt.patientId || '')}|${bodyKey}`
+          : `${String(anyIt.patientId || '')}|id:${String(it.id)}`;
         const prev = deduped.get(key);
         const prevIsLocal = prev && String(prev.id).startsWith('doc_');
         if (!prev || prevIsLocal) deduped.set(key, it);
