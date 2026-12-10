@@ -948,26 +948,37 @@ export default function ConsentSurgeryPage() {
       const now = new Date().toISOString();
       // 本机历史快照先落盘：即使云端接口超时/断网，历史弹窗也一定有一条刚保存的记录。
       pushConsentHistoryCache(data, now);
-      // 同时写入云端文书记录，换设备/平板/手机都能在历史里查到
-      await saveDocRecord({
-        id: `doc_consent_surgery_${selectedPatientId}_${Date.now()}`,
-        docId: 'consent_surgery',
-        docName: '手术知情同意书',
-        patientId: selectedPatientId,
-        patientName,
-        formData: { snapshot: JSON.stringify(data) },
-        richHtml: buildPrintHtml(),
-        doctorName: surgeonName,
-        doctorSigned,
-        status: 'saved',
-        createdAt: now,
-        updatedAt: now,
-      });
-      toast.success('手术同意书已保存，已同步云端；正在打开历史记录供查看和打印');
-      // 保存后直接打开历史，避免用户找不到刚保存的同意书
+      // 云端只做异步补写，不能反过来阻断“保存成功”和“打开历史”。
+      // 之前这里 await saveDocRecord 一旦超时/报错就整段进 catch，历史弹窗不会打开，
+      // 表现就是“明明点了保存，历史记录里什么都没有”。
+      let cloudOk = true;
+      try {
+        await saveDocRecord({
+          id: `doc_consent_surgery_${selectedPatientId}_${Date.now()}`,
+          docId: 'consent_surgery',
+          docName: '手术知情同意书',
+          patientId: selectedPatientId,
+          patientName,
+          formData: { snapshot: JSON.stringify(data) },
+          richHtml: buildPrintHtml(),
+          doctorName: surgeonName,
+          doctorSigned,
+          status: 'saved',
+          createdAt: now,
+          updatedAt: now,
+        });
+      } catch (err) {
+        cloudOk = false;
+        console.warn('手术同意书云端同步失败，本机历史已保留', err);
+      }
+      toast.success(cloudOk ? '手术同意书已保存，已同步云端；正在打开历史记录供查看和打印' : '手术同意书已保存到本机；云端同步失败，历史记录仍可查看和打印');
+      // 无论云端是否成功，都打开历史，确保刚保存的这份一定看得到
       await openHistory();
     } catch {
       toast.error('保存失败');
+      // 即使保存主流程异常，只要本机历史快照已写入，也要把历史弹窗打开，
+      // 避免用户点过保存却完全看不到任何记录。
+      await openHistory();
     }
   };
 
