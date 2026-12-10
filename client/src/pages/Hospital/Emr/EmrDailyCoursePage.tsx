@@ -441,19 +441,30 @@ export default function EmrDailyCoursePage() {
         updated.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
         return updated;
       });
-      // 本地新增的记录同步到后端；后端已有记录的编辑暂不同步（无更新接口）
-      if (patient?.inpatientNo && editingNote.id.startsWith('DC-')) {
+      // 本地新增记录走新增接口；后端已有记录走更新接口，避免编辑后刷新丢失
+      if (patient?.inpatientNo) {
         const { noteType: backendType, title } = mapNoteToBackend(editorType);
-        hisApi
-          .createProgressNote({
-            inpatientId: patient.id,
-            noteType: backendType,
-            title,
-            content: editorContent,
-            doctorName: editorDoctor,
-            noteTime: editorDate,
-          })
-          .catch((err) => logger.warn('更新病程到后端失败', err));
+        if (editingNote.id.startsWith('DC-')) {
+          hisApi
+            .createProgressNote({
+              inpatientId: patient.id,
+              noteType: backendType,
+              title,
+              content: editorContent,
+              doctorName: editorDoctor,
+              noteTime: editorDate,
+            })
+            .catch((err) => logger.warn('更新病程到后端失败', err));
+        } else {
+          hisApi
+            .updateProgressNote(editingNote.id, {
+              title,
+              content: editorContent,
+              doctorName: editorDoctor,
+              noteTime: editorDate,
+            })
+            .catch((err) => logger.warn('同步病程修改到后端失败', err));
+        }
       }
       toast.success('病程记录已更新');
     }
