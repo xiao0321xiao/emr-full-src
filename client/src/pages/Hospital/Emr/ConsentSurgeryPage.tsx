@@ -1180,7 +1180,9 @@ export default function ConsentSurgeryPage() {
           [data-print-content] section,
           [data-print-content] .mb-5,
           [data-print-content] .mb-6 {
-            break-inside: avoid;
+            /* 大段正文不能被当成不可分割块：否则整页内容会被顶到第 2 页，
+               出现第 1 页大片空白、签名和公章全在第 2 页。只让签名/公章小块避分页。 */
+            break-inside: auto;
             page-break-inside: auto;
           }
           [data-print-content] input,
