@@ -1263,7 +1263,8 @@ export default function DocFormPage() {
   };
 
   const updateFieldArray = (key: string, values: string[]) => {
-    const normalized = Array.from(new Set((values || []).map((n) => String(n || '').trim()).filter(Boolean)));
+    const normalizedRaw = Array.from(new Set((values || []).map((n) => String(n || '').trim()).filter(Boolean)));
+    const normalized = normalizedRaw.length > 1 ? normalizedRaw.filter((n) => n !== '乐可') : normalizedRaw;
     setRecord((prev) => {
       if (!prev) return prev;
       return {
@@ -3382,9 +3383,11 @@ function renderFormSections(
     if (!v) return [];
     // 向后兼容：字符串转数组；历史数据里同一姓名可能被重复拼接，这里统一去重
     const raw = typeof v === 'string'
-      ? v.split(/[、,，;；\s]+/)
+      ? v.split(/[、,，;；/\s]+/)
       : Array.isArray(v) ? v : [String(v)];
-    return Array.from(new Set(raw.map((n) => String(n || '').trim()).filter(Boolean)));
+    const unique = Array.from(new Set(raw.map((n) => String(n || '').trim()).filter(Boolean)));
+    // 历史草稿会把默认账号“乐可”与后选医师一起存进签名字段，导致改了签名仍显示乐可
+    return unique.length > 1 ? unique.filter((n) => n !== '乐可') : unique;
   };
 
   // 找同 section 的签名字段关联日期字段
@@ -4080,7 +4083,7 @@ function renderFormSections(
           gap: stacked ? '2px' : '4px',
           width: '100%',
           minWidth: 0,
-          overflow: isDiagnosisField(field) ? 'visible' : 'hidden',
+          overflow: 'visible',
           boxSizing: 'border-box',
           lineHeight: '1.8',
         }}
