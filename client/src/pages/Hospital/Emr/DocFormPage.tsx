@@ -2209,10 +2209,31 @@ export default function DocFormPage() {
       <div className="min-h-screen bg-slate-100 flex flex-col">
         <style>{`
           @media print {
-            @page { size: A4 portrait; margin: 0; }
+            @page { size: A4 portrait; margin: 15mm 18mm; }
             .preview-only-toolbar { display: none !important; }
             .preview-only-stage { padding: 0 !important; background: #fff !important; }
-            .preview-only-sheet { box-shadow: none !important; }
+            .preview-only-sheet {
+              width: 100% !important;
+              min-height: 0 !important;
+              height: auto !important;
+              padding: 0 !important;
+              margin: 0 !important;
+              box-shadow: none !important;
+            }
+            .doc-full-document {
+              width: 100% !important;
+              min-height: 0 !important;
+              height: auto !important;
+              padding: 0 !important;
+              margin: 0 !important;
+            }
+            .preview-only-sheet input,
+            .preview-only-sheet textarea {
+              border: none !important;
+              border-bottom: none !important;
+              background: transparent !important;
+              resize: none !important;
+            }
           }
         `}</style>
         <div className="preview-only-toolbar flex items-center justify-between px-4 py-2 bg-white border-b border-slate-200">
@@ -2273,6 +2294,15 @@ export default function DocFormPage() {
         @page {
           size: A4 portrait;
           margin: 20mm;
+        }
+        /* 填表态只保留下划线，彻底删除输入框方框与圆角 */
+        .doc-field-textarea,
+        .doc-field-input {
+          border: none !important;
+          border-bottom: 1px solid #333 !important;
+          border-radius: 0 !important;
+          box-shadow: none !important;
+          background: transparent !important;
         }
           @media print {
           * {
@@ -2335,6 +2365,20 @@ export default function DocFormPage() {
             color: #000 !important;
           }
           /* 表单输入框：去除所有边框，纯文本打印效果 */
+          [data-print-content] .doc-field-row {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+          }
+          [data-print-content] .doc-field-row-long {
+            break-inside: auto !important;
+            page-break-inside: auto !important;
+          }
+          [data-print-content] .print-sign-block,
+          [data-print-content] .print-signature-block {
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
+            break-before: avoid !important;
+          }
           [data-print-content] input,
           [data-print-content] textarea,
           [data-print-content] select {
@@ -4094,7 +4138,7 @@ function renderFormSections(
           lineHeight: '1.8',
         }}
       >
-        {!stacked && !signatureField && (
+        {!stacked && (
           <span
             className={`text-slate-700 ${isSelectorField ? 'doc-selector-label' : ''} ${signatureField ? 'doc-signature-label' : ''}`}
             contentEditable={false}

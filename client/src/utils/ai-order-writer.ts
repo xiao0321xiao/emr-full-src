@@ -65,13 +65,15 @@ export interface GenerateOrderSuggestionTextParams {
   patient: Patient | null;
   existingOrders?: string;
   instruction?: string;
+  /** 该患者全部既往病历、门诊/住院文书与量表结果，供用药与检查决策参考 */
+  clinicalHistory?: string;
 }
 
 /** 调用云端配置的大模型生成医嘱建议纯文本；失败由调用方捕获。 */
 export async function generateOrderSuggestionText(
   params: GenerateOrderSuggestionTextParams,
 ): Promise<string> {
-  const { patient, existingOrders = '', instruction = '' } = params;
+  const { patient, existingOrders = '', instruction = '', clinicalHistory = '' } = params;
 
   const system =
     '你是精神科医嘱开具助理。严格按固定行协议输出医嘱清单：每条医嘱单独一行，字段以｜分隔，顺序为类别｜医嘱内容｜剂量｜频次｜用法；类别限护理常规/饮食/药物治疗/检查化验/手术相关/其他。不得编造具体检查数值；药品用法用量仅供参考，需由医生核对。不要输出解释性开场白、标题、Markdown 代码围栏或签名区。'
@@ -82,6 +84,10 @@ export async function generateOrderSuggestionText(
   const userLines: string[] = [
     `患者信息：${patientContextLine(patient)}`,
   ];
+  if (clinicalHistory.trim()) {
+    userLines.push(`该患者既往与本次病历资料（门诊病历、住院病历、病程记录、量表结果，开药前必须逐项阅读并结合）：\n${clinicalHistory.trim()}`);
+    userLines.push('开药要求：诊断、症状、既往用药与过敏史必须与上述病历一致；优先沿用病历中已有效且未禁忌的药物，避免与已开医嘱重复；如病历提示既往用药无效或不良反应，应调整方案并在医嘱中体现。');
+  }
   if (existingOrders.trim()) {
     userLines.push(`已开医嘱（避免重复开具）：${existingOrders.trim()}`);
   }
