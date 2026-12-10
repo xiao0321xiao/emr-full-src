@@ -97,19 +97,45 @@ export function getPatientStayInfo(patientId?: string): PatientStayInfo {
     dischargeDate: '',
   };
   if (!patientId) return empty;
-  const cached = pickStayCache(patientId);
   let patient: ReturnType<typeof getAllGlobalPatients>[number] | undefined;
+  let all: ReturnType<typeof getAllGlobalPatients> = [];
   try {
-    patient = getAllGlobalPatients().find((item) => item.id === patientId);
+    all = getAllGlobalPatients();
+    patient = all.find((item) => {
+      const anyItem = item as typeof item & { inpatientNo?: string; inpatientId?: string };
+      return (
+        String(item.id || '') === String(patientId) ||
+        String(anyItem.inpatientNo || '') === String(patientId) ||
+        String(anyItem.inpatientId || '') === String(patientId)
+      );
+    });
   } catch {
     patient = undefined;
   }
-  const department = patient?.department || cached.department || '';
-  const ward = patient?.ward || cached.ward || deriveWardFromDept(department);
+  // 住院位置可能按患者主档 ID、住院记录 ID 或住院号任一键写入，这里全部尝试，
+  // 避免“重新设置了科别病区，病程记录仍为空”。
+  const cacheKeys = [
+    patientId,
+    patient?.id,
+    (patient as any)?.inpatientNo,
+    (patient as any)?.inpatientId,
+    ...all.map((p) => (p as any)?.inpatientId),
+  ];
+  let cached: StayCacheRow = {};
+  for (const key of cacheKeys) {
+    const row = pickStayCache(key ? String(key) : '');
+    if (row.department || row.ward || row.bedNo) {
+      cached = row;
+      break;
+    }
+  }
+  // 住院位置以最近一次住院设置为准：缓存是本次住院写入的，患者主档可能还是旧科室/旧床位。
+  const department = cached.department || patient?.department || '';
+  const ward = cached.ward || patient?.ward || deriveWardFromDept(department);
   return {
     department,
     ward,
-    bedNo: patient?.bedNo || cached.bedNo || '',
+    bedNo: cached.bedNo || patient?.bedNo || '',
     gender: patient?.gender || '',
     age: patient?.age,
     admissionDate: formatCnDate(patient?.admissionDate || cached.admissionDate || ''),

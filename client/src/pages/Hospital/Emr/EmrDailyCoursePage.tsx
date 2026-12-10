@@ -70,18 +70,23 @@ const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 const INITIAL_NOTES: DailyCourseNote[] = [];
 
-function formatSignDateTime(raw: string): string {
+function formatSignDate(raw: string): string {
   const s = String(raw || '').trim();
   if (!s) return '';
-  const direct = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?/);
+  const cn = s.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日/);
+  if (cn) {
+    const [, y, m, d] = cn;
+    return `${y}年${m.padStart(2, '0')}月${d.padStart(2, '0')}日`;
+  }
+  const direct = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
   if (direct) {
-    const [, y, m, d, hh, mm, ss] = direct;
-    return `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')} ${hh.padStart(2, '0')}:${mm.padStart(2, '0')}:${(ss || '00').padStart(2, '0')}`;
+    const [, y, m, d] = direct;
+    return `${y}年${m.padStart(2, '0')}月${d.padStart(2, '0')}日`;
   }
   const dt = new Date(s);
   if (Number.isNaN(dt.getTime())) return s;
   const p = (n: number) => String(n).padStart(2, '0');
-  return `${dt.getFullYear()}-${p(dt.getMonth() + 1)}-${p(dt.getDate())} ${p(dt.getHours())}:${p(dt.getMinutes())}:${p(dt.getSeconds())}`;
+  return `${dt.getFullYear()}年${p(dt.getMonth() + 1)}月${p(dt.getDate())}日`;
 }
 
 function buildMultiSignBlock(doctorNames: string, signTime: string): string {
@@ -106,7 +111,7 @@ function buildMultiSignBlock(doctorNames: string, signTime: string): string {
       </div>
       <div class="print-sign-row">
         <span class="print-sign-label">日　　期：</span>
-        <span class="print-sign-value">${escapePrintHtml(formatSignDateTime(signTime))}</span>
+        <span class="print-sign-value">${escapePrintHtml(formatSignDate(signTime))}</span>
       </div>
     </div>
   `;
@@ -189,6 +194,8 @@ export default function EmrDailyCoursePage() {
   const [inlineDraft, setInlineDraft] = useState<string>('');
   /** 当前 notes 实际所属患者，防止切换患者时旧数据被写进新患者缓存 */
   const notesPatientIdRef = useRef<string>('');
+  /** 保存进行中标记，避免连续点击“保存”把同一条病程重复写入后端 */
+  const savingRef = useRef(false);
 
   const STORAGE_KEY = 'emr_daily_course';
 
@@ -235,12 +242,15 @@ export default function EmrDailyCoursePage() {
           (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
         );
         notesPatientIdRef.current = patient.id;
-        setNotes(sorted);
+        setNotes(
+          sorted.map((n) => ({ ...n, content: hisApi.stripProgressNotePlaceholders(n.content) }))
+        );
         setSigningDoctor(localSigningDoctor);
       }
 
-      // 2. 如果 localStorage 为空且是住院患者，从后端加载
-      if (localNotes.length === 0 && patient.inpatientNo && patient.patientType !== '门诊') {
+      // 2. 住院患者始终拉取后端记录，再与本地缓存合并
+      // 只读本地会漏掉其他设备/其他班次写入的病程，也会让“明明保存了却查不到”反复出现
+      if (patient.inpatientNo && patient.patientType !== '门诊') {
         setLoadingBackend(true);
         try {
           const allNotes = await hisApi.listProgressNotes(patient.id);
@@ -260,11 +270,18 @@ export default function EmrDailyCoursePage() {
                 signatureTime: n.noteTime,
               };
             });
-          // 按时间正序展示（最早在前）
-          dailyNotes.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+          const normKey = (n: DailyCourseNote) =>
+            `${String(n.date || '').replace(/\s+/g, '')}|${String(n.doctor || '').trim()}|${String(n.content || '').replace(/<[^>]*>/g, '').replace(/\s+/g, '').slice(0, 80)}`;
+          const seen = new Set(dailyNotes.map(normKey));
+          const localOnly = localNotes.filter((n) => !seen.has(normKey(n)));
+          const merged = [...dailyNotes, ...localOnly].map((n) => ({
+            ...n,
+            content: hisApi.stripProgressNotePlaceholders(n.content),
+          }));
+          merged.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
           if (!cancelled) {
             notesPatientIdRef.current = patient.id;
-            setNotes(dailyNotes);
+            setNotes(merged);
           }
         } catch (err) {
           logger.warn('从后端加载日常病程记录失败', err);
@@ -354,6 +371,7 @@ export default function EmrDailyCoursePage() {
   };
 
   const handleSaveEditor = () => {
+    if (savingRef.current) return;
     if (isHtmlEmpty(editorContent)) {
       toast.error('请输入病程内容');
       return;
@@ -371,6 +389,10 @@ export default function EmrDailyCoursePage() {
       return;
     }
     const sigTime = new Date().toISOString();
+    savingRef.current = true;
+    window.setTimeout(() => {
+      savingRef.current = false;
+    }, 900);
 
     if (!editingNote) {
       // 新增模式
@@ -494,8 +516,8 @@ export default function EmrDailyCoursePage() {
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
     const stay = getPatientStayInfo(patient?.id);
-    const dept = patient?.department || (patient as any)?.currentDeptName || stay.department || '';
-    const ward = patient?.ward || (patient as any)?.currentWardName || stay.ward || deriveWardFromDept(dept);
+    const dept = stay.department || (patient as any)?.currentDeptName || patient?.department || '';
+    const ward = stay.ward || (patient as any)?.currentWardName || patient?.ward || deriveWardFromDept(dept);
     const bedNo = patient?.bedNo || stay.bedNo || '';
     const patientNo = patient?.inpatientNo || patient?.patientNo || '';
     const patientNoLabel = getPatientNoLabel(patientNo);
@@ -545,9 +567,9 @@ export default function EmrDailyCoursePage() {
   ${getPrintSignBlockCss()}
   .print-note-item .print-sign-block { margin-top: 18px; }
   .print-sign-block { width: 320px !important; margin-left: auto !important; align-items: stretch !important; gap: 6px !important; }
-  .print-sign-row { width: 100% !important; max-width: 100% !important; min-height: 36px !important; align-items: center !important; }
-  .print-sign-label { width: 120px !important; min-width: 120px !important; max-width: 120px !important; text-align: left !important; line-height: 30px !important; }
-  .print-sign-value { flex: 1 1 auto !important; min-width: 0 !important; min-height: 34px !important; align-items: center !important; line-height: 30px !important; }
+  .print-sign-row { width: 100% !important; max-width: 100% !important; min-height: 36px !important; }
+  .print-sign-label { text-align: left !important; line-height: 30px !important; }
+  .print-sign-value { min-width: 0 !important; min-height: 34px !important; align-items: center !important; line-height: 30px !important; }
   .print-sign-multi { white-space: nowrap !important; }
   .print-sign-sep { margin: 0 6px; font-size: 14px; color: #000; }
   .print-sign-img { height: 30px !important; max-height: 30px !important; max-width: 140px !important; width: auto !important; object-fit: contain !important; display: inline-block !important; margin-left: 2px !important; }
@@ -643,9 +665,9 @@ export default function EmrDailyCoursePage() {
   };
 
   const stay = getPatientStayInfo(patient?.id);
-  const dept = patient?.department || (patient as any)?.currentDeptName || stay.department || '';
-  const ward = patient?.ward || (patient as any)?.currentWardName || stay.ward || deriveWardFromDept(dept);
-  const bedNo = patient?.bedNo || stay.bedNo || '';
+  const dept = stay.department || (patient as any)?.currentDeptName || patient?.department || '';
+  const ward = stay.ward || (patient as any)?.currentWardName || patient?.ward || deriveWardFromDept(dept);
+  const bedNo = stay.bedNo || patient?.bedNo || '';
   const patientNo = patient?.inpatientNo || patient?.patientNo || '';
   const patientNoLabel = getPatientNoLabel(patientNo);
 

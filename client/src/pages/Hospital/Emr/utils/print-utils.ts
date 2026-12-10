@@ -173,17 +173,17 @@ export function getPrintSignBlockCss(): string {
     color: #000;
   }
   .print-sign-row {
-    display: flex;
+    display: grid;
+    grid-template-columns: 5.8em minmax(0, 1fr);
+    column-gap: 0;
     align-items: center;
-    gap: 8px;
     min-height: 34px;
     color: #000;
   }
   .print-sign-label {
-    width: 120px;
-    min-width: 120px;
-    max-width: 120px;
-    flex: none;
+    width: auto;
+    min-width: 0;
+    max-width: none;
     white-space: nowrap;
     text-align: left;
     color: #000;
@@ -192,9 +192,9 @@ export function getPrintSignBlockCss(): string {
     font-family: "SimSun", "宋体", serif;
   }
   .print-sign-value {
-    flex: 1;
+    width: auto;
     min-width: 0;
-    padding: 0 4px 2px 4px;
+    padding: 0 4px 2px 2px;
     text-align: left;
     line-height: 30px;
     min-height: 34px;
