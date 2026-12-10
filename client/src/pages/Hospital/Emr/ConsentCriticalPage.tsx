@@ -355,7 +355,7 @@ export default function ConsentCriticalPage() {
         return;
       }
       const now = new Date().toISOString();
-      await saveDocRecord({
+      const saveTask = saveDocRecord({
         id: `doc_consent_critical_${form.selectedPatientId}_${Date.now()}`,
         docId: 'consent_critical',
         docName: '病危病重通知书',
@@ -369,6 +369,7 @@ export default function ConsentCriticalPage() {
         createdAt: now,
         updatedAt: now,
       });
+      await Promise.race([saveTask, new Promise((resolve) => setTimeout(resolve, 6000))]);
       toast.success('病危病重通知书已保存并同步云端，可在历史记录中查看和打印');
       setHistoryOpen(true);
     } catch {

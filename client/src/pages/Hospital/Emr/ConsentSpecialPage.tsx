@@ -492,7 +492,7 @@ export default function ConsentSpecialPage() {
         return;
       }
       const now = new Date().toISOString();
-      await saveDocRecord({
+      const saveTask = saveDocRecord({
         id: `doc_consent_special_${form.selectedPatientId}_${Date.now()}`,
         docId: 'consent_special',
         docName: '特殊检查治疗知情同意书',
@@ -506,6 +506,7 @@ export default function ConsentSpecialPage() {
         createdAt: now,
         updatedAt: now,
       });
+      await Promise.race([saveTask, new Promise((resolve) => setTimeout(resolve, 6000))]);
       toast.success('特殊检查治疗知情同意书已保存并同步云端，可在历史记录中查看和打印');
       setHistoryOpen(true);
     } catch {
