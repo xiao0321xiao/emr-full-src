@@ -139,19 +139,31 @@ export default function AiDocWriterPanel({
     setLoading(true);
     setResult('');
     const activeDocType = docType || docKey;
+    const core = instruction.replace(/[。；;\s]+$/g, '').trim();
+    // 日常病程没有写作要求时，模型无法知道患者今天的情况，自动生成必然靠编。
+    // 这里直接给不含具体症状的中性骨架，医生补两句即可，避免长时间等待和虚构。
+    if (activeDocType === 'daily-course' && !core) {
+      setResult('患者今日继续观察病情变化，按计划治疗。');
+      setLoading(false);
+      return;
+    }
     try {
-      const text = await generateDocText({
+      const generateTask = generateDocText({
         docType: activeDocType,
         docTitle,
         patient: patient ?? null,
         draft: currentText,
         instruction: instruction.trim(),
       });
+      // 本地模型偶尔长时间不返回；超时后用写作要求生成可编辑草稿，别让按钮一直转。
+      const timeoutTask = new Promise<never>((_, reject) => {
+        setTimeout(() => reject(new Error('AI_TIMEOUT')), 45000);
+      });
+      const text = await Promise.race([generateTask, timeoutTask]);
       if (!text) throw new Error('AI 未返回内容');
       setResult(text);
     } catch (err) {
       console.error('AI 撰写失败', err);
-      const core = instruction.replace(/[。；;\s]+$/g, '').trim();
       // 日常病程不能因为本地模型抖动就变成“没有 AI”：有写作要求时先给出可编辑的中性草稿。
       if (activeDocType === 'daily-course' && core) {
         setResult(`患者今日${core}。`);
