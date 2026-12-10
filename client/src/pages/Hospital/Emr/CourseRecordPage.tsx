@@ -205,7 +205,7 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
 
     // localStorage 为空且是住院患者 → 从后端加载
     const isInpatient = patient?.inpatientNo && patient?.patientType !== '门诊';
-    if (localNotes.length === 0 && isInpatient) {
+    if (isInpatient) {
       let cancelled2 = false;
       (async () => {
         try {
@@ -240,7 +240,22 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
             return a.datetime.localeCompare(b.datetime);
           });
           if (!cancelled2 && backendResult.length > 0) {
-            setNotes(backendResult);
+            // 后端记录为准，同时保留只存在本地的文书，避免本地有缓存时漏拉后端病程
+            const backendIds = new Set(backendResult.map((n) => n.id));
+            const merged = [
+              ...backendResult,
+              ...localNotes.filter(
+                (n) => !backendIds.has(n.id) &&
+                  !backendResult.some((b) => b.datetime === n.datetime && b.content === n.content),
+              ),
+            ];
+            merged.sort((a, b) => {
+              const ta = new Date(a.datetime.replace(/\//g, '-')).getTime();
+              const tb = new Date(b.datetime.replace(/\//g, '-')).getTime();
+              if (!Number.isNaN(ta) && !Number.isNaN(tb)) return ta - tb;
+              return a.datetime.localeCompare(b.datetime);
+            });
+            setNotes(merged);
           }
         } catch (err) {
           logger.warn('CourseRecord 从后端加载病程记录失败', err);
