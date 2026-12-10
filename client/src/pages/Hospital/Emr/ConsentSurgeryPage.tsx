@@ -1209,7 +1209,7 @@ export default function ConsentSurgeryPage() {
            .seal-area,
            [data-print-content] .seal-date-wrap {
              break-inside: avoid;
-             page-break-inside: auto;
+             page-break-inside: avoid;
              overflow: visible !important;
            }
            [data-print-content] .card,

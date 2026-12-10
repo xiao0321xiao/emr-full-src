@@ -366,7 +366,7 @@ export default function ConsentInvoluntaryPage() {
         text-align: center;
         padding: 20mm 18mm 18mm;
         break-inside: avoid;
-        page-break-inside: auto;
+        page-break-inside: avoid;
         overflow: visible;
       }
       .xy-seal-img {
@@ -996,7 +996,7 @@ export default function ConsentInvoluntaryPage() {
            .seal-date-wrap,
            [data-seal-area] {
              break-inside: avoid;
-             page-break-inside: auto;
+             page-break-inside: avoid;
              overflow: visible !important;
            }
          }
