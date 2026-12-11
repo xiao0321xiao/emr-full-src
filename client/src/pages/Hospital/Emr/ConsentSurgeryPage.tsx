@@ -1494,7 +1494,7 @@ export default function ConsentSurgeryPage() {
                     <span className="text-slate-500 flex-shrink-0">床号：</span>
                     <div className="flex-1 min-w-0">
                       <BedSelect
-                        value={selectedBedId}
+                        value={bedNo || selectedBedId}
                         onChange={handleBedChange}
                         department={department || undefined}
                         ward={ward || undefined}
