@@ -86,7 +86,12 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
   // 当前选中的名字数组（统一用数组表示）
   const selectedNames = useMemo(() => {
     const raw = values && values.length > 0 ? values : value ? [value] : [];
-    return Array.from(new Set(raw.map((n) => String(n || '').trim()).filter(Boolean)));
+    // “乐恻/乐可”是同一份签名真迹的两个 OCR 变体，按同一人合并，避免重复出现两次签名。
+    const alias: Record<string, string> = { 乐恻: '乐可' };
+    return Array.from(new Set(raw.map((n) => {
+      const name = String(n || '').trim();
+      return alias[name] || name;
+    }).filter(Boolean)));
   }, [value, values]);
 
   const isSigned = selectedNames.length > 0;
