@@ -759,6 +759,11 @@ const RoutesComponent = () => {
             <Route path="emr/discharge-summary" element={<EmrDischargeSummaryPage />} />
             <Route path="emr/consent/surgery" element={<ConsentSurgeryPage />} />
             <Route path="emr/consent/anesthesia" element={<ConsentAnesthesiaPage />} />
+            <Route path="emr/consent/special" element={<ConsentSpecialPage />} />
+            <Route path="emr/consent/self-pay" element={<ConsentSelfPayPage />} />
+            <Route path="emr/consent/critical" element={<ConsentCriticalPage />} />
+            <Route path="emr/consent/involuntary" element={<ConsentInvoluntaryPage />} />
+            <Route path="emr/consent/narcotics" element={<ConsentNarcoticsPage />} />
             <Route path="doctor/orders" element={<OrdersPage />} />
             <Route path="doctor/progress" element={<ProgressPage />} />
             <Route path="nurse/execute" element={<ExecutePage />} />

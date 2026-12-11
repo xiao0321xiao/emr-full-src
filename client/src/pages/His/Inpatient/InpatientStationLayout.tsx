@@ -56,8 +56,18 @@ const groups: StationNavGroup[] = [
       { to: '/hospital/inpatient-station/emr/death-record', label: '死亡记录', icon: <FileText size={16} /> },
       { to: '/hospital/inpatient-station/emr/admission-note', label: '入院记录', icon: <FileText size={16} /> },
       { to: '/hospital/inpatient-station/emr/discharge-summary', label: '出院小结', icon: <FileBarChart size={16} /> },
+    ],
+  },
+  {
+    title: '知情同意书',
+    items: [
       { to: '/hospital/inpatient-station/emr/consent/surgery', label: '手术知情同意书', icon: <Scissors size={16} /> },
       { to: '/hospital/inpatient-station/emr/consent/anesthesia', label: '麻醉知情同意书', icon: <Syringe size={16} /> },
+      { to: '/hospital/inpatient-station/emr/consent/special', label: '特殊检查治疗同意书', icon: <FileText size={16} /> },
+      { to: '/hospital/inpatient-station/emr/consent/self-pay', label: '自费项目同意书', icon: <FileText size={16} /> },
+      { to: '/hospital/inpatient-station/emr/consent/critical', label: '病危通知书', icon: <FileText size={16} /> },
+      { to: '/hospital/inpatient-station/emr/consent/involuntary', label: '非自愿住院同意书', icon: <FileText size={16} /> },
+      { to: '/hospital/inpatient-station/emr/consent/narcotics', label: '麻醉药品知情同意书', icon: <Pill size={16} /> },
     ],
   },
   {
@@ -115,7 +125,7 @@ export default function InpatientStationLayout() {
   return (
     <div className="flex min-h-screen bg-slate-50">
       {/* 左侧是住院工作站自己的目录树，不套 HIS 全站菜单；右侧是各子页内容 */}
-      <aside className="w-[232px] shrink-0 border-r border-slate-200 bg-white">
+      <aside className="w-[232px] shrink-0 overflow-y-auto border-r border-slate-200 bg-white">
         <div className="sticky top-0 z-20 border-b border-slate-100 bg-white px-3 py-3">
           <div className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white">
