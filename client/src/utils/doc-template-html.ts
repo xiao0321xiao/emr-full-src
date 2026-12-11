@@ -175,7 +175,7 @@ function renderField(field: DocField, info?: PatientInfo): string {
   const placeholder = escapeHtml(field.placeholder || (isPureTimeField ? 'HH:mm' : '[请填写]'));
   const type = field.type || 'text';
   const span = field.span || 1;
-  const longLabel = String(field.label || '').length > 18;
+  const longLabel = String(field.label || '').length > 10;
   const longLabelLayout = longLabel && type !== 'number';
   let filledValue = resolvePatientFieldValue(field.key, info, field.label);
   if (isPureTimeField && filledValue) {
@@ -880,6 +880,7 @@ export const DOC_STYLES = `
 /* ---------- 签名字段紧跟标签，不再右对齐留出大片空白 ---------- */
 .doc-field-signature {
   display: inline-flex;
+  flex: 0 0 auto;
   width: auto;
   max-width: 100%;
   min-width: 0;
@@ -889,6 +890,15 @@ export const DOC_STYLES = `
   margin-right: 0;
   padding-left: 0;
   padding-right: 2px;
+}
+
+/* 医师/评定医师选择框按内容收窄，紧跟标签；不要撑满整行把签名推到最右侧 */
+.doc-field-doctor,
+.doc-field-assessor {
+  flex: 0 0 auto;
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
 }
 
 /* ---------- 打印优化 ---------- */
