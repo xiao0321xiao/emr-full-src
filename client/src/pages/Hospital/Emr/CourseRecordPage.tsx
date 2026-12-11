@@ -53,6 +53,8 @@ interface UnifiedCourseNote {
     treatmentPlan: string;
   };
   signers: Array<{ name: string; title?: string }>;
+  /** 该患者还没有首次病程记录时补一个空位，避免合并成册直接漏掉这一页 */
+  missingFirst?: boolean;
 }
 
 interface FirstCourseNoteRaw {
@@ -84,6 +86,27 @@ interface RoundsRecordRaw {
 }
 
 // ============== Hook：合并多源病程数据 ==============
+
+/** 首次病程是每份合并成册的第一页。没有真实记录时保留一个空位并明确提示补录，
+ *  不能直接把整页吞掉，否则打印出来就像这份病历从来没写过首次病程。 */
+function ensureFirstCoursePage(
+  notes: UnifiedCourseNote[],
+  patient: Patient | null,
+): UnifiedCourseNote[] {
+  if (notes.some((n) => n.type === 'first-course')) return notes;
+  return [
+    {
+      id: '__missing-first-course__',
+      type: 'first-course',
+      typeLabel: '首次病程记录',
+      datetime: patient?.admissionDate || '',
+      content: '',
+      signers: [],
+      missingFirst: true,
+    },
+    ...notes,
+  ];
+}
 
 function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient | null, refreshKey: number): UnifiedCourseNote[] {
   const [notes, setNotes] = useState<UnifiedCourseNote[]>([]);
@@ -201,7 +224,7 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
       return a.datetime.localeCompare(b.datetime);
     });
 
-    setNotes(localNotes);
+    setNotes(ensureFirstCoursePage(localNotes, patient));
 
     // 住院号/patientType 字段可能缺失（如黄昕柔），只要选了患者就拉后端，
     // 否则本地没有缓存时会错误显示“共 0 条”。
@@ -255,7 +278,7 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
               if (!Number.isNaN(ta) && !Number.isNaN(tb)) return ta - tb;
               return a.datetime.localeCompare(b.datetime);
             });
-            setNotes(merged);
+            setNotes(ensureFirstCoursePage(merged, patient));
           }
         } catch (err) {
           logger.warn('CourseRecord 从后端加载病程记录失败', err);
@@ -308,20 +331,28 @@ function buildFirstCourseStructureHtml(note: UnifiedCourseNote): string {
 }
 
 function buildSignersHtml(signers: UnifiedCourseNote['signers'], datetime = ''): string {
-  const names = (signers || [])
-    .flatMap((s) => String(s.name || '').split(/[\/、,，]/))
-    .map((s) => s.trim())
-    .filter(Boolean);
+  // 签名表里“乐恻”和“乐可”是同一份真迹的两个 OCR 变体，同时出现会打印成两条重复签名。
+  const SIGNER_ALIASES: Record<string, string> = { 乐恻: '乐可' };
+  const names = Array.from(
+    new Set(
+      (signers || [])
+        .flatMap((s) => String(s.name || '').split(/[\/、,，]/))
+        .map((s) => s.trim())
+        .map((s) => SIGNER_ALIASES[s] || s)
+        .filter(Boolean),
+    ),
+  );
   if (names.length === 0) return '';
   // 签名日期必须带时分秒，多个医师用 / 分隔，整体靠右
   const dateTime = formatCourseDateTime(datetime);
+  // 每个医师都先出中文印刷体姓名，再紧跟本人手写签名；只签字不写名字无法核对是谁。
   const nameHtml = names
     .map((name) => {
       const img = getSignatureByName(name, 'doctor');
-      // 有手写签名图时只显示签名，避免“印刷体姓名+手写签名”叠在一起
+      const label = `<span class="print-sign-name">${escapeHtml(name)}</span>`;
       return img
-        ? `<img class="print-sign-img" src="${img}" alt="${escapeHtml(name)}签名" title="${escapeHtml(name)}" />`
-        : `<span class="print-sign-name">${escapeHtml(name)}</span>`;
+        ? `<span class="print-sign-item">${label}<img class="print-sign-img" src="${img}" alt="${escapeHtml(name)}签名" title="${escapeHtml(name)}" /></span>`
+        : `<span class="print-sign-item">${label}</span>`;
     })
     .join('<span class="print-sign-sep">/</span>');
   return `
@@ -360,9 +391,11 @@ function formatCourseDateTime(raw: string): string {
 
 function buildNoteItemHtml(note: UnifiedCourseNote, index: number): string {
   const bodyHtml =
-    note.type === 'first-course' && note.firstCourseStructure
-      ? buildFirstCourseStructureHtml(note)
-      : formatContentLines(note.content);
+    note.missingFirst
+      ? '<p class="cr-paragraph cr-missing-first">首次病程记录尚未录入，请先在「首次病程记录」页补录并保存后再打印。</p>'
+      : note.type === 'first-course' && note.firstCourseStructure
+        ? buildFirstCourseStructureHtml(note)
+        : formatContentLines(note.content);
 
   return `
     <div class="cr-note-item" data-note-index="${index}">
@@ -445,7 +478,9 @@ const COURSE_RECORD_STYLES = `
   .print-sign-row { min-height: 36px !important; align-items: center !important; }
   .print-sign-block { gap: 4px !important; }
   .print-sign-multi { white-space: nowrap !important; }
-  .print-sign-sep { margin: 0 6px; font-size: 14px; color: #000; }
+  .print-sign-item { display: inline-flex !important; align-items: center !important; gap: 8px !important; vertical-align: middle !important; }
+  .print-sign-name { font-family: "SimSun", "宋体", serif !important; font-size: 14px !important; line-height: 30px !important; color: #000 !important; white-space: nowrap !important; }
+  .print-sign-sep { margin: 0 10px; font-size: 14px; color: #000; }
   /* 签名图固定 38px 高，禁止被其它页面的全局图片规则放大 */
   .cr-view-container .print-sign-img,
   .print-sign-img {
@@ -458,7 +493,7 @@ const COURSE_RECORD_STYLES = `
     position: static !important;
     float: none !important;
     vertical-align: bottom !important;
-    margin: 0 0 0 6px !important;
+    margin: 0 !important;
     background: transparent !important;
   }
   @media print { .cr-view-container .cr-page { padding: 0; } }
@@ -589,6 +624,10 @@ const COURSE_RECORD_STYLES = `
     font-family: "SimSun", "宋体", "Songti SC", serif;
     font-size: 14px;
     line-height: 1.8;
+  }
+  .cr-missing-first {
+    color: #b45309;
+    font-weight: 700;
   }
   .cr-section-title {
     font-family: "SimHei", "微软雅黑", "Microsoft YaHei", sans-serif;

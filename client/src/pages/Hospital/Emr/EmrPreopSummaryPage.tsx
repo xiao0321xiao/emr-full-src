@@ -23,6 +23,7 @@ import {
   printDocument,
   getPrintSignBlockCss,
   buildPrintSignatureBlock,
+  buildPrintInfoBar,
   escapePrintHtml,
 } from './utils/print-utils';
 import { Image } from '@client/src/components/ui/image';
@@ -33,7 +34,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import { EmrSignatureBlock, formatDateTime, getNowDateTimeString, getTodayDateString } from './components/EmrDocumentHeader';
-import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+import { DEFAULT_HOSPITAL_EN, buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 
 
 const BLANK_PREOP_SUMMARY_TEMPLATE = `【一般项目】
@@ -170,8 +171,10 @@ export default function EmrPreopSummaryPage() {
 <html><head><meta charset="utf-8">
 <title>术前小结</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
+  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  ${EMR_HEADER_CSS}
+  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; }
   .print-header { display: flex; align-items: center; justify-content: space-between; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
   .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
@@ -186,21 +189,26 @@ export default function EmrPreopSummaryPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hName}</div>
-        <div class="print-hospital-en">${hEn}</div>
-      </div>
-    </div>
-    <div class="print-patient-info">
-      <div>姓名：${escapePrintHtml(patient?.name || '')} &nbsp; 性别：${escapePrintHtml(patient?.gender || '')} &nbsp; 年龄：${formatAge(patient?.age)}</div>
-      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo }, { escape: true })} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
-    </div>
+  <div class="print-letterhead">
+    ${buildPrintHeaderHtml({
+      emblemUrl,
+      hospitalName: hName,
+      hospitalEn: hEn,
+      title: '术前小结',
+      showDivider: false,
+    })}
+    ${buildPrintInfoBar([
+      { label: '姓名', value: patient?.name || '' },
+      { label: '性别', value: patient?.gender || '' },
+      { label: '年龄', value: formatAge(patient?.age) },
+      { label: '科别', value: patient?.department || '' },
+      { label: '病区', value: patient?.ward || '' },
+      { label: '床号', value: patient?.bedNo || '' },
+      { label: getPatientNoLabel(patient?.patientNo || ''), value: patient?.patientNo || '' },
+      { label: '入院日期', value: formatDateTime(patient?.admissionDate) },
+      { label: '出院日期', value: formatDateTime(patient?.dischargeDate) },
+    ], 6)}
   </div>
-  <div style="width:100%;height:2px;background:#1f2937;margin:12px 0 20px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
-  <h1 class="print-title">术 前 小 结</h1>
   <div class="print-body">
     <pre class="print-pre">${escapePrintHtml(content)}</pre>
   </div>
@@ -349,7 +357,7 @@ export default function EmrPreopSummaryPage() {
               </div>
                 <div className="text-right text-xs text-slate-600">
                   <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{formatAge(patient?.age)}</div>
-                  <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+                  <div>{formatPatientLine({ department: patient?.department, ward: patient?.ward, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
                 </div>
             </div>
             <h2 className="text-2xl font-bold text-center text-slate-800 mb-6">术 前 小 结</h2>
@@ -392,3 +400,5 @@ export default function EmrPreopSummaryPage() {
     </div>
   );
 }
+
+

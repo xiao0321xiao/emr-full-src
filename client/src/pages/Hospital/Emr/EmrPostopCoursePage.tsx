@@ -193,6 +193,7 @@ img { max-width: 100%; }
     { label: '床号', value: patient?.bedNo || '' },
     { label: getPatientNoLabel(patient?.patientNo || ''), value: patient?.patientNo || '' },
     { label: '入院日期', value: formatDateTime(patient?.admissionDate) },
+    { label: '出院日期', value: formatDateTime(patient?.dischargeDate) },
   ], 6)}
   <div class="print-body">
     <pre class="print-pre">${contentHtml}</pre>

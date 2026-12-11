@@ -86,7 +86,9 @@ export function EmrDocumentHeader({
   };
   const showPatientNo = isRealValue(patientNo);
   const showAdmitDate = isRealValue(admitDate);
-  const showDischargeDate = isRealValue(dischargeDate);
+  /* 出院日期是住院病历表头的固定字段，在院患者显示“未出院”，不能整项隐藏。 */
+  const showDischargeDate = true;
+  const dischargeDateText = showDischargeDate && isRealValue(dischargeDate) ? dischargeDate : '未出院';
   const showSecondRow = showPatientNo || showAdmitDate || showDischargeDate || Boolean(extraRightInfo);
 
   const dash = '';
@@ -184,7 +186,7 @@ export function EmrDocumentHeader({
           )}
           {showDischargeDate && (
             <div style={{ display: 'flex', alignItems: 'center', whiteSpace: 'nowrap', flex: 3 }}>
-              出院日期：<span style={{ display: 'inline-block', flex: 1, minWidth: '12em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{dischargeDate}</span>
+              出院日期：<span style={{ display: 'inline-block', flex: 1, minWidth: '12em', padding: '0 2px', lineHeight: '1.4', textAlign: 'center', overflow: 'hidden', textOverflow: 'ellipsis' }}>{dischargeDateText}</span>
             </div>
           )}
         </div>
@@ -385,21 +387,7 @@ export function EmrSignatureBlock({
                   onRevoke={onRevoke}
                 />
               ) : signingDoctor ? (
-                signatureImgSrc ? (
-                  <Image
-                    src={signatureImgSrc}
-                    alt={signingDoctor}
-                    title={signingDoctor}
-                    style={{
-                      height: '30px',
-                      width: 'auto',
-                      maxWidth: '140px',
-                      objectFit: 'contain',
-                      verticalAlign: 'middle',
-                      backgroundColor: 'transparent',
-                    }}
-                  />
-                ) : (
+                <div style={{ display: 'inline-flex', alignItems: 'center', gap: 4, flexWrap: 'wrap' }}>
                   <span
                     style={{
                       whiteSpace: 'nowrap',
@@ -411,7 +399,22 @@ export function EmrSignatureBlock({
                   >
                     {signingDoctor}
                   </span>
-                )
+                  {signatureImgSrc && (
+                    <Image
+                      src={signatureImgSrc}
+                      alt={signingDoctor}
+                      title={signingDoctor}
+                      style={{
+                        height: '30px',
+                        width: 'auto',
+                        maxWidth: '140px',
+                        objectFit: 'contain',
+                        verticalAlign: 'middle',
+                        backgroundColor: 'transparent',
+                      }}
+                    />
+                  )}
+                </div>
               ) : (
                 <span style={{ color: '#94a3b8' }}>{dash}</span>
               )}

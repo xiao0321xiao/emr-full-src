@@ -376,7 +376,7 @@ img { max-width: 100%; }
       </div>
       <div class="print-patient-info">
         <div>姓名：${escapeHtml(patient?.name || '')} &nbsp; 性别：${escapeHtml(patient?.gender || '')} &nbsp; 年龄：${formatAge(patient?.age)} &nbsp;</div>
-        <div>科室：${escapeHtml(patient?.department || '')} &nbsp; 手术：${escapeHtml(surgeryDisplayText || '-')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${escapeHtml(patient?.patientNo || '')} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
+        <div>科室：${escapeHtml(patient?.department || '')} &nbsp; 手术：${escapeHtml(surgeryDisplayText || '-')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${escapeHtml(patient?.patientNo || '')} &nbsp; 入院：${formatDateTime(patient?.admissionDate)} &nbsp; 出院：${formatDateTime(patient?.dischargeDate) || '未出院'}</div>
       </div>
     </div>
     <div class="print-title">手 术 记 录</div>
@@ -468,6 +468,7 @@ img { max-width: 100%; }
                   <span><FileText className="w-3 h-3 inline mr-1" />手术记录</span>
                   <span><Calendar className="w-3 h-3 inline mr-1" />手术：{surgeryDisplayText || '未填写'}</span>
                   <span>入院：{formatDateTime(patient?.admissionDate)}</span>
+                  <span>出院：{formatDateTime(patient?.dischargeDate) || '未出院'}</span>
                   <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</span>
                 </div>
               </div>
@@ -668,7 +669,7 @@ img { max-width: 100%; }
             </div>
             <div className="print-patient-info">
               <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || '-'} &nbsp; 年龄：{formatAge(patient?.age)}</div>
-              <div>科室：{patient?.department || '-'} &nbsp; 手术：{surgeryDisplayText || '-'} &nbsp; {getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</div>
+              <div>科室：{patient?.department || '-'} &nbsp; 手术：{surgeryDisplayText || '-'} &nbsp; {getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'} &nbsp; 入院：{formatDateTime(patient?.admissionDate)} &nbsp; 出院：{formatDateTime(patient?.dischargeDate) || '未出院'}</div>
             </div>
           </div>
           <h1 className="print-title">手 术 记 录</h1>

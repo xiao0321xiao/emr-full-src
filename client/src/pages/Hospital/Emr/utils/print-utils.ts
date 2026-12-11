@@ -284,9 +284,8 @@ export function buildPrintSignatureBlock(
       <div class="print-sign-row">
         <span class="print-sign-label">${signLabel}：</span>
         <span class="print-sign-value">
-          ${signImgUrl
-            ? `<img class="print-sign-img" src="${signImgUrl}" alt="医师签名" />`
-            : `<span class="print-sign-name">${escapePrintHtml(doctorName)}</span>`}
+          <span class="print-sign-name">${escapePrintHtml(doctorName)}</span>
+          ${signImgUrl ? `<img class="print-sign-img" src="${signImgUrl}" alt="${escapePrintHtml(doctorName)}签名" title="${escapePrintHtml(doctorName)}" />` : ''}
         </span>
       </div>
       <div class="print-sign-row">
@@ -312,9 +311,11 @@ export function buildPrintMultiSignatureBlock(
   const valueHtml = names
     .map((name) => {
       const img = resolveSignature(name);
-      return img
+      const nameHtml = `<span class="print-sign-name">${escapePrintHtml(name)}</span>`;
+      const imgHtml = img
         ? `<img class="print-sign-img print-sign-img-multi" src="${img}" alt="${escapePrintHtml(name)}签名" title="${escapePrintHtml(name)}" />`
-        : `<span class="print-sign-name">${escapePrintHtml(name)}</span>`;
+        : '';
+      return nameHtml + imgHtml;
     })
     .join('<span class="print-sign-sep">/</span>');
   return `
@@ -370,10 +371,14 @@ export interface PrintInfoItem {
 }
 
 function renderPrintInfoItem(item: PrintInfoItem): string {
+  const text = String(item.value ?? '').trim();
+  const value = item.label === '出院日期' && (text === '' || /^[-—–]+$/.test(text))
+    ? '未出院'
+    : text;
   return `
     <div class="print-info-item" style="display:inline-flex;align-items:center;white-space:nowrap;margin-right:16px;font-size:13px;line-height:1.8;box-sizing:border-box;">
       <span class="print-info-label" style="font-weight:700;flex:none;">${item.label}：</span>
-      <span class="print-info-value" style="flex:none;">${escapePrintHtml(item.value)}</span>
+      <span class="print-info-value" style="flex:none;">${escapePrintHtml(value)}</span>
     </div>
   `;
 }
@@ -390,6 +395,9 @@ export function buildPrintInfoBar(items: PrintInfoItem[], splitIndex = 6): strin
      避免信息栏出现只有标签没有内容的多余项。 */
   const visible = items.filter((item) => {
     const text = String(item.value ?? '').trim();
+    /* 出院日期必须始终出现在住院文书表头：在院患者还没有出院日期时显示“未出院”，
+       不能因为值为空就把整项过滤掉（用户会认为出院日期字段被删了）。 */
+    if (item.label === '出院日期') return true;
     return text !== '' && !/^[-—–]+$/.test(text);
   });
   if (visible.length === 0) return '';

@@ -123,9 +123,9 @@ class StationErrorBoundary extends React.Component<
 
 export default function InpatientStationLayout() {
   return (
-    <div className="flex min-h-screen bg-slate-50">
-      {/* 左侧是住院工作站自己的目录树，不套 HIS 全站菜单；右侧是各子页内容 */}
-      <aside className="w-[232px] shrink-0 overflow-y-auto border-r border-slate-200 bg-white">
+    <div className="flex h-screen overflow-hidden bg-slate-50">
+      {/* 左侧目录树单独滚动，右侧病案子页单独滚动；两者互不带着对方上下跑 */}
+      <aside className="h-screen w-[232px] shrink-0 overflow-y-auto overscroll-contain border-r border-slate-200 bg-white">
         <div className="sticky top-0 z-20 border-b border-slate-100 bg-white px-3 py-3">
           <div className="flex items-center gap-2">
             <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-emerald-600 text-white">
@@ -167,7 +167,7 @@ export default function InpatientStationLayout() {
           ))}
         </div>
       </aside>
-      <main className="min-w-0 flex-1 p-4">
+      <main className="h-screen min-w-0 flex-1 overflow-y-auto overscroll-contain p-4">
         {/* 住院病历子目录直接复用 EMR 页面，必须提供同一个患者上下文；
             否则日常病程、首次病程等页面调用 useEmrPatient() 会直接抛错，切患者时表头也不刷新。 */}
         <EmrPatientProvider>
