@@ -151,7 +151,7 @@ const consContentBoxStyle: CSSProperties = {
 
 function ConsultationPrintContent({ record }: { record: HisConsultation }) {
   const { hospitalName, hospitalEnName } = useHospitalName();
-  const genderText = record.patientGender === 'male' ? '男' : record.patientGender === 'female' ? '女' : '';
+  const genderText = record.patientGender === 'male' ? '男' : record.patientGender === 'female' ? '女' : (record.patientGender || '其他');
   const typeText = CONSULTATION_TYPES.find((t) => t.value === record.consultationType)?.label || '';
   const requestDate = record.createdAt
     ? new Date(record.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(/\//g, '/')
@@ -711,7 +711,7 @@ export default function ConsultationPage() {
 
   // ===== A4 文档版式 =====
   const buildPrintHtml = (r: HisConsultation): string => {
-    const genderText = r.patientGender === 'male' ? '男' : r.patientGender === 'female' ? '女' : '';
+    const genderText = r.patientGender === 'male' ? '男' : r.patientGender === 'female' ? '女' : (r.patientGender || '其他');
     const typeText = CONSULTATION_TYPES.find((t) => t.value === r.consultationType)?.label || '';
     const requestDate = r.createdAt
       ? new Date(r.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(/\//g, '/')
