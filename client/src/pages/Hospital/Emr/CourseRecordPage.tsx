@@ -203,9 +203,9 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
 
     setNotes(localNotes);
 
-    // localStorage 为空且是住院患者 → 从后端加载
-    const isInpatient = patient?.inpatientNo && patient?.patientType !== '门诊';
-    if (isInpatient) {
+    // 住院号/patientType 字段可能缺失（如黄昕柔），只要选了患者就拉后端，
+    // 否则本地没有缓存时会错误显示“共 0 条”。
+    if (patientId) {
       let cancelled2 = false;
       (async () => {
         try {
@@ -325,12 +325,12 @@ function buildSignersHtml(signers: UnifiedCourseNote['signers'], datetime = ''):
     })
     .join('<span class="print-sign-sep">/</span>');
   return `
-    <div class="print-sign-block">
-      <div class="print-sign-row">
+    <div class="print-sign-block" style="width:fit-content !important;min-width:0 !important;margin-left:auto !important;margin-right:0 !important;">
+      <div class="print-sign-row" style="width:fit-content !important;grid-template-columns:max-content max-content !important;">
         <span class="print-sign-label">医师签名：</span>
         <span class="print-sign-value print-sign-multi">${nameHtml}</span>
       </div>
-      <div class="print-sign-row">
+      <div class="print-sign-row" style="width:fit-content !important;grid-template-columns:max-content max-content !important;">
         <span class="print-sign-label">日　　期：</span>
         <span class="print-sign-value">${escapeHtml(dateTime)}</span>
       </div>
@@ -341,21 +341,21 @@ function buildSignersHtml(signers: UnifiedCourseNote['signers'], datetime = ''):
 function formatCourseDateTime(raw: string): string {
   const s = String(raw || '').trim();
   if (!s) return '';
-  // 落款只保留年月日，避免把时分秒打进签名区
-  const direct = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  const p = (n: string | number) => String(n).padStart(2, '0');
+  // 签名日期必须带时:分:秒；记录只存到分钟时补 00 秒。
+  const direct = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
   if (direct) {
-    const [, y, m, d] = direct;
-    return `${y}年${m.padStart(2, '0')}月${d.padStart(2, '0')}日`;
+    const [, y, m, d, hh, mm, ss] = direct;
+    return `${y}年${p(m)}月${p(d)}日 ${p(hh || 0)}:${p(mm || 0)}:${p(ss || 0)}`;
   }
-  const cn = s.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日/);
+  const cn = s.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日(?:\s*(\d{1,2})时(\d{1,2})分(?::?(\d{1,2})秒)?)?/);
   if (cn) {
-    const [, y, m, d] = cn;
-    return `${y}年${m.padStart(2, '0')}月${d.padStart(2, '0')}日`;
+    const [, y, m, d, hh, mm, ss] = cn;
+    return `${y}年${p(m)}月${p(d)}日 ${p(hh || 0)}:${p(mm || 0)}:${p(ss || 0)}`;
   }
   const dt = new Date(s);
   if (Number.isNaN(dt.getTime())) return s;
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${dt.getFullYear()}年${p(dt.getMonth() + 1)}月${p(dt.getDate())}日`;
+  return `${dt.getFullYear()}年${p(dt.getMonth() + 1)}月${p(dt.getDate())}日 ${p(dt.getHours())}:${p(dt.getMinutes())}:${p(dt.getSeconds())}`;
 }
 
 function buildNoteItemHtml(note: UnifiedCourseNote, index: number): string {
@@ -434,8 +434,8 @@ const COURSE_RECORD_STYLES = `
   .cr-view-container .cr-page { padding: 12mm 15mm 15mm 18mm; }
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; }
   /* 签名区固定块宽靠右，标签列等宽左对齐，签名与日期值同一左起点 */
-  .print-sign-block { width: 320px !important; margin-left: auto !important; margin-right: 0 !important; align-items: stretch !important; }
-  .print-sign-row { width: 100% !important; max-width: 100%; align-self: auto; }
+  .cr-page .print-sign-block { width: fit-content !important; min-width: 0 !important; margin-left: auto !important; margin-right: 0 !important; align-items: stretch !important; }
+  .cr-page .print-sign-row { width: fit-content !important; max-width: 100%; display: grid !important; grid-template-columns: max-content max-content !important; justify-content: end !important; column-gap: 4px !important; }
   .print-sign-label { text-align: left !important; font-weight: 400 !important; line-height: 30px !important; }
   .print-sign-value { min-width: 0 !important; min-height: 34px !important; line-height: 30px !important; align-items: center !important; }
   .print-sign-row { min-height: 36px !important; align-items: center !important; }

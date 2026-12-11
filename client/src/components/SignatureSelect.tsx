@@ -351,21 +351,23 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
       return <span className="text-slate-300 text-xs">{FULL_WIDTH_SPACES}</span>;
     }
     return (
-      <div className="flex items-center gap-2 flex-wrap" style={{ minHeight: '40px', maxWidth: '100%' }}>
+      <div className="flex items-center gap-1 flex-nowrap" style={{ minHeight: '40px', maxWidth: '100%' }}>
         {selectedNames.map((name, idx) => {
           const personRole = getPersonRole(name);
           const sigUrl = getSignatureByName(name, personRole);
           return (
-            <span key={name + '-n-' + idx} className="flex items-center gap-1.5 flex-shrink-0">
+            <span key={name + '-n-' + idx} className="flex items-center gap-1 flex-shrink-0">
               {idx > 0 && <span className="text-slate-400 text-sm">/</span>}
-              <span className="text-sm text-slate-700 whitespace-nowrap font-medium">{name}</span>
-              {sigUrl && (
+              {/* 有手写签名图时只显示签名，避免印刷体姓名和签名叠在一起 */}
+              {sigUrl ? (
                 <span
                   className="inline-flex items-center justify-center flex-shrink-0 overflow-visible"
                   style={{ height: '32px', width: '60px' }}
                 >
                   <SignatureImg name={name} role={personRole} />
                 </span>
+              ) : (
+                <span className="text-sm text-slate-700 whitespace-nowrap font-medium">{name}</span>
               )}
             </span>
           );
