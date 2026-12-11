@@ -347,6 +347,23 @@ export default function ConsentInvoluntaryPage() {
     const stampUrl = new URL(hospitalStampImg, window.location.href).href;
 
     const extraStyles = `
+      @page {
+        size: A4 portrait;
+        margin: 0;
+      }
+      html, body {
+        width: 210mm !important;
+        height: 297mm !important;
+        max-height: 297mm !important;
+        min-height: 0 !important;
+        overflow: hidden !important;
+        margin: 0 !important;
+        padding: 0 !important;
+      }
+      body {
+        padding: 12mm 15mm 15mm 18mm !important;
+        box-sizing: border-box !important;
+      }
       .xy-legal-notice {
         border: 1px solid #1a202c;
         padding: 6px 8px;
@@ -364,7 +381,8 @@ export default function ConsentInvoluntaryPage() {
         display: inline-block;
         min-width: 60mm;
         text-align: center;
-        padding: 12mm 15mm 15mm 18mm;
+        padding: 0;
+        margin-top: -30mm;
         break-inside: avoid;
         page-break-inside: avoid;
         overflow: visible;
@@ -372,20 +390,21 @@ export default function ConsentInvoluntaryPage() {
       .xy-seal-img {
         position: absolute;
         left: 50%;
-        top: 50%;
+        top: 30%;
         transform: translate(-50%, -50%);
-        width: 50mm;
-        height: 50mm;
+        width: 42mm;
+        height: 42mm;
         z-index: 0;
         opacity: 0.9;
         pointer-events: none;
         object-fit: contain;
       }
       .xy-seal-text {
+        display: none;
+      }
+      .print-signature-row {
         position: relative;
-        z-index: 1;
-        font-size: 14px;
-        line-height: 1.4;
+        z-index: 3;
       }
     `;
 
@@ -419,7 +438,7 @@ export default function ConsentInvoluntaryPage() {
         ${LEGAL_NOTICE_ITEMS.map((item: string) => `<p>${item}</p>`).join('')}
       </div>
 
-      <div class="xy-signature-block print-signature-block">
+      <div class="xy-signature-block print-signature-block" style="break-inside:avoid;page-break-inside:avoid;">
         <div class="xy-signature-row print-signature-row">
           ${xiangyaSignatureLineHtml('监护人/家属签名')}
           ${xiangyaSignatureLineHtml('医师签名', doctorSigUrl || undefined)}
@@ -992,6 +1011,11 @@ export default function ConsentInvoluntaryPage() {
             @page {
              size: A4 portrait;
              margin: 12mm 15mm 15mm 18mm;
+           }
+           .print-signature-block {
+             position: relative;
+             break-inside: avoid;
+             page-break-inside: avoid;
            }
            .seal-date-wrap,
            [data-seal-area] {
