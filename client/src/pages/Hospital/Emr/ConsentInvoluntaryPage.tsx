@@ -390,7 +390,7 @@ export default function ConsentInvoluntaryPage() {
       .xy-seal-img {
         position: absolute;
         left: 50%;
-        top: -24mm;
+        top: -30mm;
         transform: translate(-50%, -50%);
         width: 42mm;
         height: 42mm;
