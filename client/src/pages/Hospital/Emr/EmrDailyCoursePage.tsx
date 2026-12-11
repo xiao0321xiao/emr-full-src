@@ -12,6 +12,7 @@ import {
   CheckCircle,
   Image as ImageIcon,
   Pencil,
+  Trash2,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -132,6 +133,8 @@ function noteTypeFromBackend(
 ): DailyCourseNote['type'] | null {
   // 入院记录、知情同意书不出现在病程列表
   if (noteType === 'admission' || noteType === 'consent_admission') return null;
+  // 首次病程记录有独立页面，不能混进日常病程列表；合并成册里再统一汇总。
+  if (noteType === 'first_progress') return null;
   if (noteType === 'senior_rounding') {
     if (title.includes('主任')) return '主任查房';
     if (title.includes('主治')) return '主治医师查房';
@@ -258,8 +261,10 @@ export default function EmrDailyCoursePage() {
           const allNotes = await hisApi.listProgressNotes(patient.id);
           const dailyNotes: DailyCourseNote[] = allNotes
             .filter((n) => {
-              // 入院记录、知情同意书不显示在病程列表
-              return n.noteType !== 'admission' && n.noteType !== 'consent_admission';
+              // 入院记录、知情同意书、首次病程记录不显示在日常病程列表
+              return n.noteType !== 'admission'
+                && n.noteType !== 'consent_admission'
+                && n.noteType !== 'first_progress';
             })
             .map((n) => {
               const type = noteTypeFromBackend(n.noteType, n.title) || '病程记录';
@@ -336,6 +341,45 @@ export default function EmrDailyCoursePage() {
     setEditorDoctor(note.doctor);
     setEditorDate(note.date);
     setShowEditor(true);
+  };
+
+  const handleDeleteNote = async (note: DailyCourseNote) => {
+    const ok = window.confirm(`确定删除这条「${note.type}」吗？删除后不可恢复。`);
+    if (!ok) return;
+    try {
+      if (!note.id.startsWith('FC-') && !note.id.startsWith('local-')) {
+        await hisApi.deleteProgressNote(note.id);
+      }
+      if (patient) {
+        // 本地缓存同步删除，否则刷新后这条记录会从 localStorage 再次冒出来。
+        const key = `${STORAGE_KEY}_${patient.id}`;
+        const raw = localStorage.getItem(key);
+        if (raw) {
+          try {
+            const parsed = JSON.parse(raw);
+            const list = Array.isArray(parsed) ? parsed : parsed.notes || [];
+            const next = (list as Array<{ id?: string }>).filter((n) => n.id !== note.id);
+            localStorage.setItem(key, JSON.stringify({ ...(Array.isArray(parsed) ? {} : parsed), notes: next }));
+          } catch { /* ignore */ }
+        }
+        // 首次病程若被从本页删除，也清掉它自己的缓存，避免两处状态不一致。
+        const fcKey = `emr_first_course_${patient.id}`;
+        const fcRaw = localStorage.getItem(fcKey);
+        if (fcRaw) {
+          try {
+            const parsed = JSON.parse(fcRaw);
+            const list = Array.isArray(parsed) ? parsed : parsed.notes || [];
+            const next = (list as Array<{ id?: string }>).filter((n) => n.id !== note.id);
+            localStorage.setItem(fcKey, JSON.stringify({ ...(Array.isArray(parsed) ? {} : parsed), notes: next }));
+          } catch { /* ignore */ }
+        }
+      }
+      setNotes((prev) => prev.filter((n) => n.id !== note.id));
+      toast.success('病程记录已删除');
+    } catch (err) {
+      logger.warn('删除病程记录失败', err);
+      toast.error('删除失败，请稍后重试');
+    }
   };
 
   const getEditorDateObj = (): Date | undefined => {
@@ -792,6 +836,16 @@ export default function EmrDailyCoursePage() {
                       <Pencil className="w-3 h-3 mr-1" />
                       重新编辑
                     </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 text-xs px-2 text-slate-500 hover:text-red-600 print:hidden"
+                      onClick={() => handleDeleteNote(note)}
+                      aria-label={`删除${note.type}`}
+                    >
+                      <Trash2 className="w-3 h-3 mr-1" />
+                      删除
+                    </Button>
                   </div>
                   <div
                     className="cursor-text"
@@ -855,6 +909,16 @@ export default function EmrDailyCoursePage() {
                         >
                           <Pencil className="w-3 h-3 mr-1" />
                           编辑
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 text-xs px-2 text-slate-400 hover:text-red-600"
+                          onClick={() => handleDeleteNote(note)}
+                          aria-label={`删除${note.type}`}
+                        >
+                          <Trash2 className="w-3 h-3 mr-1" />
+                          删除
                         </Button>
                         <span className="text-xs text-slate-400 flex items-center gap-1">
                           <Clock className="w-3 h-3" />

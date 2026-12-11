@@ -23,7 +23,7 @@ import { DatePicker } from '@client/src/components/ui/date-picker';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@client/src/components/ui/select';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { printDocument } from './utils/print-utils';
+import { printDocument, buildPrintInfoBar } from './utils/print-utils';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
@@ -297,10 +297,17 @@ export default function EmrInpatientRecordPage() {
       titleLetterSpacing: '0.15em',
       nameBlockWidthRatio: 0.8,
     })}
-    <div class="print-patient-bar">
-      <span>姓名：${esc(patient?.name || '')}　性别：${esc(patient?.gender || '')}　年龄：${formatAge(patient?.age)}　科别：${esc(patient?.department || '')}　病区：${esc(ward || '')}　床号：${esc(bedNo)}</span>
-      <span>${patientNoLabel}：${esc(patientNo)}　入院日期：${esc(admitDateStr)}</span>
-    </div>
+    ${buildPrintInfoBar([
+      { label: '姓名', value: patient?.name || '' },
+      { label: '性别', value: patient?.gender || '' },
+      { label: '年龄', value: formatAge(patient?.age) },
+      { label: '科别', value: patient?.department || '' },
+      { label: '病区', value: ward || '' },
+      { label: '床号', value: bedNo || '' },
+      { label: patientNoLabel, value: patientNo },
+      { label: '入院日期', value: admitDateStr },
+      { label: '出院日期', value: formatDateTime(patient?.dischargeDate) },
+    ], 6)}
   </div>
   <div class="print-body">${contentHtml}</div>
   <div class="print-sign-block">

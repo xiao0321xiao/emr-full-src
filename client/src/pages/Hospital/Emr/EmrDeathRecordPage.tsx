@@ -220,7 +220,7 @@ export default function EmrDeathRecordPage() {
 <html><head><meta charset="utf-8">
 <title>死亡记录</title>
 <style>
-  @page { size: A4 portrait; margin: 15mm; }
+  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${DOCUMENT_HEADER_CSS}
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; margin-bottom: 16px; }
@@ -242,7 +242,7 @@ export default function EmrDeathRecordPage() {
   ${buildDocumentHeaderHtml({ title: '死亡记录', titleEn: 'DEATH RECORD', emblemUrl })}
   <div class="print-patient-info">
     <div>姓名：${patientName || ''} &nbsp; 性别：${patientGender || ''} &nbsp; 年龄：${formatAge(patientAge)}</div>
-    <div>${formatPatientLine({ department, bedNo, patientNo })} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
+    <div>${formatPatientLine({ department, ward: patient?.ward, bedNo, patientNo })} &nbsp; 入院：${formatDateTime(patient?.admissionDate)} &nbsp; 出院：${formatDateTime(patient?.dischargeDate) || '未出院'}</div>
   </div>
   <div class="print-body">${bodyHtml}</div>
 </body></html>
@@ -619,3 +619,4 @@ export default function EmrDeathRecordPage() {
     </div>
   );
 }
+

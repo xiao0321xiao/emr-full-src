@@ -1,6 +1,5 @@
 import { useEffect, useState, useMemo } from 'react';
 import ListLoader from '@client/src/components/ListLoader';
-import { useNavigate } from 'react-router-dom';
 import { BedDouble, CalendarClock, Filter, UserCheck, UserPlus, X } from 'lucide-react';
 import * as api from '@client/src/api';
 import type { HisDepartment, HisBed, HisInpatient } from '@shared/api.interface';
@@ -62,8 +61,6 @@ const statusMap: Record<string, { label: string; color: string; bg: string; bord
 };
 
 export default function BedsPage() {
-  const navigate = useNavigate();
-
   const [departments, setDepartments] = useState<HisDepartment[]>([]);
   const [beds, setBeds] = useState<HisBed[]>([]);
   const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
@@ -75,8 +72,20 @@ export default function BedsPage() {
   const [admitBed, setAdmitBed] = useState<HisBed | null>(null);
   const [admitPatient, setAdmitPatient] = useState<Patient | null>(null);
 
+  const [admitSaving, setAdmitSaving] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  const reloadBeds = async (deptId = selectedDeptId) => {
+    if (!deptId) return;
+    const [bedList, inpatientRes] = await Promise.all([
+      api.his.listBeds({ deptId, pageSize: 500, _t: Date.now() }).then((r) => r.items),
+      api.his.listInpatients({ page: 1, pageSize: 100, deptId, status: 'admitted' }),
+    ]);
+    setBeds(bedList);
+    setInpatients(inpatientRes.items);
+  };
 
   useEffect(() => {
     const load = async () => {
@@ -111,47 +120,48 @@ export default function BedsPage() {
 
   useEffect(() => {
     if (!selectedDeptId) return;
-    const load = async () => {
-      try {
-        const [bedList, inpatientRes] = await Promise.all([
-          api.his.listBeds({ deptId: selectedDeptId, pageSize: 500, _t: Date.now() }).then(r => r.items),
-          api.his.listInpatients({
-            page: 1,
-            pageSize: 100,
-            deptId: selectedDeptId,
-            status: 'admitted',
-          }),
-        ]);
-        setBeds(bedList);
-        setInpatients(inpatientRes.items);
-      } catch (e: unknown) {
-        logger.error('加载床位数据失败', e);
-        setError('加载床位数据失败');
-      }
-    };
-    void load();
+    void reloadBeds(selectedDeptId).catch((e: unknown) => {
+      logger.error('加载床位数据失败', e);
+      setError('加载床位数据失败');
+    });
   }, [selectedDeptId]);
+
+  const normBedNo = (value?: string) => String(value || '').replace(/[^\d]/g, '').replace(/^0+(\d)/, '$1');
+
+  const getInpatientForBed = (bed: HisBed): HisInpatient | undefined => {
+    const byId = inpatients.find((ip) => ip.bedId === bed.id);
+    if (byId) return byId;
+    // 历史数据里“管理床位”只写了患者 bedNo/ward，没有回写 bed.status；
+    // 这里按病区+床号补一次匹配，避免已安排的患者仍显示为空床。
+    const bedNo = normBedNo(bed.bedNo);
+    const ward = formatWardName(bed.ward || '');
+    return inpatients.find((ip) => {
+      if (normBedNo(ip.bedNo || '') !== bedNo) return false;
+      const ipWard = formatWardName(ip.ward || '');
+      return !ipWard || ipWard === ward;
+    });
+  };
+
+  /** 床位实际状态：只要该床有在院患者，就一定按“已占用”显示，不依赖 bed.status 是否被回写。 */
+  const getEffectiveStatus = (bed: HisBed): string =>
+    getInpatientForBed(bed) ? 'occupied' : bed.status;
 
   const filteredBeds = useMemo(() => {
     if (statusFilter === 'all') return beds;
-    return beds.filter((b) => b.status === statusFilter);
-  }, [beds, statusFilter]);
+    return beds.filter((b) => getEffectiveStatus(b) === statusFilter);
+  }, [beds, statusFilter, inpatients]);
 
   // Group beds by ward / room
   const bedsByWard = useMemo(() => {
     const groups: Record<string, HisBed[]> = {};
     for (const bed of filteredBeds) {
       const rawKey = bed.ward || bed.roomNo || '未分区';
-       const key = formatWardName(rawKey);
+      const key = formatWardName(rawKey);
       if (!groups[key]) groups[key] = [];
       groups[key].push(bed);
     }
     return groups;
   }, [filteredBeds]);
-
-  const getInpatientForBed = (bedId: string): HisInpatient | undefined => {
-    return inpatients.find((ip) => ip.bedId === bedId);
-  };
 
   const handleAdmit = (bed: HisBed) => {
     setAdmitBed(bed);
@@ -159,33 +169,68 @@ export default function BedsPage() {
     setPatientSelectOpen(true);
   };
 
-  const handleConfirmAdmit = () => {
-    if (!admitBed) return;
-    const params = new URLSearchParams();
-    params.set('bedId', admitBed.id);
-    params.set('deptId', admitBed.deptId || '');
-    if (admitPatient) {
-      params.set('patientName', admitPatient.name);
-      params.set('gender', admitPatient.gender);
-      params.set('age', String(admitPatient.age));
-      params.set('patientId', admitPatient.id);
-      params.set('patientNo', admitPatient.patientNo || '');
+  const handleConfirmAdmit = async () => {
+    if (!admitBed || !admitPatient || admitSaving) return;
+    setAdmitSaving(true);
+    try {
+      const existing = inpatients.find(
+        (ip) => (ip as unknown as { patientId?: string }).patientId === admitPatient.id
+          || (ip.patientName === admitPatient.name && normBedNo(ip.bedNo || '') === normBedNo(admitBed.bedNo)),
+      );
+      let inpatientId = existing?.id;
+      const deptId = admitBed.deptId || selectedDeptId;
+      const deptName = departments.find((d) => d.id === deptId)?.name || admitPatient.department || '';
+      if (existing) {
+        await api.his.updateInpatientBed(existing.id, {
+          bedId: admitBed.id,
+          bedNo: admitBed.bedNo,
+          ward: admitBed.ward || '',
+          deptId,
+          deptName,
+        });
+      } else {
+        const created = await api.his.admitInpatient({
+          patientName: admitPatient.name,
+          patientId: admitPatient.id,
+          gender: admitPatient.gender,
+          age: admitPatient.age,
+          deptId,
+          admittingDeptId: deptId,
+          bedId: admitBed.id,
+        });
+        inpatientId = created.id;
+      }
+      // 只改患者 bedId 不会把床位状态写成占用；必须显式占床，
+      // 否则床位页会一直显示空床，云端和别的设备看到的也是空床。
+      await api.his.occupyBed(admitBed.id, {
+        patientId: admitPatient.id,
+        patientName: admitPatient.name,
+        inpatientId,
+      });
+      await reloadBeds(selectedDeptId);
+      toast.success(`${admitPatient.name} 已安排到 ${formatBedNo(admitBed.bedNo)}，数据已同步`);
+      setPatientSelectOpen(false);
+      setAdmitBed(null);
+      setAdmitPatient(null);
+    } catch (e: unknown) {
+      logger.error('安排入院失败', e);
+      toast.error('安排入院失败，请稍后重试');
+    } finally {
+      setAdmitSaving(false);
     }
-    navigate(`/his/inpatient/admission?${params.toString()}`);
-    setPatientSelectOpen(false);
   };
 
   const stats = useMemo(() => {
     const total = beds.length;
-    const occupied = beds.filter((b) => b.status === 'occupied').length;
-    const empty = beds.filter((b) => b.status === 'empty').length;
-    const reserved = beds.filter((b) => b.status === 'reserved').length;
+    const occupied = beds.filter((b) => getEffectiveStatus(b) === 'occupied').length;
+    const empty = beds.filter((b) => getEffectiveStatus(b) === 'empty').length;
+    const reserved = beds.filter((b) => getEffectiveStatus(b) === 'reserved').length;
     return { total, occupied, empty, reserved };
-  }, [beds]);
+  }, [beds, inpatients]);
 
   const reservedBeds = useMemo(() => {
-    return beds.filter((b) => b.status === 'reserved');
-  }, [beds]);
+    return beds.filter((b) => getEffectiveStatus(b) === 'reserved');
+  }, [beds, inpatients]);
 
   const handleCancelReservation = async (bed: HisBed) => {
     try {
@@ -294,15 +339,16 @@ export default function BedsPage() {
             </h2>
             <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
               {wardBeds.map((bed) => {
-                const info = statusMap[bed.status] || statusMap.empty;
-                const inpatient = getInpatientForBed(bed.id);
+                const status = getEffectiveStatus(bed);
+                const info = statusMap[status] || statusMap.empty;
+                const inpatient = getInpatientForBed(bed);
                 return (
                   <div
                     key={bed.id}
                     className={`border rounded-lg p-4 transition-all hover:shadow-md ${
-                      bed.status === 'occupied' || bed.status === 'reserved'
+                      status === 'occupied' || status === 'reserved'
                         ? 'border-slate-300 bg-slate-100'
-                        : bed.status === 'empty'
+                        : status === 'empty'
                           ? 'border-green-200 bg-green-50'
                             : 'border-slate-200 bg-white'
                     }`}
@@ -328,7 +374,7 @@ export default function BedsPage() {
                       </div>
                     )}
 
-                    {bed.status === 'occupied' && inpatient ? (
+                    {status === 'occupied' && inpatient ? (
                       <div className="space-y-1 text-sm border-t border-slate-100 pt-2 mt-2">
                         <div className="flex items-center">
                           <UserCheck size={14} className="text-blue-600 mr-1.5 flex-shrink-0" />
@@ -361,7 +407,7 @@ export default function BedsPage() {
                           </div>
                         )}
                       </div>
-                    ) : bed.status === 'reserved' ? (
+                    ) : status === 'reserved' ? (
                       <div className="mt-2 pt-2 border-t border-slate-100 space-y-1">
                         <button
                           type="button"
@@ -378,7 +424,7 @@ export default function BedsPage() {
                           取消预约
                         </button>
                       </div>
-                    ) : bed.status === 'empty' ? (
+                    ) : status === 'empty' ? (
                       <div className="mt-2 pt-2 border-t border-slate-100">
                         <button
                           type="button"
@@ -492,9 +538,9 @@ export default function BedsPage() {
             </Button>
             <Button
               onClick={handleConfirmAdmit}
-              disabled={!admitPatient}
+              disabled={!admitPatient || admitSaving}
             >
-              确认并办理入院
+              {admitSaving ? '正在安排…' : '确认并办理入院'}
             </Button>
           </DialogFooter>
         </DialogContent>

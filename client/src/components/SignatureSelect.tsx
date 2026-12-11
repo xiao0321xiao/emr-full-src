@@ -358,16 +358,15 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
           return (
             <span key={name + '-n-' + idx} className="flex items-center gap-1 flex-shrink-0">
               {idx > 0 && <span className="text-slate-400 text-sm">/</span>}
-              {/* 有手写签名图时只显示签名，避免印刷体姓名和签名叠在一起 */}
-              {sigUrl ? (
+              {/* 中文印刷体姓名在前，本人手写签名图紧跟在后；两者必须成对出现。 */}
+              <span className="text-sm text-slate-700 whitespace-nowrap font-medium">{name}</span>
+              {sigUrl && (
                 <span
                   className="inline-flex items-center justify-center flex-shrink-0 overflow-visible"
                   style={{ height: '32px', width: '60px' }}
                 >
                   <SignatureImg name={name} role={personRole} />
                 </span>
-              ) : (
-                <span className="text-sm text-slate-700 whitespace-nowrap font-medium">{name}</span>
               )}
             </span>
           );
