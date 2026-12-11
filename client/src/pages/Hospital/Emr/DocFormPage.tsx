@@ -1271,8 +1271,7 @@ export default function DocFormPage() {
   };
 
   const updateFieldArray = (key: string, values: string[]) => {
-    const normalizedRaw = Array.from(new Set((values || []).map((n) => String(n || '').trim()).filter(Boolean)));
-    const normalized = normalizedRaw.length > 1 ? normalizedRaw.filter((n) => n !== '乐可') : normalizedRaw;
+    const normalized = Array.from(new Set((values || []).map((n) => String(n || '').trim()).filter(Boolean)));
     setRecord((prev) => {
       if (!prev) return prev;
       return {
@@ -3445,8 +3444,8 @@ function renderFormSections(
       ? v.split(/[、,，;；/\s]+/)
       : Array.isArray(v) ? v : [String(v)];
     const unique = Array.from(new Set(raw.map((n) => String(n || '').trim()).filter(Boolean)));
-    // 历史草稿会把默认账号“乐可”与后选医师一起存进签名字段，导致改了签名仍显示乐可
-    return unique.length > 1 ? unique.filter((n) => n !== '乐可') : unique;
+    // 多医师签名必须完整保留所有姓名，不能把“乐可”从多选结果里剔除
+    return unique;
   };
 
   // 找同 section 的签名字段关联日期字段
@@ -3671,7 +3670,9 @@ function renderFormSections(
               values={names}
               onChange={(vals) => {
                 updateFieldArray(field.key, vals);
-                if (sigRole === 'doctor' || isAssessor) {
+                // 评定医师是多选字段，不能把首个人名回写到全局 doctorName：
+                // 回写会触发页面状态重算，导致刚选中的第一位医师被冲掉。
+                if (sigRole === 'doctor' && !isAssessor) {
                   const primary = vals[0] || '';
                   onDoctorSignatureChange?.(primary);
                   if (primary) updateField('doctorName', primary);
@@ -3684,9 +3685,9 @@ function renderFormSections(
               width={isAssessor ? 320 : 280}
             />
           </div>
-          {/* 签名日期行（与签名选择器配套，右对齐） */}
+          {/* 签名日期行：紧跟签名起点，不再右对齐拉开空白 */}
           {names.length > 0 && dateField && (
-            <div className="mt-1" style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <div className="mt-1" style={{ display: 'flex', justifyContent: 'flex-start' }}>
               <div
                 style={{
                   display: 'flex',

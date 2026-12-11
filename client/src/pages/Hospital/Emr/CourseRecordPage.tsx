@@ -325,7 +325,7 @@ function buildSignersHtml(signers: UnifiedCourseNote['signers'], datetime = ''):
     })
     .join('<span class="print-sign-sep">/</span>');
   return `
-    <div class="print-sign-block" style="width:fit-content !important;min-width:0 !important;margin-left:auto !important;margin-right:0 !important;">
+    <div class="print-sign-block" style="width:fit-content !important;min-width:0 !important;margin-left:auto !important;">
       <div class="print-sign-row" style="width:fit-content !important;grid-template-columns:max-content max-content !important;">
         <span class="print-sign-label">医师签名：</span>
         <span class="print-sign-value print-sign-multi">${nameHtml}</span>
@@ -436,6 +436,10 @@ const COURSE_RECORD_STYLES = `
   /* 签名区固定块宽靠右，标签列等宽左对齐，签名与日期值同一左起点 */
   .cr-page .print-sign-block { width: fit-content !important; min-width: 0 !important; margin-left: auto !important; margin-right: 0 !important; align-items: stretch !important; }
   .cr-page .print-sign-row { width: fit-content !important; max-width: 100%; display: grid !important; grid-template-columns: max-content max-content !important; justify-content: end !important; column-gap: 4px !important; }
+  /* 屏幕上签名区与日常病程一致，直接贴到 A4 纸张右边缘（打印仍由 @page 右边距约束） */
+  @media screen {
+    .cr-page .print-sign-block { margin-right: -15mm !important; }
+  }
   .print-sign-label { text-align: left !important; font-weight: 400 !important; line-height: 30px !important; }
   .print-sign-value { min-width: 0 !important; min-height: 34px !important; line-height: 30px !important; align-items: center !important; }
   .print-sign-row { min-height: 36px !important; align-items: center !important; }
