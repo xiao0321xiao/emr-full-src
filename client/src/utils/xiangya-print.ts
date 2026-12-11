@@ -15,7 +15,8 @@
 
 import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
 import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
-import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { getPatientNoLabel, deriveWardFromDept } from '@client/src/utils/patient-info';
+import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 
 /** 构建湘雅版式的全局 CSS（A4 打印规范） */
 export function xiangyaBaseStyles(): string {
@@ -402,7 +403,13 @@ export function xiangyaPatientInfoHtml(params: {
     dischargeDate,
   } = params;
   const noLabel = patientNoLabel || getPatientNoLabel(patientNo);
-  const wardText = ward || department || '';
+  const rawDept = String(department || '').trim();
+  const deptKey = rawDept.replace(/_/g, '-');
+  const deptHit = EXTRA_DEPARTMENTS.find(
+    (d) => d.id === rawDept || d.id === deptKey || d.name === rawDept,
+  );
+  const deptText = deptHit?.name || (rawDept.startsWith('dept') ? '' : rawDept);
+  const wardText = ward || (deptText ? deriveWardFromDept(deptText) : '');
   return `
     <div class="xy-patient-row xy-patient-row-6 print-label-row">
       <div class="xy-patient-item print-item">
@@ -419,7 +426,7 @@ export function xiangyaPatientInfoHtml(params: {
       </div>
       <div class="xy-patient-item print-item">
         <span class="xy-patient-label print-label">科别：</span>
-        <span class="xy-patient-value print-value">${department || ''}</span>
+        <span class="xy-patient-value print-value">${deptText || ''}</span>
       </div>
       <div class="xy-patient-item print-item">
         <span class="xy-patient-label print-label">病区：</span>

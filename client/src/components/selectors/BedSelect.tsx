@@ -224,10 +224,22 @@ export function BedSelect(props: BedSelectProps) {
     return bed.status === 'occupied' || bed.status === 'reserved' || bed.status === 'maintenance';
   };
 
+  const resolvedSingleValue = useMemo(() => {
+    const raw = String(valueArr[0] || '');
+    if (!raw) return '';
+    const hit =
+      displayItems.find((b) => b.id === raw) ||
+      displayItems.find((b) => String(b.bedNo || '') === raw || formatBedNo(b.bedNo) === raw) ||
+      allItems.find((b) => String(b.bedNo || '') === raw || formatBedNo(b.bedNo) === raw);
+    /* 患者主档只存了床号（如 005），没有床位 UUID。这里把床号反查成床位项 id，
+       下拉才能显示“005床”，而不是一直停在“请选择床位”。 */
+    return hit?.id || raw;
+  }, [valueArr, displayItems, allItems]);
+
   return (
     <SearchableSelect<BedItem>
       items={displayItems}
-      value={(multiple ? valueArr : valueArr[0] ?? '') as string | string[]}
+      value={(multiple ? valueArr : resolvedSingleValue) as string | string[]}
       onChange={handleChange}
       searchKeys={['bedNo', 'department', 'ward']}
       labelKey="bedNo"
