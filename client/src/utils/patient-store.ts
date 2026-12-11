@@ -247,14 +247,29 @@ export async function syncGlobalPatientsFromApi(): Promise<number> {
     if (!item?.id || String(item.id).startsWith('preset_')) continue;
     const probeName = item.name || item.patientName || '';
     if (isTestPatient({ id: item.id, name: probeName } as GlobalPatient)) continue;
-    const inclusive = item.patientType === '住院' || item.patientType === 'inpatient';
-    /* 住院号/床号/入院日期在患者主档的 admissions 里，主档顶层可能为空：
-       之前只取顶层字段，全局患者上下文里的住院患者就是「住院号 -、床 -、入院日期 -」。 */
+    /* 主档接口把科室/病区/床号/诊断塞在 extra 里，而且多数时候是 JSON 字符串。
+       之前直接当对象读，导致“设置了科别病区，日常病程信息栏仍是空”。 */
+    const extraRaw = (item as { extra?: unknown }).extra;
+    let extra: Record<string, unknown> = {};
+    if (typeof extraRaw === 'string') {
+      try {
+        const parsed = JSON.parse(extraRaw);
+        if (parsed && typeof parsed === 'object') extra = parsed as Record<string, unknown>;
+      } catch {
+        extra = {};
+      }
+    } else if (extraRaw && typeof extraRaw === 'object') {
+      extra = extraRaw as Record<string, unknown>;
+    }
     const admissions = Array.isArray(item.admissions) ? item.admissions : [];
     const latestAdmission = admissions[0];
-    const extra = (item as { extra?: Record<string, unknown> }).extra || {};
     const inpatientNos = item.inpatientNos || item.inpatient_nos || [];
     const outpatientNos = item.outpatientNos || item.outpatient_nos || [];
+    const inclusive =
+      item.patientType === '住院' ||
+      item.patientType === 'inpatient' ||
+      inpatientNos.length > 0 ||
+      admissions.length > 0;
     const inpatientNo = item.inpatientNo || latestAdmission?.inpatientNo || inpatientNos[0] || String(extra.inpatientNo || '');
     const outpatientNo = item.outpatientNo || outpatientNos[0] || '';
     const department = item.department || latestAdmission?.department || String(extra.department || '');
