@@ -175,7 +175,7 @@ export default function EmrRoundsPage() {
         setSigningDoctor(localSigningDoctor);
       }
 
-      if (localRecords.length === 0 && patient.inpatientNo && patient.patientType !== '门诊') {
+      if (localRecords.length === 0 && patient.id) {
         setLoadingBackend(true);
         try {
           const allNotes = await hisApi.listProgressNotes(patient.id);

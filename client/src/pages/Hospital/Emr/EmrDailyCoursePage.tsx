@@ -252,7 +252,7 @@ export default function EmrDailyCoursePage() {
 
       // 2. 住院患者始终拉取后端记录，再与本地缓存合并
       // 只读本地会漏掉其他设备/其他班次写入的病程，也会让“明明保存了却查不到”反复出现
-      if (patient.inpatientNo && patient.patientType !== '门诊') {
+      if (patient.id) {
         setLoadingBackend(true);
         try {
           const allNotes = await hisApi.listProgressNotes(patient.id);

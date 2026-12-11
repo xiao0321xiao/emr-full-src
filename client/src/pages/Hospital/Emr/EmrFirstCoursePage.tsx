@@ -114,7 +114,7 @@ export default function EmrFirstCoursePage() {
       }
 
       // localStorage 为空且是住院患者 → 从后端加载
-      if (localNotes.length === 0 && patient.inpatientNo && patient.patientType !== '门诊') {
+      if (localNotes.length === 0 && patient.id) {
         setLoadingBackend(true);
         try {
           const allNotes = await hisApi.listProgressNotes(patient.id);

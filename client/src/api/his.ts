@@ -346,9 +346,14 @@ export async function listProgressNotes(inpatientId: string): Promise<HisProgres
      避免切换患者后把上一位患者的病程显示到当前患者名下。
      没有归属字段的旧记录不能放行：一旦放行，所有患者的病程都会挂到当前患者名下，
      正是“给一个患者写病程，切到哪个患者都能看到”的原因。 */
+  const ownerIds = new Set<string>([
+    String(inpatientId),
+    `IN_${inpatientId}_1`,
+    `IN_${inpatientId}`,
+  ]);
   const owned = rows.filter((n) => {
     const owner = (n as any).inpatientId || (n as any).inpatient_id || (n as any).patientId;
-    return Boolean(owner) && String(owner) === String(inpatientId);
+    return Boolean(owner) && ownerIds.has(String(owner));
   });
   /* 同一患者、同一记录时间、正文完全相同的条目属于重复保存（历史测试/连点保存产生），
      列表只保留最早一条，避免病程页和合并成册出现多条一模一样的记录。 */
