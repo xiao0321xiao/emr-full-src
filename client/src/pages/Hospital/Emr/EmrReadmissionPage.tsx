@@ -1,3 +1,4 @@
+import { getLocalDateString } from '@client/src/utils/format-cn-datetime';
 import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
@@ -138,7 +139,7 @@ export default function EmrReadmissionPage() {
 
       // 如果是住院患者，尝试从后端补充
       let backendHistory: PastAdmissionItem[] = [];
-      if (patient.inpatientNo && patient.patientType !== '门诊') {
+      if (patient.id) {
         try {
           backendHistory = await getAdmissionHistoryFromBackend(patient.id);
         } catch {
@@ -160,8 +161,8 @@ export default function EmrReadmissionPage() {
       merged.sort((a, b) => (a.admissionDate < b.admissionDate ? -1 : 1));
 
       const currentAdmitDate = patient.admissionDate
-        ? new Date(patient.admissionDate).toISOString().slice(0, 10)
-        : new Date().toISOString().slice(0, 10);
+        ? getLocalDateString(new Date(patient.admissionDate))
+        : getLocalDateString();
       const filtered = merged.filter((item) => item.admissionDate < currentAdmitDate);
 
       setPastAdmissions(filtered);
@@ -749,3 +750,4 @@ export default function EmrReadmissionPage() {
     </div>
   );
 }
+
