@@ -1,6 +1,7 @@
 import { getAllGlobalPatients, upsertGlobalPatient } from '@client/src/utils/patient-store';
 import { deriveWardFromDept } from '@client/src/utils/patient-info';
 import { formatCnDate } from '@client/src/utils/format-cn-datetime';
+import { listInpatients } from '@client/src/api/his';
 
 export interface PatientStayInfo {
   department: string;
@@ -141,4 +142,50 @@ export function getPatientStayInfo(patientId?: string): PatientStayInfo {
     admissionDate: formatCnDate(patient?.admissionDate || cached.admissionDate || ''),
     dischargeDate: formatCnDate(patient?.dischargeDate || cached.dischargeDate || ''),
   };
+}
+
+/**
+ * 患者主档只存姓名/性别/住院号时（没有 department/ward/bedNo），
+ * 从住院记录 his_inpatients 反查科室、病区和床号，并回写缓存与全局患者库。
+ * 同意书选择患者后调用，避免出现“性别对了、科室病区床号全空”。
+ */
+export async function hydratePatientStayInfo(patientId?: string): Promise<PatientStayInfo> {
+  const base = getPatientStayInfo(patientId);
+  if (!patientId) return base;
+  if (base.department && base.ward && base.bedNo) return base;
+
+  try {
+    const res = await listInpatients({ page: 1, pageSize: 200 });
+    const list: any[] = Array.isArray(res) ? res : ((res as any)?.items || []);
+    const row = list.find(
+      (item) =>
+        String(item.patientId || item.patient_id || '') === String(patientId),
+    );
+    if (!row) return base;
+
+    const department = String(
+      row.currentDeptName || row.current_dept_name || row.admittingDeptName ||
+      row.admitting_dept_name || row.department || '',
+    ).trim();
+    const ward = String(row.ward || row.wardName || row.ward_name || '').trim();
+    const bedNo = String(row.bedNo || row.bed_no || '').trim();
+    const merged: PatientStayInfo = {
+      department: base.department || department,
+      ward: base.ward || ward || (department ? deriveWardFromDept(department) : ''),
+      bedNo: base.bedNo || bedNo,
+      gender: base.gender || String(row.gender || ''),
+      age: base.age || row.age,
+      admissionDate: base.admissionDate || formatCnDate(String(row.admissionDate || row.createdAt || '')),
+      dischargeDate: base.dischargeDate || formatCnDate(String(row.dischargeDate || '')),
+    };
+    if (merged.department || merged.ward || merged.bedNo) {
+      savePatientStayInfo(
+        [patientId, row.id, row.inpatientNo, row.inpatient_no, row.patientId, row.patient_id],
+        merged,
+      );
+    }
+    return merged;
+  } catch {
+    return base;
+  }
 }
