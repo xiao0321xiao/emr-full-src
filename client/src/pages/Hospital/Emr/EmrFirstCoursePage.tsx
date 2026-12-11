@@ -216,6 +216,17 @@ export default function EmrFirstCoursePage() {
     toast.success('首次病程记录已保存');
   };
 
+  const handleNoteSign = (noteId: string, names: string[]) => {
+    const doctor = names.join('/');
+    const signatureTime = new Date().toISOString();
+    setNotes((prev) => prev.map((n) => (n.id === noteId ? { ...n, doctor, signatureTime } : n)));
+    if (!noteId.startsWith('FC-')) {
+      hisApi
+        .updateProgressNote(noteId, { doctorName: doctor, noteTime: signatureTime })
+        .catch((err) => logger.warn('首次病程签名回写失败', err));
+    }
+  };
+
   const handleSubmit = () => {
     setStatus('pending-review');
     toast.success('首次病程记录已提交审核');
@@ -442,6 +453,10 @@ export default function EmrFirstCoursePage() {
                       signatureImgSrc={getSignatureByName(note.doctor, 'doctor')}
                       dateValue={note.signatureTime || note.date}
                       showTime
+                      editable
+                      multiple
+                      role="doctor"
+                      onSelectDoctors={(names) => handleNoteSign(note.id, names)}
                     />
                   </div>
                 ))}

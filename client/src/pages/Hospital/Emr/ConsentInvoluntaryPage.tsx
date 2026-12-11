@@ -382,7 +382,7 @@ export default function ConsentInvoluntaryPage() {
         min-width: 60mm;
         text-align: center;
         padding: 0;
-        margin-top: -30mm;
+        margin-top: 0;
         break-inside: avoid;
         page-break-inside: avoid;
         overflow: visible;
@@ -390,7 +390,7 @@ export default function ConsentInvoluntaryPage() {
       .xy-seal-img {
         position: absolute;
         left: 50%;
-        top: 30%;
+        top: -24mm;
         transform: translate(-50%, -50%);
         width: 42mm;
         height: 42mm;
