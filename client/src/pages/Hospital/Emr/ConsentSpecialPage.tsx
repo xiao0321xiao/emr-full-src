@@ -675,6 +675,14 @@ export default function ConsentSpecialPage() {
                   />
                 </div>
                 <div className="flex items-center gap-1">
+                  <span className="text-slate-500 flex-shrink-0">病区：</span>
+                  <Input
+                    value={getPatientStayInfo(form.selectedPatientId).ward}
+                    readOnly
+                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0"
+                  />
+                </div>
+                <div className="flex items-center gap-1">
                   <span className="text-slate-500 flex-shrink-0">床号：</span>
                   <Input
                     value={form.bedNo}
