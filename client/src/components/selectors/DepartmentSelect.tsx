@@ -50,11 +50,23 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
     : (props as DepartmentSelectSingleProps).value;
 
   const baseItems = useMemo(() => {
+    const normalizeNames = (list: typeof EXTRA_DEPARTMENTS) =>
+      list.map((d) => {
+        const idText = String(d.id || '');
+        const nameText = String(d.name || '');
+        const extra = EXTRA_DEPARTMENTS.find((e) => e.id === idText || e.name === nameText);
+        /* 后端科室表偶尔把 name 存成 dept-psy-02 这类 ID，下拉会直接显示原始 ID。
+           这里按同 ID 的标准科室名纠正，只改显示，不动 id。 */
+        if (extra && (!nameText || nameText === idText || nameText.startsWith('dept'))) {
+          return { ...d, name: extra.name };
+        }
+        return d;
+      });
     if (departments && departments.length > 0) {
-      return mergeWithExtraDepts(departments);
+      return mergeWithExtraDepts(normalizeNames(departments));
     }
     if (hookDepts && hookDepts.length > 0) {
-      return hookDepts;
+      return normalizeNames(hookDepts);
     }
     return EXTRA_DEPARTMENTS;
   }, [departments, hookDepts]);

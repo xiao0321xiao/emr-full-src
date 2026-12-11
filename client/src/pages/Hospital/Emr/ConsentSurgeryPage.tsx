@@ -511,30 +511,36 @@ export default function ConsentSurgeryPage() {
       setSeniorDoctorSigned(false);
       return;
     }
+    const stay = getPatientStayInfo(patient.id);
+    const rawDept = String(patient.department || stay.department || '').trim();
+    const matchedDept = rawDept
+      ? EXTRA_DEPARTMENTS.find(
+          (d) =>
+            d.id === rawDept ||
+            d.name === rawDept ||
+            d.name.includes(rawDept) ||
+            rawDept.includes(d.name),
+        )
+      : null;
+    const deptName = matchedDept?.name || stay.department || (rawDept.startsWith('dept') ? '' : rawDept);
+    const wardName = patient.ward || stay.ward || '';
+    const bedNoValue = patient.bedNo || stay.bedNo || '';
     setSelectedPatientId(patient.id);
     setPatientName(patient.name);
     setPatientGender(patient.gender);
     setPatientAge(String(patient.age));
-    setDepartment(patient.department);
-    setWard('');
-    setBedNo(patient.bedNo);
+    setDepartment(deptName);
+    setWard(wardName);
+    setBedNo(bedNoValue);
     setPatientNo(resolvePatientDisplayNo(patient));
     // 尝试匹配科室 ID（用于 DepartmentSelect 回显）
-    const matchedDept = patient.department
-      ? EXTRA_DEPARTMENTS.find(
-          (d) =>
-            d.name === patient.department ||
-            d.name.includes(patient.department!) ||
-            patient.department!.includes(d.name),
-        )
-      : null;
     setSelectedDeptId(matchedDept?.id || '');
     // 生成对应病区列表
-    if (patient.department) {
+    if (deptName) {
       const wards: { id: string; name: string }[] = [];
       for (let i = 1; i <= 5; i++) {
-        const wardName = generateWardName(patient.department, i);
-        wards.push({ id: `${patient.department}-${i}`, name: wardName });
+        const wardNameItem = generateWardName(deptName, i);
+        wards.push({ id: `${deptName}-${i}`, name: wardNameItem });
       }
       setWardOptions(wards);
     } else {
@@ -858,7 +864,10 @@ export default function ConsentSurgeryPage() {
     const stay = getPatientStayInfo(d.selectedPatientId);
     // 旧记录可能没存性别；同一患者时用当前表单回填，避免“性别：其他”打印为空
     const samePatient = !!d.selectedPatientId && d.selectedPatientId === selectedPatientId;
-    const genderText = d.patientGender || (d as any).gender || (samePatient ? patientGender : '');
+    const genderText =
+      d.patientGender ||
+      (d as any).gender ||
+      (samePatient || !d.selectedPatientId ? patientGender : '');
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '手术知情同意书', 'SURGICAL CONSENT FORM')}
       ${xiangyaPatientInfoHtml({
@@ -1125,11 +1134,11 @@ export default function ConsentSurgeryPage() {
     const samePatient = !!d.selectedPatientId && d.selectedPatientId === selectedPatientId;
     setSelectedPatientId(d.selectedPatientId || '');
     setPatientName(d.patientName || '');
-    setPatientGender(d.patientGender || d.gender || (samePatient ? patientGender : ''));
-    setPatientAge(d.patientAge || '');
-    setDepartment(d.department || '');
-    setWard(d.ward || '');
-    setBedNo(d.bedNo || '');
+    setPatientGender(d.patientGender || d.gender || (samePatient || !d.selectedPatientId ? patientGender : ''));
+    setPatientAge(d.patientAge || (samePatient ? patientAge : ''));
+    setDepartment(d.department || (samePatient ? department : ''));
+    setWard(d.ward || (samePatient ? ward : ''));
+    setBedNo(d.bedNo || (samePatient ? bedNo : ''));
     setPatientNo(d.patientNo || '');
     setSurgeries(Array.isArray(d.surgeries) && d.surgeries.length ? d.surgeries : ['']);
     setSurgeryGrade(d.surgeryGrade || '');
@@ -1452,7 +1461,7 @@ export default function ConsentSurgeryPage() {
                     <span className="text-slate-500 flex-shrink-0">科室：</span>
                     <div className="flex-1 min-w-0">
                       <DepartmentSelect
-                        value={selectedDeptId}
+                        value={department || selectedDeptId}
                         onChange={handleDepartmentChange}
                         placeholder="请选择科室"
                       />
