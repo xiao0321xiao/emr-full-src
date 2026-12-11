@@ -411,7 +411,7 @@ export default function EmrDailyCoursePage() {
         updated.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
         return updated;
       });
-      if (patient?.inpatientNo) {
+      if (patient) {
         const { noteType: backendType, title } = mapNoteToBackend(editorType);
         hisApi
           .createProgressNote({
@@ -421,6 +421,15 @@ export default function EmrDailyCoursePage() {
             content: editorContent,
             doctorName: editorDoctor,
             noteTime: editorDate,
+          })
+          .then((res) => {
+            /* 临时 DC- id 只用于本地即时显示；后端成功后换成真实 id，
+               否则下次合并时同一条记录会被当成“本地独有 + 后端记录”显示两遍。 */
+            if (res && res.id) {
+              setNotes((prev) =>
+                prev.map((n) => (n.id === newNote.id ? { ...n, id: res.id } : n))
+              );
+            }
           })
           .catch((err) => logger.warn('保存病程到后端失败', err));
       }
@@ -444,7 +453,7 @@ export default function EmrDailyCoursePage() {
         return updated;
       });
       // 本地新增记录走新增接口；后端已有记录走更新接口，避免编辑后刷新丢失
-      if (patient?.inpatientNo) {
+      if (patient) {
         const { noteType: backendType, title } = mapNoteToBackend(editorType);
         if (editingNote.id.startsWith('DC-')) {
           hisApi
