@@ -683,7 +683,7 @@ export default function ConsentSpecialPage() {
                   />
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="text-slate-500 flex-shrink-0">病案号：</span>
+                  <span className="text-slate-500 flex-shrink-0">{getPatientNoLabel(form.patientNo) || '病案号'}：</span>
                   <Input
                     value={form.patientNo}
                     onChange={(e) => updateField('patientNo', e.target.value)}
@@ -1349,6 +1349,7 @@ export default function ConsentSpecialPage() {
     </div>
   );
 }
+
 
 
 

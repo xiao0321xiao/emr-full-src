@@ -214,7 +214,25 @@ export default function PatientSelect({
       }
       const merged = new Map<string, Patient>();
       for (const p of results) {
-        if (!merged.has(p.id)) merged.set(p.id, p);
+        const old = merged.get(p.id);
+        if (!old) {
+          merged.set(p.id, p);
+          continue;
+        }
+        // 门诊搜索结果先入表，住院结果后到：不能简单“先到先得”，
+        // 否则住院患者的科室/病区/床号会被门诊空字段遮住。
+        merged.set(p.id, {
+          ...old,
+          department: old.department || p.department,
+          ward: old.ward || p.ward,
+          bedNo: old.bedNo || p.bedNo,
+          inpatientNo: old.inpatientNo || p.inpatientNo,
+          inpatientNos: old.inpatientNos || p.inpatientNos,
+          admissions: old.admissions || p.admissions,
+          admissionDate: old.admissionDate || p.admissionDate,
+          diagnosis: old.diagnosis || p.diagnosis,
+          patientType: p.patientType === '住院' ? '住院' : old.patientType,
+        });
       }
       setSearchResults([...merged.values()]);
     } catch (err) {

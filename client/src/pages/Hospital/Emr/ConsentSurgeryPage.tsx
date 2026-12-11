@@ -7,7 +7,7 @@ import { formatAge } from '@shared/utils/age';
 //   4. 患者选择如未用 selectors/PatientSelect 也一并替换
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { getPatientNoLabel, formatPatientLine, resolvePatientDisplayNo } from '@client/src/utils/patient-info';
-import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
+import { getPatientStayInfo, hydratePatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
   FileCheck,
@@ -337,6 +337,7 @@ export default function ConsentSurgeryPage() {
   const [seniorDoctorName, setSeniorDoctorName] = useState('');
   const [seniorDoctorSigned, setSeniorDoctorSigned] = useState(false);
   const hydratedRef = useRef(false);
+  const patientReqRef = useRef(0);
 
   const SIGNATURE_RELATIONS = [
     '本人', '配偶', '父母', '子女', '兄弟姐妹',
@@ -476,6 +477,7 @@ export default function ConsentSurgeryPage() {
   };
 
   const handlePatientChange = (patient: Patient | null) => {
+    const requestId = ++patientReqRef.current;
     if (!patient) {
       setSelectedPatientId('');
       setSelectedDeptId('');
@@ -547,6 +549,29 @@ export default function ConsentSurgeryPage() {
       setWardOptions([]);
     }
     setSelectedBedId('');
+    /* 有些患者主档只有姓名/性别/住院号（黄昕柔就是），科室/病区/床号只存在
+       his_inpatients 住院记录里。缺任何一项时按患者 ID 反查并补齐，
+       否则会看到“性别正确、科室病区床号全空”。 */
+    if (!deptName || !wardName || !bedNoValue) {
+      void hydratePatientStayInfo(patient.id).then((full) => {
+        if (patientReqRef.current !== requestId) return;
+        if (!deptName && full.department) {
+          const hit = EXTRA_DEPARTMENTS.find(
+            (d) => d.id === full.department || d.name === full.department,
+          );
+          setDepartment(full.department);
+          setSelectedDeptId(hit?.id || '');
+          const wards: { id: string; name: string }[] = [];
+          for (let i = 1; i <= 5; i++) {
+            const name = generateWardName(full.department, i);
+            wards.push({ id: `${full.department}-${i}`, name });
+          }
+          setWardOptions(wards);
+        }
+        if (!wardName && full.ward) setWard(full.ward);
+        if (!bedNoValue && full.bedNo) setBedNo(full.bedNo);
+      });
+    }
     const parsed = parseDiagnosisString(patient.diagnosis);
     setPreDiagnosisItems(parsed);
     setCustomDiagnoses(parsed);
