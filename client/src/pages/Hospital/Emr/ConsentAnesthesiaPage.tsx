@@ -58,10 +58,6 @@ import {
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
 import { printDocument } from './utils/print-utils';
-import { getLocalDateString } from '@client/src/utils/format-cn-datetime';
-import ConsentAiFillButton from './components/ConsentAiFillButton';
-import { saveDocRecord } from '@client/src/utils/doc-storage';
-import { ConsentHistoryDialog } from './components/ConsentHistoryDialog';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 
 const ANESTHESIA_RISKS = [
@@ -223,7 +219,6 @@ export default function ConsentAnesthesiaPage() {
   });
   const [editOpen, setEditOpen] = useState(true);
   const [viewOpen, setViewOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
 
   const [surgeryPickerOpen, setSurgeryPickerOpen] = useState(false);
   const [surgeryPickerTargetIndex, setSurgeryPickerTargetIndex] = useState<number>(0);
@@ -331,34 +326,6 @@ export default function ConsentAnesthesiaPage() {
       : '';
 
     const stay = getPatientStayInfo(d.selectedPatientId);
-    const extraStyles = `
-      .anesthesia-sign-row {
-        display: flex;
-        align-items: baseline;
-        margin: 0 0 4px;
-        font-family: 'SimSun', '宋体', serif;
-        font-size: 14px;
-        line-height: 1.6;
-        position: relative;
-        z-index: 1;
-      }
-      .anesthesia-sign-row .anesthesia-sign-label {
-        flex: 0 0 7.6em;
-        white-space: nowrap;
-        text-align: left;
-      }
-      .anesthesia-sign-row .anesthesia-sign-value {
-        flex: 1;
-        min-width: 0;
-        min-height: 26px;
-        border-bottom: 1px solid #000;
-        display: flex;
-        align-items: center;
-      }
-      .anesthesia-sign-row .xy-signature-img {
-        max-height: 30px;
-      }
-    `;
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '麻醉知情同意书', 'ANESTHESIA CONSENT FORM')}
       ${xiangyaPatientInfoHtml({
@@ -374,7 +341,7 @@ export default function ConsentAnesthesiaPage() {
         dischargeDate: stay.dischargeDate,
       })}
 
-      <div class="xy-section-title">术前诊断</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">术前诊断</div>
       <div style="display:flex;flex-wrap:wrap;gap:4px 24px;margin-bottom:10px;">${diagnosisItemsHtml}</div>
 
       <div style="margin:6px 0;font-family:'SimSun','宋体',serif;">
@@ -384,13 +351,13 @@ export default function ConsentAnesthesiaPage() {
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">拟施麻醉方式：</span>${d.anesthesia || '—'}
       </div>
 
-      <div class="xy-section-title">麻醉风险及可能发生的并发症</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">麻醉风险及可能发生的并发症</div>
       <ul style="margin:8px 0;padding-left:20px;column-count:2;column-gap:24px;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${riskItemsHtml}
         ${otherRiskHtml}
       </ul>
 
-      <div class="xy-section-title">患者/家属意见</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者/家属意见</div>
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.consentOpinion === 'agree'
           ? '我已详细阅读并理解以上内容，自愿同意麻醉。'
@@ -403,20 +370,19 @@ export default function ConsentAnesthesiaPage() {
         <div class="xy-signature-row print-signature-row">
           ${xiangyaSignatureLineHtml('患者签名')}
           ${familyCol}
+          ${xiangyaSignatureLineHtml(
+            '麻醉医师签名',
+            doctorSigUrl || undefined
+          )}
         </div>
         ${familySub}
-        <div class="anesthesia-sign-row">
-          <span class="anesthesia-sign-label xy-signature-label print-signature-label">麻醉医师签名：</span>
-          <span class="anesthesia-sign-value">${doctorSigUrl ? `<img src="${doctorSigUrl}" class="xy-signature-img print-signature-img" alt="麻醉医师签名" />` : ''}</span>
-        </div>
-        <div class="anesthesia-sign-row">
-          <span class="anesthesia-sign-label xy-signature-label print-signature-label">日　　期：</span>
-          <span class="anesthesia-sign-value">${doctorDateText}</span>
+        <div style="margin-top:16px;text-align:right;font-size:14px;font-family:'SimSun','宋体',serif;">
+          日　　期：${doctorDateText}
         </div>
       </div>
     `;
 
-    return xiangyaWrapHtml('麻醉知情同意书', extraStyles, body);
+    return xiangyaWrapHtml('麻醉知情同意书', '', body);
   };
 
   const handleExportTemplate = () => {
@@ -454,35 +420,10 @@ export default function ConsentAnesthesiaPage() {
   const handlePrint = () => {
     printDocument(buildPrintHtml(), '麻醉知情同意书');
   };
-  const handleSave = async () => {
+  const handleSave = () => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
-      if (!form.selectedPatientId) {
-        toast.error('请先选择患者再保存');
-        return;
-      }
-      const now = new Date().toISOString();
-      const saveTask = saveDocRecord({
-        id: `doc_consent_anesthesia_${form.selectedPatientId}_${Date.now()}`,
-        docId: 'consent_anesthesia',
-        docName: '麻醉知情同意书',
-        patientId: form.selectedPatientId,
-        patientName: form.patientName,
-        formData: { snapshot: JSON.stringify(form) },
-        richHtml: buildPrintHtml(),
-        doctorName: form.doctorName || '',
-        doctorSigned: Boolean(form.doctorSigned),
-        status: 'saved',
-        createdAt: now,
-        updatedAt: now,
-      });
-      // 云端慢或卡住时不能一直转圈：本机已先落盘，最多等 6 秒就直接打开历史
-      await Promise.race([
-        saveTask,
-        new Promise((resolve) => setTimeout(resolve, 6000)),
-      ]);
-      toast.success('麻醉同意书已保存，可在历史记录中查看和打印');
-      setHistoryOpen(true);
+      toast.success('麻醉同意书已保存至本地');
     } catch {
       toast.error('保存失败');
     }
@@ -494,7 +435,7 @@ export default function ConsentAnesthesiaPage() {
       ...prev,
       doctorName: person.name,
       doctorSigned: true,
-      signatureDate: getLocalDateString(),
+      signatureDate: new Date().toLocaleString('zh-CN', { hour12: false }),
     }));
   };
 
@@ -521,18 +462,6 @@ export default function ConsentAnesthesiaPage() {
            <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
              <Eye className="w-4 h-4 mr-1" /> 预览
            </Button>
-           <Button variant="outline" onClick={() => setHistoryOpen(true)}>
-             <FileText className="w-4 h-4 mr-1" /> 历史记录
-           </Button>
-           <ConsentAiFillButton
-             docTitle="麻醉知情同意书"
-             context={`患者${form.patientName}，${form.patientGender}，${form.patientAge}岁，科室${form.department}，床号${form.bedNo}，术前诊断${form.preDiagnosis}，拟行手术${form.surgeries.join('、')}，麻醉方式${form.anesthesia}`}
-             fields={[
-               { key: 'otherRisks', label: '其他风险与并发症', hint: '除已勾选风险外需补充说明的风险，分条书写' },
-               { key: 'consentOpinion', label: '患方理解与意见', hint: '患方对麻醉方式、风险及配合事项的理解与同意表述' },
-             ]}
-             onFill={(data) => setForm((prev) => ({ ...prev, ...data }))}
-           />
            <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
              <Edit3 className="w-4 h-4 mr-1" /> 编辑
            </Button>
@@ -610,7 +539,7 @@ export default function ConsentAnesthesiaPage() {
             <h1 className="text-2xl font-bold text-center text-slate-800 mb-6">麻醉知情同意书</h1>
 
              <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50 print:hidden">
-               <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+               <h3 className="text-sm font-bold text-slate-700 mb-3 w-full border-b-2 border-slate-800 pb-2 flex items-center gap-2" style={{ borderBottom: '3px solid #1f2937', paddingBottom: '6px' }}>
                  <User className="w-4 h-4" />患者基本信息
                </h3>
                <div className="grid grid-cols-3 gap-3 text-sm">
@@ -636,17 +565,12 @@ export default function ConsentAnesthesiaPage() {
                      className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
                  </div>
                  <div className="flex items-center gap-1">
-                   <span className="text-slate-500 flex-shrink-0">病区：</span>
-                   <Input value={getPatientStayInfo(form.selectedPatientId).ward} readOnly
-                     className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0" />
-                 </div>
-                 <div className="flex items-center gap-1">
                    <span className="text-slate-500 flex-shrink-0">床号：</span>
                    <Input value={form.bedNo} onChange={(e) => updateField('bedNo', e.target.value)}
                      className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
                  </div>
                  <div className="flex items-center gap-1">
-                   <span className="text-slate-500 flex-shrink-0">{getPatientNoLabel(form.patientNo) || '病案号'}：</span>
+                   <span className="text-slate-500 flex-shrink-0">病案号：</span>
                    <Input value={form.patientNo} onChange={(e) => updateField('patientNo', e.target.value)}
                      className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500" />
                  </div>
@@ -654,7 +578,7 @@ export default function ConsentAnesthesiaPage() {
              </div>
 
               <div className="mb-4">
-                <label className="text-sm font-bold text-slate-700 mb-2 block">术前诊断</label>
+                <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>术前诊断</label>
                 <div className="print:hidden">
                   <DiagnosisSelect
                     multiple
@@ -693,7 +617,7 @@ export default function ConsentAnesthesiaPage() {
               </div>
 
               <div className="mb-4">
-                <label className="text-sm font-bold text-slate-700 mb-2 block">拟行手术</label>
+                <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>拟行手术</label>
                 <div className="print:hidden space-y-2">
                   {form.surgeries.map((surgery: string, index: number) => (
                     <div
@@ -751,7 +675,7 @@ export default function ConsentAnesthesiaPage() {
               </div>
 
              <div className="mb-4">
-               <label className="text-sm font-bold text-slate-700 mb-2 block">拟行麻醉方式</label>
+               <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>拟行麻醉方式</label>
                <Select value={form.anesthesia} onValueChange={(v) => updateField('anesthesia', v)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -767,7 +691,7 @@ export default function ConsentAnesthesiaPage() {
             </div>
 
             <div className="mb-4">
-              <label className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
+              <label className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>
                 <AlertTriangle className="w-4 h-4 text-amber-500" />
                 麻醉风险及并发症
               </label>
@@ -826,7 +750,7 @@ export default function ConsentAnesthesiaPage() {
             </div>
 
              <div className="border-t-2 border-slate-300 pt-4 mt-2">
-                 <h3 className="text-sm font-bold text-slate-700 mb-3 text-center">签 字 区</h3>
+                 <h3 className="text-sm font-bold text-slate-700 mb-3 w-full border-b-2 border-slate-800 pb-2 text-center" style={{ borderBottom: '3px solid #1f2937', paddingBottom: '6px' }}>签 字 区</h3>
                  <div className={`grid gap-4 mb-3 ${form.familyRelation === '本人' ? 'grid-cols-1 md:grid-cols-1' : 'grid-cols-1 md:grid-cols-2'}`}>
                   <div>
                     <span className="inline-flex items-baseline gap-2 w-full">
@@ -896,7 +820,7 @@ export default function ConsentAnesthesiaPage() {
                   <div className="text-right">
                     <span className="text-xs text-slate-500">
                       <Calendar className="w-3.5 h-3.5 inline mr-1" />
-                      {formatDateChinese(form.signatureDate)}
+                      {form.signatureDate}
                     </span>
                   </div>
                 </div>
@@ -936,7 +860,7 @@ export default function ConsentAnesthesiaPage() {
           [data-print-content] section,
           [data-print-content] .mb-4,
           [data-print-content] .mb-5 {
-            break-inside: auto;
+            break-inside: avoid;
             page-break-inside: auto;
           }
           [data-print-content] input,
@@ -970,7 +894,7 @@ export default function ConsentAnesthesiaPage() {
           }
            @page {
              size: A4 portrait;
-             margin: 12mm 15mm 15mm 18mm;
+             margin: 10mm;
            }
         }
       `}</style>
@@ -986,9 +910,10 @@ export default function ConsentAnesthesiaPage() {
       {/* 查看/预览弹窗 */}
       <A4DocumentDialog inline
         open={viewOpen}
+        paperPadding="0"
         onOpenChange={setViewOpen}
         title="麻醉知情同意书"
-        paperPadding="0"
+        
         footerActions={
           <>
             <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
@@ -1045,15 +970,6 @@ export default function ConsentAnesthesiaPage() {
           }}
         />
       </A4DocumentDialog>
-      <ConsentHistoryDialog
-        open={historyOpen}
-        onOpenChange={setHistoryOpen}
-        patientId={form.selectedPatientId}
-        docId="consent_anesthesia"
-        title="麻醉知情同意书"
-      />
     </div>
   );
 }
-
-

@@ -174,6 +174,7 @@ const EmrTransferPage = React.lazy(() => import('./pages/Hospital/Emr/EmrTransfe
 const EmrSurgeryNotePage = React.lazy(() => import('./pages/Hospital/Emr/EmrSurgeryNotePage'));
 const EmrAnesthesiaNotePage = React.lazy(() => import('./pages/Hospital/Emr/EmrAnesthesiaNotePage'));
 const EmrDischargeSummaryPage = React.lazy(() => import('./pages/Hospital/Emr/EmrDischargeSummaryPage'));
+const EmrDischargeDiagnosisPage = React.lazy(() => import('./pages/Hospital/Emr/EmrDischargeDiagnosisPage'));
 const EmrDeathRecordPage = React.lazy(() => import('./pages/Hospital/Emr/EmrDeathRecordPage'));
 const EmrDeathDiscussionPage = React.lazy(() => import('./pages/Hospital/Emr/EmrDeathDiscussionPage'));
 const ConsentInvoluntaryPage = React.lazy(() => import('./pages/Hospital/Emr/ConsentInvoluntaryPage'));
@@ -757,6 +758,7 @@ const RoutesComponent = () => {
             <Route path="emr/rounds" element={<EmrRoundsPage />} />
             <Route path="emr/admission-note" element={<EmrAdmissionNotePage />} />
             <Route path="emr/discharge-summary" element={<EmrDischargeSummaryPage />} />
+            <Route path="emr/discharge-diagnosis" element={<EmrDischargeDiagnosisPage />} />
             <Route path="emr/consent/surgery" element={<ConsentSurgeryPage />} />
             <Route path="emr/consent/anesthesia" element={<ConsentAnesthesiaPage />} />
             <Route path="emr/consent/special" element={<ConsentSpecialPage />} />

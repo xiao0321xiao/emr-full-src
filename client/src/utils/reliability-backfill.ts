@@ -10,8 +10,10 @@ export function buildBackfilledReliability(
   durationMs: number | null | undefined,
 ): ReliabilityResult | null {
   const list = Array.isArray(answers) ? answers.filter((v) => typeof v === 'number') : [];
-  const duration = typeof durationMs === 'number' ? durationMs : 0;
-  if (list.length === 0 || duration <= 0) return null;
+  if (list.length === 0) return null;
+  // 老记录可能只存了逐题答案、没有总时长；按每题 8 秒的保守估计补算，
+  // 仍标记为 backfilled，报告里不会伪装成实时采集数据。
+  const duration = typeof durationMs === 'number' && durationMs > 0 ? durationMs : list.length * 8000;
   const step = duration / list.length;
   const timestamps = list.map((_, i) => Math.round(step * (i + 1)));
   const result = evaluateReliability(list, timestamps);

@@ -26,8 +26,6 @@ import { getAiHealth, aiChat } from '@client/src/api/ai';
 import { stripThink, cleanDocMarkdown } from '@client/src/utils/ai-parse';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
-import { saveDocRecord } from '@client/src/utils/doc-storage';
-import { ConsentHistoryDialog } from './components/ConsentHistoryDialog';
 import { exportXiangyaImage } from '@client/src/utils/xiangya-print';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
@@ -120,7 +118,6 @@ export default function ConsentNarcoticsPage() {
   });
   const [editOpen, setEditOpen] = useState(true);
   const [viewOpen, setViewOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
   const [aiEnabled, setAiEnabled] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
 
@@ -217,7 +214,7 @@ export default function ConsentNarcoticsPage() {
     }));
   };
 
-  const buildPrintHtml = (data?: NarcoticsData): string => {
+  const buildPrintHtml = (data?: NarcoticsData, forPreview = false): string => {
     const d = data ?? form;
     const stay = getPatientStayInfo(d.selectedPatientId);
     const gender = stay.gender;
@@ -243,15 +240,30 @@ export default function ConsentNarcoticsPage() {
       <html><head><meta charset="utf-8">
       <title>麻醉药品和精神药品院外使用知情同意书</title>
       <style>
-        @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
-        body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 2; color: #000; margin: 0; padding: 0; }
+        @page { size: A4 portrait; margin: 10mm; }
+        body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 2; color: #000; margin: 0; padding: 0; box-sizing: border-box; }
+        /* 仅弹窗预览时用 body padding 模拟 @page 的 20mm 页边距；打印和导出仍走各自页边距，避免双层留白 */
+        ${forPreview ? '@media screen { body { padding: 10mm; } }' : ''}
         .print-header { text-align: center; margin-bottom: 20px; }
         .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 4px; }
         .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-        .print-hospital-col { text-align: center; min-width: 340px; }
-        .print-hospital-name { font-size: 26px; font-weight: bold; letter-spacing: 3px; line-height: 1.2; text-align: center; }
-        .print-hospital-en { font-size: 11px; letter-spacing: 2px; color: #555; margin-top: 5px; text-align: center; font-family: Georgia, 'Times New Roman', serif; }
+        .print-hospital-col { text-align: center; width: 300px; min-width: 300px; }
+        .print-hospital-name { display: flex; justify-content: space-between; align-items: center; width: 300px; font-size: 30px; font-weight: bold; letter-spacing: 0; line-height: 1.2; text-align: center; }
+        .print-hospital-en { display: flex; justify-content: space-between; align-items: center; width: 300px; font-size: 11px; letter-spacing: 0; color: #555; margin-top: 5px; font-family: Georgia, 'Times New Roman', serif; }
         .print-title { font-size: 22px; font-weight: bold; margin: 20px 0; letter-spacing: 0.15em; text-align: center; color: #b91c1c; }
+        .xy-section-title {
+          display: block;
+          width: 100%;
+          font-family: "SimHei", "黑体", sans-serif;
+          font-weight: bold;
+          font-size: 15px;
+          line-height: 1.5;
+          margin: 14px 0 8px;
+          padding-bottom: 5px;
+          border-bottom: 1.5px solid #000;
+          -webkit-print-color-adjust: exact;
+          print-color-adjust: exact;
+        }
         /* 统一标签行：print-label-row + print-label + print-value */
         .print-label-row {
           display: flex;
@@ -312,13 +324,14 @@ export default function ConsentNarcoticsPage() {
          <div class="print-emblem-row">
            <img src="${new URL(nailongEmblem, window.location.href).href}" class="print-emblem" alt="院徽" />
            <div class="print-hospital-col">
-             <div class="print-hospital-name">${hospitalName}</div>
-             <div class="print-hospital-en">${hospitalEnName}</div>
+             <div class="print-hospital-name">${Array.from(hospitalName).map((ch) => `<span>${ch}</span>`).join('')}</div>
+             <div class="print-hospital-en">${Array.from(hospitalEnName).map((ch) => `<span>${ch === ' ' ? '&nbsp;' : ch}</span>`).join('')}</div>
            </div>
          </div>
          <div class="print-title">麻醉药品和精神药品院外使用知情同意书</div>
        </div>
 
+       <div class="xy-section-title">患者基本信息</div>
        <div style="display:flex;align-items:baseline;gap:8px;width:100%;line-height:1.8;font-family:'SimSun','宋体',serif;font-size:13px;">
          <div style="display:flex;flex:1;min-width:0;"><span class="print-label">姓名：</span><span class="print-value">${d.patientName || ''}</span></div>
          <div style="display:flex;flex:1;min-width:0;"><span class="print-label">性别：</span><span class="print-value">${gender}</span></div>
@@ -331,9 +344,10 @@ export default function ConsentNarcoticsPage() {
          <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">${getPatientNoLabel(d.patientNo)}：</span><span class="print-value">${d.patientNo || ''}</span></div>
          <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">身份证号：</span><span class="print-value">${d.idCardNo || ''}</span></div>
          <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">入院日期：</span><span class="print-value">${admissionDate}</span></div>
-         ${dischargeDate ? `<div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">出院日期：</span><span class="print-value">${dischargeDate}</span></div>` : ''}
+         <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">出院日期：</span><span class="print-value">${dischargeDate}</span></div>
        </div>
 
+       <div class="xy-section-title">知情同意条款</div>
        <div class="clauses">
          ${CLAUSES.map(
            (c, i) =>
@@ -351,6 +365,7 @@ export default function ConsentNarcoticsPage() {
             </div>`
          : ''}
 
+       <div class="xy-section-title">签字确认</div>
        <div class="print-signature-block">
          <div class="print-signature-row">
            <div class="print-signature-col">
@@ -438,31 +453,10 @@ export default function ConsentNarcoticsPage() {
     printDocument(buildPrintHtml(), '麻醉药品第一类精神药品使用知情同意书');
   };
 
-  const handleSave = async () => {
+  const handleSave = () => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
-      if (!form.selectedPatientId) {
-        toast.error('请先选择患者再保存');
-        return;
-      }
-      const now = new Date().toISOString();
-      const saveTask = saveDocRecord({
-        id: `doc_consent_narcotics_${form.selectedPatientId}_${Date.now()}`,
-        docId: 'consent_narcotics',
-        docName: '麻醉药品第一类精神药品使用知情同意书',
-        patientId: form.selectedPatientId,
-        patientName: form.patientName,
-        formData: { snapshot: JSON.stringify(form) },
-        richHtml: buildPrintHtml(),
-        doctorName: form.doctorName || '',
-        doctorSigned: Boolean(form.doctorSigned),
-        status: 'saved',
-        createdAt: now,
-        updatedAt: now,
-      });
-      await Promise.race([saveTask, new Promise((resolve) => setTimeout(resolve, 6000))]);
-      toast.success('知情同意书已保存并同步云端，可在历史记录中查看和打印');
-      setHistoryOpen(true);
+      toast.success('知情同意书已保存至本地');
     } catch {
       toast.error('保存失败');
     }
@@ -508,7 +502,7 @@ export default function ConsentNarcoticsPage() {
           </div>
         </div>
         <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0 [&_button]:h-8 [&_button]:px-2.5 [&_button]:text-xs [&_svg]:w-3.5 [&_svg]:h-3.5">
-          <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
+          <Button variant="outline" onClick={handlePrint}>
             <Printer className="w-4 h-4 mr-1" />
             打印
           </Button>
@@ -523,10 +517,6 @@ export default function ConsentNarcoticsPage() {
           <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
             <Edit3 className="w-4 h-4 mr-1" />
             编辑
-          </Button>
-          <Button variant="outline" onClick={() => setHistoryOpen(true)}>
-            <FileText className="w-4 h-4 mr-1" />
-            历史记录
           </Button>
           <Button variant="default" onClick={() => { handleSave(); setEditOpen(false); }}>
             <Save className="w-4 h-4 mr-1" />
@@ -567,7 +557,7 @@ export default function ConsentNarcoticsPage() {
         }
       >
         <div className="w-full" data-print-content>
-        <Card className="border-slate-200">
+        <Card className="border-slate-200 overflow-hidden">
           <CardContent className="p-8" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
             {/* 表头区 */}
             <div className="mb-5">
@@ -578,18 +568,22 @@ export default function ConsentNarcoticsPage() {
                   className="rounded-full object-cover flex-shrink-0"
                   style={{ height: '52px', width: '52px' }}
                 />
-                <div style={{ textAlign: 'center', minWidth: '340px' }}>
+                <div style={{ textAlign: 'center', width: '300px', minWidth: '300px' }}>
                   <div
                     className="font-bold text-slate-800"
-                    style={{ fontSize: '26px', lineHeight: 1.2, letterSpacing: '3px', textAlign: 'center' }}
+                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '300px', fontSize: '30px', lineHeight: 1.2, letterSpacing: 0, textAlign: 'center' }}
                   >
-                    {hospitalName}
+                    {Array.from(hospitalName).map((ch, i) => (
+                      <span key={i}>{ch}</span>
+                    ))}
                   </div>
                   <div
                     className="text-slate-500"
-                    style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}
+                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '300px', fontSize: '11px', letterSpacing: 0, marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}
                   >
-                    {hospitalEnName}
+                    {Array.from(hospitalEnName).map((ch, i) => (
+                      <span key={i}>{ch === ' ' ? '\u00A0' : ch}</span>
+                    ))}
                   </div>
                 </div>
               </div>
@@ -602,6 +596,7 @@ export default function ConsentNarcoticsPage() {
             </div>
 
             {/* 患者信息行 */}
+            <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>患者基本信息</label>
             <div className="mb-4" style={{ fontSize: '14px', lineHeight: 2 }}>
               <div className="flex justify-between gap-6">
                 <div className="flex items-baseline flex-1">
@@ -640,6 +635,7 @@ export default function ConsentNarcoticsPage() {
             </div>
 
             {/* 条款区 */}
+            <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>知情同意条款</label>
             <div
               className="mb-6"
               style={{
@@ -709,6 +705,7 @@ export default function ConsentNarcoticsPage() {
               </div>
 
             {/* 签名区 */}
+            <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>签字确认</label>
             <div
               className="pt-4"
               style={{
@@ -824,6 +821,7 @@ export default function ConsentNarcoticsPage() {
         onOpenChange={setViewOpen}
         title="麻精药品院外使用知情同意书"
         paperPadding="0"
+        paperZoom={0.7}
         footerActions={
           <>
             <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
@@ -840,7 +838,7 @@ export default function ConsentNarcoticsPage() {
       >
         <iframe
           key={JSON.stringify(form)}
-          srcDoc={buildPrintHtml()}
+          srcDoc={buildPrintHtml(form, true)}
           title="麻精药品院外使用知情同意书预览"
           style={{
             width: '100%',
@@ -860,13 +858,6 @@ export default function ConsentNarcoticsPage() {
           }}
         />
       </A4DocumentDialog>
-      <ConsentHistoryDialog
-        open={historyOpen}
-        onOpenChange={setHistoryOpen}
-        patientId={form.selectedPatientId}
-        docId="consent_narcotics"
-        title="麻醉药品第一类精神药品使用知情同意书"
-      />
 
       <style>{`
         @media print {
@@ -900,7 +891,7 @@ export default function ConsentNarcoticsPage() {
           [data-print-content] .mb-4,
           [data-print-content] .mb-5,
           [data-print-content] .mb-6 {
-            break-inside: auto;
+            break-inside: avoid;
             page-break-inside: auto;
           }
           [data-print-content] input {
@@ -920,13 +911,11 @@ export default function ConsentNarcoticsPage() {
           }
           @page {
             size: A4 portrait;
-            margin: 12mm 15mm 15mm 18mm;
+            margin: 10mm;
           }
         }
       `}</style>
     </div>
   );
 }
-
-
 

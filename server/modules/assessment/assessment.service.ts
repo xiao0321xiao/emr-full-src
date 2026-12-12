@@ -7,7 +7,7 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, like, count, inArray, or, isNull, gte } from 'drizzle-orm';
+import { eq, desc, and, like, count, inArray, or, isNull, gte, type SQL } from 'drizzle-orm';
 import {
   assessments,
   assessmentTasks,
@@ -742,7 +742,6 @@ export class AssessmentService {
     scaleKey?: string,
     page: number = 1,
     pageSize: number = 20,
-    clinicRecordId?: string,
   ): Promise<SearchAssessmentsResponse> {
     const conditions = [];
     if (userName) {
@@ -750,10 +749,6 @@ export class AssessmentService {
     }
     if (scaleKey) {
       conditions.push(eq(assessments.scaleKey, scaleKey));
-    }
-    /* 按病历查询时必须真正收窄，否则病历页会列出全部患者的测评 */
-    if (clinicRecordId) {
-      conditions.push(eq(assessments.clinicRecordId, clinicRecordId));
     }
 
     const whereClause = conditions.length > 0 ? and(...conditions) : undefined;
@@ -824,21 +819,37 @@ export class AssessmentService {
     const identityGender = this.normalizeGender(query.gender);
     const identityReady = Boolean(identityName && identityGender && identityAge);
 
-    // 有病历号时只认直接关联该病历的作答；姓名/性别/年龄兜底只能在无病历号时使用，
-    // 否则同名患者的既往自评（SDS/SAS 等）会被误判为本单“已完成”。
+    // 有病历号时优先认直接关联该病历的作答；云端病历缺失/测评落库时没带
+    // clinicRecordId 的作答是“未关联”状态，必须再用姓名/性别/年龄兜底捞回，
+    // 否则患者在手机上做完 SDS，任务页仍会显示“开始作答”。
+    // 兜底只认 clinicRecordId 为空的作答，已关联到别的病历的记录不会被误算。
+    const identityCondition = and(
+      eq(assessments.userName, identityName as string),
+      or(eq(assessments.gender, query.gender ?? ''), eq(assessments.gender, identityGender)),
+      eq(assessments.age, identityAge),
+    );
+    const conditionSets: ReturnType<typeof and>[] = [];
     if (recordId) {
-      conditions.push(eq(assessments.clinicRecordId, recordId));
+      conditionSets.push(and(eq(assessments.clinicRecordId, recordId)));
+      if (identityReady) {
+        // 已关联病历的作答同样按姓名/性别/年龄精确匹配计入：云端病历 ID 与
+        // 手机端链接里的 clinicRecordId 可能不是同一个，之前只认空关联会把
+        // 已完成的 SDS 漏掉，患者答完仍看到“开始作答”。仅排除关联到其他病历的记录。
+        conditionSets.push(
+          and(
+            identityCondition,
+            recordId
+              ? or(isNull(assessments.clinicRecordId), eq(assessments.clinicRecordId, recordId))
+              : undefined,
+          ),
+        );
+      }
     } else if (identityReady) {
-      conditions.push(
-        and(
-          eq(assessments.userName, identityName),
-          or(eq(assessments.gender, query.gender), eq(assessments.gender, identityGender)),
-          eq(assessments.age, identityAge),
-        ),
-      );
+      conditionSets.push(identityCondition);
     }
 
     // 专属码批次：只统计本码生成之后的作答，避免历史同名记录/旧数据被计入。
+    const commonFilters: SQL[] = [];
     const codeText = String(query.code ?? '').trim();
     if (codeText) {
       const [codeRow] = await this.db
@@ -847,25 +858,27 @@ export class AssessmentService {
         .where(eq(assessmentCodes.code, codeText))
         .limit(1);
       if (codeRow?.createdAt) {
-        conditions.push(gte(assessments.createdAt, codeRow.createdAt));
+        commonFilters.push(gte(assessments.createdAt, codeRow.createdAt));
       }
     }
 
     const requestedKeys = (query.scaleKeys ?? []).map((k) => k.trim()).filter(Boolean);
     if (requestedKeys.length > 0) {
-      conditions.push(inArray(assessments.scaleKey, requestedKeys));
+      commonFilters.push(inArray(assessments.scaleKey, requestedKeys));
     }
 
-    if (conditions.length === 0) return [];
-
-    const rows = await this.db
-      .select({ scaleKey: assessments.scaleKey })
-      .from(assessments)
-      .where(and(...conditions));
+    if (conditionSets.length === 0) return [];
 
     const keys = new Set<string>();
-    for (const row of rows) {
-      if (row.scaleKey) keys.add(row.scaleKey);
+    for (const conditionSet of conditionSets) {
+      if (!conditionSet) continue;
+      const rows = await this.db
+        .select({ scaleKey: assessments.scaleKey })
+        .from(assessments)
+        .where(and(conditionSet, ...commonFilters));
+      for (const row of rows) {
+        if (row.scaleKey) keys.add(row.scaleKey);
+      }
     }
     return Array.from(keys);
   }
