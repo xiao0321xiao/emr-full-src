@@ -514,7 +514,7 @@ export default function ConsentSelfPayPage() {
          <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
         <Card className="overflow-hidden">
-          <CardContent className="p-8">
+          <CardContent className="p-0">
             <h1 className="text-2xl font-bold text-center text-slate-800 mb-6">
               自费项目知情同意书
             </h1>

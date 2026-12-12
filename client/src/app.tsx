@@ -738,7 +738,7 @@ const RoutesComponent = () => {
           <Route index element={<HospitalNavPage />} />
           {/* 住院工作站：独立板块，只带自己的左侧目录，不套 HIS 全站菜单 */}
           <Route path="inpatient-station" element={<InpatientStationLayout />}>
-            <Route index element={<InpatientEmrPage />} />
+            <Route index element={<EmrWorkbenchPage />} />
             <Route path="admission" element={<AdmissionPage />} />
             <Route path="list" element={<InpatientListPage />} />
             <Route path="beds" element={<BedsPage />} />

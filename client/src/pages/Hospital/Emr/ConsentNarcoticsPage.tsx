@@ -558,7 +558,7 @@ export default function ConsentNarcoticsPage() {
       >
         <div className="w-full" data-print-content>
         <Card className="border-slate-200 overflow-hidden">
-          <CardContent className="p-8" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
+          <CardContent className="p-0" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
             {/* 表头区 */}
             <div className="mb-5">
               <div className="flex items-center justify-center gap-3">

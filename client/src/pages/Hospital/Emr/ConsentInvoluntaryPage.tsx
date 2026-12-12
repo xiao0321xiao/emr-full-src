@@ -627,7 +627,7 @@ export default function ConsentInvoluntaryPage() {
         <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
         <Card>
-          <CardContent className="p-8">
+          <CardContent className="p-0">
              <div className="flex flex-col items-center mb-6">
                <div className="flex items-center gap-3">
                  <Image
