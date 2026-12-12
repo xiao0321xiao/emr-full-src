@@ -55,9 +55,6 @@ import {
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
 import { printDocument } from './utils/print-utils';
-import { saveDocRecord } from '@client/src/utils/doc-storage';
-import { ConsentHistoryDialog } from './components/ConsentHistoryDialog';
-import ConsentAiFillButton from './components/ConsentAiFillButton';
 
 const SPECIAL_RISKS = [
   { id: 's1', name: '造影剂过敏反应（皮疹、瘙痒、过敏性休克等）' },
@@ -247,7 +244,6 @@ export default function ConsentSpecialPage() {
   });
   const [editOpen, setEditOpen] = useState(true);
   const [viewOpen, setViewOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
 
   const [treatmentSearch, setTreatmentSearch] = useState('');
   const [showTreatmentDropdown, setShowTreatmentDropdown] = useState(false);
@@ -371,7 +367,7 @@ export default function ConsentSpecialPage() {
       ? `我已详细阅读并理解以上内容，不同意进行本${typeText}。`
       : '拒绝治疗。';
     const refusalStatementHtml = d.patientRefusesTreatment
-      ? `<div class="xy-section-title">患者拒绝治疗声明</div>
+      ? `<div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者拒绝治疗声明</div>
         <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">患者明确表示拒绝接受 ${d.itemName || '上述'}${typeText}。${d.refusedTreatmentDetail ? `拒绝原因/补充说明：${d.refusedTreatmentDetail}。` : ''}医师已充分告知拒绝治疗可能导致的病情加重、并发症甚至危及生命等不良后果，患者仍坚持拒绝，一切后果由患者本人/家属自行承担。</div>`
       : '';
     const refuseReasonHtml = d.consentOpinion === 'refuse' && d.refuseReason
@@ -405,7 +401,7 @@ export default function ConsentSpecialPage() {
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">${typeText}项目：</span>${d.itemName || typeText || '—'}
       </div>
 
-      <div class="xy-section-title">风险及可能发生的并发症</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">风险及可能发生的并发症</div>
       <ul style="margin:8px 0;padding-left:20px;column-count:2;column-gap:24px;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${riskItemsHtml}
         ${otherRiskHtml}
@@ -413,7 +409,7 @@ export default function ConsentSpecialPage() {
 
       ${refusalStatementHtml}
 
-      <div class="xy-section-title">患者/家属意见</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者/家属意见</div>
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">${opinionText}</div>
       ${refuseReasonHtml}
 
@@ -484,31 +480,10 @@ export default function ConsentSpecialPage() {
     printDocument(buildPrintHtml(), '特殊检查治疗知情同意书');
   };
 
-  const handleSave = async () => {
+  const handleSave = () => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
-      if (!form.selectedPatientId) {
-        toast.error('请先选择患者再保存');
-        return;
-      }
-      const now = new Date().toISOString();
-      const saveTask = saveDocRecord({
-        id: `doc_consent_special_${form.selectedPatientId}_${Date.now()}`,
-        docId: 'consent_special',
-        docName: '特殊检查治疗知情同意书',
-        patientId: form.selectedPatientId,
-        patientName: form.patientName,
-        formData: { snapshot: JSON.stringify(form) },
-        richHtml: buildPrintHtml(),
-        doctorName: form.doctorName || '',
-        doctorSigned: Boolean((form as unknown as { doctorSigned?: boolean }).doctorSigned),
-        status: 'saved',
-        createdAt: now,
-        updatedAt: now,
-      });
-      await Promise.race([saveTask, new Promise((resolve) => setTimeout(resolve, 6000))]);
-      toast.success('特殊检查治疗知情同意书已保存并同步云端，可在历史记录中查看和打印');
-      setHistoryOpen(true);
+      toast.success('同意书已保存至本地');
     } catch {
       toast.error('保存失败');
     }
@@ -549,19 +524,6 @@ export default function ConsentSpecialPage() {
            <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
              <Edit3 className="w-4 h-4 mr-1" /> 编辑
            </Button>
-          <Button variant="outline" onClick={() => setHistoryOpen(true)}>
-            <FileText className="w-4 h-4 mr-1" /> 历史记录
-          </Button>
-          <ConsentAiFillButton
-            docTitle={`${typeText}知情同意书`}
-            context={`患者${form.patientName}，${form.patientGender}，${form.patientAge}岁，科室${form.department}，床号${form.bedNo}，诊断${form.diagnosis}，拟行${typeText}项目${form.itemName}`}
-            fields={[
-              { key: 'otherRisks', label: '其他风险与并发症', hint: '除已勾选风险外需补充的风险，分条书写' },
-              { key: 'consentOpinion', label: '患方理解与意见', hint: '患方对该项目的必要性、风险及配合事项的理解与同意表述' },
-              { key: 'refusedTreatmentDetail', label: '拒绝治疗情况说明', hint: '如患方拒绝，写明拒绝的项目、原因及已告知的不良后果；未拒绝可写“无”' },
-            ]}
-            onFill={(data) => setForm((prev) => ({ ...prev, ...data }))}
-          />
           <Button variant="default" onClick={() => { handleSave(); setEditOpen(false); }}>
             <Save className="w-4 h-4 mr-1" /> 保存
           </Button>
@@ -630,14 +592,14 @@ export default function ConsentSpecialPage() {
          </div>
          <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
-        <Card>
+        <Card className="overflow-hidden">
           <CardContent className="p-8">
             <h1 className="text-2xl font-bold text-center text-slate-800 mb-6">
               {typeText}知情同意书
             </h1>
 
             <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50 print:hidden">
-              <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+              <h3 className="text-sm font-bold text-slate-700 mb-3 w-full border-b-2 border-slate-800 pb-2 flex items-center gap-2" style={{ borderBottom: '3px solid #1f2937', paddingBottom: '6px' }}>
                 <User className="w-4 h-4" />患者基本信息
               </h3>
               <div className="grid grid-cols-3 gap-3 text-sm">
@@ -675,14 +637,6 @@ export default function ConsentSpecialPage() {
                   />
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="text-slate-500 flex-shrink-0">病区：</span>
-                  <Input
-                    value={getPatientStayInfo(form.selectedPatientId).ward}
-                    readOnly
-                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0"
-                  />
-                </div>
-                <div className="flex items-center gap-1">
                   <span className="text-slate-500 flex-shrink-0">床号：</span>
                   <Input
                     value={form.bedNo}
@@ -691,7 +645,7 @@ export default function ConsentSpecialPage() {
                   />
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="text-slate-500 flex-shrink-0">{getPatientNoLabel(form.patientNo) || '病案号'}：</span>
+                  <span className="text-slate-500 flex-shrink-0">病案号：</span>
                   <Input
                     value={form.patientNo}
                     onChange={(e) => updateField('patientNo', e.target.value)}
@@ -702,7 +656,7 @@ export default function ConsentSpecialPage() {
             </div>
 
             <div className="mb-4">
-              <label className="text-sm font-bold text-slate-700 mb-2 block">临床诊断</label>
+              <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>临床诊断</label>
               <div className="print:hidden">
                 <SearchableSelect<DiagnosisOption>
                   items={[...allDiagnosisOptions, ...form.diagnosisItems]}
@@ -763,7 +717,7 @@ export default function ConsentSpecialPage() {
 
             <div className="grid grid-cols-2 gap-4 mb-4">
               <div className="relative">
-                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>
                   检查/治疗项目名称
                 </label>
                 <Input
@@ -804,7 +758,7 @@ export default function ConsentSpecialPage() {
                 )}
               </div>
               <div>
-                <label className="text-sm font-bold text-slate-700 mb-2 block">项目类型</label>
+                <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>项目类型</label>
                 <Select value={form.itemType} onValueChange={(v) => updateField('itemType', v)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -817,7 +771,7 @@ export default function ConsentSpecialPage() {
             </div>
 
             <div className="mb-4">
-              <label className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
+              <label className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>
                 <AlertTriangle className="w-4 h-4 text-amber-500" />
                 可能存在的风险及并发症
               </label>
@@ -946,7 +900,7 @@ export default function ConsentSpecialPage() {
             </div>
 
              <div className="border-t-2 border-slate-300 pt-4 mt-2">
-               <h3 className="text-sm font-bold text-slate-700 mb-3 text-center">签 字 区</h3>
+               <h3 className="text-sm font-bold text-slate-700 mb-3 w-full border-b-2 border-slate-800 pb-2 text-center" style={{ borderBottom: '3px solid #1f2937', paddingBottom: '6px' }}>签 字 区</h3>
                 <div className={`grid gap-4 mb-3 ${form.familyRelation === '本人' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1 md:grid-cols-3'}`}>
                   <div>
                     <span className="inline-flex items-baseline gap-2 w-full">
@@ -1054,7 +1008,7 @@ export default function ConsentSpecialPage() {
           [data-print-content] section,
           [data-print-content] .mb-4,
           [data-print-content] .mb-5 {
-            break-inside: auto;
+            break-inside: avoid;
             page-break-inside: auto;
           }
           [data-print-content] input,
@@ -1088,7 +1042,7 @@ export default function ConsentSpecialPage() {
           }
            @page {
              size: A4 portrait;
-             margin: 12mm 15mm 15mm 18mm;
+             margin: 10mm;
            }
         }
       `}</style>
@@ -1108,7 +1062,7 @@ export default function ConsentSpecialPage() {
           fontSize: '14px',
           lineHeight: 1.8,
           color: '#000',
-          padding: '12mm 15mm 15mm 18mm',
+          padding: '20mm 18mm 18mm',
           boxSizing: 'border-box',
         }}
       >
@@ -1172,7 +1126,7 @@ export default function ConsentSpecialPage() {
             fontWeight: 'bold',
             fontSize: '16px',
             margin: '16px 0 8px',
-            borderBottom: '1px solid #ccc',
+            borderBottom: '2px solid #000',
             paddingBottom: '4px',
           }}
         >
@@ -1207,7 +1161,7 @@ export default function ConsentSpecialPage() {
             fontWeight: 'bold',
             fontSize: '16px',
             margin: '16px 0 8px',
-            borderBottom: '1px solid #ccc',
+            borderBottom: '2px solid #000',
             paddingBottom: '4px',
           }}
         >
@@ -1308,9 +1262,10 @@ export default function ConsentSpecialPage() {
       {/* 查看/预览弹窗 */}
       <A4DocumentDialog inline
         open={viewOpen}
+        paperPadding="0"
         onOpenChange={setViewOpen}
         title={`${typeText}知情同意书`}
-        paperPadding="0"
+        
         footerActions={
           <>
             <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
@@ -1347,19 +1302,9 @@ export default function ConsentSpecialPage() {
           }}
         />
       </A4DocumentDialog>
-      <ConsentHistoryDialog
-        open={historyOpen}
-        onOpenChange={setHistoryOpen}
-        patientId={form.selectedPatientId}
-        docId="consent_special"
-        title={`${typeText}知情同意书`}
-      />
     </div>
   );
 }
-
-
-
 
 
 

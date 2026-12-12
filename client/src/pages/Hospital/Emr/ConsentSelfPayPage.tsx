@@ -36,9 +36,6 @@ import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
-import { saveDocRecord } from '@client/src/utils/doc-storage';
-import { ConsentHistoryDialog } from './components/ConsentHistoryDialog';
-import ConsentAiFillButton from './components/ConsentAiFillButton';
 import { exportXiangyaImage } from '@client/src/utils/xiangya-print';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
@@ -119,7 +116,6 @@ export default function ConsentSelfPayPage() {
   });
   const [editOpen, setEditOpen] = useState(true);
   const [viewOpen, setViewOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -216,14 +212,14 @@ export default function ConsentSelfPayPage() {
       <html><head><meta charset="utf-8">
       <title>自费项目知情同意书</title>
       <style>
-        @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
+        @page { size: A4; margin: 10mm; }
         body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; }
         .print-header { text-align: center; margin-bottom: 20px; }
         .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; margin: 0 auto; display: block; }
         .print-title { font-size: 22px; font-weight: bold; margin: 10px 0 5px; letter-spacing: 0.15em; }
         .print-subtitle { font-size: 12px; color: #666; margin-bottom: 10px; }
         .print-divider { height: 2px; background: #1f2937; margin: 10px 0 20px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .section-title { font-weight: bold; font-size: 16px; margin: 16px 0 8px; border-bottom: 1px solid #ccc; padding-bottom: 4px; }
+        .section-title { font-weight: bold; font-size: 16px; margin: 10px 0 5px; padding: 0 0 2px; border-bottom: 1.5px solid #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         /* 患者基本信息栏：print-label-row + print-label + print-value */
         .patient-info { margin-bottom: 16px; }
         .patient-info-title { font-weight: bold; margin-bottom: 8px; font-size: 14px; }
@@ -335,24 +331,24 @@ export default function ConsentSelfPayPage() {
           <div style="display:flex;flex:1;min-width:0;"><span class="print-label">性别：</span><span class="print-value">${d.patientGender || ''}</span></div>
           <div style="display:flex;flex:1;min-width:0;"><span class="print-label">年龄：</span><span class="print-value">${formatAge(d.patientAge)}</span></div>
           <div style="display:flex;flex:1;min-width:0;"><span class="print-label">科别：</span><span class="print-value">${d.department || ''}</span></div>
-          <div style="display:flex;flex:1;min-width:0;"><span class="print-label">病区：</span><span class="print-value">${stay.ward || d.department || ''}</span></div>
+          <div style="display:flex;flex:1;min-width:0;"><span class="print-label">病区：</span><span class="print-value">${d.department || ''}</span></div>
           <div style="display:flex;flex:1;min-width:0;"><span class="print-label">床号：</span><span class="print-value">${d.bedNo || ''}</span></div>
         </div>
         <div style="display:flex;align-items:baseline;gap:8px;width:100%;line-height:1.8;">
           <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">${getPatientNoLabel(d.patientNo)}：</span><span class="print-value">${d.patientNo || ''}</span></div>
           <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">入院日期：</span><span class="print-value">${admissionDate}</span></div>
-          ${dischargeDate ? `<div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">出院日期：</span><span class="print-value">${dischargeDate}</span></div>` : ''}
+          <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">出院日期：</span><span class="print-value">${dischargeDate}</span></div>
         </div>
       </div>
-      <div class="section-title">自费项目明细</div>
+      <div class="section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;font-weight:bold;font-size:16px;">自费项目明细</div>
       <table class="print-table">
         <thead><tr><th>项目名称</th><th>规格</th><th>单价（元）</th><th>数量</th><th>金额（元）</th></tr></thead>
         <tbody>${itemsHtml || '<tr><td colspan="5" style="text-align:center;padding:8px;">暂无</td></tr>'}</tbody>
       </table>
       <div style="text-align:right;margin-bottom:16px;"><span class="info-label">合计金额：</span>${total.toFixed(2)} 元</div>
-      <div class="section-title">告知内容</div>
+      <div class="section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;font-weight:bold;font-size:16px;">告知内容</div>
       <div class="print-input">${d.noticeContent || '根据患者病情诊治需要，以下项目属于医保支付范围外的自费项目，需由患者个人承担全部费用。'}</div>
-      <div class="section-title">患者/家属意见</div>
+      <div class="section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;font-weight:bold;font-size:16px;">患者/家属意见</div>
       <div>${d.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿使用上述自费项目，费用自行承担。' : d.consentOpinion === 'disagree' ? '我已详细阅读并理解以上内容，不同意使用自费项目。' : ''}</div>
        <div class="print-signature-block">
           <div class="print-signature-col">
@@ -407,31 +403,10 @@ export default function ConsentSelfPayPage() {
     printDocument(buildPrintHtml(), '自费项目知情同意书');
   };
 
-  const handleSave = async () => {
+  const handleSave = () => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
-      if (!form.selectedPatientId) {
-        toast.error('请先选择患者再保存');
-        return;
-      }
-      const now = new Date().toISOString();
-      const saveTask = saveDocRecord({
-        id: `doc_consent_selfpay_${form.selectedPatientId}_${Date.now()}`,
-        docId: 'consent_selfpay',
-        docName: '自费项目知情同意书',
-        patientId: form.selectedPatientId,
-        patientName: form.patientName,
-        formData: { snapshot: JSON.stringify(form) },
-        richHtml: buildPrintHtml(),
-        doctorName: form.doctorName || '',
-        doctorSigned: Boolean((form as unknown as { doctorSigned?: boolean }).doctorSigned),
-        status: 'saved',
-        createdAt: now,
-        updatedAt: now,
-      });
-      await Promise.race([saveTask, new Promise((resolve) => setTimeout(resolve, 6000))]);
-      toast.success('自费项目知情同意书已保存并同步云端，可在历史记录中查看和打印');
-      setHistoryOpen(true);
+      toast.success('同意书已保存至本地');
     } catch {
       toast.error('保存失败');
     }
@@ -467,18 +442,6 @@ export default function ConsentSelfPayPage() {
           <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
             <Eye className="w-4 h-4 mr-1" /> 预览
           </Button>
-          <Button variant="outline" onClick={() => setHistoryOpen(true)}>
-            <FileText className="w-4 h-4 mr-1" /> 历史记录
-          </Button>
-          <ConsentAiFillButton
-            docTitle="自费项目知情同意书"
-            context={`患者${form.patientName}，${form.patientGender}，${form.patientAge}岁，科室${form.department}，床号${form.bedNo}，自费项目${form.items.map((item) => `${item.name}${item.amount ? `（${item.amount}元）` : ''}`).join('、')}`}
-            fields={[
-              { key: 'noticeContent', label: '自费项目告知内容', hint: '逐项说明项目名称、用途、自费原因、费用及可替代方案' },
-              { key: 'consentOpinion', label: '患方知情与选择意见', hint: '患者或家属对自费项目的知情、自愿选择及同意表述' },
-            ]}
-            onFill={(data) => setForm((prev) => ({ ...prev, ...data }))}
-          />
           <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
             <Edit3 className="w-4 h-4 mr-1" /> 编辑
           </Button>
@@ -550,14 +513,14 @@ export default function ConsentSelfPayPage() {
          </div>
          <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
-        <Card>
+        <Card className="overflow-hidden">
           <CardContent className="p-8">
             <h1 className="text-2xl font-bold text-center text-slate-800 mb-6">
               自费项目知情同意书
             </h1>
 
             <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50 print:hidden">
-              <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+              <h3 className="text-sm font-bold text-slate-700 mb-3 w-full border-b-2 border-slate-800 pb-2 flex items-center gap-2" style={{ borderBottom: '3px solid #1f2937', paddingBottom: '6px' }}>
                 <User className="w-4 h-4" />患者基本信息
               </h3>
               <div className="grid grid-cols-3 gap-3 text-sm">
@@ -595,14 +558,6 @@ export default function ConsentSelfPayPage() {
                   />
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="text-slate-500 flex-shrink-0">病区：</span>
-                  <Input
-                    value={getPatientStayInfo(form.selectedPatientId).ward}
-                    readOnly
-                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0"
-                  />
-                </div>
-                <div className="flex items-center gap-1">
                   <span className="text-slate-500 flex-shrink-0">床号：</span>
                   <Input
                     value={form.bedNo}
@@ -611,7 +566,7 @@ export default function ConsentSelfPayPage() {
                   />
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="text-slate-500 flex-shrink-0">{getPatientNoLabel(form.patientNo) || '病案号'}：</span>
+                  <span className="text-slate-500 flex-shrink-0">病案号：</span>
                   <Input
                     value={form.patientNo}
                     onChange={(e) => updateField('patientNo', e.target.value)}
@@ -631,7 +586,7 @@ export default function ConsentSelfPayPage() {
 
             <div className="mb-5">
               <div className="flex items-center justify-between mb-2">
-                <label className="text-sm font-bold text-slate-700">自费项目清单</label>
+                <label className="text-sm font-bold text-slate-700" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>自费项目清单</label>
                 <Button
                   size="sm"
                   variant="outline"
@@ -641,7 +596,7 @@ export default function ConsentSelfPayPage() {
                   <Plus className="w-3.5 h-3.5 mr-1" />添加项目
                 </Button>
               </div>
-              <div className="border border-slate-200 rounded-lg">
+              <div className="border border-slate-200 rounded-lg overflow-hidden">
                 <table className="w-full text-sm">
                   <thead>
                     <tr className="bg-amber-50 text-slate-700">
@@ -751,7 +706,7 @@ export default function ConsentSelfPayPage() {
             </div>
 
              <div className="border-t-2 border-slate-300 pt-4 mt-2">
-               <h3 className="text-sm font-bold text-slate-700 mb-3 text-center">签 字 区</h3>
+               <h3 className="text-sm font-bold text-slate-700 mb-3 w-full border-b-2 border-slate-800 pb-2 text-center" style={{ borderBottom: '3px solid #1f2937', paddingBottom: '6px' }}>签 字 区</h3>
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <label className="text-sm text-slate-600 mb-1 block">患者/家属签名</label>
@@ -817,9 +772,10 @@ export default function ConsentSelfPayPage() {
       {/* 查看/预览弹窗 */}
       <A4DocumentDialog inline
         open={viewOpen}
+        paperPadding="0"
         onOpenChange={setViewOpen}
         title="自费项目知情同意书"
-        paperPadding="0"
+        
         footerActions={
           <>
             <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
@@ -856,13 +812,6 @@ export default function ConsentSelfPayPage() {
           }}
         />
       </A4DocumentDialog>
-      <ConsentHistoryDialog
-        open={historyOpen}
-        onOpenChange={setHistoryOpen}
-        patientId={form.selectedPatientId}
-        docId="consent_selfpay"
-        title="自费项目知情同意书"
-      />
 
       <style>{`
         @media print {
@@ -895,7 +844,7 @@ export default function ConsentSelfPayPage() {
           [data-print-content] section,
           [data-print-content] .mb-4,
           [data-print-content] .mb-5 {
-            break-inside: auto;
+            break-inside: avoid;
             page-break-inside: auto;
           }
           [data-print-content] input,
@@ -933,14 +882,11 @@ export default function ConsentSelfPayPage() {
           }
            @page {
              size: A4 portrait;
-             margin: 12mm 15mm 15mm 18mm;
+             margin: 10mm;
            }
         }
       `}</style>
     </div>
   );
 }
-
-
-
 

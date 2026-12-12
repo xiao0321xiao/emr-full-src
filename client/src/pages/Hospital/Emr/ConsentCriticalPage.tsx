@@ -44,9 +44,6 @@ import {
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
 import { printDocument } from './utils/print-utils';
-import ConsentAiFillButton from './components/ConsentAiFillButton';
-import { saveDocRecord } from '@client/src/utils/doc-storage';
-import { ConsentHistoryDialog } from './components/ConsentHistoryDialog';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, loadIcd10, type IcdEntry } from '@client/src/data/icd-search';
 import {
@@ -139,7 +136,6 @@ export default function ConsentCriticalPage() {
   });
   const [editOpen, setEditOpen] = useState(true);
   const [viewOpen, setViewOpen] = useState(false);
-  const [historyOpen, setHistoryOpen] = useState(false);
 
   useEffect(() => {
     try {
@@ -269,17 +265,17 @@ export default function ConsentCriticalPage() {
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">诊断：</span>${d.diagnosis || '—'}
       </div>
 
-      <div class="xy-section-title" style="color:#b91c1c;border-color:#b91c1c;">病情告知</div>
+      <div class="xy-section-title" style="display:block;width:100%;color:#b91c1c;border-bottom:1.5px solid #b91c1c;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">病情告知</div>
       <div class="xy-warning-box" style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;">
         ${d.condition || '患者目前病情危重，随时可能出现生命体征变化，甚至危及生命。'}
       </div>
 
-      <div class="xy-section-title">拟采取的救治措施</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">拟采取的救治措施</div>
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.measures || '积极抢救治疗，包括但不限于心肺复苏、气管插管、机械通气、心电监护、血管活性药物等。'}
       </div>
 
-      <div class="xy-section-title">家属知情意见</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">家属知情意见</div>
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${knownText || '家属未明确表态。'}
       </div>
@@ -347,31 +343,10 @@ export default function ConsentCriticalPage() {
     printDocument(buildPrintHtml(), '病危病重通知书');
   };
 
-  const handleSave = async () => {
+  const handleSave = () => {
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(form));
-      if (!form.selectedPatientId) {
-        toast.error('请先选择患者再保存');
-        return;
-      }
-      const now = new Date().toISOString();
-      const saveTask = saveDocRecord({
-        id: `doc_consent_critical_${form.selectedPatientId}_${Date.now()}`,
-        docId: 'consent_critical',
-        docName: '病危病重通知书',
-        patientId: form.selectedPatientId,
-        patientName: form.patientName,
-        formData: { snapshot: JSON.stringify(form) },
-        richHtml: buildPrintHtml(),
-        doctorName: form.doctorName || '',
-        doctorSigned: Boolean(form.doctorSigned),
-        status: 'saved',
-        createdAt: now,
-        updatedAt: now,
-      });
-      await Promise.race([saveTask, new Promise((resolve) => setTimeout(resolve, 6000))]);
-      toast.success('病危病重通知书已保存并同步云端，可在历史记录中查看和打印');
-      setHistoryOpen(true);
+      toast.success('通知书已保存至本地');
     } catch {
       toast.error('保存失败');
     }
@@ -423,19 +398,6 @@ export default function ConsentCriticalPage() {
           <Button variant="outline" onClick={() => { setEditOpen(false); setViewOpen(true); }}>
             <Eye className="w-4 h-4 mr-1" /> 预览
           </Button>
-          <Button variant="outline" onClick={() => setHistoryOpen(true)}>
-            <FileText className="w-4 h-4 mr-1" /> 历史记录
-          </Button>
-          <ConsentAiFillButton
-            docTitle="病危病重通知书"
-            context={`患者${form.patientName}，${form.patientGender}，${form.patientAge}岁，科室${form.department}，床号${form.bedNo}，诊断${form.diagnosis}，目前病情${form.condition}`}
-            fields={[
-              { key: 'condition', label: '目前病情与主要表现', hint: '客观描述当前危重程度、生命体征与精神症状' },
-              { key: 'measures', label: '已采取的抢救与治疗措施', hint: '分条列出监护、用药、约束、会诊等措施' },
-              { key: 'known', label: '家属已知情内容', hint: '说明已向家属告知的病情、风险与预后' },
-            ]}
-            onFill={(data) => setForm((prev) => ({ ...prev, ...data }))}
-          />
           <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
             <Edit3 className="w-4 h-4 mr-1" /> 编辑
           </Button>
@@ -537,7 +499,7 @@ export default function ConsentCriticalPage() {
             </div>
 
             <div className="border border-red-300 rounded-lg p-4 mb-5 bg-red-50/30 print:hidden">
-              <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+              <h3 className="text-sm font-bold text-slate-700 mb-3 w-full border-b-2 border-slate-800 pb-2 flex items-center gap-2" style={{ borderBottom: '3px solid #1f2937', paddingBottom: '6px' }}>
                 <User className="w-4 h-4" />患者基本信息
               </h3>
               <div className="grid grid-cols-3 gap-3 text-sm">
@@ -575,14 +537,6 @@ export default function ConsentCriticalPage() {
                   />
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="text-slate-500 flex-shrink-0">病区：</span>
-                  <Input
-                    value={getPatientStayInfo(form.selectedPatientId).ward}
-                    readOnly
-                    className="h-7 text-sm font-medium border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0"
-                  />
-                </div>
-                <div className="flex items-center gap-1">
                   <span className="text-slate-500 flex-shrink-0">床号：</span>
                   <Input
                     value={form.bedNo}
@@ -591,7 +545,7 @@ export default function ConsentCriticalPage() {
                   />
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="text-slate-500 flex-shrink-0">{getPatientNoLabel(form.patientNo) || '病案号'}：</span>
+                  <span className="text-slate-500 flex-shrink-0">病案号：</span>
                   <Input
                     value={form.patientNo}
                     onChange={(e) => updateField('patientNo', e.target.value)}
@@ -602,7 +556,7 @@ export default function ConsentCriticalPage() {
             </div>
 
              <div className="mb-4">
-               <label className="text-sm font-bold text-slate-700 mb-2 block flex items-center gap-2">
+               <label className="text-sm font-bold text-slate-700 mb-2 block flex items-center gap-2" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>
                  <Heart className="w-4 h-4 text-red-500" />
                  目前诊断
                </label>
@@ -641,7 +595,7 @@ export default function ConsentCriticalPage() {
              </div>
 
             <div className="mb-4">
-              <label className="text-sm font-bold text-slate-700 mb-2 block flex items-center gap-2">
+              <label className="text-sm font-bold text-slate-700 mb-2 block flex items-center gap-2" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>
                 <AlertTriangle className="w-4 h-4 text-red-500" />
                 病情告知
               </label>
@@ -656,7 +610,7 @@ export default function ConsentCriticalPage() {
             </div>
 
             <div className="mb-5">
-              <label className="text-sm font-bold text-slate-700 mb-2 block">
+              <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>
                 拟采取的抢救治疗措施
               </label>
               <Textarea
@@ -677,7 +631,7 @@ export default function ConsentCriticalPage() {
             </div>
 
             <div className="border-t-2 border-red-300 pt-5">
-              <h3 className="text-sm font-bold text-slate-700 mb-4 text-center">签 字 确 认</h3>
+              <h3 className="text-sm font-bold text-slate-700 mb-4 w-full border-b-2 border-slate-800 pb-2 text-center" style={{ borderBottom: '3px solid #1f2937', paddingBottom: '6px' }}>签 字 确 认</h3>
               <div className="mb-4">
                 <label className="text-sm font-medium text-slate-700 mb-2 block">
                   患者近亲属/监护人意见：
@@ -810,7 +764,7 @@ export default function ConsentCriticalPage() {
           [data-print-content] section,
           [data-print-content] .mb-4,
           [data-print-content] .mb-5 {
-            break-inside: auto;
+            break-inside: avoid;
             page-break-inside: auto;
           }
           [data-print-content] input,
@@ -844,7 +798,7 @@ export default function ConsentCriticalPage() {
           }
            @page {
              size: A4 portrait;
-             margin: 12mm 15mm 15mm 18mm;
+             margin: 10mm;
            }
         }
       `}</style>
@@ -852,6 +806,7 @@ export default function ConsentCriticalPage() {
       {/* 查看/预览弹窗 */}
       <A4DocumentDialog inline
         open={viewOpen}
+        paperPadding="0"
         onOpenChange={setViewOpen}
         title={levelText}
         titleBadge={
@@ -859,7 +814,7 @@ export default function ConsentCriticalPage() {
             {form.level === 'critical' ? '病危' : '病重'}
           </Badge>
         }
-        paperPadding="0"
+        
         footerActions={
           <>
             <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
@@ -896,18 +851,9 @@ export default function ConsentCriticalPage() {
           }}
         />
       </A4DocumentDialog>
-      <ConsentHistoryDialog
-        open={historyOpen}
-        onOpenChange={setHistoryOpen}
-        patientId={form.selectedPatientId}
-        docId="consent_critical"
-        title="病危病重通知书"
-      />
     </div>
   );
 }
-
-
 
 
 

@@ -11,6 +11,7 @@ import {
   LogOut,
   ArrowLeftRight,
   FileBarChart,
+  FileBadge,
   Scissors,
   UserRound,
   LayoutGrid,
@@ -56,6 +57,7 @@ const groups: StationNavGroup[] = [
       { to: '/hospital/inpatient-station/emr/death-record', label: '死亡记录', icon: <FileText size={16} /> },
       { to: '/hospital/inpatient-station/emr/admission-note', label: '入院记录', icon: <FileText size={16} /> },
       { to: '/hospital/inpatient-station/emr/discharge-summary', label: '出院小结', icon: <FileBarChart size={16} /> },
+      { to: '/hospital/inpatient-station/emr/discharge-diagnosis', label: '出院疾病诊断书', icon: <FileBadge size={16} /> },
     ],
   },
   {

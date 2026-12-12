@@ -105,21 +105,36 @@ export const buildClinicSummary = (rec: {
   if (cc) parts.push(`患者以“${cc.replace(/[。.]$/, '')}”来诊。`);
   if (pi) parts.push(`现病史：${endWithDot(pi)}`);
   if (ph) parts.push(`既往史：${endWithDot(ph)}`);
-  return parts.join('\u3000');
+  return parts.join('');
 };
 
-/** 诊断：取各项诊断名，疑似诊断前加「疑似」 */
-export const buildDiagnosisText = (
-  items?: {
-    displayName?: string;
-    customName?: string;
-    diseaseName?: string;
-    name?: string;
-    isSuspected?: boolean;
-  }[],
-): string =>
-  (items || [])
-    .map((d) => {
+/** 诊断：取各项诊断名，疑似诊断前加「疑似」
+ * 兼容三种历史数据：数组、单个对象、已拼好的字符串。旧病历里 diagnoses /
+ * preliminary_impressions 可能是对象而不是数组，直接 .map 会让检查单整页报错。 */
+export const buildDiagnosisText = (items?: unknown): string => {
+  if (typeof items === 'string') {
+    const text = items.trim();
+    if (!text || text === '[]' || text === '{}' || text === 'null') return '';
+    // 旧数据把诊断数组序列化后存成了字符串，先还原再取名
+    if ((text.startsWith('[') && text.endsWith(']')) || (text.startsWith('{') && text.endsWith('}'))) {
+      try {
+        return buildDiagnosisText(JSON.parse(text));
+      } catch {
+        return text;
+      }
+    }
+    return text;
+  }
+  const list = Array.isArray(items) ? items : items ? [items] : [];
+  return list
+    .map((rawItem) => {
+      const d = (rawItem || {}) as {
+        displayName?: string;
+        customName?: string;
+        diseaseName?: string;
+        name?: string;
+        isSuspected?: boolean;
+      };
       // 不同来源的诊断条目字段不统一（displayName / customName / diseaseName / name），逐个兜底
       const raw = d.customName || d.displayName || d.diseaseName || d.name || '';
       const name = String(raw).trim();
@@ -128,6 +143,7 @@ export const buildDiagnosisText = (
     })
     .filter(Boolean)
     .join('；');
+};
 
 export function buildScaleOrderHtml(opts: ScaleOrderOptions): string {
   const {
@@ -187,6 +203,12 @@ export function buildScaleOrderHtml(opts: ScaleOrderOptions): string {
   const statusOf = (it: ScaleOrderRow): string =>
     it.done ? '已完成' : it.external ? '需外部施测' : it.self ? '待患者扫码作答' : '待医护评定';
 
+  // 「检查」栏按 rows 的实时完成状态重排，避免沿用病历里旧的【待查】文本，
+  // 出现「检查栏全待查、下方清单已显示完成」的矛盾。
+  const examLine = rows.length > 0
+    ? rows.map((it) => `${it.done ? '【已查】' : '【待查】'}${cleanName(it)}`).join(' ')
+    : exam;
+
   const orderLines = rows.length > 0
     ? rows
         .map((it, idx) => {
@@ -224,24 +246,24 @@ export function buildScaleOrderHtml(opts: ScaleOrderOptions): string {
   @media screen { body { padding: 13mm; } }
   @media print { body { padding: 0; } }
   .sheet {
-    width: 184mm; margin: 0 auto; padding-bottom: 4mm;
+    width: 100%; max-width: 184mm; margin: 0 auto; padding-bottom: 8px;
     font-family: "SimSun", "宋体", "Noto Serif CJK SC", serif;
     font-size: 9pt; line-height: 1.55; color: #000;
   }
-  .hdr { display: flex; align-items: center; justify-content: center; gap: 2.2mm; margin-bottom: 2.2mm; }
-  .hdr img { width: 11mm; height: 11mm; border-radius: 50%; object-fit: cover; }
-  .hdr .cn { font-size: 15pt; font-weight: bold; letter-spacing: 2.5px; line-height: 1.15; }
-  .hdr .en { font-size: 6.5pt; font-family: Georgia, "Times New Roman", serif; letter-spacing: 0.12em; line-height: 1.2; margin-top: 0.4mm; }
-  .top { position: relative; height: 15mm; }
-  .top .dept { position: absolute; left: 1mm; top: 4.6mm; }
-  .top .ttl { text-align: center; padding-top: 1.4mm; font-size: 16pt; font-weight: bold; letter-spacing: 1.6px; }
+  .hdr { display: flex; align-items: center; justify-content: center; gap: 2.6mm; margin-bottom: 2.4mm; }
+  .hdr img { width: 13.5mm; height: 13.5mm; border-radius: 50%; object-fit: cover; }
+  .hdr .cn { font-size: 26pt; font-weight: bold; letter-spacing: 2.2px; line-height: 1.1; }
+  .hdr .en { display: block; width: 100%; font-size: 8.5pt; font-family: Georgia, "Times New Roman", serif; letter-spacing: 0.1em; line-height: 1.2; margin-top: 0.6mm; text-align: justify; text-align-last: justify; white-space: nowrap; }
+  .top { position: relative; height: 17mm; }
+  .top .dept { position: absolute; left: 1mm; top: 5.4mm; }
+  .top .ttl { text-align: center; padding-top: 1.4mm; font-size: 22pt; font-weight: bold; letter-spacing: 1.6px; }
   /* border-collapse: separate + 逐格画右边/下边：
      collapse 模式下外框那一 1px 会落在节点边界外，导出图片（html-to-image 抓节点尺寸）
      时整圈外框会被裁掉；separate 时所有线都在节点内，导出、打印都不丢边。 */
   /* 右边/下边留 1~2px 余量：导出图片时节点边界按像素取整会吃掉最外 1px，
      表格宽度比试卷纸略窄，右侧竖线和最下面横线就不会被裁掉。 */
   table.form { width: calc(100% - 2px); border-collapse: separate; border-spacing: 0; table-layout: fixed;
-    border-top: 1px solid #000; border-left: 1px solid #000; }
+    border-top: 1px solid #000; border-left: 1px solid #000; border-bottom: 1px solid #000; }
   table.form td { border-right: 1px solid #000; border-bottom: 1px solid #000; padding: 1.2mm 2mm; vertical-align: middle; white-space: nowrap; }
   table.form td.para { vertical-align: top; padding: 1.8mm 2.2mm; white-space: normal; }
   /* 诊断可能很长（双相障碍+亚型+鉴别），这一格必须能换行，不能压到右侧「科别」格里 */
@@ -300,7 +322,7 @@ export function buildScaleOrderHtml(opts: ScaleOrderOptions): string {
       </td>
     </tr>
     <tr>
-      <td colspan="2" class="dx">诊断：${val(diagnosis)}</td>
+      <td colspan="2" class="dx">诊&#12288;断：${val(diagnosis)}</td>
       <td>科&#12288;别：${val(deptName)}</td>
     </tr>
 
@@ -312,7 +334,7 @@ export function buildScaleOrderHtml(opts: ScaleOrderOptions): string {
     </tr>
 
     <tr>
-      <td class="para" colspan="3"><span>检查：</span>${escapeHtml(exam)}</td>
+      <td class="para" colspan="3"><span>检查：</span>${escapeHtml(examLine)}</td>
     </tr>
 
     <tr>
@@ -338,7 +360,7 @@ export function buildScaleOrderHtml(opts: ScaleOrderOptions): string {
     </tr>
 
     <tr>
-      <td class="para" colspan="3" style="height:11mm">地址：<span style="display:inline-block; margin-left:12mm">${val(location)}</span></td>
+      <td class="para" colspan="3" style="height:11mm">地&#12288;&#12288;址：${val(location)}</td>
     </tr>
   </table>
 

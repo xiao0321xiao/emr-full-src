@@ -15,13 +15,12 @@
 
 import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
 import { PRINT_HEADER_CSS, buildPrintHeaderHtml } from '@client/src/utils/print-header';
-import { getPatientNoLabel, deriveWardFromDept } from '@client/src/utils/patient-info';
-import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
+import { getPatientNoLabel } from '@client/src/utils/patient-info';
 
 /** 构建湘雅版式的全局 CSS（A4 打印规范） */
 export function xiangyaBaseStyles(): string {
   return `
-    @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
+    @page { size: A4 portrait; margin: 12mm; }
     * { box-sizing: border-box; }
     body {
       font-family: "SimHei", "黑体", "SimSun", "宋体", serif;
@@ -30,7 +29,7 @@ export function xiangyaBaseStyles(): string {
       color: #000;
       margin: 0;
       /* 屏幕预览用与打印一致的页边距；打印时由 @page 承担，body 内边距归零 */
-      padding: 12mm 15mm 15mm 18mm;
+      padding: 10mm;
       background: #fff;
     }
     @media print {
@@ -60,21 +59,48 @@ ${PRINT_HEADER_CSS}
       min-width: 0;
     }
     .xy-patient-row-6 .xy-patient-item,
-    .xy-patient-row-3 .xy-patient-item {
+    .xy-patient-row-5 .xy-patient-item,
+    .xy-patient-row-4 .xy-patient-item,
+    .xy-patient-row-3 .xy-patient-item,
+    .xy-patient-row-1 .xy-patient-item {
       flex: 1 1 0%;
       min-width: 0;
     }
-    /* 六列信息按内容分配宽度：科别/病区不能被平均列宽压成两行，
-       住院号较长单独加宽，日期列保持可读。 */
-    .xy-patient-row-6 .xy-patient-item:nth-child(1) { flex: 1.15 1 0%; }
-    .xy-patient-row-6 .xy-patient-item:nth-child(2) { flex: 0.8 1 0%; }
-    .xy-patient-row-6 .xy-patient-item:nth-child(3) { flex: 0.75 1 0%; }
-    .xy-patient-row-6 .xy-patient-item:nth-child(4) { flex: 1.25 1 0%; }
-    .xy-patient-row-6 .xy-patient-item:nth-child(5) { flex: 1.35 1 0%; }
-    .xy-patient-row-6 .xy-patient-item:nth-child(6) { flex: 0.8 1 0%; }
-    .xy-patient-row-3 .xy-patient-item:nth-child(1) { flex: 1.5 1 0%; }
-    .xy-patient-row-3 .xy-patient-item:nth-child(2),
-    .xy-patient-row-3 .xy-patient-item:nth-child(3) { flex: 1.1 1 0%; }
+    /* 非自愿住院通知书：五个字段按二级标题横线等宽分散对齐 */
+    .xy-patient-row.xy-involuntary-row {
+      display: grid;
+      grid-template-columns: 1fr 0.65fr 0.65fr 1.45fr 2fr;
+      align-items: baseline;
+      gap: 10px;
+      width: 100%;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+    }
+    .xy-involuntary-row .xy-patient-item {
+      display: flex;
+      align-items: baseline;
+      flex: initial;
+      min-width: 0;
+      width: 100%;
+      white-space: nowrap;
+      overflow: visible;
+    }
+    .xy-involuntary-row .xy-patient-value {
+      min-width: 0;
+      flex: 1 1 auto;
+      white-space: nowrap;
+      word-break: keep-all;
+      text-indent: 2px;
+      margin: 0 2px;
+    }
+    /* 门诊号：下划线铺满所在列，文字完整显示 */
+    .xy-involuntary-row .xy-patient-item:nth-child(5) .xy-patient-value {
+      flex: 1 1 auto;
+      width: auto;
+      max-width: none;
+      min-width: 0;
+      padding: 0 6px;
+    }
     .xy-patient-label,
     .print-label {
       white-space: nowrap;
@@ -105,9 +131,14 @@ ${PRINT_HEADER_CSS}
       font-family: "SimHei", "黑体", sans-serif;
       font-weight: bold;
       font-size: 15px;
-      margin: 14px 0 6px;
-      padding-bottom: 3px;
-      border-bottom: 1px solid #999;
+      line-height: 1.25;
+      margin: 10px 0 5px;
+      padding: 0 0 2px;
+      border-bottom: 1.5px solid #000 !important;
+      display: block;
+      width: 100%;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
     }
 
     /* 条款列表 */
@@ -124,14 +155,11 @@ ${PRINT_HEADER_CSS}
     /* 签名区（统一使用 print-* 类体系）
      * 格式：打印体名字在左 + 电子签名图在右
      * 日期标签：日　　期：（4个全角空格+冒号）
-     * 注意：整块不能用 page-break-inside: avoid，否则页尾明明有空间也会被整体推到下一页；
-     * 改为按行 avoid，保证每一行签名不被拆开即可。
      */
     .xy-signature-block,
     .print-signature-block {
-      margin-top: 12px;
-      page-break-inside: auto;
-      break-inside: auto;
+      margin-top: 28px;
+      page-break-inside: avoid;
     }
     .xy-signature-row,
     .print-signature-row {
@@ -139,8 +167,6 @@ ${PRINT_HEADER_CSS}
       justify-content: space-between;
       margin-bottom: 14px;
       gap: 24px;
-      page-break-inside: avoid;
-      break-inside: avoid;
     }
     .xy-signature-col,
     .print-signature-col {
@@ -389,6 +415,7 @@ export function xiangyaPatientInfoHtml(params: {
   bedNo: string;
   admissionDate?: string;
   dischargeDate?: string;
+  hideStayFields?: boolean;
 }): string {
   const {
     name,
@@ -401,15 +428,36 @@ export function xiangyaPatientInfoHtml(params: {
     bedNo,
     admissionDate,
     dischargeDate,
+    hideStayFields,
   } = params;
   const noLabel = patientNoLabel || getPatientNoLabel(patientNo);
-  const rawDept = String(department || '').trim();
-  const deptKey = rawDept.replace(/_/g, '-');
-  const deptHit = EXTRA_DEPARTMENTS.find(
-    (d) => d.id === rawDept || d.id === deptKey || d.name === rawDept,
-  );
-  const deptText = deptHit?.name || (rawDept.startsWith('dept') ? '' : rawDept);
-  const wardText = ward || (deptText ? deriveWardFromDept(deptText) : '');
+  const wardText = ward || department || '';
+  if (hideStayFields) {
+    return `
+    <div class="xy-patient-row xy-patient-row-5 xy-involuntary-row print-label-row">
+      <div class="xy-patient-item print-item">
+        <span class="xy-patient-label print-label">姓名：</span>
+        <span class="xy-patient-value print-value">${name || ''}</span>
+      </div>
+      <div class="xy-patient-item print-item">
+        <span class="xy-patient-label print-label">性别：</span>
+        <span class="xy-patient-value print-value">${gender || ''}</span>
+      </div>
+      <div class="xy-patient-item print-item">
+        <span class="xy-patient-label print-label">年龄：</span>
+        <span class="xy-patient-value print-value">${age ? age + '岁' : ''}</span>
+      </div>
+      <div class="xy-patient-item print-item">
+        <span class="xy-patient-label print-label">科别：</span>
+        <span class="xy-patient-value print-value">${department || ''}</span>
+      </div>
+      <div class="xy-patient-item print-item">
+        <span class="xy-patient-label print-label">门诊号：</span>
+        <span class="xy-patient-value print-value">${patientNo || ''}</span>
+      </div>
+    </div>
+  `;
+  }
   return `
     <div class="xy-patient-row xy-patient-row-6 print-label-row">
       <div class="xy-patient-item print-item">
@@ -426,7 +474,7 @@ export function xiangyaPatientInfoHtml(params: {
       </div>
       <div class="xy-patient-item print-item">
         <span class="xy-patient-label print-label">科别：</span>
-        <span class="xy-patient-value print-value">${deptText || ''}</span>
+        <span class="xy-patient-value print-value">${department || ''}</span>
       </div>
       <div class="xy-patient-item print-item">
         <span class="xy-patient-label print-label">病区：</span>

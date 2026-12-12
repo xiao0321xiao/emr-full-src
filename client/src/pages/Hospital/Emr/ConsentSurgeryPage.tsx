@@ -7,7 +7,7 @@ import { formatAge } from '@shared/utils/age';
 //   4. 患者选择如未用 selectors/PatientSelect 也一并替换
 import { useState, useEffect, useMemo, useRef } from 'react';
 import { getPatientNoLabel, formatPatientLine, resolvePatientDisplayNo } from '@client/src/utils/patient-info';
-import { getPatientStayInfo, hydratePatientStayInfo } from '@client/src/utils/patient-stay-info';
+import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
   FileCheck,
@@ -28,7 +28,7 @@ import {
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import A4DocumentDialog from '@client/src/components/A4DocumentDialog';
-import { saveDocRecord, listLocalDocRecords } from '@client/src/utils/doc-storage';
+import { saveDocRecord } from '@client/src/utils/doc-storage';
 import { listDocRecords } from '@client/src/api/emr-docs';
 import {
   Dialog,
@@ -66,11 +66,11 @@ import {
   xiangyaWrapHtml,
   xiangyaHeaderHtml,
   xiangyaPatientInfoHtml,
+  xiangyaSignatureLineHtml,
   formatDateChinese,
   exportXiangyaImage,
 } from '@client/src/utils/xiangya-print';
 import { printDocument } from './utils/print-utils';
-import ConsentAiFillButton from './components/ConsentAiFillButton';
 import type { SurgeryEntry } from '@client/src/data/surgery-loader';
 import { DepartmentSelect, BedSelect } from '@client/src/components/selectors';
 import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
@@ -97,73 +97,6 @@ const SURGERY_RISKS = [
 ];
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
-const CONSENT_HISTORY_KEY = 'consent_surgery_history_v1';
-
-type ConsentHistoryCacheItem = {
-  id: string;
-  savedAt: string;
-  patientId: string;
-  patientName: string;
-  surgery: string;
-  data: Record<string, any>;
-};
-
-/** 统一按本机时区显示保存时间，避免 UTC 串直接截断导致少 8 小时。 */
-function formatConsentTime(value?: string): string {
-  if (!value) return '—';
-  const d = new Date(value);
-  if (Number.isNaN(d.getTime())) return String(value).slice(0, 19).replace('T', ' ');
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
-}
-
-/** 取本机当天日期（YYYY-MM-DD）。不能用 toISOString，凌晨会退回前一天。 */
-function todayLocalDate(): string {
-  const d = new Date();
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
-}
-
-/** 读取本机同意书历史快照。云端/本地 API 都失败时，这里仍能保证“保存过就一定看得到”。 */
-function readConsentHistoryCache(): ConsentHistoryCacheItem[] {
-  try {
-    const raw = localStorage.getItem(CONSENT_HISTORY_KEY);
-    const arr = raw ? JSON.parse(raw) : [];
-    return Array.isArray(arr) ? arr.filter((it) => it && it.data) : [];
-  } catch {
-    return [];
-  }
-}
-
-function writeConsentHistoryCache(items: ConsentHistoryCacheItem[]): void {
-  try {
-    localStorage.setItem(CONSENT_HISTORY_KEY, JSON.stringify(items.slice(0, 100)));
-  } catch {
-    // localStorage 满时忽略，不影响保存主流程
-  }
-}
-
-function pushConsentHistoryCache(data: Record<string, any>, savedAt: string): ConsentHistoryCacheItem {
-  const item: ConsentHistoryCacheItem = {
-    id: `consent_cache_${Date.now()}`,
-    savedAt,
-    patientId: String(data.selectedPatientId || ''),
-    patientName: String(data.patientName || ''),
-    surgery: (Array.isArray(data.surgeries) ? data.surgeries : []).filter(Boolean).join('、'),
-    data,
-  };
-  const all = readConsentHistoryCache();
-  // 同一患者同一手术反复保存时，只有“正文完全一样”的那一份才覆盖（更新保存时间），
-  // 不能按天覆盖：同一天改内容再保存多次，旧版本必须留在历史里，否则用户会觉得记录丢了。
-  const bodyKey = JSON.stringify(data).slice(0, 160);
-  const rest = all.filter(
-    (it) =>
-      `${it.patientId}|${it.surgery}|${JSON.stringify(it.data || {}).slice(0, 160)}` !==
-      `${item.patientId}|${item.surgery}|${bodyKey}`,
-  );
-  writeConsentHistoryCache([item, ...rest]);
-  return item;
-}
 
 interface DiagnosisOption {
   key: string;
@@ -337,7 +270,6 @@ export default function ConsentSurgeryPage() {
   const [seniorDoctorName, setSeniorDoctorName] = useState('');
   const [seniorDoctorSigned, setSeniorDoctorSigned] = useState(false);
   const hydratedRef = useRef(false);
-  const patientReqRef = useRef(0);
 
   const SIGNATURE_RELATIONS = [
     '本人', '配偶', '父母', '子女', '兄弟姐妹',
@@ -477,7 +409,6 @@ export default function ConsentSurgeryPage() {
   };
 
   const handlePatientChange = (patient: Patient | null) => {
-    const requestId = ++patientReqRef.current;
     if (!patient) {
       setSelectedPatientId('');
       setSelectedDeptId('');
@@ -513,65 +444,36 @@ export default function ConsentSurgeryPage() {
       setSeniorDoctorSigned(false);
       return;
     }
-    const stay = getPatientStayInfo(patient.id);
-    const rawDept = String(patient.department || stay.department || '').trim();
-    const matchedDept = rawDept
-      ? EXTRA_DEPARTMENTS.find(
-          (d) =>
-            d.id === rawDept ||
-            d.name === rawDept ||
-            d.name.includes(rawDept) ||
-            rawDept.includes(d.name),
-        )
-      : null;
-    const deptName = matchedDept?.name || stay.department || (rawDept.startsWith('dept') ? '' : rawDept);
-    const wardName = patient.ward || stay.ward || '';
-    const bedNoValue = patient.bedNo || stay.bedNo || '';
     setSelectedPatientId(patient.id);
     setPatientName(patient.name);
     setPatientGender(patient.gender);
     setPatientAge(String(patient.age));
-    setDepartment(deptName);
-    setWard(wardName);
-    setBedNo(bedNoValue);
+    setDepartment(patient.department);
+    setWard('');
+    setBedNo(patient.bedNo);
     setPatientNo(resolvePatientDisplayNo(patient));
     // 尝试匹配科室 ID（用于 DepartmentSelect 回显）
+    const matchedDept = patient.department
+      ? EXTRA_DEPARTMENTS.find(
+          (d) =>
+            d.name === patient.department ||
+            d.name.includes(patient.department!) ||
+            patient.department!.includes(d.name),
+        )
+      : null;
     setSelectedDeptId(matchedDept?.id || '');
     // 生成对应病区列表
-    if (deptName) {
+    if (patient.department) {
       const wards: { id: string; name: string }[] = [];
       for (let i = 1; i <= 5; i++) {
-        const wardNameItem = generateWardName(deptName, i);
-        wards.push({ id: `${deptName}-${i}`, name: wardNameItem });
+        const wardName = generateWardName(patient.department, i);
+        wards.push({ id: `${patient.department}-${i}`, name: wardName });
       }
       setWardOptions(wards);
     } else {
       setWardOptions([]);
     }
     setSelectedBedId('');
-    /* 有些患者主档只有姓名/性别/住院号（黄昕柔就是），科室/病区/床号只存在
-       his_inpatients 住院记录里。缺任何一项时按患者 ID 反查并补齐，
-       否则会看到“性别正确、科室病区床号全空”。 */
-    if (!deptName || !wardName || !bedNoValue) {
-      void hydratePatientStayInfo(patient.id).then((full) => {
-        if (patientReqRef.current !== requestId) return;
-        if (!deptName && full.department) {
-          const hit = EXTRA_DEPARTMENTS.find(
-            (d) => d.id === full.department || d.name === full.department,
-          );
-          setDepartment(full.department);
-          setSelectedDeptId(hit?.id || '');
-          const wards: { id: string; name: string }[] = [];
-          for (let i = 1; i <= 5; i++) {
-            const name = generateWardName(full.department, i);
-            wards.push({ id: `${full.department}-${i}`, name });
-          }
-          setWardOptions(wards);
-        }
-        if (!wardName && full.ward) setWard(full.ward);
-        if (!bedNoValue && full.bedNo) setBedNo(full.bedNo);
-      });
-    }
     const parsed = parseDiagnosisString(patient.diagnosis);
     setPreDiagnosisItems(parsed);
     setCustomDiagnoses(parsed);
@@ -599,7 +501,8 @@ export default function ConsentSurgeryPage() {
       setConsentDate('');
       return;
     }
-    const dateStr = todayLocalDate();
+    const today = new Date();
+    const dateStr = today.toISOString().split('T')[0];
     setConsentDate(dateStr);
   }, [selectedPatientId]);
 
@@ -770,31 +673,14 @@ export default function ConsentSurgeryPage() {
     const showFamily = d.familyRelation && d.familyRelation !== '本人';
 
     const extraStyles = `
-      /* 签名区与公章同页：公章绝对定位盖在医师签名右侧，避免公章把整块挤到第二页 */
-      .xy-signature-block.print-signature-block {
-        position: relative;
-        margin-top: 4px;
-        padding-right: 46mm;
-        min-height: 0;
-        page-break-inside: auto;
-        break-inside: auto;
-      }
-      .xy-signature-row.print-signature-row {
-        margin-bottom: 4px;
-        page-break-inside: auto;
-        break-inside: auto;
-      }
       .xy-seal-wrap {
-        position: absolute;
-        right: 2mm;
-        bottom: 2mm;
-        display: block;
-        width: 42mm;
-        min-width: 42mm;
+        position: relative;
+        display: inline-block;
+        min-width: 60mm;
         text-align: center;
-        padding: 0;
+        padding: 10mm;
         break-inside: avoid;
-        page-break-inside: avoid;
+        page-break-inside: auto;
         overflow: visible;
       }
       .xy-seal-img {
@@ -802,8 +688,8 @@ export default function ConsentSurgeryPage() {
         left: 50%;
         top: 50%;
         transform: translate(-50%, -50%);
-        width: 42mm;
-        height: 42mm;
+        width: 50mm;
+        height: 50mm;
         z-index: 0;
         opacity: 0.9;
         pointer-events: none;
@@ -815,173 +701,99 @@ export default function ConsentSurgeryPage() {
         font-size: 14px;
         line-height: 1.4;
       }
-      /* 同意书签名区：压成紧凑的两列网格，避免整块被 40px 行高和空白列撑到第二页 */
-      .consent-sign-grid {
-        display: flex;
-        gap: 20px;
-        margin: 0 0 3px;
-      }
-      .consent-sign-cell {
-        flex: 1;
-        display: flex;
-        align-items: baseline;
-        min-width: 0;
-      }
-      .consent-sign-line {
-        flex: 1;
-        min-width: 0;
-        min-height: 26px;
-        margin-left: 4px;
-        border-bottom: 1px solid #000;
-        display: flex;
-        align-items: center;
-      }
-      .consent-doctor-row {
-        display: flex;
-        gap: 20px;
-        margin-top: 3mm;
-        position: relative;
-        z-index: 1;
-      }
-      .consent-doctor-cell {
-        flex: 1;
-        display: flex;
-        align-items: baseline;
-        min-width: 0;
-        position: relative;
-        z-index: 2;
-      }
-      /* 医师签名与日期共用同一标签列，签名名与日期值从同一左起点开始，整体在一个方框内分散对齐 */
-      .consent-doctor-row .xy-signature-label {
-        flex: 0 0 7.4em;
-        white-space: nowrap;
-        text-align: left;
-      }
-      .consent-date-row .consent-sign-line {
-        flex: 1;
-        min-width: 0;
-      }
-      .consent-sign-divider {
-        border-top: 1px dashed #999;
-        margin: 2mm 0 0;
-      }
-      .consent-date-line {
-        margin-top: 2mm;
-        text-align: right;
-        font-size: 14px;
-        line-height: 1.4;
-        font-family: 'SimSun', '宋体', serif;
-      }
-      .consent-seal-float {
-        position: absolute;
-        left: auto;
-        right: 0mm;
-        bottom: -4mm;
-        width: 40mm;
-        height: 40mm;
-        z-index: 0;
-        opacity: 0.8;
-        pointer-events: none;
-        object-fit: contain;
-      }
     `;
 
     const stay = getPatientStayInfo(d.selectedPatientId);
-    // 旧记录可能没存性别；同一患者时用当前表单回填，避免“性别：其他”打印为空
-    const samePatient = !!d.selectedPatientId && d.selectedPatientId === selectedPatientId;
-    const genderText =
-      d.patientGender ||
-      (d as any).gender ||
-      (samePatient || !d.selectedPatientId ? patientGender : '');
     const body = `
       ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '手术知情同意书', 'SURGICAL CONSENT FORM')}
       ${xiangyaPatientInfoHtml({
-        name: d.patientName || (samePatient ? patientName : ''),
-        gender: genderText,
+        name: d.patientName,
+        gender: d.patientGender,
         age: d.patientAge,
         patientNo: d.patientNo,
         patientNoLabel: getPatientNoLabel(d.patientNo),
-        department: d.department || stay.department,
-        ward: d.ward || stay.ward,
-        bedNo: d.bedNo || stay.bedNo,
+        department: d.department,
+        ward: stay.ward,
+        bedNo: d.bedNo,
         admissionDate: stay.admissionDate,
         dischargeDate: stay.dischargeDate,
       })}
 
-      <div style="margin:6px 0;font-family:'SimSun','宋体',serif;">
+      <div style="margin:6px 0;font-family:'SimSun','宋体',serif;border-bottom:1.5px solid #000;padding-bottom:3px;">
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">术前诊断：</span>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:4px 24px;margin-bottom:8px;">${diagnosisItemsHtml}</div>
 
-      <div style="margin:6px 0;font-family:'SimSun','宋体',serif;">
+      <div style="margin:6px 0;font-family:'SimSun','宋体',serif;border-bottom:1.5px solid #000;padding-bottom:3px;">
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">拟行手术：</span>${d.surgeryDisplayText || '—'}
       </div>
-      <div style="margin:6px 0;font-family:'SimSun','宋体',serif;">
+      <div style="margin:6px 0;font-family:'SimSun','宋体',serif;border-bottom:1.5px solid #000;padding-bottom:3px;">
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">手术分级：</span>${d.surgeryGrade || '—'}
       </div>
-      <div style="margin:6px 0;font-family:'SimSun','宋体',serif;">
+      <div style="margin:6px 0 10px;font-family:'SimSun','宋体',serif;border-bottom:1.5px solid #000;padding-bottom:3px;">
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">麻醉方式：</span>${d.anesthesia || '—'}
       </div>
 
-      <div class="xy-section-title">手术风险及可能发生的并发症</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">手术风险及可能发生的并发症</div>
       <ul style="margin:8px 0;padding-left:20px;column-count:2;column-gap:24px;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${riskItemsHtml}
         ${otherRiskHtml}
       </ul>
 
-      <div class="xy-section-title">替代治疗方案</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">替代治疗方案</div>
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.alternative || '—'}
       </div>
 
-      <div class="xy-section-title">患者/家属意见</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者/家属意见</div>
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿同意手术。' : d.consentOpinion === 'disagree' ? '我已详细阅读并理解以上内容，不同意手术。' : ''}
       </div>
 
       <div class="xy-signature-block print-signature-block">
-        <div class="consent-sign-grid">
-          <div class="consent-sign-cell">
+        <div class="xy-signature-row print-signature-row">
+          <div class="xy-signature-col print-signature-col">
             <span class="xy-signature-label print-signature-label">患者签名：</span>
-            <span class="consent-sign-line">${patientSigHtml}</span>
+            <span class="xy-signature-line print-signature-line">${patientSigHtml}</span>
           </div>
           ${showFamily ? `
-          <div class="consent-sign-cell">
+          <div class="xy-signature-col print-signature-col">
             <span class="xy-signature-label print-signature-label">家属签名：</span>
-            <span class="consent-sign-line">${familySigHtml}</span>
+            <span class="xy-signature-line print-signature-line">${familySigHtml}</span>
           </div>
           ` : ''}
+          <div class="xy-signature-col print-signature-col">
+            <span class="xy-signature-label print-signature-label">${showFamily ? '' : ' '}</span>
+            <span style="flex:1;border-bottom:1px solid transparent;min-height:40px;display:inline-block;margin-left:6px;"></span>
+          </div>
         </div>
         ${showFamily ? `
-        <div class="consent-sign-grid">
-          <div class="consent-sign-cell">
-            <span class="xy-signature-label print-signature-label">与患者关系：</span>
-            <span class="consent-sign-line"><span class="xy-date-inline print-date-inline">${d.familyRelation || ''}</span></span>
+        <div class="xy-signature-row print-signature-row">
+          <div class="xy-signature-col print-signature-col">
+            <span class="xy-signature-label print-signature-label">&nbsp;</span>
+            <span class="xy-signature-line print-signature-line"></span>
           </div>
-          <div class="consent-sign-cell">
+          <div class="xy-signature-col print-signature-col">
+            <span class="xy-signature-label print-signature-label">与患者关系：</span>
+            <span class="xy-signature-line print-signature-line"><span class="xy-date-inline print-date-inline">${d.familyRelation || ''}</span></span>
+          </div>
+          <div class="xy-signature-col print-signature-col">
             <span class="xy-signature-label print-signature-label">日　　期：</span>
-            <span class="consent-sign-line"><span class="xy-date-inline print-date-inline">${familyDateText}</span></span>
+            <span class="xy-signature-line print-signature-line"><span class="xy-date-inline print-date-inline">${familyDateText}</span></span>
           </div>
         </div>
         ` : ''}
-        <div class="consent-sign-divider"></div>
-        <div class="consent-doctor-row">
-          <div class="consent-doctor-cell">
-            <span class="xy-signature-label print-signature-label">经治医师签名：</span>
-            <span class="consent-sign-line">${surgeonSigUrl ? `<img src="${surgeonSigUrl}" class="xy-signature-img print-signature-img" alt="经治医师签名" style="max-height:32px;" />` : ''}</span>
-          </div>
-          <div class="consent-doctor-cell">
-            <span class="xy-signature-label print-signature-label">上级医师签名：</span>
-            <span class="consent-sign-line">${seniorSigUrl ? `<img src="${seniorSigUrl}" class="xy-signature-img print-signature-img" alt="上级医师签名" style="max-height:32px;" />` : ''}</span>
+        <div style="border-top:1px dashed #999;margin:16px 0;"></div>
+        <div class="xy-signature-row print-signature-row">
+          ${xiangyaSignatureLineHtml('经治医师签名', surgeonSigUrl || undefined)}
+          ${xiangyaSignatureLineHtml('上级医师签名', seniorSigUrl || undefined)}
+        </div>
+        <div style="margin-top:20px;display:flex;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;">
+          <div class="xy-seal-wrap">
+            <img src="${stampUrl}" class="xy-seal-img" alt="医院业务专用章" />
+            <div class="xy-seal-text">日　　期：${doctorDateText}</div>
           </div>
         </div>
-        <div class="consent-doctor-row consent-date-row">
-          <div class="consent-doctor-cell">
-            <span class="xy-signature-label print-signature-label">日　　期：</span>
-            <span class="consent-sign-line"><span class="xy-date-inline print-date-inline">${doctorDateText}</span></span>
-          </div>
-        </div>
-        <img src="${stampUrl}" class="consent-seal-float" alt="医院业务专用章" />
       </div>
     `;
 
@@ -1015,91 +827,41 @@ export default function ConsentSurgeryPage() {
         preDiagnosisItems, customDiagnoses,
       };
       localStorage.setItem('consent_surgery_data', JSON.stringify(data));
+      // 同时写入云端文书记录，换设备/平板/手机都能在历史里查到
       const now = new Date().toISOString();
-      // 本机历史快照先落盘：即使云端接口超时/断网，历史弹窗也一定有一条刚保存的记录。
-      pushConsentHistoryCache(data, now);
-      // 云端只做异步补写，不能反过来阻断“保存成功”和“打开历史”。
-      // 之前这里 await saveDocRecord 一旦超时/报错就整段进 catch，历史弹窗不会打开，
-      // 表现就是“明明点了保存，历史记录里什么都没有”。
-      let cloudOk = true;
-      try {
-        // 云端补写设上限：接口卡住时不能把“保存”一直挂起，否则历史弹窗永远打不开。
-        const saveTask = saveDocRecord({
-          id: `doc_consent_surgery_${selectedPatientId}_${Date.now()}`,
-          docId: 'consent_surgery',
-          docName: '手术知情同意书',
-          patientId: selectedPatientId,
-          patientName,
-          formData: { snapshot: JSON.stringify(data) },
-          richHtml: buildPrintHtml(),
-          doctorName: surgeonName,
-          doctorSigned,
-          status: 'saved',
-          createdAt: now,
-          updatedAt: now,
-        });
-        const timeoutTask = new Promise<'timeout'>((resolve) => {
-          setTimeout(() => resolve('timeout'), 6000);
-        });
-        const saveResult = await Promise.race([saveTask, timeoutTask]);
-        if (saveResult === 'timeout') {
-          cloudOk = false;
-          console.warn('手术同意书云端同步超时，本机历史已保留');
-        }
-      } catch (err) {
-        cloudOk = false;
-        console.warn('手术同意书云端同步失败，本机历史已保留', err);
-      }
-      toast.success(cloudOk ? '手术同意书已保存，已同步云端；正在打开历史记录供查看和打印' : '手术同意书已保存到本机；云端未同步，历史记录仍可查看和打印');
-      // 无论云端是否成功，都打开历史，确保刚保存的这份一定看得到
-      await openHistory();
+      await saveDocRecord({
+        id: `doc_consent_surgery_${selectedPatientId}_${Date.now()}`,
+        docId: 'consent_surgery',
+        docName: '手术知情同意书',
+        patientId: selectedPatientId,
+        patientName,
+        formData: { snapshot: JSON.stringify(data) },
+        richHtml: buildPrintHtml(),
+        doctorName: surgeonName,
+        doctorSigned,
+        status: 'saved',
+        createdAt: now,
+        updatedAt: now,
+      });
+      toast.success('手术同意书已保存，并已同步到云端历史记录');
     } catch {
       toast.error('保存失败');
-      // 即使保存主流程异常，只要本机历史快照已写入，也要把历史弹窗打开，
-      // 避免用户点过保存却完全看不到任何记录。
-      await openHistory();
     }
   };
 
   const openHistory = async () => {
+    if (!selectedPatientId) {
+      toast.info('请先选择患者');
+      return;
+    }
     setHistoryOpen(true);
     setHistoryLoading(true);
-    // 先用本机历史快照把弹窗内容撑起来，云端请求慢也不会出现“空白/没有历史”。
-    // 只展示当前患者（以及未绑定患者的历史记录），不能把别的患者同意书混进来。
-    const cached = readConsentHistoryCache();
-    const belongsToCurrent = (it: ConsentHistoryCacheItem) => {
-      // 患者 ID 是唯一可靠的归属。同名患者可能存在于两条主档，按姓名匹配会把别人的同意书混进来。
-      if (selectedPatientId) return it.patientId === selectedPatientId;
-      if (patientName) return it.patientName === patientName;
-      return !it.patientId && !it.patientName;
-    };
-    if (cached.length > 0) {
-      const sortedCache = cached
-        .filter(belongsToCurrent)
-        .sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')));
-      setHistoryItems(sortedCache);
-    }
     try {
-      // 不再要求先选患者：即便 patientId 为空或与历史记录里的 ID 不一致，也要能打开历史。
-      const localItems = listLocalDocRecords({ docId: 'consent_surgery' });
-      let cloudItems: any[] = [];
-      try {
-        // 不按 patientId 过滤，先取回全部手术同意书，再在前端按患者 ID/姓名匹配，
-        // 避免患者主档 ID 与文书落库 ID 不一致时历史永远为空。
-        // 云端列表设上限，接口卡住时本机快照已在上方渲染，不能让弹窗一直转圈。
-        const listTask = listDocRecords({});
-        const listTimeout = new Promise<null>((resolve) => {
-          setTimeout(() => resolve(null), 6000);
-        });
-        const res = await Promise.race([listTask, listTimeout]);
-        const rawItems = Array.isArray(res) ? res : (res?.items || []);
-        cloudItems = rawItems.filter((it: any) => String(it?.docId || it?.doc_id || '') === 'consent_surgery');
-      } catch {
-        cloudItems = [];
-      }
-      const merged = new Map<string, ConsentHistoryCacheItem>();
-      for (const it of cached) merged.set(`cache:${it.id}`, it);
-      for (const it of [...cloudItems, ...localItems]) {
+      const res = await listDocRecords({ patientId: selectedPatientId });
+      const items = (res?.items || [])
+        .filter((it) => it.docId === 'consent_surgery')
+        .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+      setHistoryItems(items.map((it) => {
         let snapshot: Record<string, any> = {};
         try {
           const raw = it.formData?.snapshot;
@@ -1107,48 +869,17 @@ export default function ConsentSurgeryPage() {
         } catch {
           snapshot = {};
         }
-        const id = String(it.id || '');
-        if (!id) continue;
-        merged.set(id, {
-          id,
+        return {
+          id: it.id,
           savedAt: it.updatedAt || it.createdAt || '',
-          patientId: String(it.patientId || it.patient_id || ''),
-          patientName: String(it.patientName || it.patient_name || ''),
-          surgery: (Array.isArray(snapshot.surgeries) ? snapshot.surgeries : []).filter(Boolean).join('、'),
+          patientId: it.patientId || '',
+          patientName: it.patientName || '',
+          surgery: (snapshot.surgeries || []).filter(Boolean).join('、'),
           data: snapshot,
-        });
-      }
-      let items = Array.from(merged.values());
-      // 同一次保存会同时产生“本机快照”和“本机文书记录”，两条内容一致但 id 不同；
-      // 按 患者+手术+保存分钟 合并，避免历史里一次保存出现两条一模一样的记录。
-      const deduped = new Map<string, ConsentHistoryCacheItem>();
-      for (const it of items) {
-        // 同一分钟内可能连续保存两次，不能只按分钟合并，否则历史里会少一次。
-      // 改成「患者 + 手术 + 表单正文指纹」，只有同一次保存的本机/云端两份才合并。
-      const bodyKey = JSON.stringify(it.data || {}).slice(0, 160);
-      const key = bodyKey
-        ? `${it.patientId}|${it.surgery}|${bodyKey}`
-        : `${it.patientId}|${it.surgery}|${String(it.savedAt || '').slice(0, 16)}`;
-        const prev = deduped.get(key);
-        if (!prev || String(prev.id).startsWith('consent_cache_')) deduped.set(key, it);
-      }
-      items = Array.from(deduped.values());
-      if (selectedPatientId) {
-        const matched = items.filter((it) => it.patientId === selectedPatientId);
-        // 没有匹配时只保留“未绑定患者”的记录，绝不按姓名回退，避免同名患者互相串记录。
-        items = matched.length > 0
-          ? matched
-          : items.filter((it) => !it.patientId);
-      } else if (patientName) {
-        const matched = items.filter((it) => it.patientName === patientName);
-        items = matched.length > 0
-          ? matched
-          : items.filter((it) => !it.patientId && !it.patientName);
-      }
-      items.sort((a, b) => String(b.savedAt || '').localeCompare(String(a.savedAt || '')));
-      setHistoryItems(items);
+        };
+      }));
     } catch {
-      // 云端异常时保留本机快照，不清空弹窗
+      setHistoryItems([]);
     } finally {
       setHistoryLoading(false);
     }
@@ -1156,14 +887,13 @@ export default function ConsentSurgeryPage() {
 
   const applyHistoryRecord = (item: { data: Record<string, any> }) => {
     const d = item.data || {};
-    const samePatient = !!d.selectedPatientId && d.selectedPatientId === selectedPatientId;
     setSelectedPatientId(d.selectedPatientId || '');
     setPatientName(d.patientName || '');
-    setPatientGender(d.patientGender || d.gender || (samePatient || !d.selectedPatientId ? patientGender : ''));
-    setPatientAge(d.patientAge || (samePatient ? patientAge : ''));
-    setDepartment(d.department || (samePatient ? department : ''));
-    setWard(d.ward || (samePatient ? ward : ''));
-    setBedNo(d.bedNo || (samePatient ? bedNo : ''));
+    setPatientGender(d.patientGender || '');
+    setPatientAge(d.patientAge || '');
+    setDepartment(d.department || '');
+    setWard(d.ward || '');
+    setBedNo(d.bedNo || '');
     setPatientNo(d.patientNo || '');
     setSurgeries(Array.isArray(d.surgeries) && d.surgeries.length ? d.surgeries : ['']);
     setSurgeryGrade(d.surgeryGrade || '');
@@ -1222,9 +952,7 @@ export default function ConsentSurgeryPage() {
           [data-print-content] section,
           [data-print-content] .mb-5,
           [data-print-content] .mb-6 {
-            /* 大段正文不能被当成不可分割块：否则整页内容会被顶到第 2 页，
-               出现第 1 页大片空白、签名和公章全在第 2 页。只让签名/公章小块避分页。 */
-            break-inside: auto;
+            break-inside: avoid;
             page-break-inside: auto;
           }
           [data-print-content] input,
@@ -1245,13 +973,13 @@ export default function ConsentSurgeryPage() {
           }
            @page {
              size: A4 portrait;
-             margin: 12mm 15mm 15mm 18mm;
+             margin: 10mm;
            }
            [data-seal-area],
            .seal-area,
            [data-print-content] .seal-date-wrap {
              break-inside: avoid;
-             page-break-inside: avoid;
+             page-break-inside: auto;
              overflow: visible !important;
            }
            [data-print-content] .card,
@@ -1324,20 +1052,6 @@ export default function ConsentSurgeryPage() {
           <Button variant="outline" onClick={openHistory}>
             <FileText className="w-4 h-4 mr-1" /> 历史记录
           </Button>
-          <ConsentAiFillButton
-            docTitle="手术知情同意书"
-            context={`患者${patientName}，${patientGender}，${patientAge}岁，科室${department}，床号${bedNo}，术前诊断${preDiagnosisItems.map((item) => item.name).join('；')}，拟行手术${surgeries.filter(Boolean).join('、')}，麻醉方式${anesthesia}`}
-            fields={[
-              { key: 'otherRisks', label: '其他风险与并发症', hint: '除已勾选风险外需补充的风险，分条书写' },
-              { key: 'alternative', label: '可替代治疗方案', hint: '说明药物、物理、心理等保守治疗替代方案及其利弊' },
-              { key: 'consentOpinion', label: '患方理解与意见', hint: '患方对手术必要性、风险及配合事项的理解与同意表述' },
-            ]}
-            onFill={(data) => {
-              if (data.otherRisks) setOtherRisks(data.otherRisks);
-              if (data.alternative) setAlternative(data.alternative);
-              if (data.consentOpinion) setConsentOpinion(data.consentOpinion);
-            }}
-          />
           <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
             <Edit3 className="w-4 h-4 mr-1" /> 编辑
           </Button>
@@ -1444,7 +1158,7 @@ export default function ConsentSurgeryPage() {
 
               {/* 患者信息（屏幕编辑用；打印由顶部图2信息栏输出） */}
               <div className="border border-slate-300 rounded-lg p-4 mb-6 bg-slate-50 print:hidden">
-                <h3 className="text-sm font-bold text-slate-700 mb-3 flex items-center gap-2">
+                <h3 className="text-sm font-bold text-slate-700 mb-3 w-full border-b-2 border-slate-800 pb-2 flex items-center gap-2" style={{ borderBottom: '3px solid #1f2937', paddingBottom: '6px' }}>
                   <User className="w-4 h-4" />
                   患者基本信息
                 </h3>
@@ -1462,16 +1176,8 @@ export default function ConsentSurgeryPage() {
                     <Input
                       value={patientGender}
                       onChange={(e) => setPatientGender(e.target.value)}
-                      onFocus={(e) => e.currentTarget.select()}
-                      list="consent-gender-options"
-                      placeholder="男 / 女 / 其他（可自定义）"
-                      className="h-7 flex-1 min-w-[120px] text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                      className="h-7 text-sm font-medium text-slate-800 border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
                     />
-                    <datalist id="consent-gender-options">
-                      <option value="男" />
-                      <option value="女" />
-                      <option value="其他" />
-                    </datalist>
                   </div>
                   <div className="flex items-center gap-1">
                     <span className="text-slate-500 flex-shrink-0">年龄：</span>
@@ -1486,7 +1192,7 @@ export default function ConsentSurgeryPage() {
                     <span className="text-slate-500 flex-shrink-0">科室：</span>
                     <div className="flex-1 min-w-0">
                       <DepartmentSelect
-                        value={department || selectedDeptId}
+                        value={selectedDeptId}
                         onChange={handleDepartmentChange}
                         placeholder="请选择科室"
                       />
@@ -1519,7 +1225,7 @@ export default function ConsentSurgeryPage() {
                     <span className="text-slate-500 flex-shrink-0">床号：</span>
                     <div className="flex-1 min-w-0">
                       <BedSelect
-                        value={bedNo || selectedBedId}
+                        value={selectedBedId}
                         onChange={handleBedChange}
                         department={department || undefined}
                         ward={ward || undefined}
@@ -1541,7 +1247,7 @@ export default function ConsentSurgeryPage() {
 
               {/* 术前诊断 */}
               <div className="mb-5">
-                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>
                   术前诊断
                 </label>
                 <div className="print:hidden">
@@ -1601,7 +1307,7 @@ export default function ConsentSurgeryPage() {
 
               {/* 拟施手术 */}
               <div className="mb-5">
-                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>
                   拟施手术名称
                 </label>
                 <div className="space-y-2">
@@ -1654,7 +1360,7 @@ export default function ConsentSurgeryPage() {
 
               {/* 手术分级 */}
               <div className="mb-5">
-                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>
                   手术分级
                 </label>
                 <Select value={surgeryGrade} onValueChange={setSurgeryGrade}>
@@ -1672,7 +1378,7 @@ export default function ConsentSurgeryPage() {
 
               {/* 麻醉方式 */}
               <div className="mb-5">
-                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>
                   麻醉方式
                 </label>
                 <Select value={anesthesia} onValueChange={setAnesthesia}>
@@ -1695,7 +1401,7 @@ export default function ConsentSurgeryPage() {
 
               {/* 手术风险 */}
               <div className="mb-5">
-                <label className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2">
+                <label className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>
                   <AlertTriangle className="w-4 h-4 text-amber-500" />
                   手术风险及可能发生的并发症
                 </label>
@@ -1735,7 +1441,7 @@ export default function ConsentSurgeryPage() {
 
               {/* 替代治疗方案 */}
               <div className="mb-5">
-                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>
                   替代治疗方案
                 </label>
                 <Textarea
@@ -1748,7 +1454,7 @@ export default function ConsentSurgeryPage() {
 
               {/* 患者/家属意见 */}
               <div className="mb-5">
-                <label className="text-sm font-bold text-slate-700 mb-2 block">
+                <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>
                   患者/家属意见
                 </label>
                 <div className="border border-slate-200 rounded-lg p-4 bg-blue-50/30">
@@ -1782,7 +1488,7 @@ export default function ConsentSurgeryPage() {
 
                {/* 签字区 */}
                <div className="border-t-2 border-slate-300 pt-4 mt-2">
-                 <h3 className="text-sm font-bold text-slate-700 mb-3 text-center">
+                 <h3 className="text-sm font-bold text-slate-700 mb-3 w-full border-b-2 border-slate-800 pb-2 text-center" style={{ borderBottom: '3px solid #1f2937', paddingBottom: '6px' }}>
                    签 字 区
                  </h3>
                    <div className={`grid grid-cols-1 gap-4 ${familyRelation === '本人' ? 'md:grid-cols-1' : 'md:grid-cols-2'}`}>
@@ -1910,7 +1616,7 @@ export default function ConsentSurgeryPage() {
             <DialogTitle>历史手术知情同意书</DialogTitle>
           </DialogHeader>
           <div className="flex-1 overflow-y-auto space-y-2">
-            {historyLoading && historyItems.length === 0 ? (
+            {historyLoading ? (
               <div className="text-sm text-slate-500 py-8 text-center">正在读取云端历史记录…</div>
             ) : historyItems.length === 0 ? (
               <div className="text-sm text-slate-500 py-8 text-center">该患者暂无已保存的手术知情同意书</div>
@@ -1922,7 +1628,7 @@ export default function ConsentSurgeryPage() {
                       {item.patientName || patientName} · {item.surgery || '未填手术名称'}
                     </div>
                     <div className="text-xs text-slate-500 mt-1">
-                      保存时间：{formatConsentTime(item.savedAt)}
+                      保存时间：{String(item.savedAt || '').slice(0, 19).replace('T', ' ')}
                     </div>
                   </div>
                   <Button size="sm" variant="outline" onClick={() => applyHistoryRecord(item)}>
@@ -1941,9 +1647,9 @@ export default function ConsentSurgeryPage() {
       {/* 查看/预览弹窗 */}
       <A4DocumentDialog inline
         open={viewOpen}
+        paperPadding="0"
         onOpenChange={setViewOpen}
         title="手术知情同意书"
-        paperPadding="0"
         footerActions={
           <>
             <Button variant="outline" onClick={() => { setViewOpen(false); setEditOpen(true); }}>
@@ -2046,7 +1752,7 @@ export default function ConsentSurgeryPage() {
           fontSize: '14px',
           lineHeight: 1.8,
           color: '#000',
-          padding: '12mm 15mm 15mm 18mm',
+          padding: '20mm 18mm 18mm',
           boxSizing: 'border-box',
         }}
       >
@@ -2126,7 +1832,7 @@ export default function ConsentSurgeryPage() {
             fontWeight: 'bold',
             fontSize: '16px',
             margin: '16px 0 8px',
-            borderBottom: '1px solid #ccc',
+            borderBottom: '2px solid #000',
             paddingBottom: '4px',
           }}
         >
@@ -2162,7 +1868,7 @@ export default function ConsentSurgeryPage() {
             fontWeight: 'bold',
             fontSize: '16px',
             margin: '16px 0 8px',
-            borderBottom: '1px solid #ccc',
+            borderBottom: '2px solid #000',
             paddingBottom: '4px',
           }}
         >
@@ -2178,7 +1884,7 @@ export default function ConsentSurgeryPage() {
             fontWeight: 'bold',
             fontSize: '16px',
             margin: '16px 0 8px',
-            borderBottom: '1px solid #ccc',
+            borderBottom: '2px solid #000',
             paddingBottom: '4px',
           }}
         >
@@ -2187,9 +1893,7 @@ export default function ConsentSurgeryPage() {
         <div style={{ textAlign: 'left' }}>
           {consentOpinion === 'agree'
             ? '我已详细阅读并理解以上内容，自愿同意手术。'
-            : consentOpinion === 'disagree'
-              ? '我已详细阅读并理解以上内容，不同意手术。'
-              : '请选择“同意手术”或“不同意手术”，未选择时此处保持空白。'}
+            : '我已详细阅读并理解以上内容，不同意手术。'}
         </div>
 
         {/* 签字区 */}
@@ -2397,7 +2101,7 @@ export default function ConsentSurgeryPage() {
               display: 'inline-block',
               minWidth: '60mm',
               textAlign: 'center',
-              padding: '12mm 15mm 15mm 18mm',
+              padding: '20mm 18mm 18mm',
               breakInside: 'avoid',
               pageBreakInside: 'avoid',
               overflow: 'visible',
@@ -2428,7 +2132,6 @@ export default function ConsentSurgeryPage() {
     </div>
   );
 }
-
 
 
 
