@@ -647,12 +647,16 @@ const ClinicAssessmentTaskInner: React.FC = () => {
             <div style={{ padding: '14px 16px 0' }}>
               <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '2px 2px 0' }}>
                 <img src={nailongEmblem} alt="院徽" style={{ width: 40, height: 40, objectFit: 'contain', flexShrink: 0 }} />
-                <div style={{ minWidth: 0 }}>
-                  <div style={{ fontSize: 13.5, fontWeight: 700, color: '#0f2a5f', letterSpacing: '5.4px', whiteSpace: 'nowrap', lineHeight: 1.25 }}>
-                    奶龙国第一人民医院
-                  </div>
-                  <div style={{ fontSize: 6.2, fontWeight: 600, color: '#64748b', letterSpacing: '2.4px', whiteSpace: 'nowrap', fontFamily: 'Georgia, "Times New Roman", serif', marginTop: 3 }}>
-                    NAILONGGUO FIRST PEOPLE&apos;S HOSPITAL
+                <div style={{ minWidth: 0, display: 'flex', justifyContent: 'flex-start' }}>
+                  <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'stretch', width: 'fit-content', maxWidth: '100%' }}>
+                    <div style={{ fontSize: 13.5, fontWeight: 700, color: '#0f2a5f', letterSpacing: '5.4px', whiteSpace: 'nowrap', lineHeight: 1.25, width: 'fit-content' }}>
+                      奶龙国第一人民医院
+                    </div>
+                    <div aria-label="NAILONGGUO FIRST PEOPLE'S HOSPITAL" style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 6.2, fontWeight: 600, color: '#64748b', letterSpacing: 0, whiteSpace: 'nowrap', fontFamily: 'Georgia, "Times New Roman", serif', marginTop: 3 }}>
+                      {Array.from("NAILONGGUO FIRST PEOPLE'S HOSPITAL").map((ch, i) => (
+                        <span key={i} style={{ display: 'inline-block' }}>{ch === ' ' ? '\u00A0' : ch}</span>
+                      ))}
+                    </div>
                   </div>
                 </div>
               </div>
