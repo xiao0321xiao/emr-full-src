@@ -21,6 +21,8 @@ export interface A4DocumentDialogProps {
   showCloseButton?: boolean;
   /** 页内整页渲染：不弹模态框，直接在页面流中展示 A4 纸张 */
   inline?: boolean;
+  /** 纸张整体缩放：按真实 A4 宽度排版后再缩放显示，保证预览换行与打印一致 */
+  paperZoom?: number;
 }
 
 const PAPER_WIDTH = 794;
@@ -32,9 +34,10 @@ export function A4DocumentDialog({
   titleBadge,
   children,
   footerActions,
-  paperPadding = '15mm 18mm',
+  paperPadding = '10mm',
   showCloseButton = true,
   inline = false,
+  paperZoom,
 }: A4DocumentDialogProps) {
   if (inline) {
     if (!open) return null;
@@ -55,7 +58,7 @@ export function A4DocumentDialog({
         >
           <div
             style={{
-              width: '100%',
+              width: paperZoom ? `${PAPER_WIDTH}px` : '100%',
               maxWidth: `${PAPER_WIDTH}px`,
               minWidth: 0,
               minHeight: '1123px',
@@ -70,6 +73,7 @@ export function A4DocumentDialog({
               boxSizing: 'border-box',
               contain: 'none',
               overflow: 'visible',
+              zoom: paperZoom,
             }}
           >
             {children}
