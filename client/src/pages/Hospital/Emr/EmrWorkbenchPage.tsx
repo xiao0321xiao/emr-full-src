@@ -705,7 +705,9 @@ export default function EmrWorkbenchPage() {
         // 表格/列宽也由第三方 iframe 控制。线上固定用内置内核，保证 309 份文书可选中、可套用统一版式。
         setNativeMode(!isLocalHost);
         sendBridgeMessage({ type: 'emr:templates', templates: bridgeTemplates });
-        sendBridgeMessage({ type: 'emr:patient', patient: patientBridgeInfo });
+        if (Object.keys(patientBridgeInfo).length > 0) {
+          sendBridgeMessage({ type: 'emr:patient', patient: patientBridgeInfo });
+        }
         const autoTpl = autoDocId ? docTemplates.find((t) => String(t.id) === String(autoDocId)) : undefined;
         if (autoTpl) openTemplateInRichEditor(autoTpl);
         return;
@@ -747,8 +749,16 @@ export default function EmrWorkbenchPage() {
   }, [bridgeTemplates, patientBridgeInfo, saveDocHtml, openTemplateInRichEditor, autoDocId]);
 
   useEffect(() => {
+    if (Object.keys(patientBridgeInfo).length === 0) return;
     sendBridgeMessage({ type: 'emr:patient', patient: patientBridgeInfo });
   }, [patientBridgeInfo]);
+
+  useEffect(() => {
+    if (!bridgeReady || nativeMode || docTemplates.length === 0) return;
+    if (currentDocRef.current) return;
+    const defaultTpl = docTemplates.find((t) => t.name === '入院记录') || docTemplates[0];
+    if (defaultTpl) openTemplateInRichEditor(defaultTpl);
+  }, [bridgeReady, nativeMode, docTemplates, openTemplateInRichEditor]);
 
   const toggleGroup = (key: string) => {
     setExpandedGroups((prev) => {
@@ -880,6 +890,7 @@ export default function EmrWorkbenchPage() {
 
   const leftWidth = leftCollapsed ? 0 : 220;
   const embeddedHm = isLocalHost && !nativeMode;
+  const compactTopbar = embeddedHm && !isFullscreen;
   const rightPanelWidth = embeddedHm ? 260 : 320;
   const rightWidth = rightCollapsed ? 0 : rightPanelWidth;
 
@@ -923,6 +934,8 @@ export default function EmrWorkbenchPage() {
                 fontSize: '16px',
                 fontWeight: 600,
                 color: '#1f2937',
+                whiteSpace: 'nowrap',
+                flexShrink: 0,
               }}
             >
               住院病人病历 · 电子病历编辑器
@@ -955,7 +968,7 @@ export default function EmrWorkbenchPage() {
                     className="gap-1.5 h-8"
                   >
                     <Sparkles size={14} />
-                    AI 对话
+                    {!compactTopbar && 'AI 对话'}
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>打开 AI 病历写作对话，保留本次文书历史对话</TooltipContent>
@@ -970,7 +983,7 @@ export default function EmrWorkbenchPage() {
                   className="gap-1.5 h-8"
                 >
                   <Save size={14} />
-                  保存
+                  {!compactTopbar && '保存'}
                 </Button>
               </TooltipTrigger>
               <TooltipContent>保存当前文书</TooltipContent>
@@ -984,7 +997,7 @@ export default function EmrWorkbenchPage() {
                   className="gap-1.5 h-8"
                 >
                   <Printer size={14} />
-                  打印
+                  {!compactTopbar && '打印'}
                 </Button>
               </TooltipTrigger>
               <TooltipContent>打印文书</TooltipContent>
@@ -999,7 +1012,7 @@ export default function EmrWorkbenchPage() {
                   className="gap-1.5 h-8"
                 >
                   <ImageIcon size={14} />
-                  导出图片
+                  {!compactTopbar && '导出图片'}
                 </Button>
               </TooltipTrigger>
               <TooltipContent>导出为图片</TooltipContent>
@@ -1016,12 +1029,12 @@ export default function EmrWorkbenchPage() {
                   {isFullscreen ? (
                     <>
                       <Minimize2 size={14} />
-                      退出全屏
+                      {!compactTopbar && '退出全屏'}
                     </>
                   ) : (
                     <>
                       <Maximize2 size={14} />
-                      全屏
+                      {!compactTopbar && '全屏'}
                     </>
                   )}
                 </Button>
@@ -1040,7 +1053,7 @@ export default function EmrWorkbenchPage() {
                   className="gap-1.5 h-8 text-slate-600 hover:text-red-600 hover:bg-red-50"
                 >
                   <X size={14} />
-                  关闭工作台
+                  {!compactTopbar && '关闭工作台'}
                 </Button>
               </TooltipTrigger>
               <TooltipContent>关闭并返回</TooltipContent>
