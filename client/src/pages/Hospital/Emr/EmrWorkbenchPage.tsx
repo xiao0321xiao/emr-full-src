@@ -754,7 +754,8 @@ export default function EmrWorkbenchPage() {
   }, [patientBridgeInfo]);
 
   useEffect(() => {
-    if (!bridgeReady || nativeMode || docTemplates.length === 0) return;
+    if (docTemplates.length === 0) return;
+    if (!nativeMode && !bridgeReady) return;
     if (currentDocRef.current) return;
     const defaultTpl = docTemplates.find((t) => t.name === '入院记录') || docTemplates[0];
     if (defaultTpl) openTemplateInRichEditor(defaultTpl);
