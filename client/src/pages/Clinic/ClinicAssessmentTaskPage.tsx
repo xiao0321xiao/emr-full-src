@@ -144,6 +144,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
   const [codeLoading, setCodeLoading] = useState<boolean>(false);
   const [codeError, setCodeError] = useState<string | null>(null);
   const [completedScaleKeys, setCompletedScaleKeys] = useState<Set<string>>(new Set());
+  const [listCompletedKeys, setListCompletedKeys] = useState<Set<string>>(new Set());
   const [completedScalesLoaded, setCompletedScalesLoaded] = useState<boolean>(false);
   const [clinicRecordNo, setClinicRecordNo] = useState<string>('');
 
@@ -255,7 +256,20 @@ const ClinicAssessmentTaskInner: React.FC = () => {
           code: assessmentCode || undefined,
         });
         if (cancelled) return;
-        setCompletedScaleKeys(new Set(res?.scaleKeys ?? []));
+        const keys = new Set<string>(res?.scaleKeys ?? []);
+        try {
+          const cacheKey = `clinic-task-completed:v1:${clinicRecordId || 'na'}:${assessmentCode || 'na'}`;
+          const rawDone = localStorage.getItem(cacheKey);
+          if (rawDone) {
+            const doneMap = JSON.parse(rawDone) as Record<string, boolean>;
+            for (const key of Object.keys(doneMap)) {
+              if (doneMap[key]) keys.add(key);
+            }
+          }
+        } catch (_e) {
+          // localStorage 不可用时以服务端为准
+        }
+        setCompletedScaleKeys(keys);
       } catch (err: unknown) {
         logger.warn('获取已完成量表列表失败', err);
       } finally {
@@ -432,6 +446,21 @@ const ClinicAssessmentTaskInner: React.FC = () => {
          const id = await submitOne(currentScale, finalAnswers, timestamps);
          const newIds = [...completedIds, id];
          setCompletedIds(newIds);
+         // 只从列表隐藏，不立即改 completedScaleKeys，避免 currentIndex 错位跳过下一项
+         setListCompletedKeys((prev) => {
+           const next = new Set(prev);
+           next.add(currentScale.key);
+           return next;
+         });
+         try {
+           const cacheKey = `clinic-task-completed:v1:${clinicRecordId || 'na'}:${assessmentCode || 'na'}`;
+           const rawDone = localStorage.getItem(cacheKey);
+           const doneMap: Record<string, boolean> = rawDone ? JSON.parse(rawDone) : {};
+           doneMap[currentScale.key] = true;
+           localStorage.setItem(cacheKey, JSON.stringify(doneMap));
+         } catch (_e) {
+           // localStorage 不可用时仍以服务端已完成列表为准
+         }
          // 专属码：最后一个量表提交成功后标记为已使用
          if (isLast && clinicRecordId) {
            try {
@@ -449,6 +478,11 @@ const ClinicAssessmentTaskInner: React.FC = () => {
            }
          }
          if (isLast) {
+           setCompletedScaleKeys((prev) => {
+             const next = new Set(prev);
+             next.add(currentScale.key);
+             return next;
+           });
            setPhase('all-done');
            // 全部完成后停留在当前页面展示报告入口，不再跳转到不存在的复合报告页
          } else {
@@ -682,11 +716,11 @@ const ClinicAssessmentTaskInner: React.FC = () => {
               </div>
 
               <div style={{ marginTop: 14, marginBottom: 8, fontSize: 12, color: '#64748b' }}>
-                本次共 {scaleItems.length} 项，待完成 {pendingScaleItems.length} 项
+                本次共 {scaleItems.length} 项，待完成 {pendingScaleItems.filter((it) => !listCompletedKeys.has(it.scale.key)).length} 项
               </div>
 
               <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-                {patientAnswerableItems.map((item) => (
+                {pendingScaleItems.filter((it) => !listCompletedKeys.has(it.scale.key)).map((item) => (
                   <div
                     key={item.scale.key}
                     style={{ display: 'grid', gridTemplateColumns: '36px minmax(0,1fr) auto', alignItems: 'center', gap: 10, background: '#fff', borderRadius: 14, padding: '11px 12px', boxShadow: '0 2px 10px rgba(15,23,42,.06)' }}
