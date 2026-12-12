@@ -110,7 +110,7 @@ export const Image = React.forwardRef<HTMLImageElement, ImageProps>(
       srcSet: userSrcSet,
       breakpoints = DEFAULT_RESOLUTIONS,
       className,
-      loading = 'lazy',
+      loading = 'eager',
       decoding = 'async',
       placeholder = 'skeleton',
       ...rest
@@ -119,6 +119,12 @@ export const Image = React.forwardRef<HTMLImageElement, ImageProps>(
   ) => {
     const [loaded, setLoaded] = React.useState(false);
     const [errored, setErrored] = React.useState(false);
+    const imgRef = React.useRef<HTMLImageElement | null>(null);
+    React.useImperativeHandle(ref, () => imgRef.current as HTMLImageElement, []);
+    React.useEffect(() => {
+      const img = imgRef.current;
+      if (img?.complete && img.naturalWidth > 0) setLoaded(true);
+    }, [src]);
 
     const defaultFormat = React.useMemo(
       () => (supportWebp() ? 'webp' : undefined),
@@ -151,7 +157,7 @@ export const Image = React.forwardRef<HTMLImageElement, ImageProps>(
         : undefined;
 
     const imgBaseClassName = cn(
-      'bg-linear-to-b from-gray-50/20 to-gray-200/20 transition-opacity duration-300 ease-out w-full h-full object-cover',
+      'bg-linear-to-b from-gray-50/20 to-gray-200/20 w-full h-full object-cover',
       loaded ? 'opacity-100' : 'opacity-0',
     );
 
@@ -199,7 +205,7 @@ export const Image = React.forwardRef<HTMLImageElement, ImageProps>(
           {placeholderElement}
           {errorElement}
           <img
-            ref={ref}
+            ref={imgRef}
             {...rest}
             src={src}
             width={width}
@@ -245,7 +251,7 @@ export const Image = React.forwardRef<HTMLImageElement, ImageProps>(
         {placeholderElement}
         {errorElement}
         <img
-          ref={ref}
+          ref={imgRef}
           {...rest}
           src={baseSrc}
           width={width}
