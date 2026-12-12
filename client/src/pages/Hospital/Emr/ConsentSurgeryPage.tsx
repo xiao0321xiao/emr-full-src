@@ -1135,7 +1135,7 @@ export default function ConsentSurgeryPage() {
 
         <Card>
           <CardContent className="p-0">
-            <div className="bg-white p-4 sm:p-8 max-w-full">
+            <div className="bg-white p-0 max-w-full">
                <div className="flex flex-col items-center mb-6">
                  <div className="flex items-center gap-3 max-w-full">
                    <Image
