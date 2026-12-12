@@ -10,6 +10,7 @@ import type {
   SearchAssessmentsResponse,
   GetCompletedScaleKeysResponse,
   GetAssessmentBatchResponse,
+  ReliabilityResult,
 } from '@shared/api.interface';
 
 @Controller('api/assessments')
@@ -100,6 +101,15 @@ export class AssessmentController {
     @Param('code') code: string,
   ): Promise<GetAssessmentCodeResponse> {
     return this.assessmentService.getAssessmentCode(code);
+  }
+
+  @Post(':id/reliability')
+  async saveReliability(
+    @Param('id') id: string,
+    @Body() body: { reliability?: ReliabilityResult },
+  ): Promise<{ ok: boolean }> {
+    await this.assessmentService.saveReliability(id, body?.reliability);
+    return { ok: true };
   }
 
   @Get(':id')
