@@ -2,7 +2,6 @@ import { useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
-import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 
 export interface ConsentPatientInfoBarProps {
   patientId?: string;
@@ -35,27 +34,11 @@ export function ConsentPatientInfoBar({
   dischargeDate,
 }: ConsentPatientInfoBarProps) {
   const stay = useMemo(() => getPatientStayInfo(patientId), [patientId]);
-  const deptText = useMemo(() => {
-    const raw = String(department || stay.department || '').trim();
-    if (!raw) return '';
-    const key = raw.replace(/_/g, '-');
-    const hit = EXTRA_DEPARTMENTS.find(
-      (d) => d.id === raw || d.id === key || d.name === raw,
-    );
-    return hit?.name || (raw.startsWith('dept') ? '' : raw);
-  }, [department, stay.department]);
-  const wardText = ward || stay.ward || deriveWardFromDept(deptText);
+  const wardText = ward || stay.ward || deriveWardFromDept(department);
   const ageText = age === undefined || age === '' ? '' : formatAge(age);
   const noLabel = getPatientNoLabel(patientNo);
   const admit = admissionDate || stay.admissionDate;
   const discharge = dischargeDate || stay.dischargeDate;
-  const isRealValue = (value?: string | number | null) => {
-    const text = String(value ?? '').trim();
-    return text !== '' && !/^[-—–]+$/.test(text);
-  };
-  const showPatientNo = isRealValue(patientNo);
-  const showAdmit = isRealValue(admit);
-  const showDischarge = isRealValue(discharge);
 
   const itemStyle: React.CSSProperties = {
     display: 'flex',
@@ -90,14 +73,14 @@ export function ConsentPatientInfoBar({
         <div style={itemStyle}><span>姓名：</span><span style={valueStyle}>{name || ''}</span></div>
         <div style={itemStyle}><span>性别：</span><span style={valueStyle}>{gender || ''}</span></div>
         <div style={itemStyle}><span>年龄：</span><span style={valueStyle}>{ageText}</span></div>
-        <div style={itemStyle}><span>科别：</span><span style={valueStyle}>{deptText}</span></div>
+        <div style={itemStyle}><span>科别：</span><span style={valueStyle}>{department}</span></div>
         <div style={itemStyle}><span>病区：</span><span style={valueStyle}>{wardText}</span></div>
         <div style={itemStyle}><span>床号：</span><span style={valueStyle}>{bedNo}</span></div>
       </div>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 8, width: '100%' }}>
-        {showPatientNo && <div style={{ ...itemStyle, flex: 1.2 }}><span>{noLabel}：</span><span style={valueStyle}>{patientNo}</span></div>}
-        {showAdmit && <div style={{ ...itemStyle, flex: 1.2 }}><span>入院日期：</span><span style={valueStyle}>{admit}</span></div>}
-        {showDischarge && <div style={{ ...itemStyle, flex: 1.2 }}><span>出院日期：</span><span style={valueStyle}>{discharge}</span></div>}
+        <div style={{ ...itemStyle, flex: 1.2 }}><span>{noLabel}：</span><span style={valueStyle}>{patientNo}</span></div>
+        <div style={{ ...itemStyle, flex: 1.2 }}><span>入院日期：</span><span style={valueStyle}>{admit}</span></div>
+        <div style={{ ...itemStyle, flex: 1.2 }}><span>出院日期：</span><span style={valueStyle}>{discharge}</span></div>
       </div>
     </div>
   );
