@@ -41,7 +41,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 2px;
+  gap: 8px;
   margin-bottom: 4px;
   transition: none !important;
 }
@@ -83,16 +83,16 @@
   flex-direction: column;
   justify-content: center;
   gap: 4px;
-  flex: 0 0 auto;
-  min-width: 0;
+  flex: 0 0 330px;
   width: 330px;
-  align-items: center;
+  min-width: 330px;
+  align-items: stretch;
   transition: none !important;
 }
 
 .doc-print-header .doc-hospital-name-cn {
   display: flex;
-  justify-content: center;
+  justify-content: space-between;
   align-items: center;
   font-family: "SimHei", "黑体", "STHeiti", sans-serif;
   font-size: 24pt;
@@ -111,8 +111,10 @@
 }
 
 .doc-print-header .doc-hospital-name-en {
-  display: block;
+  display: flex;
   width: 330px;
+  justify-content: space-between;
+  align-items: center;
   margin: 0 auto;
   text-align: center;
   font-size: 11pt;
