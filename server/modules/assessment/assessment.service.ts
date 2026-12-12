@@ -737,6 +737,43 @@ export class AssessmentService {
     return safeId;
   }
 
+  /** 历史报告补算可靠性后回写；保留 reliability.signatures，避免覆盖双签。 */
+  async saveReliability(id: string, reliability?: ReliabilityResult | null): Promise<void> {
+    const safeId = this.safeUuid(id);
+    if (!safeId) {
+      throw new BadRequestException('测评记录 id 非法');
+    }
+    if (!reliability || typeof reliability !== 'object' || !reliability.level) {
+      throw new BadRequestException('可靠性评估数据不完整');
+    }
+    const [row] = await this.db
+      .select({ reliability: assessments.reliability })
+      .from(assessments)
+      .where(and(eq(assessments.id, safeId), isNull(assessments.deletedAt)))
+      .limit(1);
+    if (!row) {
+      throw new NotFoundException('测评记录不存在或已删除');
+    }
+    const base =
+      row.reliability && typeof row.reliability === 'object' && !Array.isArray(row.reliability)
+        ? { ...(row.reliability as Record<string, unknown>) }
+        : {};
+    // 只覆盖可靠性指标，双签等附加字段原样保留。
+    delete base.signatures;
+    const merged = {
+      ...base,
+      ...(reliability as unknown as Record<string, unknown>),
+    };
+    if (row.reliability && typeof row.reliability === 'object' && !Array.isArray(row.reliability)) {
+      const prev = (row.reliability as Record<string, unknown>).signatures;
+      if (prev) merged.signatures = prev;
+    }
+    await this.db
+      .update(assessments)
+      .set({ reliability: merged })
+      .where(eq(assessments.id, safeId));
+  }
+
   async search(
     userName?: string,
     scaleKey?: string,
@@ -816,8 +853,16 @@ export class AssessmentService {
     const recordId = this.safeUuid(query.clinicRecordId);
     const identityName = query.userName?.trim();
     const identityAge = String(query.age ?? '').trim();
+    const identityAgeDigits = identityAge.replace(/[^\d]/g, '');
     const identityGender = this.normalizeGender(query.gender);
     const identityReady = Boolean(identityName && identityGender && identityAge);
+    const ageCondition = identityAgeDigits
+      ? or(
+          eq(assessments.age, identityAge),
+          eq(assessments.age, identityAgeDigits),
+          eq(assessments.age, `${identityAgeDigits}岁`),
+        )
+      : eq(assessments.age, identityAge);
 
     // 有病历号时优先认直接关联该病历的作答；云端病历缺失/测评落库时没带
     // clinicRecordId 的作答是“未关联”状态，必须再用姓名/性别/年龄兜底捞回，
@@ -826,7 +871,7 @@ export class AssessmentService {
     const identityCondition = and(
       eq(assessments.userName, identityName as string),
       or(eq(assessments.gender, query.gender ?? ''), eq(assessments.gender, identityGender)),
-      eq(assessments.age, identityAge),
+      ageCondition,
     );
     const conditionSets: ReturnType<typeof and>[] = [];
     if (recordId) {

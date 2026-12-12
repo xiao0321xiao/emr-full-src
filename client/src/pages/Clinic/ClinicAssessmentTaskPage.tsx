@@ -27,6 +27,14 @@ function normalizeScaleKey(key: string): string {
   return key.toLowerCase().replace(/[^a-z0-9]/g, '');
 }
 
+/** 统一性别写法，兼容 male/female、男/女，避免已完成量表按身份回捞时漏掉。 */
+function normalizeGenderKey(value: unknown): string {
+  const text = String(value ?? '').trim().toLowerCase();
+  if (text === 'male' || text === 'm' || text === '男') return '男';
+  if (text === 'female' || text === 'f' || text === '女') return '女';
+  return String(value ?? '').trim();
+}
+
 /**
  * 从 scales 对象中根据 key 查找量表
  * 支持多种 key 格式：直接匹配、规范化后匹配
@@ -279,10 +287,23 @@ const ClinicAssessmentTaskInner: React.FC = () => {
     // 拉取该病历下已完成的量表 key；云端无本地病历号时，按患者姓名/性别/年龄兜底匹配
     (async () => {
       try {
+        // 医生从病历列表进入任务页时链接只带 clinicRecordId，不带姓名/性别/年龄；
+        // 必须先从病历里取回患者身份，否则已完成量表查不到，SDS 做完仍留在待答列表。
+        const rec = await getClinicRecord(clinicRecordId);
+        if (cancelled) return;
+        const effectiveName = (nameParam || rec?.patientName || '').trim();
+        const effectiveGender = normalizeGenderKey(genderParam || rec?.gender || '');
+        const effectiveAge = String(ageParam || rec?.age || '').trim();
+        const normalizeAgeKey = (value: unknown): string => String(value ?? '').replace(/[^\d]/g, '');
+        const sameAge = (left: unknown, right: unknown): boolean => {
+          const a = normalizeAgeKey(left);
+          const b = normalizeAgeKey(right);
+          return Boolean(a && b && a === b);
+        };
         const res = await getCompletedScaleKeys(clinicRecordId, {
-          userName: nameParam,
-          gender: genderParam,
-          age: ageParam,
+          userName: effectiveName,
+          gender: effectiveGender,
+          age: effectiveAge,
           scaleKeys: scaleKeyList,
           code: assessmentCode || undefined,
         });
@@ -291,7 +312,6 @@ const ClinicAssessmentTaskInner: React.FC = () => {
         // 云端只认“直接关联到该病历”的作答；历史报告没有写入关联时，
         // 这里按患者身份回捞一次补齐，否则手机上会把已做过的量表再让做一遍。
         try {
-          const rec = await getClinicRecord(clinicRecordId);
           if (rec && !cancelled) {
             const reports = await fallbackAssessmentsByIdentity(rec);
             for (const r of reports) {
@@ -312,15 +332,15 @@ const ClinicAssessmentTaskInner: React.FC = () => {
         if (cancelled) return;
         // 云端扫码作答常没有写 clinicRecordId，completed-scales 只按病历外键会返回空；
         // 直接在公开测评列表里按姓名/性别/年龄+近 7 天回捞一次，保证做完的 SDS 立即从清单消失。
-        if (nameParam && genderParam && ageParam) {
+        if (effectiveName && effectiveGender && effectiveAge) {
           try {
-            const res = await searchAssessments({ userName: nameParam, pageSize: 50 });
+            const res = await searchAssessments({ userName: effectiveName, pageSize: 50 });
             const since = Date.now() - 7 * 24 * 60 * 60 * 1000;
             for (const raw of res.items || []) {
               const row = raw as unknown as Record<string, unknown>;
-              if (String(row.userName ?? row.user_name ?? '') !== nameParam) continue;
-              if (String(row.gender ?? '') !== genderParam) continue;
-              if (String(row.age ?? '') !== String(ageParam)) continue;
+              if (String(row.userName ?? row.user_name ?? '').trim() !== effectiveName) continue;
+              if (normalizeGenderKey(String(row.gender ?? '')) !== effectiveGender) continue;
+              if (!sameAge(row.age, effectiveAge)) continue;
               // 不能跳过带 clinicRecordId 的报告：completed-scales 在云端有时只按外键返回空，
               // 这类已完成的 SDS 会继续留在待答清单里；这里按患者身份兜底回捞。
               const createdRaw = row.createdAt ?? row.created_at ?? row._created_at;
