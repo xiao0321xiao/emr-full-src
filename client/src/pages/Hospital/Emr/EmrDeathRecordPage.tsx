@@ -169,6 +169,14 @@ export default function EmrDeathRecordPage() {
       : nailongEmblem;
     const printDate = new Date().toLocaleDateString('zh-CN');
 
+    // 信息栏字段：科别取上级科室，病区取具体病区
+    const rawDept = String(department || '');
+    const deptDisplay = /病区$/.test(rawDept) ? '精神病学科' : rawDept;
+    const wardDisplay = String(patient?.ward || '') || (/病区$/.test(rawDept) ? rawDept : '');
+    const admitText = String(patient?.admissionDate || '').replace('T', ' ').slice(0, 19);
+    const dischargeText = String(patient?.dischargeDate || '').replace('T', ' ').slice(0, 19);
+    const patientNoLabel = admitText ? '住院号' : getPatientNoLabel(patientNo);
+
     const showRecord = activeTab === 'record' || recordContent;
     const showDiscussion = activeTab === 'discussion' || discussionContent;
 
@@ -178,16 +186,17 @@ export default function EmrDeathRecordPage() {
       const sigUrl = getSignatureByName(signingDoctor, 'doctor');
       bodyHtml += `
         <div class="print-section-block">
-          <h2 class="print-section-title">死 亡 记 录</h2>
           <div class="print-meta-line">
             <span>死亡时间：${deathTime || ''}</span>
           </div>
           <pre class="print-pre">${escapePrintHtml(recordContent)}</pre>
           <div class="print-note-sign">
-            <span style="font-size:13px;color:#64748b;margin-right:12px;">${printDate}</span>
-            <div class="print-note-sign-row">
-              <span style="font-size:13px;color:#334155;margin-right:8px;">医师：${signingDoctor || ''}</span>
-              ${signingDoctor ? `<span class="print-note-sign-img"><img src="${sigUrl}" alt="签名" /></span>` : ''}
+            <div class="print-sign-block">
+              <div class="print-note-sign-row">
+                <span style="font-size:13px;color:#334155;margin-right:8px;">医师：${signingDoctor || ''}</span>
+                ${signingDoctor ? `<span class="print-note-sign-img"><img src="${sigUrl}" alt="签名" /></span>` : ''}
+              </div>
+              <div class="print-sign-date">日期：${printDate}</div>
             </div>
           </div>
         </div>
@@ -201,10 +210,12 @@ export default function EmrDeathRecordPage() {
           <h2 class="print-section-title">死亡病例讨论记录</h2>
           <pre class="print-pre">${escapePrintHtml(discussionContent)}</pre>
           <div class="print-note-sign">
-            <span style="font-size:13px;color:#64748b;margin-right:12px;">${printDate}</span>
-            <div class="print-note-sign-row">
-              <span style="font-size:13px;color:#334155;margin-right:8px;">主持人：${hostDoctorName || ''}</span>
-              ${hostDoctorName ? `<span class="print-note-sign-img"><img src="${sigUrl}" alt="签名" /></span>` : ''}
+            <div class="print-sign-block">
+              <div class="print-note-sign-row">
+                <span style="font-size:13px;color:#334155;margin-right:8px;">主持人：${hostDoctorName || ''}</span>
+                ${hostDoctorName ? `<span class="print-note-sign-img"><img src="${sigUrl}" alt="签名" /></span>` : ''}
+              </div>
+              <div class="print-sign-date">日期：${printDate}</div>
             </div>
           </div>
         </div>
@@ -223,15 +234,22 @@ export default function EmrDeathRecordPage() {
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${DOCUMENT_HEADER_CSS}
-  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; margin-bottom: 16px; }
+  .print-patient-info { font-size: 13px; line-height: 1.8; color: #000; margin: 2px 0 10px 0; font-family: "SimSun", "宋体", serif; }
+  .pi-row { display: flex; align-items: center; justify-content: space-between; }
+  .pi-row + .pi-row { margin-top: 2px; }
+  .pi-item { display: flex; align-items: center; white-space: nowrap; }
+  .pi-val { display: inline-block; flex: 1; padding: 0 2px; line-height: 1.4; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+  .pi-sep { margin: 0 4px; flex-shrink: 0; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
   .print-section-block { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px dashed #cbd5e1; }
   .print-section-block:last-child { border-bottom: none; }
-  .print-section-title { font-size: 18px; font-weight: bold; text-align: center; color: #1e293b; margin: 0 0 16px 0; letter-spacing: 0.15em; }
+  .print-section-title { font-size: 16px; font-weight: bold; text-align: center; color: #1e293b; margin: 0 0 12px 0; letter-spacing: 0.1em; }
   .print-meta-line { font-size: 13px; color: #475569; margin-bottom: 12px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0; }
-  .print-note-sign { display: flex; justify-content: flex-end; align-items: flex-end; margin-top: 12px; gap: 8px; }
-  .print-note-sign-row { display: flex; align-items: center; gap: 8px; border-bottom: 1px solid #334155; padding-bottom: 2px; min-width: 180px; }
+  .print-note-sign { display: flex; justify-content: flex-end; margin-top: 14px; }
+  .print-sign-block { display: flex; flex-direction: column; gap: 4px; min-width: 240px; }
+  .print-note-sign-row { display: flex; align-items: center; gap: 8px; padding-bottom: 2px; }
+  .print-sign-date { font-size: 13px; color: #334155; text-align: left; }
   .print-note-sign-img { display: flex; align-items: center; justify-content: center; width: 100px; height: 28px; overflow: hidden; flex-shrink: 0; }
   .print-note-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
@@ -241,8 +259,26 @@ export default function EmrDeathRecordPage() {
 </style></head><body>
   ${buildDocumentHeaderHtml({ title: '死亡记录', titleEn: 'DEATH RECORD', emblemUrl })}
   <div class="print-patient-info">
-    <div>姓名：${patientName || ''} &nbsp; 性别：${patientGender || ''} &nbsp; 年龄：${formatAge(patientAge)}</div>
-    <div>${formatPatientLine({ department, bedNo, patientNo })} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
+    <div class="pi-row">
+      <div class="pi-item" style="flex:1;">姓名：<span class="pi-val" style="max-width:6em;">${escapePrintHtml(patientName) || '—'}</span></div>
+      <span class="pi-sep">　</span>
+      <div class="pi-item" style="flex:1;">性别：<span class="pi-val" style="max-width:6em;">${escapePrintHtml(patientGender) || '—'}</span></div>
+      <span class="pi-sep">　</span>
+      <div class="pi-item" style="flex:1;">年龄：<span class="pi-val" style="max-width:6em;">${formatAge(patientAge) || '—'}</span></div>
+      <span class="pi-sep">　</span>
+      <div class="pi-item" style="flex:1.5;">科别：<span class="pi-val" style="min-width:5em;">${escapePrintHtml(deptDisplay) || '—'}</span></div>
+      <span class="pi-sep">　</span>
+      <div class="pi-item" style="flex:1.5;">病区：<span class="pi-val" style="min-width:5em;">${escapePrintHtml(wardDisplay) || '—'}</span></div>
+      <span class="pi-sep">　</span>
+      <div class="pi-item" style="flex:1;">床号：<span class="pi-val" style="max-width:6em;">${escapePrintHtml(bedNo) || '—'}</span></div>
+    </div>
+    <div class="pi-row">
+      <div class="pi-item" style="flex:2;">${patientNoLabel}：<span class="pi-val" style="min-width:8em;">${escapePrintHtml(patientNo) || '—'}</span></div>
+      <span class="pi-sep">　</span>
+      <div class="pi-item" style="flex:3;">入院日期：<span class="pi-val" style="min-width:12em;">${escapePrintHtml(admitText) || '—'}</span></div>
+      <span class="pi-sep">　</span>
+      <div class="pi-item" style="flex:3;">出院日期：<span class="pi-val" style="min-width:12em;">${escapePrintHtml(dischargeText) || '—'}</span></div>
+    </div>
   </div>
   <div class="print-body">${bodyHtml}</div>
 </body></html>
@@ -439,12 +475,6 @@ export default function EmrDeathRecordPage() {
                 <ImageIcon className="w-4 h-4 mr-1" />
                 导出图片
               </Button>
-              {isEditing && (
-                <Button variant="outline" onClick={handleSave}>
-                  <Save className="w-4 h-4 mr-1" />
-                  保存
-                </Button>
-              )}
               <Button
                 variant="default"
                 onClick={handleSubmit}
@@ -452,6 +482,10 @@ export default function EmrDeathRecordPage() {
               >
                 <CheckCircle className="w-4 h-4 mr-1" />
                 {status === 'pending-review' ? '待质控中' : status === 'completed' ? '已审核' : '提交审核'}
+              </Button>
+              <Button variant="default" onClick={handleSave}>
+                <Save className="w-4 h-4 mr-1" />
+                保存
               </Button>
             </div>
           </div>
