@@ -41,7 +41,6 @@ import { escapePrintHtml, printDocument } from './utils/print-utils';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import hospitalSeal from '@client/src/assets/business-seal.gif';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { Image } from '@client/src/components/ui/image';
 
 const STORAGE_KEY = 'emr_discharge_diagnosis';
 const DEFAULT_HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
@@ -384,8 +383,8 @@ export default function EmrDischargeDiagnosisPage() {
   .dx-title-cell { text-align: center; font-size: 18px; font-weight: bold; letter-spacing: 0.03em; padding: 1mm 2mm !important; height: 40px; }
   .dx-label { text-align: center !important; white-space: nowrap; padding: 1mm 0.5mm; font-size: 14px; }
   .dx-value { text-align: left !important; white-space: normal; word-break: break-word; padding: 1mm 1mm 1mm 1.5mm; }
-  .dx-admit-cell { text-align: center; white-space: nowrap; height: 40px; font-size: 15px; line-height: 1.55; padding: 0 2mm !important; display: flex; align-items: center; justify-content: center; box-sizing: border-box; }
-  .dx-body-cell { vertical-align: top !important; height: auto; min-height: 20mm; padding: 3.5mm 3mm 3.5mm 2mm !important; line-height: 1.9; }
+  .dx-admit-cell { text-align: center !important; vertical-align: middle; white-space: nowrap; height: 40px; font-size: 14px; line-height: 1.4; padding: 0 0.6mm !important; letter-spacing: -0.1px; }
+  .dx-body-cell { vertical-align: top !important; height: auto; min-height: 20mm; padding: 4mm 3mm 4mm 2mm !important; line-height: 1.9; }
   .dx-line { white-space: pre-wrap; padding-right: 0; font-size: 15px; }
   .dx-sign-row td { padding: 0; vertical-align: middle !important; }
   .dx-sign-row { height: auto; }
@@ -397,7 +396,7 @@ export default function EmrDischargeDiagnosisPage() {
   .dx-issue-inner { position: relative; z-index: 2; display: inline-block; }
   .dx-doctor-sign { position: relative; z-index: 2; display: flex; align-items: center; width: 100%; }
   .dx-doctor-text { position: relative; z-index: 2; }
-  .dx-seal { position: absolute; width: 42mm !important; height: 42mm !important; max-width: none !important; max-height: none !important; left: 85%; right: auto; bottom: -15.7mm; top: auto; transform: translateX(-50%); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 1; }
+  .dx-seal { position: absolute; width: 42mm !important; height: 42mm !important; max-width: none !important; max-height: none !important; left: 85%; right: auto; bottom: -15.7mm; top: auto; transform: translateX(-50%); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 0; }
   .dx-foot { margin-top: auto; padding-top: 6mm; text-align: center; font-size: 12px; color: #333; letter-spacing: 0.25em; }
 </style></head><body>
 <div class="dx-sheet">
@@ -421,8 +420,8 @@ export default function EmrDischargeDiagnosisPage() {
       <td class="dx-label">住院号</td><td colspan="3" class="dx-value">${escapePrintHtml(form.inpatientNo)}</td>
     </tr>
     <tr class="dx-time-row">
-      <td colspan="6" class="dx-admit-cell">${escapePrintHtml(formatDxDateTime(form.admissionAt))}入院</td>
-      <td colspan="4" class="dx-admit-cell">${escapePrintHtml(formatDxDateTime(form.dischargeAt))}出院</td>
+      <td colspan="6" class="dx-admit-cell">${escapePrintHtml(formatDxDateTime(form.admissionAt).replace(/\s+/g, ''))}入院</td>
+      <td colspan="4" class="dx-admit-cell">${escapePrintHtml(formatDxDateTime(form.dischargeAt).replace(/\s+/g, ''))}出院</td>
     </tr>
     <tr>
       <td colspan="10" class="dx-body-cell">
@@ -433,7 +432,7 @@ export default function EmrDischargeDiagnosisPage() {
     <tr class="dx-sign-row">
       <td colspan="10" style="padding:0;position:relative;">
         ${sealOn ? `<img class="dx-seal" src="${sealUrl}" alt="业务专用章" />` : ''}
-        <div style="position:relative;z-index:1;display:grid;grid-template-columns:20% 30% 20% 30%;min-height:36px;line-height:1.55;">
+        <div style="position:relative;z-index:2;display:grid;grid-template-columns:20% 30% 20% 30%;min-height:36px;line-height:1.55;">
           <div style="border-right:1.5px solid #000;display:flex;align-items:center;justify-content:center;padding:2.35mm 2mm;">科医生</div>
           <div class="dx-doctor-cell" style="border-right:1.5px solid #000;display:flex;align-items:center;padding:2.35mm 3mm;"><span class="dx-doctor-sign"><span class="dx-doctor-text">${escapePrintHtml(form.doctorName)}</span></span></div>
           <div style="border-right:1.5px solid #000;display:flex;align-items:center;justify-content:center;padding:2.35mm 2mm;">签发日期</div>
@@ -560,7 +559,7 @@ export default function EmrDischargeDiagnosisPage() {
         >
           <div style={{ textAlign: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px' }}>
-              <Image
+              <img
                 src={nailongEmblem}
                 alt="院徽"
                 style={{ width: '64px', height: '64px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
@@ -873,7 +872,7 @@ export default function EmrDischargeDiagnosisPage() {
           </table>
           {/* 印章挂到整张表格上定位（和打印版一致，按表宽 85.5% 落点），不再依赖单元格做相对定位 */}
           {sealOn && (
-            <Image
+            <img
               src={hospitalSeal}
               alt="业务专用章"
               className="pointer-events-none absolute opacity-90"
