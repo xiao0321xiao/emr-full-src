@@ -1,0 +1,166 @@
+.doc-print-header {
+  width: 100%;
+  margin: 0 0 16px;
+  page-break-after: avoid;
+  break-after: avoid;
+  position: relative;
+  box-sizing: border-box;
+  transition: none !important;
+}
+
+.doc-print-header .doc-header-divider {
+  display: block;
+  width: 100%;
+  height: 2px;
+  background: #1f2937;
+  margin: 12px 0 0;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.doc-print-header .doc-header-divider::before,
+.doc-print-header .doc-header-divider::after {
+  content: none !important;
+  display: none !important;
+}
+
+.doc-print-header .doc-header-row-wrap {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  overflow: visible;
+  visibility: visible;
+  transition: none !important;
+}
+
+.doc-print-header.is-ready .doc-header-row-wrap {
+  visibility: visible;
+}
+
+.doc-print-header .doc-header-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  width: 370px;
+  margin: 0 auto 4px;
+  transition: none !important;
+}
+
+.doc-print-header .doc-emblem-wrap {
+  position: absolute;
+  left: -72px;
+  top: 50%;
+  transform: translateY(-50%);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  overflow: visible;
+  visibility: visible;
+  opacity: 1;
+  transition: none !important;
+  filter: none;
+}
+
+.doc-print-header .doc-hospital-emblem {
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  object-fit: contain;
+  flex-shrink: 0;
+  display: block;
+  visibility: visible;
+  opacity: 1;
+  background: transparent;
+  transition: none !important;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+
+.doc-print-header .print-emblem-visible {
+  display: block !important;
+  visibility: visible !important;
+  opacity: 1 !important;
+}
+
+.doc-print-header .doc-hospital-names {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+  flex: 0 0 370px;
+  width: 370px;
+  min-width: 370px;
+  align-items: stretch;
+  transition: none !important;
+}
+
+.doc-print-header .doc-hospital-name-cn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: "SimHei", "黑体", "STHeiti", sans-serif;
+  font-size: 22pt;
+  font-weight: bold;
+  width: 370px;
+  color: #000;
+  line-height: 1.2;
+  letter-spacing: normal;
+  white-space: nowrap;
+  transition: none !important;
+}
+
+.doc-print-header .doc-hospital-name-cn > span {
+  display: inline-block;
+  flex: 0 0 auto;
+}
+
+.doc-print-header .doc-hospital-name-en {
+  display: block;
+  width: 370px;
+  max-width: 370px;
+  margin: 0 auto;
+  text-align: center;
+  font-size: 9.5pt;
+  color: #000;
+  font-family: "Times New Roman", Georgia, serif;
+  line-height: 1.2;
+  white-space: nowrap;
+  letter-spacing: 0;
+  transform: scaleX(0.65);
+  transform-origin: center center;
+  transition: none !important;
+}
+
+.doc-print-header .doc-record-title-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 6px;
+}
+
+.doc-print-header .doc-record-title {
+  display: inline-block;
+  font-size: 16pt;
+  font-weight: bold;
+  color: #000;
+  font-family: "SimHei", "黑体", "STHeiti", sans-serif;
+  line-height: 1.3;
+  text-align: center;
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+
+.doc-print-header .doc-record-title-en {
+  display: block;
+  font-size: 8pt;
+  color: #000;
+  margin-top: 4px;
+  font-family: Georgia, serif;
+  line-height: 1.3;
+  text-align: center;
+  letter-spacing: normal;
+  white-space: nowrap;
+  transform-origin: center top;
+}

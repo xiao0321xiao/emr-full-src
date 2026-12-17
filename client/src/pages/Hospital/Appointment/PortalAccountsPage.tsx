@@ -1,0 +1,247 @@
+import { useEffect, useMemo, useState } from 'react';
+import { Ban, CheckCircle2, KeyRound, Loader2, Plus, RefreshCw, Search, Trash2, UserRound } from 'lucide-react';
+import {
+  createPortalAccount,
+  deletePortalAccount,
+  listPortalAccounts,
+  updatePortalAccount,
+} from '@client/src/api/patientPortal';
+import type { PortalAccount } from '@client/src/api/patientPortal';
+
+const emptyForm = { name: '', email: '', password: '', idCard: '', relation: '本人' };
+
+export default function PortalAccountsPage() {
+  const [items, setItems] = useState<PortalAccount[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+  const [keyword, setKeyword] = useState('');
+  const [formOpen, setFormOpen] = useState(false);
+  const [form, setForm] = useState(emptyForm);
+  const [saving, setSaving] = useState(false);
+  const [resetTarget, setResetTarget] = useState<PortalAccount | null>(null);
+  const [resetPassword, setResetPassword] = useState('');
+
+  const load = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const data = await listPortalAccounts();
+      setItems(Array.isArray(data?.items) ? data.items : []);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '读取患者账号失败');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+  }, []);
+
+  const filtered = useMemo(() => {
+    const text = keyword.trim().toLowerCase();
+    if (!text) return items;
+    return items.filter((item) => [item.name, item.email, item.patient?.name, item.patient?.patientNo, item.patient?.idCard]
+      .filter(Boolean)
+      .some((value) => String(value).toLowerCase().includes(text)));
+  }, [items, keyword]);
+
+  const submit = async () => {
+    if (!form.name.trim() || !form.email.trim() || !form.password.trim()) {
+      setError('姓名、邮箱、密码为必填项');
+      return;
+    }
+    setSaving(true);
+    setError('');
+    try {
+      await createPortalAccount({
+        name: form.name.trim(),
+        email: form.email.trim(),
+        password: form.password,
+        idCard: form.idCard.trim() || undefined,
+        relation: form.relation,
+        status: 'active',
+      });
+      setForm(emptyForm);
+      setFormOpen(false);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '新增账号失败');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleStatus = async (account: PortalAccount) => {
+    try {
+      await updatePortalAccount(account.id, { status: account.status === 'active' ? 'disabled' : 'active' });
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '修改账号状态失败');
+    }
+  };
+
+  const remove = async (account: PortalAccount) => {
+    if (!window.confirm(`确认删除账号 ${account.name}（${account.email}）？删除后患者将无法登录。`)) return;
+    try {
+      await deletePortalAccount(account.id);
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '删除账号失败');
+    }
+  };
+
+  const savePassword = async () => {
+    if (!resetTarget || resetPassword.trim().length < 6) {
+      setError('新密码至少 6 位');
+      return;
+    }
+    try {
+      await updatePortalAccount(resetTarget.id, { password: resetPassword.trim() });
+      setResetTarget(null);
+      setResetPassword('');
+      await load();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '重置密码失败');
+    }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-slate-800">挂号端账号管理</h1>
+          <p className="mt-1 text-sm text-slate-500">统一管理患者挂号端注册账号，可新增、禁用、删除并查看患者设置的密码。</p>
+        </div>
+        <div className="ml-auto flex items-center gap-2">
+          <div className="flex h-9 items-center gap-2 rounded border border-slate-300 bg-white px-3">
+            <Search size={16} className="text-slate-400" />
+            <input
+              value={keyword}
+              onChange={(event) => setKeyword(event.target.value)}
+              placeholder="姓名 / 邮箱 / 就诊卡号"
+              className="w-56 bg-transparent text-sm outline-none"
+            />
+          </div>
+          <button type="button" onClick={() => void load()} className="flex h-9 items-center gap-1.5 rounded border border-slate-300 bg-white px-3 text-sm text-slate-600 hover:bg-slate-50">
+            <RefreshCw size={15} /> 刷新
+          </button>
+          <button type="button" onClick={() => setFormOpen(true)} className="flex h-9 items-center gap-1.5 rounded bg-blue-600 px-3 text-sm font-medium text-white hover:bg-blue-700">
+            <Plus size={16} /> 新增账号
+          </button>
+        </div>
+      </div>
+
+      {error && <div className="rounded border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-600">{error}</div>}
+
+      <div className="overflow-hidden rounded border border-slate-200 bg-white">
+        <table className="w-full table-fixed text-left text-sm">
+          <thead className="bg-slate-50 text-slate-600">
+            <tr>
+              <th className="w-[140px] px-3 py-3 font-medium">患者姓名</th>
+              <th className="w-[190px] px-3 py-3 font-medium">登录邮箱</th>
+              <th className="w-[150px] px-3 py-3 font-medium">登录密码</th>
+              <th className="px-3 py-3 font-medium">绑定就诊人</th>
+              <th className="w-[140px] px-3 py-3 font-medium">就诊卡号</th>
+              <th className="w-[90px] px-3 py-3 font-medium">状态</th>
+              <th className="w-[160px] px-3 py-3 font-medium">注册时间</th>
+              <th className="w-[190px] px-3 py-3 font-medium">操作</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100">
+            {loading ? (
+              <tr><td colSpan={8} className="py-16 text-center text-slate-400"><Loader2 className="mx-auto animate-spin" size={22} /></td></tr>
+            ) : filtered.length === 0 ? (
+              <tr><td colSpan={8} className="py-16 text-center text-slate-400">暂无患者账号，点击右上角“新增账号”创建</td></tr>
+            ) : filtered.map((account) => (
+              <tr key={account.id} className="align-top hover:bg-slate-50/60">
+                <td className="px-3 py-3">
+                  <div className="flex items-center gap-2 font-medium text-slate-800"><UserRound size={15} className="text-slate-400" />{account.name}</div>
+                  <div className="mt-1 text-xs text-slate-400">{account.relation || '本人'}</div>
+                </td>
+                <td className="px-3 py-3 text-slate-600">{account.email}</td>
+                <td className="px-3 py-3 font-mono text-slate-700">{account.password || account.maskedPassword || '—'}</td>
+                <td className="px-3 py-3">
+                  {account.patient ? (
+                    <div className="text-slate-700">
+                      <div>{account.patient.name} <span className="text-xs text-slate-400">{account.patient.gender} · {account.patient.age}岁</span></div>
+                      <div className="mt-1 text-xs text-slate-400">{account.patient.idCard || '无身份证'} {account.patient.phone ? `· ${account.patient.phone}` : ''}</div>
+                    </div>
+                  ) : <span className="text-slate-400">未绑定</span>}
+                </td>
+                <td className="px-3 py-3 font-mono text-xs text-slate-600">{account.patientNo || account.patient?.patientNo || '—'}</td>
+                <td className="px-3 py-3">
+                  <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${account.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
+                    {account.status === 'active' ? <CheckCircle2 size={12} /> : <Ban size={12} />}
+                    {account.status === 'active' ? '启用' : '禁用'}
+                  </span>
+                </td>
+                <td className="px-3 py-3 text-xs text-slate-500">{(account.createdAt || '').replace('T', ' ').slice(0, 16) || '—'}</td>
+                <td className="px-3 py-3">
+                  <div className="flex flex-wrap gap-1.5">
+                    <button type="button" onClick={() => { setResetTarget(account); setResetPassword(''); }} className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-xs text-slate-600 hover:bg-slate-100"><KeyRound size={12} /> 改密码</button>
+                    <button type="button" onClick={() => void toggleStatus(account)} className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">{account.status === 'active' ? '禁用' : '启用'}</button>
+                    <button type="button" onClick={() => void remove(account)} className="inline-flex items-center gap-1 rounded border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50"><Trash2 size={12} /> 删除</button>
+                  </div>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="text-xs text-slate-400">共 {filtered.length} 个账号。密码按医院要求明文可见，仅限管理员查看。</div>
+
+      {formOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 px-4">
+          <div className="w-full max-w-[520px] rounded-lg bg-white p-5 shadow-xl">
+            <h2 className="text-lg font-semibold text-slate-800">新增挂号端账号</h2>
+            <div className="mt-4 grid grid-cols-2 gap-3">
+              {[
+                { key: 'name', label: '患者姓名 *' },
+                { key: 'email', label: '登录邮箱 *' },
+                { key: 'password', label: '初始密码 *' },
+                { key: 'idCard', label: '身份证号' },
+              ].map((field) => (
+                <label key={field.key} className="block text-sm text-slate-600">
+                  {field.label}
+                  <input
+                    value={(form as unknown as Record<string, string>)[field.key] || ''}
+                    onChange={(event) => setForm((prev) => ({ ...prev, [field.key]: event.target.value }))}
+                    type={field.key === 'password' ? 'text' : 'text'}
+                    className="mt-1 h-9 w-full rounded border border-slate-300 px-2 text-sm outline-none focus:border-blue-500"
+                  />
+                </label>
+              ))}
+              <label className="block text-sm text-slate-600">
+                与就诊人关系
+                <select value={form.relation} onChange={(event) => setForm((prev) => ({ ...prev, relation: event.target.value }))} className="mt-1 h-9 w-full rounded border border-slate-300 px-2 text-sm outline-none">
+                  {['本人', '配偶', '子女', '父母', '其他'].map((item) => <option key={item}>{item}</option>)}
+                </select>
+              </label>
+            </div>
+            <p className="mt-3 text-xs text-slate-400">按身份证号自动匹配门诊患者；未匹配到时自动新建门诊患者档案。</p>
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setFormOpen(false)} className="h-9 rounded border border-slate-300 px-4 text-sm text-slate-600">取消</button>
+              <button type="button" disabled={saving} onClick={() => void submit()} className="h-9 rounded bg-blue-600 px-4 text-sm text-white disabled:opacity-60">{saving ? '保存中…' : '保存'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {resetTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 px-4">
+          <div className="w-full max-w-[380px] rounded-lg bg-white p-5 shadow-xl">
+            <h2 className="text-lg font-semibold text-slate-800">重置密码</h2>
+            <p className="mt-1 text-sm text-slate-500">{resetTarget.name} · {resetTarget.email}</p>
+            <input value={resetPassword} onChange={(event) => setResetPassword(event.target.value)} placeholder="输入新密码（至少 6 位）" className="mt-4 h-9 w-full rounded border border-slate-300 px-2 text-sm outline-none focus:border-blue-500" />
+            <div className="mt-5 flex justify-end gap-2">
+              <button type="button" onClick={() => setResetTarget(null)} className="h-9 rounded border border-slate-300 px-4 text-sm text-slate-600">取消</button>
+              <button type="button" onClick={() => void savePassword()} className="h-9 rounded bg-blue-600 px-4 text-sm text-white">保存</button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

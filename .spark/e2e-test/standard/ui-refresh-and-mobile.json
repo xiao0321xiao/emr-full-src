@@ -1,0 +1,1 @@
+{"cases":[{"id":1,"priority":"p0","description":"打开首页，检查量表卡片在桌面端两列布局、文字不溢出、按钮在卡片底部对齐"},{"id":2,"priority":"p0","description":"进入答题页（SDS），检查题目和选项不溢出、进度条正常、按钮可点"},{"id":3,"priority":"p0","description":"登录页检查：两个tab（登录/注册）、表单字段布局正常、主按钮居中"},{"id":4,"priority":"p1","description":"报告页检查：仪表盘半圆保持正圆不压扁、表格全宽撑满居中、标题居中"}]}

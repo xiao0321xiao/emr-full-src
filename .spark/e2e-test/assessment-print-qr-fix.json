@@ -1,0 +1,7 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开测评报告页/report/{recordId}，触发打印(console调用window.print)，预期打印预览不是空白页，报告内容可见"},
+  {"id":2,"priority":"p0","description":"打开测评报告页，预期签名区域：心理咨询师签名紧贴标签右侧无大空隙、评定者签名居中、签名区无底部横线"},
+  {"id":3,"priority":"p0","description":"打开测评页/assessment/sds，预期页面正常显示量表信息表单，不是白屏，能看到开始作答按钮"},
+  {"id":4,"priority":"p1","description":"打开HIS门诊病历列表/his/outpatient/clinic-records，预期能看到病历列表，有心理测评的病历显示专属二维码区域"},
+  {"id":5,"priority":"p1","description":"打开HIS门诊病历详情弹窗，预期心理测评结果区域能正常展示（无结果时显示暂无测评结果）"}
+]}

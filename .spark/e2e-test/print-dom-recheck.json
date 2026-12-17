@@ -1,0 +1,5 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开长期医嘱页，data-print-content内含院名+长期医嘱+表格列头"},
+  {"id":2,"priority":"p0","description":"打开病历归档清单页，data-print-content内含院名+病历归档清单标题"},
+  {"id":3,"priority":"p0","description":"打开入院记录页，#print-content内含院名+入院记录且标题不串"}
+]}

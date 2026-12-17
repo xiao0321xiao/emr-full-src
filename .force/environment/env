@@ -1,0 +1,7 @@
+SMTP_HOST=smtp.163.com
+SMTP_PORT=465
+SMTP_USER=nailongguodyrmyy@163.com
+SMTP_PASS=SCkRM3BJg32WmTPf
+SMTP_FROM=nailongguodyrmyy@163.com
+SMTP_FROM_NAME=奶龙国第一人民医院
+SMTP_SECURE=true

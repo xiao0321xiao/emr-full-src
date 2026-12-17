@@ -1,0 +1,10 @@
+const fs = require('fs');
+const recs = JSON.parse(fs.readFileSync('D:/EMR/data/local-api/emr_docs.json', 'utf8'));
+const r = recs.filter(x => String(x.docId) === '1010' && x.patientName === '黄昕柔').sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))).pop();
+const h = r.richHtml;
+const plain = h.replace(/<[^>]+>/g, '').replace(/\u00a0/g, ' ');
+console.log('--- plain with newlines');
+plain.split('\n').forEach((l, i) => console.log(i + '|' + l.slice(0, 70)));
+console.log('--- tags around 为了');
+const order = ['选择权和决定权', '查阅、复制病历', '通讯和会见', '约束、隔离', '提出申请出院', '为了您能尽快', '医护人员签名'];
+for (const p of order) console.log(p, 'plain@' + plain.indexOf(p));

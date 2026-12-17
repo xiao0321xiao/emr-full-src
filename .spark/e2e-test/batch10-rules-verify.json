@@ -1,0 +1,12 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"登录HIS，展开电子病历菜单，点击手术知情同意书，跳转到真实页面"},
+  {"id":2,"priority":"p0","description":"手术知情同意书术前诊断搜索下拉可输入'高血压'搜到ICD-10诊断"},
+  {"id":3,"priority":"p0","description":"展开手术管理菜单，点击手术记录，页面正常加载"},
+  {"id":4,"priority":"p1","description":"手术记录页术前诊断点击出现搜索下拉"},
+  {"id":5,"priority":"p1","description":"手术记录页有术后诊断字段且为搜索下拉"},
+  {"id":6,"priority":"p0","description":"展开住院管理菜单，点击医生医嘱，页面正常加载"},
+  {"id":7,"priority":"p1","description":"医嘱页有长期/临时/即刻医嘱类型切换选项"},
+  {"id":8,"priority":"p1","description":"医嘱页添加青霉素类药品时弹出皮试提示"},
+  {"id":9,"priority":"p1","description":"医嘱页医嘱列表有状态标签（待执行/已执行）"},
+  {"id":10,"priority":"p0","description":"模拟门诊病历列表页面正常加载，无测试数据"}
+]}

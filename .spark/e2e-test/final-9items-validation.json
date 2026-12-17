@@ -1,0 +1,11 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"签名切换交互：默认空白→点击显示签名→再点恢复空白"},
+  {"id":2,"priority":"p0","description":"签名与名字间距紧凑（几px）"},
+  {"id":3,"priority":"p0","description":"签名区：摆正、无横线、右对齐、列对齐、电子签名标注、裁边"},
+  {"id":4,"priority":"p0","description":"3位乐姓医生手写签名放大可辨认"},
+  {"id":5,"priority":"p0","description":"首页无运行错误"},
+  {"id":6,"priority":"p0","description":"首页点HIS卡片立即弹登录窗"},
+  {"id":7,"priority":"p1","description":"全中文抽查3处：药品名、诊断、检查项均无英文"},
+  {"id":8,"priority":"p0","description":"李仁杰病历5位医生全乐姓且签名可辨认"},
+  {"id":9,"priority":"p1","description":"年龄无岁岁、病历列表2条无重复、药品全中文"}
+]}

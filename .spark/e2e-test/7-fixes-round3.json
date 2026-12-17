@@ -1,0 +1,9 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"首页点击心理测评直接进入不弹登录"},
+  {"id":2,"priority":"p0","description":"首页点击医院系统进入HIS登录页"},
+  {"id":3,"priority":"p0","description":"科室下拉展开高度足够大可滚动"},
+  {"id":4,"priority":"p0","description":"导出图片标题顶部留白明显减少"},
+  {"id":5,"priority":"p0","description":"辅助检查空值导出留空不显示无字"},
+  {"id":6,"priority":"p1","description":"编辑页签名医生可添加和删除"},
+  {"id":7,"priority":"p1","description":"编辑页签名医生可拖拽排序"}
+]}

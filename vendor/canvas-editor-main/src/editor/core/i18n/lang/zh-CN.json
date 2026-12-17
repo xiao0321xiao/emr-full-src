@@ -1,0 +1,211 @@
+{
+  "contextmenu": {
+    "global": {
+      "cut": "剪切",
+      "copy": "复制",
+      "paste": "粘贴",
+      "selectAll": "全选",
+      "print": "打印"
+    },
+    "control": {
+      "delete": "删除控件"
+    },
+    "hyperlink": {
+      "delete": "删除链接",
+      "cancel": "取消链接",
+      "edit": "编辑链接"
+    },
+    "image": {
+      "change": "更改图片",
+      "saveAs": "另存为图片",
+      "textWrap": "文字环绕",
+      "textWrapType": {
+        "embed": "嵌入型",
+        "upDown": "上下型环绕",
+        "surround": "四周型环绕",
+        "floatTop": "浮于文字上方",
+        "floatBottom": "衬于文字下方"
+      }
+    },
+    "shape": {
+      "textWrap": "文字环绕",
+      "textWrapType": {
+        "embed": "嵌入型",
+        "upDown": "上下型环绕",
+        "floatTop": "浮于文字上方",
+        "floatBottom": "衬于文字下方"
+      }
+    },
+    "table": {
+      "insertRowCol": "插入行列",
+      "insertTopRow": "上方插入1行",
+      "insertBottomRow": "下方插入1行",
+      "insertLeftCol": "左侧插入1列",
+      "insertRightCol": "右侧插入1列",
+      "deleteRowCol": "删除行列",
+      "deleteRow": "删除1行",
+      "deleteCol": "删除1列",
+      "deleteTable": "删除整个表格",
+      "mergeCell": "合并单元格",
+      "mergeCancelCell": "取消合并",
+      "autoFitToContent": "根据内容自动调整表格",
+      "autoFitToPage": "根据窗口自动调整表格",
+      "verticalAlign": "垂直对齐",
+      "verticalAlignTop": "顶端对齐",
+      "verticalAlignMiddle": "垂直居中",
+      "verticalAlignBottom": "底端对齐",
+      "display": "排版方式",
+      "displayInline": "独占行",
+      "displayBlock": "非独占行",
+      "border": "表格边框",
+      "borderAll": "所有框线",
+      "borderEmpty": "无框线",
+      "borderDash": "虚框线",
+      "borderExternal": "外侧框线",
+      "borderInternal": "内侧框线",
+      "borderTd": "单元格边框",
+      "borderTdTop": "上边框",
+      "borderTdRight": "右边框",
+      "borderTdBottom": "下边框",
+      "borderTdLeft": "左边框",
+      "borderTdForward": "正斜线",
+      "borderTdBack": "反斜线"
+    }
+  },
+  "datePicker": {
+    "now": "此刻",
+    "confirm": "确定",
+    "return": "返回日期",
+    "timeSelect": "时间选择",
+    "weeks": {
+      "sun": "日",
+      "mon": "一",
+      "tue": "二",
+      "wed": "三",
+      "thu": "四",
+      "fri": "五",
+      "sat": "六"
+    },
+    "year": "年",
+    "month": "月",
+    "months": {
+      "jan": "1月",
+      "feb": "2月",
+      "mar": "3月",
+      "apr": "4月",
+      "may": "5月",
+      "jun": "6月",
+      "jul": "7月",
+      "aug": "8月",
+      "sep": "9月",
+      "oct": "10月",
+      "nov": "11月",
+      "dec": "12月"
+    },
+    "hour": "时",
+    "minute": "分",
+    "second": "秒"
+  },
+  "frame": {
+    "header": "页眉",
+    "footer": "页脚"
+  },
+  "pageBreak": {
+    "displayName": "分页符"
+  },
+  "zone": {
+    "headerTip": "双击编辑页眉",
+    "footerTip": "双击编辑页脚"
+  },
+  "accessibility": {
+    "selected": "选中：",
+    "input": "输入："
+  },
+  "trace": {
+    "insert": "新增内容",
+    "delete": "删除内容",
+    "author": "作者",
+    "time": "时间",
+    "unknownAuthor": "未知作者"
+  },
+  "shape": {
+    "category": {
+      "line": "线条",
+      "rect": "矩形",
+      "basic": "基本形状",
+      "arrow": "箭头",
+      "equation": "公式形状",
+      "flowchart": "流程图",
+      "starBanner": "星形与旗帜",
+      "callout": "标注"
+    },
+    "type": {
+      "line": "直线",
+      "lineArrow": "箭头",
+      "lineDoubleArrow": "双向箭头",
+      "elbowConnector": "肘形连接符",
+      "curvedConnector": "曲线连接符",
+      "rect": "矩形",
+      "roundRect": "圆角矩形",
+      "snipRect": "剪去单角的矩形",
+      "ellipse": "椭圆",
+      "triangle": "等腰三角形",
+      "rightTriangle": "直角三角形",
+      "diamond": "菱形",
+      "pentagon": "五边形",
+      "hexagon": "六边形",
+      "octagon": "八边形",
+      "parallelogram": "平行四边形",
+      "trapezoid": "梯形",
+      "cross": "十字形",
+      "ring": "圆环",
+      "heart": "心形",
+      "cloud": "云形",
+      "rightArrow": "右箭头",
+      "leftArrow": "左箭头",
+      "upArrow": "上箭头",
+      "downArrow": "下箭头",
+      "leftRightArrow": "左右箭头",
+      "upDownArrow": "上下箭头",
+      "quadArrow": "四向箭头",
+      "mathPlus": "加号",
+      "mathMinus": "减号",
+      "mathMultiply": "乘号",
+      "mathDivide": "除号",
+      "mathEqual": "等号",
+      "mathNotEqual": "不等号",
+      "flowchartProcess": "过程",
+      "flowchartDecision": "决策",
+      "flowchartTerminator": "终止",
+      "flowchartData": "数据",
+      "flowchartDocument": "文档",
+      "flowchartDatabase": "数据库",
+      "flowchartManualOperation": "手动操作",
+      "flowchartPreparation": "准备",
+      "star4": "四角星",
+      "star5": "五角星",
+      "star6": "六角星",
+      "ribbon": "丝带",
+      "wave": "波形旗帜",
+      "rectCallout": "矩形标注",
+      "roundRectCallout": "圆角矩形标注",
+      "ovalCallout": "椭圆形标注",
+      "cloudCallout": "云形标注"
+    }
+  },
+  "validate": {
+    "required": "该字段为必填项",
+    "minLength": "最小长度为 {min}",
+    "maxLength": "最大长度为 {max}",
+    "pattern": "格式不正确",
+    "invalidNumber": "请输入有效数值",
+    "min": "最小值为 {min}",
+    "max": "最大值为 {max}",
+    "integer": "必须为整数",
+    "precision": "最多 {precision} 位小数",
+    "minDate": "日期不能早于 {date}",
+    "maxDate": "日期不能晚于 {date}",
+    "minChecked": "至少选择 {count} 项",
+    "maxChecked": "最多选择 {count} 项"
+  }
+}

@@ -1,0 +1,7 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"首次病程记录页加载，预期表头横排居中+A4容器+日期格式化"},
+  {"id":2,"priority":"p0","description":"手术记录页加载，预期患者信息已显示（无'未选择'）"},
+  {"id":3,"priority":"p0","description":"通用文书新建（模板管理点新建），预期表单正常渲染不报页面加载错误"},
+  {"id":4,"priority":"p0","description":"再次入院记录页加载，预期标题为第1次入院记录"},
+  {"id":5,"priority":"p1","description":"入院记录页点编辑，预期切换到编辑态可输入"}
+]}

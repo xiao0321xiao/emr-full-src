@@ -1,0 +1,7 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"HIS门诊病历李仁杰详情签名区右对齐、无横线、有电子签名标注、可点击切换"},
+  {"id":2,"priority":"p0","description":"打印预览签名区右对齐、摆正、无下划线、药品全中文"},
+  {"id":3,"priority":"p0","description":"年龄无岁岁重复显示"},
+  {"id":4,"priority":"p0","description":"门诊病历列表共2条无重复（李仁杰+学习）"},
+  {"id":5,"priority":"p0","description":"5位医生全为乐姓两字名且签名可辨认"}
+]}

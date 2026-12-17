@@ -1,0 +1,1374 @@
+@import 'tailwindcss';
+@import '@lark-apaas/client-toolkit/lib/index.css';
+@import "tw-animate-css";
+@import "./tailwind-theme.css";
+@import "./typography.css";
+
+@config "../../tailwind.config.ts";
+
+/* 金额数字：使用系统无衬线字体，确保数字比例正常不变扁 */
+.amount-nums {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  font-variant-numeric: tabular-nums;
+  font-stretch: normal;
+  letter-spacing: 0;
+}
+
+/* 按钮不换行：操作栏按钮文字压缩时保持单行 */
+.btn-nowrap {
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-width: max-content;
+}
+
+/* 隐藏滚动条但仍可滚动（滚轮/触摸板） */
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
+/* 病历查看/预览范围内全局隐藏滚动条（滚轮仍可滚动）*/
+html body .clinic-preview-scope,
+html body .clinic-preview-scope * {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+  scrollbar-gutter: stable none !important;
+}
+html body .clinic-preview-scope::-webkit-scrollbar,
+html body .clinic-preview-scope *::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
+  background: transparent !important;
+}
+html body .clinic-preview-scope::-webkit-scrollbar-track,
+html body .clinic-preview-scope *::-webkit-scrollbar-track {
+  background: transparent !important;
+  display: none !important;
+}
+html body .clinic-preview-scope::-webkit-scrollbar-thumb,
+html body .clinic-preview-scope *::-webkit-scrollbar-thumb {
+  display: none !important;
+  background: transparent !important;
+}
+
+/* 报告基础样式（与 ReportContent 一致） */
+#report-content {
+  font-family: "SimSun", "宋体", "Microsoft YaHei", "Noto Serif SC", "Source Han Serif CN", serif;
+  font-size: 14px;
+  line-height: 1.6;
+  color: #333;
+  background: #fff;
+  width: 210mm;
+  min-height: 297mm;
+  padding: 20mm 15mm;
+  margin: 0 auto;
+  box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+  box-sizing: border-box;
+  position: relative;
+}
+
+/* 移动端响应式：报告内容自适应 */
+@media (max-width: 768px) {
+  #report-content {
+    width: 100% !important;
+    padding: 20px 16px !important;
+    min-height: auto !important;
+    box-shadow: none !important;
+    font-size: 13px;
+  }
+  #report-content table {
+    font-size: 11px !important;
+  }
+  #report-content .report-title {
+    font-size: 16px !important;
+  }
+}
+
+/* ========== 暗黑模式基础样式 ========== */
+html {
+  background-color: var(--background);
+  color: var(--foreground);
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+body {
+  background-color: var(--background);
+  color: var(--foreground);
+  min-height: 100vh;
+}
+
+/* 打印时强制浅色模式 */
+@media print {
+  html, body {
+    background: white !important;
+    color: black !important;
+  }
+}
+
+/* 全局多行输入框：默认支持垂直拉伸 + 内容自动撑高 */
+textarea {
+  resize: vertical;
+  field-sizing: content;
+  min-height: 1.5rem;
+}
+
+/* 隐藏原生 date/time/color 输入框的下拉小图标 */
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator,
+input[type="month"]::-webkit-calendar-picker-indicator {
+  display: none !important;
+  -webkit-appearance: none !important;
+  opacity: 0 !important;
+  width: 0 !important;
+  height: 0 !important;
+  margin: 0 !important;
+  padding: 0 !important;
+}
+input[type="date"],
+input[type="datetime-local"],
+input[type="time"],
+input[type="month"] {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  background-position: right center;
+}
+
+/* 打印时 textarea 不允许拉伸（保持编辑后的高度打印即可） */
+@media print {
+  textarea {
+    resize: none !important;
+  }
+}
+
+/* 全局滚动条美化 */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #f1f5f9;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #cbd5e0;
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #a0aec0;
+}
+
+/* 打印样式 - A4 适配，隐藏所有导航/按钮，只留报告内容 */
+@media print {
+  html, body {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+    color-adjust: exact !important;
+    min-height: auto !important;
+    height: auto !important;
+  }
+
+  /* 全局隐藏导航、侧边栏、按钮、操作区等非报告内容 */
+  header,
+  nav,
+  footer,
+  aside,
+  .print\:hidden,
+  [data-print="hide"],
+  [class*="print:hidden"] {
+    display: none !important;
+    height: 0 !important;
+    width: 0 !important;
+    overflow: hidden !important;
+    visibility: hidden !important;
+    position: absolute !important;
+    top: -9999px !important;
+    left: -9999px !important;
+  }
+
+  /* 隐藏所有操作按钮和工具栏 */
+  button,
+  [role="button"],
+  .sticky,
+  .fixed,
+  .absolute {
+    /* 只隐藏position类的非报告元素，避免隐藏报告内的绝对定位 */
+  }
+
+  /* Layout组件的最外层容器：打印时重置背景和padding */
+  body > div,
+  #root,
+  #root > div,
+  #root > div > div,
+  .min-h-screen,
+  .flex.flex-col,
+  main.flex-1 {
+    background: #fff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: auto !important;
+    height: auto !important;
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    flex: none !important;
+  }
+
+  /* 报告容器铺满打印页 */
+  #report-content {
+    box-shadow: none !important;
+    border: none !important;
+    max-width: none !important;
+    width: 100% !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    min-height: auto !important;
+    background: #fff !important;
+    font-size: 12pt;
+    line-height: 1.5;
+  }
+
+  /* 任务综合报告容器也去阴影 */
+  [ref*="reportRef"],
+  .shadow-lg,
+  .shadow-sm {
+    box-shadow: none !important;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 20mm;
+    @bottom-center {
+      content: "第 " counter(page) " 页 共 " counter(pages) " 页";
+      font-size: 9pt;
+      color: #666;
+    }
+  }
+
+  /* 表格跨页处理 */
+  #report-content table {
+    page-break-inside: auto;
+    border-collapse: collapse !important;
+  }
+  #report-content tr {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
+  #report-content thead {
+    display: table-header-group;
+  }
+  #report-content tfoot {
+    display: table-footer-group;
+  }
+
+  /* 诊断提示和建议框不要跨页断开 */
+  #report-content [style*="border-left"] {
+    page-break-inside: avoid;
+  }
+
+  /* 图表整体（标题+图+图例）不跨页拆分 */
+  #report-content .chart-block {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    display: block !important;
+  }
+  #report-content canvas {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    max-width: 100% !important;
+  }
+  #report-content img {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    max-width: 100% !important;
+  }
+  /* 打印时图表高度压缩，保证整图在同一页内 */
+  #report-content .chart-bar-factors canvas {
+    max-height: 180px !important;
+  }
+  #report-content .chart-gauge canvas {
+    max-height: 160px !important;
+  }
+  #report-content .chart-item-scores canvas {
+    max-height: 180px !important;
+  }
+
+  /* ========== 打印签名：隐藏名字，显示空白横线 ========== */
+  /* 单量表报告：用最具体的选择器 + !important 覆盖内联样式 */
+  #report-content span.signature-name,
+  #report-content .signature-name {
+    display: none !important;
+    font-size: 0 !important;
+    color: transparent !important;
+    width: 0 !important;
+    height: 0 !important;
+    overflow: hidden !important;
+    visibility: hidden !important;
+  }
+  #report-content span.signature-line,
+  #report-content .signature-line {
+    display: inline-block !important;
+    width: 150px !important;
+    border-bottom: 1px solid #333 !important;
+    height: 1em !important;
+    vertical-align: middle !important;
+    margin-left: 4px !important;
+  }
+  /* 综合任务报告：最具体选择器覆盖内联样式 */
+  .task-report-body span.signature-name,
+  .task-report-body .signature-name {
+    display: none !important;
+    font-size: 0 !important;
+    color: transparent !important;
+    width: 0 !important;
+    height: 0 !important;
+    overflow: hidden !important;
+    visibility: hidden !important;
+  }
+  .task-report-body span.signature-line,
+  .task-report-body .signature-line {
+    display: inline-block !important;
+    width: 150px !important;
+    border-bottom: 1px solid #333 !important;
+    height: 1em !important;
+    vertical-align: middle !important;
+    margin-left: 4px !important;
+  }
+
+  /* ========== 水印防御（最狠方案） ========== */
+  /* 1. 所有元素背景图全部清空 */
+  * {
+    background-image: none !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  /* 2. 所有伪元素背景/内容清空 */
+  *::before,
+  *::after {
+    background-image: none !important;
+    content: none !important;
+  }
+  /* 3. 常见水印类名/属性隐藏 */
+  [class*="watermark"],
+  [class*="Watermark"],
+  [class*="WATERMARK"],
+  [class*="badge"],
+  [class*="Badge"],
+  [class*="ai-generated"],
+  [class*="aiGenerated"],
+  [class*="AiGenerated"],
+  [class*="AIGenerated"],
+  [class*="doubao"],
+  [class*="Doubao"],
+  [data-watermark],
+  [data-badge],
+  [data-ai-badge],
+  [data-doubao] {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    width: 0 !important;
+    height: 0 !important;
+    overflow: hidden !important;
+    position: absolute !important;
+    left: -9999px !important;
+    top: -9999px !important;
+    pointer-events: none !important;
+  }
+  /* 4. 固定/绝对定位的漂浮元素（水印常用fixed）：超出报告容器的隐藏 */
+  #report-content,
+  .task-report-body {
+    overflow: hidden !important;
+    position: relative !important;
+  }
+  /* 5. 标题栏裁掉可能溢出的角标 */
+  .report-scale-header {
+    overflow: hidden !important;
+  }
+
+  /* ========== JS物理分页打印样式 ========== */
+  /* 直接在真实DOM上加分页符，不使用克隆体 */
+
+  /* 综合报告打印样式 */
+  .task-report-body {
+    box-shadow: none !important;
+    border: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: auto !important;
+    background: #fff !important;
+    font-family: "SimSun", "宋体", serif !important;
+    color: #1a1a1a !important;
+    font-size: 12pt;
+    line-height: 1.6;
+  }
+
+  /* 单量表报告打印样式 */
+  #report-content {
+    box-shadow: none !important;
+    border: none !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    min-height: auto !important;
+    background: #fff !important;
+    font-family: "SimSun", "宋体", serif !important;
+    color: #1a1a1a !important;
+    font-size: 12pt;
+    line-height: 1.6;
+  }
+
+  /* 重置所有分页属性（全auto，由JS插入的物理分页符接管） */
+  .task-report-body, .task-report-body *,
+  #report-content, #report-content * {
+    page-break-before: auto !important;
+    page-break-after: auto !important;
+    page-break-inside: auto !important;
+    break-before: auto !important;
+    break-after: auto !important;
+    break-inside: auto !important;
+    orphans: 1 !important;
+    widows: 1 !important;
+    box-decoration-break: slice !important;
+    -webkit-box-decoration-break: slice !important;
+  }
+  /* JS插入的物理分页符：强制换页 */
+  .js-page-break {
+    page-break-before: always !important;
+    break-before: page !important;
+    height: 0 !important;
+    line-height: 0 !important;
+    font-size: 0 !important;
+    display: block !important;
+    width: 100% !important;
+  }
+  /* 维度分析（表格+因子图）打印时独立起页：与导出图片分页保持一致，
+     否则「专业建议+签名」会被挤到下一页，只剩一两行大字空白页 */
+  #report-content .report-section-factors {
+    page-break-before: always !important;
+    break-before: page !important;
+  }
+  /* 图表不切 */
+  .task-report-body canvas,
+  .task-report-body img,
+  .task-report-body svg,
+  #report-content canvas,
+  #report-content img,
+  #report-content svg {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+    max-width: 100% !important;
+  }
+  /* 表头跨页重复 */
+  .task-report-body thead,
+  #report-content thead {
+    display: table-header-group !important;
+  }
+  /* 表格字号 */
+  .task-report-body table,
+  #report-content table {
+    font-size: 11pt !important;
+    width: 100% !important;
+  }
+  .task-report-body table th,
+  .task-report-body table td,
+  #report-content table th,
+  #report-content table td {
+    padding: 4px 8px !important;
+    word-break: break-all !important;
+  }
+  /* 签名横线：打印时确保显示 */
+  .task-report-body .signature-line,
+  #report-content .signature-line {
+    display: inline-block !important;
+    width: 150px !important;
+    border-bottom: 1px solid #333 !important;
+  }
+  /* 隐藏页码指示器（由@page页脚接管） */
+  .task-report-body .print-page-indicator,
+  #report-content .print-page-indicator {
+    display: none !important;
+  }
+
+  /* ========== HIS 门诊病历打印样式 ========== */
+  /* 全局隐藏非打印内容 */
+  body * {
+    visibility: hidden !important;
+  }
+  #print-content,
+  #print-content *,
+  #report-content,
+  #report-content *,
+  [data-print-content],
+  [data-print-content] * {
+    visibility: visible !important;
+  }
+
+  #print-content,
+  #report-content,
+  [data-print-content] {
+    position: absolute !important;
+    left: 0 !important;
+    top: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    max-width: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    border: none !important;
+    overflow: visible !important;
+    color: #1a202c !important;
+    font-size: 11pt;
+    line-height: 1.55;
+    page-break-inside: auto !important;
+    break-inside: auto !important;
+  }
+
+  #print-content > div {
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  #print-content h3,
+  #print-content .section-title {
+    page-break-after: avoid;
+  }
+
+  #print-content input,
+  #print-content textarea,
+  #print-content select {
+    border: none !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    color: #1a202c !important;
+    padding: 2px 0 !important;
+    resize: none !important;
+  }
+
+  /* 去掉卡片阴影和边框 */
+  #print-content .shadow-sm,
+  #print-content .shadow-md,
+  #print-content .shadow-lg {
+    box-shadow: none !important;
+  }
+
+  #print-content .bg-slate-50,
+  #print-content [class*="bg-slate-50"] {
+    background: transparent !important;
+  }
+
+  /* 消除卡片类元素的 page-break-inside: avoid 造成的大块空白 */
+  #print-content .card,
+  #print-content [class*="card"],
+  #print-content > div {
+    page-break-inside: auto !important;
+    break-inside: auto !important;
+    margin-bottom: 0 !important;
+  }
+
+  /* section 间距紧凑 */
+  #print-content .section,
+  #print-content section,
+  #print-content [class*="section"] {
+    margin-bottom: 6px !important;
+  }
+
+  /* 列表紧凑排版 */
+  #print-content ul,
+  #print-content ol,
+  #print-content li {
+    margin-top: 2px !important;
+    margin-bottom: 2px !important;
+    line-height: 1.45 !important;
+  }
+
+  /* 段落行高收紧 */
+  #print-content p,
+  #print-content div {
+    line-height: 1.5 !important;
+  }
+
+  /* 量表免责声明（打印版底部） */
+  #print-content .scale-disclaimer {
+    font-size: 9pt !important;
+    color: #999 !important;
+    text-align: center !important;
+    margin-top: 16px !important;
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* 表格跨页处理 */
+  #print-content table {
+    page-break-inside: auto;
+    border-collapse: collapse !important;
+    font-size: 10pt !important;
+    width: 100% !important;
+  }
+  #print-content thead {
+    display: table-header-group !important;
+  }
+  #print-content tr {
+    page-break-inside: avoid;
+    page-break-after: auto;
+  }
+  #print-content th,
+  #print-content td {
+    border-color: #cbd5e0 !important;
+    padding: 4px 6px !important;
+  }
+
+  /* 打印抬头 */
+  #print-content .print-header {
+    page-break-after: avoid !important;
+  }
+
+  /* 患者信息栏紧凑 */
+  #print-content .patient-info-bar {
+    page-break-after: avoid !important;
+    font-size: 10.5pt;
+  }
+
+  /* 心理测评二维码不跨页断开 */
+  #print-content .psych-qr-block {
+    page-break-inside: avoid !important;
+    break-inside: avoid !important;
+  }
+
+  /* 页脚（屏幕版可见但灰色，打印版由@page接管页码显示） */
+  #print-content .print-footer-block {
+    font-size: 9pt !important;
+    color: #999 !important;
+    display: none !important;
+  }
+
+  @page {
+    size: A4 portrait;
+    margin: 20mm;
+    counter-increment: page;
+    @bottom-center {
+      content: "第 " counter(page) " 页 共 " counter(pages) " 页";
+      font-size: 9pt;
+      color: #666;
+    }
+  }
+
+  /* ========== 打印表格统一规范 ========== */
+  #print-content .print-table,
+  .print-table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+    table-layout: fixed;
+    font-size: 10.5pt !important;
+    line-height: 1.5;
+    color: #1a202c !important;
+    page-break-inside: auto;
+  }
+  #print-content .print-table th,
+  #print-content .print-table td,
+  .print-table th,
+  .print-table td {
+    border: 0.5pt solid #1a202c !important;
+    padding: 6px 8px !important;
+    vertical-align: middle !important;
+    text-align: left;
+    word-break: break-word;
+  }
+  #print-content .print-table th,
+  .print-table th {
+    font-weight: normal !important;
+    background: transparent !important;
+    text-align: right;
+    white-space: nowrap;
+    padding-right: 8px !important;
+  }
+  #print-content .print-table th.label-cell,
+  .print-table th.label-cell {
+    width: 80px;
+    text-align: right;
+  }
+  #print-content .print-table tr,
+  .print-table tr {
+    height: auto;
+    page-break-inside: avoid;
+  }
+
+  /* ========== 打印输入框统一规范 ========== */
+  #print-content .print-input,
+  #print-content input.print-input,
+  #print-content textarea.print-input,
+  #print-content select.print-input {
+    border: 1px solid #1a202c !important;
+    background: transparent !important;
+    box-shadow: none !important;
+    outline: none !important;
+    color: #000 !important;
+    padding: 6px 8px !important;
+    font-size: 10.5pt !important;
+    line-height: 1.5 !important;
+    border-radius: 0 !important;
+    box-sizing: border-box !important;
+    width: 100%;
+    vertical-align: middle;
+    resize: none;
+  }
+  /* 同类多行输入框等高（搭配 print-input-group 使用） */
+  #print-content .print-input-group .print-input-textarea {
+    height: 80px !important;
+  }
+
+  /* ========== 打印标签统一规范（单行不折行 + 中文冒号） ========== */
+  #print-content .print-label,
+  #print-content label.print-label,
+  #print-content .print-table th.label-cell {
+    white-space: nowrap !important;
+    font-weight: normal !important;
+    color: #000 !important;
+    text-align: right;
+    vertical-align: middle;
+    padding-right: 4px;
+  }
+  /* 信息栏标签与值基线对齐 */
+  #print-content .print-label-row {
+    display: flex;
+    align-items: baseline;
+    gap: 4px;
+    flex-wrap: nowrap;
+  }
+  #print-content .print-label-row .print-label {
+    flex-shrink: 0;
+  }
+  #print-content .print-label-row .print-value {
+    flex: 1;
+    min-width: 0;
+    border-bottom: 1px solid #94a3b8;
+    line-height: 1.5;
+    word-break: break-word;
+  }
+
+  /* ========== 住院证打印专用 ========== */
+  /* 打印住院证时隐藏 Dialog 遮罩和头部/底部，只显示内容区 */
+  body:has(#hospital-cert-print-area) [data-radix-dialog-overlay],
+  body:has(#hospital-cert-print-area) [data-radix-dialog-close],
+  body:has(#hospital-cert-print-area) [role="dialog"] header,
+  body:has(#hospital-cert-print-area) [role="dialog"] footer {
+    display: none !important;
+  }
+  body:has(#hospital-cert-print-area) [role="dialog"] {
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+  }
+  body:has(#hospital-cert-print-area) [data-radix-dialog-content] {
+    position: static !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    height: auto !important;
+    max-height: none !important;
+    border: none !important;
+    box-shadow: none !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: transparent !important;
+  }
+  #hospital-cert-print-area {
+    display: block !important;
+    width: 100% !important;
+    page-break-inside: avoid;
+  }
+} /* 关闭 @media print */
+
+/* ============================================================
+ * 打印共享组件样式（屏幕预览 + 打印通用）
+ * A4Preview 内的文书使用这些类名即可获得与打印一致的
+ * 表格/输入框/标签规范
+ * ============================================================ */
+
+/* 统一表格：1px 边框、列宽按比例、行高一致、表头标签右对齐 */
+.print-table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 10.5pt;
+  line-height: 1.5;
+  color: #1a202c;
+}
+.print-table th,
+.print-table td {
+  border: 1px solid #1a202c;
+  padding: 6px 8px;
+  vertical-align: middle;
+  text-align: left;
+  word-break: break-word;
+  box-sizing: border-box;
+}
+.print-table th {
+  font-weight: normal;
+  background: transparent;
+  text-align: right;
+  white-space: nowrap;
+  padding-right: 8px;
+}
+.print-table th.label-cell {
+  width: 80px;
+  text-align: right;
+}
+/* 打印态 0.5pt 边框 */
+@media print {
+  .print-table th,
+  .print-table td {
+    border-width: 0.5pt !important;
+  }
+}
+
+/* 统一输入框：1px 边框、统一内边距、文字垂直居中、不压线 */
+.print-input {
+  border: 1px solid #1a202c;
+  background: transparent;
+  padding: 6px 8px;
+  font-size: 14px;
+  line-height: 1.5;
+  border-radius: 0;
+  box-sizing: border-box;
+  width: 100%;
+  vertical-align: middle;
+  color: #1a202c;
+  outline: none;
+}
+.print-input:focus {
+  outline: none;
+  border-color: #2b6cb0;
+}
+textarea.print-input {
+  resize: vertical;
+  min-height: 60px;
+}
+
+/* 同类多行输入框等高容器：组内所有 textarea 统一高度 */
+.print-input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.print-input-group .print-input-textarea {
+  height: 80px;
+  resize: none;
+}
+
+/* 统一标签：单行不折行、带中文冒号、基线对齐
+ * 使用示例：<span class="print-label">姓 名：</span>
+ * 注意：冒号用中文全角「：」，不要用半角「:」
+ */
+.print-label {
+  white-space: nowrap;
+  color: #1a202c;
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: baseline;
+}
+
+/* 标签+值 行：标签基线对齐值文本，框不高于标签 */
+.print-label-row {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+.print-label-row .print-label {
+  flex-shrink: 0;
+  text-align: right;
+}
+.print-label-row .print-value {
+  flex: 1;
+  min-width: 0;
+  line-height: 1.5;
+  word-break: break-word;
+}
+
+/* 信息栏标签值带下划线样式 */
+.print-value-underline {
+  border-bottom: 1px solid #94a3b8;
+  padding: 0 4px 2px 4px;
+  min-height: 1.5em;
+  display: inline-block;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* ============================================================
+ * DocFormPage 文书表单渲染层统一规范
+ * 作用范围：[data-print-content] 内 renderFormSections 渲染的所有字段
+ * 内容：边框统一、标签对齐、同类框等高同宽、统一内边距、打印一致
+ * ============================================================ */
+
+/* --- 分节标题：无框、无底线、加粗，靠留白分隔 --- */
+[data-print-content] > div > div.mb-5 > div.font-bold,
+[data-print-content] .section-title {
+  margin-top: 16px !important;
+  margin-bottom: 8px !important;
+  padding-bottom: 0 !important;
+  border-bottom: none !important;
+  line-height: 1.6;
+  font-weight: 700 !important;
+}
+
+/* 分节标题类（编辑态+查看态通用） */
+.doc-section-title {
+  font-weight: 700;
+  font-size: 14px;
+  margin-top: 16px;
+  margin-bottom: 8px;
+  padding: 0;
+  background: none;
+  border: none;
+  border-bottom: none;
+  text-align: left;
+}
+
+/* --- 字段行（非 stacked）：标签与框基线对齐，框顶不高于标签 --- */
+[data-print-content] .grid > div.items-baseline {
+  align-items: flex-start !important;
+  gap: 4px !important;
+}
+
+/* --- 字段行（stacked / textarea / 长标签）：标签独占一行，输入框通栏 --- */
+[data-print-content] .grid > div.flex-col {
+  flex-direction: column !important;
+  align-items: stretch !important;
+  gap: 4px !important;
+}
+[data-print-content] .grid > div.flex-col > span {
+  margin-bottom: 2px;
+  line-height: 1.5;
+}
+
+/* --- 所有 textarea：统一边框 1px、统一内边距 6px 8px、行高一致 --- */
+[data-print-content] textarea {
+  border: 1px solid #d5dbe5 !important;
+  border-radius: 4px !important;
+  padding: 6px 8px !important;
+  font-size: 14px !important;
+  line-height: 1.6 !important;
+  background: #fff !important;
+  color: #1a202c !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  min-height: 80px !important;
+  resize: vertical !important;
+}
+
+/* --- 所有单行文本/数字输入框：小方框样式 --- */
+[data-print-content] input[type="text"],
+[data-print-content] input[type="number"],
+[data-print-content] textarea.doc-field-input {
+  border: 1px solid #d5dbe5 !important;
+  border-radius: 4px !important;
+  padding: 6px 8px !important;
+  font-size: 14px !important;
+  line-height: 1.6 !important;
+  min-height: auto !important;
+  box-sizing: border-box !important;
+  color: #1a202c !important;
+  background: #fff !important;
+  white-space: normal !important;
+  overflow: hidden !important;
+  resize: none !important;
+}
+
+/* 单行/短文本域：去掉上下内边距，保证首行与标签基线对齐 */
+[data-print-content] textarea.doc-field-input {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+}
+
+/* 多行文本域：首行文字与左侧标题顶线对齐，左侧文字与标题左边线对齐 */
+textarea.doc-field-textarea {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  padding-inline-start: 0 !important;
+  padding-inline-end: 6px !important;
+  line-height: 1.6 !important;
+}
+
+[data-print-content] textarea.doc-field-textarea {
+  padding-top: 0 !important;
+  padding-bottom: 0 !important;
+  line-height: 1.6 !important;
+}
+
+/* 分数/数字类输入框：拉满列宽 */
+[data-print-content] .doc-field-score {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* 短文本输入框：默认 flex-1，拉满列宽 */
+[data-print-content] .doc-field-text {
+  flex: 1 1 auto !important;
+  min-width: 0 !important;
+  width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+/* --- 所有下拉选择器：与文本输入框高度、字号一致（屏幕态去边框，仅保留下划线样式） --- */
+[data-print-content] [data-radix-select-trigger],
+[data-print-content] [role="combobox"] {
+  border: none !important;
+  border-radius: 0 !important;
+  min-height: auto !important;
+  font-size: 14px !important;
+  line-height: 1.6 !important;
+  box-sizing: border-box !important;
+}
+
+/* --- 下划线字段内的按钮（药品/检查/手术/日期/科室等选择器）：屏幕态也去方框底色，只留下划线 --- */
+[data-print-content] .doc-underline-field button {
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  height: auto !important;
+  min-height: 1.8em !important;
+  padding: 2px 0 !important;
+}
+[data-print-content] .doc-underline-field button > span {
+  justify-content: flex-start !important;
+}
+
+/* --- 日期字段内的时间输入：屏幕态也去方框，只保留外层虚线下划线 --- */
+[data-print-content] .doc-date-field input,
+[data-print-content] .doc-date-field input[type="text"],
+[data-print-content] .doc-date-field input[type="time"] {
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  box-shadow: none !important;
+  outline: none !important;
+  padding: 2px 0 !important;
+  height: auto !important;
+}
+
+/* --- 标签文字：基线与框内首行文字对齐，不上飘 --- */
+[data-print-content] .grid > div > span:first-child,
+[data-print-content] .grid > div > span.text-slate-700 {
+  padding-top: 7px;
+  line-height: 1.6;
+  font-size: 14px;
+  color: #334155 !important;
+  flex-shrink: 0;
+}
+
+/* 上下堆叠字段：标签独占一行，不再额外下压 7px，保证与下方方框首行顶线对齐 */
+[data-print-content] .doc-stacked-field > span:first-child {
+  padding-top: 0 !important;
+  line-height: 1.6 !important;
+}
+
+/* --- 同类 textarea 等高：同一 section 内的 textarea 强制相同高度 --- */
+/* 使用 CSS 变量 + min-height 约束；配合 JS 侧相同的 min-height 默认值 */
+[data-print-content] .grid textarea {
+  min-height: 80px !important;
+}
+
+/* --- 打印时：边框统一为 0.5pt（约 1px 屏幕显示），保持一致 --- */
+@media print {
+  [data-print-content] textarea {
+    border: 1px solid #1a202c !important;
+    box-shadow: none !important;
+    outline: none !important;
+    color: #1a202c !important;
+    background: #fff !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+  [data-print-content] input[type="text"],
+  [data-print-content] input[type="number"] {
+    border: 1px solid #1a202c !important;
+    border-radius: 0 !important;
+    padding: 1px 6px !important;
+    color: #1a202c !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    outline: none !important;
+    width: auto !important;
+    min-height: 1.6em !important;
+    height: auto !important;
+    overflow: visible !important;
+    field-sizing: content !important;
+    resize: none !important;
+  }
+  /* 填表式编辑器：打印时保留黑色方框，短文本与多行文本都不裁切 */
+  [data-print-content] textarea.doc-field-input,
+  [data-print-content] textarea.doc-field-textarea {
+    border: 1px solid #1a202c !important;
+    border-radius: 0 !important;
+    padding: 1px 6px !important;
+    color: #1a202c !important;
+    background: #fff !important;
+    box-shadow: none !important;
+    outline: none !important;
+    min-height: 1.8em !important;
+    height: auto !important;
+    max-height: none !important;
+    overflow: visible !important;
+    field-sizing: content !important;
+    resize: none !important;
+  }
+  /* 字段行不跨页截断，避免方框和文字被页面边界拦腰切开 */
+  [data-print-content] .doc-field-row {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+    overflow: visible !important;
+  }
+  /* 长文本字段允许自然跨页续写，避免“下面还有空白却整段跳页” */
+  [data-print-content] .doc-field-row-long,
+  [data-print-content] .doc-field-row-long .print-value-text {
+    break-inside: auto !important;
+    page-break-inside: auto !important;
+  }
+  [data-print-content] .doc-field-row-long .print-value-text {
+    border: 1px solid #1a202c !important;
+    padding: 1px 6px !important;
+    background: #fff !important;
+    box-decoration-break: clone;
+    -webkit-box-decoration-break: clone;
+  }
+  [data-print-content] .section-title,
+  [data-print-content] > div > div.mb-5 > div.font-bold {
+    color: #1a202c !important;
+  }
+}
+
+/* ============================================================
+ * 全站签名图统一缩放规范
+ * 所有签名图片保持比例 contain，不溢出容器，不拉伸变形
+ * ============================================================ */
+img[class*="signature"],
+img[class*="sig"],
+img[alt*="签名"],
+img[alt*="sig"] {
+  object-fit: contain;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  background: transparent;
+}
+
+/* 签名容器：统一 overflow-visible 保证长签名完整显示 */
+[class*="signature-line"],
+[class*="sig-image-box"],
+[class*="signature-box"] {
+  overflow: visible;
+}
+
+/* ============================================================
+ * 打印组件通用样式（全局，屏幕与打印均生效）
+ * 用于 SurgeryRecordPrint / AnesthesiaPrint / PacuPrint 等
+ * 独立打印文档组件（不在 #print-content 内）
+ * ============================================================ */
+
+/* 输入框 / 填充框：统一边框、内边距、字号 */
+.print-input {
+  border: 1px solid #1a202c;
+  background: transparent;
+  box-shadow: none;
+  outline: none;
+  color: #1a202c;
+  padding: 6px 8px;
+  font-size: 10.5pt;
+  line-height: 1.5;
+  border-radius: 0;
+  box-sizing: border-box;
+  width: 100%;
+  vertical-align: middle;
+  resize: none;
+}
+
+/* 同类多行输入框等高（搭配 print-input-group 使用） */
+.print-input-group .print-input-textarea {
+  height: 80px;
+}
+
+/* 标签：不折行、正常字重、右对齐 */
+.print-label {
+  white-space: nowrap;
+  font-weight: normal;
+  color: #1a202c;
+  text-align: right;
+  vertical-align: middle;
+  padding-right: 4px;
+  flex-shrink: 0;
+}
+
+/* 标签+值同行排列：基线对齐 */
+.print-label-row {
+  display: flex;
+  align-items: baseline;
+  gap: 4px;
+  flex-wrap: nowrap;
+}
+
+/* 下划线式填空值 */
+.print-value {
+  flex: 1;
+  min-width: 0;
+  border-bottom: 1px solid #94a3b8;
+  line-height: 1.5;
+  word-break: break-word;
+  text-align: left;
+}
+
+/* 门诊病历列表：压缩单元格左右内边距，避免操作列被挤出可视区 */
+.clinic-records-table th,
+.clinic-records-table td {
+  padding-left: 8px !important;
+  padding-right: 8px !important;
+}
+
+
+
+/* 门诊病历底部工具栏：窄屏压缩按钮内边距，避免“签名”与“生成病历单”被视口裁切 */
+@media (max-width: 1279px) {
+  .clinic-toolbar-actions {
+    column-gap: 4px !important;
+    padding-left: 8px !important;
+    padding-right: 8px !important;
+  }
+  .clinic-toolbar-actions > button {
+    padding-left: 9px !important;
+    padding-right: 9px !important;
+    font-size: 13px !important;
+  }
+  .clinic-toolbar-actions > button svg {
+    width: 15px !important;
+    height: 15px !important;
+  }
+}
+
+/* 1024/1100 窄屏：为右下角平台悬浮按钮预留空间，避免遮住“生成病历单” */
+@media (max-width: 1120px) {
+  .clinic-toolbar-actions {
+    justify-content: flex-start !important;
+    column-gap: 3px !important;
+    padding-right: 104px !important;
+  }
+  .clinic-toolbar-actions > button {
+    padding-left: 7px !important;
+    padding-right: 7px !important;
+    font-size: 12.5px !important;
+  }
+}
+
+/* 隐藏右下角「妙搭生成 / 豆包工作 AI 生成」平台水印浮标（院内自用界面不需要该标识） */
+[data-custom-element$="-watermark"],
+[data-custom-element$="-watermark-mobile"] {
+  display: none !important;
+}
+
+/* 富文本编辑器表格：只补竖线，不改模板原有宽度/字号/单元格内边距 */
+.ProseMirror table,
+.rte-editor table {
+  border-collapse: collapse;
+}
+.ProseMirror table td,
+.ProseMirror table th,
+.ProseMirror .rich-cell,
+.ProseMirror .rich-th,
+.rte-editor table td,
+.rte-editor table th {
+  border: 1px solid #1a202c !important;
+  vertical-align: middle !important;
+}
+.ProseMirror td p,
+.ProseMirror th p {
+  margin: 0 !important;
+}
+/* 知情同意书编辑页二级标题不加横线；预览页与打印页的横线由各自打印 HTML 内的 title 样式单独控制 */
+.xy-section-title {
+  display: block !important;
+  width: 100% !important;
+  margin: 14px 0 8px !important;
+  padding: 0 0 5px !important;
+  border-bottom: 2px solid #000 !important;
+  font-weight: 700 !important;
+  font-size: 15px !important;
+  line-height: 1.5 !important;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+@media print {
+  .xy-section-title {
+    border-bottom: 2px solid #000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+/* 20261213: 页面主标题在窄容器下不再逐字换行 */
+main h1, main h2 { white-space: nowrap; word-break: keep-all; }
+
+
+/* 20261213: 住院文书统一屏幕表头 */
+.emr-standard-screen-header { width: 100%; max-width: 720px; margin: 0 auto; padding: 6px 0 10px; }
+.emr-standard-screen-header .doc-print-header { justify-content: center; }
+.emr-standard-info { margin-top: 8px; border-top: 1px solid #111; border-bottom: 1px solid #111; padding: 6px 0; font-family: "SimSun", "宋体", serif; font-size: 13px; line-height: 1.9; }
+.emr-standard-info-row { display: grid; grid-template-columns: 1.05fr .8fr .85fr 1.7fr 2fr .9fr; column-gap: 6px; white-space: nowrap; }
+.emr-standard-info-row + .emr-standard-info-row { grid-template-columns: 1.2fr 1.4fr 1.4fr; border-top: 1px solid #111; margin-top: 4px; padding-top: 3px; }
+.emr-standard-info b { font-weight: 700; }
+@media (max-width: 760px) { .emr-standard-info { font-size: 12px; } }
+
+/* 患者挂号端：隐藏所有滚动条，保留滚动能力 */
+.patient-portal,
+.patient-portal * {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.patient-portal::-webkit-scrollbar,
+.patient-portal *::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
+  background: transparent !important;
+}
+html:has(.patient-portal),
+body:has(.patient-portal) {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+html:has(.patient-portal)::-webkit-scrollbar,
+body:has(.patient-portal)::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
+}

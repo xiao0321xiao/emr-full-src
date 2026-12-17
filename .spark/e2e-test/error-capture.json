@@ -1,0 +1,3 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开首页，等待3秒后，在页面执行JS代码把localStorage和console历史中所有error打印到body顶部，可观察到至少1条具体错误消息"}
+]}

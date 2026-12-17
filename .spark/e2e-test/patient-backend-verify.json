@@ -1,0 +1,8 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"进入后台患者管理页 /admin/patients，预期能看到李仁杰患者记录（15岁/精神心理科），列表正常渲染"},
+  {"id":2,"priority":"p0","description":"后台患者管理页搜索框输入'李仁杰'，预期列表只显示李仁杰一条记录"},
+  {"id":3,"priority":"p0","description":"进入模拟门诊挂号页 /clinic，患者搜索框输入'李仁杰'，预期下拉能搜到来自后端的李仁杰（Network中可见/api/his/patients请求）"},
+  {"id":4,"priority":"p0","description":"挂号页新增一位患者（填姓名/性别/年龄），提交后Network中可见POST /api/his/patients请求返回201"},
+  {"id":5,"priority":"p1","description":"后台患者管理页删除一条测试患者（删除刚新增的），删除后列表中该患者消失"},
+  {"id":6,"priority":"p1","description":"检验项目搜索输入'血尿酸'能搜到结果，输入'性激素'能搜到结果，输入'青春期'能搜到相关条目"}
+]}

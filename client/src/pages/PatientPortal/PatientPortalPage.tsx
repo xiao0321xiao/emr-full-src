@@ -1,0 +1,4211 @@
+import { useEffect, useMemo, useState } from 'react';
+import type { ReactNode } from 'react';
+import {
+  ArrowLeft,
+  Bell,
+  CalendarDays,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  CircleCheck,
+  ClipboardList,
+  Clock,
+  CreditCard,
+  FileCheck2,
+  FileText,
+  FlaskConical,
+  Headphones,
+  HeartPulse,
+  Home,
+  Hospital,
+  Building2,
+  Loader2,
+  LogOut,
+  MapPin,
+  MessageCircle,
+  Microscope,
+  Phone,
+  QrCode,
+  ReceiptText,
+  RefreshCw,
+  Search,
+  Share2,
+  ShieldCheck,
+  Star,
+  Stethoscope,
+  UserRound,
+  Users,
+  Wallet,
+  X,
+} from 'lucide-react';
+import * as api from '@client/src/api/his';
+import type { HisRegistrationRecord } from '@client/src/api/his';
+import { loginPortalAccount, registerPortalAccount, sendRegisterCode, listPortalServiceRequests, createPortalServiceRequest } from '@client/src/api/patientPortal';
+import type { PortalAccount } from '@client/src/api/patientPortal';
+import { invalidateDoctorsCache, useDoctors } from '@client/src/hooks/useDoctors';
+import { loadPortalConfig } from '@client/src/data/patient-portal-config';
+import type { Doctor } from '@client/src/data/doctors';
+import { searchAssessments } from '@client/src/api';
+import type { HospitalCertificate, PatientSearchItem, HisExamRequest, HisPrescription, ClinicAssessmentResult } from '@shared/api.interface';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import inpatientInfoIcon from '@client/src/assets/patient-portal/inpatient-info.png';
+import hospitalHero from '@client/src/assets/patient-portal/hospital-hero.jpg';
+import icAppoint from '@client/src/assets/patient-portal/ic-appoint.png';
+import icPay from '@client/src/assets/patient-portal/ic-pay.png';
+import icReport from '@client/src/assets/patient-portal/ic-report.png';
+import icInternet from '@client/src/assets/patient-portal/ic-internet.png';
+import icAddPatient from '@client/src/assets/patient-portal/ic-add-patient.png';
+import icRecords from '@client/src/assets/patient-portal/ic-records.png';
+import icPayrecords from '@client/src/assets/patient-portal/ic-payrecords.png';
+import icClinical from '@client/src/assets/patient-portal/ic-clinical.png';
+import icSchedule from '@client/src/assets/patient-portal/ic-schedule.png';
+import icCert from '@client/src/assets/patient-portal/ic-cert.png';
+import icCheckup from '@client/src/assets/patient-portal/ic-checkup.png';
+import icConsult from '@client/src/assets/patient-portal/ic-consult.png';
+import icTech from '@client/src/assets/patient-portal/ic-tech.png';
+import icInvoice from '@client/src/assets/patient-portal/ic-invoice.png';
+import icInsurance from '@client/src/assets/patient-portal/ic-insurance.png';
+import icPathology from '@client/src/assets/patient-portal/ic-pathology.png';
+import icPrescription from '@client/src/assets/patient-portal/ic-prescription.png';
+import addCardMascot from '@client/src/assets/patient-portal/add-card-mascot.png';
+
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
+const TEAL = '#18b7ad';
+
+interface PortalPatient {
+  id: string;
+  name: string;
+  gender: string;
+  age: string;
+  patientNo: string;
+  inpatientNo?: string;
+  idCard?: string;
+  phone?: string;
+  department?: string;
+  bedNo?: string;
+  diagnosis?: string;
+}
+
+interface PortalDepartment {
+  id: string;
+  name: string;
+  description?: string;
+}
+
+interface PortalClinic {
+  name: string;
+  children?: string[];
+}
+
+const PSY_CLINIC_TREE: PortalClinic[] = [
+  { name: '精神科门诊' },
+  {
+    name: '焦虑抑郁专科门诊',
+    children: ['焦虑抑郁专科门诊', '焦虑抑郁中西医联合门诊', '围产期心理健康门诊', '强迫症门诊', '国际医疗部心理咨询/治疗门诊'],
+  },
+  {
+    name: '自闭症专病门诊',
+    children: ['儿童孤独症门诊', '孤独症谱系障碍门诊', '成人孤独症门诊'],
+  },
+  {
+    name: '睡眠门诊',
+    children: ['失眠专病门诊', '睡眠呼吸障碍门诊', '昼夜节律门诊'],
+  },
+  {
+    name: '心身医学门诊',
+    children: ['心身疾病门诊', '躯体化障碍门诊', '慢性疼痛心理门诊'],
+  },
+  {
+    name: '精神康复护理门诊',
+    children: ['精神康复护理门诊', '精神康复护理专科门诊'],
+  },
+  {
+    name: '物质依赖门诊',
+    children: ['酒精依赖门诊', '行为成瘾门诊'],
+  },
+  {
+    name: '儿童青少年心理门诊',
+    children: ['儿童情绪障碍门诊', '青少年心理门诊', '学习困难门诊'],
+  },
+  {
+    name: '老年精神科门诊',
+    children: ['老年认知障碍门诊', '老年情绪障碍门诊'],
+  },
+  {
+    name: '心理咨询门诊',
+    children: ['个体心理咨询', '家庭治疗门诊', '团体心理治疗门诊'],
+  },
+];
+
+const CLINIC_LIBRARY: Array<[RegExp, string[]]> = [
+  [/国际医疗/, ['国际医疗部门诊', '国际医疗部专家门诊', '国际医疗部特需门诊', '国际医疗部健康管理门诊']],
+  [/特需/, ['特需专家门诊', '特需综合门诊', '知名专家门诊']],
+  [/全科/, ['全科医学科门诊', '全科医学专家门诊', '未分化疾病门诊', '慢病综合管理门诊', '健康管理门诊']],
+  [/老年/, ['老年医学科门诊', '老年心血管内科门诊', '老年神经内科门诊', '老年呼吸内科门诊', '老年消化内科门诊', '老年内分泌科门诊', '老年肾脏内科门诊', '老年肿瘤内科门诊', '老年精神心理门诊']],
+  [/心血管/, ['心血管内科门诊', '心血管内科专家门诊', '高血压门诊', '冠心病门诊', '心律失常门诊', '心力衰竭门诊', '心脏康复门诊', '结构性心脏病门诊', '心血管内科国际医疗门诊']],
+  [/呼吸/, ['呼吸内科门诊', '呼吸内科专家门诊', '慢性阻塞性肺疾病门诊', '哮喘门诊', '肺部感染门诊', '肺结节门诊', '睡眠呼吸障碍门诊', '戒烟门诊']],
+  [/内分泌|糖尿病/, ['内分泌科门诊', '内分泌科专家门诊', '糖尿病门诊', '糖尿病足门诊', '甲状腺疾病门诊', '骨质疏松门诊', '肥胖代谢门诊', '垂体肾上腺门诊']],
+  [/肾内科|肾脏/, ['肾内科门诊', '肾内科专家门诊', '慢性肾脏病门诊', '糖尿病肾病门诊', '高血压肾损害门诊', '血液透析门诊', '腹膜透析门诊']],
+  [/血液/, ['血液内科门诊', '血液内科专家门诊', '贫血门诊', '白血病门诊', '淋巴瘤门诊', '骨髓瘤门诊', '出凝血疾病门诊']],
+  [/消化/, ['消化内科门诊', '消化内科专家门诊', '胃肠疾病门诊', '肝胆疾病门诊', '胰腺疾病门诊', '炎症性肠病门诊', '幽门螺杆菌门诊', '消化内镜门诊']],
+  [/风湿/, ['风湿免疫科门诊', '风湿免疫科专家门诊', '类风湿关节炎门诊', '系统性红斑狼疮门诊', '痛风门诊', '强直性脊柱炎门诊', '干燥综合征门诊']],
+  [/感染|肝病/, ['感染科门诊', '感染科专家门诊', '肝病门诊', '乙肝门诊', '丙肝门诊', '脂肪肝门诊', '发热门诊', '虫媒传染病门诊']],
+  [/肿瘤内科/, ['肿瘤内科门诊', '肿瘤内科专家门诊', '肺癌门诊', '乳腺癌门诊', '消化道肿瘤门诊', '肿瘤靶向治疗门诊', '肿瘤免疫治疗门诊', '肿瘤安宁疗护门诊']],
+  [/肿瘤外科|胃肠肿瘤/, ['肿瘤外科门诊', '胃肠肿瘤外科门诊', '肝胆肿瘤外科门诊', '乳腺肿瘤外科门诊', '甲状腺肿瘤外科门诊', '肿瘤微创外科门诊']],
+  [/肿瘤/, ['肿瘤科门诊', '肿瘤科专家门诊', '肿瘤综合治疗门诊', '肿瘤放疗门诊', '肿瘤介入门诊', '肿瘤疼痛门诊', '肿瘤营养门诊']],
+  [/骨科|关节|脊柱|创伤骨/, ['骨科门诊', '骨科专家门诊', '关节外科门诊', '脊柱外科门诊', '创伤骨科门诊', '运动医学科门诊', '骨肿瘤门诊', '骨质疏松门诊', '足踝外科门诊']],
+  [/神经外科/, ['神经外科门诊', '神经外科专家门诊', '脑肿瘤门诊', '脑血管病外科门诊', '脊柱脊髓门诊', '功能神经外科门诊', '颅脑创伤门诊']],
+  [/心胸|胸外科/, ['心胸外科门诊', '心胸外科专家门诊', '肺结节外科门诊', '食管疾病门诊', '纵隔肿瘤门诊', '心脏大血管外科门诊']],
+  [/泌尿/, ['泌尿外科门诊', '泌尿外科专家门诊', '前列腺疾病门诊', '泌尿系结石门诊', '泌尿系肿瘤门诊', '男科门诊', '女性泌尿外科门诊']],
+  [/肝胆|胰脾/, ['肝胆胰脾外科门诊', '肝胆外科专家门诊', '胆道疾病门诊', '胰腺疾病门诊', '肝脏肿瘤门诊', '门静脉高压门诊']],
+  [/甲乳|甲状腺乳腺/, ['甲状腺外科门诊', '乳腺外科门诊', '甲状腺结节门诊', '乳腺结节门诊', '乳腺癌综合治疗门诊', '甲状腺癌随访门诊']],
+  [/肛肠/, ['肛肠外科门诊', '肛肠外科专家门诊', '痔病门诊', '肛瘘门诊', '便秘门诊', '结直肠肛门疾病门诊']],
+  [/血管外科/, ['血管外科门诊', '血管外科专家门诊', '下肢静脉曲张门诊', '动脉硬化闭塞症门诊', '主动脉疾病门诊', '血栓门诊', '糖尿病足血管门诊']],
+  [/整形|美容/, ['整形美容门诊', '整形外科专家门诊', '瘢痕门诊', '面部年轻化门诊', '乳房整形门诊', '体表肿物门诊', '创面修复门诊']],
+  [/烧伤/, ['烧伤科门诊', '烧伤整形门诊', '瘢痕修复门诊', '慢性创面门诊']],
+  [/妇科/, ['妇科门诊', '妇科专家门诊', '妇科肿瘤门诊', '妇科内分泌门诊', '宫颈疾病门诊', '盆底功能障碍门诊', '更年期门诊']],
+  [/产科|产前/, ['产科门诊', '产科专家门诊', '高危妊娠门诊', '产前诊断门诊', '遗传咨询门诊', '孕期营养门诊', '产后康复门诊']],
+  [/生殖/, ['生殖医学中心门诊', '不孕不育门诊', '复发性流产门诊', '生殖内分泌门诊', '男科生育门诊', '辅助生殖咨询门诊']],
+  [/儿科|新生儿|儿童/, ['儿科门诊', '儿科专家门诊', '儿童呼吸门诊', '儿童消化门诊', '儿童神经门诊', '儿童保健门诊', '新生儿门诊', '儿童生长发育门诊']],
+  [/眼科/, ['眼科门诊', '眼科专家门诊', '白内障门诊', '青光眼门诊', '眼底病门诊', '干眼门诊', '屈光门诊', '斜弱视门诊']],
+  [/耳鼻喉/, ['耳鼻喉科门诊', '耳鼻喉科专家门诊', '耳科门诊', '鼻科门诊', '咽喉科门诊', '头颈外科门诊', '眩晕门诊', '鼾症门诊']],
+  [/口腔/, ['口腔科门诊', '口腔颌面外科门诊', '牙体牙髓门诊', '牙周门诊', '口腔修复门诊', '口腔正畸门诊', '种植牙门诊']],
+  [/皮肤/, ['皮肤科门诊', '皮肤科专家门诊', '湿疹皮炎门诊', '银屑病门诊', '痤疮门诊', '皮肤肿瘤门诊', '医学美容门诊', '脱发门诊']],
+  [/中医|针灸|中西医/, ['中医科门诊', '中医专家门诊', '中西医结合门诊', '针灸门诊', '推拿门诊', '中医肿瘤门诊', '中医妇科门诊']],
+  [/康复/, ['康复医学科门诊', '康复专家门诊', '神经康复门诊', '骨科康复门诊', '疼痛康复门诊', '心肺康复门诊', '吞咽障碍康复门诊']],
+  [/疼痛/, ['疼痛科门诊', '疼痛科专家门诊', '颈肩腰腿痛门诊', '神经病理性疼痛门诊', '癌痛门诊', '带状疱疹后神经痛门诊']],
+  [/麻醉/, ['麻醉科门诊', '麻醉评估门诊', '疼痛麻醉门诊', '无痛诊疗门诊']],
+  [/重症/, ['重症医学科门诊', '重症康复门诊', '疑难危重症门诊']],
+  [/营养/, ['临床营养科门诊', '营养咨询门诊', '减重营养门诊', '糖尿病营养门诊', '肿瘤营养门诊', '孕产营养门诊']],
+  [/核医学/, ['核医学科门诊', '核素治疗门诊', '甲状腺核素治疗门诊', 'PET/CT咨询门诊']],
+  [/放射/, ['放射科门诊', '影像会诊门诊', '介入放射门诊']],
+  [/输血/, ['输血科门诊', '输血咨询门诊', '血液制品咨询门诊']],
+  [/检验|药物咨询|护理/, ['检验咨询门诊', '用药咨询门诊', '护理专科门诊', 'PICC护理门诊', '伤口造口护理门诊']],
+  [/##PLACEHOLDER##/, []],
+];
+
+function clinicTreeForDepartment(name: string): PortalClinic[] {
+  if (/精神|临床心理/.test(name)) return PSY_CLINIC_TREE;
+  const matched = CLINIC_LIBRARY.find(([pattern]) => pattern.test(name));
+  if (matched) return matched[1].map((clinic) => ({ name: clinic }));
+  const base = name.replace(/科$/, '');
+  return [
+    { name: `${base}普通门诊` },
+    { name: `${base}专家门诊` },
+    { name: `${base}专病门诊` },
+    { name: `${base}专科门诊` },
+  ];
+}
+
+interface PortalFloorGuide {
+  floor: string;
+  depts: string[];
+}
+
+interface PortalBuildingGuide {
+  name: string;
+  floors: PortalFloorGuide[];
+}
+
+const DEPT_MAP_BUILDINGS: PortalBuildingGuide[] = [
+  {
+    name: '精神科楼',
+    floors: [
+      { floor: '1F', depts: ['精神科急诊', '入院处置室', '家属接待区', '住院收费处'] },
+      { floor: '2F', depts: ['精神病学科一病区'] },
+      { floor: '3F', depts: ['精神病学科二病区'] },
+      { floor: '4F', depts: ['临床心理一病区'] },
+      { floor: '5F', depts: ['临床心理二病区'] },
+      { floor: '6F', depts: ['临床心理三病区', '临床心理四病区'] },
+    ],
+  },
+  {
+    name: '门诊楼',
+    floors: [
+      { floor: '1F', depts: ['门诊大厅', '挂号收费处', '门诊药房', '一站式服务中心'] },
+      { floor: '2F', depts: ['精神科门诊', '临床心理科门诊', '心身医学科门诊', '心理测评室'] },
+      { floor: '3F', depts: ['儿童青少年心理门诊', '睡眠门诊', '心理咨询与治疗室', 'rTMS治疗室'] },
+      { floor: '4F', depts: ['MECT治疗室', '脑电图室', '精神心理检查室'] },
+    ],
+  },
+  {
+    name: '综合楼',
+    floors: [
+      { floor: '1F', depts: ['内科门诊', '外科门诊', '检验科', '超声科', '心电图室'] },
+      { floor: '2F', depts: ['神经内科', '心血管内科', '呼吸内科', '消化内科', '内分泌科'] },
+      { floor: '3F', depts: ['骨科', '普外科', '泌尿外科', '妇产科', '儿科'] },
+      { floor: '4F', depts: ['中医科', '康复医学科', '皮肤科', '眼科', '耳鼻喉科', '口腔科'] },
+    ],
+  },
+  {
+    name: '医技楼',
+    floors: [
+      { floor: '1F', depts: ['医学影像科（DR/CT）', '磁共振（MRI）室'] },
+      { floor: '2F', depts: ['检验科', '病理科', '输血科'] },
+      { floor: '3F', depts: ['药剂科', '临床药学室', '病案室'] },
+    ],
+  },
+];
+
+interface ClinicalTrialItem {
+  title: string;
+  indication: string;
+  type: string;
+  phase: string;
+  productLabel: string;
+  product: string;
+  department: string;
+}
+
+const CLINICAL_TRIALS: ClinicalTrialItem[] = [
+  {
+    title: '评价经皮可扩张心室辅助系统用于高危经皮冠状动脉介入治疗辅助治疗安全性和有效性的前瞻性、多中心、随机对照、非劣效设计临床试验',
+    indication: '高危经皮冠状动脉介入治疗（HR-PCI）期间血流动力学不稳定患者',
+    type: '医疗器械/诊断试剂临床试验',
+    phase: 'III期',
+    productLabel: '器械产品名称',
+    product: '经皮可扩张心室辅助系统',
+    department: '心血管内科（器械）',
+  },
+  {
+    title: '注射用QLC5508联合QL2107对比替雷利珠单抗联合含铂化疗一线治疗广泛期小细胞肺癌的随机、开放、多中心III期临床研究',
+    indication: '广泛期小细胞肺癌',
+    type: '药物临床试验',
+    phase: 'III期',
+    productLabel: '试验药物名称',
+    product: '注射用QLC5508、QL2107注射液',
+    department: '肿瘤科',
+  },
+  {
+    title: 'JS203联合化疗对比利妥昔单抗联合化疗在复发/难治性弥漫大B细胞淋巴瘤患者中的随机、开放性、多中心III期临床研究',
+    indication: '复发/难治性弥漫大B细胞淋巴瘤',
+    type: '药物临床试验',
+    phase: 'III期',
+    productLabel: '试验药物名称',
+    product: 'JS203注射液、利妥昔单抗注射液',
+    department: '血液内科',
+  },
+];
+
+interface PortalServiceField {
+  name: string;
+  label: string;
+  type?: 'text' | 'textarea' | 'date' | 'number' | 'select';
+  options?: string[];
+  placeholder?: string;
+  required?: boolean;
+}
+
+interface PortalServiceDef {
+  key: string;
+  title: string;
+  intro: string;
+  fields: PortalServiceField[];
+}
+
+const PORTAL_SERVICES: Record<string, PortalServiceDef> = {
+  'medical-copy': {
+    key: 'medical-copy',
+    title: '病历复印',
+    intro: '提交复印申请后，请携带本人身份证到病案室领取复印件；委托他人办理需同时提供委托书及代办人身份证。',
+    fields: [
+      { name: 'purpose', label: '复印用途', type: 'select', options: ['医保报销', '复诊', '转院', '商业保险', '其他'], required: true },
+      { name: 'copies', label: '复印份数', type: 'number', placeholder: '如 1', required: true },
+      { name: 'remark', label: '备注', type: 'textarea', placeholder: '需要复印的病历类型或时间范围' },
+    ],
+  },
+  'pathology-loan': {
+    key: 'pathology-loan',
+    title: '借病理切片会诊',
+    intro: '借出病理切片需缴纳押金，并按约定时间归还；会诊结束后请及时送回病理科。',
+    fields: [
+      { name: 'hospital', label: '会诊医院', placeholder: '请输入会诊医院名称', required: true },
+      { name: 'slides', label: '借出片数', type: 'number', placeholder: '如 3', required: true },
+      { name: 'returnDate', label: '预计归还日期', type: 'date', required: true },
+      { name: 'remark', label: '备注', type: 'textarea', placeholder: '其他说明' },
+    ],
+  },
+  caregiver: {
+    key: 'caregiver',
+    title: '住院陪护',
+    intro: '每位住院患者可申请陪护证，陪护人员需配合病区管理并遵守探视陪护制度。',
+    fields: [
+      { name: 'caregiverName', label: '陪护人姓名', placeholder: '请输入陪护人姓名', required: true },
+      { name: 'caregiverPhone', label: '联系电话', placeholder: '请输入手机号', required: true },
+      { name: 'relation', label: '与患者关系', type: 'select', options: ['配偶', '子女', '父母', '兄弟姐妹', '其他'], required: true },
+      { name: 'remark', label: '备注', type: 'textarea', placeholder: '其他说明' },
+    ],
+  },
+  einvoice: {
+    key: 'einvoice',
+    title: '电子发票',
+    intro: '提交开票信息后，电子发票将发送至您填写的邮箱，也可在门诊收费窗口查询。',
+    fields: [
+      { name: 'invoiceTitle', label: '发票抬头', placeholder: '个人姓名或单位名称', required: true },
+      { name: 'taxNo', label: '纳税人识别号', placeholder: '单位报销时填写' },
+      { name: 'email', label: '接收邮箱', placeholder: '用于接收电子发票', required: true },
+    ],
+  },
+  insurance: {
+    key: 'insurance',
+    title: '电子医保凭证',
+    intro: '电子医保凭证由国家医保服务平台统一签发。就诊、购药时出示医保码即可结算。',
+    fields: [
+      { name: 'insuranceType', label: '参保类型', type: 'select', options: ['职工医保', '城乡居民医保', '异地就医备案'], required: true },
+      { name: 'remark', label: '问题描述', type: 'textarea', placeholder: '如医保码无法出示、结算失败等' },
+    ],
+  },
+  'prepay-refund': {
+    key: 'prepay-refund',
+    title: '门诊预交金退款',
+    intro: '预交金余额可申请原路退回，审核通过后 1-3 个工作日到账。',
+    fields: [
+      { name: 'amount', label: '退款金额', type: 'number', placeholder: '请输入退款金额', required: true },
+      { name: 'refundMethod', label: '退款方式', type: 'select', options: ['原路退回', '银行卡退回'], required: true },
+      { name: 'remark', label: '备注', type: 'textarea', placeholder: '其他说明' },
+    ],
+  },
+  'tech-appointment': {
+    key: 'tech-appointment',
+    title: '医技预约',
+    intro: '选择检查项目和期望时间后提交预约，具体检查时间以科室电话通知为准。',
+    fields: [
+      { name: 'item', label: '预约项目', type: 'select', options: ['检验', '放射', '超声', '心电', '内镜', '心理测评'], required: true },
+      { name: 'date', label: '期望日期', type: 'date', required: true },
+      { name: 'period', label: '时段', type: 'select', options: ['上午', '下午'], required: true },
+      { name: 'remark', label: '备注', type: 'textarea', placeholder: '其他说明' },
+    ],
+  },
+  checkup: {
+    key: 'checkup',
+    title: '健康体检',
+    intro: '选择体检套餐并预约日期，体检当日请空腹前往体检中心。',
+    fields: [
+      { name: 'package', label: '体检套餐', type: 'select', options: ['基础健康体检', '心理专项体检', '入职体检', '老年健康体检'], required: true },
+      { name: 'date', label: '预约日期', type: 'date', required: true },
+      { name: 'remark', label: '备注', type: 'textarea', placeholder: '其他说明' },
+    ],
+  },
+  'online-consult': {
+    key: 'online-consult',
+    title: '在线咨询',
+    intro: '提交病情描述后，医生将在工作时间内接诊回复；急危重症请立即到急诊就诊。',
+    fields: [
+      { name: 'department', label: '咨询科室', type: 'select', options: ['精神科门诊', '焦虑抑郁专科门诊', '睡眠门诊', '心理咨询门诊', '其他'], required: true },
+      { name: 'description', label: '病情描述', type: 'textarea', placeholder: '请描述主要症状、持续时间及用药情况', required: true },
+      { name: 'phone', label: '联系电话', placeholder: '便于医生联系您', required: true },
+    ],
+  },
+};
+
+interface PortalServiceRequest {
+  id: string;
+  requestNo?: string;
+  serviceKey: string;
+  serviceTitle: string;
+  values: Record<string, string>;
+  createdAt: string;
+  status: string;
+  reply?: string;
+}
+
+interface PortalIconItem {
+  label: string;
+  icon?: ReactNode;
+  image?: string;
+  from?: string;
+  to?: string;
+  action: () => void;
+}
+
+type PortalView =
+  | 'home'
+  | 'login'
+  | 'bind'
+  | 'patients'
+  | 'add-patient'
+  | 'patient-detail'
+  | 'departments'
+  | 'dept-intro'
+  | 'dept-info'
+  | 'dept-map'
+  | 'doctors'
+  | 'doctor-intro'
+  | 'doctor-intro-detail'
+  | 'doctor'
+  | 'records'
+  | 'record-detail'
+  | 'payments'
+  | 'favorites'
+  | 'payment'
+  | 'cert-list'
+  | 'cert-card'
+  | 'cert-info'
+  | 'hospital'
+  | 'clinical-trials'
+  | 'clinical-trial-detail'
+  | 'reports'
+  | 'report-detail'
+  | 'prescriptions'
+  | 'service-form'
+  | 'payment-center'
+  | 'triage'
+  | 'long-term'
+  | 'messages'
+  | 'agreement'
+  | 'profile';
+
+interface SlotItem {
+  label: string;
+  remaining: number;
+}
+
+function toPortalPatient(item: PatientSearchItem): PortalPatient {
+  const raw = item as PatientSearchItem & {
+    inpatientNos?: string[];
+    admissions?: Array<{ inpatientNo?: string; department?: string; bedNo?: string }>;
+    bedNo?: string;
+  };
+  const inpatientNo = item.inpatientNo || raw.inpatientNos?.[0] || raw.admissions?.[0]?.inpatientNo || '';
+  return {
+    id: item.id,
+    name: item.name,
+    gender: item.gender || '—',
+    age: item.age ? `${item.age}岁` : '—',
+    patientNo: item.patientNo || item.outpatientNo || inpatientNo || '',
+    inpatientNo,
+    idCard: item.idCard || '',
+    phone: item.phone || '',
+    department: item.department || raw.admissions?.[0]?.department || '',
+    bedNo: item.bedNo || raw.bedNo || raw.admissions?.[0]?.bedNo || '',
+    diagnosis: item.diagnosis || '',
+  };
+}
+
+function NoticeLine({ text }: { text: string }) {
+  const parts = text.split(/(\*[^*]+\*)/g);
+  return (
+    <p>
+      {parts.map((part, index) =>
+        part.startsWith('*') && part.endsWith('*') ? (
+          <span key={index} className="text-[#f0533d]">{part.slice(1, -1)}</span>
+        ) : (
+          <span key={index}>{part}</span>
+        ),
+      )}
+    </p>
+  );
+}
+
+function maskIdCard(value?: string): string {
+  if (!value) return '—';
+  const clean = value.replace(/\s/g, '');
+  if (clean.length <= 8) return clean;
+  return `${clean.slice(0, 4)}***********${clean.slice(-4)}`;
+}
+
+function maskPhone(value?: string): string {
+  if (!value) return '—';
+  if (value.length < 7) return value;
+  return `${value.slice(0, 3)}****${value.slice(-2)}`;
+}
+
+function normalizeDeptName(value?: string): string {
+  const raw = (value || '').split('·').pop() || value || '';
+  return raw.replace(/[一二三四五六七八九十]+病区$/u, '').replace(/病区$/u, '');
+}
+
+function formatDateLabel(value?: string): string {
+  if (!value) return '—';
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return value.slice(0, 10);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function formatMoney(value?: number): string {
+  return Number(value || 0).toFixed(2);
+}
+
+/** 把“上午 09:00-10:00”补成参考图里的“上午 09:00:00~10:00:00” */
+function formatSlotDisplay(slot?: string): string {
+  return (slot || '')
+    .replace(/(\d{2}:\d{2})-(\d{2}:\d{2})/, '$1:00~$2:00')
+    .replace(/(\d{2}:\d{2})-(\d{2}:\d{2}:\d{2})/, '$1:00~$2');
+}
+
+function todayAtMidnight(): Date {
+  const now = new Date();
+  return new Date(now.getFullYear(), now.getMonth(), now.getDate());
+}
+
+function nextDays(count: number): Date[] {
+  const start = todayAtMidnight();
+  return Array.from({ length: count }, (_, index) => {
+    const day = new Date(start);
+    day.setDate(start.getDate() + index);
+    return day;
+  });
+}
+
+function weekdayLabel(date: Date): string {
+  return ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][date.getDay()];
+}
+
+function dateKey(date: Date): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
+function registrationFee(doctor: Doctor): number {
+  if (/主任/.test(doctor.title || '')) return 50;
+  if (/副主任/.test(doctor.title || '')) return 30;
+  if (/主治/.test(doctor.title || '')) return 20;
+  if (/住院/.test(doctor.title || '')) return 10;
+  return 20;
+}
+
+function feeType(fee: number): HisRegistrationRecord['regType'] {
+  return fee >= 50 ? '专家号' : '普通号';
+}
+
+function HealthCard({ patient }: { patient: PortalPatient }) {
+  const cells = useMemo(() => {
+    let seed = Number((patient.patientNo || '700006').replace(/\D/g, '').slice(-8)) || 20261208;
+    return Array.from({ length: 21 * 21 }, () => {
+      seed = (seed * 9301 + 49297) % 233280;
+      return seed % 100 < 46;
+    });
+  }, [patient.patientNo]);
+  return (
+    <div className="relative mx-4 mt-3 h-[188px] overflow-hidden rounded-[7px]" style={{ background: 'linear-gradient(135deg, #dbeab0 0%, #e9f0bd 55%, #d5e79a 100%)' }}>
+      <div className="pointer-events-none absolute inset-0 opacity-40" style={{ backgroundImage: 'repeating-linear-gradient(38deg, rgba(255,255,255,.55) 0 2px, transparent 2px 26px), repeating-linear-gradient(-38deg, rgba(255,255,255,.4) 0 2px, transparent 2px 34px)' }} />
+      <div className="relative flex items-start justify-between px-4 pt-3">
+        <div>
+          <div className="text-[13px] font-medium text-[#4d5a2c]">奶龙国卫生健康委委员会</div>
+          <div className="mt-0.5 text-[8px] text-[#6a7550]">NAILONGGUO HEALTH COMMISSION</div>
+        </div>
+        <div className="flex items-center gap-1.5">
+          <span className="flex h-[26px] w-[26px] items-center justify-center rounded-[4px] bg-[#df3b38] text-[19px] font-bold leading-none text-white">+</span>
+          <span className="text-[14px] font-medium text-[#3f4a24]">电子健康卡</span>
+        </div>
+      </div>
+      <div className="relative mt-2 px-4">
+        <div className="text-[25px] font-semibold tracking-wide text-[#3e4722]">{patient.name}</div>
+        <div className="mt-1 font-mono text-[16px] text-[#4b552d]">{maskIdCard(patient.idCard || patient.patientNo)}</div>
+        <div className="mt-1 font-mono text-[15px] text-[#4b552d]">{maskPhone(patient.phone || '191****3392')}</div>
+      </div>
+      <div className="absolute bottom-11 right-4 h-[88px] w-[88px] rounded-[4px] border border-[#9fb877] bg-white p-[5px]">
+        <div className="grid h-full w-full gap-0" style={{ gridTemplateColumns: 'repeat(21, minmax(0, 1fr))' }}>
+          {cells.map((on, index) => <span key={index} style={{ background: on ? '#233018' : 'transparent' }} />)}
+        </div>
+        <span className="absolute left-1/2 top-1/2 flex h-5 w-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-[3px] bg-[#df3b38] text-[12px] font-bold text-white">+</span>
+      </div>
+      <div className="absolute bottom-3 left-0 right-0 text-center text-[10px] text-[#59633c]">奶龙国卫生健康委委员会监制</div>
+    </div>
+  );
+}
+
+function Barcode({ value, height = 104 }: { value: string; height?: number }) {
+  const bars = useMemo(() => {
+    let seed = Number(value.replace(/\D/g, '').slice(-9)) || 730621;
+    const list: Array<{ width: number; dark: boolean }> = [];
+    for (let index = 0; index < 96; index += 1) {
+      seed = (seed * 9301 + 49297) % 233280;
+      const width = 1 + (seed % 3);
+      list.push({ width, dark: index % 2 === 0 });
+    }
+    return list;
+  }, [value]);
+
+  return (
+    <div className="flex items-stretch justify-center gap-[1.5px] overflow-hidden px-5" style={{ height }}>
+      {bars.map((bar, index) => (
+        <span
+          key={index}
+          className={bar.dark ? 'block bg-black' : 'block bg-white'}
+          style={{ width: `${bar.width * 1.85}px` }}
+        />
+      ))}
+    </div>
+  );
+}
+
+function GradientIcon({
+  children,
+  from,
+  to,
+}: {
+  children: ReactNode;
+  from: string;
+  to: string;
+}) {
+  return (
+    <span
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] text-white shadow-[0_8px_16px_-10px_rgba(16,74,92,0.75)]"
+      style={{ background: `linear-gradient(135deg, ${from}, ${to})` }}
+    >
+      {children}
+    </span>
+  );
+}
+
+function PhoneHeader({
+  title,
+  onBack,
+  greenLine = true,
+}: {
+  title: string;
+  onBack?: () => void;
+  greenLine?: boolean;
+}) {
+  return (
+    <header className="sticky top-0 z-30 bg-white/95 backdrop-blur">
+      <div className="flex h-[54px] items-center justify-between px-3">
+        <button type="button" onClick={onBack} className="flex h-9 w-9 items-center justify-center rounded-full text-slate-700 active:bg-slate-100">
+          <ArrowLeft size={22} strokeWidth={1.8} />
+        </button>
+        <div className="text-[17px] font-medium tracking-wide text-slate-900">{title}</div>
+        <div className="h-9 w-9" />
+      </div>
+      {greenLine && <div className="h-[2px] w-full" style={{ background: TEAL }} />}
+    </header>
+  );
+}
+
+function PatientStrip({
+  patient,
+  onSwitch,
+}: {
+  patient: PortalPatient | null;
+  onSwitch: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between px-4 py-3">
+      <button type="button" onClick={onSwitch} className="flex min-w-0 items-center gap-2 text-left">
+        <UserRound size={18} className="shrink-0" style={{ color: TEAL }} />
+        <span className="truncate text-[16px] font-semibold text-slate-900">{patient?.name || '请选择就诊人'}</span>
+        <span className="shrink-0 text-[14px] text-slate-700">{patient?.patientNo || ''}</span>
+      </button>
+      <button type="button" onClick={onSwitch} className="flex shrink-0 items-center gap-1 text-[14px] font-medium" style={{ color: TEAL }}>
+        切换就诊人 <RefreshCw size={14} />
+      </button>
+    </div>
+  );
+}
+
+function SwitchPatientSheet({
+  open,
+  patients,
+  loading,
+  currentId,
+  onSelect,
+  onClose,
+  onAdd,
+  onManage,
+}: {
+  open: boolean;
+  patients: PortalPatient[];
+  loading: boolean;
+  currentId?: string;
+  onSelect: (patient: PortalPatient) => void;
+  onClose: () => void;
+  onAdd?: () => void;
+  onManage?: () => void;
+}) {
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/45" onClick={onClose}>
+      <section
+        className="w-full max-w-[460px] rounded-t-[14px] bg-white pb-[max(0px,env(safe-area-inset-bottom))]"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="relative px-5 pb-2 pt-5 text-center text-[19px] font-medium text-[#222]">
+          切换就诊人
+          <button type="button" onClick={onClose} className="absolute right-4 top-4 flex h-7 w-7 items-center justify-center rounded-full bg-[#f3f3f3] text-[#999]">
+            <X size={16} />
+          </button>
+        </div>
+        <div className="pb-3 text-center text-[12.5px] text-[#999]">每个账号最多可绑定五张就诊卡</div>
+        <div className="max-h-[42vh] overflow-y-auto border-t border-[#f0f0f0]">
+          {loading ? (
+            <div className="flex items-center justify-center gap-2 py-10 text-[13px] text-[#999]"><Loader2 size={15} className="animate-spin" /> 正在加载…</div>
+          ) : patients.length === 0 ? (
+            <div className="py-10 text-center text-[13px] text-[#999]">暂无可切换的就诊人</div>
+          ) : (
+            patients.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => { onSelect(item); onClose(); }}
+                className="flex w-full items-center justify-between border-b border-[#f2f2f2] px-5 py-4 text-left active:bg-[#fafafa]"
+              >
+                <span className="min-w-0">
+                  <span className="block truncate text-[20px] text-[#222]">{item.name}</span>
+                  <span className="mt-1 block truncate text-[13px] text-[#999]">电子健康卡：{item.patientNo}</span>
+                </span>
+                {item.id === currentId && <Check size={22} style={{ color: TEAL }} />}
+              </button>
+            ))
+          )}
+        </div>
+        <div className="grid grid-cols-2 border-t border-[#ededed] text-[17px]">
+          <button type="button" onClick={() => { onClose(); onAdd?.(); }} className="py-4" style={{ color: '#35c6b1' }}>添加就诊人</button>
+          <button type="button" onClick={() => { onClose(); onManage?.(); }} className="border-l border-[#ededed] py-4" style={{ color: '#35c6b1' }}>管理就诊人</button>
+        </div>
+      </section>
+    </div>
+  );
+}
+export default function PatientPortalPage() {
+  const [view, setView] = useState<PortalView>('home');
+  const [doctorBackView, setDoctorBackView] = useState<'doctors' | 'doctor-intro'>('doctors');
+  const [introDept, setIntroDept] = useState<PortalDepartment | null>(null);
+  const [introDoctor, setIntroDoctor] = useState<Doctor | null>(null);
+  const [deptMapBuilding, setDeptMapBuilding] = useState(DEPT_MAP_BUILDINGS[0].name);
+  const [doctorFilterDept, setDoctorFilterDept] = useState('精神病学科');
+  const [deptListMode, setDeptListMode] = useState<'intro' | 'doctor'>('intro');
+  const [clinicalIntroOpen, setClinicalIntroOpen] = useState(true);
+  const [clinicalKeyword, setClinicalKeyword] = useState('');
+  const [clinicalFilter, setClinicalFilter] = useState<'type' | 'phase' | 'dept' | null>(null);
+  const [activeTrial, setActiveTrial] = useState<ClinicalTrialItem | null>(null);
+  const [activeService, setActiveService] = useState<string | null>(null);
+  const [serviceValues, setServiceValues] = useState<Record<string, string>>({});
+  const [serviceRequests, setServiceRequests] = useState<PortalServiceRequest[]>(() => {
+    try {
+      const raw = localStorage.getItem('portal_service_requests');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch { return []; }
+  });
+  const [examReports, setExamReports] = useState<HisExamRequest[]>([]);
+  const [activeExamReport, setActiveExamReport] = useState<HisExamRequest | null>(null);
+  const [activeAssessmentReport, setActiveAssessmentReport] = useState<ClinicAssessmentResult | null>(null);
+  const [assessmentReports, setAssessmentReports] = useState<ClinicAssessmentResult[]>([]);
+  const [reportsLoading, setReportsLoading] = useState(false);
+  const [prescriptions, setPrescriptions] = useState<HisPrescription[]>([]);
+  const [prescriptionsLoading, setPrescriptionsLoading] = useState(false);
+  const [expandedPrescriptionId, setExpandedPrescriptionId] = useState<string | null>(null);
+  const [unpaidPrescriptions, setUnpaidPrescriptions] = useState<HisPrescription[]>([]);
+  const [unpaidExams, setUnpaidExams] = useState<HisExamRequest[]>([]);
+  const [paymentCenterLoading, setPaymentCenterLoading] = useState(false);
+  const [triageSymptom, setTriageSymptom] = useState('');
+  const [activeAgreement, setActiveAgreement] = useState<'service' | 'privacy'>('service');
+  const [medReminder, setMedReminder] = useState<{ enabled: boolean; time: string }>(() => {
+    try {
+      const raw = localStorage.getItem('portal_med_reminder');
+      return raw ? JSON.parse(raw) : { enabled: false, time: '08:00' };
+    } catch { return { enabled: false, time: '08:00' }; }
+  });
+  const [clinicalType, setClinicalType] = useState('全部');
+  const [clinicalPhase, setClinicalPhase] = useState('全部');
+  const [clinicalDept, setClinicalDept] = useState('全部');
+  const [doctorTab, setDoctorTab] = useState<'booking' | 'intro'>('booking');
+  const [portalConfig] = useState(() => loadPortalConfig());
+  const [patient, setPatient] = useState<PortalPatient | null>(() => {
+    try {
+      const raw = localStorage.getItem('portal_current_patient');
+      return raw ? JSON.parse(raw) as PortalPatient : null;
+    } catch { return null; }
+  });
+  const [account, setAccount] = useState<PortalAccount | null>(() => {
+    try {
+      const raw = localStorage.getItem('portal_current_account');
+      return raw ? JSON.parse(raw) as PortalAccount : null;
+    } catch { return null; }
+  });
+  const [boundPatients, setBoundPatients] = useState<PortalPatient[]>(() => {
+    try {
+      const raw = localStorage.getItem('portal_bound_patients');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((item) => item && item.name) : [];
+    } catch { return []; }
+  });
+  const [addKeyword, setAddKeyword] = useState('');
+  const [addResults, setAddResults] = useState<PortalPatient[]>([]);
+  const [addLoading, setAddLoading] = useState(false);
+  const [addSearched, setAddSearched] = useState(false);
+  const [bindName, setBindName] = useState('');
+  const [bindIdCard, setBindIdCard] = useState('');
+  const [bindEmail, setBindEmail] = useState('');
+  const [bindCode, setBindCode] = useState('');
+  const [bindPassword, setBindPassword] = useState('');
+  const [bindRelation, setBindRelation] = useState('本人');
+  const [bindAgreed, setBindAgreed] = useState(false);
+  const [bindSending, setBindSending] = useState(false);
+  const [bindCountdown, setBindCountdown] = useState(0);
+  const [bindError, setBindError] = useState('');
+  const [bindSubmit, setBindSubmit] = useState(false);
+  const [loginEmail, setLoginEmail] = useState('');
+  const [loginPassword, setLoginPassword] = useState('');
+  const [loginError, setLoginError] = useState('');
+  const [loginSubmitting, setLoginSubmitting] = useState(false);
+  const [patients, setPatients] = useState<PortalPatient[]>([]);
+  const [deptSideMode, setDeptSideMode] = useState<'dept' | 'history'>('dept');
+  const [favoriteDoctorIds, setFavoriteDoctorIds] = useState<string[]>(() => {
+    try {
+      const raw = localStorage.getItem('portal_favorite_doctors');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === 'string') : [];
+    } catch { return []; }
+  });
+  const [patientsLoading, setPatientsLoading] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [departments, setDepartments] = useState<PortalDepartment[]>([]);
+  const [departmentKeyword, setDepartmentKeyword] = useState('');
+  const [activeDept, setActiveDept] = useState<PortalDepartment | null>(null);
+  const [expandedClinic, setExpandedClinic] = useState<string | null>('焦虑抑郁专科门诊');
+  const [regDept, setRegDept] = useState<PortalDepartment | null>(null);
+  const [regDoctor, setRegDoctor] = useState<Doctor | null>(null);
+  const [selectedDate, setSelectedDate] = useState(dateKey(todayAtMidnight()));
+  const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [dateStripOpen, setDateStripOpen] = useState(false);
+  const [selectedSlot, setSelectedSlot] = useState('上午 08:30-09:00');
+  const [doctorRegs, setDoctorRegs] = useState<HisRegistrationRecord[]>([]);
+  const [submitting, setSubmitting] = useState(false);
+  const [bookingOpen, setBookingOpen] = useState(false);
+  const [paymentRecord, setPaymentRecord] = useState<HisRegistrationRecord | null>(null);
+  const [paymentSeconds, setPaymentSeconds] = useState(471);
+  const [paying, setPaying] = useState(false);
+  const [toast, setToast] = useState('');
+  const [records, setRecords] = useState<HisRegistrationRecord[]>([]);
+  const [recordsLoading, setRecordsLoading] = useState(false);
+  const [cancelling, setCancelling] = useState(false);
+  const [certificates, setCertificates] = useState<HospitalCertificate[]>([]);
+  const [certificatesLoading, setCertificatesLoading] = useState(false);
+  const [activeCertificate, setActiveCertificate] = useState<HospitalCertificate | null>(null);
+  const [activeRecord, setActiveRecord] = useState<HisRegistrationRecord | null>(null);
+  const [successRecord, setSuccessRecord] = useState<HisRegistrationRecord | null>(null);
+  const [checkInOpen, setCheckInOpen] = useState(false);
+  const [noticeStage, setNoticeStage] = useState<0 | 1 | 2>(0);
+  const [freeTestChecked, setFreeTestChecked] = useState(false);
+
+  useEffect(() => {
+    /* 医生档案在 HIS 端修改后，患者端每次进入都重新拉取，避免模块缓存导致介绍长期不更新 */
+    invalidateDoctorsCache();
+  }, []);
+
+  const { doctors, loading: doctorsLoading } = useDoctors(regDept?.name || '');
+  const { doctors: allDoctors, loading: allDoctorsLoading } = useDoctors();
+
+  useEffect(() => {
+    if (patient) localStorage.setItem('portal_current_patient', JSON.stringify(patient));
+  }, [patient]);
+
+  useEffect(() => {
+    if (!patient) return;
+    setBoundPatients((prev) => {
+      const exists = prev.some((item) => (item.id && item.id === patient.id) || (item.patientNo && item.patientNo === patient.patientNo));
+      return exists ? prev : [...prev, patient];
+    });
+  }, [patient]);
+
+  useEffect(() => {
+    try { localStorage.setItem('portal_bound_patients', JSON.stringify(boundPatients)); } catch { /* ignore */ }
+  }, [boundPatients]);
+
+  useEffect(() => {
+    if (!patient?.name) return;
+    listPortalServiceRequests({ patientName: patient.name })
+      .then((rows) => setServiceRequests(rows.map((row) => ({
+        id: row.id,
+        requestNo: row.requestNo,
+        serviceKey: row.serviceKey,
+        serviceTitle: row.serviceTitle,
+        values: row.values || {},
+        createdAt: row.createdAt,
+        status: row.status,
+        reply: row.reply,
+      }))))
+      .catch(() => { /* 服务申请服务未启动时保留本地记录 */ });
+  }, [patient?.name, view]);
+
+  useEffect(() => {
+    try { localStorage.setItem('portal_favorite_doctors', JSON.stringify(favoriteDoctorIds)); } catch { /* ignore */ }
+  }, [favoriteDoctorIds]);
+
+  useEffect(() => {
+    /* 已登录状态下不允许再进入登录页，避免同一浏览器会话切换到其他患者账号 */
+    if (patient && view === 'login') setView('home');
+  }, [patient, view]);
+
+  useEffect(() => {
+    if (view !== 'payment') return;
+    setPaymentSeconds(471);
+    const timer = window.setInterval(() => setPaymentSeconds((seconds) => (seconds > 0 ? seconds - 1 : 0)), 1000);
+    return () => window.clearInterval(timer);
+  }, [view]);
+
+  useEffect(() => {
+    api.listDepartments('clinical')
+      .then((rows) => {
+        const clinical = rows as unknown as Array<{ id: string; name: string; description?: string }>;
+        const skip = /病区|手术室|麻醉科|ICU|门诊部|住院部|健康管理中心|体检中心/;
+        const seen = new Set<string>();
+        const normalized = clinical
+          .filter((item) => Boolean(item.name) && !skip.test(item.name || ''))
+          .map((item) => ({ id: item.id, name: normalizeDeptName(item.name), description: item.description }))
+          .filter((item) => {
+            if (!item.name || seen.has(item.name)) return false;
+            seen.add(item.name);
+            return true;
+          });
+        setDepartments(normalized);
+      })
+      .catch(() => setDepartments([]));
+  }, []);
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(''), 2200);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
+
+  useEffect(() => {
+    if (bindCountdown <= 0) return;
+    const timer = window.setInterval(() => setBindCountdown((value) => (value > 0 ? value - 1 : 0)), 1000);
+    return () => window.clearInterval(timer);
+  }, [bindCountdown]);
+
+  const refreshPortalAccounts = () => {
+    /* 只展示当前账号已绑定的就诊人，不拉取全站账号或其他患者 */
+    setPatientsLoading(false);
+    const list = [...boundPatients];
+    if (patient && !list.some((item) => (item.id && item.id === patient.id) || (item.patientNo && item.patientNo === patient.patientNo))) {
+      list.unshift(patient);
+    }
+    setPatients(list);
+  };
+
+  const logoutPortal = () => {
+    try {
+      localStorage.removeItem('portal_current_patient');
+      localStorage.removeItem('portal_current_account');
+      localStorage.removeItem('portal_bound_patients');
+    } catch { /* ignore */ }
+    setPatient(null);
+    setAccount(null);
+    setPatients([]);
+    setBoundPatients([]);
+    setPickerOpen(false);
+    setView('home');
+    setToast('已退出当前账号');
+  };
+
+  const openAddPatient = () => {
+    if (!patient) {
+      setView('login');
+      setToast('请先登录账号后添加就诊人');
+      return;
+    }
+    if (boundPatients.length >= 5) {
+      setToast('每个账号最多可绑定五张就诊卡');
+      return;
+    }
+    setAddKeyword('');
+    setAddResults([]);
+    setAddSearched(false);
+    setView('add-patient');
+  };
+
+  const searchAddPatient = async () => {
+    const keyword = addKeyword.trim();
+    if (!keyword) { setToast('请输入就诊人姓名或就诊卡号'); return; }
+    setAddLoading(true);
+    setAddSearched(false);
+    try {
+      const res = await api.searchPatients({ keyword, page: 1, pageSize: 10 });
+      const rows = (res.items || []).map((item) => toPortalPatient(item as PatientSearchItem));
+      const deduped = rows.filter((item) => !boundPatients.some((bound) => (item.id && bound.id === item.id) || (item.patientNo && bound.patientNo === item.patientNo)));
+      setAddResults(deduped);
+      setAddSearched(true);
+    } catch {
+      setAddResults([]);
+      setAddSearched(true);
+    } finally {
+      setAddLoading(false);
+    }
+  };
+
+  const confirmAddPatient = (next: PortalPatient) => {
+    if (boundPatients.length >= 5) { setToast('每个账号最多可绑定五张就诊卡'); return; }
+    setBoundPatients((prev) => (prev.some((item) => (item.id && item.id === next.id) || (item.patientNo && item.patientNo === next.patientNo)) ? prev : [...prev, next]));
+    setPatient(next);
+    setView('patients');
+    setToast(`已添加就诊人：${next.name}`);
+  };
+
+  const removeBoundPatient = (target: PortalPatient) => {
+    const next = boundPatients.filter((item) => !((item.id && item.id === target.id) || (item.patientNo && item.patientNo === target.patientNo)));
+    setBoundPatients(next);
+    const isCurrent = patient && ((patient.id && patient.id === target.id) || (patient.patientNo && patient.patientNo === target.patientNo));
+    if (isCurrent) {
+      const fallback = next[0] || null;
+      setPatient(fallback);
+      setView(fallback ? 'patients' : 'home');
+      setToast(fallback ? `已删除就诊人，已切换到 ${fallback.name}` : '已删除就诊人，可重新登录或绑定新卡');
+      return;
+    }
+    setView('patients');
+    setToast('已删除就诊人');
+  };
+
+  const toggleFavoriteDoctor = (doctor: Doctor) => {
+    const isFavorite = favoriteDoctorIds.includes(doctor.id);
+    setFavoriteDoctorIds(isFavorite
+      ? favoriteDoctorIds.filter((id) => id !== doctor.id)
+      : [...favoriteDoctorIds, doctor.id]);
+    setToast(isFavorite ? `已取消收藏 ${doctor.name}` : `已收藏 ${doctor.name}`);
+  };
+
+  const shareDoctor = async (doctor: Doctor) => {
+    const dept = normalizeDeptName(doctor.department) || '临床科室';
+    const text = `${doctor.name} ${doctor.title}（${dept}）`;
+    try {
+      if (typeof navigator !== 'undefined' && navigator.share) {
+        await navigator.share({ title: '医生介绍', text });
+        return;
+      }
+      if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(text);
+        setToast('医生信息已复制，可直接粘贴分享');
+        return;
+      }
+      setToast(text);
+    } catch {
+      /* 用户取消系统分享时不再提示 */
+    }
+  };
+
+  const openBind = () => {
+    if (patient) {
+      setToast('已登录账号需先退出，才能绑定其他就诊人');
+      return;
+    }
+    setBindError('');
+    setBindCode('');
+    setBindPassword('');
+    setBindAgreed(false);
+    setView('bind');
+  };
+
+  const sendBindCode = async () => {
+    if (!bindName.trim()) { setBindError('请先填写姓名'); return; }
+    if (!bindEmail.trim()) { setBindError('请先填写邮箱'); return; }
+    setBindSending(true);
+    setBindError('');
+    try {
+      const result = await sendRegisterCode({ email: bindEmail.trim(), name: bindName.trim() });
+      if (!result.success) throw new Error(result.error || '验证码发送失败');
+      setBindCountdown(60);
+      setToast(result.debugCode ? `邮件发送失败，测试验证码 ${result.debugCode}` : '验证码已发送至邮箱');
+    } catch (error) {
+      setBindError(error instanceof Error ? error.message : '验证码发送失败');
+    } finally {
+      setBindSending(false);
+    }
+  };
+
+  const submitLogin = async () => {
+    if (!loginEmail.trim() || !loginPassword.trim()) { setLoginError('请输入邮箱和密码'); return; }
+    setLoginSubmitting(true);
+    setLoginError('');
+    try {
+      const result = await loginPortalAccount({ email: loginEmail.trim(), password: loginPassword.trim() });
+      if (!result.success || !result.account) throw new Error(result.error || '登录失败');
+      setAccount(result.account);
+      try { localStorage.setItem('portal_current_account', JSON.stringify(result.account)); } catch { /* ignore */ }
+      if (result.patient) {
+        const next: PortalPatient = {
+          id: result.patient.id,
+          name: result.patient.name,
+          gender: result.patient.gender || '—',
+          age: result.patient.age ? `${String(result.patient.age).replace(/岁$/, '')}岁` : '—',
+          patientNo: result.patient.patientNo,
+          inpatientNo: result.patient.inpatientNo,
+          idCard: result.patient.idCard,
+          phone: result.patient.phone,
+          department: result.patient.department,
+          bedNo: result.patient.bedNo,
+        };
+        setPatient(next);
+        localStorage.setItem('portal_current_patient', JSON.stringify(next));
+      }
+      setView('home');
+      setToast('登录成功');
+    } catch (error) {
+      setLoginError(error instanceof Error ? error.message : '登录失败，请检查邮箱和密码');
+    } finally {
+      setLoginSubmitting(false);
+    }
+  };
+
+  const submitBind = async () => {
+    if (!bindName.trim() || !bindIdCard.trim() || !bindEmail.trim() || !bindCode.trim() || !bindPassword.trim()) {
+      setBindError('请完整填写关系、姓名、身份证、邮箱、验证码和密码');
+      return;
+    }
+    if (!bindAgreed) { setBindError('请先阅读并同意服务协议与隐私授权协议'); return; }
+    if (bindPassword.trim().length < 6) { setBindError('密码至少 6 位'); return; }
+    setBindSubmit(true);
+    setBindError('');
+    try {
+      const result = await registerPortalAccount({
+        name: bindName.trim(),
+        idCard: bindIdCard.trim(),
+        email: bindEmail.trim(),
+        code: bindCode.trim(),
+        password: bindPassword.trim(),
+        relation: bindRelation,
+      });
+      if (!result.success) throw new Error(result.error || '注册失败');
+      const next: PortalPatient = {
+        id: result.patient.id,
+        name: result.patient.name,
+        gender: result.patient.gender || '—',
+        age: result.patient.age ? `${String(result.patient.age).replace(/岁$/, '')}岁` : '—',
+        patientNo: result.patient.patientNo,
+        inpatientNo: result.patient.inpatientNo,
+        idCard: result.patient.idCard,
+        phone: result.patient.phone,
+        department: result.patient.department,
+        bedNo: result.patient.bedNo,
+      };
+      setAccount(result.account);
+      setPatient(next);
+      try { localStorage.setItem('portal_current_account', JSON.stringify(result.account)); } catch { /* ignore */ }
+      setView('patients');
+      setToast('电子健康卡绑定成功');
+    } catch (error) {
+      setBindError(error instanceof Error ? error.message : '注册失败，请稍后重试');
+    } finally {
+      setBindSubmit(false);
+    }
+  };
+
+  const selectPatient = (next: PortalPatient) => {
+    setPatient(next);
+    setPickerOpen(false);
+    setToast(`已切换就诊人：${next.name}`);
+  };
+
+  const openPicker = () => {
+    refreshPortalAccounts();
+    setPickerOpen(true);
+  };
+
+  const openRegistration = () => {
+    setRegDept(null);
+    setRegDoctor(null);
+    setDepartmentKeyword('');
+    setActiveDept(null);
+    setExpandedClinic('焦虑抑郁专科门诊');
+    setNoticeStage(1);
+    setFreeTestChecked(false);
+    setView('departments');
+  };
+
+  const openDoctor = (doctor: Doctor, from: 'doctors' | 'doctor-intro' = 'doctors') => {
+    if (from === 'doctor-intro') {
+      setIntroDoctor(doctor);
+      setView('doctor-intro-detail');
+      return;
+    }
+    setDoctorBackView(from);
+    setRegDoctor(doctor);
+    setSelectedDate(dateKey(todayAtMidnight()));
+    setSelectedSlot('上午 08:30-09:00');
+    api.listRegistrations().then((rows) => setDoctorRegs(rows || [])).catch(() => setDoctorRegs([]));
+    setView('doctor');
+  };
+
+  const submitRegistration = async () => {
+    if (!regDept || !regDoctor) return;
+    if (!patient) {
+      setPickerOpen(true);
+      setToast('请先选择就诊人');
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const fee = registrationFee(regDoctor);
+      const record = await api.createRegistration({
+        patientName: patient.name,
+        gender: patient.gender === '女' ? '女' : '男',
+        age: Number(String(patient.age).replace(/[^\d]/g, '')) || 0,
+        department: regDept.name,
+        doctor: regDoctor.name,
+        regType: feeType(fee),
+        fee,
+        isAppointment: true,
+        appointmentDate: `${selectedDate} ${selectedSlot}`,
+        outpatientNo: patient.patientNo,
+        visitNo: '',
+        room: '',
+      });
+      setSuccessRecord(record);
+      setPaymentRecord(record);
+      api.listRegistrations().then((rows) => setDoctorRegs(rows || [])).catch(() => { /* ignore */ });
+      setBookingOpen(false);
+      setView('payment');
+    } catch (error) {
+      const message = error instanceof Error ? error.message : '挂号失败，请稍后重试';
+      setToast(message || '挂号失败，请稍后重试');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const cancelRegistration = async (record: HisRegistrationRecord) => {
+    if (!window.confirm('确认取消本次预约挂号？挂号费将原路退回。')) return;
+    setCancelling(true);
+    try {
+      const updated = await api.refundRegistration(record.id);
+      const next = { ...record, ...updated } as HisRegistrationRecord;
+      setRecords((prev) => prev.map((item) => (item.id === record.id ? next : item)));
+      setActiveRecord((prev) => (prev && prev.id === record.id ? next : prev));
+      api.listRegistrations().then((rows) => setDoctorRegs(rows || [])).catch(() => { /* ignore */ });
+      setToast('已取消挂号，挂号费将原路退回');
+    } catch {
+      setToast('取消失败，请稍后重试');
+    } finally {
+      setCancelling(false);
+    }
+  };
+
+  const openRecords = () => {
+    setView('records');
+    setRecordsLoading(true);
+    api.listRegistrations()
+      .then((rows) => setRecords(rows || []))
+      .catch(() => setRecords([]))
+      .finally(() => setRecordsLoading(false));
+  };
+
+  const openService = (key: string) => {
+    setActiveService(key);
+    setServiceValues({});
+    setView('service-form');
+  };
+
+  const submitService = async () => {
+    const def = activeService ? PORTAL_SERVICES[activeService] : null;
+    if (!def) return;
+    const missing = def.fields.find((field) => field.required && !String(serviceValues[field.name] || '').trim());
+    if (missing) {
+      setToast(`请填写${missing.label}`);
+      return;
+    }
+    try {
+      const saved = await createPortalServiceRequest({
+        serviceKey: def.key,
+        serviceTitle: def.title,
+        patientName: patient?.name || '',
+        patientNo: patient?.patientNo || '',
+        phone: patient?.phone || '',
+        values: { ...serviceValues },
+      });
+      const record: PortalServiceRequest = {
+        id: saved.id,
+        requestNo: saved.requestNo,
+        serviceKey: saved.serviceKey,
+        serviceTitle: saved.serviceTitle,
+        values: saved.values || { ...serviceValues },
+        createdAt: saved.createdAt,
+        status: saved.status || '待处理',
+        reply: saved.reply,
+      };
+      setServiceRequests((prev) => [record, ...prev]);
+      try { localStorage.setItem('portal_service_requests', JSON.stringify([record, ...serviceRequests])); } catch { /* ignore */ }
+      setServiceValues({});
+      setToast('提交成功，医院后台已收到，可在下方查看进度');
+    } catch {
+      setToast('提交失败，请检查网络后重试');
+    }
+  };
+
+  const openReports = () => {
+    setView('reports');
+    setReportsLoading(true);
+    const assessmentTask = patient?.name
+      ? searchAssessments({ userName: patient.name, page: 1, pageSize: 50 })
+          .then((res) => setAssessmentReports(res.items || []))
+          .catch(() => setAssessmentReports([]))
+      : Promise.resolve(setAssessmentReports([]));
+    Promise.all([
+      api.listExamRequests()
+        .then((rows) => setExamReports(rows || []))
+        .catch(() => setExamReports([])),
+      assessmentTask,
+    ]).finally(() => setReportsLoading(false));
+  };
+
+  const openPrescriptions = () => {
+    setView('prescriptions');
+    setPrescriptionsLoading(true);
+    api.listPrescriptions({ page: 1, pageSize: 100, patientName: patient?.name })
+      .then((res) => setPrescriptions(res.items || []))
+      .catch(() => setPrescriptions([]))
+      .finally(() => setPrescriptionsLoading(false));
+  };
+
+  const updateMedReminder = (next: { enabled: boolean; time: string }) => {
+    setMedReminder(next);
+    try { localStorage.setItem('portal_med_reminder', JSON.stringify(next)); } catch { /* ignore */ }
+  };
+
+  const openPaymentCenter = () => {
+    setView('payment-center');
+    setPaymentCenterLoading(true);
+    Promise.all([
+      api.listPrescriptions({ page: 1, pageSize: 50, status: 'pending_payment', patientName: patient?.name }),
+      api.listExamRequests(),
+    ])
+      .then(([prescriptionRes, examRows]) => {
+        setUnpaidPrescriptions((prescriptionRes.items || []).filter((item) => !patient || item.patientName === patient.name));
+        setUnpaidExams((examRows || []).filter((item) => (!patient || item.patientName === patient.name) && item.status !== 'cancelled' && item.billingStatus !== 'paid' && Number(item.amount || 0) > 0));
+      })
+      .catch(() => { setUnpaidPrescriptions([]); setUnpaidExams([]); })
+      .finally(() => setPaymentCenterLoading(false));
+  };
+
+  const openPayments = () => {
+    setView('payments');
+    setRecordsLoading(true);
+    api.listRegistrations()
+      .then((rows) => setRecords(rows || []))
+      .catch(() => setRecords([]))
+      .finally(() => setRecordsLoading(false));
+  };
+
+  const openCertificateList = () => {
+    setView('cert-list');
+    setCertificatesLoading(true);
+    api.listHospitalCertificates({ page: 1, pageSize: 100 })
+      .then((response) => {
+        const rows = response.items || [];
+        setCertificates(patient ? rows.filter((row) => row.patientName === patient.name) : rows);
+      })
+      .catch(() => setCertificates([]))
+      .finally(() => setCertificatesLoading(false));
+  };
+
+  const openCertificateCard = (certificate: HospitalCertificate) => {
+    setActiveCertificate(certificate);
+    setView('cert-card');
+  };
+
+  const openCertificateInfo = (certificate?: HospitalCertificate) => {
+    if (certificate) {
+      setActiveCertificate(certificate);
+      setView('cert-info');
+      return;
+    }
+    if (activeCertificate) {
+      setView('cert-info');
+      return;
+    }
+    setView('cert-list');
+    setCertificatesLoading(true);
+    api.listHospitalCertificates({ page: 1, pageSize: 100 })
+      .then((response) => {
+        const rows = response.items || [];
+        const filtered = patient ? rows.filter((row) => row.patientName === patient.name) : rows;
+        setCertificates(filtered);
+        if (filtered[0]) {
+          setActiveCertificate(filtered[0]);
+          setView('cert-info');
+        } else {
+          setToast('暂无住院证信息');
+        }
+      })
+      .catch(() => {
+        setToast('住院证信息加载失败');
+        setView('home');
+      })
+      .finally(() => setCertificatesLoading(false));
+  };
+
+  const days = useMemo(() => nextDays(7), []);
+  const slots = useMemo<SlotItem[]>(() => {
+    const base = [
+      '上午 08:30-09:00',
+      '上午 09:00-09:30',
+      '上午 09:30-10:00',
+      '上午 10:00-10:30',
+      '下午 14:00-14:30',
+      '下午 14:30-15:00',
+      '下午 15:00-15:30',
+      '下午 15:30-16:00',
+    ];
+    const doctorName = regDoctor?.name || '';
+    // 每名医生每个时段放号 6 个；已挂号/已就诊占用名额，已退号释放名额
+    const capacity = 6;
+    return base.map((label) => {
+      const used = doctorRegs.filter((item) => (
+        String(item.doctor || '') === doctorName
+        && String(item.appointmentDate || '') === `${selectedDate} ${label}`
+        && !/退|取消/.test(String(item.status || ''))
+      )).length;
+      return { label, remaining: Math.max(capacity - used, 0) };
+    });
+  }, [doctorRegs, regDoctor?.name, selectedDate]);
+
+  const filteredDepartments = useMemo(() => {
+    const kw = departmentKeyword.trim();
+    const seen = new Set<string>();
+    const clinical = departments.filter((dept) => {
+      const name = dept.name || '';
+      if (!name || name.includes('病区')) return false;
+      const normalized = normalizeDeptName(name);
+      if (seen.has(normalized)) return false;
+      seen.add(normalized);
+      return true;
+    });
+    if (!kw) return clinical;
+    return clinical.filter((dept) => dept.name.includes(kw) || (dept.description || '').includes(kw));
+  }, [departmentKeyword, departments]);
+
+  const patientCertificates = useMemo(() => {
+    if (!patient) return certificates;
+    return certificates.filter((item) => item.patientName === patient.name);
+  }, [certificates, patient]);
+
+  const patientRecords = useMemo(() => {
+    if (!patient) return records;
+    return records.filter((item) => item.patientName === patient.name);
+  }, [patient, records]);
+
+  const toastNode = toast ? (
+    <div className="pointer-events-none fixed left-1/2 top-[18%] z-[70] -translate-x-1/2 rounded-xl bg-slate-900/85 px-4 py-2.5 text-[13px] text-white shadow-lg">
+      {toast}
+    </div>
+  ) : null;
+
+  const homeHeader = (
+    <div className="relative h-[168px] overflow-hidden bg-[#a8dcf1]">
+      <img src={hospitalHero} alt="" className="absolute left-0 top-0 h-[168px] w-full object-cover object-bottom" />
+    </div>
+  );
+
+  if (view === 'login') {
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-[#333]">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-white">
+          <header className="sticky top-0 z-20 bg-white">
+            <div className="flex h-[54px] items-center justify-between px-3">
+              <button type="button" onClick={() => setView('home')} className="flex h-9 w-9 items-center justify-center text-slate-700">
+                <ArrowLeft size={22} strokeWidth={1.8} />
+              </button>
+              <div className="text-[18px] font-medium">患者登录</div>
+              <span className="h-9 w-9" />
+            </div>
+          </header>
+          <div className="px-5 pt-8">
+            <div className="flex flex-col items-center">
+              <img src={nailongEmblem} alt="院徽" className="h-[64px] w-[64px] object-contain" />
+              <h1 className="mt-3 text-center text-[20px] font-semibold text-[#222]">{HOSPITAL_NAME}</h1>
+              <p className="mt-1 text-[12px] text-[#999]">患者挂号端 · 账号登录</p>
+            </div>
+            <div className="mt-8">
+              <label className="flex h-[56px] items-center border-b border-[#ececec]">
+                <span className="w-[72px] shrink-0 text-[15px] text-[#666]">邮箱</span>
+                <input value={loginEmail} onChange={(event) => { setLoginEmail(event.target.value); setLoginError(''); }} placeholder="请输入注册邮箱" inputMode="email" className="h-full flex-1 bg-transparent text-[16px] outline-none placeholder:text-[#c9c9c9]" />
+              </label>
+              <label className="flex h-[56px] items-center border-b border-[#ececec]">
+                <span className="w-[72px] shrink-0 text-[15px] text-[#666]">密码</span>
+                <input value={loginPassword} onChange={(event) => { setLoginPassword(event.target.value); setLoginError(''); }} onKeyDown={(event) => { if (event.key === 'Enter') void submitLogin(); }} placeholder="请输入登录密码" type="password" className="h-full flex-1 bg-transparent text-[16px] outline-none placeholder:text-[#c9c9c9]" />
+              </label>
+            </div>
+            {loginError && <div className="mt-4 rounded bg-red-50 px-3 py-2 text-[13px] text-red-500">{loginError}</div>}
+            <button type="button" disabled={loginSubmitting} onClick={() => void submitLogin()} className="mt-7 flex h-[50px] w-full items-center justify-center rounded-[3px] text-[18px] text-white disabled:opacity-60" style={{ background: '#38cbb5' }}>
+              {loginSubmitting ? <Loader2 size={20} className="animate-spin" /> : '登录'}
+            </button>
+            <div className="mt-6 flex items-center justify-center gap-2 text-[13px] text-[#999]">
+              还没有账号？
+              <button type="button" onClick={openBind} style={{ color: TEAL }}>申领电子健康卡</button>
+            </div>
+          </div>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+  if (view === 'bind') {
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-[#333]">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-white">
+          <header className="sticky top-0 z-20 bg-white">
+            <div className="flex h-[54px] items-center justify-between px-3">
+              <button type="button" onClick={() => setView('home')} className="flex h-9 w-9 items-center justify-center text-slate-700">
+                <ArrowLeft size={22} strokeWidth={1.8} />
+              </button>
+              <div className="text-[18px] font-medium">申领电子健康卡</div>
+              <span className="h-9 w-9" />
+            </div>
+          </header>
+          <div className="bg-[#fff6e8] px-5 py-4 text-[14px] leading-[1.75] text-[#e08b25]">
+            请确保您填写的信息与医院登记的信息一致以便完成绑定，就诊卡号为您诊疗卡上的号码，若初次就医或没有就诊卡，请选择无，我们为您新建卡。
+          </div>
+          <div className="flex justify-end px-5 pt-3 text-[13px]">
+            <button type="button" onClick={() => setView('login')} style={{ color: TEAL }}>已有账号？邮箱密码登录</button>
+          </div>
+          <div className="px-5 pb-10 pt-1">
+            <label className="flex h-[62px] items-center border-b border-[#ececec]">
+              <span className="w-[92px] shrink-0 text-[17px]">关系</span>
+              <select value={bindRelation} onChange={(event) => setBindRelation(event.target.value)} className="h-full flex-1 bg-transparent text-[17px] outline-none">
+                {['本人', '配偶', '子女', '父母', '其他'].map((item) => <option key={item}>{item}</option>)}
+              </select>
+            </label>
+            <label className="flex h-[62px] items-center border-b border-[#ececec]">
+              <span className="w-[92px] shrink-0 text-[17px]">姓名</span>
+              <input value={bindName} onChange={(event) => { setBindName(event.target.value); setBindError(''); }} placeholder="请输入姓名" className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]" />
+            </label>
+            <label className="flex h-[62px] items-center border-b border-[#ececec]">
+              <span className="w-[92px] shrink-0 text-[17px]">身份证</span>
+              <input value={bindIdCard} onChange={(event) => { setBindIdCard(event.target.value); setBindError(''); }} placeholder="请输入身份证号" className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]" />
+            </label>
+            <div className="border-b border-[#ececec]">
+              <label className="flex h-[62px] items-center">
+                <span className="w-[92px] shrink-0 text-[17px]">邮箱</span>
+                <input value={bindEmail} onChange={(event) => { setBindEmail(event.target.value); setBindError(''); }} placeholder="请输入院内登记邮箱" inputMode="email" className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]" />
+              </label>
+              <div className="pb-3 text-[13px] text-[#ee4d4d]">如需修改邮箱，请联系医院挂号窗口更新登记邮箱</div>
+            </div>
+            <label className="flex h-[62px] items-center border-b border-[#ececec]">
+              <span className="w-[92px] shrink-0 text-[17px]">验证码</span>
+              <input value={bindCode} onChange={(event) => { setBindCode(event.target.value); setBindError(''); }} placeholder="请输入验证码" inputMode="numeric" className="h-full min-w-0 flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]" />
+              <button type="button" disabled={bindSending || bindCountdown > 0} onClick={() => void sendBindCode()} className="shrink-0 text-[16px] disabled:text-[#bdbdbd]">
+                {bindSending ? '发送中…' : bindCountdown > 0 ? `${bindCountdown}s 后重发` : '获取验证码'}
+              </button>
+            </label>
+            <label className="flex h-[62px] items-center border-b border-[#ececec]">
+              <span className="w-[92px] shrink-0 text-[17px]">密码</span>
+              <input value={bindPassword} onChange={(event) => { setBindPassword(event.target.value); setBindError(''); }} placeholder="请设置登录密码（至少6位）" type="password" className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]" />
+            </label>
+            <button type="button" onClick={() => setBindAgreed(!bindAgreed)} className="mt-5 flex w-full items-start gap-2 text-left">
+              <span className={`mt-1 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border ${bindAgreed ? 'border-transparent' : 'border-[#d5d5d5]'}`} style={{ background: bindAgreed ? TEAL : '#fff' }}>
+                {bindAgreed && <CheckCircle2 size={15} className="text-white" />}
+              </span>
+              <span className="text-[13px] leading-[1.75] text-[#777]">
+                请您务必审慎阅读、充分理解“服务协议”和“隐私授权协议”各条款，包括但不限于：为了向您提供良好的就医服务，我们需要收集您的设备信息、个人信息、手机号码、身份证号码等。您可阅读<span className="text-[#20c7b2]">《服务协议》</span>和<span className="text-[#20c7b2]">《隐私授权协议》</span>了解详细信息。
+              </span>
+            </button>
+            {bindError && <div className="mt-3 rounded bg-red-50 px-3 py-2 text-[13px] text-red-500">{bindError}</div>}
+            <button
+              type="button"
+              disabled={!bindAgreed || bindSubmit}
+              onClick={() => void submitBind()}
+              className="mt-6 flex h-[56px] w-full items-center justify-center rounded-[3px] text-[21px] text-white disabled:opacity-50"
+              style={{ background: '#38cbb5' }}
+            >
+              {bindSubmit ? <Loader2 size={20} className="animate-spin" /> : '立即绑定'}
+            </button>
+          </div>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'add-patient') {
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-[#333]">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-9">
+          <PhoneHeader title="添加就诊人" onBack={() => setView('patients')} />
+          <div className="bg-white px-4 py-4">
+            <div className="text-[13px] leading-[1.8] text-[#999]">请输入就诊人姓名或院内就诊卡号，搜索到院内档案后即可绑定，最多绑定五张就诊卡。</div>
+            <div className="mt-3 flex items-center gap-2">
+              <input
+                value={addKeyword}
+                onChange={(event) => { setAddKeyword(event.target.value); setAddSearched(false); }}
+                onKeyDown={(event) => { if (event.key === 'Enter') void searchAddPatient(); }}
+                placeholder="姓名 / 就诊卡号"
+                className="h-[44px] flex-1 rounded-[3px] border border-[#e5e5e5] px-3 text-[15px] outline-none placeholder:text-[#c9c9c9]"
+              />
+              <button type="button" onClick={() => void searchAddPatient()} disabled={addLoading} className="h-[44px] rounded-[3px] px-5 text-[15px] text-white disabled:opacity-60" style={{ background: '#38cbb5' }}>
+                {addLoading ? <Loader2 size={18} className="animate-spin" /> : '搜索'}
+              </button>
+            </div>
+          </div>
+          <div className="mt-2 bg-white">
+            {addLoading ? (
+              <div className="flex items-center justify-center gap-2 py-10 text-[13px] text-[#999]"><Loader2 size={15} className="animate-spin" /> 正在搜索…</div>
+            ) : addResults.length > 0 ? (
+              addResults.map((item) => (
+                <div key={item.id || item.patientNo} className="flex items-center justify-between gap-3 border-b border-[#f2f2f2] px-4 py-3.5">
+                  <div className="min-w-0">
+                    <div className="text-[16px] text-[#222]">{item.name}<span className="ml-2 text-[13px] text-[#999]">{item.gender} {item.age}</span></div>
+                    <div className="mt-1 truncate text-[12.5px] text-[#999]">就诊卡：{item.patientNo || '—'}</div>
+                  </div>
+                  <button type="button" onClick={() => confirmAddPatient(item)} className="h-[34px] shrink-0 rounded-[3px] border px-4 text-[14px]" style={{ borderColor: '#38cbb5', color: '#1f9e8c' }}>绑定</button>
+                </div>
+              ))
+            ) : addSearched ? (
+              <div className="py-12 text-center text-[13px] text-[#999]">未找到可绑定的院内档案，请核对姓名或就诊卡号</div>
+            ) : (
+              <div className="py-12 text-center text-[13px] text-[#bbb]">输入姓名或就诊卡号后搜索</div>
+            )}
+          </div>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'patients' && patient) {
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-[#333]">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8]">
+          <header className="sticky top-0 z-20 bg-white">
+            <div className="flex h-[54px] items-center justify-between px-3">
+              <button type="button" onClick={() => setView('home')} className="flex h-10 w-10 items-center justify-center text-[#222]">
+                <Home size={24} strokeWidth={1.7} />
+              </button>
+              <div className="text-[18px] font-medium">我的就诊人</div>
+              <span className="h-9 w-9" />
+            </div>
+          </header>
+          <div className="mt-3 space-y-2 px-3">
+            {(boundPatients.length > 0 ? boundPatients : (patient ? [patient] : [])).map((item) => {
+              const active = Boolean(patient && ((patient.id && patient.id === item.id) || (patient.patientNo && patient.patientNo === item.patientNo)));
+              return (
+                <button
+                  key={item.id || item.patientNo || item.name}
+                  type="button"
+                  onClick={() => { setPatient(item); setView('patient-detail'); }}
+                  className="relative block w-full text-left"
+                >
+                  <HealthCard patient={item} />
+                  <span className="pointer-events-none absolute right-3 top-3 flex items-center gap-1">
+                    {active && <span className="rounded-[2px] bg-white/90 px-1.5 py-0.5 text-[11px] text-[#2aa896]">当前使用</span>}
+                    <ChevronRight size={16} className="text-white/90" />
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+          <div className="mx-4 mt-4 rounded-[3px] border border-dashed border-[#bdbdbd] pb-5 pt-4">
+            <div className="text-center text-[38px] font-light leading-none text-[#35c6b1]">+</div>
+            <div className="mt-3 text-center text-[15px] text-[#888]">还可添加 <span className="text-[#f0a33a]">{Math.max(0, 5 - Math.max(boundPatients.length, 1))}</span> 张</div>
+            <div className="mt-4 flex justify-center gap-4">
+              <button type="button" onClick={openAddPatient} className="h-[42px] rounded-[3px] px-8 text-[17px] text-white" style={{ background: '#38cbb5' }}>添加健康卡</button>
+              <button type="button" onClick={openAddPatient} className="h-[42px] rounded-[3px] px-6 text-[17px] text-white" style={{ background: '#38cbb5' }}>儿童无证件绑卡</button>
+            </div>
+          </div>
+          <div className="mt-5 text-center text-[14px] text-[#999]">每个账号最多可绑定五张就诊卡</div>
+          {account && <div className="mx-4 mt-6 rounded bg-white px-4 py-3 text-[12px] text-[#888]">当前账号：{account.email}</div>}
+          <button type="button" onClick={logoutPortal} className="mx-4 mb-10 mt-4 h-[46px] w-[calc(100%-32px)] rounded-[3px] bg-white text-[16px] text-[#e15b5b]">退出登录</button>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'patient-detail' && patient) {
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-[#333]">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-8">
+          <PhoneHeader title="就诊人详情" onBack={() => setView('patients')} />
+          <div className="bg-[#fff6e8] px-5 py-4 text-[14px] leading-[1.75] text-[#e08b25]">
+            同一个账号在一个月内最多解绑次数不超过三次，请不要随意重复多次解绑，谨慎操作。
+          </div>
+          <section className="bg-white px-5 py-4">
+            <div className="flex items-center gap-2">
+              <span className="text-[22px] font-semibold text-[#222]">{patient.name}</span>
+              <span className="rounded-[2px] border border-[#bfbfbf] px-1.5 py-0.5 text-[11px] text-[#888]">默认</span>
+            </div>
+            <div className="mt-2 text-[16px] text-[#999]">院内就诊卡：{patient.patientNo}</div>
+          </section>
+          <div className="mt-2 bg-white">
+            <div className="grid grid-cols-2 text-center text-[16px]">
+              <button type="button" className="relative py-3 font-medium" style={{ color: TEAL }}>电子就诊卡<span className="absolute bottom-0 left-1/2 h-[2px] w-14 -translate-x-1/2" style={{ background: TEAL }} /></button>
+              <button type="button" onClick={() => setToast('电子健康卡已展示')} className="py-3 text-[#555]">电子健康卡</button>
+            </div>
+            <div className="px-4 pb-6 pt-8">
+              <Barcode value={patient.patientNo} height={90} />
+              <div className="mt-1 text-center font-mono text-[20px] text-[#222]">{patient.patientNo}</div>
+            </div>
+          </div>
+          <div className="mt-2 divide-y divide-[#f0f0f0] bg-white px-5">
+            <div className="flex items-center justify-between py-4 text-[16px]"><span className="text-[#999]">身份证</span><span>{maskIdCard(patient.idCard)}</span></div>
+            <div className="flex items-center justify-between py-4 text-[16px]"><span className="text-[#999]">手机号</span><span>{maskPhone(patient.phone)}</span></div>
+          </div>
+          <div className="mt-2 flex items-center justify-between bg-white px-5 py-4 text-[16px]">
+            <span>设为默认就诊人</span>
+            <span className="flex h-[30px] w-[52px] items-center rounded-full p-[2px]" style={{ background: TEAL }}>
+              <span className="ml-auto h-[26px] w-[26px] rounded-full bg-white" />
+            </span>
+          </div>
+          <button type="button" onClick={() => removeBoundPatient(patient)} className="mt-12 h-[48px] w-full bg-white text-[17px] text-[#e15b5b]">删除就诊人</button>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (!patient) {
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
+        <div className="relative mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9]">
+          {homeHeader}
+          <main className="-mt-10 space-y-2.5 px-0 pb-24">
+            <section className="relative z-10 mx-3 h-[150px] overflow-hidden rounded-[12px] bg-white shadow-[0_10px_30px_-24px_rgba(15,42,74,0.55)]">
+              <div className="flex h-full w-[54%] flex-col justify-center gap-2 px-3">
+                <button type="button" onClick={openBind} className="flex h-[46px] w-full items-center justify-center gap-2 rounded-[4px] border text-[16px] font-medium" style={{ borderColor: '#6fbfc9', color: '#128f82' }}>
+                  <span className="text-[16px]">✎</span> 申领电子健康卡
+                </button>
+                <button type="button" onClick={() => setView('login')} className="flex h-[42px] w-full items-center justify-center gap-1.5 rounded-[4px] text-[15px] font-medium text-white" style={{ background: '#2fc7b4' }}>
+                  <ShieldCheck size={16} /> 已有账号登录
+                </button>
+              </div>
+              <img src={addCardMascot} alt="" className="absolute right-0 top-0 h-full w-[46%] object-cover" />
+            </section>
+            <section className="grid grid-cols-4 gap-1 bg-white px-1 py-5">
+              {[
+                { label: '预约挂号', image: icAppoint, action: openBind },
+                { label: '门诊缴费', image: icPay, action: openBind },
+                { label: '报告查询', image: icReport, action: openBind },
+                { label: '互联网医院', image: icInternet, action: openBind },
+              ].map((item) => (
+                <button key={item.label} type="button" onClick={item.action} className="flex flex-col items-center gap-2 py-1">
+                  <img src={item.image} alt="" className="h-[54px] w-[54px] object-contain" />
+                  <span className="text-[13px] leading-none text-[#333]">{item.label}</span>
+                </button>
+              ))}
+            </section>
+            <section className="bg-white px-4 pb-5 pt-5">
+              <h2 className="mb-4 text-[20px] font-bold leading-none text-[#111]">常用功能</h2>
+              <div className="grid grid-cols-4 gap-x-1 gap-y-5">
+                {[
+                  { label: '添加就诊人', image: icAddPatient, action: openAddPatient },
+                  { label: '挂号记录', image: icRecords, action: openBind },
+                  { label: '缴费记录', image: icPayrecords, action: openBind },
+                  { label: '临床试验专区', image: icClinical, action: openBind },
+                  { label: '排班查询', image: icSchedule, action: openBind },
+                  { label: '电子住院证', image: icCert, action: openBind },
+                  { label: '健康体检', image: icCheckup, action: openBind },
+                  { label: '在线咨询', image: icConsult, action: openBind },
+                  { label: '医技预约', image: icTech, action: openBind },
+                  { label: '电子发票', image: icInvoice, action: openBind },
+                  { label: '电子医保凭证', image: icInsurance, action: openBind },
+                  { label: '借病理切片会诊', image: icPathology, action: openBind },
+                ].map((item) => (
+                  <button key={item.label} type="button" onClick={item.action} className="flex min-h-[78px] flex-col items-center gap-2">
+                    <img src={item.image} alt="" className="h-[52px] w-[52px] object-contain" />
+                    <span className="text-center text-[11px] leading-tight text-[#333]">{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+          </main>
+          <nav className="fixed bottom-0 left-1/2 z-30 w-full max-w-[460px] -translate-x-1/2 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+            <div className="grid grid-cols-3">
+              <button type="button" className="flex flex-col items-center gap-1 py-2" style={{ color: TEAL }}><Home size={22} /><span className="text-[11px] font-medium">首页</span></button>
+              <button type="button" onClick={openBind} className="flex flex-col items-center gap-1 py-2 text-slate-400"><Building2 size={22} /><span className="text-[11px]">医院信息</span></button>
+              <button type="button" onClick={openBind} className="flex flex-col items-center gap-1 py-2 text-slate-400"><UserRound size={22} /><span className="text-[11px]">个人中心</span></button>
+            </div>
+          </nav>
+          <SwitchPatientSheet
+            open={pickerOpen}
+            patients={patient ? [patient] : []}
+            loading={patientsLoading}
+            currentId={patient?.id}
+            onSelect={selectPatient}
+            onClose={() => setPickerOpen(false)}
+            onAdd={openAddPatient}
+            onManage={() => { setPickerOpen(false); if (patient) setView('patients'); }}
+          />
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'home') {
+    return (
+      <div className="patient-portal min-h-screen bg-[#f1f5f7] text-slate-800">
+        <div className="relative mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] shadow-[0_0_60px_-24px_rgba(15,42,74,0.45)]">
+          {homeHeader}
+          <main className="relative z-10 -mt-5 space-y-2.5 px-0 pb-24 pt-0">
+            <section className="relative z-10 mx-3 overflow-hidden rounded-[12px] bg-white shadow-[0_10px_30px_-24px_rgba(15,42,74,0.55)]">
+              <div className="relative z-10 px-4 pt-3 pr-[45%]">
+                <div className="flex items-center gap-1.5">
+                  <span className="flex h-[20px] w-[20px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-white">
+                    <img src={nailongEmblem} alt="" className="h-[18px] w-[18px] object-contain" />
+                  </span>
+                  <div className="min-w-0 leading-none">
+                    <div className="truncate text-[10px] font-semibold text-[#1c5b9e]">{HOSPITAL_NAME}</div>
+                    <div className="mt-[3px] flex w-full justify-between text-[4.6px] font-medium leading-[1.2] text-[#3d7cb5]">
+                      {"NAILONGGUO NAWASHI FIRST PEOPLE'S HOSPITAL".split('').map((ch, i) => (
+                        <span key={i}>{ch === ' ' ? '\u00A0' : ch}</span>
+                      ))}
+                    </div>
+                  </div>
+                </div>
+                <button type="button" onClick={openPicker} className="mt-2 block w-full text-left">
+                  <div className="flex items-center gap-1.5">
+                    <span className="max-w-[120px] truncate text-[17px] font-bold" style={{ color: TEAL }}>{patient.name}</span>
+                    <span className="shrink-0 rounded-[3px] border px-1 py-0.5 text-[9px] leading-none" style={{ color: TEAL, borderColor: `${TEAL}80` }}>电子健康卡</span>
+                  </div>
+                  <div className="mt-[5px] truncate text-[12px] text-[#5d6b78]">
+                    电子健康卡：{maskIdCard(patient.idCard || patient.patientNo)}
+                  </div>
+                </button>
+              </div>
+              <div className="pointer-events-none absolute right-0 top-0 z-0 h-[88px] w-[47%] overflow-hidden rounded-tr-[12px]">
+                <svg viewBox="0 0 164 88" preserveAspectRatio="none" className="h-full w-full">
+                  <defs>
+                    <linearGradient id="portalCardBlue" x1="0" y1="0" x2="0.35" y2="1">
+                      <stop offset="0%" stopColor="#ffffff" />
+                      <stop offset="100%" stopColor="#ffffff" />
+                    </linearGradient>
+                  </defs>
+                  <path d="M44 0 H152 Q164 0 164 12 V88 H14 C24 72 26 60 24 46 C21 28 30 12 44 0 Z" fill="url(#portalCardBlue)" />
+                  <path d="M50 0 C38 12 33 26 33 38 C33 42 32 45 31 47" fill="none" stroke="#ffffff" strokeWidth="6" strokeLinecap="round" />
+                  <ellipse cx="24" cy="54" rx="4.2" ry="4.2" fill="#ffffff" />
+                </svg>
+              </div>
+              <button
+                type="button"
+                onClick={openPicker}
+                className="absolute right-3 top-3 z-20 flex h-[31px] items-center rounded-full border px-4 text-[12.5px] font-medium text-white" style={{ background: 'transparent', color: TEAL, borderColor: TEAL }}
+              >
+                切换就诊人
+              </button>
+              <button type="button" onClick={() => setView('patient-detail')} className="relative z-10 mt-[6px] w-full text-left">
+                <Barcode value={patient.patientNo || patient.idCard || '700006487836'} height={62} />
+                <div className="pb-2 pt-0.5 text-center font-mono text-[15px] tracking-[0.04em] text-[#222]">
+                  {patient.patientNo || patient.idCard || '700006487836'}
+                </div>
+              </button>
+            </section>
+            <section className="mx-3 overflow-hidden rounded-[10px] bg-white">
+              <div className="grid grid-cols-3">
+                <button type="button" onClick={openRecords} className="flex items-center justify-center gap-1 py-2.5 text-[12px] text-[#333]">
+                  <span className="h-1.5 w-1.5 rounded-full" style={{ background: TEAL }} /> 挂号记录
+                </button>
+                <button type="button" onClick={openPayments} className="flex items-center justify-center gap-1 border-x border-slate-100 py-2.5 text-[12px] text-[#333]">
+                  <span className="h-1.5 w-1.5 rounded-full" style={{ background: TEAL }} /> 缴费记录
+                </button>
+                <button type="button" onClick={() => setView('patient-detail')} className="flex items-center justify-center gap-1 py-2.5 text-[12px] text-[#333]">
+                  <span className="h-1.5 w-1.5 rounded-full" style={{ background: TEAL }} /> 就诊码
+                </button>
+              </div>
+            </section>
+
+            <section className="grid grid-cols-4 gap-1 bg-white px-1 py-5">
+              {[
+                { label: '预约挂号', image: icAppoint, action: openRegistration },
+                { label: '门诊缴费', image: icPay, action: openPaymentCenter },
+                { label: '报告查询', image: icReport, action: openReports },
+                { label: '互联网医院', image: icInternet, action: () => openService('online-consult') },
+              ].filter((item) => portalConfig.quickFunctions.includes(item.label)).map((item) => (
+                <button key={item.label} type="button" onClick={item.action} className="flex flex-col items-center gap-2 py-1">
+                  <img src={item.image} alt="" className="h-[54px] w-[54px] object-contain" />
+                  <span className="text-[13px] leading-none text-[#333]">{item.label}</span>
+                </button>
+              ))}
+            </section>
+
+            <section className="bg-white px-4 pb-5 pt-5">
+              <h2 className="mb-4 text-[20px] font-bold leading-none text-[#111]">常用功能</h2>
+              <div className="grid grid-cols-4 gap-x-1 gap-y-5">
+                {([
+                  { label: '添加就诊人', image: icAddPatient, action: openPicker },
+                  { label: '挂号记录', image: icRecords, action: openRecords },
+                  { label: '缴费记录', image: icPayrecords, action: openPayments },
+                  { label: '临床试验专区', image: icClinical, action: () => { setClinicalIntroOpen(true); setView('clinical-trials'); } },
+                  { label: '排班查询', image: icSchedule, action: openRegistration },
+                  { label: '电子住院证', image: icCert, action: openCertificateList },
+                  { label: '健康体检', image: icCheckup, action: () => openService('checkup') },
+                  { label: '在线咨询', image: icConsult, action: () => openService('online-consult') },
+                  { label: '医技预约', image: icTech, action: () => openService('tech-appointment') },
+                  { label: '电子发票', image: icInvoice, action: () => openService('einvoice') },
+                  { label: '电子医保凭证', image: icInsurance, action: () => openService('insurance') },
+                  { label: '借病理切片会诊', image: icPathology, action: () => openService('pathology-loan') },
+                  { label: '病历复印', icon: <FileText size={22} />, from: '#ffd57a', to: '#efa21b', action: () => openService('medical-copy') },
+                  { label: '住院陪护', icon: <HeartPulse size={22} />, from: '#f9a6b6', to: '#ea5c74', action: () => openService('caregiver') },
+                  { label: '门诊预交金退款', icon: <Wallet size={22} />, from: '#ffd57a', to: '#efa21b', action: () => openService('prepay-refund') },
+                  { label: '停车导航', icon: <MapPin size={22} />, from: '#8eb7ff', to: '#5c8cf0', action: () => setView('hospital') },
+                ] as PortalIconItem[]).map((item) => (
+                  <button key={item.label} type="button" onClick={item.action} className="flex min-h-[78px] flex-col items-center gap-2">
+                    <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center">
+                      {item.image ? (
+                        <img src={item.image} alt="" className={item.label === '住院信息' ? 'h-[46px] w-[46px] object-contain' : 'h-[52px] w-[52px] object-contain'} />
+                      ) : (
+                        <GradientIcon from={item.from || '#64ddbc'} to={item.to || '#17b89a'}>{item.icon}</GradientIcon>
+                      )}
+                    </span>
+                    <span className="text-center text-[11px] leading-tight text-[#333]">{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section className="mt-2 bg-white px-4 py-4">
+              <button type="button" onClick={openPrescriptions} className="flex w-[25%] flex-col items-center gap-2 text-left">
+                <img src={icPrescription} alt="" className="h-[52px] w-[52px] object-contain" />
+                <span className="text-[11px] leading-tight text-[#333]">我的处方</span>
+              </button>
+            </section>
+
+            <section className="mt-2 bg-white px-4 pb-5 pt-4">
+              <h2 className="mb-4 text-[16px] font-medium text-[#333]">其他服务</h2>
+              <div className="grid grid-cols-4 gap-3">
+                {[
+                  { label: '智能导诊', icon: <Stethoscope size={24} />, from: '#8fb8ff', to: '#5b8ff0', action: () => setView('triage') },
+                  { label: '健康体检', icon: <HeartPulse size={24} />, from: '#7fd9ef', to: '#27a8d0', action: () => openService('checkup') },
+                ].map((item) => (
+                  <button key={item.label} type="button" onClick={item.action} className="flex flex-col items-center gap-2">
+                    <GradientIcon from={item.from} to={item.to}>{item.icon}</GradientIcon>
+                    <span className="text-[12px] text-[#333]">{item.label}</span>
+                  </button>
+                ))}
+              </div>
+            </section>
+
+            <section className="mt-2 overflow-hidden bg-[#eef7f8] px-4 py-5">
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <div className="text-[19px] font-bold text-[#1d2a33]">长期模式</div>
+                  <div className="mt-1 text-[13px] text-[#5c7d83]">全新设计，更好用</div>
+                  <button type="button" onClick={() => setView('long-term')} className="mt-3 rounded-full bg-[#b9e8e2] px-3 py-1.5 text-[11px] text-[#14796f]">
+                    立即体验 →
+                  </button>
+                </div>
+                <div className="flex h-[82px] w-[112px] items-center justify-center rounded-xl bg-white/70 text-[#8bc9c2]">
+                  <Users size={46} />
+                </div>
+              </div>
+            </section>
+          </main>
+
+          <nav className="fixed bottom-0 left-1/2 z-30 w-full max-w-[460px] -translate-x-1/2 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+            <div className="grid grid-cols-3">
+              <button type="button" className="flex flex-col items-center gap-1 py-2" style={{ color: TEAL }}>
+                <Home size={22} />
+                <span className="text-[11px] font-medium">首页</span>
+              </button>
+              <button type="button" onClick={() => setView('hospital')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
+                <Building2 size={22} />
+                <span className="text-[11px]">医院信息</span>
+              </button>
+              <button type="button" onClick={() => setView('profile')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
+                <UserRound size={22} />
+                <span className="text-[11px]">个人中心</span>
+              </button>
+            </div>
+          </nav>
+
+          <SwitchPatientSheet
+            open={pickerOpen}
+            patients={patient ? [patient] : []}
+            loading={patientsLoading}
+            currentId={patient?.id}
+            onSelect={selectPatient}
+            onClose={() => setPickerOpen(false)}
+            onAdd={openAddPatient}
+            onManage={() => { setPickerOpen(false); if (patient) setView('patients'); }}
+          />
+          {toastNode}
+        </div>
+      </div>
+    );
+  }
+
+  if (view === 'clinical-trial-detail' && activeTrial) {
+    const trial = activeTrial;
+    const detailRows: Array<{ label: string; value: string }> = [
+      { label: '适应症', value: trial.indication },
+      { label: '试验类型', value: trial.type },
+      { label: '期别', value: trial.phase },
+      { label: trial.productLabel, value: trial.product },
+      { label: '试验科室', value: trial.department },
+    ];
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f5f5] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f5f5] pb-10">
+          <PhoneHeader title="项目详情" onBack={() => setView('clinical-trials')} />
+          <div className="bg-white px-4 pb-4 pt-4">
+            <div className="flex items-start gap-2">
+              <h1 className="min-w-0 flex-1 text-[16px] font-medium leading-[1.55] text-[#333]">{trial.title}</h1>
+              <span className="mt-0.5 shrink-0 rounded-full bg-[#e8f8f4] px-2 py-[2px] text-[11.5px]" style={{ color: '#2aa896' }}>招募中</span>
+            </div>
+          </div>
+          <div className="mt-2 bg-white px-4 py-1">
+            {detailRows.map((row) => (
+              <div key={row.label} className="flex items-start gap-3 border-b border-[#f0f0f0] py-3 last:border-b-0">
+                <span className="w-[86px] shrink-0 text-[13.5px] text-[#999]">{row.label}</span>
+                <span className="min-w-0 flex-1 text-[13.5px] leading-[1.65] text-[#333]">{row.value}</span>
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 bg-white px-4 py-4">
+            <div className="text-[14px] font-medium text-[#333]">项目说明</div>
+            <p className="mt-2 text-justify text-[13px] leading-[1.9] text-[#666]">
+              本研究为{trial.phase}{trial.type}，研究对象为{trial.indication}患者，研究用{trial.productLabel}为{trial.product}，由{trial.department}开展。是否适合参加本研究，需由研究医生结合您的病情、既往治疗及检查结果综合评估后确定。
+            </p>
+            <div className="mt-4 rounded-[4px] bg-[#f7fbfa] px-3 py-3 text-[12.5px] leading-[1.85] text-[#5c8f88]">
+              参加临床试验前，研究医生会向您详细说明研究目的、流程、可能的风险与获益，并签署知情同意书；您可在任何阶段自愿退出。
+            </div>
+          </div>
+          <div className="mt-2 bg-white px-4 py-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-[13px] text-[#999]">开展科室</div>
+                <div className="mt-1 text-[14.5px] text-[#333]">{trial.department}</div>
+              </div>
+              <button type="button" onClick={() => setToast(`请前往${trial.department}咨询报名`)} className="rounded-full px-4 py-2 text-[13px] text-white" style={{ background: '#35c6b1' }}>咨询报名</button>
+            </div>
+          </div>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'clinical-trials') {
+    const keyword = clinicalKeyword.trim();
+    const filteredTrials = CLINICAL_TRIALS.filter((trial) => {
+      const matchKeyword = !keyword || [trial.title, trial.indication, trial.department, trial.product].some((value) => value.includes(keyword));
+      const matchType = clinicalType === '全部' || trial.type === clinicalType;
+      const matchPhase = clinicalPhase === '全部' || trial.phase === clinicalPhase;
+      const matchDept = clinicalDept === '全部' || trial.department.includes(clinicalDept);
+      return matchKeyword && matchType && matchPhase && matchDept;
+    });
+    const filterConfig = clinicalFilter === 'type'
+      ? { title: '试验类型', options: ['全部', '药物临床试验', '医疗器械/诊断试剂临床试验', '特殊医学用途配方食品临床试验'], value: clinicalType, set: setClinicalType }
+      : clinicalFilter === 'phase'
+        ? { title: '期别', options: ['全部', 'I期', 'II期', 'III期', 'IV期'], value: clinicalPhase, set: setClinicalPhase }
+        : clinicalFilter === 'dept'
+          ? { title: '试验科室', options: ['全部', '心血管内科', '肿瘤科', '血液内科', '精神病学科'], value: clinicalDept, set: setClinicalDept }
+          : null;
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f5f5] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f5f5]">
+          <PhoneHeader title="临床试验项目" onBack={() => setView('home')} />
+          <div className="border-b-[3px] border-[#6fd8c7] bg-[#dff6f1] py-2 text-center text-[16px] text-[#35c6b1]">招募中</div>
+          <div className="bg-white px-3 pb-3 pt-2.5">
+            <div className="flex h-[38px] items-center gap-2 rounded-[4px] bg-[#f5f5f5] px-3">
+              <Search size={17} className="shrink-0 text-[#999]" />
+              <input
+                value={clinicalKeyword}
+                onChange={(event) => setClinicalKeyword(event.target.value)}
+                placeholder="输入项目名进行搜索"
+                className="h-full w-full bg-transparent text-[14px] outline-none placeholder:text-[#b5b5b5]"
+              />
+            </div>
+          </div>
+          <div className="grid grid-cols-3 border-y border-[#e8e8e8] bg-white">
+            {[
+              { key: 'type' as const, label: '试验类型', value: clinicalType },
+              { key: 'phase' as const, label: '期别', value: clinicalPhase },
+              { key: 'dept' as const, label: '试验科室', value: clinicalDept },
+            ].map((item) => (
+              <button key={item.key} type="button" onClick={() => setClinicalFilter(item.key)} className="flex h-[46px] items-center justify-center gap-1 text-[15px] text-[#333]">
+                <span>{item.value === '全部' ? item.label : item.value}</span>
+                <ChevronDown size={15} className="text-[#666]" />
+              </button>
+            ))}
+          </div>
+          <div className="space-y-3 px-2.5 py-3 pb-8">
+            {filteredTrials.map((trial) => (
+              <article key={trial.title} className="overflow-hidden rounded-[2px] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+                <div className="bg-[#eef5f3] px-3 py-2.5 text-[14px] font-medium leading-[1.55] text-[#444]">{trial.title}</div>
+                <div className="relative px-3 pb-9 pt-2.5 text-[12px] leading-[1.75] text-[#666]">
+                  <p className="pr-14">适应症：{trial.indication}</p>
+                  <p>试验类型：{trial.type}</p>
+                  <p>期别：{trial.phase}</p>
+                  <p>{trial.productLabel}：{trial.product}</p>
+                  <p>试验科室：{trial.department}</p>
+                  <span className="absolute right-3 top-2.5 text-[12px] text-[#e56b6f]">招募中</span>
+                  <button type="button" onClick={() => { setClinicalIntroOpen(false); setActiveTrial(trial); setView('clinical-trial-detail'); }} className="absolute bottom-2 right-2.5 rounded-full bg-[#79d6ca] px-2.5 py-0.5 text-[11px] text-white">了解详情</button>
+                </div>
+              </article>
+            ))}
+            {filteredTrials.length === 0 && <div className="py-16 text-center text-[13px] text-[#999]">暂无符合条件的临床试验项目</div>}
+          </div>
+        </div>
+
+        {clinicalIntroOpen && (
+          <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/35 px-8">
+            <section className="w-full max-w-[360px] rounded-[12px] bg-white px-5 pb-2 pt-6">
+              <h2 className="text-center text-[19px] font-medium text-[#333]">什么是临床试验？</h2>
+              <div className="mt-4 text-justify text-[13.5px] leading-[1.95] text-[#555]">
+                <p>临床试验是一项医学研究，是帮助医生找到改善、控制、治疗疾病最佳方法所进行的研究性工作，目的是确定一种新药/医疗器械或一项治疗方法的疗效与安全性以及潜在的副作用。每个试验都尝试找到更好的方法来预防诊断和治疗疾病。临床试验是细致的研究过程，设计执行良好的临床试验是发现能够提高人类健康的最快和最安全的方法。</p>
+                <p className="mt-3 font-semibold text-[#444]">临床试验的重要性：</p>
+                <p>1.研究者通过临床试验获得更新更好的治疗方法。</p>
+                <p>2.新药物或疗法在普及前，必须被验证是安全、有效的。</p>
+                <p>3.设计缜密的临床试验是找到有效新疗法的最快途径。</p>
+              </div>
+              <button type="button" onClick={() => setClinicalIntroOpen(false)} className="mt-3 w-full py-3 text-center text-[18px]" style={{ color: '#35c6b1' }}>知道了</button>
+            </section>
+          </div>
+        )}
+
+        {filterConfig && (
+          <div className="fixed inset-0 z-[70] flex items-end bg-black/35" onClick={() => setClinicalFilter(null)}>
+            <section className="w-full rounded-t-[14px] bg-white pb-4" onClick={(event) => event.stopPropagation()}>
+              <div className="flex items-center justify-between border-b border-[#eee] px-4 py-3.5">
+                <div className="text-[16px] text-[#333]">{filterConfig.title}<span className="ml-2 text-[12px] text-[#aaa]">点击选择</span></div>
+                <button type="button" onClick={() => setClinicalFilter(null)} aria-label="关闭"><X size={20} className="text-[#666]" /></button>
+              </div>
+              <div className="max-h-[40vh] overflow-y-auto">
+                {filterConfig.options.map((option) => (
+                  <button key={option} type="button" onClick={() => { filterConfig.set(option); setClinicalFilter(null); }} className="flex w-full items-center justify-between border-b border-[#f3f3f3] px-5 py-3.5 text-left text-[14px] text-[#444]">
+                    <span>{option}</span>
+                    {filterConfig.value === option && <Check size={17} style={{ color: '#35c6b1' }} />}
+                  </button>
+                ))}
+              </div>
+            </section>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (view === 'departments') {
+    const visitedDoctors = doctors.slice(0, 8);
+    const keyword = departmentKeyword.trim();
+    const groupedDepartments = new Map<string, PortalDepartment>();
+    departments.forEach((dept) => {
+      const name = /临床心理|精神科/.test(dept.name) ? '精神病学科' : dept.name;
+      if (!groupedDepartments.has(name)) groupedDepartments.set(name, { ...dept, name });
+    });
+    const allDepartments = Array.from(groupedDepartments.values());
+    const leftDepts = keyword
+      ? allDepartments.filter((dept) => dept.name.includes(keyword))
+      : allDepartments;
+    const currentDept = activeDept && leftDepts.some((dept) => dept.name === activeDept.name)
+      ? activeDept
+      : leftDepts.find((dept) => /精神/.test(dept.name)) || leftDepts[0] || null;
+    const clinicTree = currentDept
+      ? clinicTreeForDepartment(currentDept.name).filter((clinic) => !keyword
+        || clinic.name.includes(keyword)
+        || (clinic.children || []).some((child) => child.includes(keyword)))
+      : [];
+    const openClinicDoctors = () => {
+      if (!currentDept) return;
+      setRegDept(currentDept);
+      setRegDoctor(null);
+      setView('doctors');
+    };
+    const doctorVisible = (doctor: Doctor) => !keyword || doctor.name.includes(keyword) || (doctor.department || '').includes(keyword);
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f5f5] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-white">
+          <PhoneHeader title="科室列表" onBack={() => { setNoticeStage(0); setView('home'); }} />
+          <button type="button" onClick={() => { setClinicalIntroOpen(true); setView('clinical-trials'); }} className="flex h-[31px] w-full items-center justify-center border-b border-slate-100 bg-white text-[13px]" style={{ color: '#35c6b1' }}>
+            {portalConfig.announcement || '临床试验一点击查看'}
+          </button>
+          <div className="bg-white px-4 pb-2.5 pt-2.5">
+            <div className="flex h-[37px] items-center gap-2 bg-[#f7f7f7] px-3">
+              <Search size={16} className="shrink-0 text-[#999]" />
+              <input
+                value={departmentKeyword}
+                onChange={(event) => setDepartmentKeyword(event.target.value)}
+                placeholder="搜索科室、医生"
+                className="h-full w-full bg-transparent text-[13px] outline-none placeholder:text-[#bdbdbd]"
+              />
+            </div>
+          </div>
+          <div className="flex h-[calc(100vh-150px)] min-h-[420px] items-stretch overflow-hidden">
+            <aside className="w-[120px] shrink-0 overflow-y-auto bg-[#f5f5f5] pb-12">
+              <button
+                type="button"
+                onClick={() => { setDeptSideMode('history'); setDepartmentKeyword(''); }}
+                className={`w-full px-3 pb-2 pt-3 text-left text-[13px] ${deptSideMode === 'history' ? 'bg-white font-medium text-[#333]' : 'font-medium text-[#333]'}`}
+              >历史挂号</button>
+              {leftDepts.map((dept) => {
+                const selected = deptSideMode === 'dept' && currentDept?.name === dept.name;
+                return (
+                  <button
+                    key={`${dept.id}-${dept.name}`}
+                    type="button"
+                    onClick={() => { setDeptSideMode('dept'); setActiveDept(dept); setExpandedClinic(null); setDepartmentKeyword(''); }}
+                    className={`w-full px-3 py-[9px] text-left text-[13.5px] leading-[1.45] ${selected ? 'bg-white font-medium text-[#333]' : 'text-[#999] active:bg-white'}`}
+                  >
+                    {dept.name}
+                  </button>
+                );
+              })}
+              {leftDepts.length === 0 && <div className="px-3 py-10 text-[13px] text-[#aaa]">未找到科室</div>}
+            </aside>
+            <main className="min-w-0 flex-1 overflow-y-auto pb-12">
+              {deptSideMode === 'history' && (
+                <div>
+                  <div className="px-4 pt-4 text-[13px]" style={{ color: '#35c6b1' }}>挂过的医生</div>
+                  {(visitedDoctors.length ? visitedDoctors : doctors.slice(0, 8)).filter(doctorVisible).map((doctor) => (
+                    <button
+                      key={`history-${doctor.id}`}
+                      type="button"
+                      onClick={() => openDoctor(doctor, 'doctor-intro')}
+                      className="flex w-full items-center gap-2.5 border-b border-[#f0f0f0] px-4 py-2 text-left active:bg-[#fafafa]"
+                    >
+                      <span className="relative flex h-[46px] w-[46px] shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[#2ea9e8] text-[15px] font-medium text-white">
+                        <span>{doctor.name.slice(0, 1)}</span>
+                        {doctor.avatar && <img src={doctor.avatar} alt="" className="absolute inset-0 h-full w-full object-cover object-top" onError={(event) => { event.currentTarget.style.display = 'none'; }} />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] text-[#333]">{doctor.name}</span>
+                        <span className="mt-0.5 block truncate text-[12.5px] text-[#999]">{normalizeDeptName(doctor.department) || '精神科门诊'}</span>
+                      </span>
+                      <ChevronRight size={15} className="shrink-0 text-[#bbb]" />
+                    </button>
+                  ))}
+                  <div className="px-4 pt-5 text-[13px]" style={{ color: '#35c6b1' }}>收藏的医生</div>
+                  {allDoctors.filter((doctor) => favoriteDoctorIds.includes(doctor.id)).map((doctor) => (
+                    <button
+                      key={`favorite-${doctor.id}`}
+                      type="button"
+                      onClick={() => openDoctor(doctor, 'doctor-intro')}
+                      className="flex w-full items-center gap-2.5 border-b border-[#f0f0f0] px-4 py-2 text-left active:bg-[#fafafa]"
+                    >
+                      <span className="relative flex h-[46px] w-[46px] shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[#2ea9e8] text-[15px] font-medium text-white">
+                        <span>{doctor.name.slice(0, 1)}</span>
+                        {doctor.avatar && <img src={doctor.avatar} alt="" className="absolute inset-0 h-full w-full object-cover object-top" onError={(event) => { event.currentTarget.style.display = 'none'; }} />}
+                      </span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[15px] text-[#333]">{doctor.name}</span>
+                        <span className="mt-0.5 block truncate text-[12.5px] text-[#999]">{normalizeDeptName(doctor.department) || '精神科门诊'}</span>
+                      </span>
+                      <ChevronRight size={15} className="shrink-0 text-[#bbb]" />
+                    </button>
+                  ))}
+                  {allDoctors.filter((doctor) => favoriteDoctorIds.includes(doctor.id)).length === 0 && (
+                    <div className="px-4 py-8 text-center text-[12.5px] text-[#bbb]">还没有收藏医生</div>
+                  )}
+                </div>
+              )}
+              {deptSideMode === 'dept' && (<>
+              {clinicTree.map((clinic) => {
+                const expanded = expandedClinic === clinic.name;
+                const hasChildren = Boolean(clinic.children?.length);
+                return (
+                  <div key={clinic.name}>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (hasChildren) {
+                          setExpandedClinic(expanded ? null : clinic.name);
+                        } else {
+                          openClinicDoctors();
+                        }
+                      }}
+                      className="flex min-h-[48px] w-full items-center gap-2 border-b border-[#ececec] px-4 py-2 text-left text-[15px] text-[#333] active:bg-[#fafafa]"
+                    >
+                      <span className="min-w-0 flex-1 leading-[1.45]">{clinic.name}</span>
+                      {hasChildren
+                        ? <ChevronDown size={15} className={`shrink-0 text-[#b8b8b8] transition-transform ${expanded ? 'rotate-180' : ''}`} />
+                        : <ChevronRight size={15} className="shrink-0 text-[#b8b8b8]" />}
+                    </button>
+                    {expanded && clinic.children?.map((child) => (
+                      <button
+                        key={child}
+                        type="button"
+                        onClick={openClinicDoctors}
+                        className="flex min-h-[44px] w-full items-center gap-2 border-b border-[#f0f0f0] py-2 pl-5 pr-4 text-left text-[14.5px] active:bg-[#fafafa]"
+                        style={{ color: '#35c6b1' }}
+                      >
+                        <span className="min-w-0 flex-1 leading-[1.45]">{child}</span>
+                        <ChevronRight size={15} className="shrink-0 text-[#c9c9c9]" />
+                      </button>
+                    ))}
+                  </div>
+                );
+              })}
+              {clinicTree.length === 0 && <div className="px-4 py-10 text-[13px] text-[#aaa]">未找到门诊</div>}
+              {keyword && (
+                <>
+                  <div className="px-4 pt-4 text-[13px] text-[#35c6b1]">挂过的医生</div>
+                  {visitedDoctors.filter(doctorVisible).map((doctor) => (
+                    <button
+                      key={doctor.id}
+                      type="button"
+                      onClick={() => { setRegDept({ id: doctor.department || '精神科门诊', name: normalizeDeptName(doctor.department) || '精神科门诊' }); openDoctor(doctor); }}
+                      className="flex w-full items-center gap-2.5 border-b border-[#f0f0f0] px-4 py-2 text-left active:bg-[#fafafa]"
+                    >
+                      <span className="relative flex h-[34px] w-[34px] shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[#2ea9e8] text-[14px] font-medium text-white"><span>{doctor.name.slice(0, 1)}</span>{doctor.avatar && <img src={doctor.avatar} alt="" className="absolute inset-0 h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} />}</span>
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-[14px] text-[#333]">{doctor.name}</span>
+                        <span className="mt-0.5 block truncate text-[11.5px] text-[#999]">{normalizeDeptName(doctor.department) || '精神科门诊'}</span>
+                      </span>
+                      <ChevronRight size={14} className="shrink-0 text-[#bbb]" />
+                    </button>
+                  ))}
+                </>
+              )}
+              </>)}
+            </main>
+          </div>
+        </div>
+        {toastNode}
+
+        {noticeStage === 1 && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/35 px-4">
+            <section className="w-full max-w-[400px] overflow-hidden rounded-[2px] bg-white shadow-2xl">
+              <div className="max-h-[72vh] overflow-y-auto px-7 pb-5 pt-7">
+                <h2 className="text-center text-[20px] font-medium text-[#333]">预约挂号须知</h2>
+                <div className="mt-4 space-y-1.5 text-[13.5px] leading-[1.9] text-[#333]">{portalConfig.noticeLines.map((line, index) => (<NoticeLine key={index} text={line} />))}</div>
+              </div>
+              <div className="grid grid-cols-2 border-t border-slate-200">
+                <button type="button" onClick={() => { setNoticeStage(0); setView('home'); }} className="py-4 text-[17px] text-[#666]">不接受</button>
+                <button type="button" onClick={() => setNoticeStage(2)} className="border-l border-slate-200 py-4 text-[17px]" style={{ color: '#20c7b2' }}>知晓并接受</button>
+              </div>
+            </section>
+          </div>
+        )}
+
+        {noticeStage === 2 && (
+          <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/35 px-4">
+            <section className="w-full max-w-[400px] overflow-hidden rounded-[2px] bg-white shadow-2xl">
+              <div className="max-h-[72vh] overflow-y-auto px-6 pb-4 pt-7">
+                <h2 className="text-center text-[20px] font-medium text-[#333]">免费检测告知书</h2>
+                <div className="mt-4 space-y-1 text-[13.5px] leading-[1.8] text-[#333]">{portalConfig.freeTestLines.map((line, index) => (<p key={index}>{line}</p>))}</div>
+              </div>
+              <button type="button" onClick={() => setFreeTestChecked(!freeTestChecked)} className="flex w-full items-start gap-2.5 border-t border-slate-100 px-6 py-4 text-left">
+                <span className={`mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[3px] border ${freeTestChecked ? 'border-transparent' : 'border-slate-300'}`} style={{ background: freeTestChecked ? TEAL : '#fff' }}>
+                  {freeTestChecked && <CheckCircle2 size={14} className="text-white" />}
+                </span>
+                <span className="text-[13px] leading-[1.7] text-[#555]">本人已阅读并理解上述告知内容，同意参加本次免费检测。</span>
+              </button>
+              <button
+                type="button"
+                disabled={!freeTestChecked}
+                onClick={() => setNoticeStage(0)}
+                className="w-full border-t border-slate-100 py-4 text-[17px] disabled:text-slate-300"
+                style={{ color: freeTestChecked ? TEAL : undefined }}
+              >
+                确认
+              </button>
+            </section>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (view === 'doctors') {
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-20">
+          <PhoneHeader title={regDept?.name ? `${regDept.name}门诊`.replace(/门诊门诊/g, '门诊') : '选择医生'} onBack={() => setView('departments')} />
+          <div className="flex h-[38px] items-center justify-center gap-1.5 border-b border-slate-100 bg-white text-[12px]" style={{ color: '#3cbfb3' }}>
+            <CircleCheck size={14} /> 请通过医院正规渠道挂号！<span className="text-[#3cbfb3] underline">《预约须知》</span>
+          </div>
+          <div className="bg-white px-3 pb-2 pt-3">
+            <div className="flex items-start gap-3">
+              <div className="flex w-10 shrink-0 flex-col items-center pt-1 text-[11px] text-[#666]">
+                <span>{days[0]?.getMonth() + 1}月</span>
+              </div>
+              <div className="flex flex-1 gap-1 overflow-x-auto [scrollbar-width:none]">
+                {days.map((day) => {
+                  const key = dateKey(day);
+                  const active = key === selectedDate;
+                  return (
+                    <button key={key} type="button" onClick={() => setSelectedDate(key)} className="flex min-w-[43px] flex-col items-center rounded-md py-1" style={{ background: active ? TEAL : 'transparent', color: active ? '#fff' : '#333' }}>
+                      <span className="text-[10px] opacity-80">{weekdayLabel(day).replace('周', '')}</span>
+                      <span className="mt-0.5 text-[13px] font-medium">{day.getDate()}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+          <div className="mt-2 bg-white">
+            {doctorsLoading ? (
+              <div className="flex items-center justify-center gap-2 py-14 text-[13px] text-slate-400">
+                <Loader2 size={16} className="animate-spin" /> 正在加载医生…
+              </div>
+            ) : doctors.length === 0 ? (
+              <div className="py-16 text-center text-[13px] text-slate-400">该科室暂未排班</div>
+            ) : (
+              doctors.map((doctor, index) => {
+                const morning = Math.max(0, 6 - index);
+                const afternoon = index % 3 === 0 ? 4 : index % 3 === 1 ? 2 : 0;
+                return (
+                  <button
+                    key={doctor.id}
+                    type="button"
+                    onClick={() => openDoctor(doctor)}
+                    className="flex w-full items-start gap-3 border-b border-slate-100 px-4 py-4 text-left active:bg-slate-50"
+                  >
+                    <span className="relative flex h-[50px] w-[50px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#8fd7d0] to-[#48b8ad] text-[17px] font-semibold text-white">
+                      <span>{doctor.name.slice(0, 1)}</span>
+                      {doctor.avatar && (
+                        <img
+                          src={doctor.avatar}
+                          alt={doctor.name}
+                          className="absolute inset-0 h-full w-full object-cover"
+                          onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                        />
+                      )}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-[16px] font-medium text-[#222]">{doctor.name}</span>
+                        <span className="text-[12px] text-[#555]">{doctor.title}</span>
+                        {doctor.isDirector && <span className="rounded bg-[#fff3dd] px-1.5 py-0.5 text-[9px] text-[#b8812b]">科主任</span>}
+                         <span className="rounded bg-[#eef6ff] px-1.5 py-0.5 text-[9px] text-[#4b85c5]">医保</span>
+                      </span>
+                      <span className="mt-1.5 block line-clamp-2 text-[11px] leading-relaxed text-[#777]">
+                        {doctor.specialty || '精神心理疾病诊治、心理咨询、精神康复'}
+                      </span>
+                      <span className="mt-2 flex items-center gap-2">
+                        <span className="rounded-[2px] bg-[#ff8a00] px-2 py-1 text-[10px] text-white">上午剩余 {morning}</span>
+                        {afternoon > 0 ? <span className="rounded-[2px] bg-[#ffb23e] px-2 py-1 text-[10px] text-white">下午剩余 {afternoon}</span> : <span className="rounded-[2px] bg-slate-200 px-2 py-1 text-[10px] text-white">下午约满</span>}
+                      </span>
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+        {toastNode}
+        <SwitchPatientSheet
+          open={pickerOpen}
+          patients={patient ? [patient] : []}
+          loading={patientsLoading}
+          currentId={patient?.id}
+          onSelect={selectPatient}
+          onClose={() => setPickerOpen(false)}
+            onAdd={openAddPatient}
+            onManage={() => { setPickerOpen(false); if (patient) setView('patients'); }}
+        />
+      </div>
+    );
+  }
+
+  if (view === 'dept-intro') {
+    const doctorDeptNames = new Set(allDoctors.map((doctor) => normalizeDeptName(doctor.department)).filter(Boolean));
+    const introList = departments
+      .filter((dept) => deptListMode !== 'doctor' || doctorDeptNames.has(dept.name))
+      .sort((a, b) => {
+      const rank = (name: string) => (/精神/.test(name) ? 0 : /心理|心身/.test(name) ? 1 : 2);
+      const diff = rank(a.name) - rank(b.name);
+      return diff !== 0 ? diff : a.name.localeCompare(b.name, 'zh-CN');
+    });
+    return (
+      <div className="patient-portal min-h-screen bg-white text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-white">
+          <PhoneHeader title="科室列表" onBack={() => setView('hospital')} />
+          <div>
+            {introList.map((dept) => (
+              <button
+                key={dept.id}
+                type="button"
+                onClick={() => {
+                  if (deptListMode === 'doctor') {
+                    setDoctorFilterDept(dept.name);
+                    setView('doctor-intro');
+                  } else {
+                    setIntroDept(dept);
+                    setView('dept-info');
+                  }
+                }}
+                className="flex min-h-[46px] w-full items-center justify-between gap-3 border-b border-[#ececec] px-4 py-2.5 text-left active:bg-[#fafafa]"
+              >
+                <span className="min-w-0 flex-1 text-[16px] leading-[1.45] text-[#222]">{dept.name}</span>
+                <ChevronRight size={15} className="shrink-0 text-[#c9c9c9]" />
+              </button>
+            ))}
+            {introList.length === 0 && <div className="py-16 text-center text-[13px] text-[#aaa]">暂未查询到科室信息</div>}
+          </div>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'dept-info' && introDept) {
+    const deptName = introDept.name;
+    const deptDoctorsCount = allDoctors.filter((doctor) => {
+      const names = doctor.departments && doctor.departments.length > 0 ? doctor.departments : [doctor.department];
+      return names.some((name) => normalizeDeptName(name) === deptName);
+    }).length;
+    const clinics = clinicTreeForDepartment(deptName).flatMap((clinic) => [clinic.name, ...(clinic.children || [])]);
+    const location = DEPT_MAP_BUILDINGS
+      .map((building) => {
+        const floor = building.floors.find((item) => item.depts.some((name) => deptName.includes(name) || name.includes(deptName)));
+        return floor ? `${building.name} ${floor.floor}` : '';
+      })
+      .find(Boolean) || '门诊楼';
+    const isPsych = /精神|心理|心身/.test(deptName);
+    const summary = introDept.description && introDept.description !== deptName
+      ? introDept.description
+      : isPsych
+        ? `${deptName}是${HOSPITAL_NAME}重点建设的临床专科，承担精神心理疾病的门诊诊疗、住院治疗、康复训练与随访管理工作，坚持生物-心理-社会的综合诊疗模式。`
+        : `${deptName}是${HOSPITAL_NAME}设置的临床科室，承担本专业常见病、多发病及疑难病例的门诊与住院诊疗工作，为患者提供规范化、个体化的全病程管理。`;
+    return (
+      <div className="patient-portal min-h-screen bg-white text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-white pb-10">
+          <PhoneHeader title="科室信息" onBack={() => setView('dept-intro')} />
+          <div className="border-b border-[#ececec] px-4 py-3 text-center text-[16px] font-semibold text-[#222]">{deptName}</div>
+          <div className="border-b border-[#ececec] px-5 py-3.5">
+            <div className="flex gap-4 py-1 text-[13.5px] leading-[1.7]">
+              <span className="w-[68px] shrink-0 text-[#8a8f95]">科室地址</span>
+              <span className="min-w-0 flex-1 text-[#333]">奶蛙市健康路 1 号（{location}）</span>
+            </div>
+            <div className="mt-1 flex gap-4 py-1 text-[13.5px] leading-[1.7]">
+              <span className="w-[68px] shrink-0 text-[#8a8f95]">科室电话</span>
+              <span className="min-w-0 flex-1 text-[#333]">0735-0000000</span>
+            </div>
+          </div>
+          <div className="px-4 pb-8 pt-4 text-[14px] leading-[1.95] text-[#333]">
+            <h3 className="mb-2 text-[15px] font-bold text-[#222]">一、科室简介</h3>
+            <p className="mb-5">{summary}</p>
+            <h3 className="mb-2 text-[15px] font-bold text-[#222]">二、诊疗范围</h3>
+            <p className="mb-5">{clinics.length > 0 ? clinics.join('、') : '本专业常见病、多发病的门诊诊治，疑难病例会诊与双向转诊，慢性病长期随访与健康管理。'}</p>
+            <h3 className="mb-2 text-[15px] font-bold text-[#222]">三、人才梯队</h3>
+            <p className="mb-5">
+              {deptDoctorsCount > 0
+                ? `科室现有在岗医师 ${deptDoctorsCount} 名，涵盖主任医师、副主任医师、主治医师及住院医师等不同职称层次，形成结构合理的人才梯队。`
+                : '科室医师团队以门诊排班为准，可通过“医生介绍”查看在岗医师的职称与擅长方向。'}
+            </p>
+            <h3 className="mb-2 text-[15px] font-bold text-[#222]">四、学科特色</h3>
+            <p>
+              科室注重多学科协作与全病程管理，常规开展规范评估、个体化治疗、心理康复和出院后随访；同时承担临床教学、科研与心理健康促进工作，持续提升诊疗质量与服务体验。
+            </p>
+          </div>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'dept-map') {
+    const building = DEPT_MAP_BUILDINGS.find((item) => item.name === deptMapBuilding) || DEPT_MAP_BUILDINGS[0];
+    return (
+      <div className="patient-portal min-h-screen bg-white text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-white">
+          <PhoneHeader title="科室分布" onBack={() => setView('hospital')} />
+          <div className="sticky top-[56px] z-20 bg-[#f1f2f4] px-2 pb-2 pt-2">
+            <div className="flex gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {DEPT_MAP_BUILDINGS.map((item) => {
+                const active = item.name === building.name;
+                return (
+                  <button
+                    key={item.name}
+                    type="button"
+                    onClick={() => setDeptMapBuilding(item.name)}
+                    className={`relative shrink-0 whitespace-nowrap px-3 py-2 text-[13px] ${active ? 'bg-white font-medium text-[#2aa896]' : 'text-[#666]'}`}
+                  >
+                    {active && <span className="absolute left-0 right-0 top-0 h-[2px] bg-[#2aa896]" />}
+                    {item.name}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className="bg-white">
+            {building.floors.map((floor) => (
+              <div key={floor.floor} className="flex min-h-[54px] border-b border-[#ececec]">
+                <div className="flex w-[68px] shrink-0 items-start justify-center pt-4 text-[15px] font-medium text-[#333]">{floor.floor}</div>
+                <div className="min-w-0 flex-1 border-l border-[#ececec] px-4 py-3.5 text-[13px] leading-[1.75] text-[#666]">
+                  {floor.depts.length > 0 ? floor.depts.join('、') : '暂无科室'}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'doctor-intro-detail' && introDoctor) {
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-10">
+          <PhoneHeader title="医生介绍" onBack={() => setView('doctor-intro')} />
+          <div className="bg-white px-4 py-5">
+            <div className="flex items-start gap-4">
+              <span className="relative flex h-[92px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-[#e8f1f2] text-[26px] font-semibold text-[#2aa896]">
+                <span>{introDoctor.name.slice(0, 1)}</span>
+                {introDoctor.avatar && (
+                  <img
+                    src={introDoctor.avatar}
+                    alt={introDoctor.name}
+                    className="absolute inset-0 h-full w-full object-cover object-top"
+                    onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                  />
+                )}
+              </span>
+              <div className="min-w-0 flex-1 pt-1">
+                <div className="text-[20px] font-semibold text-[#222]">{introDoctor.name}</div>
+                <div className="mt-1 text-[13px] text-[#555]">{introDoctor.title}</div>
+                <div className="mt-1.5 text-[12.5px] text-[#8a8f95]">{normalizeDeptName(introDoctor.department) || '临床科室'}</div>
+              </div>
+            </div>
+          </div>
+          <section className="mt-2 bg-white px-4 py-4">
+            <h2 className="flex items-center gap-2 text-[16px] font-bold text-[#1f2937]">
+              <span className="h-[7px] w-[7px] rounded-full bg-[#2aa896]" />擅长
+            </h2>
+            <p className="mt-3 text-[13.5px] leading-[1.9] text-[#444]">
+              {introDoctor.specialty || '精神心理疾病诊治、心理咨询与精神康复。'}
+            </p>
+          </section>
+          <section className="mt-2 bg-white px-4 py-4">
+            <h2 className="flex items-center gap-2 text-[16px] font-bold text-[#1f2937]">
+              <span className="h-[7px] w-[7px] rounded-full bg-[#2aa896]" />出诊时间
+            </h2>
+            <div className="mt-3 space-y-2 text-[13.5px] text-[#444]">
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[#555]">周一至周五</span>
+                <span>08:00-12:00　14:00-17:30</span>
+              </div>
+              <div className="flex items-center justify-between gap-3">
+                <span className="text-[#555]">周六</span>
+                <span>08:00-12:00</span>
+              </div>
+            </div>
+            <p className="mt-3 text-[11.5px] leading-relaxed text-[#999]">{introDoctor.clinicHours ? `${introDoctor.clinicHours}。` : ''}具体以医院当日排班为准，节假日门诊安排请留意医院公告。</p>
+          </section>
+          <section className="mt-2 bg-white px-4 py-4">
+            <h2 className="flex items-center gap-2 text-[16px] font-bold text-[#1f2937]">
+              <span className="h-[7px] w-[7px] rounded-full bg-[#2aa896]" />医生简介
+            </h2>
+            <p className="mt-3 text-[13.5px] leading-[1.9] text-[#444]">
+              {introDoctor.bio || `${introDoctor.name}，${introDoctor.title}，长期从事${normalizeDeptName(introDoctor.department) || '临床'}工作，具有丰富的临床诊疗经验。`}
+            </p>
+          </section>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'doctor-intro') {
+    const introDoctors = doctorFilterDept
+      ? allDoctors.filter((doctor) => {
+        const names = doctor.departments && doctor.departments.length > 0 ? doctor.departments : [doctor.department];
+        return names.some((name) => normalizeDeptName(name) === doctorFilterDept);
+      })
+      : allDoctors;
+    return (
+      <div className="patient-portal min-h-screen bg-white text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-white pb-10">
+          <PhoneHeader title="医生列表" onBack={() => setView('dept-intro')} />
+          <div className="flex w-full items-center justify-center gap-0.5 border-b border-[#ececec] bg-white py-3 text-[14px]">
+            <span className="font-semibold text-[#222]">{doctorFilterDept || '全院'}</span>
+            <span className="text-[#555]">共有</span>
+            <span className="text-[17px] font-bold text-[#d9363e]">{introDoctors.length}</span>
+            <span className="text-[#555]">名医生</span>
+          </div>
+          {allDoctorsLoading ? (
+            <div className="flex items-center justify-center gap-2 py-16 text-[13px] text-slate-400">
+              <Loader2 size={16} className="animate-spin" /> 正在加载医生…
+            </div>
+          ) : introDoctors.length === 0 ? (
+            <div className="py-16 text-center text-[13px] text-slate-400">暂无可展示的医生</div>
+          ) : (
+            introDoctors.map((doctor) => (
+              <button
+                key={doctor.id}
+                type="button"
+                onClick={() => openDoctor(doctor, 'doctor-intro')}
+                className="flex w-full items-start gap-3 border-b border-[#ececec] px-4 py-3.5 text-left active:bg-[#fafafa]"
+              >
+                <span className="relative flex h-[74px] w-[58px] shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-[#e8f1f2] text-[22px] font-semibold text-[#2aa896]">
+                  <span>{doctor.name.slice(0, 1)}</span>
+                  {doctor.avatar && (
+                    <img
+                      src={doctor.avatar}
+                      alt={doctor.name}
+                      className="absolute inset-0 h-full w-full object-cover object-top"
+                      onError={(event) => { event.currentTarget.style.display = 'none'; }}
+                    />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1 pt-0.5">
+                  <span className="block text-[16px] font-medium leading-[1.5] text-[#222]">{doctor.name}</span>
+                  <span className="mt-0.5 block text-[13px] text-[#555]">{doctor.title}</span>
+                  <span className="mt-1 block truncate text-[12px] text-[#999]">
+                    {doctor.specialty || '精神心理疾病诊治、心理咨询、精神康复'}
+                  </span>
+                </span>
+              </button>
+            ))
+          )}
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'doctor' && regDoctor) {
+    const fee = registrationFee(regDoctor);
+    const selectedWeekday = weekdayLabel(new Date(`${selectedDate}T00:00:00`));
+    const introText = (regDoctor.bio || '').trim();
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-10">
+          <PhoneHeader title="医生主页" onBack={() => setView(doctorBackView)} />
+          <div className="relative px-3 pb-3 pt-4 text-white" style={{ background: 'linear-gradient(160deg, #4ccfbe 0%, #3cc5b4 100%)' }}>
+            <div className="flex items-start gap-3">
+              <span className="relative flex h-[60px] w-[60px] shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-[#2ea9e8] text-[26px] font-medium text-white">
+                <span>{regDoctor.name.slice(0, 1)}</span>
+                {regDoctor.avatar && <img src={regDoctor.avatar} alt="" className="absolute inset-0 h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} />}
+              </span>
+              <div className="min-w-0 flex-1 pr-[104px]">
+                <div className="text-[17px] font-medium leading-[1.15] text-white">{regDoctor.name}</div>
+                <div className="mt-1 text-[12px] leading-[1.45] text-white/95">
+                  {normalizeDeptName(regDoctor.department) || regDept?.name || '精神科门诊'}/{regDoctor.title}(双通道医师)
+                </div>
+                <div className="mt-1 text-[12px] text-white/95">医保状态：正常</div>
+              </div>
+            </div>
+            <div className="absolute right-2.5 top-2.5 flex items-center gap-1.5">
+              <button type="button" onClick={() => setScheduleOpen(true)} className="flex h-[28px] w-[28px] items-center justify-center rounded-full border border-white/75 text-white" aria-label="医生排班"><CalendarDays size={20} /></button>
+              <button type="button" onClick={() => toggleFavoriteDoctor(regDoctor)} className="flex h-[28px] w-[28px] items-center justify-center rounded-full border border-white/75 text-white" aria-label={favoriteDoctorIds.includes(regDoctor.id) ? '取消收藏医生' : '收藏医生'}><Star size={20} fill={favoriteDoctorIds.includes(regDoctor.id) ? '#fff' : 'none'} /></button>
+              <button type="button" onClick={() => void shareDoctor(regDoctor)} className="flex h-[28px] w-[28px] items-center justify-center rounded-full border border-white/75 text-white" aria-label="分享医生"><Share2 size={20} /></button>
+            </div>
+            <div className="mt-2 text-[12px] leading-[1.55] text-white/95">
+              擅长:{regDoctor.specialty || '肝硬化、乙肝丙肝、酒精肝及脂肪肝的诊治'}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 border-b border-[#ededed] bg-white text-center text-[15px]">
+            <button
+              type="button"
+              onClick={() => setDoctorTab('booking')}
+              className="relative py-3"
+              style={{ color: doctorTab === 'booking' ? TEAL : '#333' }}
+            >
+              挂号
+              {doctorTab === 'booking' && <span className="absolute bottom-0 left-1/2 h-[3px] w-[46px] -translate-x-1/2" style={{ background: TEAL }} />}
+            </button>
+            <button
+              type="button"
+              onClick={() => setDoctorTab('intro')}
+              className="relative py-3"
+              style={{ color: doctorTab === 'intro' ? TEAL : '#333' }}
+            >
+              介绍
+              {doctorTab === 'intro' && <span className="absolute bottom-0 left-1/2 h-[3px] w-[46px] -translate-x-1/2" style={{ background: TEAL }} />}
+            </button>
+          </div>
+
+          {doctorTab === 'booking' ? (
+            <section className="bg-white">
+              <div className="flex h-[42px] items-center justify-between border-b border-[#ededed] px-4">
+                <span className="text-[13px] text-[#333]">{formatDateLabel(selectedDate)} {selectedWeekday}</span>
+                <button type="button" onClick={() => setDateStripOpen((open) => !open)} className="flex items-center gap-1 text-[13px] text-[#999]">更多日期 <ChevronDown size={14} className={dateStripOpen ? 'rotate-180 transition-transform' : 'transition-transform'} /></button>
+              </div>
+              {dateStripOpen && (
+                <div className="flex gap-1.5 overflow-x-auto border-b border-[#ededed] px-3 py-2 [scrollbar-width:none]">
+                  {days.map((day) => {
+                    const key = dateKey(day);
+                    const active = key === selectedDate;
+                    return (
+                      <button
+                        key={key}
+                        type="button"
+                        onClick={() => { setSelectedDate(key); setDateStripOpen(false); }}
+                        className="flex min-w-[43px] shrink-0 flex-col items-center rounded-md py-1"
+                        style={{ background: active ? TEAL : '#f5f7f9', color: active ? '#fff' : '#333' }}
+                      >
+                        <span className="text-[10px] opacity-80">{weekdayLabel(day).replace('周', '')}</span>
+                        <span className="mt-0.5 text-[13px] font-medium">{day.getDate()}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+              {slots.map((slot) => {
+                const [period, range] = slot.label.split(' ');
+                const [start, end] = (range || '').split('-');
+                const text = `${period}${start}:00~${end}:00`;
+                const disabled = slot.remaining === 0;
+                return (
+                  <button
+                    key={slot.label}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => { setSelectedSlot(slot.label); setBookingOpen(true); }}
+                    className="flex h-[37px] w-full items-center justify-between border-b border-[#ededed] px-4 text-left active:bg-[#fafafa] disabled:opacity-40"
+                  >
+                    <span className="text-[14px] text-[#222]">{text}</span>
+                    <span className="flex items-center gap-2 text-[14px] text-[#f0a24a]">{disabled ? <span className="text-[#bbb]">已约满</span> : <>¥ {fee.toFixed(2)}</>} <ChevronRight size={14} className="text-[#c9c9c9]" /></span>
+                  </button>
+                );
+              })}
+            </section>
+          ) : (
+            <section className="bg-white px-4 pb-16">
+              <h2 className="pt-5 text-[14px] text-[#333]">擅长</h2>
+              <p className="mt-2 text-[13.5px] leading-[1.9] text-[#555]">{regDoctor.specialty || '肝硬化、乙肝丙肝、酒精肝及脂肪肝的诊治'}</p>
+              <div className="mt-6 border-t border-[#ededed] pt-5">
+                <h2 className="text-[14px] text-[#333]">介绍</h2>
+                <div className="mt-2 space-y-3 text-[13.5px] leading-[1.9] text-[#555]">
+                  {(introText ? introText.split(/\n+/).filter(Boolean) : [
+                    `${regDoctor.name}，${regDoctor.title}，长期从事一线医疗教学工作，具有丰富的临床经验。`,
+                    `擅长${regDoctor.specialty || '常见病、慢性病的诊治'}，长期参加院内疑难病例会诊，注重规范化诊疗与个体化方案结合。`,
+                  ]).map((paragraph, index) => (<p key={index}>{paragraph}</p>))}
+                </div>
+              </div>
+            </section>
+          )}
+        </div>
+        {toastNode}
+        <SwitchPatientSheet
+          open={pickerOpen}
+          patients={patient ? [patient] : []}
+          loading={patientsLoading}
+          currentId={patient?.id}
+          onSelect={selectPatient}
+          onClose={() => setPickerOpen(false)}
+            onAdd={openAddPatient}
+            onManage={() => { setPickerOpen(false); if (patient) setView('patients'); }}
+        />
+        {scheduleOpen && (
+          <div className="fixed inset-0 z-[65] flex items-end justify-center bg-black/45" onClick={() => setScheduleOpen(false)}>
+            <section className="flex max-h-[80vh] w-full max-w-[460px] flex-col rounded-t-[14px] bg-white" onClick={(event) => event.stopPropagation()}>
+              <div className="flex items-center justify-between border-b border-[#ededed] px-4 py-3.5">
+                <span className="text-[16px] font-medium text-[#222]">医生排班</span>
+                <button type="button" onClick={() => setScheduleOpen(false)} className="text-[13px] text-[#999]">关闭</button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
+                <div className="mb-3 flex items-center gap-3">
+                  <span className="flex h-[44px] w-[44px] shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-[#e8f1f2] text-[18px] font-semibold text-[#2aa896]">
+                    {regDoctor.avatar ? <img src={regDoctor.avatar} alt="" className="h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} /> : regDoctor.name.slice(0, 1)}
+                  </span>
+                  <div>
+                    <div className="text-[15px] font-medium text-[#222]">{regDoctor.name} <span className="ml-1 text-[12px] font-normal text-[#777]">{regDoctor.title}</span></div>
+                    <div className="mt-0.5 text-[12px] text-[#999]">{normalizeDeptName(regDoctor.department) || '临床科室'}</div>
+                  </div>
+                </div>
+                {days.map((day) => {
+                  const key = dateKey(day);
+                  const active = key === selectedDate;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => { setSelectedDate(key); setScheduleOpen(false); setDateStripOpen(false); }}
+                      className="mb-2 flex w-full items-center justify-between rounded-[8px] border px-3 py-3 text-left"
+                      style={{ borderColor: active ? TEAL : '#ececec', background: active ? '#f2fbf9' : '#fff' }}
+                    >
+                      <div>
+                        <div className="text-[13.5px] font-medium text-[#222]">{formatDateLabel(key)} {weekdayLabel(day)}</div>
+                        <div className="mt-1 text-[12px] text-[#777]">上午 08:00-12:00　下午 14:00-17:30</div>
+                      </div>
+                      <span className="rounded-full px-2 py-[2px] text-[11px]" style={{ background: '#e8f7f4', color: '#1a9c88' }}>{active ? '当前' : '可预约'}</span>
+                    </button>
+                  );
+                })}
+                <p className="mt-2 text-[11.5px] leading-relaxed text-[#999]">排班以医院当日实际出诊为准，节假日门诊安排请留意医院公告。</p>
+              </div>
+            </section>
+          </div>
+        )}
+        {bookingOpen && (
+          <div className="fixed inset-0 z-[65] flex items-end justify-center bg-black/45" onClick={() => setBookingOpen(false)}>
+            <section className="flex max-h-[88vh] w-full max-w-[460px] flex-col rounded-t-[14px] bg-white" onClick={(event) => event.stopPropagation()}>
+              <div className="flex justify-end px-4 pb-1 pt-4">
+                <button type="button" onClick={() => setBookingOpen(false)} className="text-[16px] text-[#333]">返回上一页</button>
+              </div>
+              <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
+                <div className="flex items-start gap-4 pt-2">
+                  <span className="flex h-[82px] w-[82px] shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[#eef7f5] text-[26px] font-semibold text-[#35c6b1]">
+                    {regDoctor.avatar ? <img src={regDoctor.avatar} alt="" className="h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} /> : regDoctor.name.slice(0, 1)}
+                  </span>
+                  <div className="min-w-0 flex-1 pt-1 text-[17px] leading-[1.85] text-[#333]">
+                    <div><span className="text-[#555]">医师：</span>{regDoctor.name}</div>
+                    <div><span className="text-[#555]">科室：</span>{normalizeDeptName(regDept?.name || regDoctor.department) || '精神科门诊'}</div>
+                    <div><span className="text-[#555]">费用：</span><span className="text-[#f0a33a]">{fee}.00</span></div>
+                    <div><span className="text-[#555]">时段：</span>{formatDateLabel(selectedDate)} {weekdayLabel(new Date(`${selectedDate}T00:00:00`))} {selectedSlot}</div>
+                  </div>
+                </div>
+
+                <div className="mt-5 text-[13.5px] leading-[1.62] text-[#e64340]">
+                  <p>温馨提示：根据湘医保发[2025]58号文件，从2026年1月1日起诊查费(特需和国际专家门诊诊查费除外)，未满七岁儿童在相应价格基础上加收30%。</p>
+                  <p className="mt-3">20:00到20:10挂号高峰期，锁号成功后请延迟3到5分钟付款，提高挂号成功率。</p>
+                </div>
+
+                <div className="mt-6 flex items-center gap-2 text-[16px] text-[#333]">
+                  请选择就诊人
+                  <span className="ml-2 text-[13px] text-[#999]">请点击“+”添加新就诊人</span>
+                </div>
+                <div className="mt-1 text-[13px] text-[#999]">（{patient.name} 卡号:{patient.patientNo}）</div>
+
+                <div className="mt-4 flex items-center gap-4">
+                  <div className="relative flex flex-col items-center">
+                    <span className="absolute -top-1 z-10 rounded-[3px] bg-[#f5a623] px-2 py-[2px] text-[9px] leading-none text-white">健康卡</span>
+                    <span className="mt-2 flex h-[68px] w-[68px] items-center justify-center rounded-full text-[16px] font-medium text-white" style={{ background: TEAL }}>
+                      {patient.name.slice(-2)}
+                    </span>
+                  </div>
+                  <button type="button" onClick={openBind} className="mt-2 flex h-[68px] w-[68px] items-center justify-center rounded-full border border-[#49cbbb] text-[31px] font-light leading-none" style={{ color: TEAL }}>+</button>
+                </div>
+              </div>
+              <div className="border-t border-slate-100 px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+                <button
+                  type="button"
+                  disabled={submitting}
+                  onClick={() => void submitRegistration()}
+                  className="flex h-[52px] w-full items-center justify-center rounded-[3px] text-[19px] font-medium text-white disabled:opacity-60"
+                  style={{ background: '#38cbb5' }}
+                >
+                  {submitting ? <Loader2 size={20} className="animate-spin" /> : '确认挂号'}
+                </button>
+              </div>
+            </section>
+          </div>
+        )}
+        {successRecord && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-5">
+            <div className="w-full max-w-[360px] overflow-hidden rounded-2xl bg-white">
+              <div className="flex flex-col items-center px-5 pb-4 pt-6 text-center">
+                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-teal-50 text-teal-600">
+                  <CheckCircle2 size={30} />
+                </span>
+                <h3 className="mt-3 text-[18px] font-semibold text-slate-900">预约挂号成功</h3>
+                <p className="mt-1 text-[12px] text-slate-500">请按预约时间提前 15 分钟到院签到</p>
+                <div className="mt-4 w-full rounded-xl bg-slate-50 px-3 py-3 text-left text-[12px] text-slate-600">
+                  <div className="flex justify-between py-1"><span>挂号单号</span><span className="font-mono text-slate-800">{successRecord.regNo}</span></div>
+                  <div className="flex justify-between py-1"><span>科室</span><span className="text-slate-800">{successRecord.department}</span></div>
+                  <div className="flex justify-between py-1"><span>医生</span><span className="text-slate-800">{successRecord.doctor}</span></div>
+                  <div className="flex justify-between py-1"><span>预约时间</span><span className="text-slate-800">{successRecord.appointmentDate}</span></div>
+                  <div className="flex justify-between py-1"><span>挂号费</span><span className="font-semibold text-amber-600">¥{formatMoney(successRecord.fee)}</span></div>
+                </div>
+              </div>
+              <div className="grid grid-cols-2 border-t border-slate-100">
+                <button type="button" onClick={() => { setSuccessRecord(null); openRecords(); }} className="py-3.5 text-[13px] text-slate-600">查看挂号记录</button>
+                <button type="button" onClick={() => { setSuccessRecord(null); setView('home'); }} className="border-l border-slate-100 py-3.5 text-[13px] font-semibold text-teal-600">返回首页</button>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (view === 'payment' && paymentRecord) {
+    const paymentClock = `${String(Math.floor(paymentSeconds / 60)).padStart(2, '0')}:${String(paymentSeconds % 60).padStart(2, '0')}`;
+    const paymentDate = formatDateLabel(selectedDate);
+    const paymentWeekday = weekdayLabel(new Date(`${selectedDate}T00:00:00`));
+    const paymentFee = Number(paymentRecord.fee || 0);
+    return (
+      <div className="patient-portal min-h-screen bg-[#f4f5f7] text-[#333]">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f4f5f7]">
+          <header className="relative flex h-[54px] items-center justify-center bg-white">
+            <button type="button" onClick={() => { setPaymentRecord(null); setView('doctor'); }} className="absolute left-3 flex h-10 w-10 items-center justify-center text-[#222]">
+              <ArrowLeft size={24} strokeWidth={1.7} />
+            </button>
+            <div className="text-[18px] font-medium">收银台</div>
+          </header>
+          <div className="flex h-[36px] items-center justify-between bg-[#ffb648] px-4 text-[14px] text-white">
+            <span>剩余支付时间</span>
+            <span className="font-mono text-[16px] tracking-wide">{paymentClock}</span>
+          </div>
+          <div className="bg-white pb-5 pt-6 text-center">
+            <div className="text-[15px] text-[#8a8a8a]">支付金额(元)</div>
+            <div className="mt-1 text-[48px] font-normal leading-[1.15] text-[#f5a623]">{formatMoney(paymentFee)}</div>
+          </div>
+          <div className="mt-2 bg-white px-5 py-3">
+            {[
+              ['费用类型', '预约挂号'],
+              ['就诊科室', paymentRecord.department],
+              ['医生名称', paymentRecord.doctor],
+              ['就诊日期', `${paymentDate} ${paymentWeekday}`],
+              ['就诊时段', formatSlotDisplay(selectedSlot)],
+              ['就诊人', paymentRecord.patientName || patient.name],
+              ['就诊卡号', patient.patientNo],
+              ['费用说明', ''],
+            ].map(([label, value]) => (
+              <div key={label} className="flex min-h-[46px] items-center justify-between gap-5 text-[17px]">
+                <span className="shrink-0 text-[#9a9a9a]">{label}</span>
+                <span className="text-right text-[#333]">{value}</span>
+              </div>
+            ))}
+          </div>
+          <div className="px-5 pt-6">
+            <button
+              type="button"
+              disabled={paying}
+              onClick={() => {
+                setPaying(true);
+                window.setTimeout(() => {
+                  setPaying(false);
+                  setSuccessRecord(paymentRecord);
+                  setPaymentRecord(null);
+                  setView('doctor');
+                }, 900);
+              }}
+              className="flex h-[54px] w-full items-center justify-center rounded-[4px] text-[19px] font-medium text-white disabled:opacity-70"
+              style={{ background: '#35c6b1' }}
+            >
+              {paying ? <Loader2 size={20} className="animate-spin" /> : (paymentFee > 0 ? `${formatMoney(paymentFee)}元支付` : '0元支付')}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+  if (view === 'records') {
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f5f5] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f5f5] pb-10">
+          <PhoneHeader title="挂号记录" onBack={() => setView('home')} />
+          <div className="flex h-[42px] items-center bg-[#fff9ef] px-4 text-[15px] font-medium text-[#f0a03c]">暂时只支持查询30天内的挂号记录</div>
+          <div className="mt-2 space-y-2">
+            {recordsLoading ? (
+              <div className="flex items-center justify-center gap-2 bg-white py-20 text-[13px] text-slate-400">
+                <Loader2 size={16} className="animate-spin" /> 正在加载挂号记录…
+              </div>
+            ) : patientRecords.length === 0 ? (
+              <div className="bg-white py-16 text-center">
+                <CalendarDays size={34} className="mx-auto text-slate-200" />
+                <div className="mt-3 text-[13px] text-slate-400">暂无挂号记录</div>
+                <button type="button" onClick={openRegistration} className="mt-4 rounded-full px-5 py-2 text-[12px] font-medium text-white" style={{ background: TEAL }}>去预约挂号</button>
+              </div>
+            ) : (
+              patientRecords.map((record) => {
+                const cancelled = /退|取消/.test(record.status || '');
+                const rawDate = record.appointmentDate || record.regTime || '';
+                const datePart = rawDate.slice(0, 10);
+                const timePart = rawDate.length > 10 ? rawDate.slice(11).replace(/-/g, ':') : '';
+                return (
+                  <button
+                    key={record.id}
+                    type="button"
+                    onClick={() => { setActiveRecord(record); setView('record-detail'); }}
+                    className="flex w-full items-start gap-3 bg-white px-4 py-4 text-left active:bg-[#fafafa]"
+                  >
+                    <span className={`mt-1 flex h-[44px] w-[44px] shrink-0 items-center justify-center rounded-full text-white ${cancelled ? 'bg-[#9e9e9e]' : 'bg-[#3ecfc4]'}`}>
+                      {cancelled ? <span className="h-[3px] w-5 rounded bg-white" /> : <CheckCircle2 size={25} />}
+                    </span>
+                    <span className="min-w-0 flex-1">
+                      <span className="block text-[17px] text-[#222]">{cancelled ? '取消挂号成功' : '预约挂号成功'}</span>
+                      <span className="mt-2 block text-[15px] text-[#999]">{record.patientName || patient.name}</span>
+                      <span className="mt-1 block text-[14px] leading-[1.5] text-[#999]">{normalizeDeptName(record.department) || record.department}/{record.doctor}</span>
+                    </span>
+                    <span className="w-[132px] shrink-0 text-right">
+                      <span className="block text-[14px] text-[#999]">就诊时间</span>
+                      <span className="mt-1 block text-[15px] text-[#999]">{datePart}</span>
+                      <span className="mt-0.5 block text-[12px] leading-[1.5] text-[#999]">{timePart || record.regType}</span>
+                    </span>
+                  </button>
+                );
+              })
+            )}
+          </div>
+        </div>
+        {toastNode}
+        <SwitchPatientSheet
+          open={pickerOpen}
+          patients={patient ? [patient] : []}
+          loading={patientsLoading}
+          currentId={patient?.id}
+          onSelect={selectPatient}
+          onClose={() => setPickerOpen(false)}
+            onAdd={openAddPatient}
+            onManage={() => { setPickerOpen(false); if (patient) setView('patients'); }}
+        />
+      </div>
+    );
+  }
+
+  if (view === 'service-form' && activeService && PORTAL_SERVICES[activeService]) {
+    const def = PORTAL_SERVICES[activeService];
+    const myRequests = serviceRequests.filter((item) => item.serviceKey === def.key);
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-10">
+          <PhoneHeader title={def.title} onBack={() => setView('home')} />
+          <div className="mx-3 mt-3 rounded-[4px] bg-[#eef8f6] px-4 py-3 text-[12.5px] leading-[1.85] text-[#4f8d85]">{def.intro}</div>
+          <div className="mx-3 mt-3 rounded-[4px] bg-white px-4">
+            {def.fields.map((field) => (
+              <label key={field.name} className="block border-b border-[#f2f2f2] py-3 last:border-b-0">
+                <span className="block text-[13.5px] text-[#333]">
+                  {field.label}
+                  {field.required && <span className="ml-0.5 text-[#e56b6f]">*</span>}
+                </span>
+                {field.type === 'select' ? (
+                  <select
+                    value={serviceValues[field.name] || ''}
+                    onChange={(event) => setServiceValues((prev) => ({ ...prev, [field.name]: event.target.value }))}
+                    className="mt-2 h-[38px] w-full rounded-[3px] border border-[#e5e5e5] bg-white px-3 text-[13.5px] text-[#333] outline-none focus:border-[#35c6b1]"
+                  >
+                    <option value="">请选择</option>
+                    {(field.options || []).map((option) => <option key={option} value={option}>{option}</option>)}
+                  </select>
+                ) : field.type === 'textarea' ? (
+                  <textarea
+                    value={serviceValues[field.name] || ''}
+                    onChange={(event) => setServiceValues((prev) => ({ ...prev, [field.name]: event.target.value }))}
+                    placeholder={field.placeholder}
+                    rows={3}
+                    className="mt-2 w-full resize-none rounded-[3px] border border-[#e5e5e5] px-3 py-2 text-[13.5px] leading-[1.7] outline-none placeholder:text-[#bdbdbd] focus:border-[#35c6b1]"
+                  />
+                ) : (
+                  <input
+                    type={field.type === 'date' ? 'date' : field.type === 'number' ? 'number' : 'text'}
+                    value={serviceValues[field.name] || ''}
+                    onChange={(event) => setServiceValues((prev) => ({ ...prev, [field.name]: event.target.value }))}
+                    placeholder={field.placeholder}
+                    className="mt-2 h-[38px] w-full rounded-[3px] border border-[#e5e5e5] px-3 text-[13.5px] outline-none placeholder:text-[#bdbdbd] focus:border-[#35c6b1]"
+                  />
+                )}
+              </label>
+            ))}
+          </div>
+          <div className="px-3 pt-4">
+            <button type="button" onClick={submitService} className="h-[44px] w-full rounded-full text-[15px] font-medium text-white" style={{ background: '#35c6b1' }}>提交申请</button>
+          </div>
+          {myRequests.length > 0 && (
+            <div className="mx-3 mt-5">
+              <div className="text-[13.5px] font-medium text-[#333]">我的申请</div>
+              {myRequests.slice(0, 5).map((item) => (
+                <div key={item.id} className="mt-2 rounded-[4px] bg-white px-4 py-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-[13px] text-[#666]">{item.createdAt.slice(0, 16).replace('T', ' ')}</span>
+                    <span className="text-[12px]" style={{ color: '#2aa896' }}>{item.status}</span>
+                  </div>
+                  <div className="mt-1 text-[12.5px] leading-[1.8] text-[#999]">
+                    {Object.entries(item.values).filter(([, value]) => value).map(([key, value]) => `${def.fields.find((field) => field.name === key)?.label || key}：${value}`).join('；')}
+                  </div>
+                  {item.reply ? (
+                    <div className="mt-2 rounded-[4px] bg-[#f2fbf9] px-3 py-2 text-[12.5px] leading-[1.8] text-[#2a8f80]">
+                      <span className="font-medium">医院回复：</span>{item.reply}
+                    </div>
+                  ) : null}
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'reports') {
+    const mine = patient ? examReports.filter((item) => item.patientName === patient.name) : examReports;
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
+          <PhoneHeader title="报告查询" onBack={() => setView('home')} />
+          {reportsLoading ? (
+            <div className="flex items-center justify-center gap-2 py-20 text-[13px] text-[#999]">
+              <Loader2 size={16} className="animate-spin" /> 正在加载报告…
+            </div>
+          ) : mine.length === 0 && assessmentReports.length === 0 ? (
+            <div className="py-20 text-center">
+              <FileText size={34} className="mx-auto text-slate-200" />
+              <div className="mt-3 text-[13px] text-[#999]">暂无检查报告</div>
+            </div>
+          ) : (
+            <div className="mt-2 space-y-2">
+              {assessmentReports.length > 0 && (
+                <>
+                  <div className="px-4 pt-1 text-[12.5px] text-[#8b95a1]">测评报告</div>
+                  {assessmentReports.map((report) => {
+                    const createdText = report.createdAt ? String(report.createdAt).slice(0, 16).replace('T', ' ') : '';
+                    return (
+                      <button
+                        key={report.id}
+                        type="button"
+                        onClick={() => { setActiveAssessmentReport(report); setActiveExamReport(null); setView('report-detail'); }}
+                        className="flex w-full items-start justify-between gap-3 bg-white px-4 py-3.5 text-left"
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[15px] leading-[1.5] text-[#333]">{report.scaleName}</div>
+                          <div className="mt-1 text-[12px] text-[#999]">{createdText || '—'}{report.resultLevel ? ` · ${report.resultLevel}` : ''}</div>
+                        </div>
+                        <span className="shrink-0 rounded-full bg-[#e8f8f4] px-2 py-[2px] text-[11.5px] text-[#2aa896]">{report.totalScore} 分</span>
+                        <ChevronRight size={16} className="mt-1 shrink-0 text-slate-300" />
+                      </button>
+                    );
+                  })}
+                  {mine.length > 0 && <div className="px-4 pt-1 text-[12.5px] text-[#8b95a1]">检查报告</div>}
+                </>
+              )}
+              {mine.map((report) => {
+                const done = report.status === 'resulted';
+                const openDetail = () => {
+                  setActiveExamReport(report);
+                  setActiveAssessmentReport(null);
+                  setView('report-detail');
+                };
+                return (
+                  <button key={report.id} type="button" onClick={openDetail} className="flex w-full items-start justify-between gap-3 bg-white px-4 py-3.5 text-left">
+                    <div className="min-w-0">
+                      <div className="text-[15px] leading-[1.5] text-[#333]">{report.examItem}</div>
+                      <div className="mt-1 text-[12px] text-[#999]">{report.department || report.departmentTo || '—'} · {report.orderingDoctor || '—'}</div>
+                      <div className="mt-0.5 text-[12px] text-[#999]">{report.resultTime ? report.resultTime.slice(0, 16).replace('T', ' ') : '报告时间待定'}</div>
+                    </div>
+                    <span className="shrink-0 rounded-full px-2 py-[2px] text-[11.5px]" style={{ background: done ? '#e8f8f4' : '#f3f4f6', color: done ? '#2aa896' : '#8b95a1' }}>{done ? '已出报告' : '待出报告'}</span>
+                    <ChevronRight size={16} className="mt-1 shrink-0 text-slate-300" />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'report-detail') {
+    const exam = activeExamReport;
+    const assess = activeAssessmentReport;
+    const plainText = (value?: string | null) => String(value || '').replace(/\\r/g, '').replace(/\\n/g, '\n');
+    const dashed = <div className="my-3 border-t border-dashed border-[#d9dde3]" />;
+    const fieldRow = (leftLabel: string, leftValue: string, rightLabel: string, rightValue: string) => (
+      <div className="flex items-start gap-4 text-[15px] leading-[1.9]">
+        <div className="flex w-1/2 min-w-0"><span className="w-[68px] shrink-0 text-[#8b95a1]">{leftLabel}</span><span className="min-w-0 flex-1 break-words text-[#333]">{leftValue || '—'}</span></div>
+        <div className="flex w-1/2 min-w-0"><span className="w-[68px] shrink-0 text-[#8b95a1]">{rightLabel}</span><span className="min-w-0 flex-1 break-words text-[#333]">{rightValue || '—'}</span></div>
+      </div>
+    );
+    const titleText = exam ? exam.examItem : assess ? assess.scaleName : '报告详情';
+    const reportTimeText = exam
+      ? (exam.resultTime ? String(exam.resultTime).slice(0, 19).replace('T', ' ') : '—')
+      : (assess?.createdAt ? String(assess.createdAt).slice(0, 19).replace('T', ' ') : '—');
+    const reportDoctor = exam ? (exam.resultDoctor || exam.orderingDoctor || '—') : '—';
+    const reportDept = exam ? (exam.department || exam.departmentTo || '—') : '—';
+    const reportNo = exam ? String(exam.id || '').slice(0, 12).toUpperCase() : (assess ? String(assess.id || '').slice(0, 12).toUpperCase() : '—');
+    const resultText = exam ? plainText(exam.result) : '';
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
+          <PhoneHeader title={exam ? '检查报告' : '测评报告'} onBack={() => setView('reports')} />
+          <div className="bg-[#fff6e9] px-4 py-3 text-[13.5px] font-medium leading-[1.7] text-[#f08a24]">
+            此结果仅作参考，最终结果请参看纸质版报告
+          </div>
+          <div className="m-3 rounded-[4px] bg-white px-4 py-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+            <div className="text-center text-[20px] font-semibold leading-[1.45] text-[#222]">{titleText}</div>
+            {dashed}
+            {fieldRow('就诊人：', exam ? (exam.patientName || patient?.name || '') : (patient?.name || ''), '性别：', patient?.gender || '')}
+            {fieldRow('年龄：', patient?.age ? String(patient.age) : '', '报告医生：', reportDoctor)}
+            {fieldRow('检查科室：', reportDept, '检查号：', reportNo)}
+            {fieldRow('报告时间：', reportTimeText, '', '')}
+            {dashed}
+            {exam ? (
+              <>
+                <div className="mt-1 text-[17px] font-semibold text-[#222]">诊断意见</div>
+                <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{resultText || (exam.status === 'resulted' ? '报告内容为空' : '报告尚未出具')}</div>
+                <div className="mt-4 text-[17px] font-semibold text-[#222]">检查结果</div>
+                <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{resultText || (exam.status === 'resulted' ? '报告内容为空' : '报告尚未出具')}</div>
+              </>
+            ) : assess ? (
+              <>
+                <div className="mt-1 text-[17px] font-semibold text-[#222]">测评结果</div>
+                <div className="mt-1 text-[14.5px] leading-[1.9] text-[#666]">总分 {assess.totalScore} 分{assess.resultLevel ? `，结果等级：${assess.resultLevel}` : ''}</div>
+                <div className="mt-4 text-[17px] font-semibold text-[#222]">诊断意见</div>
+                <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{assess.resultDiagnosis || '—'}</div>
+                <div className="mt-4 text-[17px] font-semibold text-[#222]">建议</div>
+                <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{assess.resultSuggestion || '—'}</div>
+              </>
+            ) : (
+              <div className="py-10 text-center text-[13px] text-[#999]">未找到报告内容</div>
+            )}
+          </div>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'prescriptions') {
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
+          <PhoneHeader title="我的处方" onBack={() => setView('home')} />
+          {prescriptionsLoading ? (
+            <div className="flex items-center justify-center gap-2 py-20 text-[13px] text-[#999]">
+              <Loader2 size={16} className="animate-spin" /> 正在加载处方…
+            </div>
+          ) : prescriptions.length === 0 ? (
+            <div className="py-20 text-center">
+              <ClipboardList size={34} className="mx-auto text-slate-200" />
+              <div className="mt-3 text-[13px] text-[#999]">暂无处方记录</div>
+            </div>
+          ) : (
+            <div className="mt-2 space-y-2">
+              {prescriptions.map((prescription) => {
+                const expanded = expandedPrescriptionId === prescription.id;
+                const statusText = prescription.status === 'paid' ? '已缴费' : prescription.status === 'pending_payment' ? '待缴费' : '草稿';
+                return (
+                  <div key={prescription.id} className="bg-white px-4 py-3.5">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-[15px] text-[#333]">{prescription.department || '—'} · {prescription.prescribingDoctor || '—'}</div>
+                        <div className="mt-1 text-[12px] text-[#999]">处方号 {prescription.prescriptionNo}</div>
+                        <div className="mt-0.5 text-[12px] text-[#999]">{(prescription.items || []).length} 种药品</div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="text-[15.5px] font-semibold text-[#e08a2e]">¥{Number(prescription.totalAmount || 0).toFixed(2)}</div>
+                        <div className="mt-1 text-[11.5px]" style={{ color: prescription.status === 'paid' ? '#2aa896' : '#e08a2e' }}>{statusText}</div>
+                      </div>
+                    </div>
+                    <button type="button" onClick={() => setExpandedPrescriptionId(expanded ? null : prescription.id)} className="mt-2 text-[12.5px]" style={{ color: '#2aa896' }}>{expanded ? '收起明细' : '查看明细 ›'}</button>
+                    {expanded && (
+                      <div className="mt-2 space-y-2 rounded-[3px] bg-[#f8fafb] px-3 py-2">
+                        {(prescription.items || []).map((item) => (
+                          <div key={item.id} className="flex items-start justify-between gap-3 text-[12.5px] leading-[1.7] text-[#555]">
+                            <span className="min-w-0 flex-1">{item.drugName}{item.specLabel ? `（${item.specLabel}）` : ''}<br /><span className="text-[11.5px] text-[#999]">{item.dosage || ''} {item.frequency || ''} {item.route || ''}</span></span>
+                            <span className="shrink-0 text-[#999]">×{item.quantity}{item.unit || ''}</span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'payment-center') {
+    const prescriptionTotal = unpaidPrescriptions.reduce((sum, item) => sum + Number(item.totalAmount || 0), 0);
+    const examTotal = unpaidExams.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    const grandTotal = prescriptionTotal + examTotal;
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
+          <PhoneHeader title="门诊缴费" onBack={() => setView('home')} />
+          {paymentCenterLoading ? (
+            <div className="flex items-center justify-center gap-2 py-20 text-[13px] text-[#999]">
+              <Loader2 size={16} className="animate-spin" /> 正在查询待缴费用…
+            </div>
+          ) : (
+            <>
+              <div className="mx-3 mt-3 rounded-[6px] bg-gradient-to-r from-[#43d3a2] to-[#2bbf94] px-4 py-4 text-white">
+                <div className="text-[12.5px] text-white/85">待缴金额合计</div>
+                <div className="mt-1 text-[26px] font-semibold">¥{grandTotal.toFixed(2)}</div>
+                <div className="mt-1 text-[11.5px] text-white/80">共 {unpaidPrescriptions.length + unpaidExams.length} 笔待缴项目</div>
+              </div>
+              {unpaidPrescriptions.length > 0 && (
+                <div className="mx-3 mt-3 rounded-[6px] bg-white px-4 py-2">
+                  <div className="py-2 text-[13.5px] font-medium text-[#333]">待缴处方</div>
+                  {unpaidPrescriptions.map((item) => (
+                    <div key={item.id} className="flex items-center justify-between border-t border-[#f2f2f2] py-3">
+                      <div className="min-w-0">
+                        <div className="text-[14px] text-[#333]">{item.department || '门诊'} · {item.prescribingDoctor || '—'}</div>
+                        <div className="mt-0.5 text-[12px] text-[#999]">处方号 {item.prescriptionNo}</div>
+                      </div>
+                      <div className="shrink-0 text-[15px] font-medium text-[#e08a2e]">¥{Number(item.totalAmount || 0).toFixed(2)}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {unpaidExams.length > 0 && (
+                <div className="mx-3 mt-3 rounded-[6px] bg-white px-4 py-2">
+                  <div className="py-2 text-[13.5px] font-medium text-[#333]">待缴检查</div>
+                  {unpaidExams.map((item) => (
+                    <div key={item.id} className="flex items-center justify-between border-t border-[#f2f2f2] py-3">
+                      <div className="min-w-0">
+                        <div className="text-[14px] text-[#333]">{item.examItem}</div>
+                        <div className="mt-0.5 text-[12px] text-[#999]">{item.department || item.departmentTo || '—'} · {item.orderingDoctor || '—'}</div>
+                      </div>
+                      <div className="shrink-0 text-[15px] font-medium text-[#e08a2e]">¥{Number(item.amount || 0).toFixed(2)}</div>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {unpaidPrescriptions.length === 0 && unpaidExams.length === 0 && (
+                <div className="py-16 text-center">
+                  <Wallet size={34} className="mx-auto text-slate-200" />
+                  <div className="mt-3 text-[13px] text-[#999]">当前没有待缴费用</div>
+                </div>
+              )}
+              <div className="px-3 pt-4">
+                <button type="button" onClick={() => setToast(grandTotal > 0 ? '线上支付暂未开通，请到门诊收费窗口或自助机缴费' : '当前没有待缴费用')} className="h-[44px] w-full rounded-full text-[15px] font-medium text-white" style={{ background: '#35c6b1' }}>去缴费</button>
+              </div>
+            </>
+          )}
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'triage') {
+    const triageOptions = [
+      { label: '入睡困难、早醒、睡眠质量差', dept: '睡眠门诊' },
+      { label: '情绪低落、兴趣减退、精力差', dept: '焦虑抑郁专科门诊' },
+      { label: '紧张担心、心慌、惊恐发作', dept: '焦虑抑郁专科门诊' },
+      { label: '儿童青少年情绪、学习或行为问题', dept: '儿童青少年心理门诊' },
+      { label: '记忆力下降、老年情绪与睡眠问题', dept: '老年精神科门诊' },
+      { label: '反复躯体不适、检查无明显异常', dept: '心身医学门诊' },
+      { label: '幻觉、猜疑、言行异常', dept: '精神科门诊' },
+    ];
+    const recommended = triageOptions.find((item) => item.label === triageSymptom)?.dept || '';
+    const matchedDept = recommended ? departments.find((dept) => dept.name.includes(recommended)) : undefined;
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
+          <PhoneHeader title="智能导诊" onBack={() => setView('home')} />
+          <div className="mx-3 mt-3 rounded-[4px] bg-[#eef8f6] px-4 py-3 text-[12.5px] leading-[1.85] text-[#4f8d85]">请选择最接近您目前情况的一项，系统将为您推荐就诊科室。急危重症请直接到急诊科就诊。</div>
+          <div className="mx-3 mt-3 rounded-[4px] bg-white px-4">
+            {triageOptions.map((option) => (
+              <button
+                key={option.label}
+                type="button"
+                onClick={() => setTriageSymptom(option.label)}
+                className="flex w-full items-center gap-3 border-b border-[#f2f2f2] py-3.5 text-left last:border-b-0"
+              >
+                <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border ${triageSymptom === option.label ? 'border-transparent' : 'border-[#d5dbe1]'}`} style={{ background: triageSymptom === option.label ? '#35c6b1' : '#fff' }}>
+                  {triageSymptom === option.label && <span className="h-[7px] w-[7px] rounded-full bg-white" />}
+                </span>
+                <span className="text-[13.5px] text-[#333]">{option.label}</span>
+              </button>
+            ))}
+          </div>
+          {recommended && (
+            <div className="mx-3 mt-3 rounded-[4px] bg-white px-4 py-4">
+              <div className="text-[12.5px] text-[#999]">推荐科室</div>
+              <div className="mt-1 text-[17px] font-medium" style={{ color: '#2aa896' }}>{recommended}</div>
+              <div className="mt-1 text-[12px] leading-[1.7] text-[#999]">以上仅为初步分诊建议，最终以医生评估为准。</div>
+              <button
+                type="button"
+                onClick={() => {
+                  if (matchedDept) {
+                    setActiveDept(matchedDept);
+                    setDeptSideMode('dept');
+                    setView('departments');
+                  } else {
+                    setToast('暂未找到对应科室，请到科室列表选择');
+                  }
+                }}
+                className="mt-3 h-[40px] w-full rounded-full text-[14px] font-medium text-white"
+                style={{ background: '#35c6b1' }}
+              >去挂号</button>
+            </div>
+          )}
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'long-term') {
+    const latestVisit = patientRecords[0];
+    const reminderDate = latestVisit?.appointmentDate ? new Date(new Date(latestVisit.appointmentDate).getTime() + 30 * 24 * 3600 * 1000) : null;
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
+          <PhoneHeader title="长期模式" onBack={() => setView('home')} />
+          <div className="mx-3 mt-3 rounded-[8px] bg-gradient-to-r from-[#43d3a2] to-[#2bbf94] px-4 py-4 text-white">
+            <div className="text-[17px] font-semibold">{patient?.name || '未绑定就诊人'}</div>
+            <div className="mt-1 text-[12px] text-white/85">{patient ? `${patient.gender} · ${patient.age} · 登记号 ${patient.patientNo}` : '绑定就诊人后可使用长期管理'}</div>
+          </div>
+          <div className="mx-3 mt-3 rounded-[6px] bg-white px-4 py-4">
+            <div className="text-[14px] font-medium text-[#333]">复诊提醒</div>
+            {reminderDate && !Number.isNaN(reminderDate.getTime()) ? (
+              <div className="mt-2 text-[13px] leading-[1.8] text-[#666]">根据最近一次就诊记录，建议复诊日期：<span className="font-medium" style={{ color: '#2aa896' }}>{reminderDate.toISOString().slice(0, 10)}</span></div>
+            ) : (
+              <div className="mt-2 text-[13px] text-[#999]">暂无就诊记录，无法生成复诊提醒</div>
+            )}
+            <button type="button" onClick={openRegistration} className="mt-3 rounded-full px-4 py-1.5 text-[12.5px] text-white" style={{ background: '#35c6b1' }}>去预约复诊</button>
+          </div>
+          <div className="mx-3 mt-3 rounded-[6px] bg-white px-4 py-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <div className="text-[14px] font-medium text-[#333]">用药提醒</div>
+                <div className="mt-1 text-[12px] text-[#999]">按设定时间提醒您按时服药</div>
+              </div>
+              <button
+                type="button"
+                onClick={() => updateMedReminder({ ...medReminder, enabled: !medReminder.enabled })}
+                className={`relative h-[26px] w-[46px] rounded-full transition-colors ${medReminder.enabled ? '' : 'bg-[#dfe4e8]'}`}
+                style={medReminder.enabled ? { background: '#35c6b1' } : undefined}
+              >
+                <span className={`absolute top-[3px] h-[20px] w-[20px] rounded-full bg-white transition-all ${medReminder.enabled ? 'left-[23px]' : 'left-[3px]'}`} />
+              </button>
+            </div>
+            <div className="mt-3 flex items-center gap-2">
+              <span className="text-[12.5px] text-[#666]">提醒时间</span>
+              <input
+                type="time"
+                value={medReminder.time}
+                onChange={(event) => updateMedReminder({ ...medReminder, time: event.target.value })}
+                className="h-[34px] rounded-[3px] border border-[#e5e5e5] px-2 text-[13px] outline-none focus:border-[#35c6b1]"
+              />
+            </div>
+          </div>
+          <div className="mx-3 mt-3 rounded-[6px] bg-white px-4 py-4">
+            <div className="text-[14px] font-medium text-[#333]">长期处方</div>
+            {prescriptions.filter((item) => (item.items || []).length > 0).slice(0, 3).map((item) => (
+              <div key={item.id} className="mt-2 flex items-center justify-between border-b border-[#f2f2f2] pb-2 last:border-b-0">
+                <span className="min-w-0 flex-1 truncate text-[13px] text-[#555]">{(item.items || []).map((drug) => drug.drugName).join('、')}</span>
+                <button type="button" onClick={openPrescriptions} className="ml-2 shrink-0 text-[12px]" style={{ color: '#2aa896' }}>查看</button>
+              </div>
+            ))}
+            {prescriptions.length === 0 && (
+              <div className="mt-2 text-[13px] text-[#999]">
+                暂无长期处方
+                <button type="button" onClick={openPrescriptions} className="ml-2 text-[12.5px]" style={{ color: '#2aa896' }}>查看我的处方</button>
+              </div>
+            )}
+          </div>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'messages') {
+    const messageItems = [
+      ...serviceRequests.map((item) => ({
+        id: item.id,
+        title: `${item.serviceTitle}申请已提交`,
+        desc: '我们已收到您的申请，请留意医院通知。',
+        time: item.createdAt,
+      })),
+      ...patientRecords.slice(0, 10).map((record) => ({
+        id: `reg-${record.id}`,
+        title: '挂号成功',
+        desc: `${normalizeDeptName(record.department) || record.department} · ${record.doctor || ''} · ${(record.appointmentDate || '').slice(0, 16).replace('T', ' ')}`,
+        time: record.appointmentDate || record.regTime || '',
+      })),
+    ].filter((item) => item.time).sort((a, b) => String(b.time).localeCompare(String(a.time)));
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
+          <PhoneHeader title="消息列表" onBack={() => setView('profile')} />
+          {messageItems.length === 0 ? (
+            <div className="py-20 text-center">
+              <MessageCircle size={34} className="mx-auto text-slate-200" />
+              <div className="mt-3 text-[13px] text-[#999]">暂无新消息</div>
+            </div>
+          ) : (
+            <div className="mx-3 mt-3 space-y-2">
+              {messageItems.map((item) => (
+                <div key={item.id} className="rounded-[6px] bg-white px-4 py-3.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <span className="text-[14px] text-[#333]">{item.title}</span>
+                    <span className="shrink-0 text-[11.5px] text-[#aaa]">{String(item.time).slice(0, 10)}</span>
+                  </div>
+                  <div className="mt-1 text-[12.5px] leading-[1.7] text-[#888]">{item.desc}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'agreement') {
+    const isService = activeAgreement === 'service';
+    const paragraphs = isService
+      ? [
+          '一、本平台由奶龙国奶蛙市第一人民医院提供，用于预约挂号、报告查询、门诊缴费等便民服务。',
+          '二、您应使用本人真实身份信息注册并绑定就诊人，不得冒用他人信息。',
+          '三、平台提供的报告、处方等信息仅供参考，具体诊疗以医院现场医疗文书为准。',
+          '四、如遇系统故障或号源异常，请以医院现场安排为准。',
+          '五、您应遵守平台使用规范，不得利用平台从事任何违法违规活动。',
+        ]
+      : [
+          '一、我们仅收集为您提供挂号、缴费、报告查询等服务所必需的个人信息。',
+          '二、您的身份信息、就诊信息仅用于院内诊疗与便民服务，不会用于其他用途。',
+          '三、除法律法规要求或您另行授权外，我们不会向第三方提供您的个人信息。',
+          '四、您可以在个人中心查看、更正您的就诊人信息，或申请注销账号。',
+          '五、我们采取加密传输、访问控制等措施保护您的信息安全。',
+        ];
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
+          <PhoneHeader title={isService ? '服务协议' : '隐私授权协议'} onBack={() => setView('profile')} />
+          <div className="mx-3 mt-3 rounded-[6px] bg-white px-4 py-4">
+            <div className="text-[15px] font-medium text-[#333]">{isService ? '奶龙国奶蛙市第一人民医院患者服务协议' : '隐私授权协议'}</div>
+            <div className="mt-3 space-y-2.5 text-justify text-[13px] leading-[1.9] text-[#555]">
+              {paragraphs.map((text) => <p key={text}>{text}</p>)}
+            </div>
+          </div>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'payments') {
+    const paidRecords = patientRecords.filter((record) => !/退|取消/.test(record.status || ''));
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-16">
+          <PhoneHeader title="门诊缴费记录" onBack={() => setView('profile')} />
+          <div className="mt-2 space-y-2">
+            {recordsLoading ? (
+              <div className="flex items-center justify-center gap-2 bg-white py-20 text-[13px] text-slate-400">
+                <Loader2 size={16} className="animate-spin" /> 正在加载缴费记录…
+              </div>
+            ) : paidRecords.length === 0 ? (
+              <div className="bg-white py-16 text-center">
+                <Wallet size={34} className="mx-auto text-slate-200" />
+                <div className="mt-3 text-[13px] text-slate-400">暂无门诊缴费记录</div>
+              </div>
+            ) : (
+              paidRecords.map((record) => {
+                const rawDate = record.appointmentDate || record.regTime || '';
+                return (
+                  <div key={record.id} className="bg-white px-4 py-4">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <div className="text-[15px] text-[#222]">{normalizeDeptName(record.department) || record.department}／{record.doctor}</div>
+                        <div className="mt-1 text-[12.5px] text-[#999]">{record.patientName} · {record.regType}</div>
+                        <div className="mt-1 text-[12.5px] text-[#999]">{rawDate.slice(0, 16).replace('T', ' ')}</div>
+                      </div>
+                      <div className="shrink-0 text-right">
+                        <div className="text-[16px] font-semibold text-[#e08a2e]">¥{(record.fee || 0).toFixed(2)}</div>
+                        <div className="mt-1 text-[11.5px] text-[#2aa896]">已支付</div>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'favorites') {
+    const favoriteDoctors = allDoctors.filter((doctor) => favoriteDoctorIds.includes(doctor.id));
+    return (
+      <div className="patient-portal min-h-screen bg-white text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-white pb-16">
+          <PhoneHeader title="我的收藏" onBack={() => setView('profile')} />
+          {favoriteDoctors.length === 0 ? (
+            <div className="py-20 text-center">
+              <Star size={34} className="mx-auto text-slate-200" />
+              <div className="mt-3 text-[13px] text-slate-400">还没有收藏医生</div>
+              <button type="button" onClick={() => { setDeptListMode('doctor'); setView('dept-intro'); }} className="mt-4 rounded-full px-5 py-2 text-[12px] font-medium text-white" style={{ background: TEAL }}>去看医生介绍</button>
+            </div>
+          ) : (
+            favoriteDoctors.map((doctor) => (
+              <button
+                key={doctor.id}
+                type="button"
+                onClick={() => openDoctor(doctor, 'doctor-intro')}
+                className="flex w-full items-start gap-3 border-b border-[#ececec] px-4 py-3.5 text-left active:bg-[#fafafa]"
+              >
+                <span className="relative flex h-[74px] w-[58px] shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-[#e8f1f2] text-[22px] font-semibold text-[#2aa896]">
+                  <span>{doctor.name.slice(0, 1)}</span>
+                  {doctor.avatar && <img src={doctor.avatar} alt={doctor.name} className="absolute inset-0 h-full w-full object-cover object-top" onError={(event) => { event.currentTarget.style.display = 'none'; }} />}
+                </span>
+                <span className="min-w-0 flex-1 pt-0.5">
+                  <span className="block text-[16px] font-medium leading-[1.5] text-[#222]">{doctor.name}</span>
+                  <span className="mt-0.5 block text-[13px] text-[#555]">{doctor.title}</span>
+                  <span className="mt-1 block truncate text-[12px] text-[#999]">{normalizeDeptName(doctor.department)}</span>
+                </span>
+                <Star size={18} fill="#f4b740" className="mt-1 shrink-0 text-[#f4b740]" />
+              </button>
+            ))
+          )}
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'record-detail' && activeRecord) {
+    const record = activeRecord as HisRegistrationRecord & {
+      doctorTitle?: string;
+      location?: string;
+      queueNo?: string | number;
+      cancelTime?: string;
+      cancelReason?: string;
+      payTime?: string;
+      payStatus?: string;
+      transactionNo?: string;
+      hospitalOrderNo?: string;
+      platformOrderNo?: string;
+    };
+    const cancelled = /退|取消/.test(record.status || '');
+    const rawDate = record.appointmentDate || record.regTime || '';
+    const datePart = rawDate.slice(0, 10);
+    const timePart = rawDate.length > 10 ? rawDate.slice(11) : record.regType;
+    const barValue = patient.patientNo || record.regNo || '';
+    const rows: Array<[string, string]> = [
+      ['就诊人', record.patientName || patient.name],
+      ['就诊卡号', patient.patientNo || '—'],
+      ['就诊排队号', String(record.queueNo || '1')],
+      ['科室位置', record.location || '精卫楼二楼'],
+      ['就诊时段', `${datePart} ${timePart}`],
+      ['医院名称', HOSPITAL_NAME],
+      ['就诊科室', normalizeDeptName(record.department) || record.department],
+      ['医生姓名', record.doctor],
+      ['医生职称', record.doctorTitle || '副主任医师(双通道医师)'],
+    ];
+    const payRows: Array<[string, string]> = [
+      ['交易金额', `¥ ${formatMoney(record.fee)}`],
+      ['医院名称', HOSPITAL_NAME],
+      ['医院单号', record.hospitalOrderNo || record.regNo || '—'],
+      ['平台单号', record.platformOrderNo || record.regNo || '—'],
+      [cancelled ? '取消时间' : '支付流水号', cancelled ? (record.cancelTime || record.regTime) : (record.transactionNo || record.regNo || '—')],
+      [cancelled ? '取消原因' : '支付状态', cancelled ? (record.cancelReason || '超时取消') : (record.payStatus || '已支付')],
+      ...(!cancelled ? ([['支付时间', record.payTime || record.regTime]] as Array<[string, string]>) : []),
+    ];
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f5f5] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f5f5] pb-8">
+          <div className={`px-4 pb-5 pt-3 text-white ${cancelled ? 'bg-[#9e9e9e]' : 'bg-[#3ecfc4]'}`}>
+            <div className="flex h-9 items-center justify-between">
+              <button type="button" onClick={() => setView('records')} className="flex h-9 w-9 items-center justify-center rounded-full border border-white/80"><ArrowLeft size={20} /></button>
+              <span className="text-[18px]">挂号详情</span>
+              <span className="w-9" />
+            </div>
+            <div className="mt-5 flex items-center gap-2 text-[26px]">
+              {cancelled ? <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white"><span className="h-[2px] w-3.5 bg-white" /></span> : <CheckCircle2 size={30} />}
+              {cancelled ? '预约挂号取消成功' : '预约成功'}
+            </div>
+            {!cancelled && (
+              <p className="mt-3 text-[14px] leading-[1.75] text-white/95">
+                预约成功，请于就诊当日携带就诊卡提前30分钟到医院报到机报到后前往科室候诊,若您无医院实体就诊卡可直接凭手机上的电子诊疗卡就诊。如您有最近的检查、检验结果，请携带就诊。
+                <br />
+                <span className="text-[#ffe27a]">注：退号受理时间为就诊当日提前一天8点到22点，就诊当日不允许退号。</span>
+              </p>
+            )}
+          </div>
+          <div className="bg-white px-5 pb-2 pt-4">
+            <Barcode value={barValue} height={92} />
+            <div className="pb-2 text-center font-mono text-[18px] tracking-[0.04em] text-[#222]">{barValue}</div>
+          </div>
+          <section className="mt-2 bg-white px-4 py-4">
+            <h2 className="text-[18px] text-[#222]">就诊信息</h2>
+            <div className="mt-3 space-y-3.5">
+              {rows.map(([label, value]) => (
+                <div key={label} className="flex items-start justify-between gap-4 text-[15px] leading-[1.6]">
+                  <span className="shrink-0 text-[#999]">{label}</span>
+                  <span className={`text-right ${label === '就诊时段' ? 'text-[#222]' : 'text-[#666]'}`}>{value}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+          <section className="mt-2 bg-white px-4 py-4">
+            <h2 className="text-[18px] text-[#222]">缴费详情</h2>
+            <div className="mt-3 space-y-3.5">
+              {payRows.map(([label, value], index) => (
+                <div key={`${label}-${index}`} className="flex items-start justify-between gap-4">
+                  <span className="shrink-0 text-[15px] text-[#999]">{label}</span>
+                  <span className={index === 0 ? 'text-[26px] text-[#222]' : 'max-w-[68%] text-right text-[15px] leading-[1.6] text-[#666]'}>{value}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+          <p className="mt-3 px-4 text-[13px] leading-[1.8] text-[#999]">如您不能按时前来就诊，就诊前一天可直接在微信取消预约自动退款，就诊当天，不可取消预约退款。</p>
+          {!cancelled && (
+            <div className="mt-4 px-4">
+              <button
+                type="button"
+                disabled={cancelling}
+                onClick={() => void cancelRegistration(record)}
+                className="flex h-[44px] w-full items-center justify-center rounded-full border border-[#d9d9d9] bg-white text-[15px] text-[#666] disabled:opacity-60"
+              >
+                {cancelling ? '正在取消…' : '取消挂号（挂号费原路退回）'}
+              </button>
+            </div>
+          )}
+          {cancelled && (
+            <div className="mx-4 mt-3 rounded-lg bg-[#eefaf7] px-3 py-2 text-[13px] leading-[1.8] text-[#2a8f80]">
+              已退号：挂号费 ¥ {formatMoney(record.fee)} 已提交原路退回，到账时间以支付渠道为准。
+            </div>
+          )}
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'cert-list') {
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-20">
+          <PhoneHeader title="电子住院证" onBack={() => setView('home')} />
+          <PatientStrip patient={patient} onSwitch={openPicker} />
+          <div className="px-3 pt-1">
+            {certificatesLoading ? (
+              <div className="flex items-center justify-center gap-2 py-20 text-[13px] text-slate-400">
+                <Loader2 size={16} className="animate-spin" /> 正在加载住院证…
+              </div>
+            ) : patientCertificates.length === 0 ? (
+              <div className="rounded-2xl bg-white py-16 text-center">
+                <img src={icCert} alt="住院证信息" className="mx-auto h-16 w-16 object-contain opacity-80" />
+                <div className="mt-3 text-[13px] text-slate-400">暂无电子住院证</div>
+                <div className="mt-1 text-[11px] text-slate-300">医生开具住院证后可在此查看</div>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {patientCertificates.map((certificate) => (
+                  <button
+                    key={certificate.id}
+                    type="button"
+                    onClick={() => openCertificateCard(certificate)}
+                    className="w-full rounded-2xl bg-white p-4 text-left shadow-[0_8px_24px_-22px_rgba(15,42,74,0.5)] active:bg-slate-50"
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex items-center gap-3">
+                        <img src={icCert} alt="电子住院证" className="h-11 w-11 object-contain" />
+                        <div>
+                          <div className="text-[15px] font-semibold text-slate-900">电子住院证</div>
+                          <div className="mt-1 text-[11px] text-slate-400">登记号 {certificate.registrationNo}</div>
+                        </div>
+                      </div>
+                      <ChevronRight size={17} className="mt-2 text-slate-300" />
+                    </div>
+                    <div className="mt-3 flex items-center justify-between border-t border-slate-100 pt-3 text-[12px] text-slate-500">
+                      <span>{normalizeDeptName(certificate.appointmentDepartment || certificate.applyDepartment) || '精神病学科'}</span>
+                      <span>{formatDateLabel(certificate.outpatientDate || certificate.createdAt)}</span>
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        </div>
+        {toastNode}
+        <SwitchPatientSheet
+          open={pickerOpen}
+          patients={patient ? [patient] : []}
+          loading={patientsLoading}
+          currentId={patient?.id}
+          onSelect={selectPatient}
+          onClose={() => setPickerOpen(false)}
+            onAdd={openAddPatient}
+            onManage={() => { setPickerOpen(false); if (patient) setView('patients'); }}
+        />
+      </div>
+    );
+  }
+
+  if (view === 'cert-card') {
+    const certificate = activeCertificate;
+    if (!certificate) {
+      setView('cert-list');
+      return null;
+    }
+    const dept = normalizeDeptName(certificate.appointmentDepartment || certificate.applyDepartment) || '精神病学科';
+    return (
+      <div className="patient-portal min-h-screen bg-[#f2f4f6] text-slate-900">
+        <div className="mx-auto flex min-h-screen max-w-[460px] flex-col bg-[#f2f4f6]">
+          <PhoneHeader title="电子住院证" onBack={() => setView('home')} />
+          <PatientStrip patient={patient} onSwitch={openPicker} />
+          <main className="flex-1 px-3 pb-28">
+            <section className="rounded-[10px] bg-white px-5 pb-5 pt-6">
+              <div className="text-center">
+                <div className="text-[12px] text-[#888]">{HOSPITAL_NAME}</div>
+                <h1 className="mt-1 text-[23px] font-semibold tracking-[0.16em] text-[#1f2937]">住院证</h1>
+                <div className="mt-2 text-[10px] text-[#aaa]">登记号 {certificate.registrationNo}</div>
+              </div>
+              <div className="mt-6 divide-y divide-slate-100 border-y border-slate-100 text-[14px]">
+                {[
+                  ['姓名', patient?.name || certificate.patientName],
+                  ['性别', patient?.gender || certificate.patientGender || '—'],
+                  ['年龄', patient?.age || `${certificate.patientAge || '—'}岁`],
+                  ['证件号码', maskIdCard(patient?.idCard)],
+                  ['联系电话', maskPhone(patient?.phone || certificate.contactPhone)],
+                  ['住院科室', dept],
+                  ['住院押金', `¥${Number(certificate.depositAmount || 0).toFixed(2)}`],
+                ].map(([label, value]) => (
+                  <div key={label} className="flex items-center justify-between gap-4 py-3">
+                    <span className="shrink-0 text-[#888]">{label}</span>
+                    <span className="min-w-0 text-right font-medium text-[#222]">{value || '—'}</span>
+                  </div>
+                ))}
+              </div>
+            </section>
+            <button type="button" onClick={() => setView('cert-info')} className="mt-4 flex w-full items-center justify-center gap-1 text-[13px] text-teal-600">
+              查看住院证信息 <ChevronRight size={13} />
+            </button>
+          </main>
+          <div className="fixed bottom-0 left-1/2 z-30 w-full max-w-[460px] -translate-x-1/2 bg-[#f2f4f6] px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+            <button
+              type="button"
+              onClick={() => setCheckInOpen(true)}
+              className="h-12 w-full rounded-full text-[17px] font-medium text-white shadow-[0_10px_24px_-14px_rgba(16,130,123,0.9)]"
+              style={{ background: TEAL }}
+            >
+              入院登记
+            </button>
+          </div>
+        </div>
+        {toastNode}
+        <SwitchPatientSheet
+          open={pickerOpen}
+          patients={patient ? [patient] : []}
+          loading={patientsLoading}
+          currentId={patient?.id}
+          onSelect={selectPatient}
+          onClose={() => setPickerOpen(false)}
+            onAdd={openAddPatient}
+            onManage={() => { setPickerOpen(false); if (patient) setView('patients'); }}
+        />
+        {checkInOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-5">
+            <div className="w-full max-w-[330px] overflow-hidden rounded-2xl bg-white text-center">
+              <div className="px-5 pb-5 pt-6">
+                <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-teal-50 text-teal-600">
+                  <CheckCircle2 size={26} />
+                </span>
+                <h3 className="mt-3 text-[17px] font-semibold">入院登记已提交</h3>
+                <p className="mt-2 text-[12px] leading-relaxed text-slate-500">
+                  请携带身份证、住院证前往住院处办理入院手续；床位安排以住院处通知为准。
+                </p>
+              </div>
+              <button type="button" onClick={() => setCheckInOpen(false)} className="w-full border-t border-slate-100 py-3.5 text-[14px] font-semibold text-teal-600">知道了</button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  if (view === 'cert-info') {
+    const certificate = activeCertificate;
+    if (!certificate) {
+      setView('cert-list');
+      return null;
+    }
+    const dept = normalizeDeptName(certificate.appointmentDepartment || certificate.applyDepartment) || '精神病学科';
+    const rawWard = String(certificate.appointmentWard || '').trim();
+    const wardParts = Array.from(new Set(rawWard.split(/[·、,，/]/).map((part) => part.trim()).filter(Boolean)));
+    const specificWards = wardParts.filter((part) => part !== '精神病学科');
+    const ward = (specificWards.length > 0 ? specificWards : wardParts).join('·') || '—';
+    const rows: Array<[string, string]> = [
+      ['预约日期', formatDateLabel(certificate.outpatientDate || certificate.createdAt)],
+      ['备注', '--'],
+      ['住院押金', `${certificate.depositAmount || 0} 元`],
+      ['医保类型', '自费'],
+      ['病区', ward],
+      ['床位', certificate.appointmentBed || '--'],
+      ['住院科室', dept],
+      ['入院病情', certificate.condition === 'urgent' ? '危重' : '一般'],
+      ['操作原因', '办理住院'],
+      ['入院途径', '门诊'],
+      ['床位类型', certificate.isDaycare ? '日间床位' : '普通床位'],
+      ['诊断信息', certificate.preliminaryDiagnosis || '--'],
+      ['当前状态描述', '申请'],
+      ['住院编号', certificate.registrationNo || '--'],
+      ['病人级别', '--'],
+      ['医疗单元', '--'],
+    ];
+    return (
+      <div className="patient-portal min-h-screen bg-[#f2f4f6] text-slate-900">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f2f4f6] pb-16">
+          <PhoneHeader title="住院证信息" onBack={() => setView('home')} />
+          <PatientStrip patient={patient} onSwitch={openPicker} />
+          <main className="px-3 pt-1">
+            <section className="rounded-[12px] bg-white px-5 pb-4 pt-5">
+              <div className="text-[17px] font-semibold text-slate-900">
+                {patient?.name || certificate.patientName}
+                <span className="ml-2 text-[14px] font-normal text-slate-500">
+                  {patient?.gender || certificate.patientGender} &nbsp; {patient?.age || `${certificate.patientAge || '—'}岁`}
+                </span>
+              </div>
+              <div className="mt-1 text-[13px] text-slate-400">登记号：{certificate.registrationNo}</div>
+            </section>
+            <section className="mt-3 rounded-[12px] bg-white px-5">
+              {rows.map(([label, value]) => (
+                <div key={label} className="flex min-h-[62px] items-center gap-6 border-b border-[#ececec] py-3 last:border-b-0">
+                  <span className="w-[86px] shrink-0 text-[14px] text-slate-400">{label}</span>
+                  <span className={`min-w-0 flex-1 text-[14px] text-slate-900 ${label === '诊断信息' ? 'break-words text-right leading-6' : label === '病区' ? 'whitespace-nowrap text-right' : 'text-right'}`} title={label === '病区' ? value : undefined}>
+                    {value}
+                  </span>
+                </div>
+              ))}
+            </section>
+            <div className="mt-3 rounded-[10px] bg-white px-4 py-3 text-center text-[11px] text-slate-400">
+              住院证信息由医院 HIS 系统实时同步
+            </div>
+          </main>
+        </div>
+        {toastNode}
+        <SwitchPatientSheet
+          open={pickerOpen}
+          patients={patient ? [patient] : []}
+          loading={patientsLoading}
+          currentId={patient?.id}
+          onSelect={selectPatient}
+          onClose={() => setPickerOpen(false)}
+            onAdd={openAddPatient}
+            onManage={() => { setPickerOpen(false); if (patient) setView('patients'); }}
+        />
+      </div>
+    );
+  }
+
+  if (view === 'hospital') {
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-24">
+          <div className="relative">
+            <img src={hospitalHero} alt="医院" className="h-[218px] w-full object-cover object-bottom" />
+          </div>
+          <div className="relative -mt-9 px-3">
+            <section className="rounded-[16px] bg-white px-4 pb-5 pt-5 shadow-[0_6px_24px_-18px_rgba(15,42,74,0.45)]">
+              <div className="flex items-start gap-3">
+                <img src={nailongEmblem} alt="院徽" className="h-[58px] w-[58px] shrink-0 object-contain" />
+                <div className="min-w-0 pt-1">
+                  <div className="text-[18px] font-bold leading-tight text-[#1f2937]">{HOSPITAL_NAME}</div>
+                  <div className="mt-2 inline-flex h-[24px] items-center rounded-[3px] border border-[#39b9a6] px-2 text-[12px] text-[#2aa896]">三级甲等</div>
+                </div>
+              </div>
+              <div className="mt-6 space-y-3.5 text-[14px] text-[#374151]">
+                <div className="flex items-center gap-3"><Phone size={17} className="shrink-0 text-[#2aa896]" /> 0735-0000000</div>
+                <div className="flex items-center gap-3"><MapPin size={17} className="shrink-0 text-[#2aa896]" /> 奶蛙市健康路 1 号（精神卫生中心院区）</div>
+              </div>
+              <div className="my-5 h-px bg-[#ececec]" />
+              <h2 className="flex items-center gap-2 text-[17px] font-bold text-[#1f2937]">
+                <span className="h-[7px] w-[7px] rounded-full bg-[#2aa896]" />精医名院
+              </h2>
+              <div className="mt-4 grid grid-cols-4 gap-1">
+                {[
+                  { label: '科室介绍', icon: <Building2 size={23} />, color: '#f05a6a', action: () => { setDeptListMode('intro'); setView('dept-intro'); } },
+                  { label: '医生介绍', icon: <Stethoscope size={23} />, color: '#3f6fd8', action: () => { setDeptListMode('doctor'); setView('dept-intro'); } },
+                  { label: '医院动态', icon: <MessageCircle size={23} />, color: '#20b6d8', action: () => setToast('医院动态：暂无最新公告') },
+                  { label: '科室分布', icon: <MapPin size={23} />, color: '#f2994a', action: () => setView('dept-map') },
+                ].map((item) => (
+                  <button key={item.label} type="button" onClick={item.action} className="flex flex-col items-center gap-2 text-[11.5px] text-[#4b5563]">
+                    <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-white shadow-[0_4px_16px_-6px_rgba(15,42,74,0.28)]" style={{ color: item.color }}>{item.icon}</span>
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+              <div className="my-5 h-px bg-[#ececec]" />
+              <h2 className="flex items-center gap-2 text-[17px] font-bold text-[#1f2937]">
+                <span className="h-[7px] w-[7px] rounded-full bg-[#2aa896]" />本院介绍
+              </h2>
+              <p className="mt-3 text-[13px] leading-[1.9] text-[#4b5563]">
+                奶龙国奶蛙市第一人民医院始建于 1958 年，是奶龙国卫生健康委预算管理医院，也是奶蛙市精神卫生中心依托单位。医院集医疗、教学、科研、预防、康复于一体，以精神心理专科为特色，开设精神科、临床心理科、心身医学科等亚专科门诊，承担全市精神障碍防治、心理健康促进与危机干预任务，是区域内三级甲等专科特色综合医院。
+              </p>
+            </section>
+          </div>
+        </div>
+        <nav className="fixed bottom-0 left-1/2 z-30 w-full max-w-[460px] -translate-x-1/2 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]">
+          <div className="grid grid-cols-3">
+            <button type="button" onClick={() => setView('home')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
+              <Home size={21} /><span className="text-[10px]">首页</span>
+            </button>
+            <button type="button" onClick={() => setView('hospital')} className="flex flex-col items-center gap-1 py-2" style={{ color: TEAL }}>
+              <MapPin size={21} /><span className="text-[10px] font-medium">医院信息</span>
+            </button>
+            <button type="button" onClick={() => setView('profile')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
+              <UserRound size={21} /><span className="text-[10px]">个人中心</span>
+            </button>
+          </div>
+        </nav>
+        {toastNode}
+      </div>
+    );
+  }
+
+  return (
+    <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
+      <div className="mx-auto min-h-screen max-w-[460px] bg-white pb-24">
+        <div className="sticky top-0 z-30 flex h-[46px] items-center border-b border-[#eef1f3] bg-white px-3">
+          <button type="button" onClick={() => setView('home')} className="flex h-9 w-9 items-center justify-center text-[#222]">
+            <Home size={20} />
+          </button>
+          <div className="flex-1 text-center text-[16px] font-medium text-[#222]">个人中心</div>
+          <div className="w-9" />
+        </div>
+        <div className="px-4 pt-4">
+          <div className="flex items-center gap-3">
+            <img src={nailongEmblem} alt="院徽" className="h-[54px] w-[54px] shrink-0 rounded-full border border-[#e8eef2] bg-white object-contain p-[2px]" />
+            <div className="min-w-0">
+              <div className="text-[18px] font-semibold text-[#1f2937]">{patient?.name || '暂未登录'}</div>
+              <div className="mt-1 text-[12px] text-[#9aa4ae]">{patient ? `${patient.gender} · ${patient.age} · 登记号 ${patient.patientNo}` : '登录后才能更了解你~'}</div>
+            </div>
+          </div>
+          <div className="relative mt-4 overflow-hidden rounded-[10px] bg-gradient-to-r from-[#43d3a2] to-[#2bbf94] px-4 py-3.5 text-white">
+            <svg className="pointer-events-none absolute -right-6 top-0 h-full w-[70%] opacity-25" viewBox="0 0 210 96" preserveAspectRatio="none">
+              <path d="M0 96 C40 60 60 82 92 56 C124 30 150 54 210 6 V96 Z" fill="#ffffff" opacity="0.18" />
+              <path d="M0 96 C50 74 74 90 108 66 C142 42 168 62 210 30 V96 Z" fill="#ffffff" opacity="0.14" />
+            </svg>
+            <div className="relative flex items-center gap-1.5">
+              <span className="text-[17px] font-semibold">{patient?.name || '未绑定就诊人'}</span>
+              <span className="rounded-[2px] border border-white/70 px-1 py-[1px] text-[9px] leading-none">默认卡</span>
+              <span className="rounded-[2px] border border-white/70 px-1 py-[1px] text-[9px] leading-none">电子健康卡</span>
+              <span className="ml-auto flex items-center gap-0.5 text-[11px]"><Stethoscope size={13} />电子健康卡</span>
+            </div>
+            <div className="relative mt-3 font-mono text-[13.5px] tracking-[0.06em]">{patient?.patientNo || '—'}</div>
+          </div>
+          <div className="mt-4">
+            {[
+              { label: '挂号记录', icon: <ClipboardList size={20} />, color: '#2bbf94', action: openRecords },
+              { label: '门诊缴费记录', icon: <Wallet size={20} />, color: '#3f8ef0', action: openPayments },
+              { label: '我的报告', icon: <FileText size={20} />, color: '#35b9d8', action: openReports },
+              { label: '我的收藏', icon: <Star size={20} />, color: '#2bbf94', action: () => setView('favorites') },
+              { label: '消息列表', icon: <MessageCircle size={20} />, color: '#3f8ef0', action: () => setView('messages') },
+              { label: '服务协议', icon: <ShieldCheck size={20} />, color: '#3f8ef0', action: () => { setActiveAgreement('service'); setView('agreement'); } },
+              { label: '隐私授权协议', icon: <ShieldCheck size={20} />, color: '#3f8ef0', action: () => { setActiveAgreement('privacy'); setView('agreement'); } },
+            ].map((item) => (
+              <button key={item.label} type="button" onClick={item.action} className="flex w-full items-center gap-3 border-b border-[#f0f2f4] py-4 text-left last:border-b-0 active:bg-slate-50">
+                <span style={{ color: item.color }}>{item.icon}</span>
+                <span className="flex-1 text-[15px] text-[#333]">{item.label}</span>
+                <ChevronRight size={17} className="text-[#b7bec6]" />
+              </button>
+            ))}
+          </div>
+          {patient ? (
+            <button type="button" onClick={logoutPortal} className="mt-4 h-[46px] w-full rounded-[3px] bg-white text-[16px] text-[#e15b5b]">退出登录</button>
+          ) : (
+            <button type="button" onClick={() => setView('login')} className="mt-4 h-[46px] w-full rounded-[3px] text-[16px] text-white" style={{ background: '#2fc7b4' }}>登录账号</button>
+          )}
+          <div className="mt-4 flex flex-col items-center gap-1 text-[10px] text-[#a5adb6]">
+            <span>{HOSPITAL_NAME} · 患者服务端</span>
+            <span>技术支持：医院信息中心</span>
+          </div>
+        </div>
+        <nav className="fixed bottom-0 left-1/2 z-30 w-full max-w-[460px] -translate-x-1/2 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
+          <div className="grid grid-cols-3">
+            <button type="button" onClick={() => setView('home')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
+              <Hospital size={21} /><span className="text-[10px]">首页</span>
+            </button>
+            <button type="button" onClick={() => setView('hospital')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
+              <MapPin size={21} /><span className="text-[10px]">医院信息</span>
+            </button>
+            <button type="button" className="flex flex-col items-center gap-1 py-2" style={{ color: TEAL }}>
+              <UserRound size={21} /><span className="text-[10px] font-medium">个人中心</span>
+            </button>
+          </div>
+        </nav>
+      </div>
+      {toastNode}
+    </div>
+  );
+}
+
+function TicketGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M4 7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v2a3 3 0 0 0 0 6v2a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-2a3 3 0 0 0 0-6V7Z" />
+      <path d="M12 6v2M12 11v2M12 16v2" />
+    </svg>
+  );
+}
+
+function ReceiptGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M5 3h14v18l-2-1.2-2 1.2-2-1.2-2 1.2-2-1.2-2 1.2V3Z" />
+      <path d="M8 7h8M8 11h8M8 15h5" />
+    </svg>
+  );
+}
+
+function BedGlyph() {
+  return (
+    <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M3 18v-7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v7" />
+      <path d="M3 18h18M6 9V6a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v3" />
+      <path d="M8 11h8" />
+    </svg>
+  );
+}
+

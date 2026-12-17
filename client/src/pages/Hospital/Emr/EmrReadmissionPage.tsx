@@ -1,0 +1,751 @@
+import { useState, useEffect } from 'react';
+import { formatAge } from '@shared/utils/age';
+import {deriveWardFromDept, getPatientNoLabel, normalizeDepartmentName } from '@client/src/utils/patient-info';
+import { toast } from 'sonner';
+import {
+  FileText,
+  FilePlus,
+  User,
+  BedDouble,
+  Calendar,
+  Save,
+  CheckCircle,
+  Printer,
+  Edit3,
+  Eye,
+  Image as ImageIcon,
+  History,
+  Trash2,
+} from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
+import { Button } from '@client/src/components/ui/button';
+import { Textarea } from '@client/src/components/ui/textarea';
+import { SignatureSelect } from '@client/src/components/SignatureSelect';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import PatientSelect from '@client/src/components/PatientSelect';
+import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useEmrPatient } from './EmrPatientContext';
+import { printDocument, buildPrintInfoBar, escapePrintHtml } from './utils/print-utils';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
+import {
+  EmrDocumentHeader,
+  EmrA4Container,
+  EmrSignatureBlock,
+  formatDate,
+  formatDateTime,
+  getTodayDateString,
+} from './components/EmrDocumentHeader';
+import * as hisApi from '@client/src/api/his';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import { deleteDocRecord } from '@client/src/utils/doc-storage';
+import { showConfirm } from '@lark-apaas/client-toolkit';
+
+const BLANK_READMISSION_TEMPLATE = `【主诉】
+
+【现病史】
+ 
+【既往史】
+（含本次入院前的历次住院情况）
+
+【体格检查】
+
+【初步诊断】
+
+【诊疗计划】
+`;
+
+interface PastAdmissionItem {
+  id: string;
+  source: 'local' | 'backend';
+  admissionDate: string;
+  dischargeDate?: string;
+  diagnosis: string;
+  dischargeStatus?: string;
+  department?: string;
+}
+
+/**
+ * 从 localStorage 中扫描同患者的所有入院记录，统计入院次数
+ * 并返回既往入院史列表
+ */
+function getAdmissionHistoryFromLocal(
+  _patientId: string,
+  _excludeKeys: string[] = [],
+): PastAdmissionItem[] {
+  // localStorage 中保存的入院/再次入院记录均为本次住院期间创建，不计入既往史
+  // 既往史仅从后端 HIS 系统获取（getAdmissionHistoryFromBackend）
+  return [];
+}
+
+/**
+ * 从后端 HIS 系统获取同患者的历史住院记录（多次入院）
+ */
+async function getAdmissionHistoryFromBackend(patientId: string): Promise<PastAdmissionItem[]> {
+  try {
+    // 通过 list inpatients 按 patientName 等查找近似记录，这里走 progress notes 作为参考
+    const notes = await hisApi.listProgressNotes(patientId);
+    const admissionNotes = notes.filter((n) => n.noteType === 'admission');
+    return admissionNotes.map((n, idx) => {
+      // 从 content 中提取诊断
+      const diagnosisMatch = n.content.match(/【初步诊断】\n([\s\S]*?)(?=\n【|$)/);
+      const diagnosis = diagnosisMatch
+        ? diagnosisMatch[1].trim().split('\n').filter(Boolean).slice(0, 2).join('；')
+        : '诊断不详';
+      return {
+        id: `backend_${n.id ?? n.noteTime ?? idx}`,
+        source: 'backend' as const,
+        admissionDate: n.noteTime ? n.noteTime.slice(0, 10) : '—',
+        diagnosis,
+        dischargeStatus: '—',
+      };
+    });
+  } catch (err) {
+    logger.warn('从后端获取历史入院记录失败', err);
+    return [];
+  }
+}
+
+export default function EmrReadmissionPage() {
+  const { hospitalName, hospitalEnName } = useHospitalName();
+  const [isEditing, setIsEditing] = useState(false);
+  const [content, setContent] = useState('');
+  const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
+  const [signingDoctor, setSigningDoctor] = useState('');
+  const [loadingBackend, setLoadingBackend] = useState(false);
+  const [patient, setPatient] = useEmrPatient();
+  const [admissionCount, setAdmissionCount] = useState(1);
+  const [pastAdmissions, setPastAdmissions] = useState<PastAdmissionItem[]>([]);
+
+  const STORAGE_KEY = 'emr_readmission_note';
+
+  // 计算入院次数 + 加载既往入院史
+  useEffect(() => {
+    if (!patient) {
+      setAdmissionCount(1);
+      setPastAdmissions([]);
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadHistory = async () => {
+      // 先从 localStorage 统计，排除当前入院的全部文书（入院记录+再次入院记录均为本次住院）
+      const currentReadmissionKey = `${STORAGE_KEY}_${patient.id}`;
+      const currentAdmissionKey = `emr_admission_note_${patient.id}`;
+      const localHistory = getAdmissionHistoryFromLocal(patient.id, [currentReadmissionKey, currentAdmissionKey]);
+
+      // 如果是住院患者，尝试从后端补充
+      let backendHistory: PastAdmissionItem[] = [];
+      if (patient.inpatientNo && patient.patientType !== '门诊') {
+        try {
+          backendHistory = await getAdmissionHistoryFromBackend(patient.id);
+        } catch {
+          backendHistory = [];
+        }
+      }
+
+      if (cancelled) return;
+
+      // 合并去重（按 admissionDate + diagnosis 粗略去重）
+      const seen = new Set<string>();
+      const merged: PastAdmissionItem[] = [];
+      for (const item of [...backendHistory, ...localHistory]) {
+        const key = `${item.admissionDate}_${item.diagnosis}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push(item);
+      }
+      merged.sort((a, b) => (a.admissionDate < b.admissionDate ? -1 : 1));
+
+      const currentAdmitDate = patient.admissionDate
+        ? new Date(patient.admissionDate).toISOString().slice(0, 10)
+        : new Date().toISOString().slice(0, 10);
+      const filtered = merged.filter((item) => item.admissionDate < currentAdmitDate);
+
+      setPastAdmissions(filtered);
+      setAdmissionCount(filtered.length + 1);
+    };
+
+    loadHistory();
+    return () => { cancelled = true; };
+  }, [patient]);
+
+  // 切换患者时从 localStorage 加载
+  useEffect(() => {
+    if (!patient) {
+      setContent('');
+      setSigningDoctor('');
+      setIsEditing(false);
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadData = async () => {
+      let loadedContent = '';
+      let loadedSigningDoctor = '';
+      let loadedStatus: 'draft' | 'pending-review' | 'completed' = 'draft';
+      let hasLocal = false;
+
+      try {
+        const key = `${STORAGE_KEY}_${patient.id}`;
+        const saved = localStorage.getItem(key);
+        if (saved) {
+          const data = JSON.parse(saved);
+          loadedContent = data.content || BLANK_READMISSION_TEMPLATE;
+          loadedSigningDoctor = data.signingDoctor || '';
+          loadedStatus = data.status || 'draft';
+          hasLocal = true;
+        }
+      } catch {
+        loadedContent = BLANK_READMISSION_TEMPLATE;
+        loadedSigningDoctor = '';
+        loadedStatus = 'draft';
+      }
+
+      if (!cancelled) {
+        setContent(loadedContent || BLANK_READMISSION_TEMPLATE);
+        setSigningDoctor(loadedSigningDoctor);
+        setStatus(loadedStatus);
+        setIsEditing(false);
+      }
+
+      // localStorage 为空时使用空白模板
+      if (!hasLocal && !cancelled) {
+        setContent(BLANK_READMISSION_TEMPLATE);
+      }
+    };
+
+    loadData();
+    return () => { cancelled = true; };
+  }, [patient]);
+
+  const handleDeleteAdmission = async (item: PastAdmissionItem) => {
+    if (!await showConfirm('确定删除这条入院记录吗？')) return;
+
+    try {
+      if (item.source === 'local') {
+        // 直接删除 localStorage 中的原始记录
+        localStorage.removeItem(item.id);
+        // 同时尝试用 doc-storage 删除（如果是云端同步的记录）
+        try {
+          await deleteDocRecord(item.id);
+        } catch {
+          // 忽略 doc-storage 删除失败，因为 localStorage 已经处理
+        }
+      } else {
+        toast.info('HIS 系统记录不可删除');
+        return;
+      }
+
+      toast.success('入院记录已删除');
+
+      // 刷新列表（排除当前入院的全部文书）
+      const currentReadmissionKey = `${STORAGE_KEY}_${patient!.id}`;
+      const currentAdmissionKey = `emr_admission_note_${patient!.id}`;
+      const localHistory = getAdmissionHistoryFromLocal(patient!.id, [currentReadmissionKey, currentAdmissionKey]);
+      const seen = new Set<string>();
+      const merged: PastAdmissionItem[] = [];
+      for (const histItem of localHistory) {
+        const key = `${histItem.admissionDate}_${histItem.diagnosis}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        merged.push(histItem);
+      }
+      merged.sort((a, b) => (a.admissionDate < b.admissionDate ? -1 : 1));
+      setPastAdmissions(merged);
+      setAdmissionCount(merged.length + 1);
+    } catch {
+      toast.error('删除失败');
+    }
+  };
+
+  const handleSave = () => {
+    if (!patient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      localStorage.setItem(key, JSON.stringify({
+        content,
+        signingDoctor,
+        status,
+        savedAt: new Date().toISOString(),
+      }));
+      setIsEditing(false);
+      toast.success('再次入院记录已保存');
+    } catch {
+      toast.error('保存失败');
+    }
+  };
+
+  const handleSubmit = () => {
+    if (!patient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    try {
+      const key = `${STORAGE_KEY}_${patient.id}`;
+      localStorage.setItem(
+        key,
+        JSON.stringify({
+          content,
+          signingDoctor,
+          status: 'pending-review',
+          savedAt: new Date().toISOString(),
+        }),
+      );
+      setStatus('pending-review');
+      setIsEditing(false);
+      toast.success('再次入院记录已提交审核，状态：待质控');
+    } catch {
+      toast.error('提交失败，请重试');
+    }
+  };
+
+  const handleNewRecord = async () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
+    if (content && content !== BLANK_READMISSION_TEMPLATE && !await showConfirm('当前记录内容将被清空，确定要新建空白记录吗？')) {
+      return;
+    }
+    setContent(BLANK_READMISSION_TEMPLATE);
+    setSigningDoctor('');
+    setStatus('draft');
+    setIsEditing(true);
+    toast.info('已创建新的再次入院记录');
+  };
+
+  const buildPrintHtml = (): string => {
+    const hName = hospitalName || '奶龙国奶蛙市第一人民医院';
+    const hEn = hospitalEnName || "NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL";
+    const emblemUrl = typeof window !== 'undefined'
+      ? new URL(nailongEmblem, window.location.href).href
+      : nailongEmblem;
+    const today = getTodayDateString();
+    const signImgUrl = signingDoctor
+      ? getSignatureByName(signingDoctor, 'doctor')
+      : '';
+    const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
+    const bedNo = patient?.bedNo || '';
+    const patientNo = patient?.patientNo || '';
+    const patientNoLabel = getPatientNoLabel(patientNo);
+    const admitDateStr = formatDateTime(patient?.admissionDate);
+    const titleText = `第${admissionCount}次入院记录`;
+
+    return `
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>${titleText}</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  ${EMR_HEADER_CSS}
+  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; }
+  .print-title { color: #1e293b; }
+  .print-patient-bar { display: block; font-size: 13px; color: #000; padding: 4px 0; line-height: 1.8; font-family: "SimSun", "宋体", serif; }
+  .print-patient-bar .print-info-item { display: inline-flex; align-items: center; white-space: nowrap; margin-right: 16px; font-size: 13px; line-height: 1.8; box-sizing: border-box; }
+  .print-patient-bar .print-info-label { font-weight: 700; margin-right: 2px; }
+  .print-patient-bar .print-info-value { flex: none; }
+  .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
+  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
+  .print-past-history { margin-bottom: 14px; }
+  .print-past-history-title { font-weight: bold; margin-bottom: 6px; color: #1e293b; font-size: 14px; font-family: SimHei, 微软雅黑, sans-serif; }
+  .print-past-table { width: 100%; border-collapse: collapse; font-size: 12.5px; border: 1px solid #334155; }
+  .print-past-table th { border: 1px solid #334155; padding: 5px 6px; text-align: center; background: #f1f5f9; font-weight: bold; font-family: SimHei, 微软雅黑, sans-serif; color: #1e293b; }
+  .print-past-table td { border: 1px solid #334155; padding: 5px 6px; vertical-align: top; color: #1e293b; }
+  .print-past-table td.center { text-align: center; }
+  .print-sign-block { width: 298px; margin-left: auto; margin-top: 18px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
+  .print-sign-row { display: flex; align-items: flex-end; gap: 8px; }
+  .print-sign-label { width: 80px; flex: none; text-align: right; white-space: nowrap; color: #000; line-height: 22px; }
+  .print-sign-value { flex: 1; min-width: 0; padding: 0 4px 2px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; display: flex; align-items: flex-end; color: #000; overflow: hidden; }
+  .print-sign-value img { height: 38px; width: auto; object-fit: contain; vertical-align: bottom; display: inline-block; }
+  .print-sign-row + .print-sign-row { margin-top: 10px; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  <div class="print-letterhead">
+    ${buildPrintHeaderHtml({
+      emblemUrl,
+      hospitalName: hName,
+      hospitalEn: hEn,
+      title: titleText,
+      showDivider: false,
+      cnFontSize: 22,
+      enFontSize: 11,
+      titleFontSize: 22,
+      cnLetterSpacing: '2px',
+      enLetterSpacing: '0.5px',
+      titleLetterSpacing: '0.15em',
+      nameBlockWidthRatio: 0.8,
+    })}
+    ${buildPrintInfoBar([
+      { label: '姓名', value: patient?.name || '' },
+      { label: '性别', value: patient?.gender || '' },
+      { label: '年龄', value: formatAge(patient?.age) },
+      { label: '科别', value: normalizeDepartmentName(patient?.department) },
+      { label: '病区', value: ward || '' },
+      { label: '床号', value: bedNo || '' },
+      { label: patientNoLabel, value: patientNo || '' },
+      { label: '入院日期', value: admitDateStr || '' },
+    ])}
+  </div>
+  <div class="print-body">
+    ${pastAdmissions.length > 0 ? `
+      <div class="print-past-history">
+        <div class="print-past-history-title">既往住院史（共 ${pastAdmissions.length} 次）</div>
+        <table class="print-past-table">
+          <thead>
+            <tr>
+              <th style="width:40px;">次数</th>
+              <th style="width:80px;">入院日期</th>
+              <th style="width:80px;">出院日期</th>
+              <th>入院诊断</th>
+              <th style="width:60px;">科室</th>
+              <th style="width:70px;">出院情况</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${pastAdmissions.map((item, idx) => `
+            <tr>
+              <td class="center">${idx + 1}</td>
+              <td class="center">${item.admissionDate || '—'}</td>
+              <td class="center">${item.dischargeDate || '—'}</td>
+              <td>${item.diagnosis || '—'}</td>
+              <td class="center">${item.department || '—'}</td>
+              <td class="center">${item.dischargeStatus || '—'}</td>
+            </tr>
+            `).join('')}
+          </tbody>
+        </table>
+      </div>
+    ` : ''}
+    <pre class="print-pre">${escapePrintHtml(content)}</pre>
+  </div>
+  <div class="print-sign-block">
+    <div class="print-sign-row">
+      <span class="print-sign-label">医师签名：</span>
+      <div class="print-sign-value">${signingDoctor || ''}${signImgUrl ? `<img src="${signImgUrl}" alt="医师签名" />` : ''}</div>
+    </div>
+    <div class="print-sign-row">
+      <span class="print-sign-label">日　　　期：</span>
+      <div class="print-sign-value">${today}</div>
+    </div>
+  </div>
+</body></html>
+    `;
+  };
+
+  const handlePrint = () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
+    printDocument(buildPrintHtml(), pageTitle);
+  };
+
+  const handleExportImage = () => {
+    if (!patient) {
+      toast.info('请先选择患者');
+      return;
+    }
+    const html = buildPrintHtml();
+    const iframe = document.createElement('iframe');
+    iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentDocument;
+    if (!doc) {
+      document.body.removeChild(iframe);
+      return;
+    }
+    doc.open();
+    doc.write(html);
+    doc.close();
+
+    const doExport = () => {
+      if (!iframe.contentDocument || !iframe.contentDocument.body) return;
+      const body = iframe.contentDocument.body;
+      import('@client/src/utils/export-a4-image')
+        .then(({ exportA4PagedImages }) => {
+          return exportA4PagedImages(body, {
+            fileName: '再次入院记录',
+          });
+        })
+        .then(() => { document.body.removeChild(iframe); })
+        .catch(() => { document.body.removeChild(iframe); });
+    };
+
+    iframe.onload = () => {
+      setTimeout(doExport, 300);
+    };
+    setTimeout(() => {
+      if (iframe.contentDocument?.body) doExport();
+    }, 1000);
+  };
+
+  const ordinal = `第${admissionCount}次`;
+  const pageTitle = `${ordinal}入院记录`;
+
+  return (
+    <div className="space-y-4">
+      {/* 顶部信息栏 */}
+      <Card className="print:hidden">
+        <CardHeader className="py-3 px-4 border-b border-slate-200">
+          <div className="flex items-center justify-between">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
+                <User className="w-6 h-6 text-blue-600" />
+              </div>
+              <div>
+                <div className="font-bold text-slate-800 text-lg">
+                  {patient?.name || '未选择'}
+                  <span className="text-sm font-normal text-slate-500 ml-2">
+                    {patient?.gender || '-'} · {formatAge(patient?.age)}
+                  </span>
+                </div>
+                <div className="text-sm text-slate-500 flex items-center gap-3 flex-wrap">
+                  <span><BedDouble className="w-3 h-3 inline mr-1" />{patient?.bedNo || '-'} 床</span>
+                  <span><Calendar className="w-3 h-3 inline mr-1" />入院：{patient?.admissionDate ? formatDateTime(patient.admissionDate) : '-'}</span>
+                  <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</span>
+                  <span className="text-amber-600 font-medium">
+                    <History className="w-3 h-3 inline mr-1" />本次为{ordinal}入院
+                  </span>
+                  {loadingBackend && <span className="text-blue-500">（加载中...）</span>}
+                </div>
+              </div>
+            </div>
+              <div className="flex items-center gap-2 flex-wrap">
+              <Button
+                variant="default"
+                onClick={handleNewRecord}
+                disabled={!patient}
+                className="bg-blue-600 hover:bg-blue-700"
+              >
+                <FilePlus className="w-4 h-4 mr-1" />
+                新建记录
+              </Button>
+              <div className="w-px h-5 bg-slate-200" />
+              <div className="w-56">
+                <SignatureSelect
+                  role="doctor"
+                  value={signingDoctor || undefined}
+                  label="医师签名"
+                  editable
+                  variant="button"
+                  onSelect={(doc) => {
+                    setSigningDoctor(doc.name);
+                    toast.success('医师签名成功');
+                  }}
+                  onRevoke={() => {
+                    setSigningDoctor('');
+                    toast.info('已撤销医师签名');
+                  }}
+                />
+              </div>
+              <div className="w-px h-5 bg-slate-200" />
+              <div className="w-56">
+                <PatientSelect
+                  value={patient?.id}
+                  onChange={setPatient}
+                  placeholder="选择患者"
+                  patientType="inpatient"
+                />
+              </div>
+              <Button variant="outline" onClick={() => setIsEditing(!isEditing)}>
+                {isEditing ? <Eye className="w-4 h-4 mr-1" /> : <Edit3 className="w-4 h-4 mr-1" />}
+                {isEditing ? '预览' : '编辑'}
+              </Button>
+              <Button variant="outline" onClick={handlePrint}>
+                <Printer className="w-4 h-4 mr-1" />
+                打印
+              </Button>
+              <Button variant="outline" onClick={handleExportImage}>
+                <ImageIcon className="w-4 h-4 mr-1" />
+                导出图片
+              </Button>
+              {isEditing && (
+                <Button variant="outline" onClick={handleSave}>
+                  <Save className="w-4 h-4 mr-1" />
+                  保存
+                </Button>
+              )}
+              {status !== 'completed' && (
+                <Button
+                  variant="default"
+                  onClick={handleSubmit}
+                  disabled={status === 'pending-review'}
+                >
+                  <CheckCircle className="w-4 h-4 mr-1" />
+                  {status === 'pending-review' ? '待质控中' : '提交审核'}
+                </Button>
+              )}
+            </div>
+          </div>
+        </CardHeader>
+      </Card>
+
+      {/* 既往入院史展示 */}
+      <Card className="print:hidden">
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base flex items-center gap-2">
+            <History className="w-4 h-4 text-amber-600" />
+            既往入院史
+            <span className="text-sm font-normal text-slate-500 ml-1">（共 {pastAdmissions.length} 次）</span>
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {pastAdmissions.length === 0 ? (
+            <div className="text-sm text-slate-400 text-center py-8">
+              <History className="w-10 h-10 mx-auto mb-2 opacity-30" />
+              <p>暂无既往入院记录</p>
+              <p className="text-xs mt-1">首次入院患者，无历史住院记录</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm border border-slate-200 rounded-lg">
+                <thead>
+                  <tr className="bg-slate-50 text-slate-600">
+                    <th className="py-2 px-3 text-center font-medium border-b border-slate-200 w-16">序号</th>
+                    <th className="py-2 px-3 text-center font-medium border-b border-slate-200 w-28">入院日期</th>
+                    <th className="py-2 px-3 text-center font-medium border-b border-slate-200 w-28">出院日期</th>
+                    <th className="py-2 px-3 text-center font-medium border-b border-slate-200">入院诊断</th>
+                    <th className="py-2 px-3 text-center font-medium border-b border-slate-200 w-24">科室</th>
+                    <th className="py-2 px-3 text-center font-medium border-b border-slate-200 w-28">出院情况</th>
+                    <th className="py-2 px-3 text-center font-medium border-b border-slate-200 w-20">操作</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {pastAdmissions.map((item, idx) => (
+                    <tr key={idx} className="hover:bg-slate-50 border-b border-slate-100 last:border-b-0">
+                      <td className="py-2 px-3 text-slate-700 font-medium">第{idx + 1}次</td>
+                      <td className="py-2 px-3 text-slate-700 font-mono text-xs">{item.admissionDate || '—'}</td>
+                      <td className="py-2 px-3 text-slate-600 font-mono text-xs">{item.dischargeDate || '—'}</td>
+                      <td className="py-2 px-3 text-slate-700 leading-relaxed">{item.diagnosis || '—'}</td>
+                      <td className="py-2 px-3 text-slate-600">{item.department || '—'}</td>
+                      <td className="py-2 px-3">
+                        {item.dischargeStatus ? (
+                          <span className="inline-block px-2 py-0.5 bg-emerald-50 text-emerald-700 rounded text-xs">
+                            {item.dischargeStatus}
+                          </span>
+                        ) : (
+                          <span className="text-slate-400 text-xs">—</span>
+                        )}
+                      </td>
+                      <td className="py-2 px-3">
+                        {item.source === 'local' ? (
+                          <button
+                            onClick={() => handleDeleteAdmission(item)}
+                            className="text-red-500 hover:text-red-700 hover:bg-red-50 p-1 rounded transition-colors"
+                            aria-label="删除入院记录"
+                            title="删除此记录"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        ) : (
+                          <span className="text-slate-300 text-xs">—</span>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* 再次入院记录内容 */}
+      <Card>
+        <CardHeader className="pb-2 print:hidden">
+          <CardTitle className="text-base flex items-center gap-2">
+            <FileText className="w-4 h-4 text-blue-600" />
+            {pageTitle}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div data-print-content>
+            <EmrA4Container>
+              <EmrDocumentHeader title={pageTitle} patient={patient} />
+
+            {/* A4 预览中的既往入院史表格（预览/打印一致） */}
+            {pastAdmissions.length > 0 && (
+              <div className="mb-4 print:block">
+                <div className="text-sm font-bold text-slate-800 mb-2" style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif' }}>
+                  既往住院史（共 {pastAdmissions.length} 次）
+                </div>
+                <table className="w-full text-xs border border-slate-400" style={{ borderCollapse: 'collapse' }}>
+                  <thead>
+                    <tr className="bg-slate-100" style={{ fontFamily: 'SimHei, 微软雅黑, sans-serif' }}>
+                      <th className="border border-slate-400 py-1.5 px-2 text-center font-medium w-12">次数</th>
+                      <th className="border border-slate-400 py-1.5 px-2 text-center font-medium w-24">入院日期</th>
+                      <th className="border border-slate-400 py-1.5 px-2 text-center font-medium w-24">出院日期</th>
+                      <th className="border border-slate-400 py-1.5 px-2 text-center font-medium">入院诊断</th>
+                      <th className="border border-slate-400 py-1.5 px-2 text-center font-medium w-20">科室</th>
+                      <th className="border border-slate-400 py-1.5 px-2 text-center font-medium w-24">出院情况</th>
+                    </tr>
+                  </thead>
+                  <tbody style={{ fontFamily: 'SimSun, 宋体, serif' }}>
+                    {pastAdmissions.map((item, idx) => (
+                      <tr key={idx}>
+                        <td className="border border-slate-400 py-1.5 px-2 text-center">{idx + 1}</td>
+                        <td className="border border-slate-400 py-1.5 px-2 text-center">{item.admissionDate || '—'}</td>
+                        <td className="border border-slate-400 py-1.5 px-2 text-center">{item.dischargeDate || '—'}</td>
+                        <td className="border border-slate-400 py-1.5 px-2">{item.diagnosis || '—'}</td>
+                        <td className="border border-slate-400 py-1.5 px-2 text-center">{item.department || '—'}</td>
+                        <td className="border border-slate-400 py-1.5 px-2 text-center">{item.dischargeStatus || '—'}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {isEditing ? (
+              <Textarea
+                value={content}
+                onChange={(e) => setContent(e.target.value)}
+                className="min-h-[500px] text-sm whitespace-pre-wrap font-sans leading-relaxed"
+              />
+            ) : (
+              <pre className="whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans">
+                {content}
+              </pre>
+            )}
+
+            {/* 签名区 */}
+            <EmrSignatureBlock
+              signingDoctor={signingDoctor}
+              signatureImgSrc={getSignatureByName(signingDoctor, 'doctor')}
+              dateValue={getTodayDateString()}
+              editable
+              onSelectDoctor={(name: string) => {
+                setSigningDoctor(name);
+                toast.success('医师签名成功');
+              }}
+              onRevoke={() => {
+                setSigningDoctor('');
+                toast.info('已撤销医师签名');
+              }}
+            />
+          </EmrA4Container>
+          </div>
+        </CardContent>
+      </Card>
+
+      <AiDocWriterPanel
+        docKey="readmission"
+        docTitle="再次/多次入院记录"
+        patient={patient}
+        currentText={content}
+        onApply={setContent}
+      />
+    </div>
+  );
+}

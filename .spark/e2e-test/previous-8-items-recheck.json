@@ -1,0 +1,10 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"年龄显示无重复的岁岁字样（如25岁岁）"},
+  {"id":2,"priority":"p0","description":"连续快速点击提交按钮不重复提交（不卡顿）"},
+  {"id":3,"priority":"p0","description":"打印处方药品全部为中文名（利培酮片等10条）"},
+  {"id":4,"priority":"p0","description":"签名区右对齐、列对齐、签名图裁边"},
+  {"id":5,"priority":"p0","description":"门诊病历列表共2条无重复记录"},
+  {"id":6,"priority":"p0","description":"乐可医生签名为用户上传的真实手写图"},
+  {"id":7,"priority":"p0","description":"李仁杰病历医生为乐可/乐海/乐安/乐平/乐康全乐姓"},
+  {"id":8,"priority":"p0","description":"手写签名图可辨认（乐海/乐安/乐平/乐康能认出字）"}
+]}

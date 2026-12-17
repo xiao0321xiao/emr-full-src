@@ -1,0 +1,7 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开日常病程页面，选择患者后A4预览信息栏字段间可见全角空格分隔，院徽67px紧挨医院名，中英文行等宽，入院日期不超出横线"},
+  {"id":2,"priority":"p0","description":"日常病程A4预览态每条病程记录块右上角有'重新编辑'按钮，点击可打开编辑弹窗"},
+  {"id":3,"priority":"p0","description":"打开入院记录页面，点击查看按钮进入A4预览，有'重新编辑'按钮，A4蓝色边框清晰可见，点击重新编辑返回编辑态"},
+  {"id":4,"priority":"p0","description":"上级医师查房记录A4预览态每条查房记录右上角有'重新编辑'按钮"},
+  {"id":5,"priority":"p1","description":"手术申请单A4查看：英文院名为标准'THE FIRST PEOPLE'S HOSPITAL OF NAILONG'，院徽67px，标题紧贴院名下方，申请单号在右侧贴近横线"}
+]}

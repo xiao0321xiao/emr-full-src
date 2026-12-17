@@ -1,0 +1,378 @@
+/* ============================================================
+ * 住院病程记录 A4 统一版式（参考湘雅二医院纸质病程范本）
+ * 尺寸：A4 纵向 210mm × 297mm
+ * 页边距：上 20mm / 下 18mm / 左右 18mm
+ * 页眉：每页顶部 - 左侧患者信息 / 右侧院徽+医院中英文+病程记录
+ * 页脚：每页左下角 "第 X 页"，右下角公章
+ * 字体：宋体/SimSun 10.5pt
+ * ============================================================ */
+
+/* ---------- 页面尺寸与计数器 ---------- */
+@page {
+  size: A4 portrait;
+  margin: 20mm 18mm 18mm 18mm;
+
+  @top-left {
+    content: element(pageHeaderLeft);
+  }
+  @top-right {
+    content: element(pageHeaderRight);
+  }
+  @bottom-left {
+    content: "第 " counter(page) " 页";
+    font-family: "SimSun", "宋体", serif;
+    font-size: 9pt;
+    color: #2d3748;
+  }
+}
+
+/* 打印时：body 重置 */
+@media print {
+  html,
+  body {
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #fff !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  body * {
+    visibility: hidden;
+  }
+  .progress-a4-print,
+  .progress-a4-print * {
+    visibility: visible;
+  }
+  .progress-a4-print {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+  }
+  .print-hide,
+  .no-print {
+    display: none !important;
+  }
+}
+
+/* ---------- 基础排版 ---------- */
+.progress-a4-print {
+  box-sizing: border-box;
+  width: 210mm;
+  min-height: 297mm;
+  padding: 20mm 18mm 18mm 18mm;
+  margin: 0 auto;
+  background: #fff;
+  color: #000;
+  font-family: "SimSun", "宋体", "Songti SC", "STSong", serif;
+  font-size: 10.5pt;
+  line-height: 1.7;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+  word-break: break-word;
+  overflow-wrap: break-word;
+  position: relative;
+
+  /* CSS 分页计数器 */
+  counter-reset: page;
+}
+
+.progress-a4-print *,
+.progress-a4-print *::before,
+.progress-a4-print *::after {
+  box-sizing: border-box;
+}
+
+.progress-a4-print p {
+  margin: 0;
+  padding: 0;
+}
+
+/* 防止孤行寡行 */
+.progress-a4-print p {
+  orphans: 3;
+  widows: 2;
+}
+
+/* ---------- 页眉（每页顶部） ---------- */
+.progress-page-header {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  padding: 3mm 18mm 2mm 18mm;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.5mm;
+  border-bottom: none;
+  page: auto;
+}
+
+/* 患者信息：严格两行，第一行 6 项，第二行住院号/入院日期/出院日期 */
+.progress-header-patient {
+  width: 100%;
+  display: block;
+  font-size: 9.5pt;
+  color: #000;
+  line-height: 1.5;
+  margin-top: 0.5mm;
+}
+
+.progress-info-row {
+  display: grid;
+  width: 100%;
+  align-items: baseline;
+  column-gap: 6px;
+  margin-bottom: 2px;
+}
+
+.progress-info-row-primary {
+  grid-template-columns: 1.05fr 0.8fr 0.85fr 1.7fr 2fr 0.9fr;
+}
+
+.progress-info-row-secondary {
+  grid-template-columns: 1.8fr 2.3fr 2.3fr;
+  column-gap: 18px;
+}
+
+.progress-header-patient .info-field {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.progress-header-patient .info-field-sep {
+  display: none;
+}
+
+.progress-header-patient .info-label {
+  color: #000;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.progress-header-patient .info-value {
+  color: #000;
+  font-weight: 500;
+  border-bottom: 1px solid #94a3b8;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 0 2px;
+  text-align: center;
+  display: inline-block;
+  word-break: keep-all;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.4;
+}
+
+/* ---------- 页眉下方间距 ---------- */
+.progress-header-spacer {
+  height: 4mm;
+}
+
+/* ---------- 首次病程记录特殊样式 ---------- */
+.first-progress-block {
+  page-break-inside: auto;
+  break-inside: auto;
+  margin-bottom: 6mm;
+}
+
+.first-progress-title {
+  font-family: "SimHei", "黑体", "STHeiti", sans-serif;
+  font-size: 14pt;
+  font-weight: bold;
+  text-align: center;
+  color: #000;
+  margin-bottom: 3mm;
+  letter-spacing: 0.2em;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+
+.first-progress-time {
+  text-align: right;
+  font-size: 10pt;
+  color: #000;
+  margin-bottom: 2mm;
+}
+
+.first-progress-section {
+  margin-bottom: 2mm;
+  page-break-inside: auto;
+  break-inside: auto;
+}
+
+.first-progress-section-title {
+  font-weight: bold;
+  font-size: 10.5pt;
+  color: #000;
+  display: inline;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+
+.first-progress-section-content {
+  display: inline;
+  text-indent: 0;
+}
+
+.first-progress-section-block .first-progress-section-title {
+  display: block;
+  margin-bottom: 0.5mm;
+}
+
+.first-progress-section-block .first-progress-section-content {
+  display: block;
+  text-indent: 2em;
+  white-space: pre-wrap;
+}
+
+/* 首次病程签名区 */
+.first-progress-sign {
+  margin-top: 4mm;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+/* ---------- 日常病程记录条目 ---------- */
+.progress-note-item {
+  margin-bottom: 5mm;
+  page-break-inside: auto;
+  break-inside: auto;
+  padding-bottom: 3mm;
+  border-bottom: 0.5px dashed #cbd5e1;
+}
+
+.progress-note-item:last-child {
+  border-bottom: none;
+}
+
+/* 日期 + 类型标题行 */
+.progress-note-head {
+  display: flex;
+  align-items: baseline;
+  gap: 3mm;
+  margin-bottom: 1.5mm;
+  page-break-after: avoid;
+  break-after: avoid;
+}
+
+.progress-note-time {
+  font-size: 10pt;
+  color: #000;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.progress-note-type {
+  font-family: "SimHei", "黑体", "STHeiti", sans-serif;
+  font-weight: bold;
+  font-size: 11pt;
+  color: #000;
+  white-space: nowrap;
+}
+
+/* 正文 */
+.progress-note-body {
+  text-indent: 2em;
+  white-space: pre-wrap;
+  line-height: 1.7;
+  color: #000;
+  font-size: 10.5pt;
+}
+
+/* ---------- 签名区（每条记录独立） ---------- */
+.progress-signature-block {
+  margin-top: 3mm;
+  display: flex;
+  justify-content: flex-end;
+  align-items: flex-end;
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+.progress-signature-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 6mm;
+}
+
+/* 两位医生时各占一半宽度 */
+.progress-signature-row.two-doctors .progress-signature-item {
+  flex: 1;
+  min-width: 0;
+  width: 50%;
+}
+
+/* ---------- 公章 ---------- */
+.progress-hospital-stamp {
+  position: fixed;
+  right: 18mm;
+  bottom: 18mm;
+  width: 50mm;
+  height: 50mm;
+  opacity: 0.7;
+  pointer-events: none;
+  object-fit: contain;
+  background: transparent;
+  z-index: 10;
+}
+
+/* 屏幕预览时印章在最后一页底部 */
+@media screen {
+  .progress-stamp-container {
+    position: relative;
+    width: 100%;
+    height: 55mm;
+    margin-top: 5mm;
+    page-break-inside: avoid;
+    break-inside: avoid;
+  }
+
+  .progress-stamp-container .progress-hospital-stamp {
+    position: absolute;
+    right: 0;
+    bottom: 0;
+  }
+}
+
+/* ---------- 页码（屏幕预览模拟） ---------- */
+.progress-page-footer {
+  position: fixed;
+  bottom: 8mm;
+  left: 18mm;
+  font-size: 9pt;
+  color: #2d3748;
+  font-family: "SimSun", "宋体", serif;
+}
+
+/* ---------- 工具类 ---------- */
+.progress-a4-print .whitespace-pre-wrap {
+  white-space: pre-wrap;
+}
+
+.progress-a4-print .text-indent-2 {
+  text-indent: 2em;
+}
+
+/* 避免小段被切断 */
+.keep-together {
+  page-break-inside: avoid;
+  break-inside: avoid;
+}
+
+/* 空记录提示 */
+.progress-empty {
+  text-align: center;
+  color: #94a3b8;
+  padding: 20mm 0;
+  font-size: 10.5pt;
+}

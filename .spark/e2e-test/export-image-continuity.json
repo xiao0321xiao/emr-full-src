@@ -1,0 +1,5 @@
+{"cases":[
+  {"id":1,"description":"当前需求：手术记录查看弹窗签名区日期无下划线；定位日期元素，getComputedStyle().borderBottomWidth 应为 0px，截图中日期下方无线而签名横线仍在","identity":{"mode":"auth"}},
+  {"id":2,"description":"当前需求：门诊病历查看弹窗中签名区日期无下划线；定位含'日期：'的签名日期元素，getComputedStyle().borderBottomWidth 应为 0px，附截图","identity":{"mode":"auth"}},
+  {"id":3,"description":"当前需求：门诊病历查看弹窗中二维码不单独成页；滚动到页面底部，截图显示二维码上方有正文或签名内容，不是整页只剩二维码","identity":{"mode":"auth"}}
+]}

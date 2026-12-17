@@ -1,0 +1,5 @@
+{"cases": [
+  {"id": 1, "priority": "p0", "description": "登录HIS系统(admin/010321)，进入门诊工作站，医生选择乐可，点击电子签名按钮，签名图显示新的手写签名"},
+  {"id": 2, "priority": "p1", "description": "在门诊工作站切换其他医生（如张明），点击电子签名，显示Canvas生成的手写风格签名"},
+  {"id": 3, "priority": "p1", "description": "心理测评报告中乐可签名显示为新的手写签名"}
+]}

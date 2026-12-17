@@ -1,0 +1,1 @@
+{"cases":[{"id":1,"priority":"p0","description":"进入/clinic页面，检查科室选择只出现一次，没有重复的科室按钮组"},{"id":2,"priority":"p0","description":"验证首页各个菜单按钮可以点击跳转，不出现404白屏"},{"id":3,"priority":"p0","description":"验证/his侧边栏各子菜单可以点击跳转，不出现404白屏"},{"id":4,"priority":"p0","description":"验证/emr页面立即书写按钮和新建门诊/住院病历按钮可以点击跳转"}]}

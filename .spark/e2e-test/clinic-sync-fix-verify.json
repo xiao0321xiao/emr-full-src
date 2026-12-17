@@ -1,0 +1,5 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开病历列表页 /clinic/my-records，确认页面加载成功且列表正常渲染（无白屏无报错遮罩）"},
+  {"id":2,"priority":"p0","description":"勾选一条本地病历后点击'一键上传到管理员后台'按钮，确认无'同步失败'toast，Network中POST请求返回2xx"},
+  {"id":3,"priority":"p1","description":"确认病历列表中主诊断字段显示为中文名称（bipolar-disorder应显示为双相情感障碍）"}
+]}

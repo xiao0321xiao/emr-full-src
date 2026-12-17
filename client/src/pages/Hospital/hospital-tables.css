@@ -1,0 +1,22 @@
+/* 医院模块全局表格样式：单元格水平+垂直居中
+ * 仅作用于 .hospital-layout 容器内的表格，不影响其他模块
+ */
+
+.hospital-layout table th,
+.hospital-layout table td {
+  text-align: center;
+  vertical-align: middle;
+}
+
+/* 保留打印样式中表格的原有对齐（打印样式以打印专用 CSS 为准） */
+@media print {
+  .hospital-layout table th,
+  .hospital-layout table td {
+    text-align: center;
+    vertical-align: middle;
+  }
+}
+
+/* 侧边栏滚动条隐藏：仍可滚动，但不显示轨道和滑块 */
+.hide-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
+.hide-scrollbar::-webkit-scrollbar { width: 0; height: 0; display: none; }

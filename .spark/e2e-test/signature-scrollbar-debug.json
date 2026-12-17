@@ -1,0 +1,8 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"HIS登录LEKE/010321成功进入首页"},
+  {"id":2,"priority":"p0","description":"进入门诊病历列表页，打开第一条病历的查看弹窗"},
+  {"id":3,"priority":"p0","description":"查看弹窗中签名图片的src、naturalWidth、请求状态码"},
+  {"id":4,"priority":"p0","description":"查看弹窗右侧是否有可见滚动条"},
+  {"id":5,"priority":"p0","description":"找到住院证文书，查看其打印预览中签名下方横线位置"},
+  {"id":6,"priority":"p0","description":"测量查看弹窗表头的中英文宽度及院徽大小"}
+]}

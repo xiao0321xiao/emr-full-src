@@ -1,0 +1,1 @@
+{"cases":[{"id":1,"priority":"p0","description":"进入/his页面，检查是否只渲染了一份HIS统计看板（只有1个HIS统计看板标题，没有重复的看板区块）"},{"id":2,"priority":"p0","description":"进入/clinic/record/:id页面，点击打印按钮，检查打印预览中第一页不是空白，内容从病历抬头开始"}]}

@@ -1,0 +1,48 @@
+{
+  "name": "邮件模块+版式遗留七项验收",
+  "version": 2,
+  "cases": [
+    {
+      "id": 1,
+      "description": "登录HIS后台（LEKE/010321），进入邮件模板页，点击测试发送，弹窗中搜索选择李仁杰，验证自动填充邮箱并显示「本次将发送至：xxx」确认文案",
+      "priority": "p0",
+      "identity": {"mode": "auth"}
+    },
+    {
+      "id": 2,
+      "description": "进入患者联系邮箱页，搜索李仁杰，编辑其邮箱（改为含test_e2e_时间戳的新邮箱），保存后刷新列表验证新邮箱显示",
+      "priority": "p0",
+      "identity": {"mode": "auth"}
+    },
+    {
+      "id": 3,
+      "description": "在患者联系邮箱页点击新增，搜索选择一位患者并填写邮箱，保存后列表出现新记录（测试完删除清理）",
+      "priority": "p0",
+      "identity": {"mode": "auth"}
+    },
+    {
+      "id": 4,
+      "description": "进入门诊病历查看弹窗（有乐可签名的记录），验证签名图正常加载（src有值、显示正常），弹窗内容可滚动且滚动条不可见",
+      "priority": "p0",
+      "identity": {"mode": "auth"}
+    },
+    {
+      "id": 5,
+      "description": "进入住院证查看/打印页，验证医生签字行与下方横线间距紧密（不超过一行字的距离）",
+      "priority": "p1",
+      "identity": {"mode": "auth"}
+    },
+    {
+      "id": 6,
+      "description": "后台记录首页打印表头：院徽约64px大小，中英文医院名称宽度基本一致（视觉上对齐）",
+      "priority": "p1",
+      "identity": {"mode": "auth"}
+    },
+    {
+      "id": 7,
+      "description": "模拟门诊页面打印表头：院徽约64px大小，中英文医院名称宽度基本一致（视觉上对齐）",
+      "priority": "p1",
+      "identity": {"mode": "auth"}
+    }
+  ]
+}

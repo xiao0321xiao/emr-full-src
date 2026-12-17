@@ -1,0 +1,11 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开首页，看到心理测评应用标题和分类页签，所有分类下的量表卡片封面图正常加载无裂图"},
+  {"id":2,"priority":"p0","description":"切换多个分类标签，每个分类下量表卡片数量与标签标注一致，封面图各不相同"},
+  {"id":3,"priority":"p0","description":"找到AAQ-II接纳行动问卷，点击进入测评，填写信息后完成7题答题，成功提交并看到报告页"},
+  {"id":4,"priority":"p0","description":"找到APGAR家庭功能量表，完整答题并提交，报告页正常显示结果无白屏无报错"},
+  {"id":5,"priority":"p0","description":"完成一个情绪类量表答题，报告页包含得分仪表盘且居中显示，文字对齐无错乱"},
+  {"id":6,"priority":"p1","description":"报告页点击「导出图片」按钮，能正常触发图片下载"},
+  {"id":7,"priority":"p1","description":"报告页有打印入口，点击后打印预览能正常打开"},
+  {"id":8,"priority":"p1","description":"首页分类标签切换流畅，点击量表卡片能正确跳转到测评页，有返回首页路径"},
+  {"id":9,"priority":"p1","description":"整个流程无水印文字（无豆包、AI生成等字样）"}
+]}

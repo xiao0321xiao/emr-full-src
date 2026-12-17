@@ -1,0 +1,9 @@
+{"cases":[
+  {"id":1,"priority":"p0","description":"打开HIS首页，验证侧边栏菜单默认全部折叠（住院管理未展开）"},
+  {"id":2,"priority":"p0","description":"进入HIS门诊-病历列表，验证能看到学习哥和李仁杰两份病历"},
+  {"id":3,"priority":"p0","description":"打开李仁杰MDT病历详情，验证19条诊断、10条药物、6项手术、5位医生姓名显示正确（非ID）"},
+  {"id":4,"priority":"p0","description":"打开学习哥病历详情，验证5条诊断、4条药物、家属送诊、精神专科检查完整显示"},
+  {"id":5,"priority":"p0","description":"在HIS检查模块验证分类树点击立即响应、子项可展开折叠"},
+  {"id":6,"priority":"p1","description":"打开心理测评首页，验证新补量表存在：WMS和HDS在认知与神经心理、MAST在成瘾行为、RSES在人格与人格障碍、DSRSC在情绪与心境障碍、应对方式问卷在应激创伤与应对"},
+  {"id":7,"priority":"p1","description":"李仁杰病历打印预览，验证手术术者显示姓名、诊断完整、签名区5位医生"}
+]}

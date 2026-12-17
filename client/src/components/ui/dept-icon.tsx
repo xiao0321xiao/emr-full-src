@@ -1,0 +1,88 @@
+import {
+  Building2,
+  Brain,
+  Heart,
+  Wind,
+  UtensilsCrossed,
+  Droplets,
+  Pill,
+  Droplet,
+  Bug,
+  Shield,
+  Stethoscope,
+  Scissors,
+  Bone,
+  Target,
+  Activity,
+  Baby,
+  Eye,
+  Ear,
+  Hand,
+  Sparkles,
+  Siren,
+  Dumbbell,
+  Leaf,
+  ScanLine,
+  FlaskConical,
+  Microscope,
+  Apple,
+  FileText,
+  Scale,
+  GraduationCap,
+  DollarSign,
+  Users,
+  HeartHandshake,
+  HeartPulse,
+  Wrench,
+  Camera,
+} from 'lucide-react';
+
+const ICON_MAP: Record<string, typeof Building2> = {
+  Building2,
+  Brain,
+  Heart,
+  Wind,
+  UtensilsCrossed,
+  Droplets,
+  Pill,
+  Droplet,
+  Bug,
+  Shield,
+  Stethoscope,
+  Scissors,
+  Bone,
+  Target,
+  Activity,
+  Baby,
+  Eye,
+  Ear,
+  Hand,
+  Sparkles,
+  Siren,
+  Dumbbell,
+  Leaf,
+  ScanLine,
+  FlaskConical,
+  Microscope,
+  Apple,
+  FileText,
+  Scale,
+  GraduationCap,
+  DollarSign,
+  Users,
+  HeartHandshake,
+  HeartPulse,
+  Wrench,
+  Camera,
+};
+
+interface DeptIconProps {
+  iconName: string;
+  color: string;
+  size?: number;
+}
+
+export function DeptIcon({ iconName, color, size = 16 }: DeptIconProps) {
+  const Icon = ICON_MAP[iconName] || Building2;
+  return <Icon size={size} style={{ color }} strokeWidth={2} />;
+}

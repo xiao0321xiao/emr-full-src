@@ -1,0 +1,6 @@
+{"cases": [
+  {"id": 1, "priority": "p0", "description": "登录HIS系统（LEKE/010321），打开手术记录详情导出图片，无报错且导出成功"},
+  {"id": 2, "priority": "p0", "description": "打开住院证详情导出图片，无报错且仅导出1张图片（无空白第2页）"},
+  {"id": 3, "priority": "p0", "description": "打开手术知情同意书导出图片，无报错导出成功"},
+  {"id": 4, "priority": "p0", "description": "门诊病历列表删除一条记录后刷新页面不再出现"}
+]}

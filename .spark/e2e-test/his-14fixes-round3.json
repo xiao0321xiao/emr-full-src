@@ -1,0 +1,13 @@
+{"cases":[
+{"id":1,"priority":"p0","description":"进入HIS登录页，页面无\"初始工号/密码\"提示文字，底部版权年份显示2026"},
+{"id":2,"priority":"p0","description":"从模拟门诊进入问诊保存病历，详情页心理测评显示中文量表名（抑郁自评量表等），无英文缩写"},
+{"id":3,"priority":"p0","description":"病历详情页心理测评区域\"待测评\"文字居中于二维码正上方，不偏左"},
+{"id":4,"priority":"p0","description":"病历详情页页面内容只出现一份，无上下重复渲染的A4病历"},
+{"id":5,"priority":"p0","description":"病历详情页病历区域内所有文字为黑色，无蓝色/彩色文字"},
+{"id":6,"priority":"p0","description":"病历详情页点击\"导出图片\"按钮，触发下载且下载文件名为第N张A4.png格式"},
+{"id":7,"priority":"p0","description":"门诊工作站开住院证弹窗中选科室后，预约病区下拉自动显示该病区选项且联动正确"},
+{"id":8,"priority":"p0","description":"诊断选择弹窗中分别勾选痔和痔疮，两者独立互不联动"},
+{"id":9,"priority":"p0","description":"问诊页诊断列表支持鼠标拖拽调整顺序，拖拽后排序变化并保存"},
+{"id":10,"priority":"p1","description":"住院证/病历电子签名图片水平居中于横线正中间"},
+{"id":11,"priority":"p1","description":"门诊病历中术者/医师显示为姓名，不显示编号或ID"}
+]}

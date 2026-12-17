@@ -1,0 +1,387 @@
+import { describe, it, expect, afterEach, vi } from 'vitest'
+import {
+  ControlComponent,
+  ControlType
+} from '../../../src/editor/dataset/enum/Control'
+import { ElementType } from '../../../src/editor/dataset/enum/Element'
+import { TextDecorationStyle } from '../../../src/editor/dataset/enum/Text'
+import { Draw } from '../../../src/editor/core/draw/Draw'
+import { EventBus } from '../../../src/editor/core/event/eventbus/EventBus'
+import { Listener } from '../../../src/editor/core/listener/Listener'
+import { Override } from '../../../src/editor/core/override/Override'
+import { mergeOption } from '../../../src/editor/utils/option'
+import { formatElementList } from '../../../src/editor/utils/element'
+import { createTestEditor } from '../../factories/editor'
+import { CheckboxControl } from '../../../src/editor/core/draw/control/checkbox/CheckboxControl'
+import { hitCheckbox } from '../../../src/editor/core/event/handlers/mousedown'
+import { IElement } from '../../../src/editor/interface/Element'
+
+describe('控件命令', () => {
+  let ctx: ReturnType<typeof createTestEditor>
+  afterEach(() => ctx?.destroy())
+
+  it('executeInsertControl 插入文本控件不抛错', () => {
+    ctx = createTestEditor()
+    ctx.editor.command.executeFocus()
+    expect(() => {
+      ctx.editor.command.executeInsertControl({
+        value: '',
+        control: {
+          type: ControlType.TEXT,
+          value: null
+        }
+      })
+    }).not.toThrow()
+  })
+
+  it('executeInsertControl 插入带值的文本控件', () => {
+    ctx = createTestEditor()
+    ctx.editor.command.executeFocus()
+    expect(() => {
+      ctx.editor.command.executeInsertControl({
+        value: '',
+        control: {
+          type: ControlType.TEXT,
+          value: [{ value: '控件值' }]
+        }
+      })
+    }).not.toThrow()
+  })
+
+  it('executeSetControlValue 空操作不抛错', () => {
+    ctx = createTestEditor()
+    expect(() => {
+      ctx.editor.command.executeSetControlValue({
+        id: 'nonexistent',
+        value: 'val'
+      })
+    }).not.toThrow()
+  })
+
+  it('executeSetControlValue isOverwrite 为 false 时不覆盖已有值', () => {
+    ctx = createTestEditor({
+      data: [
+        {
+          type: ElementType.CONTROL,
+          value: '',
+          control: {
+            conceptId: 'overwrite-filled',
+            type: ControlType.TEXT,
+            value: [{ value: '旧值' }]
+          }
+        },
+        {
+          type: ElementType.CONTROL,
+          value: '',
+          control: {
+            conceptId: 'overwrite-empty',
+            type: ControlType.TEXT,
+            value: null
+          }
+        }
+      ]
+    })
+
+    ctx.editor.command.executeSetControlValueList([
+      { conceptId: 'overwrite-filled', value: '新值', isOverwrite: false },
+      { conceptId: 'overwrite-empty', value: '默认值', isOverwrite: false }
+    ])
+
+    const [filled] = ctx.editor.command.getControlValue({
+      conceptId: 'overwrite-filled'
+    })!
+    const [empty] = ctx.editor.command.getControlValue({
+      conceptId: 'overwrite-empty'
+    })!
+
+    expect(filled.value).toBe('旧值')
+    expect(empty.value).toBe('默认值')
+  })
+
+  it('executeSetControlHighlight 空操作不抛错', () => {
+    ctx = createTestEditor()
+    expect(() => {
+      ctx.editor.command.executeSetControlHighlight([
+        { ruleList: [{ keyword: 'test' }] }
+      ])
+    }).not.toThrow()
+  })
+
+  it('control.minWidth 大于行宽时按多行计算高度', () => {
+    ctx = createTestEditor({
+      options: {
+        width: 240,
+        margins: [20, 20, 20, 20]
+      }
+    })
+    const createControl = (minWidth: number): IElement[] => [
+      {
+        type: ElementType.CONTROL,
+        value: '',
+        control: {
+          type: ControlType.TEXT,
+          value: null,
+          prefix: '\u200c',
+          postfix: '\u200c',
+          minWidth,
+          underline: true
+        }
+      }
+    ]
+
+    const oneLineHeight = ctx.editor.command.executeComputeElementListHeight(
+      createControl(120)
+    )
+    const wrappedHeight = ctx.editor.command.executeComputeElementListHeight(
+      createControl(1000)
+    )
+
+    expect(wrappedHeight).toBeGreaterThan(oneLineHeight)
+  })
+
+  it('control.minWidth 跨行占位不写入控件值', () => {
+    ctx = createTestEditor({
+      data: [
+        {
+          type: ElementType.CONTROL,
+          value: '',
+          control: {
+            type: ControlType.TEXT,
+            value: [{ value: 'A' }],
+            prefix: '\u200c',
+            postfix: '\u200c',
+            minWidth: 1000,
+            underline: true
+          }
+        }
+      ],
+      options: {
+        width: 240,
+        margins: [20, 20, 20, 20]
+      }
+    })
+
+    const control = ctx.editor.command.getValue().data.main[0].control
+
+    expect(control?.value?.map(element => element.value)).toEqual(['A'])
+  })
+
+  it('hitCheckbox 取消不存在的 code 时不误删最后一个已选 code', () => {
+    const element: IElement = {
+      value: '',
+      control: {
+        type: ControlType.CHECKBOX,
+        value: null,
+        code: 'a,b'
+      },
+      checkbox: {
+        value: true,
+        code: 'x'
+      }
+    }
+    const activeControl = new CheckboxControl(element, {} as any)
+    const setSelect = vi
+      .spyOn(activeControl, 'setSelect')
+      .mockImplementation(() => undefined)
+    const draw = {
+      getControl: () => ({
+        getActiveControl: () => activeControl
+      })
+    }
+
+    hitCheckbox(element, draw as any)
+
+    expect(setSelect).toHaveBeenCalledWith(['a', 'b'])
+  })
+
+  it('留痕开启时日期控件连续改值不残留旧值字符', () => {
+    ctx = createTestEditor({
+      data: [
+        {
+          type: ElementType.CONTROL,
+          value: '',
+          control: {
+            conceptId: 'date-trace',
+            type: ControlType.DATE,
+            value: [{ value: '2024-01-01' }]
+          }
+        }
+      ],
+      options: { trace: { disabled: false } }
+    })
+
+    ctx.editor.command.executeSetControlValue({
+      conceptId: 'date-trace',
+      value: '2025-02-02'
+    })
+    ctx.editor.command.executeSetControlValue({
+      conceptId: 'date-trace',
+      value: '2026-03-03'
+    })
+
+    const [controlValue] = ctx.editor.command.getControlValue({
+      conceptId: 'date-trace'
+    })!
+
+    expect(controlValue.value).toBe('2026-03-03')
+  })
+
+  it('executeSetControlValue 空值清空控件时 placeholder 不重复', () => {
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const options = mergeOption({ width: 794, height: 1123 })
+    const placeholder = '门诊编号'
+    const main: IElement[] = [
+      {
+        type: ElementType.CONTROL,
+        value: '',
+        control: {
+          conceptId: 'OutpatientId',
+          groupId: 'ChestPainTimeManagement',
+          type: ControlType.TEXT,
+          value: null,
+          placeholder
+        }
+      }
+    ]
+    formatElementList(main, {
+      editorOptions: options,
+      isForceCompensation: true
+    })
+    const draw = new Draw(
+      container,
+      options,
+      { header: [{ value: '\n' }], main, footer: [{ value: '\n' }] },
+      new Listener(),
+      new EventBus(),
+      new Override()
+    )
+    draw.render()
+
+    const countPlaceholder = () =>
+      draw
+        .getOriginalElementList()
+        .filter(
+          element => element.controlComponent === ControlComponent.PLACEHOLDER
+        ).length
+
+    expect(countPlaceholder()).toBe(placeholder.length)
+
+    // 空值清空（issue #1473）：旧 placeholder 应被替换而非叠加
+    draw.getControl().setValueListById([
+      {
+        conceptId: 'OutpatientId',
+        groupId: 'ChestPainTimeManagement',
+        value: ''
+      }
+    ])
+
+    expect(countPlaceholder()).toBe(placeholder.length)
+
+    container.parentNode?.removeChild(container)
+  })
+
+  it('图片 placeholder 在设值时移除且清空后恢复', () => {
+    const conceptId = 'ImagePlaceholder'
+    const placeholder: IElement[] = [
+      {
+        type: ElementType.IMAGE,
+        value: 'data:image/png;base64,placeholder',
+        width: 120,
+        height: 80
+      }
+    ]
+    const container = document.createElement('div')
+    document.body.appendChild(container)
+    const options = mergeOption({ width: 794, height: 1123 })
+    const main: IElement[] = [
+      {
+        type: ElementType.CONTROL,
+        value: '',
+        control: {
+          conceptId,
+          type: ControlType.TEXT,
+          value: null,
+          placeholder
+        }
+      }
+    ]
+    formatElementList(main, {
+      editorOptions: options,
+      isForceCompensation: true
+    })
+    const draw = new Draw(
+      container,
+      options,
+      { header: [{ value: '\n' }], main, footer: [{ value: '\n' }] },
+      new Listener(),
+      new EventBus(),
+      new Override()
+    )
+    draw.render()
+    const getPlaceholderList = () =>
+      draw
+        .getOriginalElementList()
+        .filter(
+          element => element.controlComponent === ControlComponent.PLACEHOLDER
+        )
+
+    expect(getPlaceholderList()).toHaveLength(1)
+    expect(draw.getValue().data.main[0].control?.value).toEqual([])
+
+    draw.getControl().setValueListById([{ conceptId, value: '已填写' }])
+    expect(getPlaceholderList()).toHaveLength(0)
+
+    draw.getControl().setValueListById([{ conceptId, value: '' }])
+    expect(getPlaceholderList()).toHaveLength(1)
+    expect(getPlaceholderList()[0]).toMatchObject({
+      type: ElementType.IMAGE,
+      value: placeholder[0].value,
+      width: 120,
+      height: 80
+    })
+    expect(draw.getValue().data.main[0].control?.value).toEqual([])
+
+    container.parentNode?.removeChild(container)
+  })
+
+  it('列举型控件选择值后保留下划线（issue #1530）', () => {
+    ctx = createTestEditor({
+      data: [
+        {
+          type: ElementType.CONTROL,
+          value: '',
+          control: {
+            conceptId: 'underline-select',
+            type: ControlType.SELECT,
+            value: null,
+            placeholder: '有无',
+            valueSets: [
+              { value: '有', code: '1' },
+              { value: '无', code: '0' }
+            ]
+          }
+        }
+      ]
+    })
+
+    ctx.editor.command.executeSetRange(0, 2)
+    ctx.editor.command.executeUnderline({
+      style: TextDecorationStyle.WAVY
+    })
+    ctx.editor.command.executeSetControlValue({
+      conceptId: 'underline-select',
+      value: '1'
+    })
+
+    const control = ctx.editor.command.getValue().data.main[0].control
+
+    expect(control?.value?.[0]).toMatchObject({
+      value: '有',
+      underline: true,
+      textDecoration: {
+        style: TextDecorationStyle.WAVY
+      }
+    })
+  })
+})
