@@ -504,7 +504,7 @@ export default function BloodRequestPage() {
     <div class="print-header">
       <div class="header-left">
         <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
-        <div class="hospital-name">奶龙国第一人民医院</div>
+        <div class="hospital-name">奶龙国奶蛙市第一人民医院</div>
       </div>
       <div class="header-right">
         <div>申请单号：${r.requestNo || ''}</div>

@@ -102,7 +102,7 @@ export default function KioskReportPage() {
     setStep('preview');
   };
 
-  const HOSPITAL_NAME = '奶龙国第一人民医院';
+  const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
   const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
   const escapeHtml = (s: string): string =>

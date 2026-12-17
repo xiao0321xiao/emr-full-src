@@ -91,14 +91,14 @@ export default function HisLoginDialog({
           </div>
           <div className="text-left">
             <DialogTitle className="text-lg font-bold" style={{ color: '#dd6b20' }}>
-              奶龙国第一人民医院
+              奶龙国奶蛙市第一人民医院
             </DialogTitle>
             <p className="text-sm text-slate-500 mt-0.5">HIS 系统</p>
           </div>
         </div>
         <DialogHeader>
           <DialogDescription className="text-center text-sm">
-            请使用工号登录医院系统（初始密码 123456，也可直接填本人工号）
+            请使用工号登录医院系统
           </DialogDescription>
         </DialogHeader>
 

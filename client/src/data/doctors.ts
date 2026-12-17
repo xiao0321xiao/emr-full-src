@@ -1,5 +1,4 @@
 import { DEPARTMENT_NAMES } from './departments-extra';
-import lekeAvatar from '@client/src/assets/hospital/doctor-leke.jpg';
 
 /** 全部科室名称，用于全科室医生的 departments 字段 */
 const ALL_DEPARTMENT_NAMES: string[] = DEPARTMENT_NAMES;
@@ -22,8 +21,10 @@ export interface Doctor {
   specialty?: string;
   /** 医生介绍 */
   bio?: string;
-  /** 医生头像（缺省时列表使用姓名首字头像） */
-  avatarUrl?: string;
+  /** 医生头像地址 */
+  avatar?: string;
+  /** 行政职务 */
+  role?: string;
   clinicHours?: string;
   hasSignature?: boolean;
   signatureData?: string; // base64 data URL
@@ -46,7 +47,6 @@ export const DEFAULT_DOCTORS: Doctor[] = [
     isDirector: true,
     isAllDepartments: true,
     specialty: '全科医学、常见病诊疗、心理咨询',
-    avatarUrl: lekeAvatar,
     clinicHours: '周一至周五 上午',
   },
   {
@@ -338,6 +338,21 @@ export const DEFAULT_DOCTORS: Doctor[] = [
     title: '住院医师',
     specialty: '临床麻醉基础、麻醉恢复期监护',
     clinicHours: '周一至周五 全天',
+  },
+  {
+    id: '31',
+    name: '奶蛙',
+    gender: '男',
+    empNo: '0501',
+    department: '精神病学科',
+    title: '主任医师',
+    level: '正高级',
+    isDirector: true,
+    avatar: '/doctor-naiwa.jpg',
+    role: '精神病学科物理治疗中心副主任',
+    specialty: '精神分裂症、双相情感障碍、抑郁症、焦虑障碍、青少年心理障碍等精神心理疾病的诊治',
+    bio: '奶龙国奶蛙市第一人民医院精神病学科物理治疗中心副主任。奶龙国海法大学博士后（2007—2009），奶龙国教育部援疆专家（2016—2017）。历任奶龙国神经科学学会精神病学基础与临床分会（CSNP）委员（第五届）、CSNP神经调控联盟和心理研究联盟委员、奶龙国精神科学会社会精神病学组和神经调控学组委员（第九届）、奶龙国医师协会医学科普分会精神心理专业委员会委员、奶龙国医学会脑电图与神经电生理学专业委员会等。主持奶龙国博士点基金课题一项及参研奶龙国自然科学基金项目、奶龙国科技支撑计划项目、奶龙国重大专项等多项课题；发表文章数十篇（其中第一作者或通讯作者SCI论文6篇）；荣获2019年度奶龙国医学进步三等奖（项目名称“重大精神创伤的致病机制研究与防治体系建设”，排名第七）；参编、主译教材或专著15部；发表科普文章百余篇（2021和2022年度获科普奖项）。',
+    clinicHours: '周一、周三、周五 全天',
   },
 ];
 

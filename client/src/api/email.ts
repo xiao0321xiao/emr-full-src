@@ -143,6 +143,61 @@ export async function deletePatientEmail(
   return res.data;
 }
 
+/** 按患者标识读取已记忆的邮箱 */
+export async function getPatientEmailByKey(
+  patientKey: string,
+): Promise<string> {
+  const res = await axiosForBackend.get(
+    `${PREFIX}/patient-emails/by-key/${encodeURIComponent(patientKey)}`,
+    { headers: getHisHeaders() },
+  );
+  return (res.data as { email: string | null }).email || '';
+}
+
+/** 保存/更新患者邮箱 */
+export async function upsertPatientEmail(
+  data: UpsertPatientEmailRequest,
+): Promise<PatientEmailItem> {
+  const res = await axiosForBackend.post(`${PREFIX}/patient-emails`, data, {
+    headers: getHisHeaders(),
+  });
+  return res.data;
+}
+
+/** 发送心理量表检查单网页邮件（成功后自动记忆患者邮箱） */
+export async function sendScaleOrderEmail(data: {
+  recipientEmail: string;
+  subject?: string;
+  html: string;
+  patientKey?: string;
+  patientName?: string;
+  gender?: string;
+  age?: string;
+  phone?: string;
+}): Promise<EmailSendResult> {
+  const res = await axiosForBackend.post(`${PREFIX}/scale-order/send`, data, {
+    headers: getHisHeaders(),
+  });
+  return res.data;
+}
+
+/** 发送心理测评结果长图邮件（报告长图作为内嵌附件） */
+export async function sendScaleReportEmail(data: {
+  recipientEmail: string;
+  subject?: string;
+  html: string;
+  imageBase64: string;
+  imagesBase64?: string[];
+  patientKey?: string;
+  patientName?: string;
+  recordId?: string;
+}): Promise<EmailSendResult> {
+  const res = await axiosForBackend.post(`${PREFIX}/scale-report/send`, data, {
+    headers: getHisHeaders(),
+  });
+  return res.data;
+}
+
 /** 自动发送规则列表 */
 export async function listEmailRules(): Promise<EmailRule[]> {
   const res = await axiosForBackend.get(`${PREFIX}/rules`, {

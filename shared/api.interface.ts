@@ -127,6 +127,12 @@ export interface AdminCreateAssessmentCodeRequest {
   scaleNames?: string[];
   patientKey?: string;
   patientName?: string;
+  patientId?: string;
+  gender?: string;
+  age?: string;
+  department?: string;
+  bedNo?: string;
+  inpatientNo?: string;
   expiresAt?: string;
   remark?: string;
 }
@@ -159,6 +165,12 @@ export interface GetAssessmentBatchItem {
 export interface GetAssessmentBatchResponse {
   items: GetAssessmentBatchItem[];
   patientName?: string;
+  patientId?: string;
+  gender?: string;
+  age?: string;
+  department?: string;
+  bedNo?: string;
+  inpatientNo?: string;
   allCompleted: boolean;
 }
 
@@ -306,8 +318,6 @@ export interface SearchAssessmentsParams {
   scaleKey?: string;
   page?: number;
   pageSize?: number;
-  /** 按门诊病历收窄，病历页只应看到本病历的测评 */
-  clinicRecordId?: string;
 }
 
 export interface SearchAssessmentsResponse {
@@ -726,6 +736,10 @@ export interface ClinicRecord {
   patientKey?: string;
   outpatientNo?: string;
   patientName: string;
+  /** 住院患者扫码作答时带出的床号（门诊病历可为空） */
+  bedNo?: string;
+  /** 住院患者扫码作答时带出的住院号（门诊病历可为空） */
+  inpatientNo?: string;
   gender: string;
   age: string;
   phone: string;
@@ -1037,6 +1051,12 @@ export interface HisInpatient {
   currentDeptName?: string;
   bedNo?: string;
   ward?: string;
+  /** 医疗组与责任护士（床位视图直接展示） */
+  superiorDoctor?: string;
+  attendingDoctor?: string;
+  primaryDoctor?: string;
+  director?: string;
+  primaryNurse?: string;
 }
 
 export interface HisInpatientListParams {
@@ -1510,7 +1530,6 @@ export interface HisUpdateUserRequest {
   email?: string;
   specialty?: string;
   introduction?: string;
-  avatarUrl?: string;
 }
 
 export interface HisUserListResponse {
@@ -1593,7 +1612,6 @@ export interface HisCreateDepartmentRequest {
 }
 
 export interface HisUpdateDepartmentRequest {
-  code?: string;
   name?: string;
   deptType?: 'clinical' | 'medical_tech' | 'functional';
   description?: string;
@@ -1996,6 +2014,17 @@ export interface PatientItem {
   department?: string;
   bedNo?: string;
   diagnosis?: string;
+  /** 上级医师（默认乐可） */
+  superiorDoctor?: string;
+  /** 主治医师 */
+  attendingDoctor?: string;
+  /** 管床医师 */
+  primaryDoctor?: string;
+  /** 科主任 */
+  director?: string;
+  /** 责任护士 */
+  primaryNurse?: string;
+  extra?: string | Record<string, unknown>;
   patientType?: string;
   status?: string;
   admissionDate?: string;
@@ -2028,6 +2057,17 @@ export interface CreatePatientRequest {
   department?: string;
   bedNo?: string;
   diagnosis?: string;
+  /** 上级医师（默认乐可） */
+  superiorDoctor?: string;
+  /** 主治医师 */
+  attendingDoctor?: string;
+  /** 管床医师 */
+  primaryDoctor?: string;
+  /** 科主任 */
+  director?: string;
+  /** 责任护士 */
+  primaryNurse?: string;
+  extra?: string | Record<string, unknown>;
   patientType?: string;
   status?: string;
   admissionDate?: string;
@@ -2050,6 +2090,17 @@ export interface UpdatePatientRequest {
   department?: string;
   bedNo?: string;
   diagnosis?: string;
+  /** 上级医师（默认乐可） */
+  superiorDoctor?: string;
+  /** 主治医师 */
+  attendingDoctor?: string;
+  /** 管床医师 */
+  primaryDoctor?: string;
+  /** 科主任 */
+  director?: string;
+  /** 责任护士 */
+  primaryNurse?: string;
+  extra?: string | Record<string, unknown>;
   patientType?: string;
   status?: string;
   admissionDate?: string;
@@ -3024,6 +3075,8 @@ export interface SendDocEmailRequest {
   attachDocument?: boolean;
   /** 前端截图的 base64 data URL，attachDocument 为 true 时可用 */
   imageBase64?: string;
+  /** 网页正文 HTML；传入后优先于纯文本 body */
+  html?: string;
 }
 
 export interface SmtpConfigStatus {

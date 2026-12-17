@@ -6,6 +6,7 @@ import {
   deleteCustomDiagnosis,
 } from '@client/src/api/clinic-custom-diagnoses';
 import type { CustomDiagnosis } from '@shared/api.interface';
+import { lookupCustomDiagnosisNameByKeySync } from '@client/src/utils/custom-diagnosis-store';
 
 const QUERY_KEY = ['custom-diagnoses'];
 
@@ -58,7 +59,8 @@ export function getCustomDiagnosisName(list: CustomDiagnosis[] | undefined, key:
 }
 
 export function buildCustomNameLookup(list: CustomDiagnosis[] | undefined): (key: string) => string | undefined {
-  return (key: string) => getCustomDiagnosisName(list, key);
+  return (key: string) =>
+    getCustomDiagnosisName(list, key) || lookupCustomDiagnosisNameByKeySync(key);
 }
 
 export function customDiagnosisIdToKey(id: string): string {

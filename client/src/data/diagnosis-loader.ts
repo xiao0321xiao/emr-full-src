@@ -1,5 +1,7 @@
-// ICD-10 诊断编码数据加载模块（国临版，国家医保局）
-// 数据通过 fetch 懒加载，不进前端 bundle
+// 医院诊断库加载模块：数据来自医院后端 /api/icd-list（含院内自建诊断）
+// 不再读取编辑器自带的静态 ICD 演示文件
+
+import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 
 export interface DiagnosisEntry {
   code: string;
@@ -17,24 +19,6 @@ interface RawDiagnosisItem {
 
 const cache = new Map<string, DiagnosisEntry[]>();
 let loadingPromise: Promise<DiagnosisEntry[]> | null = null;
-
-function getBaseUrl(): string {
-  // 优先使用 <base> 标签（Vite + 平台部署都会设置）
-  const baseEl = document.querySelector('base');
-  if (baseEl && baseEl.href) {
-    try {
-      const url = new URL(baseEl.href, window.location.origin);
-      return url.pathname;
-    } catch {
-      // fall through
-    }
-  }
-  // 兜底：从当前路径推断
-  const path = window.location.pathname;
-  const match = path.match(/^(\/app\/[^/]+\/)/);
-  if (match) return match[1];
-  return '/';
-}
 
 // 诊断别名映射表：别名 → 对应 ICD-10 编码数组
 // 当搜索关键词命中别名时，返回对应编码的标准诊断条目
@@ -486,21 +470,17 @@ function mapDiagnosis(raw: RawDiagnosisItem[]): DiagnosisEntry[] {
   return raw.map((item) => ({
     code: item.code,
     name: item.name,
-    chapter: item.chapter,
-    level: String(item.level),
+    chapter: item.chapter || '医院诊断库',
+    level: String(item.level ?? 3),
   }));
 }
 
 async function fetchAndParse(): Promise<DiagnosisEntry[]> {
-  const base = getBaseUrl();
-  const url = `${base}data/icd10-nhsa.json`;
-
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(`加载诊断数据失败: ${response.status} ${response.statusText}`);
-  }
-  const raw = await response.json();
-  return mapDiagnosis(raw);
+  const res = await axiosForBackend.get('/api/icd-list', { timeout: 30000 });
+  const data = res?.data;
+  const raw = Array.isArray(data?.data) ? data.data : [];
+  if (raw.length === 0) throw new Error('医院诊断库为空');
+  return mapDiagnosis(raw as RawDiagnosisItem[]);
 }
 
 /**

@@ -55,7 +55,7 @@ interface HandoverRecord {
 
 const SEED_HANDOVERS: HandoverRecord[] = [];
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function IcuHandoverPage() {

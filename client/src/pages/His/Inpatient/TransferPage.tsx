@@ -11,6 +11,7 @@ import { BedSelect } from '@client/src/components/selectors';
 import type { BedItem } from '@client/src/data/beds';
 import { getWardsByDepartment } from '@client/src/data/beds';
 import { generateWardName } from '@client/src/utils/ward-name';
+import { normalizeDepartmentName } from '@client/src/utils/patient-info';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { Textarea } from '@client/src/components/ui/textarea';
 
@@ -86,12 +87,39 @@ export default function TransferPage() {
 
 
 
+  // 当前在院记录可能带有已停用的旧科室 ID，优先按规范化科室名解析到现行父科室（精神病学科）
+  const resolveTargetDeptId = (ip: HisInpatient): string => {
+    const parentName = normalizeDepartmentName(ip.currentDeptName || ip.admittingDeptName || '');
+    const exactParent = departments.find((d) => d.name === parentName);
+    if (exactParent) return exactParent.id;
+    if (parentName === '精神病学科') {
+      const psychParent = departments.find((d) => d.code === 'PSYCH' || d.name === '精神病学科');
+      if (psychParent) return psychParent.id;
+      return 'f3c0a6d2-8e4b-4f6a-9c1d-2b7e5a8c0d31';
+    }
+    const byRawId = departments.find((d) => d.id === ip.currentDeptId);
+    if (byRawId) return byRawId.id;
+    return '';
+  };
+
+  const resolveCurrentWard = (ip: HisInpatient): string => {
+    const ward = String(ip.ward || '').trim();
+    if (ward) return ward;
+    const currentName = String(ip.currentDeptName || '').trim();
+    return currentName.includes('病区') ? currentName : '';
+  };
+
+  const applyCurrentLocation = (ip: HisInpatient) => {
+    setToDeptId(resolveTargetDeptId(ip));
+    setSelectedDeptName(normalizeDepartmentName(ip.currentDeptName || ip.admittingDeptName || ''));
+    setToWard(resolveCurrentWard(ip));
+    setToBedId('');
+    setTransferType('bed_transfer');
+  };
+
   const handleSelectPatient = (ip: HisInpatient) => {
     setSelectedInpatient(ip);
-    setToDeptId(ip.currentDeptId);
-    setToWard('');
-    setToBedId('');
-    setTransferType('dept_transfer');
+    applyCurrentLocation(ip);
     setReason('');
     setDiagnosis(ip.diagnosis || '');
     setHandoverRecord('');
@@ -142,10 +170,6 @@ export default function TransferPage() {
       price: 0,
     }));
   }, [targetBeds]);
-
-  const targetDeptName = useMemo(() => {
-    return selectedDeptName || departments.find((d) => d.id === toDeptId)?.name || '';
-  }, [departments, toDeptId, selectedDeptName]);
 
   const handleBedChange = (bed: BedItem) => {
     setToBedId(bed.id);
@@ -387,9 +411,7 @@ export default function TransferPage() {
                       type="radio"
                       checked={transferType === 'bed_transfer'}
                       onChange={() => {
-                    setTransferType('bed_transfer');
-                        setToDeptId(selectedInpatient.currentDeptId);
-                        setToWard('');
+                        applyCurrentLocation(selectedInpatient);
                       }}
                       className="text-blue-600"
                     />
@@ -409,7 +431,7 @@ export default function TransferPage() {
                     value={toDeptId}
                     onChange={handleDeptChange}
                     placeholder="请选择科室"
-                    source="clinical"
+                    source={departments}
                   />
                 </div>
                 <div>
@@ -444,7 +466,7 @@ export default function TransferPage() {
                     <BedSelect
                       value={toBedId}
                       onChange={handleBedChange}
-                      department={targetDeptName}
+                      ward={toWard || undefined}
                       items={targetBedItems}
                       onlyEmpty={true}
                       placeholder={toWard ? '请选择床位' : '请先选择病区'}

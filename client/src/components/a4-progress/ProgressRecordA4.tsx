@@ -1,6 +1,7 @@
 import { type ReactNode, useMemo } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { normalizeDepartmentName, resolveWard } from '@client/src/utils/patient-info';
 import DocumentPrintHeader from '@client/src/components/print/DocumentPrintHeader';
 import './a4-progress-record.css';
 
@@ -162,7 +163,7 @@ function SignatureItem({
   doctorName,
   label = '医师签名',
   date,
-  dateLabel = '日　　期',
+  dateLabel = '日期',
 }: {
   doctorName: string;
   label?: string;
@@ -171,12 +172,14 @@ function SignatureItem({
 }) {
   const sigUrl = doctorName ? getSignatureByName(doctorName, 'doctor') : '';
 
-  // 统一签名尺寸：标签列固定宽度左对齐（“医/日”同一起点、冒号同一起点），签名与日期值同一左起点
-  const labelWidth = 120;
-  const valueWidth = 190;
-  const minUnderlineWidth = 150;
+  // 统一签名尺寸：标签固定宽度右对齐（冒号对齐），下划线长度一致
+  const labelWidth = 72;
+  const valueWidth = 160;
+  const minUnderlineWidth = 120;
   const gap = 6;
   const lineHeight = 26;
+
+  const isDateLabel = dateLabel.replace(/[：:\s]/g, '') === '日期';
 
   const labelStyle: React.CSSProperties = {
     width: labelWidth,
@@ -212,7 +215,6 @@ function SignatureItem({
     display: 'flex',
     alignItems: 'flex-end',
     gap: `${gap}px`,
-    width: '100%',
     color: '#000',
     marginBottom: '3px',
   };
@@ -223,7 +225,7 @@ function SignatureItem({
   };
 
   return (
-    <div className="progress-signature-item" style={{ width: labelWidth + gap + valueWidth }}>
+    <div className="progress-signature-item">
       <div style={rowStyle}>
         <span style={labelStyle}>{label}：</span>
         <div style={valueStyle}>
@@ -259,7 +261,14 @@ function SignatureItem({
         </div>
       </div>
       <div style={rowStyle}>
-        <span style={labelStyle}>{dateLabel}：</span>
+        {isDateLabel ? (
+          <span style={{ ...labelStyle, display: 'flex', justifyContent: 'space-between' }}>
+            <span>日</span>
+            <span>期：</span>
+          </span>
+        ) : (
+          <span style={labelStyle}>{dateLabel}：</span>
+        )}
         <div style={valueStyle}>
           <span
             style={{
@@ -385,26 +394,37 @@ export function ProgressRecordA4({
           hospitalEnName={hospital.enName}
           title="病程记录"
           emblemUrl={hospital.emblem}
-          showDivider={false}
+          showDivider
         />
-        {/* 患者信息 */}
+        {/* 患者信息：严格两行，第一行 6 项，第二行住院号/入院日期/出院日期 */}
         <div className="progress-header-patient">
-          {[
-            { label: '姓名', value: patient.name },
-            { label: '性别', value: patient.gender },
-            { label: '年龄', value: patient.age },
-            { label: '科别', value: patient.department },
-            { label: '病区', value: patient.ward },
-            { label: '床号', value: patient.bedNo },
-            { label: '住院号', value: patient.inpatientNo },
-            { label: '入院日期', value: patient.admissionDate },
-          ].map((field, idx, arr) => (
-            <span key={field.label} className="info-field">
-              <span className="info-label">{field.label}：</span>
-              <span className="info-value">{field.value || '—'}</span>
-              {idx < arr.length - 1 && <span className="info-field-sep">　</span>}
-            </span>
-          ))}
+          <div className="progress-info-row progress-info-row-primary">
+            {[
+              { label: '姓名', value: patient.name },
+              { label: '性别', value: patient.gender },
+              { label: '年龄', value: patient.age },
+              { label: '科别', value: normalizeDepartmentName(patient.department) },
+              { label: '病区', value: resolveWard(patient.ward, patient.department) },
+              { label: '床号', value: patient.bedNo },
+            ].map((field) => (
+              <span key={field.label} className="info-field">
+                <span className="info-label">{field.label}：</span>
+                <span className="info-value">{field.value || '—'}</span>
+              </span>
+            ))}
+          </div>
+          <div className="progress-info-row progress-info-row-secondary">
+            {[
+              { label: '住院号', value: patient.inpatientNo },
+              { label: '入院日期', value: patient.admissionDate },
+              { label: '出院日期', value: (patient as { dischargeDate?: string }).dischargeDate },
+            ].map((field) => (
+              <span key={field.label} className="info-field">
+                <span className="info-label">{field.label}：</span>
+                <span className="info-value">{field.value || '—'}</span>
+              </span>
+            ))}
+          </div>
         </div>
       </div>
 

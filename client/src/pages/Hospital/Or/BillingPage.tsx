@@ -1,5 +1,5 @@
 import { useState, useMemo, useRef, useEffect } from 'react';
-import { getOrBilling, saveOrBilling, listSurgeryRequests } from '@client/src/api/his';
+import { useLocalStorage } from './utils/useLocalStorage';
 import {
   Receipt, Plus, Search, Download, Trash2, Calculator, FileText, Eye, Printer,
   Upload, StickyNote, ImageIcon, X,
@@ -414,60 +414,42 @@ interface SurgeryRequestLite {
   status?: string;
 }
 
-export default function BillingPage() {
-  const [items, setItemsState] = useState<BillingItem[]>([]);
-  const [bills, setBillsState] = useState<SurgeryBillData[]>([]);
-  const itemsRef = useRef<BillingItem[]>([]);
-  const billsRef = useRef<SurgeryBillData[]>([]);
-
-  const persistOrBilling = async (nextItems: BillingItem[], nextBills: SurgeryBillData[]) => {
-    try {
-      await saveOrBilling({
-        items: nextItems as unknown as Record<string, unknown>[],
-        bills: nextBills as unknown as Record<string, unknown>[],
-      });
-    } catch {
-      toast.error('手术收费数据保存失败');
+/** 清除旧版手术收费演示账单与费用明细，只按演示标记精确匹配，保留真实记录 */
+function purgeOrBillingDemo(): void {
+  try {
+    window.localStorage.removeItem('or_billing_demo_initialized_v1');
+    const billsRaw = window.localStorage.getItem('or_surgery_bills');
+    if (billsRaw) {
+      const bills = JSON.parse(billsRaw) as Array<{ id?: string; cashier?: string }>;
+      if (Array.isArray(bills)) {
+        const filtered = bills.filter(
+          (bill) => bill?.id !== 'BILL_DEMO_001' && bill?.cashier !== '系统演示',
+        );
+        if (filtered.length !== bills.length) {
+          window.localStorage.setItem('or_surgery_bills', JSON.stringify(filtered));
+        }
+      }
     }
-  };
+    const itemsRaw = window.localStorage.getItem('or_billing_items');
+    if (itemsRaw) {
+      const items = JSON.parse(itemsRaw) as Array<{ operator?: string }>;
+      if (Array.isArray(items)) {
+        const filtered = items.filter((item) => item?.operator !== '系统演示');
+        if (filtered.length !== items.length) {
+          window.localStorage.setItem('or_billing_items', JSON.stringify(filtered));
+        }
+      }
+    }
+  } catch {
+    // ignore invalid local data
+  }
+}
 
-  const setItems = (value: BillingItem[] | ((prev: BillingItem[]) => BillingItem[])) => {
-    setItemsState((prev) => {
-      const next = typeof value === 'function' ? value(prev) : value;
-      itemsRef.current = next;
-      void persistOrBilling(next, billsRef.current);
-      return next;
-    });
-  };
+purgeOrBillingDemo();
 
-  const setBills = (value: SurgeryBillData[] | ((prev: SurgeryBillData[]) => SurgeryBillData[])) => {
-    setBillsState((prev) => {
-      const next = typeof value === 'function' ? value(prev) : value;
-      billsRef.current = next;
-      void persistOrBilling(itemsRef.current, next);
-      return next;
-    });
-  };
-
-  useEffect(() => {
-    let cancelled = false;
-    getOrBilling()
-      .then((data) => {
-        if (cancelled) return;
-        const nextItems = Array.isArray(data?.items) ? (data.items as unknown as BillingItem[]) : [];
-        const nextBills = Array.isArray(data?.bills) ? (data.bills as unknown as SurgeryBillData[]) : [];
-        itemsRef.current = nextItems;
-        billsRef.current = nextBills;
-        setItemsState(nextItems);
-        setBillsState(nextBills);
-      })
-      .catch(() => {
-        if (!cancelled) toast.error('手术收费数据加载失败');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+export default function BillingPage() {
+  const [items, setItems] = useLocalStorage<BillingItem[]>('or_billing_items', []);
+  const [bills, setBills] = useLocalStorage<SurgeryBillData[]>('or_surgery_bills', []);
   const [search, setSearch] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('all');
   const [showAddDialog, setShowAddDialog] = useState(false);
@@ -583,24 +565,19 @@ export default function BillingPage() {
   };
 
   // 打开导入手术申请弹窗
-  const handleOpenImportDialog = async () => {
+  const handleOpenImportDialog = () => {
     try {
-      const result = await listSurgeryRequests({ page: 1, pageSize: 200 });
-      const list: SurgeryRequestLite[] = (result.items || []).map((r) => ({
-        id: r.id,
-        patient: r.patientName || '',
-        gender: r.patientGender || '',
-        age: Number(r.patientAge) || 0,
-        dept: r.surgeryDepartment || r.department || '',
-        bedNo: r.bedNo || '',
-        patientNo: r.inpatientId || r.requestNo || '',
-        surgeries: r.surgeryName ? [r.surgeryName] : [],
-        level: r.surgeryLevel,
-        date: r.scheduledDate || '',
-        anesthesiaType: r.anesthesiaType || '',
-        status: r.status,
-      }));
-      setSurgeryRequests(list);
+      const raw = localStorage.getItem('or_surgery_requests');
+      if (raw) {
+        const parsed = JSON.parse(raw) as (SurgeryRequestLite & { surgery?: string })[];
+        const list: SurgeryRequestLite[] = parsed.map((r) => ({
+          ...r,
+          surgeries: r.surgeries ?? (typeof r.surgery === 'string' && r.surgery ? [r.surgery] : []),
+        }));
+        setSurgeryRequests(list);
+      } else {
+        setSurgeryRequests([]);
+      }
     } catch (e: unknown) {
       logger.warn('读取手术申请失败', e);
       setSurgeryRequests([]);
@@ -763,7 +740,7 @@ export default function BillingPage() {
   };
 
   const { hospitalName, hospitalEnName } = useHospitalName();
-  const HOSPITAL_NAME = '奶龙国第一人民医院';
+  const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
   const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
   const escapeHtml = (str: string): string => {

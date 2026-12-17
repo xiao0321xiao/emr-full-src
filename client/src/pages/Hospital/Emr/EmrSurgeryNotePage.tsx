@@ -1,4 +1,3 @@
-import { getLocalDateString } from '@client/src/utils/format-cn-datetime';
 import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
@@ -38,6 +37,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import {
+  EmrDocumentHeader,
   EmrSignatureBlock,
   formatDateTime,
   getNowDateTimeString,
@@ -195,7 +195,7 @@ export default function EmrSurgeryNotePage() {
         surgeon: signingDoctor || '',
         anesthetist: existing?.anesthetist || '',
         room: existing?.room || '',
-        date: existing?.date || getLocalDateString(),
+        date: existing?.date || new Date().toISOString().slice(0, 10),
         duration: existing?.duration || '',
         status,
         anesthesiaType: existing?.anesthesiaType || '',
@@ -262,7 +262,7 @@ export default function EmrSurgeryNotePage() {
     return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <title>手术记录</title>
 <style>
-@page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
+@page { size: A4 portrait; margin: 15mm; }
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
 img { max-width: 100%; }
@@ -376,7 +376,7 @@ img { max-width: 100%; }
       </div>
       <div class="print-patient-info">
         <div>姓名：${escapeHtml(patient?.name || '')} &nbsp; 性别：${escapeHtml(patient?.gender || '')} &nbsp; 年龄：${formatAge(patient?.age)} &nbsp;</div>
-        <div>科室：${escapeHtml(patient?.department || '')} &nbsp; 手术：${escapeHtml(surgeryDisplayText || '-')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${escapeHtml(patient?.patientNo || '')} &nbsp; 入院：${formatDateTime(patient?.admissionDate)} &nbsp; 出院：${formatDateTime(patient?.dischargeDate) || '未出院'}</div>
+        <div>科室：${escapeHtml(patient?.department || '')} &nbsp; 手术：${escapeHtml(surgeryDisplayText || '-')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${escapeHtml(patient?.patientNo || '')} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
       </div>
     </div>
     <div class="print-title">手 术 记 录</div>
@@ -420,7 +420,7 @@ img { max-width: 100%; }
       toast.info('请先选择患者');
       return;
     }
-    const dateStr = getLocalDateString();
+    const dateStr = new Date().toISOString().slice(0, 10);
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
     iframe.onload = () => {
@@ -468,7 +468,6 @@ img { max-width: 100%; }
                   <span><FileText className="w-3 h-3 inline mr-1" />手术记录</span>
                   <span><Calendar className="w-3 h-3 inline mr-1" />手术：{surgeryDisplayText || '未填写'}</span>
                   <span>入院：{formatDateTime(patient?.admissionDate)}</span>
-                  <span>出院：{formatDateTime(patient?.dischargeDate) || '未出院'}</span>
                   <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</span>
                 </div>
               </div>
@@ -555,17 +554,18 @@ img { max-width: 100%; }
             </div>
           ) : (
           <div data-print-content className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8 print:border-0 print:shadow-none">
+            <EmrDocumentHeader title="手术记录" patient={patient} />
             {/* 打印抬头 */}
             <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800">
               <div className="flex items-center gap-3">
                 <Image src={nailongEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
                 <div>
-                   <div className="text-3xl font-bold text-slate-900">奶龙国第一人民医院</div>
+                   <div className="text-3xl font-bold text-slate-900">奶龙国奶蛙市第一人民医院</div>
                    <div
                      className="text-xs text-slate-600 mt-0.5"
                      style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
                    >
-                      NAILONGGUO FIRST PEOPLE&apos;S HOSPITAL
+                      NAILONGGUO NAIWA CITY FIRST PEOPLE&apos;S HOSPITAL
                    </div>
                 </div>
               </div>
@@ -574,7 +574,7 @@ img { max-width: 100%; }
                 <div>科室：{patient?.department || ''} &nbsp; 手术：{surgeryDisplayText || '-'} &nbsp; {getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || ''}</div>
               </div>
             </div>
-            <h2 className="text-2xl font-bold text-center text-slate-800 mb-6">手 术 记 录</h2>
+            <h2 className="hidden print:block text-2xl font-bold text-center text-slate-800 mb-6">手 术 记 录</h2>
             {isEditing ? (
               <div className="space-y-4">
                 <div>
@@ -663,13 +663,13 @@ img { max-width: 100%; }
             <div className="print-header-row">
               <Image src={nailongEmblem} alt="医院院徽" className="print-emblem" />
               <div className="print-hospital-block">
-                 <div className="print-hospital-name">奶龙国第一人民医院</div>
-                 <div className="print-hospital-en">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
+                 <div className="print-hospital-name">奶龙国奶蛙市第一人民医院</div>
+                 <div className="print-hospital-en">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>
               </div>
             </div>
             <div className="print-patient-info">
               <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || '-'} &nbsp; 年龄：{formatAge(patient?.age)}</div>
-              <div>科室：{patient?.department || '-'} &nbsp; 手术：{surgeryDisplayText || '-'} &nbsp; {getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'} &nbsp; 入院：{formatDateTime(patient?.admissionDate)} &nbsp; 出院：{formatDateTime(patient?.dischargeDate) || '未出院'}</div>
+              <div>科室：{patient?.department || '-'} &nbsp; 手术：{surgeryDisplayText || '-'} &nbsp; {getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</div>
             </div>
           </div>
           <h1 className="print-title">手 术 记 录</h1>
@@ -726,7 +726,7 @@ img { max-width: 100%; }
             width: 100%;
             min-height: 100vh;
             background: #fff !important;
-            padding: 12mm 15mm 15mm 18mm;
+            padding: 20mm 18mm;
             box-sizing: border-box;
             font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
             color: #1a202c;
@@ -964,5 +964,4 @@ img { max-width: 100%; }
     </>
   );
 }
-
 

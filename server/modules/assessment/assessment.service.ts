@@ -94,26 +94,29 @@ export class AssessmentService {
     const reliabilityPayload = dto.reliability
       ? { ...(dto.reliability as unknown as Record<string, unknown>), ...(clinicRecordNo ? { clinicRecordNo } : {}) }
       : dto.reliability;
+    /* 数据库 total_score / duration_ms 是 integer 列，DES、SF-36、GIDYQ-AA 这类取均分的量表
+       会算出小数（如 1.5），直接写库会触发 PostgreSQL 22P02，患者端表现为“参数格式错误”。
+       这里统一取整后再写库；报告页会用原始答案重新计分，不影响小数精度展示。 */
     const values: Record<string, unknown> = {
-      scaleKey: dto.scaleKey,
-      scaleName: dto.scaleName,
-      userName: dto.userName,
-      gender: dto.gender,
-      age: dto.age,
-      education: dto.education,
-      maritalStatus: dto.maritalStatus,
-      isAnonymous: dto.isAnonymous,
+      scaleKey: this.safeText(dto.scaleKey, 50) || 'unknown',
+      scaleName: this.safeText(dto.scaleName, 200) || this.safeText(dto.scaleKey, 50) || '未命名量表',
+      userName: this.safeText(dto.userName, 100) || (dto.isAnonymous ? '匿名' : '未填写'),
+      gender: this.safeText(dto.gender, 10) || '未知',
+      age: this.safeText(dto.age, 10) || '未填写',
+      education: this.safeText(dto.education, 20),
+      maritalStatus: this.safeText(dto.maritalStatus, 20),
+      isAnonymous: Boolean(dto.isAnonymous),
       answers: dto.answers as unknown as Record<string, unknown>,
-      totalScore: dto.totalScore,
+      totalScore: this.safeInteger(dto.totalScore),
       factorScores: dto.factorScores as unknown as Record<string, unknown>,
-      resultLevel: dto.resultLevel,
+      resultLevel: this.safeText(dto.resultLevel, 100),
       resultDiagnosis: dto.resultDiagnosis,
       resultSuggestion: dto.resultSuggestion,
       symptomDescription: dto.symptomDescription ?? '',
       reliability: reliabilityPayload !== null
         ? (reliabilityPayload as unknown as Record<string, unknown>)
         : null,
-      durationMs: dto.durationMs,
+      durationMs: this.safeInteger(dto.durationMs, 0),
     };
     if (appUserId) {
       values.appUserId = appUserId;
@@ -597,6 +600,23 @@ export class AssessmentService {
     return this.isValidUuid(value) ? value : undefined;
   }
 
+  /** 截断文本到列长度，避免超长字符串写库失败；空值返回空串。 */
+  private safeText(value: unknown, maxLength: number): string {
+    if (value === null || value === undefined) return '';
+    return String(value).trim().slice(0, maxLength);
+  }
+
+  /**
+   * 整数列安全取值。小数（均分量表总分）四舍五入，NaN/Infinity/非数字回退到 fallback。
+   * total_score、duration_ms 在数据库里是 integer，直接写小数会触发 22P02。
+   */
+  private safeInteger(value: unknown, fallback: number | null = null): number | null {
+    if (value === null || value === undefined || value === '') return fallback;
+    const num = Number(value);
+    if (!Number.isFinite(num)) return fallback;
+    return Math.round(num);
+  }
+
   async getActiveTask(id: string): Promise<AssessmentTask> {
     if (!this.isValidUuid(id)) {
       throw new NotFoundException('任务不存在');
@@ -648,7 +668,9 @@ export class AssessmentService {
     await this.db.insert(assessmentTaskRecords).values({
       taskId: task.id,
       assessmentId,
-      participantKey: dto.participantKey,
+      /* participant_key 为 varchar 非空列：前端未带参与标识时补一个占位值，
+         避免 notNull 约束导致整个提交失败。 */
+      participantKey: this.safeText(dto.participantKey, 100) || `anon-${assessmentId.slice(0, 8)}`,
     });
 
     this.logger.log(`任务测评已提交: task=${task.id}, assessment=${assessmentId}`);

@@ -4,6 +4,8 @@
  * 避免裸英文 key（如 bipolar-disorder）直接显示给用户
  */
 
+import { lookupCustomDiagnosisNameByKeySync } from './custom-diagnosis-store';
+
 export const ICD_DIAGNOSIS_MAP: Record<string, string> = {
   'bipolar-disorder': '双相情感障碍',
   'nervous-vomiting': '神经性呕吐',
@@ -201,8 +203,10 @@ export function getDiagnosisDisplayName(diseaseKey: string, fallback?: string): 
       return fallback;
     }
     const stripped = stripCustomDiagnosisPrefix(diseaseKey);
-    // 纯 uuid / 数字 id 无实际含义，返回友好兜底
+    // 纯 uuid / 数字 id 无实际含义：先查本地登记的真实名称，查不到再兜底
     if (isCustomUuidKey(diseaseKey)) {
+      const registered = lookupCustomDiagnosisNameByKeySync(diseaseKey);
+      if (registered && registered !== diseaseKey) return registered;
       return '自定义诊断';
     }
     return stripped;
@@ -371,10 +375,19 @@ export function formatDiagnosisList(
   if (!list || list.length === 0) return emptyText;
   return list
     .map((item) => {
-      const name = resolveDiagnosisItemName(item) || emptyText;
-      const suspected = item.suspected ?? item.isSuspected ?? false;
+      // 名称自带问号（"抑郁症？"）时剥离问号并视为疑似，避免与"（疑似）"叠加成"？？"
+      const rawName = resolveDiagnosisItemName(item) || emptyText;
+      let name = rawName;
+      let suspected = item.suspected ?? item.isSuspected ?? false;
+      const trailing = name.trim().match(/^([\s\S]*?)([?？]+)$/);
+      if (trailing && trailing[1].trim()) {
+        name = trailing[1].trim();
+        suspected = true;
+      }
+      if (name === '自定义诊断') return '';
       return showSuspected && suspected ? `${name}（疑似）` : name;
     })
+    .filter((s) => s !== '')
     .join(separator);
 }
 
@@ -433,17 +446,33 @@ export function normalizeDiagnosisList(
             })
           : '';
       const mapped = comboPattern || getDiagnosisDisplayName(key);
-      if (mapped && mapped !== key && !isPureEnglishOrCode(mapped) && !isCustomDiagnosisKey(mapped)) {
+      if (mapped && mapped !== key && mapped !== '自定义诊断' && !isPureEnglishOrCode(mapped) && !isCustomDiagnosisKey(mapped)) {
         name = mapped;
       }
     }
 
-    // ③ 自定义诊断字典（按 key 查）
+    // ③ 自定义诊断字典（按 key 查）：显式 lookup → 内存/本地登记表同步查
     if (isCustom && !name) {
-      const lookedUp = options?.customNameLookup?.(key);
+      const lookedUp =
+        options?.customNameLookup?.(key) || lookupCustomDiagnosisNameByKeySync(key);
       if (lookedUp && lookedUp !== key && !isCustomDiagnosisKey(lookedUp)) {
         name = lookedUp;
       }
+    }
+
+    // ③-b 名称结尾自带问号的（AI/手工输入"抑郁症？"），剥离问号并转为"疑似"标记，
+    //     避免与打印层的疑似问号叠加成"？？"
+    let suspected = Boolean(item.isSuspected);
+    const trailing = name.trim().match(/^([\s\S]*?)([?？]+)$/);
+    if (trailing && trailing[1].trim()) {
+      name = trailing[1].trim();
+      suspected = true;
+    }
+    name = name.trim();
+
+    // ③-c 兜底占位名（UUID key 查不到真名时 getDiagnosisDisplayName 会返回"自定义诊断"）
+    if (name === '自定义诊断') {
+      continue;
     }
 
     // ④ 全空才丢弃
@@ -458,7 +487,7 @@ export function normalizeDiagnosisList(
 
     result.push({
       name,
-      isSuspected: Boolean(item.isSuspected),
+      isSuspected: suspected,
     });
   }
 

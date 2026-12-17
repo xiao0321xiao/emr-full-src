@@ -35,6 +35,7 @@ import AdminLoginPage from './pages/Admin/AdminLoginPage';
 import UserLoginPage from './pages/User/UserLoginPage';
 import ForgotPasswordPage from './pages/User/ForgotPasswordPage';
 import PortalPage from './pages/Portal/PortalPage';
+import DoctorIntroPage from './pages/Doctor/DoctorIntroPage';
 import NotFound from './pages/NotFound/NotFound';
 
 // === 重量级页面：React.lazy 按需加载 ===
@@ -50,6 +51,7 @@ const AdminClinicRecordsPage = React.lazy(() => import('./pages/Admin/AdminClini
 const AdminPendingAssessmentsPage = React.lazy(() => import('./pages/Admin/AdminPendingAssessmentsPage'));
 const AdminClinicDetailPage = React.lazy(() => import('./pages/Admin/AdminClinicDetailPage'));
 const AdminPatientManagePage = React.lazy(() => import('./pages/Admin/AdminPatientManagePage'));
+const AdminPortalRequestsPage = React.lazy(() => import('./pages/Admin/AdminPortalRequestsPage'));
 const AdminAssessmentCodesPage = React.lazy(() => import('./pages/Admin/AdminAssessmentCodesPage'));
 
 // Task / SmartSelect / Encyclopedia / Medication / Clinic / User
@@ -67,6 +69,7 @@ const ClinicConsultPage = React.lazy(() => import('./pages/Clinic/ClinicConsultP
 const ClinicRecordPage = React.lazy(() => import('./pages/Clinic/ClinicRecordPage'));
 const ClinicListPage = React.lazy(() => import('./pages/Clinic/ClinicListPage'));
 const ClinicAssessmentTaskPage = React.lazy(() => import('./pages/Clinic/ClinicAssessmentTaskPage'));
+const ClinicReportMailPage = React.lazy(() => import('./pages/Clinic/ClinicReportMailPage'));
 const AssessmentBatchPage = React.lazy(() => import('./pages/Assessment/AssessmentBatchPage'));
 const SelfCheckPage = React.lazy(() => import('./pages/Clinic/SelfCheckPage'));
 const UserMyRecordsPage = React.lazy(() => import('./pages/User/UserMyRecordsPage'));
@@ -76,7 +79,6 @@ const UserProfilePage = React.lazy(() => import('./pages/User/ProfilePage'));
 const HisLayout = React.lazy(() => import('./components/HisLayout'));
 const HisDashboardPage = React.lazy(() => import('./pages/His/Dashboard/HisDashboardPage'));
 const AdmissionPage = React.lazy(() => import('./pages/His/Inpatient/AdmissionPage'));
-const InpatientStationLayout = React.lazy(() => import('./pages/His/Inpatient/InpatientStationLayout'));
 const InpatientListPage = React.lazy(() => import('./pages/His/Inpatient/InpatientListPage'));
 const BedsPage = React.lazy(() => import('./pages/His/Inpatient/BedsPage'));
 const DischargePage = React.lazy(() => import('./pages/His/Inpatient/DischargePage'));
@@ -144,6 +146,8 @@ const EmailRulesPage = React.lazy(() => import('./pages/His/Email/EmailRulesPage
 
 // Hospital 模块
 const HospitalNavPage = React.lazy(() => import('./pages/Hospital/HospitalNavPage'));
+import PatientPortalPage from './pages/PatientPortal/PatientPortalPage';
+import InpatientStationLayout from './pages/Hospital/InpatientStationLayout';
 const EmrLayout = React.lazy(() => import('./pages/Hospital/Emr/EmrLayout'));
 const EmrDashboardPage = React.lazy(() => import('./pages/Hospital/Emr/EmrDashboardPage'));
 const OutpatientEmrPage = React.lazy(() => import('./pages/Hospital/Emr/OutpatientEmrPage'));
@@ -175,12 +179,14 @@ const EmrSurgeryNotePage = React.lazy(() => import('./pages/Hospital/Emr/EmrSurg
 const EmrAnesthesiaNotePage = React.lazy(() => import('./pages/Hospital/Emr/EmrAnesthesiaNotePage'));
 const EmrDischargeSummaryPage = React.lazy(() => import('./pages/Hospital/Emr/EmrDischargeSummaryPage'));
 const EmrDischargeDiagnosisPage = React.lazy(() => import('./pages/Hospital/Emr/EmrDischargeDiagnosisPage'));
+const EmrRecordHomePage = React.lazy(() => import('./pages/Hospital/Emr/EmrRecordHomePage'));
 const EmrDeathRecordPage = React.lazy(() => import('./pages/Hospital/Emr/EmrDeathRecordPage'));
 const EmrDeathDiscussionPage = React.lazy(() => import('./pages/Hospital/Emr/EmrDeathDiscussionPage'));
 const ConsentInvoluntaryPage = React.lazy(() => import('./pages/Hospital/Emr/ConsentInvoluntaryPage'));
 const ConsentNarcoticsPage = React.lazy(() => import('./pages/Hospital/Emr/ConsentNarcoticsPage'));
 const DocCenterPage = React.lazy(() => import('./pages/Hospital/Emr/DocCenterPage'));
 const EmrWorkbenchPage = React.lazy(() => import('./pages/Hospital/Emr/EmrWorkbenchPage'));
+const EmrDocCenterPage = React.lazy(() => import('./pages/Hospital/Emr/EmrDocCenterPage'));
 const DocFormPage = React.lazy(() => import('./pages/Hospital/Emr/DocFormPage'));
 const EmrOutpatientDocsPage = React.lazy(() => import('./pages/Hospital/Emr/EmrOutpatientDocsPage'));
 const EmrInpatientDocsPage = React.lazy(() => import('./pages/Hospital/Emr/EmrInpatientDocsPage'));
@@ -356,6 +362,9 @@ const DoctorsPage = React.lazy(() => import('./pages/Hospital/Appointment/Doctor
 const AppointmentStatsPage = React.lazy(() => import('./pages/Hospital/Appointment/AppointmentStatsPage'));
 const AppointmentPatientsPage = React.lazy(() => import('./pages/Hospital/Appointment/PatientsPage'));
 const AppointmentNoShowPage = React.lazy(() => import('./pages/Hospital/Appointment/NoShowPage'));
+const PortalConfigPage = React.lazy(() => import('./pages/Hospital/Appointment/PortalConfigPage'));
+const PortalAccountsPage = React.lazy(() => import('./pages/Hospital/Appointment/PortalAccountsPage'));
+const OutpatientWorkstationPage = React.lazy(() => import('./pages/Hospital/Outpatient/OutpatientWorkstationPage'));
 const KioskLayout = React.lazy(() => import('./pages/Hospital/Kiosk/KioskLayout'));
 const KioskHomePage = React.lazy(() => import('./pages/Hospital/Kiosk/KioskHomePage'));
 const KioskRegPage = React.lazy(() => import('./pages/Hospital/Kiosk/KioskRegPage'));
@@ -389,7 +398,9 @@ const HisLoginPage = React.lazy(() => import('./pages/His/LoginPage'));
 const HisUserManagementPage = React.lazy(() => import('./pages/His/Platform/UserManagementPage'));
 
 const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
-  { pattern: /^\/$/, title: '心理测评助手' },
+  { pattern: /^\/$/, title: '心理测评' },
+  { pattern: /^\/hospital$/, title: '医院导航' },
+  { pattern: /^\/hospital\/inpatient-station$/, title: '住院工作站' },
   { pattern: /^\/assessment-home$/, title: '心理测评' },
   { pattern: /^\/assessment\/[^/]+$/, title: '心理测评' },
   { pattern: /^\/report\/[^/]+$/, title: '测评报告' },
@@ -413,6 +424,7 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/clinic\/record\//, title: '模拟门诊 - 病历详情' },
   { pattern: /^\/clinic\/my-records$/, title: '模拟门诊 - 我的病历' },
   { pattern: /^\/clinic\/assessment-task$/, title: '模拟门诊 - 测评任务' },
+  { pattern: /^\/clinic\/report-mail$/, title: '模拟门诊 - 测评结果发送' },
   { pattern: /^\/clinic\/self-check$/, title: '内部自检工具' },
   { pattern: /^\/clinic\//, title: '模拟门诊' },
   { pattern: /^\/task\//, title: '测评任务' },
@@ -430,7 +442,6 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/his\/outpatient\/records$/, title: '门诊病历' },
   { pattern: /^\/his\/outpatient\/triage$/, title: '分诊台' },
   { pattern: /^\/his\/inpatient\/admission$/, title: '入院登记' },
-  { pattern: /^\/his\/inpatient\/station$/, title: '住院工作站' },
   { pattern: /^\/his\/inpatient\/list$/, title: '住院患者列表' },
   { pattern: /^\/his\/inpatient\/beds$/, title: '床位管理' },
   { pattern: /^\/his\/inpatient\/discharge$/, title: '出院办理' },
@@ -544,7 +555,7 @@ const getPageTitle = (pathname: string): string => {
       return entry.title;
     }
   }
-  return '奶龙国第一人民医院';
+  return '奶龙国奶蛙市第一人民医院';
 };
 
 const RoutesComponent = () => {
@@ -564,7 +575,7 @@ const RoutesComponent = () => {
 
   React.useEffect(() => {
     const pageTitle = getPageTitle(location.pathname);
-    const fullTitle = `${pageTitle} - 奶龙国第一人民医院`;
+    const fullTitle = `${pageTitle} - 奶龙国奶蛙市第一人民医院`;
     document.title = fullTitle;
     const timer = window.setTimeout(() => {
       document.title = fullTitle;
@@ -608,6 +619,7 @@ const RoutesComponent = () => {
       <Route path="portal" element={<PortalPage />} />
       <Route element={<Layout />}>
         <Route index element={<HomePage />} />
+        <Route path="doctor-intro" element={<DoctorIntroPage />} />
         <Route path="assessment-home" element={<HomePage />} />
         <Route path="assessment-batch/:batchId" element={<AssessmentBatchPage />} />
         <Route path="assessment/:scaleKey" element={<AssessmentPage />} />
@@ -629,6 +641,7 @@ const RoutesComponent = () => {
         <Route path="tasks/:taskId/records/:participantKey" element={<AdminTaskReportPage />} />
         <Route path="patients" element={<AdminPatientManagePage />} />
         <Route path="assessment-codes" element={<AdminAssessmentCodesPage />} />
+        <Route path="portal-requests" element={<AdminPortalRequestsPage />} />
         <Route path="clinic/records" element={<AdminClinicRecordsPage />} />
         <Route path="clinic/pending-assessments" element={<AdminPendingAssessmentsPage />} />
         <Route path="clinic/records/:id" element={<AdminClinicDetailPage />} />
@@ -648,14 +661,14 @@ const RoutesComponent = () => {
         <Route path="clinic/record/:id" element={<ClinicRecordPage />} />
         <Route path="clinic/my-records" element={<ClinicListPage />} />
         <Route path="clinic/assessment-task" element={<ClinicAssessmentTaskPage />} />
+        <Route path="clinic/report-mail" element={<ClinicReportMailPage />} />
         <Route path="clinic/self-check" element={<SelfCheckPage />} />
+        <Route path="patient/*" element={<PatientPortalPage />} />
         <Route path="his/login" element={<HisLoginPage />} />
         <Route path="his" element={<HisAuthGuard><HisLayout /></HisAuthGuard>}>
           <Route index element={<HisDashboardPage />} />
           <Route path="dashboard" element={<HisDashboardPage />} />
           <Route path="inpatient" element={<InpatientListPage />} />
-          <Route path="inpatient/station" element={<Navigate to="/hospital/inpatient-station" replace />} />
-          <Route path="inpatient/station/*" element={<Navigate to="/hospital/inpatient-station" replace />} />
           <Route path="inpatient/admission" element={<AdmissionPage />} />
           <Route path="inpatient/beds" element={<BedsPage />} />
           <Route path="inpatient/discharge" element={<DischargePage />} />
@@ -736,11 +749,13 @@ const RoutesComponent = () => {
         </Route>
         <Route path="hospital" element={<HisAuthGuard><Outlet /></HisAuthGuard>}>
           <Route index element={<HospitalNavPage />} />
-          {/* 住院工作站：独立板块，只带自己的左侧目录，不套 HIS 全站菜单 */}
+          <Route path="outpatient" element={<OutpatientWorkstationPage />} />
+          {/* 住院工作站独立板块：路由完全沿用旧版 /hospital/inpatient-station，页面复用 EMR 各文书 */}
           <Route path="inpatient-station" element={<InpatientStationLayout />}>
             <Route index element={<EmrWorkbenchPage />} />
+            <Route path="doc-center" element={<EmrDocCenterPage />} />
             <Route path="admission" element={<AdmissionPage />} />
-            <Route path="list" element={<InpatientListPage />} />
+            <Route path="list" element={<InpatientEmrPage settingsMode />} />
             <Route path="beds" element={<BedsPage />} />
             <Route path="discharge" element={<DischargePage />} />
             <Route path="transfer" element={<TransferPage />} />
@@ -759,6 +774,7 @@ const RoutesComponent = () => {
             <Route path="emr/admission-note" element={<EmrAdmissionNotePage />} />
             <Route path="emr/discharge-summary" element={<EmrDischargeSummaryPage />} />
             <Route path="emr/discharge-diagnosis" element={<EmrDischargeDiagnosisPage />} />
+            <Route path="emr/record-home" element={<EmrRecordHomePage />} />
             <Route path="emr/consent/surgery" element={<ConsentSurgeryPage />} />
             <Route path="emr/consent/anesthesia" element={<ConsentAnesthesiaPage />} />
             <Route path="emr/consent/special" element={<ConsentSpecialPage />} />
@@ -766,12 +782,6 @@ const RoutesComponent = () => {
             <Route path="emr/consent/critical" element={<ConsentCriticalPage />} />
             <Route path="emr/consent/involuntary" element={<ConsentInvoluntaryPage />} />
             <Route path="emr/consent/narcotics" element={<ConsentNarcoticsPage />} />
-            <Route path="doctor/orders" element={<OrdersPage />} />
-            <Route path="doctor/progress" element={<ProgressPage />} />
-            <Route path="nurse/execute" element={<ExecutePage />} />
-            <Route path="nurse/vital" element={<VitalPage />} />
-            <Route path="nurse/nursing" element={<NursingPage />} />
-            <Route path="nurse/bed-board" element={<BedBoardPage />} />
             <Route path="orders" element={<EmrOrdersPage />} />
             <Route path="orders/long-term" element={<EmrLongTermOrdersPage />} />
             <Route path="orders/temporary" element={<EmrTemporaryOrdersPage />} />
@@ -1149,6 +1159,8 @@ const RoutesComponent = () => {
             <Route path="stats" element={<AppointmentStatsPage />} />
             <Route path="patients" element={<AppointmentPatientsPage />} />
             <Route path="no-show" element={<AppointmentNoShowPage />} />
+            <Route path="portal-config" element={<PortalConfigPage />} />
+            <Route path="portal-accounts" element={<PortalAccountsPage />} />
           </Route>
           <Route path="medical-affairs" element={<MedicalAffairsLayout />}>
             <Route index element={<Navigate to="docs" replace />} />
@@ -1240,3 +1252,4 @@ const RoutesComponent = () => {
 };
 
 export default RoutesComponent;
+

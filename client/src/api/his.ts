@@ -223,7 +223,7 @@ export async function getInpatient(id: string): Promise<HisInpatient> {
 }
 
 function getHisHeaders(): Record<string, string> {
-  const token = localStorage.getItem('his_token');
+  const token = sessionStorage.getItem('his_token');
   return token ? { 'x-his-token': token } : {};
 }
 
@@ -252,6 +252,26 @@ export async function updateInpatientDiagnosis(
   diagnosis: string,
 ): Promise<HisInpatient> {
   const res = await axiosForBackend.patch(`/api/his/inpatients/${id}/diagnosis`, { diagnosis });
+  return res.data;
+}
+
+/** 在院患者页「住院设置」：诊断/起止时间/状态/医师分工一次性保存 */
+export async function updateInpatientSettings(
+  id: string,
+  data: {
+    admissionDate?: string;
+    dischargeDate?: string;
+    outpatientDiagnosis?: string;
+    admissionDiagnosis?: string;
+    dischargeDiagnosis?: string;
+    diagnosis?: string;
+    status?: 'admitted' | 'discharged';
+    superiorDoctor?: string;
+    attendingDoctor?: string;
+    primaryDoctor?: string;
+  },
+): Promise<HisInpatient> {
+  const res = await axiosForBackend.patch(`/api/his/inpatients/${id}/settings`, data);
   return res.data;
 }
 
@@ -341,55 +361,7 @@ export async function listPharmacyOrders(params?: {
 
 export async function listProgressNotes(inpatientId: string): Promise<HisProgressNote[]> {
   const res = await axiosForBackend.get('/api/his/progress-notes', { params: { inpatientId } });
-  const rows: HisProgressNote[] = Array.isArray(res.data) ? res.data : [];
-  /* 后端早期版本没有按 inpatientId 收窄，会返回全部患者的病程；这里再按归属硬拦一次，
-     避免切换患者后把上一位患者的病程显示到当前患者名下。
-     没有归属字段的旧记录不能放行：一旦放行，所有患者的病程都会挂到当前患者名下，
-     正是“给一个患者写病程，切到哪个患者都能看到”的原因。 */
-  const ownerIds = new Set<string>([
-    String(inpatientId),
-    `IN_${inpatientId}_1`,
-    `IN_${inpatientId}`,
-  ]);
-  const owned = rows.filter((n) => {
-    const owner = (n as any).inpatientId || (n as any).inpatient_id || (n as any).patientId;
-    return Boolean(owner) && ownerIds.has(String(owner));
-  });
-  /* 同一患者、同一记录时间、正文完全相同的条目属于重复保存（历史测试/连点保存产生），
-     列表只保留最早一条，避免病程页和合并成册出现多条一模一样的记录。 */
-  const seen = new Set<string>();
-  const deduped = owned.filter((n) => {
-    /* 连点保存/旧模板会生成“只差一个空栏目”的记录，例如多出“生命体征：（此处留空）”。
-       这类空栏目没有临床内容，归一化后再判重，避免同一时间显示多条近似重复病程。 */
-    const normalized = String((n as any).content || '')
-      .replace(/<[^>]+>/g, '')
-      .replace(/[^，。；、\n]{1,12}[：:]\s*[（(]\s*此处留空\s*[）)]/g, '')
-      .replace(/[（(]?\s*此处留空\s*[）)]?/g, '')
-      .replace(/[\s，。；、：,.!?！？;:（）()“”"']/g, '');
-    const key = `${(n as any).noteTime || ''}|${normalized}`;
-    if (seen.has(key)) return false;
-    seen.add(key);
-    return true;
-  });
-  /* 旧模板的空栏目占位符会原样显示在病程正文里（如“生命体征：（此处留空）”），
-     展示前统一清掉，保留其余正常段落；不删除后端原始记录。 */
-  return deduped.map((n) => ({
-    ...n,
-    content: stripProgressNotePlaceholders((n as any).content || ''),
-  })) as HisProgressNote[];
-}
-
-/** 清掉病程正文中旧模板遗留的空栏目占位符，仅用于展示，不回写后端。 */
-export function stripProgressNotePlaceholders(content: string): string {
-  return String(content || '')
-    .replace(/[^，。；、\n<]{1,12}[：:]\s*[（(]\s*此处留空\s*[）)]/g, '')
-    .replace(/[（(]?\s*此处留空\s*[）)]?/g, '')
-    .replace(/[，、；]\s*(\n|$)/g, '$1')
-    .replace(/[，、；：]\s*。/g, '。')
-    .replace(/。{2,}/g, '。')
-    .replace(/，{2,}/g, '，')
-    .replace(/\n{3,}/g, '\n\n')
-    .trim();
+  return res.data;
 }
 
 export async function createProgressNote(data: CreateHisProgressNoteRequest): Promise<{ id: string }> {
@@ -565,7 +537,7 @@ export async function login(data: HisLoginRequest): Promise<HisLoginResponse> {
 }
 
 export async function logout(): Promise<{ success: boolean }> {
-  const token = localStorage.getItem('his_token') || '';
+  const token = sessionStorage.getItem('his_token') || '';
   const res = await axiosForBackend.post('/api/his/auth/logout', {}, {
     headers: { 'x-his-token': token },
   });
@@ -573,7 +545,7 @@ export async function logout(): Promise<{ success: boolean }> {
 }
 
 export async function getMe(): Promise<HisUser> {
-  const token = localStorage.getItem('his_token') || '';
+  const token = sessionStorage.getItem('his_token') || '';
   const res = await axiosForBackend.get('/api/his/auth/me', {
     headers: { 'x-his-token': token },
   });
@@ -641,7 +613,7 @@ export interface CleanupTestDataResult {
 
 export async function cleanupTestData(): Promise<CleanupTestDataResult> {
   const res = await axiosForBackend.post('/api/his/admin/cleanup-test-data', {}, {
-    headers: { 'x-his-token': localStorage.getItem('his_token') || '' },
+    headers: { 'x-his-token': sessionStorage.getItem('his_token') || '' },
   });
   return res.data;
 }
@@ -874,7 +846,7 @@ export async function listInsurancePolicies(): Promise<HisInsurancePoliciesRespo
 // ========== 入院申请 ==========
 
 function getHisToken(): string {
-  return localStorage.getItem('his_token') || '';
+  return sessionStorage.getItem('his_token') || '';
 }
 
 export async function createAdmissionRequest(

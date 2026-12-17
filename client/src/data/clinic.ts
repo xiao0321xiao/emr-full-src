@@ -1207,6 +1207,10 @@ export interface ClinicRecord {
   department: string;
   departments: string[];
   patientName: string;
+  /** 住院患者扫码作答时带出的床号（门诊病历可为空） */
+  bedNo?: string;
+  /** 住院患者扫码作答时带出的住院号（门诊病历可为空） */
+  inpatientNo?: string;
   gender: string;
   age: string;
   phone: string;
@@ -1264,8 +1268,7 @@ export const DEPARTMENTS = [
   { key: 'pediatrics', name: '儿科' },
   { key: 'emergency', name: '急诊科' },
   { key: 'general-practice', name: '全科医学科' },
-  { key: 'psychiatry', name: '精神科' },
-  { key: 'psychology', name: '心理科' },
+  { key: 'psychiatry', name: '精神病学科' },
   { key: 'neurology', name: '神经内科' },
   { key: 'cardiology', name: '心血管内科' },
   { key: 'respiratory', name: '呼吸内科' },
@@ -1298,38 +1301,12 @@ export const DEPARTMENTS = [
   { key: 'ultrasound', name: '超声科' },
   { key: 'pathology', name: '病理科' },
   // —— 以下为细分专科 ——
-  { key: 'sleep-medicine', name: '睡眠医学科' },
-  { key: 'psychosomatic-medicine', name: '心身医学科' },
   { key: 'pain', name: '疼痛科' },
   { key: 'clinical-nutrition', name: '临床营养科' },
   { key: 'dermatology-std', name: '皮肤性病科' },
   { key: 'infectious-disease', name: '感染科' },
   { key: 'tuberculosis', name: '结核科' },
-  { key: 'mental-health-center', name: '精神卫生中心' },
   { key: 'forensic-psychiatry', name: '司法鉴定科' },
-  { key: 'psychotherapy-clinic', name: '心理治疗门诊' },
-  { key: 'drug-dependence', name: '药物依赖科' },
-  { key: 'alcohol-treatment', name: '戒酒门诊' },
-  { key: 'smoking-cessation', name: '戒烟门诊' },
-  { key: 'methadone-clinic', name: '美沙酮门诊' },
-  { key: 'geriatric-psychiatry', name: '老年精神科' },
-  { key: 'child-psychiatry', name: '儿童精神科' },
-  { key: 'adolescent-psychology', name: '青少年心理门诊' },
-  { key: 'psychosomatic-ward', name: '心身病房' },
-  { key: 'mood-disorders', name: '情感障碍门诊' },
-  { key: 'early-psychosis', name: '早期精神病门诊' },
-  { key: 'crisis-intervention', name: '心理危机干预' },
-  { key: 'neuropsychology', name: '神经心理门诊' },
-  { key: 'brain-function-lab', name: '脑功能检查室' },
-  { key: 'mect-treatment', name: 'MECT治疗室' },
-  { key: 'rtms-treatment', name: 'rTMS治疗室' },
-  { key: 'psychological-counseling', name: '心理咨询门诊' },
-  { key: 'marriage-family-therapy', name: '婚姻家庭咨询门诊' },
-  { key: 'student-psychology', name: '学生心理门诊' },
-  { key: 'occupational-psychology', name: '职业心理门诊' },
-  { key: 'hypnotherapy', name: '催眠治疗门诊' },
-  { key: 'biofeedback-therapy', name: '生物反馈治疗门诊' },
-  { key: 'recreational-therapy', name: '工娱治疗门诊' },
   { key: 'geriatrics', name: '老年病科' },
   { key: 'internal-medicine', name: '普通内科' },
   { key: 'thoracic-surgery', name: '胸外科' },
@@ -1450,18 +1427,6 @@ export const DEPARTMENTS = [
   { key: 'medical-oncology', name: '肿瘤内科' },
   { key: 'surgical-oncology', name: '肿瘤外科' },
   { key: 'palliative-care', name: '姑息治疗科' },
-  { key: 'psychopharmacology', name: '精神药理专科' },
-  { key: 'eating-disorders', name: '进食障碍门诊' },
-  { key: 'obsessive-compulsive-disorder', name: '强迫症门诊' },
-  { key: 'autism-spectrum', name: '孤独症谱系障碍门诊' },
-  { key: 'adhd-clinic', name: '注意缺陷多动障碍门诊' },
-  { key: 'senile-dementia', name: '老年痴呆门诊' },
-  { key: 'sexual-psychology', name: '性心理门诊' },
-  { key: 'trauma-psychotherapy', name: '创伤心理治疗门诊' },
-  { key: 'sandplay-therapy', name: '沙盘治疗门诊' },
-  { key: 'art-therapy', name: '艺术治疗门诊' },
-  { key: 'dance-therapy', name: '舞动治疗门诊' },
-  { key: 'music-therapy', name: '音乐治疗门诊' },
 
   // ===== 2026-10-30 扩展补充 =====
   { key: 'preventive-care', name: '预防保健科' },
@@ -1471,7 +1436,6 @@ export const DEPARTMENTS = [
   { key: 'mri-room', name: 'MRI室' },
   { key: 'nuclear-medicine', name: '核医学科' },
   { key: 'nutrition', name: '营养科' },
-  { key: 'clinical-psychology', name: '临床心理科' },
   { key: 'day-ward', name: '日间病房' },
   { key: 'day-surgery', name: '日间手术室' },
   { key: 'home-bed-ward', name: '家庭病床科' },

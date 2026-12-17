@@ -7,8 +7,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 
-const HOSPITAL_NAME_CN = '奶龙国第一人民医院';
-const HOSPITAL_NAME_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+const HOSPITAL_NAME_CN = '奶龙国奶蛙市第一人民医院';
+const HOSPITAL_NAME_EN = "NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL";
 
 const APP_BASE_URL = process.env.APP_BASE_URL || '';
 
@@ -285,7 +285,7 @@ export function buildEmailTemplateHtml(params: BuildTemplateParams): string {
           <tr>
             <td style="padding: 24px 30px 8px 30px; text-align: center;">
               <h1 style="margin: 0; font-size: 22px; font-weight: bold; color: #1a202c; line-height: 1.4;">
-                【奶龙国第一人民医院】${escapeHtml(title)}
+                【奶龙国奶蛙市第一人民医院】${escapeHtml(title)}
               </h1>
             </td>
           </tr>

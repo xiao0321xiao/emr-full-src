@@ -219,7 +219,7 @@ const AdminReportPage: React.FC = () => {
                   scaleKey={record.scaleKey}
                   scale={scale}
                   record={record}
-                  showReliability={true}
+                  showReliability={false}
                   editable
                   testerName={testerName || undefined}
                   reviewerName={reviewerName || undefined}
@@ -368,7 +368,7 @@ const AdminReportPage: React.FC = () => {
                     scaleKey={record.scaleKey}
                     scale={scale}
                     record={record}
-                    showReliability={true}
+                    showReliability={false}
                     editable
                     testerName={testerName || undefined}
                     reviewerName={reviewerName || undefined}

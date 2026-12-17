@@ -1,7 +1,6 @@
-import { getLocalDateString } from '@client/src/utils/format-cn-datetime';
 import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
-import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
+import {deriveWardFromDept, getPatientNoLabel, normalizeDepartmentName } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   FileText,
@@ -139,7 +138,7 @@ export default function EmrReadmissionPage() {
 
       // 如果是住院患者，尝试从后端补充
       let backendHistory: PastAdmissionItem[] = [];
-      if (patient.id) {
+      if (patient.inpatientNo && patient.patientType !== '门诊') {
         try {
           backendHistory = await getAdmissionHistoryFromBackend(patient.id);
         } catch {
@@ -161,8 +160,8 @@ export default function EmrReadmissionPage() {
       merged.sort((a, b) => (a.admissionDate < b.admissionDate ? -1 : 1));
 
       const currentAdmitDate = patient.admissionDate
-        ? getLocalDateString(new Date(patient.admissionDate))
-        : getLocalDateString();
+        ? new Date(patient.admissionDate).toISOString().slice(0, 10)
+        : new Date().toISOString().slice(0, 10);
       const filtered = merged.filter((item) => item.admissionDate < currentAdmitDate);
 
       setPastAdmissions(filtered);
@@ -323,8 +322,8 @@ export default function EmrReadmissionPage() {
   };
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || '奶龙国第一人民医院';
-    const hEn = hospitalEnName || "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+    const hName = hospitalName || '奶龙国奶蛙市第一人民医院';
+    const hEn = hospitalEnName || "NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL";
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
@@ -390,7 +389,7 @@ export default function EmrReadmissionPage() {
       { label: '姓名', value: patient?.name || '' },
       { label: '性别', value: patient?.gender || '' },
       { label: '年龄', value: formatAge(patient?.age) },
-      { label: '科别', value: patient?.department || '' },
+      { label: '科别', value: normalizeDepartmentName(patient?.department) },
       { label: '病区', value: ward || '' },
       { label: '床号', value: bedNo || '' },
       { label: patientNoLabel, value: patientNo || '' },
@@ -750,4 +749,3 @@ export default function EmrReadmissionPage() {
     </div>
   );
 }
-

@@ -86,7 +86,7 @@ const statusColors: Record<string, string> = {
   cancelled: 'bg-red-100 text-red-600',
 };
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function StocktakePage() {

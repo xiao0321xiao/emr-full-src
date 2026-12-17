@@ -37,7 +37,7 @@ import {
 } from 'class-validator';
 import { Type, Transform } from 'class-transformer';
 import type { Request, Response } from 'express';
-
+import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import { Logger } from '@nestjs/common';
 import { HisService } from './his.service';
 import type {
@@ -2323,18 +2323,21 @@ export class HisController {
   }
 
   // 新增床位
+  @NeedLogin()
   @Post('beds')
   async createBed(@Body() dto: CreateBedDto) {
     return this.hisService.createBed(dto);
   }
 
   // 更新床位
+  @NeedLogin()
   @Patch('beds/:id')
   async updateBed(@Param('id') id: string, @Body() dto: UpdateBedDto) {
     return this.hisService.updateBed(id, dto);
   }
 
   // 删除床位
+  @NeedLogin()
   @Delete('beds/:id')
   async deleteBed(@Param('id') id: string) {
     await this.hisService.deleteBed(id);
@@ -2342,18 +2345,21 @@ export class HisController {
   }
 
   // 预约床位（empty → reserved）
+  @NeedLogin()
   @Post('beds/:id/reserve')
   async reserveBed(@Param('id') id: string, @Body() dto: ReserveBedDto) {
     return this.hisService.reserveBed(id, dto);
   }
 
   // 占用床位（入院时，reserved/empty → occupied）
+  @NeedLogin()
   @Post('beds/:id/occupy')
   async occupyBed(@Param('id') id: string, @Body() dto: OccupyBedDto) {
     return this.hisService.occupyBed(id, dto);
   }
 
   // 释放床位（出院/退床，occupied/reserved → empty）
+  @NeedLogin()
   @Post('beds/:id/release')
   async releaseBed(@Param('id') id: string, @Body() dto: ReleaseBedDto) {
     return this.hisService.releaseBed(id, dto);
@@ -2422,6 +2428,7 @@ export class HisController {
   }
 
   // 修改住院患者床位（含病区调整），同时联动更新新旧床位状态
+  @NeedLogin()
   @Patch('inpatients/:id/bed')
   async updateInpatientBed(
     @Param('id') id: string,
@@ -2581,23 +2588,6 @@ export class HisController {
     });
   }
 
-  // 麻醉记录（EMR 与 HIS 共用，服务端持久化）
-  @Get('anesthesia-records')
-  async listAnesthesiaRecords(@Query('patientId') patientId?: string) {
-    return this.hisService.listAnesthesiaRecords(patientId);
-  }
-
-  @Post('anesthesia-records')
-  async saveAnesthesiaRecord(@Body() dto: any) {
-    return this.hisService.saveAnesthesiaRecord(dto);
-  }
-
-  @Delete('anesthesia-records/:id')
-  async deleteAnesthesiaRecord(@Param('id') id: string): Promise<{ success: boolean }> {
-    await this.hisService.deleteAnesthesiaRecord(id);
-    return { success: true };
-  }
-
   // 查询检查申请单列表，可按类型、状态、患者、收费状态过滤
   @Get('exam-requests')
   async listExamRequests(
@@ -2692,6 +2682,7 @@ export class HisController {
   }
 
   // 病案管理统计：在架病历、本月出院、待归档、借阅中
+  @NeedLogin()
   @Get('statistics/medical-records')
   async getMedicalRecordsStatistics(): Promise<MedicalRecordsStatisticsResponse> {
     return this.hisService.getMedicalRecordsStatistics();
@@ -2762,6 +2753,7 @@ export class HisController {
   }
 
   // 批量生成乐姓医务人员
+  @NeedLogin()
   @Post('users/batch-generate')
   async batchGenerateUsers(
     @Body() dto: BatchGenerateUsersDto,
@@ -2824,25 +2816,6 @@ export class HisController {
   async deleteDepartment(@Param('id') id: string): Promise<{ success: boolean }> {
     await this.hisService.deleteDepartment(id);
     return { success: true };
-  }
-
-  // 科室扩展字段（地点/电话/主任/床位数/状态）
-  @Get('departments/extras')
-  async listDepartmentExtras(): Promise<Record<string, Record<string, unknown>>> {
-    return this.hisService.listDepartmentExtras();
-  }
-
-  @Patch('departments/:id/extra')
-  async saveDepartmentExtra(
-    @Param('id') id: string,
-    @Body() dto: Record<string, unknown>,
-  ): Promise<{ success: boolean }> {
-    return this.hisService.saveDepartmentExtra(id, dto);
-  }
-
-  @Delete('departments/:id/extra')
-  async deleteDepartmentExtra(@Param('id') id: string): Promise<{ success: boolean }> {
-    return this.hisService.deleteDepartmentExtra(id);
   }
 
   // ========== 药品库存管理 ==========
@@ -2941,193 +2914,9 @@ export class HisController {
     return this.hisService.refundRegistration(id);
   }
 
-  @Patch('registrations/:id/triage-status')
-  async updateRegistrationTriageStatus(
-    @Param('id') id: string,
-    @Body() dto: { status?: string },
-  ): Promise<Record<string, unknown>> {
-    return this.hisService.updateRegistrationTriageStatus(id, String(dto.status ?? ''));
-  }
-
   @Delete('registrations/:id')
   async deleteRegistration(@Param('id') id: string): Promise<{ success: boolean }> {
     return this.hisService.deleteRegistration(id);
-  }
-
-  @Get('emergency-patients')
-  async listEmergencyPatients(): Promise<Record<string, unknown>[]> {
-    return this.hisService.listEmergencyPatients();
-  }
-
-  @Post('emergency-patients')
-  async createEmergencyPatient(@Body() dto: Record<string, unknown>): Promise<Record<string, unknown>> {
-    return this.hisService.createEmergencyPatient(dto);
-  }
-
-  @Patch('emergency-patients/:id')
-  async updateEmergencyPatient(
-    @Param('id') id: string,
-    @Body() dto: Record<string, unknown>,
-  ): Promise<Record<string, unknown>> {
-    return this.hisService.updateEmergencyPatient(id, dto);
-  }
-
-  @Delete('emergency-patients/:id')
-  async deleteEmergencyPatient(@Param('id') id: string): Promise<{ success: boolean }> {
-    return this.hisService.deleteEmergencyPatient(id);
-  }
-
-  @Get('drug-dict')
-  async listDrugDictEntries(): Promise<Record<string, unknown>[]> {
-    return this.hisService.listDrugDictEntries();
-  }
-
-  @Post('drug-dict')
-  async createDrugDictEntry(@Body() dto: Record<string, unknown>): Promise<Record<string, unknown>> {
-    return this.hisService.createDrugDictEntry(dto);
-  }
-
-  @Delete('drug-dict/:id')
-  async deleteDrugDictEntry(@Param('id') id: string): Promise<{ success: boolean }> {
-    return this.hisService.deleteDrugDictEntry(id);
-  }
-
-  @Get('treatment-items')
-  async getTreatmentItems(): Promise<Record<string, unknown>[]> {
-    return this.hisService.getTreatmentItems();
-  }
-
-  @Put('treatment-items')
-  async saveTreatmentItems(
-    @Body() body: Record<string, unknown>[],
-  ): Promise<{ success: boolean; count: number }> {
-    return this.hisService.saveTreatmentItems(body);
-  }
-
-  @Get('operating-rooms')
-  async getOperatingRooms(): Promise<Record<string, unknown>[]> {
-    return this.hisService.getOperatingRooms();
-  }
-
-  @Put('operating-rooms')
-  async saveOperatingRooms(
-    @Body() body: Record<string, unknown>[],
-  ): Promise<{ success: boolean; count: number }> {
-    return this.hisService.saveOperatingRooms(body);
-  }
-
-  @Get('preop-visits')
-  async getPreopVisits(): Promise<Record<string, unknown>[]> {
-    return this.hisService.getPreopVisits();
-  }
-
-  @Put('preop-visits')
-  async savePreopVisits(
-    @Body() body: Record<string, unknown>[],
-  ): Promise<{ success: boolean; count: number }> {
-    return this.hisService.savePreopVisits(body);
-  }
-
-  @Get('or-billing')
-  async getOrBilling(): Promise<{ items: Record<string, unknown>[]; bills: Record<string, unknown>[] }> {
-    return this.hisService.getOrBilling();
-  }
-
-  @Put('or-billing')
-  async saveOrBilling(
-    @Body() body: { items?: unknown; bills?: unknown },
-  ): Promise<{ success: boolean; itemCount: number; billCount: number }> {
-    return this.hisService.saveOrBilling(body);
-  }
-
-  @Get('pacu-records')
-  async getPacuRecords(): Promise<Record<string, unknown>[]> {
-    return this.hisService.getPacuRecords();
-  }
-
-  @Put('pacu-records')
-  async savePacuRecords(
-    @Body() body: Record<string, unknown>[],
-  ): Promise<{ success: boolean; count: number }> {
-    return this.hisService.savePacuRecords(body);
-  }
-
-  @Get('surgery-records')
-  async getSurgeryRecords(): Promise<Record<string, unknown>[]> {
-    return this.hisService.getSurgeryRecords();
-  }
-
-  @Put('surgery-records')
-  async saveSurgeryRecords(
-    @Body() body: Record<string, unknown>[],
-  ): Promise<{ success: boolean; count: number }> {
-    return this.hisService.saveSurgeryRecords(body);
-  }
-
-  @Get('or-consumables')
-  async getOrConsumables(): Promise<{ consumables: Record<string, unknown>[]; purchaseOrders: Record<string, unknown>[]; outboundRecords: Record<string, unknown>[] }> {
-    return this.hisService.getOrConsumables();
-  }
-
-  @Put('or-consumables')
-  async saveOrConsumables(
-    @Body() body: { consumables?: unknown; purchaseOrders?: unknown; outboundRecords?: unknown },
-  ): Promise<{ success: boolean; consumableCount: number; orderCount: number; outboundCount: number }> {
-    return this.hisService.saveOrConsumables(body);
-  }
-
-  @Get('anesthesia-session')
-  async getAnesthesiaSession(): Promise<{ patient: Record<string, unknown> | null; vitalRecords: Record<string, unknown>[]; drugRecords: Record<string, unknown>[] }> {
-    return this.hisService.getAnesthesiaSession();
-  }
-
-  @Put('anesthesia-session')
-  async saveAnesthesiaSession(
-    @Body() body: { patient?: unknown; vitalRecords?: unknown; drugRecords?: unknown },
-  ): Promise<{ success: boolean; vitalCount: number; drugCount: number }> {
-    return this.hisService.saveAnesthesiaSession(body);
-  }
-
-  @Get('pending-admissions')
-  async getPendingAdmissions(): Promise<{ certificates: Record<string, unknown>[]; transfers: Record<string, unknown>[] }> {
-    return this.hisService.getPendingAdmissions();
-  }
-
-  @Put('pending-admissions')
-  async savePendingAdmissions(
-    @Body() body: { certificates?: unknown; transfers?: unknown },
-  ): Promise<{ success: boolean; certificateCount: number; transferCount: number }> {
-    return this.hisService.savePendingAdmissions(body);
-  }
-
-  @Get('discharge-meds')
-  async getDischargeMeds(): Promise<Record<string, Record<string, unknown>[]>> {
-    return this.hisService.getDischargeMeds();
-  }
-
-  @Put('discharge-meds')
-  async saveDischargeMeds(
-    @Body() body: Record<string, unknown>,
-  ): Promise<{ success: boolean; patientCount: number }> {
-    return this.hisService.saveDischargeMeds(body);
-  }
-
-  @Get('fee-details/:id')
-  async getFeeDetail(@Param('id') id: string): Promise<Record<string, unknown> | null> {
-    return this.hisService.getFeeDetail(id);
-  }
-
-  @Put('fee-details/:id')
-  async saveFeeDetail(
-    @Param('id') id: string,
-    @Body() body: Record<string, unknown>,
-  ): Promise<{ success: boolean }> {
-    return this.hisService.saveFeeDetail(id, body);
-  }
-
-  @Delete('fee-details/:id')
-  async deleteFeeDetail(@Param('id') id: string): Promise<{ success: boolean }> {
-    return this.hisService.deleteFeeDetail(id);
   }
 
   // 查询采购入库单列表（旧接口，兼容用）
@@ -3364,6 +3153,7 @@ export class HisController {
   // ========== 管理员：测试数据清理 ==========
 
   // 清理全站测试数据（患者、病历、申请单等），保留指定演示数据
+  @NeedLogin()
   @Post('admin/cleanup-test-data')
   async cleanupTestData(@Req() req: Request) {
     const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
@@ -3382,6 +3172,7 @@ export class HisController {
   // ========== 模拟门诊病历管理 ==========
 
   // 分页查询所有模拟门诊病历（支持按姓名/病历号搜索、按科室筛选）
+  @NeedLogin()
   @Get('clinic-records')
   async listClinicRecords(
     @Req() req: Request,
@@ -3401,6 +3192,7 @@ export class HisController {
   }
 
   // 查询重复病历分组（静态路由必须在 :id 之前）
+  @NeedLogin()
   @Get('clinic-records/duplicates')
   async getDuplicateClinicRecords(
     @Req() req: Request,
@@ -3411,6 +3203,7 @@ export class HisController {
   }
 
   // 合并重复病历（静态路由必须在 :id 之前）
+  @NeedLogin()
   @Post('clinic-records/merge')
   async mergeDuplicateClinicRecords(
     @Req() req: Request,
@@ -3422,6 +3215,7 @@ export class HisController {
   }
 
   // 获取单条模拟门诊病历详情
+  @NeedLogin()
   @Get('clinic-records/:id')
   async getClinicRecord(
     @Req() req: Request,
@@ -3433,6 +3227,7 @@ export class HisController {
   }
 
   // 更新模拟门诊病历
+  @NeedLogin()
   @Patch('clinic-records/:id')
   async updateClinicRecord(
     @Req() req: Request,
@@ -3446,6 +3241,7 @@ export class HisController {
   }
 
   // 批量删除门诊病历（必须在 /:id 之前，否则 batch 会被当作 id 匹配）
+  @NeedLogin()
   @Delete('clinic-records/batch')
   async batchDeleteClinicRecords(
     @Req() req: Request,
@@ -3458,6 +3254,7 @@ export class HisController {
   }
 
   // 质控列表（按状态筛选门诊病历）
+  @NeedLogin()
   @Get('qc/clinic-records')
   async listQcClinicRecords(
     @Req() req: Request,
@@ -3481,43 +3278,22 @@ export class HisController {
     );
   }
 
-  // 门诊质控评分元数据（列表页回显已评分的等级/分数）
-  @Get('qc/clinic-scores')
-  async listClinicQcScores(@Req() req: Request): Promise<Record<string, any>> {
-    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
-    await this.hisService.getCurrentUser(token);
-    return this.hisService.listClinicQcMeta();
-  }
-
   // 质控通过
+  @NeedLogin()
   @Post('qc/clinic-records/:id/approve')
   async approveClinicRecordQc(
     @Req() req: Request,
     @Param('id') id: string,
-    @Body() dto: {
-      comment?: string;
-      score?: number;
-      qcLevel?: string;
-      qcDoctor?: string;
-      suggestions?: string;
-    },
+    @Body() dto: { comment?: string },
   ): Promise<{ success: boolean }> {
     const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
     await this.hisService.getCurrentUser(token);
     await this.hisService.approveClinicRecordQc(id, dto.comment);
-    await this.hisService.saveClinicQcMeta(id, {
-      status: '已完成',
-      score: Number(dto.score) || 0,
-      qcLevel: dto.qcLevel || '',
-      qcOpinion: dto.comment || '',
-      qcDoctor: dto.qcDoctor || '',
-      suggestions: dto.suggestions || dto.comment || '',
-      qcTime: new Date().toISOString().slice(0, 10),
-    });
     return { success: true };
   }
 
   // 质控驳回
+  @NeedLogin()
   @Post('qc/clinic-records/:id/reject')
   async rejectClinicRecordQc(
     @Req() req: Request,
@@ -3531,6 +3307,7 @@ export class HisController {
   }
 
   // 删除门诊病历
+  @NeedLogin()
   @Delete('clinic-records/:id')
   async deleteClinicRecord(
     @Req() req: Request,
@@ -3543,6 +3320,7 @@ export class HisController {
   }
 
   // 新增门诊病历
+  @NeedLogin()
   @Post('clinic-records')
   async createClinicRecord(
     @Req() req: Request,
@@ -3707,14 +3485,12 @@ export class HisController {
   // 住院证列表
   @Get('hospital-certificates')
   async listHospitalCertificates(
-    @Req() req: Request,
     @Query('page') page: string = '1',
     @Query('pageSize') pageSize: string = '20',
     @Query('patientName') patientName?: string,
     @Query('department') department?: string,
     @Query('clinicRecordId') clinicRecordId?: string,
   ): Promise<HospitalCertificateListResponse> {
-    await this.validateHisToken(req);
     return this.hisService.listHospitalCertificates({
       page: parseInt(page, 10) || 1,
       pageSize: parseInt(pageSize, 10) || 20,
@@ -3727,41 +3503,33 @@ export class HisController {
   // 住院证详情
   @Get('hospital-certificates/:id')
   async getHospitalCertificate(
-    @Req() req: Request,
     @Param('id') id: string,
   ): Promise<HospitalCertificate> {
-    await this.validateHisToken(req);
     return this.hisService.getHospitalCertificate(id);
   }
 
   // 创建住院证
   @Post('hospital-certificates')
   async createHospitalCertificate(
-    @Req() req: Request,
     @Body() dto: CreateHospitalCertificateDto,
   ): Promise<HospitalCertificate> {
-    await this.validateHisToken(req);
     return this.hisService.createHospitalCertificate(dto);
   }
 
   // 更新住院证
   @Patch('hospital-certificates/:id')
   async updateHospitalCertificate(
-    @Req() req: Request,
     @Param('id') id: string,
     @Body() dto: UpdateHospitalCertificateDto,
   ): Promise<HospitalCertificate> {
-    await this.validateHisToken(req);
     return this.hisService.updateHospitalCertificate(id, dto);
   }
 
   // 删除住院证
   @Delete('hospital-certificates/:id')
   async deleteHospitalCertificate(
-    @Req() req: Request,
     @Param('id') id: string,
   ): Promise<{ success: boolean }> {
-    await this.validateHisToken(req);
     await this.hisService.deleteHospitalCertificate(id);
     return { success: true };
   }
@@ -4439,6 +4207,44 @@ export class HisController {
   }
 
   // ====================== 患者联系邮箱 ======================
+
+  @Post('email/scale-order/send')
+  async sendScaleOrderEmail(
+    @Req() req: Request,
+    @Body()
+    body: {
+      recipientEmail: string;
+      subject?: string;
+      html: string;
+      patientKey?: string;
+      patientName?: string;
+      gender?: string;
+      age?: string;
+      phone?: string;
+    },
+  ): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    await this.validateHisToken(req);
+    const result = await this.mailService.sendRawHtmlEmail({
+      to: body.recipientEmail,
+      subject: body.subject || '心理量表检查单',
+      html: body.html,
+    });
+    if (result.success && body.patientKey && body.recipientEmail) {
+      try {
+        await this.mailService.upsertPatientEmail({
+          patientKey: body.patientKey,
+          email: body.recipientEmail,
+          name: body.patientName,
+          gender: body.gender,
+          age: body.age,
+          phone: body.phone,
+        });
+      } catch {
+        /* 邮箱记忆失败不影响发送结果 */
+      }
+    }
+    return result;
+  }
 
   @Get('email/patient-emails/by-key/:patientKey')
   async getPatientEmailByKey(

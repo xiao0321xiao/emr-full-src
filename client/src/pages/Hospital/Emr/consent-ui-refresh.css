@@ -1,0 +1,443 @@
+@media screen {
+  .consent-surgery-page,
+  .consent-anesthesia-page,
+  .consent-special-page,
+  .consent-selfpay-page,
+  .consent-critical-page,
+  .consent-involuntary-page,
+  .consent-narcotics-page {
+    padding: 18px 20px 28px;
+    border: 1px solid #e5ecf5;
+    border-radius: 20px;
+    background:
+      radial-gradient(1200px 420px at 12% -10%, rgba(219, 234, 254, 0.55), transparent 62%),
+      linear-gradient(180deg, #f6f9fd 0%, #f8fafc 100%);
+  }
+
+  .consent-surgery-page > div.xl\:flex-row,
+  .consent-anesthesia-page > div.xl\:flex-row,
+  .consent-special-page > div.xl\:flex-row,
+  .consent-selfpay-page > div.xl\:flex-row,
+  .consent-critical-page > div.xl\:flex-row,
+  .consent-involuntary-page > div.xl\:flex-row,
+  .consent-narcotics-page > div.xl\:flex-row {
+    padding: 14px 18px;
+    border: 1px solid #e3ebf5;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 18px 46px -40px rgba(15, 42, 74, 0.55);
+    backdrop-filter: blur(8px);
+  }
+
+  .consent-surgery-page > div.xl\:flex-row h2,
+  .consent-anesthesia-page > div.xl\:flex-row h2,
+  .consent-special-page > div.xl\:flex-row h2,
+  .consent-selfpay-page > div.xl\:flex-row h2,
+  .consent-critical-page > div.xl\:flex-row h2,
+  .consent-involuntary-page > div.xl\:flex-row h2,
+  .consent-narcotics-page > div.xl\:flex-row h2 {
+    font-size: 19px;
+    letter-spacing: -0.01em;
+    color: #0f172a;
+  }
+
+  .consent-surgery-page > div.xl\:flex-row > div:first-child > div:first-child,
+  .consent-anesthesia-page > div.xl\:flex-row > div:first-child > div:first-child,
+  .consent-special-page > div.xl\:flex-row > div:first-child > div:first-child,
+  .consent-selfpay-page > div.xl\:flex-row > div:first-child > div:first-child,
+  .consent-critical-page > div.xl\:flex-row > div:first-child > div:first-child,
+  .consent-involuntary-page > div.xl\:flex-row > div:first-child > div:first-child,
+  .consent-narcotics-page > div.xl\:flex-row > div:first-child > div:first-child {
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+    box-shadow: 0 12px 24px -18px rgba(37, 99, 235, 0.7);
+  }
+
+  .consent-surgery-page > div.flex.items-center.justify-between,
+  .consent-anesthesia-page > div.flex.items-center.justify-between,
+  .consent-special-page > div.flex.items-center.justify-between,
+  .consent-selfpay-page > div.flex.items-center.justify-between,
+  .consent-critical-page > div.flex.items-center.justify-between,
+  .consent-involuntary-page > div.flex.items-center.justify-between,
+  .consent-narcotics-page > div.flex.items-center.justify-between {
+    flex-wrap: wrap !important;
+    gap: 10px !important;
+    padding: 14px 18px;
+    border: 1px solid #e3ebf5;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.92);
+    box-shadow: 0 18px 46px -40px rgba(15, 42, 74, 0.55);
+    backdrop-filter: blur(8px);
+  }
+
+  .consent-surgery-page > div.flex.items-center.justify-between > div:last-child,
+  .consent-anesthesia-page > div.flex.items-center.justify-between > div:last-child,
+  .consent-special-page > div.flex.items-center.justify-between > div:last-child,
+  .consent-selfpay-page > div.flex.items-center.justify-between > div:last-child,
+  .consent-critical-page > div.flex.items-center.justify-between > div:last-child,
+  .consent-involuntary-page > div.flex.items-center.justify-between > div:last-child,
+  .consent-narcotics-page > div.flex.items-center.justify-between > div:last-child {
+    margin-left: auto;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .consent-surgery-page > div.bg-slate-50,
+  .consent-anesthesia-page > div.bg-slate-50,
+  .consent-special-page > div.bg-slate-50,
+  .consent-selfpay-page > div.bg-slate-50,
+  .consent-critical-page > div.bg-slate-50,
+  .consent-involuntary-page > div.bg-slate-50,
+  .consent-narcotics-page > div.bg-slate-50 {
+    padding: 12px 18px !important;
+    border: 1px solid #e5edf7 !important;
+    border-radius: 14px !important;
+    background: #fff !important;
+    box-shadow: 0 12px 34px -34px rgba(15, 42, 74, 0.55);
+  }
+
+  .consent-surgery-page .consent-inline-document > div:first-child,
+  .consent-anesthesia-page .consent-inline-document > div:first-child,
+  .consent-special-page .consent-inline-document > div:first-child,
+  .consent-selfpay-page .consent-inline-document > div:first-child,
+  .consent-critical-page .consent-inline-document > div:first-child,
+  .consent-involuntary-page .consent-inline-document > div:first-child,
+  .consent-narcotics-page .consent-inline-document > div:first-child {
+    display: none;
+  }
+
+  .consent-surgery-page .consent-inline-document > div:nth-child(2),
+  .consent-anesthesia-page .consent-inline-document > div:nth-child(2),
+  .consent-special-page .consent-inline-document > div:nth-child(2),
+  .consent-selfpay-page .consent-inline-document > div:nth-child(2),
+  .consent-critical-page .consent-inline-document > div:nth-child(2),
+  .consent-involuntary-page .consent-inline-document > div:nth-child(2),
+  .consent-narcotics-page .consent-inline-document > div:nth-child(2) {
+    background: transparent !important;
+    padding: 0 !important;
+    border-radius: 0 !important;
+  }
+
+  .consent-surgery-page .consent-inline-document > div:nth-child(2) > div,
+  .consent-anesthesia-page .consent-inline-document > div:nth-child(2) > div,
+  .consent-special-page .consent-inline-document > div:nth-child(2) > div,
+  .consent-selfpay-page .consent-inline-document > div:nth-child(2) > div,
+  .consent-critical-page .consent-inline-document > div:nth-child(2) > div,
+  .consent-involuntary-page .consent-inline-document > div:nth-child(2) > div,
+  .consent-narcotics-page .consent-inline-document > div:nth-child(2) > div {
+    border: 1px solid #dfe7f1 !important;
+    border-radius: 14px !important;
+    box-shadow: 0 24px 64px -48px rgba(15, 42, 74, 0.6) !important;
+  }
+
+  .consent-surgery-page .consent-inline-document input:not([type='checkbox']):not([type='radio']),
+  .consent-anesthesia-page .consent-inline-document input:not([type='checkbox']):not([type='radio']),
+  .consent-special-page .consent-inline-document input:not([type='checkbox']):not([type='radio']),
+  .consent-selfpay-page .consent-inline-document input:not([type='checkbox']):not([type='radio']),
+  .consent-critical-page .consent-inline-document input:not([type='checkbox']):not([type='radio']),
+  .consent-involuntary-page .consent-inline-document input:not([type='checkbox']):not([type='radio']),
+  .consent-narcotics-page .consent-inline-document input:not([type='checkbox']):not([type='radio']) {
+    border-radius: 8px;
+  }
+
+  .consent-surgery-page .consent-inline-document .border-slate-300,
+  .consent-anesthesia-page .consent-inline-document .border-slate-300,
+  .consent-special-page .consent-inline-document .border-slate-300,
+  .consent-selfpay-page .consent-inline-document .border-slate-300,
+  .consent-critical-page .consent-inline-document .border-slate-300,
+  .consent-involuntary-page .consent-inline-document .border-slate-300,
+  .consent-narcotics-page .consent-inline-document .border-slate-300 {
+    border-color: #e2e8f0 !important;
+    border-radius: 14px !important;
+  }
+
+  .consent-surgery-page .consent-inline-document .border-slate-300 > h3,
+  .consent-anesthesia-page .consent-inline-document .border-slate-300 > h3,
+  .consent-special-page .consent-inline-document .border-slate-300 > h3,
+  .consent-selfpay-page .consent-inline-document .border-slate-300 > h3,
+  .consent-critical-page .consent-inline-document .border-slate-300 > h3,
+  .consent-involuntary-page .consent-inline-document .border-slate-300 > h3,
+  .consent-narcotics-page .consent-inline-document .border-slate-300 > h3 {
+    border-bottom: 1px solid #e8edf5 !important;
+    padding-bottom: 10px !important;
+    color: #1e293b;
+  }
+
+  /* 统一知情同意书编辑页：顶部操作卡、患者栏、纸张与字段层级 */
+  .consent-surgery-page,
+  .consent-anesthesia-page,
+  .consent-special-page,
+  .consent-selfpay-page,
+  .consent-critical-page,
+  .consent-involuntary-page,
+  .consent-narcotics-page {
+    padding: 20px 22px 32px !important;
+    border: 0 !important;
+    border-radius: 0 !important;
+    background:
+      radial-gradient(900px 300px at 8% -6%, rgba(214, 231, 255, 0.7), transparent 65%),
+      linear-gradient(180deg, #f7f9fc 0%, #f2f6fb 100%) !important;
+  }
+
+  .consent-surgery-page > div.xl\:flex-row,
+  .consent-anesthesia-page > div.xl\:flex-row,
+  .consent-special-page > div.xl\:flex-row,
+  .consent-selfpay-page > div.xl\:flex-row,
+  .consent-critical-page > div.xl\:flex-row,
+  .consent-involuntary-page > div.xl\:flex-row,
+  .consent-narcotics-page > div.xl\:flex-row {
+    padding: 16px 20px !important;
+    border: 1px solid #dde7f3 !important;
+    border-radius: 18px !important;
+    background: rgba(255, 255, 255, 0.96) !important;
+    box-shadow: 0 10px 30px -18px rgba(15, 42, 74, 0.35) !important;
+  }
+
+  .consent-surgery-page > div.xl\:flex-row [class*='bg-red-600'],
+  .consent-anesthesia-page > div.xl\:flex-row [class*='bg-red-600'],
+  .consent-special-page > div.xl\:flex-row [class*='bg-red-600'],
+  .consent-selfpay-page > div.xl\:flex-row [class*='bg-red-600'],
+  .consent-critical-page > div.xl\:flex-row [class*='bg-red-600'],
+  .consent-involuntary-page > div.xl\:flex-row [class*='bg-red-600'],
+  .consent-narcotics-page > div.xl\:flex-row [class*='bg-red-600'] {
+    width: 46px !important;
+    height: 46px !important;
+    border-radius: 14px !important;
+    background: linear-gradient(145deg, #ef4444, #dc2626) !important;
+    box-shadow: 0 10px 22px -12px rgba(220, 38, 38, 0.55) !important;
+  }
+
+  .consent-surgery-page > div.xl\:flex-row [class*='flex'][class*='gap-1.5'] button,
+  .consent-anesthesia-page > div.xl\:flex-row [class*='flex'][class*='gap-1.5'] button,
+  .consent-special-page > div.xl\:flex-row [class*='flex'][class*='gap-1.5'] button,
+  .consent-selfpay-page > div.xl\:flex-row [class*='flex'][class*='gap-1.5'] button,
+  .consent-critical-page > div.xl\:flex-row [class*='flex'][class*='gap-1.5'] button,
+  .consent-involuntary-page > div.xl\:flex-row [class*='flex'][class*='gap-1.5'] button,
+  .consent-narcotics-page > div.xl\:flex-row [class*='flex'][class*='gap-1.5'] button {
+    height: 34px !important;
+    padding: 0 12px !important;
+    border-radius: 9px !important;
+    border-color: #d8e3f0 !important;
+    background: #fff !important;
+    color: #334155 !important;
+    font-size: 12px !important;
+    font-weight: 500 !important;
+    box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04) !important;
+  }
+
+  .consent-surgery-page > div.xl\:flex-row [class*='gap-1.5'] button:hover,
+  .consent-anesthesia-page > div.xl\:flex-row [class*='gap-1.5'] button:hover,
+  .consent-special-page > div.xl\:flex-row [class*='gap-1.5'] button:hover,
+  .consent-selfpay-page > div.xl\:flex-row [class*='gap-1.5'] button:hover,
+  .consent-critical-page > div.xl\:flex-row [class*='gap-1.5'] button:hover,
+  .consent-involuntary-page > div.xl\:flex-row [class*='gap-1.5'] button:hover,
+  .consent-narcotics-page > div.xl\:flex-row [class*='gap-1.5'] button:hover {
+    border-color: #a8c3e8 !important;
+    background: #f5f9ff !important;
+    color: #1d4ed8 !important;
+  }
+
+  .consent-surgery-page > div.xl\:flex-row [class*='gap-1.5'] button:last-child,
+  .consent-anesthesia-page > div.xl\:flex-row [class*='gap-1.5'] button:last-child,
+  .consent-special-page > div.xl\:flex-row [class*='gap-1.5'] button:last-child,
+  .consent-selfpay-page > div.xl\:flex-row [class*='gap-1.5'] button:last-child,
+  .consent-critical-page > div.xl\:flex-row [class*='gap-1.5'] button:last-child,
+  .consent-involuntary-page > div.xl\:flex-row [class*='gap-1.5'] button:last-child,
+  .consent-narcotics-page > div.xl\:flex-row [class*='gap-1.5'] button:last-child {
+    border-color: #1d4ed8 !important;
+    background: linear-gradient(180deg, #2563eb, #1d4ed8) !important;
+    color: #fff !important;
+    box-shadow: 0 6px 16px -8px rgba(29, 78, 216, 0.6) !important;
+  }
+
+  .consent-surgery-page > div.bg-slate-50,
+  .consent-anesthesia-page > div.bg-slate-50,
+  .consent-special-page > div.bg-slate-50,
+  .consent-selfpay-page > div.bg-slate-50,
+  .consent-critical-page > div.bg-slate-50,
+  .consent-involuntary-page > div.bg-slate-50,
+  .consent-narcotics-page > div.bg-slate-50 {
+    padding: 12px 18px !important;
+    border: 1px solid #e1e9f4 !important;
+    border-radius: 14px !important;
+    background: rgba(255, 255, 255, 0.94) !important;
+    box-shadow: 0 8px 24px -22px rgba(15, 42, 74, 0.5) !important;
+  }
+
+  .consent-surgery-page .consent-inline-document > div:nth-child(2),
+  .consent-anesthesia-page .consent-inline-document > div:nth-child(2),
+  .consent-special-page .consent-inline-document > div:nth-child(2),
+  .consent-selfpay-page .consent-inline-document > div:nth-child(2),
+  .consent-critical-page .consent-inline-document > div:nth-child(2),
+  .consent-involuntary-page .consent-inline-document > div:nth-child(2),
+  .consent-narcotics-page .consent-inline-document > div:nth-child(2) {
+    padding: 22px 18px 30px !important;
+    background:
+      radial-gradient(700px 220px at 50% 0%, rgba(226, 236, 249, 0.55), transparent 70%),
+      #eff4fa !important;
+    border-radius: 18px !important;
+  }
+
+  .consent-surgery-page .consent-inline-document > div:nth-child(2) > div,
+  .consent-anesthesia-page .consent-inline-document > div:nth-child(2) > div,
+  .consent-special-page .consent-inline-document > div:nth-child(2) > div,
+  .consent-selfpay-page .consent-inline-document > div:nth-child(2) > div,
+  .consent-critical-page .consent-inline-document > div:nth-child(2) > div,
+  .consent-involuntary-page .consent-inline-document > div:nth-child(2) > div,
+  .consent-narcotics-page .consent-inline-document > div:nth-child(2) > div {
+    border: 1px solid #dfe7f1 !important;
+    border-radius: 8px !important;
+    box-shadow: 0 24px 60px -30px rgba(15, 42, 74, 0.45), 0 2px 6px rgba(15, 42, 74, 0.06) !important;
+  }
+
+  .consent-surgery-page .consent-inline-document input:not([type='checkbox']):not([type='radio']),
+  .consent-anesthesia-page .consent-inline-document input:not([type='checkbox']):not([type='radio']),
+  .consent-special-page .consent-inline-document input:not([type='checkbox']):not([type='radio']),
+  .consent-selfpay-page .consent-inline-document input:not([type='checkbox']):not([type='radio']),
+  .consent-critical-page .consent-inline-document input:not([type='checkbox']):not([type='radio']),
+  .consent-involuntary-page .consent-inline-document input:not([type='checkbox']):not([type='radio']),
+  .consent-narcotics-page .consent-inline-document input:not([type='checkbox']):not([type='radio']) {
+    border-radius: 7px !important;
+    background: #f8fafc !important;
+    border-color: #dbe5f0 !important;
+  }
+
+  .consent-surgery-page .consent-inline-document input:not([type='checkbox']):not([type='radio']):focus,
+  .consent-anesthesia-page .consent-inline-document input:not([type='checkbox']):not([type='radio']):focus,
+  .consent-special-page .consent-inline-document input:not([type='checkbox']):not([type='radio']):focus,
+  .consent-selfpay-page .consent-inline-document input:not([type='checkbox']):not([type='radio']):focus,
+  .consent-critical-page .consent-inline-document input:not([type='checkbox']):not([type='radio']):focus,
+  .consent-involuntary-page .consent-inline-document input:not([type='checkbox']):not([type='radio']):focus,
+  .consent-narcotics-page .consent-inline-document input:not([type='checkbox']):not([type='radio']):focus {
+    background: #fff !important;
+    border-color: #93b4e3 !important;
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.12) !important;
+  }
+
+  /* 统一七类同意书顶部：标题独占一行，提示与操作按钮置于下方分隔行，避免提示被挤成三行、按钮错位 */
+  .consent-surgery-page > div:has(h2),
+  .consent-anesthesia-page > div:has(h2),
+  .consent-special-page > div:has(h2),
+  .consent-selfpay-page > div:has(h2),
+  .consent-critical-page > div:has(h2),
+  .consent-involuntary-page > div:has(h2),
+  .consent-narcotics-page > div:has(h2) {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 12px 20px !important;
+    padding: 18px 22px !important;
+    border: 1px solid #dce7f4 !important;
+    border-radius: 18px !important;
+    background: linear-gradient(180deg, #ffffff 0%, #fbfdff 100%) !important;
+    box-shadow: 0 12px 32px -22px rgba(15, 42, 74, 0.4) !important;
+  }
+
+  .consent-surgery-page > div:has(h2) > :first-child,
+  .consent-anesthesia-page > div:has(h2) > :first-child,
+  .consent-special-page > div:has(h2) > :first-child,
+  .consent-selfpay-page > div:has(h2) > :first-child,
+  .consent-critical-page > div:has(h2) > :first-child,
+  .consent-involuntary-page > div:has(h2) > :first-child,
+  .consent-narcotics-page > div:has(h2) > :first-child {
+    flex: 1 1 100% !important;
+    min-width: 0 !important;
+  }
+
+  .consent-surgery-page > div:has(h2) h2,
+  .consent-anesthesia-page > div:has(h2) h2,
+  .consent-special-page > div:has(h2) h2,
+  .consent-selfpay-page > div:has(h2) h2,
+  .consent-critical-page > div:has(h2) h2,
+  .consent-involuntary-page > div:has(h2) h2,
+  .consent-narcotics-page > div:has(h2) h2 {
+    font-size: 21px !important;
+    line-height: 1.35 !important;
+    font-weight: 700 !important;
+    letter-spacing: -0.02em !important;
+    color: #0f172a !important;
+  }
+
+  .consent-surgery-page > div:has(h2) > :last-child,
+  .consent-anesthesia-page > div:has(h2) > :last-child,
+  .consent-special-page > div:has(h2) > :last-child,
+  .consent-selfpay-page > div:has(h2) > :last-child,
+  .consent-critical-page > div:has(h2) > :last-child,
+  .consent-involuntary-page > div:has(h2) > :last-child,
+  .consent-narcotics-page > div:has(h2) > :last-child {
+    flex: 1 1 100% !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: flex-end !important;
+    gap: 8px !important;
+    min-width: 0 !important;
+    padding-top: 12px !important;
+    border-top: 1px dashed #e5edf7 !important;
+  }
+
+  .consent-surgery-page > div:has(h2) > :last-child > div:first-child:not(:only-child),
+  .consent-anesthesia-page > div:has(h2) > :last-child > div:first-child:not(:only-child),
+  .consent-special-page > div:has(h2) > :last-child > div:first-child:not(:only-child),
+  .consent-selfpay-page > div:has(h2) > :last-child > div:first-child:not(:only-child),
+  .consent-critical-page > div:has(h2) > :last-child > div:first-child:not(:only-child),
+  .consent-involuntary-page > div:has(h2) > :last-child > div:first-child:not(:only-child),
+  .consent-narcotics-page > div:has(h2) > :last-child > div:first-child:not(:only-child) {
+    max-width: none !important;
+    margin-right: auto !important;
+    text-align: left !important;
+    line-height: 1.65 !important;
+    color: #94a3b8 !important;
+  }
+
+  .consent-surgery-page > div:has(h2) > :last-child button,
+  .consent-anesthesia-page > div:has(h2) > :last-child button,
+  .consent-special-page > div:has(h2) > :last-child button,
+  .consent-selfpay-page > div:has(h2) > :last-child button,
+  .consent-critical-page > div:has(h2) > :last-child button,
+  .consent-involuntary-page > div:has(h2) > :last-child button,
+  .consent-narcotics-page > div:has(h2) > :last-child button {
+    height: 34px !important;
+    padding: 0 13px !important;
+    border-radius: 9px !important;
+    font-size: 13px !important;
+  }
+
+  /* 患者栏：标签与选择器聚焦在一行，弱化大块留白 */
+  .consent-surgery-page > div.bg-slate-50,
+  .consent-anesthesia-page > div.bg-slate-50,
+  .consent-special-page > div.bg-slate-50,
+  .consent-selfpay-page > div.bg-slate-50,
+  .consent-critical-page > div.bg-slate-50,
+  .consent-involuntary-page > div.bg-slate-50,
+  .consent-narcotics-page > div.bg-slate-50 {
+    min-height: 58px !important;
+    padding: 11px 18px !important;
+    align-items: center !important;
+  }
+
+  .consent-surgery-page > div.bg-slate-50 .w-72,
+  .consent-anesthesia-page > div.bg-slate-50 .w-72,
+  .consent-special-page > div.bg-slate-50 .w-72,
+  .consent-selfpay-page > div.bg-slate-50 .w-72,
+  .consent-critical-page > div.bg-slate-50 .w-72,
+  .consent-involuntary-page > div.bg-slate-50 .w-72,
+  .consent-narcotics-page > div.bg-slate-50 .w-72 {
+    width: 380px !important;
+    max-width: calc(100% - 120px) !important;
+  }
+
+  /* A4 纸张：干净圆角、均匀呼吸感与稳定的屏幕投影 */
+  .consent-surgery-page .consent-inline-document > div:nth-child(2) > div,
+  .consent-anesthesia-page .consent-inline-document > div:nth-child(2) > div,
+  .consent-special-page .consent-inline-document > div:nth-child(2) > div,
+  .consent-selfpay-page .consent-inline-document > div:nth-child(2) > div,
+  .consent-critical-page .consent-inline-document > div:nth-child(2) > div,
+  .consent-involuntary-page .consent-inline-document > div:nth-child(2) > div,
+  .consent-narcotics-page .consent-inline-document > div:nth-child(2) > div {
+    border-radius: 10px !important;
+    background: #fff !important;
+    box-shadow: 0 28px 70px -34px rgba(15, 42, 74, 0.42), 0 2px 8px rgba(15, 42, 74, 0.05) !important;
+  }
+}

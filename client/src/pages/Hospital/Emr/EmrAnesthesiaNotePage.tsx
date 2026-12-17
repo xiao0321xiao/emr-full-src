@@ -1,4 +1,3 @@
-import { getLocalDateString } from '@client/src/utils/format-cn-datetime';
 import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
@@ -203,7 +202,7 @@ export default function EmrAnesthesiaNotePage() {
         anesthetist: signingDoctor || '',
         anesthesiaType: '',
         room: '',
-        date: getLocalDateString(),
+        date: new Date().toISOString().slice(0, 10),
         content,
         status,
         signingDoctor,
@@ -274,7 +273,7 @@ export default function EmrAnesthesiaNotePage() {
     return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <title>麻醉记录</title>
 <style>
-@page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
+@page { size: A4 portrait; margin: 15mm; }
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
 .print-header { display: flex; align-items: center; justify-content: space-between; }
 .print-emblem-col { display: flex; align-items: center; gap: 12px; }
@@ -349,7 +348,7 @@ img { max-width: 100%; }
       toast.info('请先选择患者');
       return;
     }
-    const dateStr = getLocalDateString();
+    const dateStr = new Date().toISOString().slice(0, 10);
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
     iframe.onload = () => {
@@ -483,12 +482,12 @@ img { max-width: 100%; }
               <div className="flex items-center gap-3">
                 <Image src={nailongEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
                 <div>
-                  <div className="text-3xl font-bold text-slate-900">奶龙国第一人民医院</div>
+                  <div className="text-3xl font-bold text-slate-900">奶龙国奶蛙市第一人民医院</div>
                   <div
                     className="text-xs text-slate-600 mt-0.5"
                     style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
                   >
-                     NAILONGGUO FIRST PEOPLE&apos;S HOSPITAL
+                     NAILONGGUO NAIWA CITY FIRST PEOPLE&apos;S HOSPITAL
                   </div>
                 </div>
               </div>
@@ -587,8 +586,8 @@ img { max-width: 100%; }
             <div className="flex items-center gap-3">
               <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
               <div>
-                 <div className="print-hospital-name">奶龙国第一人民医院</div>
-                 <div className="print-hospital-en">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
+                 <div className="print-hospital-name">奶龙国奶蛙市第一人民医院</div>
+                 <div className="print-hospital-en">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>
               </div>
             </div>
             <div className="print-patient-info">
@@ -645,7 +644,7 @@ img { max-width: 100%; }
             width: 100%;
             min-height: 100vh;
             background: #fff !important;
-            padding: 12mm 15mm 15mm 18mm;
+            padding: 20mm 18mm;
             box-sizing: border-box;
             font-family: "SimSun", "宋体", "SimHei", Georgia, serif;
             color: #1a202c;
@@ -793,5 +792,3 @@ img { max-width: 100%; }
     </>
   );
 }
-
-

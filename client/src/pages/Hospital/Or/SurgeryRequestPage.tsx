@@ -22,9 +22,12 @@ import {
   Trash2,
   Calendar,
   Mail,
+  Sparkles,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { aiChat } from '@client/src/api/ai';
+import AiFloatingPanel from '@client/src/components/AiFloatingPanel';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -315,6 +318,98 @@ export default function SurgeryRequestPage() {
   // localStorage 草稿缓存相关
   const draftDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const currentDraftRequestIdRef = useRef<string>('');
+
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiPanelOpen, setAiPanelOpen] = useState(false);
+
+  /** 把 AI 返回的 JSON 文本写入手术申请单各字段；一键撰写与对话窗口共用 */
+  const applySurgeryAiText = (rawText: string): boolean => {
+    const raw = String(rawText || '').replace(/```json|```/gi, '').trim();
+    const s = raw.indexOf('{');
+    const e = raw.lastIndexOf('}');
+    if (s < 0 || e <= s) return false;
+    let obj: Record<string, unknown>;
+    try {
+      obj = JSON.parse(raw.slice(s, e + 1)) as Record<string, unknown>;
+    } catch {
+      return false;
+    }
+    const text = (k: string): string => (typeof obj[k] === 'string' ? String(obj[k]).trim() : '');
+    const pick = (k: string, opts: string[], fallback: string): string => {
+      const v = text(k);
+      return opts.includes(v) ? v : fallback;
+    };
+    const arr = Array.isArray(obj.diagnosis)
+      ? (obj.diagnosis as unknown[]).map((x) => String(x || '').trim()).filter(Boolean)
+      : [];
+    const yn = (k: string, fallback: string): string => pick(k, ['是', '否'], fallback);
+    setForm((prev) => ({
+      ...prev,
+      diagnosis: arr.length ? arr : prev.diagnosis,
+      diagnosisItems: arr.length
+        ? arr.map((name, i) => ({ key: `ai_${i}_${name}`, name }))
+        : prev.diagnosisItems,
+      indication: text('indication') || prev.indication,
+      patientCondition: text('patientCondition') || prev.patientCondition,
+      surgeryPurpose: text('surgeryPurpose') || prev.surgeryPurpose,
+      allergies: text('allergies') || prev.allergies,
+      pastHistory: text('pastHistory') || prev.pastHistory,
+      pastSurgeryHistory: text('pastSurgeryHistory') || prev.pastSurgeryHistory,
+      comorbidities: text('comorbidities') || prev.comorbidities,
+      preoperativeMeds: text('preoperativeMeds') || prev.preoperativeMeds,
+      preoperativePrep: text('preoperativePrep') || prev.preoperativePrep,
+      anesthesiaRequirements: text('anesthesiaRequirements') || prev.anesthesiaRequirements,
+      intraoperativeRequirements: text('intraoperativeRequirements') || prev.intraoperativeRequirements,
+      postoperativeNotes: text('postoperativeNotes') || prev.postoperativeNotes,
+      specialNotes: text('specialNotes') || prev.specialNotes,
+      estimatedDuration: text('estimatedDuration') || prev.estimatedDuration,
+      bloodAmount: text('bloodAmount') || prev.bloodAmount,
+      bloodLoss: text('bloodLoss') || prev.bloodLoss,
+      surgeryLevel: pick('surgeryLevel', ['level_1', 'level_2', 'level_3', 'level_4'], prev.surgeryLevel) as typeof prev.surgeryLevel,
+      surgeryType: pick('surgeryType', ['elective', 'urgent'], prev.surgeryType) as typeof prev.surgeryType,
+      anesthesiaType: ANESTHESIA_TYPES.includes(text('anesthesiaType')) ? text('anesthesiaType') : prev.anesthesiaType,
+      needIcu: yn('needIcu', prev.needIcu),
+      bloodPreparation: yn('bloodPreparation', prev.bloodPreparation),
+      skinTest: yn('skinTest', prev.skinTest),
+      isDaySurgery: yn('isDaySurgery', prev.isDaySurgery),
+    }));
+    toast.success('AI 已填写手术申请单内容，请核对后再提交');
+    return true;
+  };
+
+  const surgeryAiSystem = `你是三甲医院外科主治医师。根据患者信息、拟行手术和医生在对话中提出的具体要求，撰写规范的手术申请单内容。
+只输出一个 JSON 对象，不要 Markdown，不要解释。
+键名固定为：diagnosis（字符串数组，规范的术前诊断名称）、indication、patientCondition、surgeryPurpose、
+allergies、pastHistory、pastSurgeryHistory、comorbidities、preoperativeMeds、preoperativePrep、
+anesthesiaRequirements、intraoperativeRequirements、postoperativeNotes、specialNotes、estimatedDuration、bloodAmount、bloodLoss、
+surgeryLevel（level_1/level_2/level_3/level_4）、surgeryType（elective/urgent）、anesthesiaType、
+needIcu（是/否）、bloodPreparation（是/否）、skinTest（是/否）、isDaySurgery（是/否）。
+内容要具体、克制，符合病历书写规范；没有依据的项目填“—”。医生对话中的要求优先执行。`;
+
+  const surgeryAiContext = (): string =>
+    `患者：${form.patientName || '未填写'}，${form.patientGender === 'female' ? '女' : '男'}，${form.patientAge || ''}岁；` +
+    `科室：${form.department || ''}；拟行手术：${form.surgeryName || '未填写'}；` +
+    `术前诊断：${form.diagnosis.join('、') || '未填写'}；麻醉方式：${form.anesthesiaType || '未填写'}。`;
+
+  const handleAiFillSurgery = async (): Promise<void> => {
+    if (aiBusy) return;
+    setAiBusy(true);
+    const tid = toast.loading('本地 AI 正在撰写手术申请单…');
+    try {
+      const res = await aiChat({
+        system: surgeryAiSystem,
+        message: `${surgeryAiContext()}\n\n请按固定 JSON 键名输出完整内容。`,
+        temperature: 0.2,
+        maxTokens: 2200,
+      });
+      if (!applySurgeryAiText(String(res.reply || ''))) throw new Error('AI 未返回有效 JSON');
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'AI 撰写失败，请稍后重试');
+    } finally {
+      toast.dismiss(tid);
+      setAiBusy(false);
+    }
+  };
 
   const autosaveDraftDebounced = (requestId: string, patch: DraftFormData): void => {
     currentDraftRequestIdRef.current = requestId;
@@ -1796,7 +1891,12 @@ export default function SurgeryRequestPage() {
 
       const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
       try {
-        await exportA4PagedImages(printEl, { fileName: `手术申请单_${selectedRecord.patientName}` });
+        await exportA4PagedImages(printEl, {
+          fileName: `手术申请单_${selectedRecord.patientName}`,
+          mergeToLongImage: true,
+          continuous: true,
+          allowLastPageBorrow: false,
+        });
         toast.success('导出图片成功');
       } catch (innerErr) {
         logger.error('手术申请单导出图片失败', innerErr);
@@ -1812,7 +1912,7 @@ export default function SurgeryRequestPage() {
     const patientName = selectedRecord.patientName || '患者';
     const requestNo = selectedRecord.requestNo || '';
     const defaultSubject = `手术申请单 - ${patientName} - ${requestNo}`;
-    const defaultBody = `您好，${patientName}：\n\n您的手术申请单已提交，现将申请单信息告知如下：\n\n患者姓名：${patientName}\n手术名称：${selectedRecord.surgeryName || ''}\n申请科室：${selectedRecord.department || ''}\n手术科室：${selectedRecord.surgeryDepartment || selectedRecord.department || ''}\n主刀医生：${selectedRecord.surgeonName || ''}\n申请时间：${selectedRecord.createdAt || ''}\n\n如有疑问，请联系您的主治医生。\n\n奶龙国第一人民医院`;
+    const defaultBody = `您好，${patientName}：\n\n您的手术申请单已提交，现将申请单信息告知如下：\n\n患者姓名：${patientName}\n手术名称：${selectedRecord.surgeryName || ''}\n申请科室：${selectedRecord.department || ''}\n手术科室：${selectedRecord.surgeryDepartment || selectedRecord.department || ''}\n主刀医生：${selectedRecord.surgeonName || ''}\n申请时间：${selectedRecord.createdAt || ''}\n\n如有疑问，请联系您的主治医生。\n\n奶龙国奶蛙市第一人民医院`;
 
     // 默认邮箱：如果有住院号，从后端查询
     let defaultEmail = '';
@@ -1865,10 +1965,28 @@ export default function SurgeryRequestPage() {
         }
       }
 
+      const bodyText = String(emailForm.body || '').trim();
+      const docHtml = imageBase64
+        ? `<!DOCTYPE html><html><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width,initial-scale=1" /></head>` +
+          `<body style="margin:0;padding:0;background:#eef2f7;font-family:'Microsoft YaHei',Arial,sans-serif;">` +
+          `<div style="max-width:760px;margin:0 auto;padding:12px 8px;">` +
+          (bodyText
+            ? `<div style="background:#fff;border:1px solid #dbe3ec;border-bottom:0;padding:12px 14px;font-size:12px;line-height:1.8;color:#334155;white-space:pre-wrap;">${bodyText
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')}</div>`
+            : '') +
+          `<div style="background:#fff;border:1px solid #dbe3ec;padding:8px;">` +
+          `<div style="font-size:11px;color:#64748b;margin:0 0 6px 2px;">手术申请单原始文书</div>` +
+          `<img src="${imageBase64}" alt="手术申请单" style="display:block;width:100%;max-width:100%;height:auto;border:0;" />` +
+          `</div></div></body></html>`
+        : undefined;
+
       const result = await sendSurgeryRequestEmail(selectedRecord.id, {
         recipientEmail: emailForm.recipientEmail,
         subject: emailForm.subject || undefined,
         body: emailForm.body || undefined,
+        html: docHtml,
         attachDocument: emailForm.attachDocument,
         imageBase64,
       });
@@ -2378,6 +2496,10 @@ export default function SurgeryRequestPage() {
         paperPadding="20mm"
         footerActions={
           <>
+            <Button variant="outline" className="mr-auto" onClick={() => setAiPanelOpen(true)}>
+              <Sparkles className="mr-1 h-4 w-4 text-indigo-600" />
+              AI 对话撰写
+            </Button>
             <Button variant="outline" onClick={() => { setCreateOpen(false); resetForm(); }}>
               取消
             </Button>
@@ -3084,6 +3206,10 @@ export default function SurgeryRequestPage() {
         paperPadding="20mm"
         footerActions={
           <>
+            <Button variant="outline" className="mr-auto" onClick={() => setAiPanelOpen(true)}>
+              <Sparkles className="mr-1 h-4 w-4 text-indigo-600" />
+              AI 对话撰写
+            </Button>
             <Button variant="outline" onClick={() => { setEditOpen(false); resetForm(); }}>
               取消
             </Button>
@@ -4258,6 +4384,29 @@ export default function SurgeryRequestPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <AiFloatingPanel
+        open={aiPanelOpen}
+        title="AI · 手术申请单"
+        system={surgeryAiSystem}
+        context={surgeryAiContext()}
+        onInsert={(text) => {
+          if (!applySurgeryAiText(text)) {
+            toast.error('AI 回复不是有效 JSON，请让它按手术申请单格式重写');
+          }
+        }}
+        onClose={() => setAiPanelOpen(false)}
+        storageKey="or-surgery-request-ai-panel"
+        fieldLabel="手术申请单"
+        insertLabel="写入申请单"
+        placeholder="告诉 AI 这台手术要怎么写，例如：患者有青霉素过敏，手术时长预计2小时，需要备血400ml…"
+        emptyHint="直接说要求，AI 会按手术申请单格式撰写；也可以先点下方快捷指令。"
+        quickPrompts={[
+          { label: '按现有病情撰写', prompt: '请根据当前患者信息、拟行手术和术前诊断，撰写完整的手术申请单内容。' },
+          { label: '补充过敏与备血', prompt: '请撰写手术申请单，并重点写清过敏史、备血需求和术前准备。' },
+          { label: '按急诊手术写', prompt: '请按急诊手术撰写手术申请单，突出手术指征、风险与术中术后注意事项。' },
+        ]}
+      />
     </div>
   );
 }

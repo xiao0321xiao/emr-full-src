@@ -1,0 +1,305 @@
+.cde-root {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: #eef1f6;
+  overflow: hidden;
+  font-family: "Microsoft YaHei", "PingFang SC", system-ui, sans-serif;
+}
+.cde-root.is-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+}
+
+/* 工具栏固定在顶部，只有画布区域滚动 */
+.cde-toolbar {
+  flex: 0 0 auto;
+  position: relative;
+  z-index: 5;
+  background: #fbfcfe;
+  border-bottom: 1px solid #dfe4ec;
+  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+  padding: 4px 8px 2px;
+  user-select: none;
+}
+.cde-toolbar-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 3px;
+  min-height: 34px;
+  padding: 2px 0;
+  overflow: visible;
+}
+.cde-toolbar-row::-webkit-scrollbar {
+  height: 5px;
+}
+.cde-toolbar-row::-webkit-scrollbar-thumb {
+  background: #c7d0dd;
+  border-radius: 4px;
+}
+.cde-toolbar-row:last-child {
+  border-bottom: 0;
+}
+.cde-btn,
+.cde-select,
+.cde-color,
+.cde-divider {
+  flex: 0 0 auto;
+}
+.cde-btn-text {
+  width: 62px !important;
+  min-width: 62px;
+  padding: 0 6px;
+  gap: 4px;
+  font-size: 12px;
+  white-space: nowrap;
+}
+.cde-sign-slot {
+  flex: 0 0 auto;
+  width: 108px;
+  overflow: hidden;
+}
+.cde-sign-slot button {
+  white-space: nowrap;
+  font-size: 12px;
+  padding: 0 6px;
+  height: 28px;
+  border: 1px solid #d5dce8;
+  border-radius: 4px;
+  background: #fff;
+}
+.cde-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: auto;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 4px;
+  border-radius: 4px;
+  color: #344054;
+  background: transparent;
+  transition: background 0.12s, color 0.12s;
+}
+/* 文字型按钮（＋行/＋列/合并等）不许被压窄截断 */
+.cde-toolbar-row--more .cde-btn {
+  min-width: 40px;
+  padding: 0 8px;
+}
+.cde-layout-label {
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+}
+.cde-btn:hover {
+  background: #e8eef8;
+  color: #1d4ed8;
+}
+.cde-btn.is-active {
+  background: #dbe7ff;
+  color: #1d4ed8;
+}
+.cde-glyph {
+  font-size: 13px;
+  line-height: 1;
+}
+.cde-divider {
+  width: 1px;
+  height: 22px;
+  margin: 0 4px;
+  background: #e1e6ee;
+}
+.cde-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  border: 1px solid #e1e6ee;
+  border-radius: 4px;
+  background: #fff;
+  color: #344054;
+  padding: 0 20px 0 6px;
+}
+.cde-select select {
+  appearance: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  width: 100%;
+  font-size: 12px;
+  color: inherit;
+  cursor: pointer;
+}
+.cde-select svg {
+  position: absolute;
+  right: 5px;
+  pointer-events: none;
+  color: #98a2b3;
+}
+.cde-color {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 4px;
+  cursor: pointer;
+  color: #344054;
+}
+.cde-color:hover {
+  background: #e8eef8;
+}
+.cde-color input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+.cde-color--bg span {
+  width: 14px;
+  height: 14px;
+  border: 1px solid #98a2b3;
+  background: #fff2a8;
+  border-radius: 2px;
+}
+.cde-color--bg svg,
+.cde-color--bg i {
+  display: none;
+}
+
+.cde-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  position: relative;
+  overflow: hidden;
+}
+.cde-canvas-scroll {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+  background:
+    linear-gradient(90deg, rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+    linear-gradient(rgba(148, 163, 184, 0.05) 1px, transparent 1px),
+    #eef1f6;
+  background-size: 16px 16px;
+  padding: 18px 0 40px;
+}
+.cde-editor-canvas {
+  width: 794px;
+  min-height: 0;
+  margin: 0 auto;
+  background: transparent;
+}
+
+.cde-doc-meta {
+  flex: 0 0 190px;
+  border-left: 1px solid #dfe4ec;
+  background: #fff;
+  padding: 14px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.cde-doc-meta__title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #101828;
+  line-height: 1.5;
+}
+.cde-doc-meta__patient {
+  font-size: 12px;
+  color: #475467;
+}
+.cde-doc-meta__hint {
+  font-size: 11px;
+  color: #98a2b3;
+  border-top: 1px dashed #e4e7ec;
+  padding-top: 8px;
+}
+
+.cde-statusbar {
+  flex: 0 0 auto;
+  min-height: 30px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 2px 10px;
+  background: #fbfcfe;
+  border-top: 1px solid #dfe4ec;
+  color: #667085;
+  font-size: 11px;
+}
+.cde-statusbar__left,
+.cde-statusbar__right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.cde-statusbar__left span {
+  white-space: nowrap;
+}
+.cde-statusbar__right .cde-btn {
+  width: auto;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 6px;
+}
+.cde-zoom {
+  min-width: 36px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+/* canvas-editor 自身页面：让每一页有独立阴影与页间距 */
+.cde-editor-canvas > div {
+  background: transparent;
+}
+.cde-editor-canvas canvas {
+  border-radius: 1px;
+}
+
+/* 医院表头图片：始终按原图比例显示，禁止被拉伸变扁 */
+.cde-editor-canvas img[src*="hospital-header.png"],
+.canvas-editor img[src*="hospital-header.png"] {
+  width: calc(100% - 120px) !important;
+  height: auto !important;
+  max-width: 540px;
+  aspect-ratio: 689 / 85;
+  object-fit: contain;
+  display: block;
+  margin: 0 auto;
+}
+
+@media (max-width: 760px) {
+  .cde-toolbar {
+    padding: 4px 4px 2px;
+  }
+  .cde-toolbar-row {
+    gap: 1px;
+  }
+  .cde-select {
+    height: 26px;
+  }
+  .cde-btn {
+    width: 26px;
+    height: 26px;
+  }
+  .cde-doc-meta {
+    display: none;
+  }
+  .cde-editor-canvas {
+    margin: 0;
+    transform-origin: top left;
+  }
+}

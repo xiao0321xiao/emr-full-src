@@ -11,8 +11,8 @@ export interface HospitalHeaderProps {
   emblemUrl?: string;
 }
 
-const DEFAULT_NAME = '奶龙国第一人民医院';
-const DEFAULT_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+const DEFAULT_NAME = '奶龙国奶蛙市第一人民医院';
+const DEFAULT_EN = "NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL";
 
 const EMBLEM_SIZE_MM = 14;
 const NAME_BLOCK_WIDTH_MM = 52;

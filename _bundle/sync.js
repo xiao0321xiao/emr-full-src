@@ -1,0 +1,1028 @@
+/* 本地 ↔ 线上 数据双向同步
+   - 拉取：GET  {ONLINE_BASE}/api/sync/export-all （首次全量） / {ONLINE_BASE}/api/sync/changes?since=TS（增量）
+   - 推送：POST {ONLINE_BASE}/api/sync/import  {token, changes:[{table, action, rows}]}
+   - 离线：推送失败写入队列文件，联网后自动重发
+*/
+const fs = require('fs');
+const path = require('path');
+const http = require('http');
+const https = require('https');
+
+const DATA_DIR = process.env.LOCAL_API_DATA_DIR || 'D:\\EMR\\data\\local-api';
+const SYNC_DIR = process.env.EMR_SYNC_DIR || 'D:\\EMR\\data\\sync';
+const ONLINE_BASE = process.env.EMR_ONLINE_BASE || 'https://4m9azbudyy6c0.doubaoapps.com/app/app_17g2wq2fxk3';
+const TOKEN = process.env.EMR_SYNC_TOKEN || 'sync_emr_2026';
+
+const QUEUE_FILE = path.join(SYNC_DIR, 'queue.json');
+const STATE_FILE = path.join(SYNC_DIR, 'state.json');
+/* 本地已删除的患者主档 id 墓碑：线上删除失败或延迟时，pullAll 不能用旧快照把它们复活。 */
+const PATIENT_TOMBSTONE_FILE = path.join(SYNC_DIR, 'patient-tombstones.json');
+
+function readPatientTombstones_() {
+  const raw = readJson(PATIENT_TOMBSTONE_FILE, {});
+  return raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+}
+
+function writePatientTombstones_(list) {
+  writeJson(PATIENT_TOMBSTONE_FILE, list && typeof list === 'object' ? list : {});
+}
+
+/* 线上表名 -> 本地资源名（落到 DATA_DIR/<safe>.json，前端按 /api/<资源> 读取） */
+const TABLE_TO_RESOURCE = {
+  patients: 'his/patients',
+  doctors: 'his/doctors',
+  nurses: 'his/nurses',
+  signatures: 'his/signatures',
+  departments: 'his/departments',
+  drugs: 'pharmacy/drugs',
+  scales: 'assessment/scales',
+  assessments: 'assessments',
+  clinic_records: 'clinic/records',
+  emr_templates: 'emr/templates',
+  emr_docs: 'emr/docs',
+  /* 线上增量接口把 doc_records 作为表名返回（模板与患者文书同表）；
+     落到本地先归到病历文书桶，再按 EMRTPL_ 前缀拆出模板。 */
+  doc_records: 'emr/docs',
+  settings: 'settings',
+  assessment_codes: 'admin/assessment-codes',
+  /* 线上 icd 表只存了名称（没有 code 列），不能覆盖本地带编码的合并字典；
+     线上那份另存一份副本，合并结果由 merge-icd.js 生成 dict_icd.json */
+  icd: 'sync/icd-online',
+};
+const RESOURCE_TO_TABLE = {};
+Object.keys(TABLE_TO_RESOURCE).forEach((t) => { RESOURCE_TO_TABLE[TABLE_TO_RESOURCE[t]] = t; });
+/* 前端模板管理走 /api/his/emr-templates（不是同步内部的 emr/templates），
+   保存后也要入同步队列，否则本地保存会被线上快照冲掉。 */
+RESOURCE_TO_TABLE['his/emr-templates'] = 'emr_templates';
+/* 前端病历库走 /api/emr-docs（连字符），同步内部资源名是 emr/docs；两者都要映射到 emr_docs。 */
+RESOURCE_TO_TABLE['emr-docs'] = 'emr_docs';
+RESOURCE_TO_TABLE['emr/docs'] = 'emr_docs';
+
+/* 线上 import 只认物理表名，逻辑名 → 物理名映射（取自 export-all 的 tables[].table） */
+const ONLINE_TABLE = {
+  patients: 'patient_master',
+  doctors: 'app_users',
+  nurses: 'app_users',
+  signatures: 'app_users',
+  icd: 'custom_diagnoses',
+  drugs: 'his_drug_inventory',
+  assessments: 'assessments',
+  clinic_records: 'clinic_records',
+  emr_templates: 'doc_records',
+  emr_docs: 'doc_records',
+  departments: 'his_departments',
+  settings: 'app_settings',
+  assessment_codes: 'assessment_codes',
+};
+
+function ensureDir(d) { if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true }); }
+function fileFor(resource) {
+  return path.join(DATA_DIR, String(resource).replace(/[^A-Za-z0-9_.-]/g, '_') + '.json');
+}
+/* 队列文件历史上被写成单个 change 对象（{table,action,rows}），导致 queue.push 直接报错、
+   所有推送卡住；这里统一兜底成数组。 */
+function readQueue_() {
+  const raw = readJson(QUEUE_FILE, []);
+  if (Array.isArray(raw)) return raw;
+  if (raw && typeof raw === 'object') {
+    if (Array.isArray(raw.changes)) return raw.changes;
+    if (raw.table) return [raw];
+  }
+  return [];
+}
+
+function readJson(file, def) {
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (e) { return def; }
+}
+function writeJson(file, obj) {
+  ensureDir(path.dirname(file));
+  fs.writeFileSync(file, JSON.stringify(obj, null, 2), 'utf8');
+}
+
+/* 明确残留到线上的格式测试草稿；线上 RLS 删除修复发布后会清理，本地先不落库。 */
+const DEMO_TEMPLATE_IDS = new Set([
+  'faeb84e3-22ba-4c1f-8823-87658efb9db3',
+  'a58f440f-e204-440d-b3a1-2829bdb556ee',
+]);
+
+function isBuiltinTemplateRow_(item) {
+  return Boolean(item && String(item.doc_file || item.docFile || '').trim());
+}
+
+function isDemoTemplateRow_(item) {
+  if (!item) return true;
+  const id = String(item.id || '');
+  const patientName = String(item.patient_name || item.patientName || '');
+  const docName = String(item.doc_name || item.docName || '');
+  const patientId = String(item.patient_id || item.patientId || '');
+  const html = String(item.rich_html || item.richHtml || '');
+  /* 模板库只存 EMRTPL_* 模板；线上 export 若把真实患者文书带进 emr_templates，必须挡掉，避免患者文书混入模板列表。 */
+  if (patientName || patientId) return true;
+  if (DEMO_TEMPLATE_IDS.has(id)) return true;
+  if (patientName === '测试患者' || patientName === '测试医生' || patientName === '猫猫头' || patientName.startsWith('测试') || docName.startsWith('测试')) return true;
+  if (!patientName && !patientId) return true;
+  if (/^test[_-]?/i.test(patientId)) return true;
+  if (/加粗测试内容|复测加粗段落文字|列表项甲/.test(html)) return true;
+  return false;
+}
+
+/* 模板库历史脏数据归一：线上 doc_records 里混有重复的“术前小结”、空记录和测试文书。
+   pull 时先归一化再落盘，避免本地每次同步都被覆盖回 14 条；只保留正文最长的一条，
+   不直接删除线上数据。 */
+function normalizeTemplateRows(resource, rows) {
+  if (String(resource) !== 'emr/templates') return rows;
+  const groups = new Map();
+  (Array.isArray(rows) ? rows : []).forEach((item) => {
+    if (isDemoTemplateRow_(item)) return;
+    /* doc_file 指向本地自带版式文件，属于内置模板源快照，不是线上 doc_records 持久化记录，不参与 DB 模板库合并。 */
+    if (isBuiltinTemplateRow_(item)) return;
+    /* 线上 export-all 会把已软删除的行也导出；deleted_at 有值的一律不落本地模板库 */
+    if (item.deleted_at || item.deletedAt) return;
+    const file = String(item.doc_file || item.docFile || '');
+    const key = file
+      ? 'f:' + file
+      : 'd:' + String(item.doc_id || item.docId || '') + '|' + String(item.doc_name || item.docName || '');
+    const prev = groups.get(key);
+    const len = String(item.rich_html || item.richHtml || '').length;
+    const prevLen = prev ? String(prev.rich_html || prev.richHtml || '').length : -1;
+    if (!prev || len > prevLen) groups.set(key, item);
+  });
+  return Array.from(groups.values());
+}
+
+/* 线上 doc_records 的 snake_case 行映射成本地 /api/emr-docs 使用的 camelCase 结构，
+   只保留真实患者文书；模板（EMRTPL_）走 emr/templates，不进入病历库。 */
+function normalizeDocRows_(rows) {
+  const parseMaybe = (v) => {
+    if (typeof v === 'string' && v.trim()) {
+      try { return JSON.parse(v); } catch (e) { return v; }
+    }
+    return v;
+  };
+  return (Array.isArray(rows) ? rows : [])
+    .filter((row) => row && !row.deleted_at && !row.deletedAt)
+    .filter((row) => !String(row.doc_id || row.docId || '').startsWith('EMRTPL_'))
+    .filter((row) => !isTestSyncRow_('emr_docs', row))
+    .map((row) => ({
+      id: row.id,
+      docId: String(row.doc_id || row.docId || ''),
+      docName: row.doc_name || row.docName || '',
+      patientId: row.patient_id || row.patientId || '',
+      patientName: row.patient_name || row.patientName || '',
+      formData: parseMaybe(row.form_data || row.formData) || {},
+      doctorName: row.doctor_name || row.doctorName || '',
+      doctorSigned: !!(row.doctor_signed ?? row.doctorSigned),
+      status: row.status || 'saved',
+      createdAt: row._created_at || row.createdAt || '',
+      updatedAt: row._updated_at || row.updatedAt || '',
+      richHtml: row.rich_html || row.richHtml || '',
+    }));
+}
+
+/* 线上快照不能直接覆盖本地模板库：用户刚保存、还没推送成功的记录只在本地，
+   下一次 pull 会把整表覆盖掉，表现就是“保存成功、重开空白、模板库没有记录”。
+   这里按版式文件（或 doc_id+名称）合并，正文更长的记录优先，保证本地新保存不丢。 */
+function mergeTemplateRows(localRows, onlineRows) {
+  const groups = new Map();
+  const add = (item) => {
+    if (!item || isDemoTemplateRow_(item)) return;
+    if (isBuiltinTemplateRow_(item)) return;
+    const file = String(item.doc_file || item.docFile || '');
+    const key = file
+      ? 'f:' + file
+      : 'd:' + String(item.doc_id || item.docId || '') + '|' + String(item.doc_name || item.docName || '');
+    if (!key) return;
+    const prev = groups.get(key);
+    if (!prev) { groups.set(key, item); return; }
+    const len = String(item.rich_html || item.richHtml || '').length;
+    const prevLen = String(prev.rich_html || prev.richHtml || '').length;
+    /* 两边都有正文时保留较新的；本地有正文、线上为空时保留本地 */
+    if (len > prevLen) { groups.set(key, item); return; }
+    if (len === prevLen) {
+      const at = Date.parse(item.updatedAt || item._updated_at || '') || 0;
+      const pt = Date.parse(prev.updatedAt || prev._updated_at || '') || 0;
+      if (at > pt) groups.set(key, item);
+    }
+  };
+  (Array.isArray(localRows) ? localRows : []).forEach(add);
+  (Array.isArray(onlineRows) ? onlineRows : []).forEach(add);
+  return Array.from(groups.values());
+}
+
+function request(method, url, body, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const u = new URL(url);
+    const lib = u.protocol === 'https:' ? https : http;
+    const payload = body ? Buffer.from(JSON.stringify(body)) : null;
+    const req = lib.request({
+      protocol: u.protocol, hostname: u.hostname, port: u.port || (u.protocol === 'https:' ? 443 : 80),
+      path: u.pathname + u.search, method,
+      headers: Object.assign({ 'x-sync-token': TOKEN, 'Content-Type': 'application/json; charset=utf-8' },
+        payload ? { 'Content-Length': payload.length } : {}),
+      timeout: timeoutMs || 60000,
+    }, (res) => {
+      const chunks = [];
+      res.on('data', (c) => chunks.push(c));
+      res.on('end', () => {
+        const text = Buffer.concat(chunks).toString('utf8');
+        if (res.statusCode >= 200 && res.statusCode < 300) {
+          try { resolve(JSON.parse(text)); } catch (e) { reject(new Error('bad json: ' + text.slice(0, 120))); }
+        } else reject(new Error('HTTP ' + res.statusCode + ' ' + text.slice(0, 120)));
+      });
+    });
+    req.on('error', reject);
+    req.on('timeout', () => { req.destroy(new Error('timeout')); });
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
+
+/* ---------- 拉：全量 ---------- */
+/* 线上测评有时拿不到云端病历 UUID（本地病历号在云端不存在），
+   但提交时会把病历号写进 reliability。拉回本地时按病历号找回本地病历 ID，
+   这样门诊病历页的“测评报告”才能显示这份报告。 */
+function attachAssessmentRecords_(rows, clinicRecords) {
+  const list = Array.isArray(rows) ? rows : [];
+  if (!list.some((row) => row && !row.clinic_record_id)) return list;
+  const records = Array.isArray(clinicRecords) ? clinicRecords : readJson(fileFor('clinic/records'), []);
+  const byNo = new Map();
+  records.forEach((record) => {
+    if (record && record.record_no) byNo.set(String(record.record_no).trim(), record.id);
+  });
+  return list.map((row) => {
+    if (!row || row.clinic_record_id) return row;
+    let reliability = row.reliability;
+    if (typeof reliability === 'string') {
+      try { reliability = JSON.parse(reliability); } catch (e) { reliability = null; }
+    }
+    const no = row.clinic_record_no || (reliability && reliability.clinicRecordNo);
+    const localId = no ? byNo.get(String(no).trim()) : null;
+    return localId ? Object.assign({}, row, { clinic_record_id: localId }) : row;
+  });
+}
+
+/* 线上 doc_records 同时存放模板与患者文书；export-all 只以 emr_templates
+   暴露这张表。这里把真实患者文书单独拆出来，保证另一台电脑登录后也能
+   在“历史记录”看到并继续编辑，而不是永远只有本机那几条。 */
+function patientDocsFromDocRows_(rows) {
+  return normalizeDocRows_(Array.isArray(rows) ? rows : []);
+}
+function mergeLocalDocs_(cloudDocs) {
+  const resource = 'emr/docs';
+  const local = readJson(fileFor(resource), []);
+  const byId = new Map();
+  (Array.isArray(local) ? local : []).forEach((row) => {
+    if (row && row.id) byId.set(String(row.id), row);
+  });
+  (Array.isArray(cloudDocs) ? cloudDocs : []).forEach((row) => {
+    if (!row || !row.id) return;
+    const id = String(row.id);
+    const prev = byId.get(id);
+    if (!prev) { byId.set(id, row); return; }
+    if (cloudRowIsNewer_(prev, row)) byId.set(id, row);
+  });
+  const merged = Array.from(byId.values());
+  writeJson(fileFor(resource), merged);
+  return merged.length;
+}
+
+async function pullAll(silent) {
+  const data = await request('GET', ONLINE_BASE + '/api/sync/export-all');
+  const tables = data.tables || {};
+  /* 线上 /api/sync/export-all 个别时候整表返回 0 行（数据其实在库里，changes 接口能读全）。
+     这里补一层：export 某表为空时改用 changes?since=0 的同名表数据，并且
+     线上为空、本地有数据时绝不拿空数组覆盖本地，避免“打开一次本地数据全没了”。 */
+  let changesByLabel = {};
+  try {
+    const ch = await request('GET', ONLINE_BASE + '/api/sync/changes?since=0');
+    (ch.changes || []).forEach((c) => {
+      if (c && c.table) changesByLabel[c.table] = c.rows || [];
+    });
+  } catch (e) {
+    console.warn('[sync] changes 兜底失败', e && e.message);
+  }
+  const LABEL_BY_KEY = {
+    patients: 'patient_master',
+    doctors: 'app_users',
+    nurses: 'app_users (nurse subset)',
+    signatures: 'app_users (signature subset)',
+    icd: 'custom_diagnoses',
+    drugs: 'his_drug_inventory',
+    assessments: 'assessments',
+    clinic_records: 'clinic_records',
+    emr_templates: 'doc_records',
+    emr_docs: 'doc_records',
+    departments: 'his_departments',
+    settings: 'app_settings',
+    assessment_codes: 'assessment_codes',
+  };
+  const stat = {};
+  const clinicPayload = tables.clinic_records;
+  const clinicRows = Array.isArray(clinicPayload)
+    ? clinicPayload
+    : (clinicPayload && Array.isArray(clinicPayload.rows) ? clinicPayload.rows : null);
+  /* doc_records 在 export 里以 emr_templates 暴露；先留原始行，循环结束后
+     再把真实患者文书并入 emr/docs。 */
+  const docPayload = tables.emr_docs || tables.doc_records || tables.emr_templates;
+  const rawDocRows = Array.isArray(docPayload)
+    ? docPayload
+    : (docPayload && Array.isArray(docPayload.rows) ? docPayload.rows : []);
+  Object.keys(tables).forEach((key) => {
+    let payload = tables[key];
+    let rows = payload && payload.rows ? payload.rows : [];
+    if ((!rows || rows.length === 0) && LABEL_BY_KEY[key]) {
+      const alt = changesByLabel[LABEL_BY_KEY[key]];
+      if (alt && alt.length) rows = alt;
+    }
+    const resource = TABLE_TO_RESOURCE[key] || ('sync/' + key);
+    if (key === 'emr_docs') rows = normalizeDocRows_(rows);
+    else rows = normalizeTemplateRows(resource, rows).filter((item) => !isTestSyncRow_(key, item));
+    if (resource === 'assessments') {
+      /* 刚提交的测评先落本地、下一轮才推线上；如果 30s 拉取先到，不能用旧快照把它冲掉，
+         否则报告页会 404 或显示“没有记录”。只合并最近 10 分钟、线上还没有的本地测评。 */
+      const recentCutoff = Date.now() - 10 * 60 * 1000;
+      const cloudIds = new Set(rows.map((r) => String(r && r.id)));
+      const localAssess = readJson(fileFor(resource), []);
+      localAssess.forEach((r) => {
+        if (!r || !r.id || cloudIds.has(String(r.id))) return;
+        const created = Date.parse(String(r.createdAt || ''));
+        if (Number.isFinite(created) && created >= recentCutoff) {
+          rows.push(r);
+          cloudIds.add(String(r.id));
+        }
+      });
+      rows = attachAssessmentRecords_(rows, clinicRows);
+    }
+    /* 患者主档：线上快照覆盖前先剔除本地墓碑，再合并本地新增。
+       线上删除失败/延迟时，墓碑保证刷新后不会复活；本地新增（含未推线上的记录）也不会被快照冲掉。 */
+    if (key === 'patients') {
+      const tombstones = readPatientTombstones_();
+      const tombIds = new Set(Object.keys(tombstones));
+      const cloudIds = new Set(rows.map((r) => String(r && r.id)));
+      const removedIds = new Set();
+      tombIds.forEach((id) => {
+        if (!cloudIds.has(id)) {
+          removedIds.add(id);
+          delete tombstones[id];
+        }
+      });
+      writePatientTombstones_(tombstones);
+      rows = rows.filter((r) => r && !tombIds.has(String(r.id)));
+      const localRows = readJson(fileFor(resource), []);
+      const mergedIds = new Set(rows.map((r) => String(r && r.id)));
+      localRows.forEach((r) => {
+        if (!r || !r.id) return;
+        const id = String(r.id);
+        if (tombIds.has(id) || removedIds.has(id)) return;
+        if (!mergedIds.has(id)) {
+          rows.push(r);
+          mergedIds.add(id);
+        }
+      });
+    }
+    /* 门诊病历：刚在本地点“生成病历单”的记录线上还没有，pull 快照不能把它覆盖掉，
+       否则表现就是“保存成功，但门诊病历列表 0 份”。按 id 合并本地未推送记录。
+       已被云端确认过的记录（_cloud_synced）若从线上消失，说明云端已删除，
+       本地必须同步移除，否则下一轮兜底推送会把已删病历重新推回线上。 */
+    if (resource === 'clinic/records') {
+      const cloudIds = new Set(rows.map((r) => String(r && r.id || '')).filter(Boolean));
+      rows.forEach((r) => { if (r && r.id) r._cloud_synced = true; });
+      const localRows = readJson(fileFor(resource), []);
+      (Array.isArray(localRows) ? localRows : []).forEach((r) => {
+        if (!r || !r.id) return;
+        const id = String(r.id);
+        if (cloudIds.has(id)) return;
+        if (r._cloud_synced === true) return;
+        rows.push(r);
+        cloudIds.add(id);
+      });
+    }
+    /* 模板库合并本地未推送记录；其他表保持线上快照覆盖 */
+    if (resource === 'emr/templates') {
+      const local = normalizeTemplateRows(resource, readJson(fileFor(resource), []));
+      rows = mergeTemplateRows(local, rows);
+    }
+    /* 最后一道闸门：线上这张表拉回来是空的、本地却有数据，就不覆盖本地（防数据被空快照冲掉） */
+    if ((!rows || rows.length === 0) && LABEL_BY_KEY[key]) {
+      const localRows = readJson(fileFor(resource), []);
+      const localCount = Array.isArray(localRows) ? localRows.length : 0;
+      if (localCount > 0) {
+        rows = localRows;
+        console.warn('[sync] 线上表为空，保留本地数据：', key, localCount);
+      }
+    }
+    writeJson(fileFor(resource), rows);
+    stat[key] = rows.length;
+    /* 落盘的线上快照缓存也要同步去掉测试行，避免本地磁盘保留测试患者/文书/账号副本。 */
+    if (Array.isArray(payload)) tables[key] = rows;
+    else if (payload && Array.isArray(payload.rows)) payload.rows = rows;
+  });
+  /* 患者文书（非 EMRTPL_）单独落 emr/docs：所有医生、所有电脑都从同一张
+     云端 doc_records 拉取；本机较新的记录不会被旧快照覆盖。 */
+  const cloudDocs = patientDocsFromDocRows_(rawDocRows);
+  if (cloudDocs.length) {
+    stat.emr_docs = mergeLocalDocs_(cloudDocs);
+  }
+  writeJson(path.join(SYNC_DIR, 'online-export.json'), data);
+  writeJson(STATE_FILE, { lastPullAt: new Date().toISOString(), serverTime: data.exportedAt || '' });
+  if (!silent) console.log('[sync] pullAll done', stat);
+  return stat;
+}
+
+/* ---------- 拉：增量 ---------- */
+function cloudRowIsNewer_(localRow, cloudRow) {
+  const tsOf = (r) => {
+    if (!r) return 0;
+    const raw = r._updated_at || r.updated_at || r.updatedAt || r._created_at || '';
+    const t = Date.parse(raw);
+    return Number.isFinite(t) ? t : 0;
+  };
+  return tsOf(cloudRow) >= tsOf(localRow);
+}
+
+async function pullChanges() {
+  const state = readJson(STATE_FILE, {});
+  const since = state.serverTime || '1970-01-01T00:00:00.000Z';
+  const data = await request('GET', ONLINE_BASE + '/api/sync/changes?since=' + encodeURIComponent(since));
+  if (data.mode === 'snapshot') {
+    // 线上暂时只能给快照，命中快照就走全量覆盖
+    const stat = await pullAll(true);
+    return { mode: 'snapshot', stat };
+  }
+  const applied = {};
+  const clinicChange = (data.changes || []).find((ch) => ch.table === 'clinic_records');
+  const batchClinicRows = clinicChange && Array.isArray(clinicChange.rows) ? clinicChange.rows : null;
+  (data.changes || []).forEach((ch) => {
+    /* 线上 doc_records 同表混放模板和患者文书；按行内容拆开处理。
+       患者文书落到 emr/docs，模板仍进 emr/templates，删除同时清理两处。 */
+    if (ch.table === 'doc_records' || ch.table === 'emr_docs' || ch.table === 'emr_templates') {
+      const rawRows = Array.isArray(ch.rows) ? ch.rows : [];
+      const docList = readJson(fileFor('emr/docs'), []);
+      const tplList = readJson(fileFor('emr/templates'), []);
+      if (ch.action === 'delete') {
+        const ids = new Set(rawRows.map((r) => String(r && r.id || '')).filter(Boolean));
+        writeJson(fileFor('emr/docs'), (Array.isArray(docList) ? docList : []).filter((r) => !ids.has(String(r && r.id))));
+        writeJson(fileFor('emr/templates'), (Array.isArray(tplList) ? tplList : []).filter((r) => !ids.has(String(r && r.id))));
+        applied[ch.table] = rawRows.length;
+        return;
+      }
+      const docs = patientDocsFromDocRows_(rawRows);
+      if (docs.length) mergeLocalDocs_(docs);
+      const tplRows = rawRows.filter((r) => {
+        if (!r || isTestSyncRow_('emr_templates', r)) return false;
+        const docId = String(r.doc_id || r.docId || '');
+        const patientId = String(r.patient_id || r.patientId || '');
+        return docId.startsWith('EMRTPL_') && !patientId;
+      });
+      if (tplRows.length) {
+        const merged = mergeTemplateRows(tplList, normalizeTemplateRows('emr/templates', tplRows));
+        writeJson(fileFor('emr/templates'), merged);
+      }
+      applied[ch.table] = rawRows.length;
+      return;
+    }
+    const resource = TABLE_TO_RESOURCE[ch.table] || ('sync/' + ch.table);
+    const list = readJson(fileFor(resource), []);
+    const changedRows = ch.table === 'assessments' ? attachAssessmentRecords_(ch.rows || [], batchClinicRows) : (ch.rows || []);
+    changedRows.forEach((row) => {
+      if (ch.action !== 'delete') {
+        if (ch.table === 'emr_templates' && (isBuiltinTemplateRow_(row) || isDemoTemplateRow_(row))) return;
+        if (isTestSyncRow_(ch.table, row)) return;
+      }
+      const localRow = ch.table === 'emr_docs' && ch.action !== 'delete'
+        ? normalizeDocRows_([row])[0]
+        : row;
+      if (!localRow) return;
+      const i = list.findIndex((x) => String(x.id) === String(localRow.id));
+      if (ch.action === 'delete') { if (i >= 0) list.splice(i, 1); }
+      else if (i >= 0) {
+        // 本地刚改、还没推上去的行不能被云端旧版本盖掉
+        if (cloudRowIsNewer_(list[i], localRow)) list[i] = localRow;
+      } else list.push(localRow);
+    });
+    writeJson(fileFor(resource), ch.table === 'emr_docs' ? list : normalizeTemplateRows(resource, list));
+    applied[ch.table] = (ch.rows || []).length;
+  });
+  writeJson(STATE_FILE, Object.assign({}, state, { serverTime: data.serverTime || state.serverTime }));
+  return { mode: 'changes', applied };
+}
+
+/* ---------- 推送字段清洗 ----------
+   线上 /api/sync/import 用 rows[0] 的 key 直接做 SQL 列名，而且只接受
+   `[a-z][a-z0-9_]`，所以本地行里的 `_created_at` 这类平台审计列会被判成
+   invalid column name；camelCase 字段也不是线上物理列。这里按 export-all
+   拿到的线上列结构做白名单转换，本地额外字段（admissions、merged_from 等）
+   不推送，避免整条队列一直被 400 卡住。 */
+const ONLINE_AUDIT_COLUMNS = new Set(['_created_at', '_created_by', '_updated_at', '_updated_by']);
+
+/* 线上 clinic_records 表长期为空时，export-all 里拿不到列结构，清洗就会
+   把本地多出来的 camelCase 字段（patient_id / outpatient_no …）一并送上去，
+   线上 SQL 直接报“操作失败”。这里内置列白名单（取自云端 schema.ts 的
+   clinicRecords 定义），保证门诊病历也能真正上云。 */
+const FALLBACK_ONLINE_COLUMNS = {
+  clinic_records: [
+    'id', 'record_no', 'patient_name', 'gender', 'age', 'phone', 'department',
+    'visit_date', 'chief_complaint', 'present_illness', 'past_history',
+    'personal_history', 'family_history', 'physical_exam', 'auxiliary_exam',
+    'diagnoses', 'non_drug_treatment', 'health_education', 'prescriptions',
+    'doctor_name', 'user_id', 'treatment_plan', 'visit_method', 'cooperation',
+    'occupation', 'ethnicity', 'native_place', 'address', 'signature_hidden',
+    'education', 'preliminary_impressions', 'auxiliary_exam_specialty_exams',
+    'qc_status', 'qc_comment',
+  ],
+};
+
+/* 线上 text[] 列不能直接传 JS 数组：postgres.js 会把数组展开成多个参数，
+   报“参数格式错误”。这里按 PostgreSQL 数组字面量 `{...}` 发送，服务端能
+   按目标列类型自动转成 text[]。 */
+const ONLINE_ARRAY_COLUMNS = {
+  patient_master: ['outpatient_nos', 'inpatient_nos'],
+  app_users: ['role'],
+  clinic_records: ['signature_hidden'],
+};
+
+/* 线上 jsonb 列同样不能直接传 JS 对象/数组，统一序列化成 JSON 字符串，
+   让 PostgreSQL 按目标列类型转 jsonb。 */
+const ONLINE_JSON_COLUMNS = {
+  patient_master: ['extra'],
+  clinic_records: [
+    'physical_exam', 'diagnoses', 'prescriptions', 'treatment_plan',
+    'preliminary_impressions', 'auxiliary_exam_specialty_exams',
+  ],
+  doc_records: ['form_data'],
+  assessments: ['answers', 'factor_scores', 'reliability'],
+};
+
+function pgArrayLiteral_(list) {
+  const items = (Array.isArray(list) ? list : []).map((v) => {
+    const s = String(v == null ? '' : v).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+    return '"' + s + '"';
+  });
+  return '{' + items.join(',') + '}';
+}
+
+function normalizeArrayColumns_(table, row) {
+  if (!row || typeof row !== 'object') return row;
+  (ONLINE_ARRAY_COLUMNS[table] || []).forEach((col) => {
+    if (Array.isArray(row[col])) row[col] = pgArrayLiteral_(row[col]);
+    /* 线上 text[] 列不允许 NULL；本地缺省时送空数组字面量。 */
+    else if (row[col] == null) row[col] = '{}';
+  });
+  return row;
+}
+
+function normalizeJsonColumns_(table, row) {
+  if (!row || typeof row !== 'object') return row;
+  (ONLINE_JSON_COLUMNS[table] || []).forEach((col) => {
+    const val = row[col];
+    if (val !== null && typeof val === 'object') row[col] = JSON.stringify(val);
+  });
+  return row;
+}
+
+function onlineSchema_() {
+  const exp = readJson(path.join(SYNC_DIR, 'online-export.json'), null);
+  const schema = {};
+  const tables = (exp && exp.tables) || {};
+  Object.keys(tables).forEach((logical) => {
+    const t = tables[logical];
+    const rows = Array.isArray(t) ? t : ((t && t.rows) || []);
+    if (Array.isArray(rows) && rows.length && rows[0] && typeof rows[0] === 'object') {
+      schema[logical] = Object.keys(rows[0]);
+      /* doc_records 表在 export 里叫 emr_templates，但患者文书推送走
+         emr_docs；两者物理列完全相同，复用同一份列白名单。 */
+      if (logical === 'emr_templates') schema.emr_docs = Object.keys(rows[0]);
+    }
+  });
+  return schema;
+}
+
+function snakeCase_(key) {
+  return String(key).replace(/[A-Z]/g, (m) => '_' + m.toLowerCase());
+}
+
+function sanitizeRowForOnline_(row, columns) {
+  if (!row || typeof row !== 'object') return null;
+  const src = row;
+  const out = {};
+  if (Array.isArray(columns) && columns.length) {
+    columns.forEach((col) => {
+      if (ONLINE_AUDIT_COLUMNS.has(col)) return; // 平台自动维护，不作为导入列
+      let val = src[col];
+      if (val === undefined) {
+        // snake_case 列对应本地 camelCase 字段，例如 patient_key ← patientKey
+        const camel = col.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase());
+        if (src[camel] !== undefined) val = src[camel];
+      }
+      if (val !== undefined) out[col] = val;
+    });
+    if (out.id === undefined && src.id !== undefined) out.id = src.id;
+    return out;
+  }
+  /* 没有线上快照时兜底：去掉平台审计列和已知的本地 camelCase 时间列，
+     camelCase 统一转 snake_case，至少不会再把 `_created_at` 发上去。 */
+  Object.keys(src).forEach((key) => {
+    if (ONLINE_AUDIT_COLUMNS.has(key) || key === 'createdAt' || key === 'updatedAt') return;
+    const col = snakeCase_(key);
+    if (col === 'created_at' || col === 'updated_at') return;
+    out[col] = src[key];
+  });
+  return out;
+}
+
+/* 明确保留：虽姓名含“测试”，但绑定唯一真实完成码 GNH2F4MV，清理/同步过滤时不得删除。 */
+const REAL_KEEP_ASSESSMENT_IDS = new Set([
+  'e55c8e81-a7ba-40af-832a-c25b535ade57',
+]);
+
+/* 测评表内明确的自测/昵称账号（“乐可”同时是系统默认医师名，只在测评 user_name 维度过滤，不误伤医师字典）。 */
+const TEST_ASSESSMENT_NAMES = new Set(['乐可', '乐乐可可', 'LEKE', '小乖', '李依晗']);
+/* 患者主档内明确自测账号（按 id 过滤，避免按同名误删）。 */
+const TEST_PATIENT_IDS = new Set([
+  '676427aa-f662-4cf7-afcd-9cade385afc2', // 小乖
+  'd3389dba-b418-4978-9aa8-644f89345b13', // 乐可(患者)
+]);
+
+function isTestSyncRow_(table, row) {
+  const name = String(row?.user_name || row?.patient_name || row?.patientName || row?.name || row?.diagnosis_name || row?.diagnosisName || row?.department_name || row?.departmentName || row?.drug_name || row?.drugName || row?.schedule_name || row?.scheduleName || '').trim();
+  const key = String(row?.scale_key || '');
+  const code = String(row?.code || '');
+  const patientId = String(row?.patient_id || row?.patientId || '');
+  const username = String(row?.username || '').trim();
+  const staffName = String(row?.real_name || row?.realName || row?.doctor_name || row?.doctorName || row?.prescribing_doctor || row?.prescribingDoctor || row?.nurse_name || row?.nurseName || row?.pharmacist_name || row?.pharmacistName || '').trim();
+  const email = String(row?.email || '').trim();
+  const phone = String(row?.phone || '').trim();
+  const raw = JSON.stringify(row || {});
+  if (table === 'assessments' && REAL_KEEP_ASSESSMENT_IDS.has(String(row?.id || ''))) return false;
+  if (table === 'assessments' && TEST_ASSESSMENT_NAMES.has(name)) return true;
+  if (table === 'patients' && TEST_PATIENT_IDS.has(String(row?.id || row?.patient_id || row?.patientId || ''))) return true;
+  if (table === 'emr_templates' && isDemoTemplateRow_(row)) return true;
+  const exactTestNames = new Set(['t', '测试', '测试患者', '测试医生', '打印测试', '测试用户', '测试甲', '测试者A', '测试者B', '测试员A', '测试员B', '猫猫头', '复测用户', '但是']);
+  if (/API_TEST|__TEST|TEST_DELETE_ME/i.test(raw)) return true;
+  if (key.startsWith('__TEST') || code.startsWith('TEST')) return true;
+  if (exactTestNames.has(name) || name.startsWith('测试') || /^\d+$/.test(name) || /^用户\d+$/.test(name)) return true;
+  if (/^test[_-]?/i.test(patientId)) return true;
+  if (/^(?:e2etest|yaoshi\d+|test)[-_]?/i.test(username)) return true;
+  if (/@test\.com$/i.test(email)) return true;
+  if (phone === '13800000001' || phone === '13800138001') return true;
+  if (staffName === '测试医生' || staffName.startsWith('测试')) return true;
+  if (table === 'assessment_codes' && (name === 't' || name === '测试' || code.startsWith('TEST'))) return true;
+  return false;
+}
+
+function onlineClinicRecordIds_() {
+  const exp = readJson(path.join(SYNC_DIR, 'online-export.json'), null);
+  const payload = exp && exp.tables && exp.tables.clinic_records;
+  const rows = Array.isArray(payload) ? payload : ((payload && payload.rows) || []);
+  return new Set((Array.isArray(rows) ? rows : []).map((r) => String(r && r.id || '')).filter(Boolean));
+}
+
+function sanitizeChanges_(changes, schema) {
+  const onlineClinicIds = onlineClinicRecordIds_();
+  return changes.map((ch) => {
+    const columns = schema[ch.table] || FALLBACK_ONLINE_COLUMNS[ch.table];
+    const onlineTable = ONLINE_TABLE[ch.table] || ch.table;
+    const rows = (ch.rows || [])
+      .filter((r) => r && !(ch.table === 'emr_templates' && isBuiltinTemplateRow_(r)))
+      .filter((r) => r && !isTestSyncRow_(ch.table, r))
+      /* 本地演示病历可能没有病历号/就诊日期，线上必填约束会拒掉整批；
+         这类行只保留在本地，不参与推送。删除动作只带 id，跳过此校验。 */
+      .filter((r) => ch.action === 'delete' || ch.table !== 'clinic_records' || (
+        String(r.record_no || r.recordNo || '').trim() &&
+        String(r.visit_date || r.visitDate || '').trim() &&
+        String(r.doctor_name || r.doctorName || '').trim()
+      ))
+      /* 测评挂的病历只存在于本地、线上没有同 id 时，整行推送会被线上
+         关联约束拒绝；跳过这类行，避免一条脏数据卡住全部测评。 */
+      .filter((r) => {
+        if (ch.table !== 'assessments') return true;
+        const link = String(r.clinic_record_id || r.clinicRecordId || '').trim();
+        return !link || onlineClinicIds.has(link);
+      })
+      .map((r) => {
+        /* 病历号/就诊日期/医师名是线上必填，本地历史病历可能缺；
+           这里按规则补齐而不是整条丢弃，避免本地 5 条门诊病历永远上不了云。 */
+        if (ch.table === 'clinic_records' && ch.action !== 'delete' && r) {
+          const out = Object.assign({}, r);
+          if (!String(out.record_no || '').trim()) {
+            const d = new Date();
+            const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+            out.record_no = `MZ${ymd}${String(Math.floor(Math.random() * 9000) + 1000)}`;
+          }
+          if (!String(out.visit_date || '').trim()) {
+            out.visit_date = String(out._created_at || new Date().toISOString()).slice(0, 10);
+          }
+          if (!String(out.doctor_name || '').trim()) out.doctor_name = '乐可';
+          /* 线上 qc_status 是 NOT NULL：本地老病历没有这个字段，直接推会被整条拒绝。 */
+          if (!String(out.qc_status || '').trim()) out.qc_status = 'pending';
+          return out;
+        }
+        return r;
+      })
+      /* 患者姓名是线上 NOT NULL，缺了就推不上去；整份空白（没有主诉/现病史/诊断/处方）的
+         半成品病历也不推，避免线上多出一堆空病历。 */
+      .filter((r) => {
+        if (ch.action === 'delete' || ch.table !== 'clinic_records') return true;
+        if (!String(r.patient_name || r.patientName || '').trim()) return false;
+        const hasContent = [
+          r.chief_complaint, r.present_illness, r.non_drug_treatment, r.health_education,
+        ].some((v) => String(v || '').trim()) ||
+          (Array.isArray(r.diagnoses) ? r.diagnoses.length > 0 : false) ||
+          (Array.isArray(r.prescriptions) ? r.prescriptions.length > 0 : false);
+        return hasContent;
+      })
+      .map((r) => {
+        const clean = sanitizeRowForOnline_(r, columns);
+        /* app_users 的 username 是 NOT NULL。云端快照缺少该列时，
+           sanitize 会把它裁掉；签名/护士的局部行必须把原始 username 补回，
+           否则单行推送会整批失败。 */
+        if (onlineTable === 'app_users' && clean && clean.username == null) {
+          const orig = (ch.rows || []).find((x) => x && String(x.id) === String(r.id));
+          if (orig && orig.username != null && String(orig.username).trim()) clean.username = String(orig.username).trim();
+        }
+        return normalizeJsonColumns_(onlineTable, normalizeArrayColumns_(onlineTable, clean));
+      })
+      .map((r) => {
+        /* 线上 doc_records 的 qc_status 是 NOT NULL；本地同意书/病程老记录
+           不带这个字段，不补默认值会被整条拒绝（表现为“保存成功但云端没有”）。 */
+        if (ch.action !== 'delete' && onlineTable === 'doc_records' && r) {
+          if (!String(r.qc_status || '').trim()) r.qc_status = 'pending';
+        }
+        return r;
+      })
+      .filter((r) => r && r.id !== undefined && r.id !== '' && !isTestSyncRow_(ch.table, r));
+    return Object.assign({}, ch, { rows });
+  }).filter((ch) => ch.rows.length > 0);
+}
+
+/* ---------- 推：本地改动入队 ---------- */
+function enqueue(resource, list) {
+  const table = RESOURCE_TO_TABLE[resource];
+  if (!table) return;                 // 未纳入同步的资源不动
+  const rows = table === 'emr_templates'
+    ? (Array.isArray(list) ? list : []).filter((item) => !isBuiltinTemplateRow_(item) && !isDemoTemplateRow_(item))
+    : list;
+  if (!Array.isArray(rows) || rows.length === 0) return;
+  const queue = readQueue_();
+  queue.push({ table, action: 'upsert', rows, at: new Date().toISOString() });
+  writeJson(QUEUE_FILE, queue);
+}
+
+/* 本地删除也要推到线上：只传 id，import 走 action=delete。 */
+function enqueueDelete(resource, idList) {
+  const table = RESOURCE_TO_TABLE[resource];
+  if (!table || !idList || !idList.length) return;
+  if (table === 'patients') {
+    const tombstones = readPatientTombstones_();
+    const now = new Date().toISOString();
+    idList.forEach((id) => { if (id) tombstones[String(id)] = now; });
+    writePatientTombstones_(tombstones);
+  }
+  const queue = readQueue_();
+  queue.push({ table, action: 'delete', rows: idList.map((id) => ({ id })), at: new Date().toISOString() });
+  writeJson(QUEUE_FILE, queue);
+}
+
+/* ---------- 推：冲刷队列（离线则保留） ---------- */
+let flushing = false;
+async function flush() {
+  if (flushing) return { skipped: true };
+  flushing = true;
+  try {
+    const queue = readQueue_();
+    if (!queue.length) return { applied: 0 };
+    // 同一张表同一动作只送最后一次全量，避免队列膨胀；删除与新增分开保留，
+    // 否则“先删后增”时最后一次 upsert 会把待删除 id 挤掉，线上旧记录继续存在。
+    const byKey = {};
+    queue.forEach((c) => {
+      const action = c.action || 'upsert';
+      const key = c.table + '|' + action;
+      if (action === 'delete' && byKey[key]) {
+        const ids = new Set((byKey[key].rows || []).map((r) => String(r.id)));
+        (c.rows || []).forEach((r) => { if (r && !ids.has(String(r.id))) byKey[key].rows.push(r); });
+      } else {
+        byKey[key] = c;
+      }
+    });
+    const schema = onlineSchema_();
+    /* 先用线上快照的列白名单清洗，再按 500 行分片；否则一条带
+       `_created_at` 或 camelCase 多余字段的行会让整批 400。 */
+    const changes = sanitizeChanges_(Object.keys(byKey).map((k) => byKey[k]), schema);
+    if (!changes.length) {
+      writeJson(QUEUE_FILE, []);
+      console.log('[sync] flush skipped: no importable rows');
+      return { applied: 0, skipped: true };
+    }
+    /* 线上有 body 体积上限（约 1MB），大表按 500 行一批分片推送。
+       每张表独立推送：某张表因线上权限/约束失败时，不影响患者主档、
+       病历等其他表先落库；失败的这张表保留在队列里下次重试。 */
+    let applied = 0;
+    const errors = [];
+    const blockedTables = new Set();
+    /* 单条脏行（线上必填/约束不满足）会让整批 500，导致同表其他正常病历
+       永远上不了云。这里整批失败时自动降级为逐行推送：先让能进的行进云，
+       只把真正失败的行留在队列，下次继续重试。 */
+    const failedRows = {};
+    for (const ch of changes) {
+      const physical = ONLINE_TABLE[ch.table] || ch.table;
+      const rows = ch.rows || [];
+      const key = ch.table + '|' + (ch.action || 'upsert');
+      let tableApplied = 0;
+      const bad = [];
+      let skipTable = false;
+      for (let i = 0; i < rows.length; i += 500) {
+        if (skipTable) break;
+        const slice = rows.slice(i, i + 500);
+        const chunk = { table: physical, action: ch.action || 'upsert', rows: slice };
+        try {
+          const r = await request('POST', ONLINE_BASE + '/api/sync/import', { token: TOKEN, changes: [chunk] });
+          tableApplied += r.applied || 0;
+          const failedRowsResp = Array.isArray(r.failedRows) ? r.failedRows : [];
+          if (r.failed || failedRowsResp.length) {
+            /* 线上返回 201 但整行被约束拒绝时会带 failedRows；不能当成成功把
+               队列清空，否则这条文书永远不会出现在其他医生电脑上。 */
+            const failedIds = new Set(failedRowsResp.map((x) => String(x && x.id)).filter(Boolean));
+            slice.forEach((row) => {
+              if (!failedIds.size || failedIds.has(String(row.id))) bad.push(row);
+            });
+            failedRowsResp.forEach((x) => errors.push(ch.table + ': ' + (x && x.error || '线上拒绝')));
+          }
+          continue;
+        } catch (e) {
+          if (ch.table === 'emr_templates' && String(e.message).includes('权限不足')) {
+            blockedTables.add(ch.table);
+            console.warn('[sync] 模板表线上只读，本次丢弃待推送模板，保留本地模板库：' + e.message);
+            skipTable = true;
+            break;
+          }
+          for (const row of slice) {
+            try {
+              const r1 = await request('POST', ONLINE_BASE + '/api/sync/import', { token: TOKEN, changes: [{ table: physical, action: chunk.action, rows: [row] }] });
+              tableApplied += r1.applied || 0;
+              if (r1.failed || (Array.isArray(r1.failedRows) && r1.failedRows.length)) {
+                bad.push(row);
+                const msg = (r1.failedRows && r1.failedRows[0] && r1.failedRows[0].error) || '线上拒绝';
+                errors.push(ch.table + ': ' + msg);
+                console.warn('[sync] 表 ' + ch.table + ' 单行被线上拒绝：' + msg);
+              }
+            } catch (e2) {
+              bad.push(row);
+              errors.push(ch.table + ': ' + e2.message);
+              console.warn('[sync] 表 ' + ch.table + ' 单行推送失败，已跳过该行：' + e2.message);
+            }
+          }
+        }
+      }
+      applied += tableApplied;
+      if (bad.length) failedRows[key] = bad;
+    }
+    const remaining = Object.keys(byKey)
+      .map((k) => {
+        const c = byKey[k];
+        const key = c.table + '|' + (c.action || 'upsert');
+        if (!failedRows[key]) return null;
+        return { table: c.table, action: c.action || 'upsert', rows: failedRows[key], at: c.at };
+      })
+      .filter(Boolean);
+    writeJson(QUEUE_FILE, remaining);
+    if (errors.length) {
+      return { applied, errors, error: errors.join('；'), blocked: Array.from(blockedTables) };
+    }
+    console.log('[sync] flush ok applied=' + applied + (blockedTables.size ? '（模板表只读已跳过）' : ''));
+    return { applied };
+  } catch (e) {
+    console.warn('[sync] flush 失败，改动留在本地队列等待重发：' + e.message);
+    return { error: e.message };
+  } finally {
+    flushing = false;
+  }
+}
+
+/* 业务表文件指纹兜底推送：clinic_records / assessments 一变就整表入队一次 */
+const WATCHED_TABLES = [
+  ['clinic/records', 'clinic_records.json'],
+  ['assessments', 'assessments.json'],
+  /* 文书保存后即使某些页面没走 writeStore，也能按文件指纹补推云端，
+     其他医生电脑下一轮就能拉到。 */
+  ['emr/docs', 'emr_docs.json'],
+];
+const WATCH_HASH_FILE = path.join(SYNC_DIR, 'watched-fingerprint.json');
+let pendingFingerprint_ = null;
+
+function fingerprintOf_(file) {
+  try {
+    const st = fs.statSync(file);
+    return String(st.size) + ':' + String(Math.round(st.mtimeMs));
+  } catch (e) {
+    return '';
+  }
+}
+
+function enqueueChangedBusinessTables_() {
+  let saved = {};
+  try { saved = JSON.parse(fs.readFileSync(WATCH_HASH_FILE, 'utf8')) || {}; } catch (e) { saved = {}; }
+  let pushed = 0;
+  const next = Object.assign({}, saved);
+  let changed = false;
+  WATCHED_TABLES.forEach(([resource, name]) => {
+    const file = path.join(DATA_DIR, name);
+    const fp = fingerprintOf_(file);
+    if (!fp || fp === saved[name]) return;
+    let rows = [];
+    try {
+      const raw = JSON.parse(fs.readFileSync(file, 'utf8'));
+      rows = Array.isArray(raw) ? raw : ((raw && raw.rows) || []);
+    } catch (e) { rows = []; }
+    if (rows.length) {
+      try {
+        enqueue(resource, rows);
+        pushed += 1;
+      } catch (e) { }
+    }
+    next[name] = fp;
+    changed = true;
+  });
+  if (changed) pendingFingerprint_ = next;
+  return pushed;
+}
+
+function commitBusinessTableHash_() {
+  if (!pendingFingerprint_) return;
+  writeJson(WATCH_HASH_FILE, pendingFingerprint_);
+  pendingFingerprint_ = null;
+}
+
+function start(intervalMs) {
+  ensureDir(SYNC_DIR);
+  const tick = async () => {
+    /* 兜底补推：有些保存路径绕过了 writeStore（或写入时同步被临时关闭），
+       队列里看不到新病历/新测评。这里按文件指纹比对，文件一变就把整表入队，
+       upsert 按 id 幂等，推成功后记录指纹，不会每轮重复推。 */
+    let pushedByWatcher = 0;
+    try { pushedByWatcher = enqueueChangedBusinessTables_(); } catch (e) { }
+    let flushResult = null;
+    try { flushResult = await flush(); } catch (e) { }
+    if (pushedByWatcher && flushResult && !(flushResult.errors && flushResult.errors.length)) {
+      try { commitBusinessTableHash_(); } catch (e) { }
+    }
+    /* 推送失败时不要拉快照：队列里还有本地新保存，拉取会把它覆盖掉。
+       等下一次推送成功后再恢复双向同步。模板表因线上 doc_records 权限不足
+       长期被拒时，不阻塞患者主档、门诊病历、测评码等核心表的拉取；模板
+       本身在 pullAll 里会按正文长度与本地合并，不会覆盖掉本地新模板。 */
+    const hasTableErrors = flushResult && Array.isArray(flushResult.errors) && flushResult.errors.length > 0;
+    const blockingError = hasTableErrors
+      ? flushResult.errors.some((e) => !String(e).startsWith('emr_templates:'))
+      : false;
+    const hardError = flushResult && flushResult.error && !hasTableErrors;
+    if (!flushResult || (!hardError && !blockingError)) {
+      try { await pullChanges(); } catch (e) { }
+    }
+  };
+  setInterval(tick, intervalMs || 30000);
+  setTimeout(tick, 3000);
+  console.log('[sync] 双向同步已启动，周期 ' + Math.round((intervalMs || 30000) / 1000) + 's');
+}
+
+/* 全量导出：把本地各资源文件汇总成 { tables: { 逻辑名: { table, items } } } */
+function exportAll() {
+  const out = {};
+  Object.keys(TABLE_TO_RESOURCE).forEach((logical) => {
+    const res = TABLE_TO_RESOURCE[logical];
+    const f = path.join(DATA_DIR, String(res).replace(/[^A-Za-z0-9_.-]/g, '_') + '.json');
+    let items = [];
+    try {
+      const raw = JSON.parse(fs.readFileSync(f, 'utf8'));
+      items = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.items) ? raw.items : []);
+    } catch (e) { items = []; }
+    out[logical] = { table: ONLINE_TABLE[logical] || logical, items };
+  });
+  return { ok: true, exportedAt: new Date().toISOString(), tables: out };
+}
+
+/* 全量导入：{ tables: { 逻辑名/物理名: items 或 { items } } }，直接落本地资源文件 */
+function importAll(payload) {
+  const tables = (payload && payload.tables) || {};
+  const written = {};
+  Object.keys(tables).forEach((key) => {
+    const logical = RESOURCE_TO_TABLE[key] ? key : Object.keys(TABLE_TO_RESOURCE).find((k) => ONLINE_TABLE[k] === key || k === key);
+    if (!logical) return;
+    const res = TABLE_TO_RESOURCE[logical];
+    const f = path.join(DATA_DIR, String(res).replace(/[^A-Za-z0-9_.-]/g, '_') + '.json');
+    const raw = tables[key];
+    const items = Array.isArray(raw) ? raw : (raw && Array.isArray(raw.items) ? raw.items : []);
+    ensureDir(path.dirname(f));
+    fs.writeFileSync(f, JSON.stringify(items, null, 2), 'utf8');
+    written[logical] = items.length;
+  });
+  return { ok: true, written };
+}
+
+module.exports = { pullAll, pullChanges, enqueue, enqueueDelete, flush, start, exportAll, importAll, TABLE_TO_RESOURCE, RESOURCE_TO_TABLE, sanitizeChanges_, isTestSyncRow_ };
+
+if (require.main === module) {
+  const arg = process.argv[2];
+  if (arg === 'pull') pullAll().then((s) => console.log(JSON.stringify(s))).catch((e) => { console.error(e.message); process.exit(1); });
+  else if (arg === 'push') flush().then((s) => console.log(JSON.stringify(s)));
+}
+
+

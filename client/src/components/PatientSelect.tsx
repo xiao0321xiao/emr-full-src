@@ -131,8 +131,23 @@ export default function PatientSelect({
   // 全局患者上下文（EMR 内生效，EMR 外为 [null, noop]）
   const [globalPatient, setGlobalPatient] = useEmrPatientSafe();
 
-  // 生效的 value：props 优先，其次全局（仅当 useGlobal=true 且在 EMR 上下文内）
-  const effectiveValue = value !== undefined ? value : (useGlobal && globalPatient ? globalPatient.id : undefined);
+  // 生效的 value：props 有具体患者时优先；否则沿用全局选中患者。
+  // 这样住院工作站任一子目录重新打开，都会自动带出上次选择的患者。
+  const effectiveValue = value ? value : (useGlobal && globalPatient ? globalPatient.id : value);
+
+  // 页面本地筛选状态（如“全部患者”）首次挂载时，吸收全局选中患者；
+  // 只在首次/全局患者变化时同步一次，用户手动清空后不会又被强行选回。
+  const adoptedGlobalRef = useRef<string>('');
+  useEffect(() => {
+    if (!useGlobal || !globalPatient || !onChange) return;
+    if (value) {
+      adoptedGlobalRef.current = globalPatient.id;
+      return;
+    }
+    if (adoptedGlobalRef.current === globalPatient.id) return;
+    adoptedGlobalRef.current = globalPatient.id;
+    onChange(globalPatient);
+  }, [useGlobal, globalPatient?.id, value, onChange]);
 
   // 外部 patientType prop 变化时同步内部筛选
   useEffect(() => {
@@ -156,6 +171,11 @@ export default function PatientSelect({
       return;
     }
   }, [effectiveValue, searchResults, useGlobal, globalPatient]);
+
+  // 选中患者后强制收起弹层：避免弹层残留在页面上遮挡后续弹窗按钮
+  useEffect(() => {
+    if (open && selectedPatient) setOpen(false);
+  }, [selectedPatient?.id]);
 
   // 打开选择器时加载全部患者（不输入也显示）
   useEffect(() => {
@@ -214,25 +234,7 @@ export default function PatientSelect({
       }
       const merged = new Map<string, Patient>();
       for (const p of results) {
-        const old = merged.get(p.id);
-        if (!old) {
-          merged.set(p.id, p);
-          continue;
-        }
-        // 门诊搜索结果先入表，住院结果后到：不能简单“先到先得”，
-        // 否则住院患者的科室/病区/床号会被门诊空字段遮住。
-        merged.set(p.id, {
-          ...old,
-          department: old.department || p.department,
-          ward: old.ward || p.ward,
-          bedNo: old.bedNo || p.bedNo,
-          inpatientNo: old.inpatientNo || p.inpatientNo,
-          inpatientNos: old.inpatientNos || p.inpatientNos,
-          admissions: old.admissions || p.admissions,
-          admissionDate: old.admissionDate || p.admissionDate,
-          diagnosis: old.diagnosis || p.diagnosis,
-          patientType: p.patientType === '住院' ? '住院' : old.patientType,
-        });
+        if (!merged.has(p.id)) merged.set(p.id, p);
       }
       setSearchResults([...merged.values()]);
     } catch (err) {
@@ -247,10 +249,35 @@ export default function PatientSelect({
     p.patientType === '住院' || p.patientType === 'inpatient';
 
   const displayPatients = useMemo(() => {
-    if (filterType === 'all') return searchResults;
-    if (filterType === 'inpatient')
-      return searchResults.filter((p) => isInpatient(p));
-    return searchResults.filter((p) => !isInpatient(p));
+    const dateValue = (p: Patient): number => {
+      const raw = p.admissionDate || (p as { visitDate?: string }).visitDate || '';
+      const t = raw ? new Date(String(raw).replace(/\//g, '-').replace(' ', 'T')).getTime() : NaN;
+      return Number.isNaN(t) ? -1 : t;
+    };
+    if (filterType === 'inpatient') {
+      /* 住院列表按入院顺序（入院日期升序）排列，先入院的在前；同日按住院号数字序 */
+      return searchResults
+        .filter((p) => isInpatient(p))
+        .slice()
+        .sort((a, b) => {
+          const ta = dateValue(a);
+          const tb = dateValue(b);
+          if (ta !== tb) return (ta < 0 ? Number.MAX_SAFE_INTEGER : ta) - (tb < 0 ? Number.MAX_SAFE_INTEGER : tb);
+          return String(a.inpatientNo || a.patientNo || '').localeCompare(
+            String(b.inpatientNo || b.patientNo || ''),
+            undefined,
+            { numeric: true },
+          );
+        });
+    }
+    if (filterType === 'outpatient') {
+      /* 门诊列表按就诊日期倒序，最新就诊在前 */
+      return searchResults
+        .filter((p) => !isInpatient(p))
+        .slice()
+        .sort((a, b) => dateValue(b) - dateValue(a));
+    }
+    return searchResults;
   }, [searchResults, filterType]);
 
   // 分页
@@ -357,7 +384,8 @@ export default function PatientSelect({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[520px] p-0 z-[1000]"
+        className="p-0 z-40"
+        style={{ width: 'min(560px, calc(100vw - 32px))', maxWidth: 'calc(100vw - 32px)' }}
         align="start"
         side="bottom"
         sideOffset={4}

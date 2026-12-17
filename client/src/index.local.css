@@ -1,5 +1,23 @@
-/* 本地救急样式入口：实际 Tailwind 预编译样式由 vite.local.config.ts 以静态 link 注入，
-   不经过开发期 Tailwind 扫描，避免 Vite 请求卡死。 */
+/* 知情同意书二级标题统一横线：预览、打印、导出图片共用 */
+.xy-section-title {
+  display: block !important;
+  width: 100% !important;
+  margin: 14px 0 8px !important;
+  padding: 0 0 5px !important;
+  border-bottom: 2px solid #000 !important;
+  font-weight: 700 !important;
+  font-size: 15px !important;
+  line-height: 1.5 !important;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+@media print {
+  .xy-section-title {
+    border-bottom: 2px solid #000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
 
 /* 隐藏右下角「妙搭生成 / 豆包工作 AI 生成」平台水印浮标（院内自用界面不需要该标识） */
 [data-custom-element$="-watermark"],

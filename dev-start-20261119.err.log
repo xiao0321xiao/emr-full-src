@@ -1,0 +1,25 @@
+WARNING: lark-cli 未安装，跳过 env pull；请确保 .env.local 已就绪
+[skills] Fetching @lark-apaas/coding-steering@latest (stack=nestjs-react-fullstack, mode=local, layout=flat)...
+[skills] Resolved @lark-apaas/coding-steering@0.1.97 (stack=nestjs-react-fullstack, mode=local, layout=flat)
+[skills] ⚠ .claude/skills 软链创建失败 Error: EPERM: operation not permitted, symlink '..\.agents\skills' -> 'D:\EMR\奶龙国第一人民医院-心理测评助手\.claude\skills'（请开启开发者模式或以管理员运行）；skills 仍在 .agents/skills 下可用
+[skills] Synced 12 skill(s), tech.md no (mode=local, layout=flat)
+Error: spawn npx ENOENT
+    at ChildProcess._handle.onexit (node:internal/child_process:285:19)
+    at onErrorNT (node:internal/child_process:483:16)
+    at process.processTicksAndRejections (node:internal/process/task_queues:89:21) {
+  errno: -4058,
+  code: 'ENOENT',
+  syscall: 'spawn npx',
+  path: 'npx',
+  spawnargs: [
+    '--no-install',
+    'concurrently',
+    '--names',
+    'server,client',
+    '--prefix-colors',
+    'blue,green',
+    '--kill-others-on-fail',
+    'npm run dev:server',
+    'npm run dev:client'
+  ]
+}

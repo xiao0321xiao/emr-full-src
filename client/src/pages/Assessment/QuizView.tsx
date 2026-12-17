@@ -209,16 +209,6 @@ export const QuizView: React.FC<QuizViewProps> = ({
 
   const isAnswered = selectedAnswer !== null && selectedAnswer !== undefined && (!isCurrentMultiSelect || selectedAnswer > 0);
 
-  // 题干取值：题干优先，逐级兜底；显式过滤空串，避免「只有题号、没有题干」
-  const currentItem = scale.items?.[currentIndex];
-  const itemName = (currentItem?.name || '').trim();
-  const itemDesc = (currentItem?.desc || '').trim();
-  const questionFromList = (scale.questions?.[currentIndex] || '').trim();
-  const questionText =
-    questionFromList ||
-    (itemName && itemDesc && itemDesc !== itemName ? `${itemName}：${itemDesc}` : itemName || itemDesc) ||
-    '题目加载中...';
-
   return (
     <div className="space-y-6 pb-24">
       {/* 顶部进度栏 */}
@@ -245,7 +235,12 @@ export const QuizView: React.FC<QuizViewProps> = ({
           <span className="mr-2 font-bold text-[#3182ce]">
             {currentIndex + 1}.
           </span>
-          {questionText}
+          {scale.optionType === 'item' && scale.items?.[currentIndex]
+            ? `${scale.items[currentIndex].name || ''}${scale.items[currentIndex].desc && scale.items[currentIndex].desc !== scale.items[currentIndex].name ? `：${scale.items[currentIndex].desc}` : ''}`
+            : scale.questions?.[currentIndex] ??
+              scale.items?.[currentIndex]?.desc ??
+              scale.items?.[currentIndex]?.name ??
+              '题目加载中...'}
         </h2>
 
         {/* 选项列表 */}

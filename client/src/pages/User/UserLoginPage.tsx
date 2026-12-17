@@ -179,7 +179,7 @@ const UserLoginPage: React.FC = () => {
               <Heart className="w-6 h-6 text-white" />
             </div>
           </Link>
-          <h1 className="mt-4 text-2xl font-bold text-[#1a202c]">心理测评助手</h1>
+          <h1 className="mt-4 text-2xl font-bold text-[#1a202c]">心理测评</h1>
           <p className="mt-2 text-[14px] text-[#718096]">
             {activeTab === 'login' ? '登录后可查看您的测评记录' : '注册账号，保存您的测评历史'}
           </p>

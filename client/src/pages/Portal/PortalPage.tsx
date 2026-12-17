@@ -117,7 +117,7 @@ export default function PortalPage() {
         <div className="text-center mb-12">
           <div className="inline-flex items-center gap-2 bg-blue-100 text-blue-700 text-sm font-medium px-4 py-1.5 rounded-full mb-4">
             <Building2 className="w-4 h-4" />
-            奶龙国第一人民医院
+            奶龙国奶蛙市第一人民医院
           </div>
           <h1 className="text-3xl sm:text-4xl font-bold text-slate-800 mb-3">
             医疗心理综合服务平台
@@ -175,7 +175,7 @@ export default function PortalPage() {
         </div>
 
         <div className="mt-12 text-center text-sm text-slate-400">
-          <p>© 2026 奶龙国第一人民医院 · 医疗心理综合服务平台</p>
+          <p>© 2026 奶龙国奶蛙市第一人民医院 · 医疗心理综合服务平台</p>
         </div>
       </div>
     </div>

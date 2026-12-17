@@ -1,4 +1,3 @@
-import { getLocalDateString } from '@client/src/utils/format-cn-datetime';
 import { useState, useEffect } from 'react';
 import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import { toast } from 'sonner';
@@ -143,7 +142,7 @@ async function saveDocFinalQc(id: string, patch: Record<string, unknown>): Promi
   });
 }
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function QualityFinalPage() {
@@ -201,7 +200,7 @@ export default function QualityFinalPage() {
     if (numScore < 80) grade = '丙级';
     else if (numScore < 90) grade = '乙级';
     const reviewer = String(currentUser?.realName || currentUser?.username || '').trim() || '未签名';
-    const reviewedAt = getLocalDateString();
+    const reviewedAt = new Date().toISOString().slice(0, 10);
     const currentDefects = currentRecord?.defects ?? 0;
 
     setRecords((prev) =>
@@ -276,7 +275,7 @@ export default function QualityFinalPage() {
 <html><head><meta charset="utf-8">
 <title>终末质控检查</title>
 <style>
-  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
+  @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   .print-header { display: flex; align-items: center; justify-content: space-between; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
@@ -703,4 +702,3 @@ export default function QualityFinalPage() {
     </div>
   );
 }
-

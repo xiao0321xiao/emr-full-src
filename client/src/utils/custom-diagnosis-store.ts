@@ -9,6 +9,8 @@ import type { CustomDiagnosis } from '@shared/api.interface';
 
 const STORAGE_KEY = 'clinic_custom_diagnoses';
 const MIGRATE_FLAG_KEY = 'clinic_custom_diagnoses_migrated';
+/** 自定义诊断 id -> 名称 的持久化映射，保证刷新/重开后打印仍能显示真实名称 */
+const NAME_MAP_KEY = 'clinic_custom_diag_names';
 
 export interface LegacyCustomDiagnosisItem {
   key: string;
@@ -18,7 +20,46 @@ export interface LegacyCustomDiagnosisItem {
 }
 
 let cache: CustomDiagnosis[] | null = null;
+/** 内存登记表：id -> 名称，供打印/只读页同步解析自定义诊断名 */
+const nameRegistry = new Map<string, string>();
 let cachePromise: Promise<CustomDiagnosis[]> | null = null;
+
+function loadNameMap(): void {
+  try {
+    const raw = localStorage.getItem(NAME_MAP_KEY);
+    if (!raw) return;
+    const parsed = JSON.parse(raw);
+    if (parsed && typeof parsed === 'object') {
+      Object.keys(parsed).forEach((k) => {
+        const v = (parsed as Record<string, unknown>)[k];
+        if (k && typeof v === 'string' && v) nameRegistry.set(k, v);
+      });
+    }
+  } catch {
+    /* 忽略 */
+  }
+}
+
+function saveNameMap(): void {
+  try {
+    const obj: Record<string, string> = {};
+    nameRegistry.forEach((v, k) => {
+      obj[k] = v;
+    });
+    localStorage.setItem(NAME_MAP_KEY, JSON.stringify(obj));
+  } catch {
+    /* 忽略 */
+  }
+}
+
+function registerCustomName(id: string, name: string): void {
+  if (!id || !name) return;
+  if (nameRegistry.get(String(id)) === String(name)) return;
+  nameRegistry.set(String(id), String(name));
+  saveNameMap();
+}
+
+loadNameMap();
 
 function loadLegacy(): LegacyCustomDiagnosisItem[] {
   try {
@@ -60,6 +101,7 @@ export async function getAllCustomDiagnoses(department?: string): Promise<Custom
     try {
       await migrateLegacyIfNeeded();
       const items = await listCustomDiagnoses(department);
+      for (const it of items) { if (it && it.id && it.name) registerCustomName(String(it.id), String(it.name)); }
       if (!department) {
         cache = items;
       }
@@ -89,6 +131,7 @@ export async function addCustomDiagnosis(
   department?: string,
 ): Promise<CustomDiagnosis> {
   const item = await createCustomDiagnosis({ name, department });
+  if (item && item.id && item.name) registerCustomName(String(item.id), String(item.name));
   invalidateCustomDiagnosesCache();
   return item;
 }
@@ -98,6 +141,7 @@ export async function updateCustomDiagnosisName(
   name: string,
 ): Promise<CustomDiagnosis> {
   const item = await apiUpdate(id, { name });
+  registerCustomName(String(id), String(name));
   invalidateCustomDiagnosesCache();
   return item;
 }
@@ -109,6 +153,22 @@ export async function removeCustomDiagnosisById(id: string): Promise<void> {
 
 export function getCustomDiagnosisById(list: CustomDiagnosis[], id: string): CustomDiagnosis | undefined {
   return list.find((d) => d.id === id);
+}
+
+/** 同步按 key 取自定义诊断名：内存登记表 → 本地遗留缓存 → 空 */
+export function lookupCustomDiagnosisNameByKeySync(key: string): string | undefined {
+  if (!key) return undefined;
+  const id = customDiagnosisKeyToId(key);
+  if (id && nameRegistry.has(id)) return nameRegistry.get(id);
+  try {
+    const legacy = loadLegacy();
+    for (const item of legacy) {
+      if (item.key === key && item.name) return item.name;
+    }
+  } catch {
+    /* 忽略 */
+  }
+  return undefined;
 }
 
 export function customDiagnosisKeyToId(key: string): string | null {
@@ -140,3 +200,4 @@ export function isCustomDiagnosisKey(key: string): boolean {
 }
 
 export { loadLegacy as loadLegacyCustomDiagnoses };
+

@@ -1,0 +1,18 @@
+Successfully compiled: 45 files with swc (174.85ms)
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+Error: Failed to initialize database connection: Failed to parse connection info
+    at <anonymous> (D:\EMR\奶龙国第一人民医院-心理测评助手\node_modules\@lark-apaas\nestjs-datapaas\src\database\drizzle-manager.ts:97:15)
+    at async <anonymous> (D:\EMR\奶龙国第一人民医院-心理测评助手\node_modules\@lark-apaas\nestjs-datapaas\src\database\drizzle-manager.ts:306:16)
+    at async InstanceWrapper.useFactory (D:\EMR\奶龙国第一人民医院-心理测评助手\node_modules\@lark-apaas\nestjs-datapaas\src\database\database.module.ts:183:11)
+    at async Injector.instantiateClass (D:\EMR\奶龙国第一人民医院-心理测评助手\node_modules\@nestjs\core\injector\injector.js:377:37)
+    at async callback (D:\EMR\奶龙国第一人民医院-心理测评助手\node_modules\@nestjs\core\injector\injector.js:65:34)
+    at async Injector.resolveConstructorParams (D:\EMR\奶龙国第一人民医院-心理测评助手\node_modules\@nestjs\core\injector\injector.js:145:24)
+    at async Injector.loadInstance (D:\EMR\奶龙国第一人民医院-心理测评助手\node_modules\@nestjs\core\injector\injector.js:70:13)
+    at async Injector.loadProvider (D:\EMR\奶龙国第一人民医院-心理测评助手\node_modules\@nestjs\core\injector\injector.js:98:9)
+    at async D:\EMR\奶龙国第一人民医院-心理测评助手\node_modules\@nestjs\core\injector\instance-loader.js:56:13
+    at async Promise.all (index 8)
+
+Node.js v22.23.2

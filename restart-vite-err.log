@@ -1,0 +1,100 @@
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vite.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+`server.hmr.protocol/host/port/path/clientPort/timeout/server` is deprecated. Use `server.ws.*` instead. Note that this option may be set by a plugin. Set VITE_DEPRECATION_TRACE=1 to see where it is called.
+(node:11960) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/EMR/%E5%A5%B6%E9%BE%99%E5%9B%BD%E7%AC%AC%E4%B8%80%E4%BA%BA%E6%B0%91%E5%8C%BB%E9%99%A2-%E5%BF%83%E7%90%86%E6%B5%8B%E8%AF%84%E5%8A%A9%E6%89%8B/tailwind.config.ts?id=1795073516769 is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\EMR\奶龙国第一人民医院-心理测评助手\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+[2m18:13:54[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/his/patients/search?page=1&pageSize=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m18:13:54[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/his/emr-docs?page=1&pageSize=50[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m18:16:13[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/his/patients/search?page=1&pageSize=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m18:16:13[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/his/emr-docs?page=1&pageSize=50[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m19:10:40[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/his/emr-templates?page=1&pageSize=500[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m19:10:40[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/his/patients/search?page=1&pageSize=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m19:10:40[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/his/emr-docs?page=1&pageSize=50[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m22:01:57[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/app-settings/public[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m22:02:06[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/app-settings/public[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m22:02:07[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/his/emr-templates?page=1&pageSize=500[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m22:02:07[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/app-settings/public[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m22:02:09[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/his/patients/search?page=1&pageSize=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m22:02:09[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/app-settings/public[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m22:02:09[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/his/emr-docs?page=1&pageSize=50[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m22:15:48[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/app-settings/public[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m22:15:48[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/his/patients/search?page=1&pageSize=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m22:15:48[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/his/emr-docs?page=1&pageSize=50[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m22:43:15[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/app-settings/public[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m22:43:15[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/his/patients/search?page=1&pageSize=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m22:43:15[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/his/emr-docs?page=1&pageSize=50[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m22:58:50[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/app-settings/public[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m22:58:50[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/his/patients/search?page=1&pageSize=200[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)
+[2m22:58:50[22m [31m[1m[vite][22m[39m [31mhttp proxy error: /api/his/emr-docs?page=1&pageSize=50[39m
+Error: connect ECONNREFUSED 127.0.0.1:3000
+    at TCPConnectWrap.afterConnect [as oncomplete] (node:net:1638:16)
+    at TCPConnectWrap.callbackTrampoline (node:internal/async_hooks:130:17)

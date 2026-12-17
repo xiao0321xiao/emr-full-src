@@ -1,3 +1,10 @@
+import { CONSENT_BOOK_PAGES } from './consent-book-pages';
+import { P_PROTECTIVE, P_HISTORY, P_INPATIENT, P_REFUSE, P_PSYCH, P_ESCORT, P_OUTING, P_APPLY, P_RTMS, P_SUICIDE, P_OUTTEST } from './consent-pages-v2';
+import { P_OFFLABEL, P_ADMISSION } from './consent-offlabel';
+import { P_VOLUNTARY } from './consent-voluntary';
+import { P_VOLUNTARY2 } from './consent-voluntary2';
+import { RECORD_HOME_HTML } from './record-home-html';
+
 export interface DocField {
   key: string;
   label: string;
@@ -19,10 +26,19 @@ export interface DocTemplate {
   layout?: 'default' | 'table' | 'narrow';
   /** 文书类型：single 单文档（文末一个总签名）；progress-record 多条记录（每条独立签名） */
   docType?: 'single' | 'progress-record';
+  /** 固定正文（知情同意书等法务文本），插在表头与字段之间；只用段落，避免 canvas-editor 表格黑框 */
+  fixedHtml?: string;
+  /** 置顶序号：数字越小越靠前，1 与 2 依次排在文书列表最上方 */
+  pin?: number;
+  /** 字段渲染成编辑器原生元素框（可输入/下拉/日期选择） */
+  elementBoxes?: boolean;
+  /** 固定正文模板不再插入“一、二、三”章节小标题，字段直接跟正文 */
+  hideSectionTitles?: boolean;
+  /** 纯图片整册（扫描件重排版）：不生成院徽表头与患者信息栏，页面即原扫描页 */
+  barePage?: boolean;
 }
 
-export const DOC_CATEGORIES = [
-  '门急诊病历',
+export const DOC_CATEGORIES = [  '门急诊病历',
   '住院病案',
   '专科记录',
   '知情同意书',
@@ -51,11 +67,18 @@ export const DOC_CATEGORIES = [
   '补充遗漏',
 ];
 
+/* —— 知情同意书固定正文小工具：canvas-editor 只认段落，不用表格 —— */
+const CP = (text: string, indent = true) =>
+  `<p style="margin:0 0 6px;font-size:15px;line-height:2.0;${indent ? 'text-indent:2em;' : ''}">${text}</p>`;
+const CH = (text: string) =>
+  `<p style="margin:10px 0 5px;font-size:15px;line-height:2.0;font-weight:bold;text-align:left;">${text}</p>`;
+const CBLANK = '＿＿＿＿＿＿＿＿';
+
 export const docTemplates: DocTemplate[] = [
   {
     id: 1,
     cat: '门急诊病历',
-    name: '门（急）诊病历首页',
+    name: '门（急）诊病历',
     desc: '患者基本信息、就诊科别',
     fields: [
       { key: 'patientName', label: '姓名', type: 'text', placeholder: '请输入姓名', span: 1, section: '患者基本信息' },
@@ -242,7 +265,7 @@ export const docTemplates: DocTemplate[] = [
   {
     id: 8,
     cat: '门急诊病历',
-    name: '诊断证明书',
+    name: '门诊疾病诊断证明书',
     desc: '疾病诊断证明',
     fields: [
       { key: 'patientName', label: '姓名', type: 'text', placeholder: '请输入患者姓名', span: 1, section: '基本信息' },
@@ -263,31 +286,6 @@ export const docTemplates: DocTemplate[] = [
       { key: 'restDays', label: '建议休息天数', type: 'text', span: 1, section: '医学建议' },
       { key: 'followUp', label: '复诊安排', type: 'text', span: 1, section: '医学建议' },
       { key: 'notes', label: '备注', type: 'textarea', placeholder: '请填写其他需要补充说明的事项', span: 2, section: '医学建议' },
-      { key: 'doctorName', label: '医师签名', type: 'text', span: 1, section: '医师信息' },
-      { key: 'doctorTitle', label: '职称', type: 'text', span: 1, section: '医师信息' },
-    ],
-  },
-  {
-    id: 9,
-    cat: '门急诊病历',
-    name: '病假证明书',
-    desc: '建议休息时间',
-    fields: [
-      { key: 'patientName', label: '姓名', type: 'text', placeholder: '请输入患者姓名', span: 1, section: '基本信息' },
-      { key: 'gender', label: '性别', type: 'select', options: ['男', '女'], span: 1, section: '基本信息' },
-      { key: 'age', label: '年龄', type: 'text', placeholder: '请输入年龄', span: 1, section: '基本信息' },
-      { key: 'patientNo', label: '住院号/门诊号', type: 'text', span: 1, section: '基本信息' },
-      { key: 'department', label: '科室', type: 'text', span: 1, section: '基本信息' },
-      { key: 'diagnosis', label: '诊断', type: 'text', span: 2, section: '基本信息' },
-      { key: 'issueDate', label: '开具日期', type: 'date', span: 1, section: '基本信息' },
-      { key: 'certNo', label: '证明编号', type: 'text', span: 1, section: '证明信息' },
-      { key: 'workUnit', label: '工作单位/学校', type: 'text', span: 2, section: '患者补充信息' },
-      { key: 'diagnosisBasis', label: '诊断依据', type: 'textarea', placeholder: '请从病史、症状、体征、辅助检查等方面阐述支持诊断的依据', span: 2, section: '诊断详情' },
-      { key: 'restStartDate', label: '建议休息起', type: 'date', span: 1, section: '病假建议' },
-      { key: 'restEndDate', label: '建议休息止', type: 'date', span: 1, section: '病假建议' },
-      { key: 'restDays', label: '共计天数', type: 'text', span: 1, section: '病假建议' },
-      { key: 'restType', label: '休息方式', type: 'select', options: ['全休', '半休', '卧床休息', '避免重体力劳动'], span: 1, section: '病假建议' },
-      { key: 'notes', label: '备注', type: 'textarea', placeholder: '请填写其他需要补充说明的事项', span: 2, section: '病假建议' },
       { key: 'doctorName', label: '医师签名', type: 'text', span: 1, section: '医师信息' },
       { key: 'doctorTitle', label: '职称', type: 'text', span: 1, section: '医师信息' },
     ],
@@ -327,72 +325,6 @@ export const docTemplates: DocTemplate[] = [
       { key: 'informantRelation', label: '与死者关系', type: 'text', span: 1, section: '家属信息' },
       { key: 'informantPhone', label: '联系电话', type: 'text', placeholder: '请输入11位手机号', span: 1, section: '家属信息' },
       { key: 'doctorName', label: '主管医师/医师签名', type: 'text', span: 1, section: '医师信息' },
-    ],
-  },
-  {
-    id: 11,
-    cat: '住院病案',
-    name: '住院病案首页',
-    desc: '国家2016版统一格式，含诊断/手术编码、费用',
-    fields: [
-      { key: 'patientName', label: '姓名', type: 'text', placeholder: '请输入姓名', span: 1, section: '基本信息' },
-      { key: 'gender', label: '性别', type: 'select', options: ['男', '女'], span: 1, section: '基本信息' },
-      { key: 'age', label: '年龄', type: 'text', placeholder: '请输入年龄', span: 1, section: '基本信息' },
-      { key: 'birthDate', label: '出生日期', type: 'date', span: 1, section: '基本信息' },
-      { key: 'idCard', label: '身份证号', type: 'text', placeholder: '请输入18位身份证号码', span: 1, section: '基本信息' },
-      { key: 'nationality', label: '民族', type: 'text', span: 1, section: '基本信息' },
-      { key: 'maritalStatus', label: '婚姻状况', type: 'select', options: ['未婚', '已婚', '离异', '丧偶'], span: 1, section: '基本信息' },
-      { key: 'occupation', label: '职业', type: 'text', span: 1, section: '基本信息' },
-      { key: 'nativePlace', label: '籍贯', type: 'text', span: 1, section: '基本信息' },
-      { key: 'address', label: '现住址', type: 'text', span: 2, section: '基本信息' },
-      { key: 'phone', label: '联系电话', type: 'text', placeholder: '请输入11位手机号', span: 1, section: '基本信息' },
-      { key: 'contactName', label: '联系人姓名', type: 'text', span: 1, section: '基本信息' },
-      { key: 'contactRelation', label: '联系人关系', type: 'text', span: 1, section: '基本信息' },
-      { key: 'admissionDate', label: '入院日期', type: 'date', span: 1, section: '入院信息' },
-      { key: 'admissionDept', label: '入院科别', type: 'text', span: 1, section: '入院信息' },
-      { key: 'ward', label: '病房', type: 'text', span: 1, section: '入院信息' },
-      { key: 'bedNo', label: '床号', type: 'text', placeholder: '请输入床号', span: 1, section: '入院信息' },
-      { key: 'inpatientNo', label: '住院号', type: 'text', placeholder: '请输入住院号', span: 1, section: '入院信息' },
-      { key: 'admissionChannel', label: '入院途径', type: 'select', options: ['门诊', '急诊', '转科', '转院', '其他'], span: 1, section: '入院信息' },
-      { key: 'admissionMode', label: '入院方式', type: 'select', options: ['步行', '轮椅', '平车', '救护车', '其他'], span: 1, section: '入院信息' },
-      { key: 'dischargeDate', label: '出院日期', type: 'date', span: 1, section: '出院信息' },
-      { key: 'dischargeDept', label: '出院科别', type: 'text', span: 1, section: '出院信息' },
-      { key: 'dischargeMode', label: '出院方式', type: 'select', options: ['医嘱离院', '医嘱转院', '医嘱转社区', '非医嘱离院', '死亡', '其他'], span: 1, section: '出院信息' },
-      { key: 'actualHospitalDays', label: '实际住院天数', type: 'number', span: 1, section: '出院信息' },
-      { key: 'admissionDiagnosis', label: '入院诊断', type: 'textarea', placeholder: '请列出入院时的主要诊断及次要诊断', span: 2, section: '诊断信息' },
-      { key: 'dischargeDiagnosis', label: '出院诊断', type: 'textarea', placeholder: '请列出出院时的主要诊断及次要诊断，按主次顺序排列', span: 2, section: '诊断信息' },
-      { key: 'primaryDiagnosis', label: '主要诊断', type: 'text', span: 1, section: '诊断信息' },
-      { key: 'primaryDiagnosisIcd', label: '主要诊断ICD-10编码', type: 'text', span: 1, section: '诊断信息' },
-      { key: 'otherDiagnosis', label: '其他诊断', type: 'textarea', span: 2, section: '诊断信息' },
-      { key: 'dischargeStatus', label: '出院情况', type: 'select', options: ['治愈', '好转', '未愈', '死亡', '其他'], span: 1, section: '诊断信息' },
-      { key: 'pathologicalDiagnosis', label: '病理诊断', type: 'textarea', span: 2, section: '诊断信息' },
-      { key: 'surgeryName', label: '手术名称', type: 'surgery', span: 2, section: '手术操作' },
-      { key: 'surgeryDate', label: '手术日期', type: 'date', span: 1, section: '手术操作' },
-      { key: 'surgeon', label: '术者', type: 'text', span: 1, section: '手术操作' },
-      { key: 'anesthesiaType', label: '麻醉方式', type: 'select', options: ['全身麻醉', '椎管内麻醉', '神经阻滞麻醉', '局部麻醉', '表面麻醉', '其他'], span: 1, section: '手术操作' },
-      { key: 'surgeryLevel', label: '手术级别', type: 'select', options: ['一级', '二级', '三级', '四级'], span: 1, section: '手术操作' },
-      { key: 'incisionLevel', label: '切口等级', type: 'select', options: ['Ⅰ类切口（清洁）', 'Ⅱ类切口（清洁-污染）', 'Ⅲ类切口（污染）', 'Ⅳ类切口（感染）'], span: 1, section: '手术操作' },
-      { key: 'surgeryIcd', label: '手术ICD-9-CM3编码', type: 'text', span: 1, section: '手术操作' },
-      { key: 'totalCost', label: '总费用（元）', type: 'number', span: 1, section: '费用信息' },
-      { key: 'selfPay', label: '自付费用（元）', type: 'number', span: 1, section: '费用信息' },
-      { key: 'insurancePay', label: '医保支付（元）', type: 'number', span: 1, section: '费用信息' },
-      { key: 'bedFee', label: '床位费', type: 'number', span: 1, section: '费用信息' },
-      { key: 'consultFee', label: '诊查费', type: 'number', span: 1, section: '费用信息' },
-      { key: 'examFee', label: '检查费', type: 'number', span: 1, section: '费用信息' },
-      { key: 'labFee', label: '化验费', type: 'number', span: 1, section: '费用信息' },
-      { key: 'treatmentFee', label: '治疗费', type: 'number', span: 1, section: '费用信息' },
-      { key: 'surgeryFee', label: '手术费', type: 'number', span: 1, section: '费用信息' },
-      { key: 'nursingFee', label: '护理费', type: 'number', span: 1, section: '费用信息' },
-      { key: 'drugFee', label: '药费', type: 'number', span: 1, section: '费用信息' },
-      { key: 'materialFee', label: '材料费', type: 'number', span: 1, section: '费用信息' },
-      { key: 'otherFee', label: '其他费用', type: 'number', span: 1, section: '费用信息' },
-      { key: 'allergies', label: '过敏史', type: 'text', placeholder: '否认食物、药物过敏史。如有请填写过敏原及反应表现', span: 2, section: '其他信息' },
-      { key: 'bloodType', label: '血型', type: 'select', options: ['A型', 'B型', 'AB型', 'O型', '不详'], span: 1, section: '其他信息' },
-      { key: 'rhType', label: 'RH血型', type: 'select', options: ['Rh阳性', 'Rh阴性', '不详'], span: 1, section: '其他信息' },
-      { key: 'bloodTransfusionReaction', label: '输血反应', type: 'select', options: ['无', '有—发热反应', '有—过敏反应', '有—溶血反应', '有—其他'], span: 1, section: '其他信息' },
-      { key: 'hospitalInfection', label: '医院感染', type: 'select', options: ['无', '有—呼吸道感染', '有—泌尿道感染', '有—手术部位感染', '有—血流感染', '有—其他'], span: 1, section: '其他信息' },
-      { key: 'rescueCount', label: '抢救次数', type: 'number', span: 1, section: '其他信息' },
-      { key: 'rescueSuccessCount', label: '抢救成功次数', type: 'number', span: 1, section: '其他信息' },
     ],
   },
   {
@@ -7182,7 +7114,6 @@ export const docTemplates: DocTemplate[] = [
       { key: 'dimension3', label: '因子/维度3', type: 'text', span: 1, section: '维度分析' },
       { key: 'dimension3Score', label: '得分', type: 'number', span: 1, section: '维度分析' },
       { key: 'dimension3Level', label: '水平', type: 'text', span: 1, section: '维度分析' },
-      { key: 'reliability', label: '测评可靠性评估', type: 'select', span: 1, section: '评估', options: ['可信', '基本可信', '不可信'] },
       { key: 'analysis', label: '结果分析与解释', type: 'textarea', span: 2, section: '分析与建议' },
       { key: 'suggestion', label: '专业建议', type: 'textarea', span: 2, section: '分析与建议' },
       { key: 'followUp', label: '随访/复诊建议', type: 'text', span: 2, section: '分析与建议' },
@@ -11940,4 +11871,498 @@ export const docTemplates: DocTemplate[] = [
       { key: 'remarks', label: '备注', type: 'textarea', span: 2, section: '备注' },
     ],
   },
+  /* ============================================================
+   *  精神心理病区知情同意书系列（按奶龙国奶蛙市第一人民医院纸质表单
+   *  结构重排，抬头统一换成本院，公章/手写区不保留，栏位留空自填）
+   * ============================================================ */
+  {
+    id: 1018,
+    cat: '知情同意书',
+    name: '精神心理病区住院知情同意书',
+    desc: '整册：17页扫描件按A4原版重排，含住院申请书、住院/陪护/外出/自杀风险/自愿住院等全部页',
+    pin: 1,
+    hideSectionTitles: true,
+    barePage: true,
+    /* 可编辑整册：封面 + 16 页正文逐页转录，页与页之间用 [[PB]] 分页。
+       正文全部是可编辑文字/表格，填空与勾选直接改字即可。 */
+    fixedHtml: (() => {
+      const cover =
+        '<p style="text-align:center;font-size:26px;letter-spacing:2px;margin:180px 0 0;">精神科心理病区</p>' +
+        '<p style="text-align:center;font-size:34px;font-weight:bold;letter-spacing:4px;margin:18px 0 0;">住院知情同意书</p>' +
+        '<p style="text-align:center;font-size:20px;margin:420px 0 0;">奶龙国奶蛙市第一人民医院</p>';
+      /* 整册改用按新版扫描件重制的页面，封面之后逐份排列，页间以分页断开 */
+      const pages = [
+        P_APPLY, P_INPATIENT, P_ESCORT, P_OUTING, P_HISTORY,
+        P_SUICIDE, P_VOLUNTARY, P_ADMISSION, P_VOLUNTARY2, P_OFFLABEL,
+        P_OUTTEST, P_REFUSE, P_PSYCH, P_RTMS, P_PROTECTIVE,
+      ].map(p => `<div style="page-break-after:always;">${p}</div>`).join('');
+      return `<div style="page-break-after:always;">${cover}</div>` + pages;
+    })(),
+    fields: [],
+  },
+  {
+    id: 1000,
+    cat: '知情同意书',
+    name: '有创诊疗、操作知情同意书',
+    desc: '本院自定版式，正文已内置',
+    elementBoxes: true,
+    hideSectionTitles: true,
+    fixedHtml: '<p style="margin:0;font-size:15px;line-height:1.6;">　</p>',
+    fields: [],
+  },
+  {
+    id: 1001,
+    cat: '知情同意书',
+    name: '麻醉同意书',
+    desc: '本院自定版式，正文已内置',
+    elementBoxes: true,
+    hideSectionTitles: true,
+    fixedHtml: '<p style="margin:0;font-size:15px;line-height:1.6;">　</p>',
+    fields: [],
+  },
+  {
+    id: 1002,
+    cat: '知情同意书',
+    name: '住院申请书',
+    desc: '患者/监护人自愿要求入住临床心理病区',
+    elementBoxes: true,
+    hideSectionTitles: true,
+    fixedHtml:
+      CP(`我是　　　　　　　的　　　　　　（关系）自愿要求入住临床心理病区，我声明目前并无具有法律效力的文书能证明我的民事行为能力，我能对我的行为后果负责。`) +
+      CP(`我知晓该病区为全开放式病房，病房医护人员和门卫不负责患者的监护责任。家属同意24小时全天候贴身监护，承担其监护责任，如患者在住院期间出现自伤、自杀、外逃等行为，或伤害他人、损害公私财物等，患者或其法定监护人承担其监护和赔偿责任。`) +
+      CP(`（请手写以上内容）`) +
+      `<p style="margin:24px 0 0;font-size:15px;line-height:2.4;">申请人（法定监护人）：${CBLANK}　与患者关系：${CBLANK}</p>` +
+      `<p style="margin:8px 0 0;font-size:15px;line-height:2.4;">时　　间：＿＿＿＿年＿＿月＿＿日＿＿时＿＿分</p>`,
+    fields: [
+      { key: 'applicant', label: '申请人（法定监护人）', type: 'text', span: 1, section: '签署' },
+      { key: 'relation', label: '与患者关系', type: 'text', span: 1, section: '签署' },
+      { key: 'applyDate', label: '申请时间', type: 'date', span: 1, section: '签署' },
+    ],
+  },
+  {
+    id: 1003,
+    cat: '知情同意书',
+    name: '住院病人知情同意书',
+    desc: '精神科心理病区住院知情同意（4条告知）',
+    elementBoxes: true,
+    hideSectionTitles: true,
+    fixedHtml:
+      CP(`尊敬的病友，感谢您对奶龙国奶蛙市第一人民医院的信任！`) +
+      CP(`本院临床心理病区是精神科自愿住院病房，实行全开放式管理。为了使患者在住院期间得到更好的治疗和护理，根据中华人民共和国有关法律法规，现特向患者及其承担医疗看护职责的监护人（以下简称监护人）作以下知情说明。请您在办理住院手续前认真阅读本知情同意书，如果理解无误并同意，请签字。`) +
+      CP(`1. 大部分精神或心理障碍至今发病机制不明，经过住院治疗，大多数患者病情可好转；然而，也有少部分患者，虽经积极治疗，但症状仍难以控制或无法完全控制，个别患者可能出现症状加重的现象。`) +
+      CP(`2. 医师将根据患者的病情选择合适的治疗方案，医护人员将尽力为患者提供医疗服务，努力达到最佳效果。由于医学发展的局限性，精神药物在产生治疗作用的同时，也可能会出现一些药物不良反应，如：药物过敏、肌张力增高、震颤、静坐不能、粒细胞减少、体位性低血压、迟发性运动障碍或心血管、消化、泌尿、内分泌系统等不良反应。有些严重的不良反应可危及生命，在常规治疗下有可能出现此类问题，医院和医护人员无法完全预测，不承担由此引起的后果。监护人或有自知力的患者可向主管医生询问患者的具体治疗方案和可能产生的不良反应。`) +
+      CP(`3. 由于医学科学发展的局限性，医护人员很难准确预测患者可能出现的行为。对有精神或心理障碍患者，经医生检查和评估认为患者无自知力或部分自知力，承担医疗看护职责的监护人应在住院期间进行陪护，并对患者自杀、自伤、外逃等行为向医护人员进行报告。具有严重精神或心理障碍患者，其法定监护人的监护权在住院期间不发生转移，故本病区要求患者的法定监护人在患者住院期间进行不间断的全程24小时监护，履行监护职责。如在住院期间由于病情的影响患者出现自杀、自伤、外逃等其他意外，医院不承担由此引起的后果。住院期间，患者在疾病过程中可能出现伤害他人、损害公私财物，患者或其法定监护人应根据国家相关法律承担赔偿责任。`) +
+      CP(`4. 按照中国精神卫生法规定，自愿住院期间，患者如有突发的消极自杀等行为或危险时，出于安全考虑，需要转我科封闭式病房非自愿治疗，监护人应配合做好和办理患者的转科手续，并承担转科过程中的监护责任。如不同意转封闭式病区，应由监护人签署相关告知书并承担监护责任。如出现冲动伤人或其它危险行为时，必须转至我科封闭式病房非自愿治疗，监护人不得拒绝。`) +
+      `<p style="margin:18px 0 0;font-size:15px;line-height:2.2;">患者（或其监护人）已阅读并理解上述内容，同意住院治疗。</p>`,
+    fields: [
+      { key: 'patientSign', label: '患者签名', type: 'text', span: 1, section: '签署' },
+      { key: 'guardianSign', label: '监护人签名', type: 'text', span: 1, section: '签署' },
+      { key: 'relation', label: '与患者关系', type: 'text', span: 1, section: '签署' },
+      { key: 'doctorSign', label: '医师签名', type: 'text', span: 1, section: '签署' },
+      { key: 'signDate', label: '签署日期', type: 'date', span: 1, section: '签署' },
+    ],
+  },
+  {
+    id: 1004,
+    cat: '知情同意书',
+    name: '陪护知情同意书',
+    desc: '24小时全程陪护职责与要求',
+    elementBoxes: true,
+    hideSectionTitles: true,
+    fixedHtml:
+      CP(`尊敬的陪护：`) +
+      CP(`病人入院后，所有病人一律留一位具有完全责任能力的陪护，全程24小时监护。陪护人应为患者的法定监护人或者监护人授权委托的监管人，负责患者住院治疗期间的监护及管理责任，必须履行以下职责和遵守以下陪护要求：`) +
+      CP(`1. 根据《中华人民共和国民法典》有关规定，具有严重精神或心理障碍患者，其法定监护人的监护权在住院期间不发生转移，故要求患者的法定监护人在患者住院期间进行不间断的全程24小时监护、履行监护职责。陪护期间如有异常情况应及时告知医务人员。如在住院期间由于病情的影响患者出现自伤、自杀、外逃、走失等，医院不承担由此引起的后果。住院期间，患者在疾病过程中可能出现伤害他人、损害公私财物，患者或其法定监护人应根据国家相关法律承担赔偿责任。`) +
+      CP(`2. 陪护人不得擅自离开病人或在病室内随便走动，也不能私自将病人带出院外。如因陪护人离开，患者发生走失、自杀、自伤、伤人、毁物、跌倒坠床和其他伤害等意外，均由陪护人及法定监护人承担责任。`) +
+      CP(`3. 陪护人应尊重、爱护和管理好所陪护的患者，尊重病房其他患者和陪护人，发生任何纠葛所导致的不良后果，均由陪护人和法定监护人自行负责。`) +
+      CP(`4. 陪护人应保管好自身和患者的随身物品，因遗失和损坏造成的损失由陪护人及法定监护人负责。`) +
+      CP(`5. 陪护人应看管好所陪护的患者，不得让所陪护的患者离开视线范围，不得在病房内奔跑、打闹及往窗外泼水、扔东西，如发生由此产生的一切后果，由监护人承担责任。`) +
+      CP(`6. 常规治疗护理时间为8:00—18:00，请您不要离开病房，以免影响患者的治疗和护理。`) +
+      CP(`7. 为保证您及其他病友的治疗和休息，医院探视时间为每天16:00—20:00，请告知您的家人及朋友，非探视时间请勿探视。`) +
+      CP(`8. 住院期间医院不提供任何收取现金的服务和用具租赁，若出现收受现金的现象，请及时向护士长报告。`) +
+      CP(`9. 您入院时，责任护士会评估和告知您跌倒、坠床、压疮的危险性，告知您防范跌倒、坠床、压疮的措施。`) +
+      CP(`10. 陪护人应持陪护证并遵守医院和本病区的各项规章制度。`) +
+      CP(`以上内容，作为监护人已了解清楚，并已提出问题且得到解答，现本人愿意遵守病房及医院的各项规章制度，服从病房管理。同意医院按此进行各项诊疗工作，并愿意履行监护人的各项义务。`) +
+      `<p style="margin:16px 0 0;font-size:15px;line-height:2.2;">（请手写：我已完全知晓和理解以上内容）</p>`,
+    fields: [
+      { key: 'patientSign', label: '患者签字', type: 'text', span: 1, section: '签署' },
+      { key: 'guardianSign', label: '监护人签字', type: 'text', span: 1, section: '签署' },
+      { key: 'relation', label: '与患者关系', type: 'text', span: 1, section: '签署' },
+      { key: 'doctorSign', label: '经管医师', type: 'text', span: 1, section: '签署' },
+      { key: 'signDate', label: '签署日期', type: 'date', span: 1, section: '签署' },
+    ],
+  },
+  {
+    id: 1005,
+    cat: '知情同意书',
+    name: '病人/陪同家属外出告知书',
+    desc: '全开放病房外出范围与随行要求',
+    elementBoxes: true,
+    hideSectionTitles: true,
+    fixedHtml:
+      CP(`尊敬的病友/陪同家属：`) +
+      CP(`您好！我病区是临床心理科的全开放式病房，现对您在离开病区期间的有关注意事项作如下告知：`) +
+      CP(`1. 患者外出只限于本医院范围内，并由陪护人/法定监护人陪同，不得离开医院。为保证治疗护理能及时完成，住院患者应尽量减少外出，现将查房、服药时间告知如下：`) +
+      `<p style="margin:0 0 6px;font-size:15px;line-height:2.0;text-indent:2em;">医生查房：8:30—10:00；　精神心理康复治疗：10:30—11:30　16:00—17:00</p>` +
+      `<p style="margin:0 0 6px;font-size:15px;line-height:2.0;text-indent:2em;">早餐药：9:00—9:30；　中餐药：12:30—13:00；　晚餐药：20:30—21:00</p>` +
+      CP(`2. 陪同家属应确保病人的安全，病人和陪护人都不能单独离开本病区。如陪护坚持要求单独外出，患者在此期间出现的外逃、自伤自杀、伤人、毁物、跌倒、坠床等意外由陪护人或监护人承担责任。`) +
+      CP(`3. 陪同家属应留意病人的状况，避免与病人争吵。`) +
+      CP(`4. 因心理疾病的特殊性，病人可能出现逃跑、自杀、伤人和走失等风险行为，陪同家属作为法定监护人应贴身陪护，确保安全。如有上述行为表现或倾向应报告医务人员禁止外出。`) +
+      CP(`5. 陪同家属应在预计时间内陪同病人返回病房，不得延迟。如超时不归，将影响患者的诊疗及用药计划，属于患者或者其近亲属不配合医疗机构进行符合诊疗规范的诊疗情形。`) +
+      CP(`6. 陪同家属所带物品请主动交本科室工作人员检查后方可带入。禁止携带危险品或违禁品（①尖锐物品：各种刀具、利器、针、指甲剪、铁丝衣架、剃须刀（电动除外）、玻璃陶瓷制品或其它危险物品等；②长条物品：绳索、铁丝衣架、围巾、丝袜等；③易燃易爆物品：火柴、打火机、家用电器、厨具、各种酒类、化学品等；④药品；⑤其它：桶子、凳子（坐便器除外）、24寸以上的旅行箱、各种气球及大型玩具等）返回病房。因携带危险品导致患者或他人出现意外事件，家属承担其责任。`) +
+      CP(`7. 外出期间请保持通讯工具通畅，如遇紧急情况，应向本院工作人员或本病区工作人员求助。`) +
+      CP(`我作为病人的陪同家属（法定监护人）已清楚了解以上各项内容，并签字同意。我将尽到病人在离开病区期间对其的监护义务，确保病人外出期间的安全，如发生逃跑、伤人、自杀、走失等行为，陪同家属承担监护责任。`),
+    fields: [
+      { key: 'patientSign', label: '患者签字', type: 'text', span: 1, section: '签署' },
+      { key: 'familySign', label: '家属签字', type: 'text', span: 1, section: '签署' },
+      { key: 'doctorSign', label: '医院代表', type: 'text', span: 1, section: '签署' },
+      { key: 'signDate', label: '时间', type: 'date', span: 1, section: '签署' },
+    ],
+  },
+  {
+    id: 1006,
+    cat: '知情同意书',
+    name: '病史提供者风险行为申明',
+    desc: '危险行为、基础疾病及用药申明',
+    elementBoxes: true,
+    hideSectionTitles: true,
+    fixedHtml:
+      CP(`患者姓名：＿＿＿＿＿＿　性别：＿＿＿＿　住院号：＿＿＿＿＿＿`) +
+      CP(`病史提供者姓名：＿＿＿＿＿＿　与患者关系：＿＿＿＿＿＿`) +
+      CP(`与患者情况了解：□欠了解；　□一般；　□非常了解`) +
+      CH(`一、危险行为申明`) +
+      CP(`主要症状：＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿　　病期（时间）：＿＿＿＿＿＿＿＿`, false) +
+      CP(`外跑行为：　□无　□偶尔　□经常　　　自杀念头：　□无　□偶尔　□经常`, false) +
+      CP(`自杀行为：　□无　□有　　　　　　　　　冲动伤人行为：□无　□偶尔　□经常`, false) +
+      CP(`毁物行为：　□无　□偶尔　□经常　　　走失行为：　□无　□偶尔　□经常`, false) +
+      CH(`二、基础疾病及用药申明`) +
+      CP(`1. 患者既往病史：　□高血压　□心脏病　□脑血管疾病　□糖尿病　□其它疾病：具体说明＿＿＿＿＿＿`, false) +
+      CP(`2. 既往用药情况：　□无　□有：具体说明＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿`, false) +
+      `<p style="margin:14px 0 6px;font-size:15px;line-height:2.0;font-weight:bold;">病史提供者愿对病史中涉及的风险行为的真实性负责，如提供的风险行为影响到医生的诊治活动，同意承担其相应的责任。</p>` +
+      `<p style="margin:20px 0 0;font-size:15px;line-height:2.4;">病史提供者签名：${CBLANK}　关　系：${CBLANK}</p>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:2.4;">主管医生签名：${CBLANK}　日　期：＿＿＿＿年＿＿月＿＿日</p>`,
+    fields: [
+      { key: 'historyProviderSign', label: '病史提供者签名', type: 'text', span: 1, section: '签署' },
+      { key: 'relation', label: '关系', type: 'text', span: 1, section: '签署' },
+      { key: 'doctorSign', label: '主管医生签名', type: 'text', span: 1, section: '签署' },
+      { key: 'signDate', label: '日期', type: 'date', span: 1, section: '签署' },
+    ],
+  },
+  {
+    id: 1007,
+    cat: '知情同意书',
+    name: '自杀风险告知书',
+    desc: '自杀高风险告知与监护责任',
+    elementBoxes: true,
+    hideSectionTitles: true,
+    fixedHtml:
+      `<p style="margin:0 0 14px;font-size:15px;line-height:2.0;text-align:center;">奶龙国奶蛙市第一人民医院精神科心理病区</p>` +
+      CP(`床号：＿＿＿＿　姓名：＿＿＿＿＿＿　性别：＿＿＿＿　年龄：＿＿＿＿　住院号：＿＿＿＿＿＿`) +
+      CP(`患者　　　　　　　（＿＿岁，＿＿＿＿年＿＿月＿＿日）入住奶龙国奶蛙市第一人民医院精神心理病区。目前诊断考虑：＿＿＿＿＿＿＿＿＿＿＿＿＿＿。患者具有明显的自杀想法及行为，存在高度的自杀风险，已向患者家属反复说明其病情的严重性及相关风险，建议患者转封闭式病房继续治疗。患者家属表示已知晓患者病情严重程度及自杀高风险，知晓监护人应承担完全的监护责任，仍拒绝入住封闭式病房，强烈要求入住心理病区继续治疗。已告知患者家属精神科心理病区为全开放性病区，需家属24小时贴身陪护并承担全部的监护责任。医院、病房医护人员及保安不承担任何监护责任，患者家属表示理解并愿意承担一切后果及相关责任，签字为证。`) +
+      CP(`（手写：我已完全理解以上内容，知晓患者目前病情的严重程度及自杀风险，知晓监护人应承担完全的监护责任，知晓医院、病房医护人员及保安不承担任何监护责任。我愿意承担一切后果及相关责任，签字为证。）`) +
+      CP(`请监护人理解并签字同意。`) +
+      `<p style="margin:18px 0 0;font-size:15px;line-height:2.4;">患者姓名：${CBLANK}　监护人签名：${CBLANK}</p>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:2.4;">与患者关系：${CBLANK}　医师签名：${CBLANK}</p>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:2.4;">日期：＿＿＿＿年＿＿月＿＿日＿＿时＿＿分</p>`,
+    fields: [
+      { key: 'patientSign', label: '患者姓名', type: 'text', span: 1, section: '签署' },
+      { key: 'guardianSign', label: '监护人签名', type: 'text', span: 1, section: '签署' },
+      { key: 'relation', label: '与患者关系', type: 'text', span: 1, section: '签署' },
+      { key: 'doctorSign', label: '医师签名', type: 'text', span: 1, section: '签署' },
+      { key: 'signDate', label: '日期', type: 'date', span: 1, section: '签署' },
+    ],
+  },
+  {
+    id: 1008,
+    cat: '知情同意书',
+    name: '自愿住院同意书',
+    desc: '附件一：诊断治疗、信息公开、约束隔离、出院',
+    elementBoxes: true,
+    hideSectionTitles: true,
+    fixedHtml:
+      `<p style="margin:0 0 12px;font-size:15px;line-height:2.0;text-align:left;">附件一</p>` +
+      CP(`尊敬的病患者、患者家属：`) +
+      CP(`您好！感谢您对我们的信任和支持。作为自愿入院患者，向您告知如下信息：`) +
+      CH(`诊断与治疗`) +
+      CP(`您对医师提出的诊断及治疗方案享有选择权和决定权。如果医师认为您的选择从医学的角度对您不利时，医师将与您进行解释和协商、帮助您选择最适当的治疗。如果您与医师在治疗问题上不能达成基本一致的意见，您可以选择终止治疗关系。`) +
+      CH(`信息公开`) +
+      CP(`您或者监护人可以查阅、复制病历资料；但是，患者查阅、复制病历资料可能对其治疗产生不利影响的除外。您或者监护人可以在患者最后一次门诊或者最近一次出院后的2年内向医疗机构索要门诊或者住院治疗的书面诊断结论。您本人索要书面诊断结论时，必须提交有效身份证明及写明索要的理由的申请书；监护人索要书面复核诊断结论时，必须提交有效身份证明、与患者代理关系的法定证明材料，以及写明索要的理由的申请书。`) +
+      CH(`通讯与会客`) +
+      CP(`您在住院期间享有通讯和会见探访者等权利，但当您处在急性发病期或者为了避免妨碍治疗时，该权利可能暂时性受到限制。`) +
+      CH(`约束与隔离`) +
+      CP(`如果您在住院期间发生或者将要发生伤害自身、危害他人安全、扰乱医疗秩序的行为，院方在没有其他可替代措施的情况下，将可能暂时对您实施约束、隔离等保护性医疗措施，并在实施后告知您的负有监护责任的近亲属。`) +
+      CH(`出院`) +
+      CP(`您在住院期间可以随时提出申请出院，经医生检查确定可以出院后，您可以自行或者委托您的监护人办理出院手续。如果医生检查后认为您的病情不宜出院，会将不宜出院的理由告知您本人及监护人。如果您本人或者您的监护人仍然要求出院，须签署书面的《出院病人告知书》，方可办理自动出院手续，院方将在告知书中提出出院以后的医学建议。`) +
+      CH(`其他注意事项：`) +
+      `<p style="margin:0 0 24px;font-size:15px;line-height:2.0;text-indent:2em;">&nbsp;</p>` +
+      `<p style="margin:0 0 4px;font-size:15px;line-height:2.0;">（此处由各医院自己定）</p>`,
+    fields: [
+      { key: 'guardianSign', label: '患者/监护人签名', type: 'text', span: 1, section: '签署' },
+      { key: 'doctorSign', label: '医师签名', type: 'text', span: 1, section: '签署' },
+      { key: 'signDate', label: '签署日期', type: 'date', span: 1, section: '签署' },
+    ],
+  },
+  {
+    id: 1009,
+    cat: '知情同意书',
+    name: '入院须知与入院宣教',
+    desc: '病区管理制度介绍与患者知情确认',
+    hidden: true,
+    elementBoxes: true,
+    hideSectionTitles: true,
+    fixedHtml:
+      CP(`为了您能尽快熟悉我院病区环境，积极配合治疗，早日康复，特此为您介绍病区管理的规章制度，请予以合作。`) +
+      CP(`（此处作为入院须知与入院宣教部分由各医院自己定）`) +
+      CH(`患者意见：`) +
+      CP(`本人（姓名）＿＿＿＿＿＿　经医生检查评估，诊断为＿＿＿＿＿＿＿＿＿＿＿＿。`) +
+      CP(`医院工作人员（姓名）＿＿＿＿＿＿　已向我充分告知我的病情以及我住院期间的权利。`) +
+      CP(`我已知晓并理解入院知情同意书全部内容，我同意在奶龙国奶蛙市第一人民医院接受自愿住院治疗。`) +
+      `<p style="margin:32px 0 0;font-size:15px;line-height:2.4;">患者（年龄大于16岁）签名：${CBLANK}　日期：＿＿＿＿＿＿</p>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:2.4;">患者监护人姓名：${CBLANK}</p>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:2.4;">患者（年龄小于16岁）监护人签名：${CBLANK}　日期：＿＿＿＿＿＿</p>` +
+      CH(`医护人员陈述：`) +
+      CP(`我已经将患者目前的病情与诊断，住院时的权利与注意事项向患者详细告知。`) +
+      `<p style="margin:26px 0 0;font-size:15px;line-height:2.4;text-align:right;">医护人员签名：${CBLANK}</p>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:2.4;text-align:right;">签名日期：＿＿＿＿年＿＿月＿＿日</p>`,
+    fields: [
+      { key: 'patientSign', label: '患者签名', type: 'text', span: 1, section: '签署' },
+      { key: 'guardianSign', label: '监护人签名', type: 'text', span: 1, section: '签署' },
+      { key: 'nurseSign', label: '医护人员签名', type: 'text', span: 1, section: '签署' },
+      { key: 'signDate', label: '签名日期', type: 'date', span: 1, section: '签署' },
+    ],
+  },
+  {
+    id: 1010,
+    cat: '知情同意书',
+    name: '自愿住院治疗知情同意书',
+    desc: '附件二：治疗方案、不良反应与患者意见',
+    elementBoxes: true,
+    hideSectionTitles: true,
+    fixedHtml:
+      `<p style="margin:0 0 12px;font-size:15px;line-height:2.0;text-align:left;">附件二</p>` +
+      CP(`尊敬的病患者：`) +
+      CP(`根据您目前的病情，现提出如下治疗建议：`) +
+      CP(`1. 完善相关辅助检查；2. 请上级医师查房指导诊治；3. 予以药物治疗；4. 心理治疗；5. 物理治疗。`) +
+      CP(`上述治疗方案的目的如下：＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿`) +
+      CP(`上述治疗可能存在下列不良反应：＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿`) +
+      CP(`其他可供选择的治疗方案还包括：＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿`) +
+      CH(`患者意见：`) +
+      CP(`本人（姓名）＿＿＿＿＿＿　现在奶龙国奶蛙市第一人民医院住院治疗。医院工作人员（姓名）＿＿＿＿＿＿　已向我充分告知我的病情、选择以下治疗的理由和可能的不良作用，我已理解并同意以下治疗：`) +
+      CP(`1. 完善相关辅助检查；2. 请上级医师查房指导诊治；3. 予以药物治疗；4. 心理治疗；5. 物理治疗。`) +
+      `<p style="margin:20px 0 0;font-size:15px;line-height:2.4;">患者（年龄大于16岁）签名：${CBLANK}　日期：＿＿＿＿＿＿</p>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:2.4;">患者监护人姓名：${CBLANK}</p>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:2.4;">患者（年龄小于16岁）监护人签名：${CBLANK}　日期：＿＿＿＿＿＿</p>` +
+      CH(`医师陈述：`) +
+      CP(`我已经将患者目前的病情与诊断，拟采取的治疗方案的目的、可能产生的后果、费用情况以及可供选择的替代方案向患者详细告知。`) +
+      `<p style="margin:26px 0 0;font-size:15px;line-height:2.4;text-align:right;">医师签名：${CBLANK}　签名日期：＿＿＿＿年＿＿月＿＿日</p>`,
+    fields: [
+      { key: 'patientSign', label: '患者签名', type: 'text', span: 1, section: '签署' },
+      { key: 'guardianSign', label: '监护人签名', type: 'text', span: 1, section: '签署' },
+      { key: 'doctorSign', label: '医师签名', type: 'text', span: 1, section: '签署' },
+      { key: 'signDate', label: '签名日期', type: 'date', span: 1, section: '签署' },
+    ],
+  },
+  {
+    id: 1011,
+    cat: '知情同意书',
+    name: '超说明书用药知情同意书',
+    desc: '超说明书用药告知（药名、类型留空自填）',
+    elementBoxes: true,
+    hideSectionTitles: true,
+    fixedHtml:
+      CP(`患者姓名：＿＿＿＿＿＿　性别：＿＿＿＿　年龄：＿＿＿＿　所在病室：＿＿＿＿＿＿`) +
+      CP(`床号：＿＿＿＿　住院号：＿＿＿＿＿＿`) +
+      CP(`临床诊断：＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿`) +
+      CP(`拟超说明书用药药品名称：1. ＿＿＿＿＿＿＿＿＿＿＿＿`) +
+      CP(`拟超说明书用药类型：□改变给药剂量　□改变适应人群　□改变适应症　□改变给药途径　□其他＿＿＿＿＿＿`, false) +
+      CP(`拟超说明书用药药品名称：2. ＿＿＿＿＿＿＿＿＿＿＿＿`) +
+      CP(`拟超说明书用药类型：□改变给药剂量　□改变适应人群　□改变适应症　□改变给药途径　□其他＿＿＿＿＿＿`, false) +
+      CP(`拟超说明书用药药品名称：3. ＿＿＿＿＿＿＿＿＿＿＿＿`) +
+      CP(`拟超说明书用药类型：□改变给药剂量　□改变适应人群　□改变适应症　□改变给药途径　□其他＿＿＿＿＿＿`, false) +
+      CP(`拟超说明书用药药品名称：4. ＿＿＿＿＿＿＿＿＿＿＿＿`) +
+      CP(`拟超说明书用药类型：□改变给药剂量　□改变适应人群　□改变适应症　□改变给药途径　□其他＿＿＿＿＿＿`, false) +
+      CP(`为实现患者健康利益最大化，现针对患者病情，建议“超说明书用药”。为此，特告知如下事项：`) +
+      CP(`1. 根据您的病情，目前临床药品常规使用并不理想。在充分考虑药品不良反应、禁忌症、注意事项等，按照有利患者健康、知情同意等原则，我们认为，超说明书使用该药品是您目前最佳的诊疗方案。`) +
+      CP(`2. 替代医疗方案及疗效：＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿`) +
+      CP(`3. 本超说明书用药不适用临床试验或科研目的的。`) +
+      CP(`4. 您有权要求医师、药师用通俗的语言对本知情同意书所载内容进行讲解，在医师讲解后，您有权向其提问并得到客观、科学的回答。`) +
+      CP(`5. 超说明书使用该药品可能发生如下不良反应，包括且不限于：＿＿＿＿＿＿＿＿＿＿＿＿`) +
+      CP(`6. 如发生意外情况或上述不良反应，医务人员将按规范积极救治，请患者及家属放心。我（患方）声明：经医师告知、讲解，我已充分理解上述情况，同意并接受本次超说明书用药，并接受此种诊疗可能发生的医疗风险。`) +
+      `<p style="margin:10px 0 0;font-size:15px;line-height:2.2;">请手写：经医师告知、讲解，我已充分理解上述情况，同意并接受本次超说明书用药，并接受此种诊疗可能发生的医疗风险。</p>` +
+      `<p style="margin:14px 0 0;font-size:15px;line-height:2.4;">患者/近亲属/代理人签名：${CBLANK}　与患者关系：${CBLANK}</p>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:2.4;">医师签名：${CBLANK}　日期：＿＿＿＿年＿＿月＿＿日＿＿时</p>`,
+    fields: [
+      { key: 'patientSign', label: '患者/近亲属/代理人签名', type: 'text', span: 1, section: '签署' },
+      { key: 'relation', label: '与患者关系', type: 'text', span: 1, section: '签署' },
+      { key: 'doctorSign', label: '医师签名', type: 'text', span: 1, section: '签署' },
+      { key: 'signDate', label: '日期', type: 'date', span: 1, section: '签署' },
+    ],
+  },
+  {
+    id: 1012,
+    cat: '知情同意书',
+    name: '外出检查途中风险知情同意书',
+    desc: '家属陪同外出检查风险告知',
+    elementBoxes: true,
+    hideSectionTitles: true,
+    fixedHtml:
+      CP(`由于病情需要，患者目前需要家属带患者外出病房完善相关检查，以明确诊断，指导进一步诊疗。目前患者病情危重，外出检查期间可能出现原有病情加重、突发呼吸心跳骤停、猝死、晕厥等可能，对于以上这些情况所带来的后果，已经充分向患者家属交代清楚，家属表示理解，愿意承担一切风险，要求带患者外出检查。签字为证。`) +
+      `<p style="margin:30px 0 0;font-size:15px;line-height:2.4;">患者（法定代理人）签字：${CBLANK}</p>` +
+      `<p style="margin:8px 0 0;font-size:15px;line-height:2.4;">与病人关系：${CBLANK}</p>` +
+      `<p style="margin:36px 0 0;font-size:15px;line-height:2.4;text-align:right;">谈话地点：${CBLANK}</p>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:2.4;text-align:right;">谈话时间：＿＿＿＿年＿＿月＿＿日＿＿时</p>` +
+      `<p style="margin:24px 0 0;font-size:15px;line-height:2.4;text-align:right;">医生签字：${CBLANK}</p>`,
+    fields: [
+      { key: 'patientSign', label: '患者（法定代理人）签字', type: 'text', span: 1, section: '签署' },
+      { key: 'relation', label: '与病人关系', type: 'text', span: 1, section: '签署' },
+      { key: 'talkPlace', label: '谈话地点', type: 'text', span: 1, section: '签署' },
+      { key: 'talkDate', label: '谈话时间', type: 'date', span: 1, section: '签署' },
+      { key: 'doctorSign', label: '医生签字', type: 'text', span: 1, section: '签署' },
+    ],
+  },
+  {
+    id: 1013,
+    cat: '知情同意书',
+    name: '拒绝检查/治疗告知书',
+    desc: '拒绝检查/治疗项目名称留空，医务人员与签字时间自行填写',
+    elementBoxes: true,
+    hideSectionTitles: true,
+    fixedHtml:
+      CP(`拒绝检查/治疗项目名称：`) +
+      `<p style="margin:0 0 14px;font-size:15px;line-height:2.0;text-indent:2em;">${CBLANK}${CBLANK}${CBLANK}</p>` +
+      CH(`医方告知`) +
+      CP(`根据患者目前状况，医务人员已向您告知患者应尊重并接受对诊疗有重要作用的检查/治疗措施，拒绝医学诊疗建议可能导致的医疗风险包括但不限于以下数种：`) +
+      CP(`1. 拒绝医学检查/治疗致延误诊断或治疗中断，有可能导致病情反复甚至加重，给后续诊断和治疗增加困难，甚至使原有疾病无法治愈或者使患者丧失最佳治疗时机，也有可能促进或者导致患者死亡；`) +
+      CP(`2. 拒绝医学检查/治疗，可能出现各种感染或使原有的感染加重、伤口延迟愈合、疼痛等各种症状加重或症状持续时间延长，增加患者的痛苦，导致不良后果；`) +
+      CP(`3. 拒绝医学检查/治疗，患者有可能会出现某一个或者多个器官功能减退、部分功能甚至全部功能丧失，有可能诱发患者出现出血、休克、其他疾病和症状，产生不良后果甚至死亡；`) +
+      CP(`4. 拒绝医学检查/治疗可能致原有的医疗花费失去应有的作用；`) +
+      CP(`5. 拒绝医学检查/治疗可能增加患者其他不可预料的医疗风险及不良后果。`) +
+      `<p style="margin:16px 0 0;font-size:15px;line-height:2.4;">医务人员签名：${CBLANK}　签字时间：＿＿＿＿年＿＿月＿＿日＿＿时＿＿分</p>` +
+      CH(`患方明确意见`) +
+      CP(`医务人员已将患者目前病情状况、可能出现的不良后果、需要采取的检查/治疗措施向我进行了通俗、详细、具体、明确的告知，我详细了解上述情况及延误、拒绝上述检查/治疗可能导致的不良后果和风险。经慎重考虑，我拒绝（手写“我拒绝”）以上检查/治疗，并自愿承担相应的结果和责任。`) +
+      `<p style="margin:20px 0 0;font-size:15px;line-height:2.4;">患者签名：${CBLANK}</p>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:2.4;">或患者的监护人/委托代理人/近亲属签名：${CBLANK}　与患者的关系：${CBLANK}</p>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:2.4;">医师签名：${CBLANK}　签字时间：＿＿＿＿年＿＿月＿＿日＿＿时＿＿分</p>`,
+    fields: [
+      { key: 'refuseItem', label: '拒绝检查/治疗项目名称（自行填写）', type: 'text', span: 2, section: '签署' },
+      { key: 'doctorSign', label: '医务人员签名', type: 'text', span: 1, section: '签署' },
+      { key: 'doctorSignTime', label: '医务人员签字时间', type: 'date', span: 1, section: '签署' },
+      { key: 'patientSign', label: '患者签名', type: 'text', span: 1, section: '签署' },
+      { key: 'guardianSign', label: '监护人/代理人/近亲属签名', type: 'text', span: 1, section: '签署' },
+      { key: 'relation', label: '与患者关系', type: 'text', span: 1, section: '签署' },
+      { key: 'finalDoctorSign', label: '医师签名', type: 'text', span: 1, section: '签署' },
+      { key: 'finalSignTime', label: '签字时间', type: 'date', span: 1, section: '签署' },
+    ],
+  },
+  {
+    id: 1014,
+    cat: '知情同意书',
+    name: '心理咨询治疗知情同意书',
+    desc: '个体与团体心理咨询治疗知情同意',
+    elementBoxes: true,
+    hideSectionTitles: true,
+    fixedHtml:
+      CP(`心理咨询与治疗是使用心理学的技术和方法来缓解或者消除来访者的心理痛苦，减轻社会功能损害，其目的是使来访者身心健康得以促进与康复。`) +
+      CP(`当您决定选择心理咨询与治疗之前，请您了解以下注意事项：`) +
+      CH(`一、可能的获益`) +
+      CP(`我们的专业团队首先会对您进行心理健康评估，然后进行系统的心理咨询/治疗，您可以参与个体或团体心理咨询/治疗，让您获得心理上的支持与帮助。`) +
+      CH(`二、知情告知`) +
+      CP(`1. 个体或团体心理咨询/治疗均属于自主选择的特需服务项目，项目的相关费用均为自费项目，不属于医保报销范围。其中个体咨询/治疗费用＿＿＿元/次，每次时长约45分钟；团体咨询/治疗费用＿＿＿元/人次，每次时长约90—120分钟，参与人数4—10人。`) +
+      CP(`2. 心理咨询与治疗会针对不同的来访者制定个性化的咨询或治疗方案，一般心理咨询与治疗需要进行多次。因此，来访者对心理咨询与治疗要有合理的预期与充分的耐心。`) +
+      CP(`3. 为了方便后续的跟踪咨询与治疗服务，需要把来访者的真实姓名、联系方式及紧急联系人等信息登记在案，这些个人资料只用于心理咨询与治疗中的管理，不会透露给其他任何单位和个人。`) +
+      CP(`4. 对于符合精神心理疾病诊断的来访者，需要配合药物治疗的同时进行心理咨询与治疗，故不建议来访者自行停药或减药。`) +
+      CP(`5. 对于符合精神心理疾病诊断的来访者，来访者或家属应如实告知相关病史与诊疗过程，对于隐瞒诊断或者症状造成的不良后果，责任自负。由于在精神症状支配下，来访者可能会突然出现冲动毁物、伤人、自伤、自杀、外逃等行为，此时已不适合进行心理咨询与治疗，应立即联系我院急诊科，进行紧急处理或入院治疗，家属应同时做好监护、防止意外。`) +
+      CP(`鉴于以上情况经心理咨询师或心理治疗师向我详细说明后，我已了解上述情况并愿意承担风险，同意选择心理咨询/治疗服务并予以配合。`) +
+      `<p style="margin:26px 0 0;font-size:15px;line-height:2.4;text-align:right;">来访者：${CBLANK}</p>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:2.4;text-align:right;">监护人：${CBLANK}</p>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:2.4;text-align:right;">咨询师/治疗师：${CBLANK}</p>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:2.4;text-align:right;">＿＿＿＿年＿＿月＿＿日</p>`,
+    fields: [
+      { key: 'visitorSign', label: '来访者', type: 'text', span: 1, section: '签署' },
+      { key: 'guardianSign', label: '监护人', type: 'text', span: 1, section: '签署' },
+      { key: 'therapistSign', label: '咨询师/治疗师', type: 'text', span: 1, section: '签署' },
+      { key: 'signDate', label: '签署日期', type: 'date', span: 1, section: '签署' },
+    ],
+  },
+  {
+    id: 1015,
+    cat: '知情同意书',
+    name: '重复经颅磁刺激治疗（rTMS）知情同意书',
+    desc: 'rTMS 病情、方案、禁忌与注意事项',
+    elementBoxes: true,
+    hideSectionTitles: true,
+    fixedHtml:
+      CH(`一、病情、诊断和治疗方案`) +
+      CP(`本人因＿＿＿＿＿＿＿＿等不适症状到医院进行检查，经治医师对我的病史进行了详细询问，对我的身体进行了全面检查，并做了必要的辅助检查，经治医师告诉我，目前对我的病症初步考虑＿＿＿＿＿＿＿＿。医师已将其将目前通用的治疗方法逐一向我介绍，结合我的具体情况和医师的建议，我最终考虑可以接受重复经颅磁刺激治疗。`) +
+      CH(`二、重复经颅磁刺激治疗有关内容`) +
+      CP(`重复经颅磁刺激（rTMS），是近年来国内外逐渐兴起的一项无创性物理治疗方法。它主要根据电磁互换的原理，通过强电流在线圈上产生磁场，然后磁场再几乎无衰减的穿透颅骨进入大脑皮层，并在相应的皮层引起局部微小电流，改变大脑皮层的局部电活动，从而起到治疗作用。rTMS 广泛应用于神经科、精神科、康复科、认知心理学等领域。目前用rTMS进行治疗的精神科疾病主要包括抑郁症、焦虑障碍、精神分裂症、孤独症、睡眠障碍等。国内外研究发现，此治疗可改善抑郁、焦虑情绪，对精神分裂症顽固性幻听、阴性症状有治疗作用。`) +
+      CH(`三、禁忌症`) +
+      CP(`（1）脑器质性疾病、脑部外伤史、头部手术史、颅骨内有金属植物、颅内压增高；`) +
+      CP(`（2）心脏内有金属支架或导线、心脏起搏器安装者；`) +
+      CP(`（3）耳内有助听器佩戴者；`) +
+      CP(`（4）既往有癫痫发作史者；`) +
+      CP(`（5）最近1月内电抽搐治疗者。`) +
+      CH(`四、治疗注意事项`) +
+      CP(`重复经颅磁刺激是一种安全、有效、无创伤的治疗手段，副作用很少，但治疗中仍可能会出现以下情形：`) +
+      CP(`（1）部分患者在治疗过程中以及治疗后可能会出现暂时性的紧张性头痛，休息或服用止痛药物后多能缓解；`) +
+      CP(`（2）极少数患者会出现暂时性耳鸣，可以通过佩戴耳塞等预防；`) +
+      CP(`（3）有治疗诱发癫痫的报道，并认为这种发作是暂时的、有限的，无远期影响。`) +
+      CH(`五、治疗前的检查`) +
+      CP(`EEG检查结果：＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿`) +
+      CP(`EEG检查时间：＿＿＿＿年＿＿月＿＿日`) +
+      CP(`鉴于以上情况经医师向我详细说明后，我同意选择重复经颅磁刺激治疗并积极配合，愿意承担上述情况并承担风险。`) +
+      `<p style="margin:30px 0 0;font-size:15px;line-height:2.4;text-align:right;">患　者：${CBLANK}</p>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:2.4;text-align:right;">监护　人：${CBLANK}</p>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:2.4;text-align:right;">与患者关系：${CBLANK}</p>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:2.4;text-align:right;">医　师：${CBLANK}</p>` +
+      `<p style="margin:6px 0 0;font-size:15px;line-height:2.4;text-align:right;">日　期：＿＿＿＿年＿＿月＿＿日</p>`,
+    fields: [
+      { key: 'patientSign', label: '患者', type: 'text', span: 1, section: '签署' },
+      { key: 'guardianSign', label: '监护人', type: 'text', span: 1, section: '签署' },
+      { key: 'relation', label: '与患者关系', type: 'text', span: 1, section: '签署' },
+      { key: 'doctorSign', label: '医师', type: 'text', span: 1, section: '签署' },
+      { key: 'signDate', label: '日期', type: 'date', span: 1, section: '签署' },
+    ],
+  },
+  {
+    id: 1016,
+    cat: '知情同意书',
+    name: '关于保护性治疗措施知情同意书',
+    desc: '保护性约束、干预治疗及风险告知',
+    elementBoxes: true,
+    hideSectionTitles: true,
+    fixedHtml:
+      CP(`当病人出现下列情形之一时：`) +
+      CP(`1. 伤害或可能伤害自身的行为；`) +
+      CP(`2. 危害或可能危害他人的行为；`) +
+      CP(`3. 拒绝检查和治疗。`) +
+      CP(`医院将根据病情对患者采取必要的保护性治疗措施如：保护性约束、冲动行为干预治疗、智能电针暗示治疗、行为矫正治疗、插胃管鼻饲药物牛奶、肌肉或静脉注射及口服各种抗精神病药物以及其他特殊治疗等。`) +
+      CP(`上述保护性治疗措施有助于控制精神症状，保障患者及他人的安全。当实施时，尽管我们严格照章操作，但仍可能发生如下风险：`) +
+      CP(`1. 扭伤；2. 擦伤；3. 摔伤；4. 骨折；5. 其他难以预料的特殊情况。`) +
+      CP(`一旦发生上述风险，医务人员会照章积极处理，并及时告知监护人。在此作知情说明，请监护人理解并签字同意。`) +
+      `<p style="margin:28px 0 0;font-size:15px;line-height:2.4;">患者姓名：${CBLANK}　监护人姓名：${CBLANK}</p>` +
+      `<p style="margin:8px 0 0;font-size:15px;line-height:2.4;">与患者关系：${CBLANK}</p>` +
+      `<p style="margin:20px 0 0;font-size:15px;line-height:2.4;text-align:right;">医师签字：${CBLANK}　＿＿＿＿年＿＿月＿＿日</p>`,
+    fields: [
+      { key: 'patientSign', label: '患者姓名', type: 'text', span: 1, section: '签署' },
+      { key: 'guardianSign', label: '监护人姓名', type: 'text', span: 1, section: '签署' },
+      { key: 'relation', label: '与患者关系', type: 'text', span: 1, section: '签署' },
+      { key: 'doctorSign', label: '医师签字', type: 'text', span: 1, section: '签署' },
+      { key: 'signDate', label: '签署日期', type: 'date', span: 1, section: '签署' },
+    ],
+  },
+  {
+    /* 住院病案首页：在编辑器内直接填，不再跳 HIS；科室与诊断走本院选择器 */
+    id: 1017,
+    cat: '住院病案',
+    name: '住院病案首页',
+    desc: '住院病案首页（编辑器内填写：基本信息/诊断/手术/费用/签名）',
+    fixedHtml: RECORD_HOME_HTML,
+    barePage: true,
+    hideSectionTitles: true,
+    fields: [],
+    hidden: true,
+  },
+  /* 单页版：整册 16 页正文拆成 16 份独立文书，每份天然只占一页 A4，
+     互不挤压、可单独编辑打印；合并册保留作合订用。 */
 ];

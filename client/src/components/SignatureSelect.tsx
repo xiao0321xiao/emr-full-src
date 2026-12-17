@@ -10,9 +10,31 @@ import { Search, PenLine, RotateCcw, X, Plus } from 'lucide-react';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { useRoleUsers } from '@client/src/hooks/useRoleUsers';
 import type { Doctor } from '@client/src/data/doctors';
+import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import { getSignatureByName, hasRealSignature, type SignatureRole } from '@client/src/utils/signature-utils';
 import { Image } from '@client/src/components/ui/image';
 import { Button } from '@client/src/components/ui/button';
+
+/** 签名必选的核心医师：即便医院账号库里没有对应账号，也必须出现在签名选择列表 */
+const PINNED_SIGN_DOCTORS = ['乐可', '黄昕柔', '小乖', '奶蛙'];
+
+function withPinnedSignDoctors(list: SignaturePerson[]): SignaturePerson[] {
+  const existing = new Set(list.map((p) => p.name));
+  const extras: SignaturePerson[] = [];
+  for (const name of PINNED_SIGN_DOCTORS) {
+    if (existing.has(name)) continue;
+    const d = DEFAULT_DOCTORS.find((x: Doctor) => x.name === name);
+    if (!d) continue;
+    extras.push({ id: d.id, name: d.name, title: d.title, department: d.department, role: 'doctor' });
+    existing.add(name);
+  }
+  const all = extras.length > 0 ? [...list, ...extras] : list;
+  const rank = (name: string) => {
+    const idx = PINNED_SIGN_DOCTORS.indexOf(name);
+    return idx === -1 ? PINNED_SIGN_DOCTORS.length : idx;
+  };
+  return all.slice().sort((a, b) => rank(a.name) - rank(b.name));
+}
 
 export interface SignaturePerson {
   id: string;
@@ -82,16 +104,13 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
   const [activeRoleFilter, setActiveRoleFilter] = useState<SignatureRole | 'all'>('all');
   const listRef = useRef<HTMLDivElement>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
+  /* mousedown 已经处理过选择时，屏蔽随后那次 click，避免多选模式被切换两次 */
+  const downHandledRef = useRef(false);
 
   // 当前选中的名字数组（统一用数组表示）
   const selectedNames = useMemo(() => {
     const raw = values && values.length > 0 ? values : value ? [value] : [];
-    // “乐恻/乐可”是同一份签名真迹的两个 OCR 变体，按同一人合并，避免重复出现两次签名。
-    const alias: Record<string, string> = { 乐恻: '乐可' };
-    return Array.from(new Set(raw.map((n) => {
-      const name = String(n || '').trim();
-      return alias[name] || name;
-    }).filter(Boolean)));
+    return Array.from(new Set(raw.map((n) => String(n || '').trim()).filter(Boolean)));
   }, [value, values]);
 
   const isSigned = selectedNames.length > 0;
@@ -145,16 +164,18 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
           }
         }
       }
-      return list;
+      return mixedRoles.includes('doctor') || mixedRoles.includes('anesthesia')
+        ? withPinnedSignDoctors(list)
+        : list;
     }
     if (role === 'doctor') {
-      return doctors.map((d: Doctor) => ({
+      return withPinnedSignDoctors(doctors.map((d: Doctor) => ({
         id: d.id,
         name: d.name,
         title: d.title,
         department: d.department,
         role: 'doctor' as SignatureRole,
-      }));
+      })));
     }
     if (role === 'nurse') {
       return nurseUsers.map((u) => ({ ...u, role: 'nurse' as SignatureRole }));
@@ -259,6 +280,20 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
     }
   };
 
+  /* 按下就选中：电子病历画布会在 document 上拦 mousedown/click，
+     只在 click 里处理时表现为“点了没反应、弹层也不关” */
+  const handlePointerSelect = (person: SignaturePerson) => {
+    downHandledRef.current = true;
+    handleSelect(person);
+  };
+  const handleClickSelect = (person: SignaturePerson) => {
+    if (downHandledRef.current) {
+      downHandledRef.current = false;
+      return;
+    }
+    handleSelect(person);
+  };
+
   const handleRemove = (name: string, e: React.MouseEvent) => {
     e.stopPropagation();
     const next = selectedNames.filter((n) => n !== name);
@@ -356,14 +391,13 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
       return <span className="text-slate-300 text-xs">{FULL_WIDTH_SPACES}</span>;
     }
     return (
-      <div className="flex items-center gap-1 flex-nowrap" style={{ minHeight: '40px', maxWidth: '100%' }}>
+      <div className="flex items-center justify-end gap-2 flex-wrap w-full" style={{ minHeight: '40px' }}>
         {selectedNames.map((name, idx) => {
           const personRole = getPersonRole(name);
           const sigUrl = getSignatureByName(name, personRole);
           return (
-            <span key={name + '-n-' + idx} className="flex items-center gap-1 flex-shrink-0">
+            <span key={name + '-n-' + idx} className="flex items-center gap-1.5 flex-shrink-0">
               {idx > 0 && <span className="text-slate-400 text-sm">/</span>}
-              {/* 中文印刷体姓名在前，本人手写签名图紧跟在后；两者必须成对出现。 */}
               <span className="text-sm text-slate-700 whitespace-nowrap font-medium">{name}</span>
               {sigUrl && (
                 <span
@@ -385,7 +419,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
       <span className={`text-sm text-slate-700 inline-flex items-center gap-2 ${className}`} style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}>
         {!hideLabel && defaultLabel && <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{defaultLabel}：</span>}
         <span
-          className="inline-flex items-center justify-start h-9 overflow-visible"
+          className="inline-flex items-center justify-center h-9 overflow-visible"
           style={{ width: width || 120, minWidth: 120 }}
         >
           <SignatureGroup />
@@ -399,12 +433,13 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
         ? (
           <button
             type="button"
-            className="inline-flex items-center gap-2 text-sm text-slate-700 hover:text-blue-600 bg-transparent border-0 p-0 cursor-pointer"
+            onMouseDown={e => { e.preventDefault(); e.stopPropagation(); }}
+            className="inline-flex items-center justify-end gap-2 text-sm text-slate-700 hover:text-blue-600 bg-transparent border-0 p-0 cursor-pointer w-full"
             aria-label={`更换${defaultLabel}，当前为${displayName}`}
           >
             <span
-              className="inline-flex items-center justify-center min-h-9 overflow-visible"
-              style={{ width: width || 'auto', minWidth: 120 }}
+              className="inline-flex items-center justify-end min-h-9 overflow-visible w-full"
+              style={{ minWidth: 120 }}
             >
               <SignatureGroup />
             </span>
@@ -413,6 +448,7 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
         : (
           <button
             type="button"
+            onMouseDown={e => { e.preventDefault(); e.stopPropagation(); }}
             className="inline-flex items-center gap-1.5 px-3 py-1.5 border border-slate-300 text-slate-600 text-sm rounded-md hover:border-blue-400 hover:text-blue-600 hover:bg-blue-50 transition-colors"
             aria-label={defaultLabel}
           >
@@ -424,18 +460,19 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
     : (
       <button
         type="button"
-        className={`text-sm text-slate-700 inline-flex items-center gap-0.5 cursor-pointer hover:text-blue-600 bg-transparent border-0 p-0 ${className}`}
+        onMouseDown={e => { e.preventDefault(); e.stopPropagation(); }}
+        className={`text-sm text-slate-700 inline-flex items-center gap-2 cursor-pointer hover:text-blue-600 bg-transparent border-0 p-0 ${className}`}
         style={{ whiteSpace: 'nowrap', flex: '0 0 auto' }}
       >
         {!hideLabel && defaultLabel && <span style={{ whiteSpace: 'nowrap', flexShrink: 0 }}>{defaultLabel}：</span>}
         <span
-          className="inline-flex items-center justify-start h-9 overflow-visible"
-          style={{ width: 'auto', maxWidth: width, minWidth: selectedNames.length ? 120 : 0 }}
+          className="inline-flex items-center justify-center h-9 overflow-visible"
+          style={{ width, minWidth: selectedNames.length ? undefined : 96 }}
         >
           {selectedNames.length > 0 ? (
             <SignatureGroup />
           ) : (
-            <span className="text-xs text-slate-400 border-b border-dashed border-slate-400 px-0.5 leading-6 whitespace-nowrap">
+            <span className="text-xs text-slate-400 border-b border-dashed border-slate-400 px-2 leading-6 whitespace-nowrap">
               点击选择
             </span>
           )}
@@ -453,7 +490,12 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
         align="end"
         style={{
           maxHeight: 'min(var(--radix-popover-content-available-height, 420px), 420px)',
+          /* 宿主页面（电子病历画布等）可能给祖先设置 pointer-events:none，这里显式兜住 */
+          pointerEvents: 'auto',
         }}
+        onMouseDown={e => e.stopPropagation()}
+        /* 打开面板时不要让弹出层抢焦点：否则画布失焦、光标被清掉，签名就无处可插 */
+        onOpenAutoFocus={e => e.preventDefault()}
       >
         {/* 顶部标题区 */}
         <div className="px-3 pt-3 pb-2 flex-shrink-0">
@@ -555,7 +597,13 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
                       <button
                         key={person.id}
                         type="button"
-                        onClick={() => handleSelect(person)}
+                        /* 编辑器里点人名常常只到 mousedown 就被内核吞掉 click，这里按下即选中 */
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          handlePointerSelect(person);
+                        }}
+                        onClick={() => handleClickSelect(person)}
                         className={`w-full flex items-center gap-2 px-2 py-2 rounded-md text-sm text-left hover:bg-blue-50 transition-colors ${
                           isSelected ? 'bg-blue-50 ring-1 ring-blue-300' : ''
                         }`}
@@ -588,7 +636,13 @@ export const SignatureSelect: React.FC<SignatureSelectProps> = ({
                 <button
                   key={person.id}
                   type="button"
-                  onClick={() => handleSelect(person)}
+                  /* 同上：按下即选中，避免内核吞 click 导致“点了没反应” */
+                  onMouseDown={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    handlePointerSelect(person);
+                  }}
+                  onClick={() => handleClickSelect(person)}
                   className={`w-full flex items-center gap-2 px-2 py-2 rounded-md text-sm text-left hover:bg-blue-50 transition-colors ${
                     isSelected ? 'bg-blue-50 ring-1 ring-blue-300' : ''
                   }`}

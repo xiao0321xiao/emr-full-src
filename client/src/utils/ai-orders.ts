@@ -1,7 +1,7 @@
 /**
  * AI 医嘱建议解析：把模型按固定行协议输出的医嘱清单解析为结构化建议行。
  * 协议：每行一条，字段以 ｜ | ｜ 或制表符分隔，顺序为
- *   类别 | 医嘱内容 | 剂量 | 频次 | 用法
+ *   类别 | 医嘱内容 | 剂量 | 频次 | 用法 | 单价（元）
  * 类别可省略（默认“药物治疗”）；缺省字段留空。
  */
 
@@ -12,6 +12,8 @@ export interface AiOrderSuggestion {
   dosage?: string;
   frequency?: string;
   route?: string;
+  /** AI 为该条医嘱给出的单价（元）；自定义项目必须给价，预设项目可空由本地价格库补 */
+  price?: number;
   /** 由本地药品规格库匹配出的规格（如 0.5g/片）与厂家，供勾选时核对 */
   specification?: string;
   manufacturer?: string;
@@ -62,6 +64,7 @@ export function parseAiOrderSuggestions(text: string): AiOrderSuggestion[] {
     let dosage: string | undefined;
     let frequency: string | undefined;
     let route: string | undefined;
+    let price: number | undefined;
 
     if (parts.length >= 2) {
       const firstIsCategory = CATEGORY_KEYWORDS.some(({ keys }) =>
@@ -73,11 +76,15 @@ export function parseAiOrderSuggestions(text: string): AiOrderSuggestion[] {
         dosage = parts[2];
         frequency = parts[3];
         route = parts[4];
+        const rawPrice = String(parts[5] || '').replace(/[¥￥元\s]/g, '');
+        if (rawPrice && Number.isFinite(Number(rawPrice))) price = Number(rawPrice);
       } else {
         category = matchCategory(parts[0]);
         dosage = parts[1];
         frequency = parts[2];
         route = parts[3];
+        const rawPrice = String(parts[4] || '').replace(/[¥￥元\s]/g, '');
+        if (rawPrice && Number.isFinite(Number(rawPrice))) price = Number(rawPrice);
       }
     } else {
       category = matchCategory(parts[0]);
@@ -90,6 +97,7 @@ export function parseAiOrderSuggestions(text: string): AiOrderSuggestion[] {
       dosage: dosage || undefined,
       frequency: frequency || undefined,
       route: route || undefined,
+      price: price && price > 0 ? price : undefined,
       selected: true,
     });
   }

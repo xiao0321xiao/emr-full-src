@@ -48,7 +48,7 @@ interface ExecutionRecord {
   usage: string;
 }
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 const EXECUTION_STATUS: Record<HisOrder['status'], ExecutionRecord['status']> = {
@@ -88,7 +88,7 @@ export default function EmrOrderExecutionPage() {
               orderType: order.orderType === 'long_term' ? '长期' as const : '临时' as const,
               doctor: order.doctorName || '',
               orderedAt: order.startTime || '',
-              executedBy: order.nurseName || '',
+              executedBy: String(order.nurseName || '').trim() === '当班护士' ? '' : (order.nurseName || ''),
               executedAt: order.nurseSignedAt || '',
               status: EXECUTION_STATUS[order.status] || '待执行',
               ward: patient?.currentDeptId || '住院部',
@@ -317,7 +317,7 @@ export default function EmrOrderExecutionPage() {
             />
             <div>
                <div className="text-3xl font-bold text-slate-800 tracking-wide">
-                 奶龙国第一人民医院
+                 奶龙国奶蛙市第一人民医院
                </div>
                <div
                  className="text-xs text-slate-500 mt-0.5"

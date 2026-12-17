@@ -91,7 +91,7 @@ export default function DisclaimerModal() {
               免责声明
             </div>
             <div style={{ fontSize: '12px', color: '#64748b', marginTop: '2px' }}>
-              心理测评助手 · 线上测评
+              心理测评 · 线上测评
             </div>
           </div>
         </div>

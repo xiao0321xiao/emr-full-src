@@ -262,8 +262,8 @@ export default function IcuNursingPage() {
   const currentDocLabel = DOC_TYPES.find((d) => d.key === selectedDoc)?.label || '护理文书';
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || '奶龙国第一人民医院';
-    const hEn = hospitalEnName || "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+    const hName = hospitalName || '奶龙国奶蛙市第一人民医院';
+    const hEn = hospitalEnName || "NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL";
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;

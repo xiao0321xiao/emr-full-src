@@ -49,8 +49,8 @@ export interface BuildPrintHeaderOptions {
   cnEnGap?: number;
 }
 
-export const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
-export const DEFAULT_HOSPITAL_EN = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+export const DEFAULT_HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
+export const DEFAULT_HOSPITAL_EN = "NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL";
 
 export const PRINT_HEADER_CSS = DOCUMENT_HEADER_CSS;
 

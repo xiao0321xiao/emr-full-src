@@ -1,0 +1,238 @@
+
+  [32m[1mVITE[22m v8.2.2[39m  [2mready in [0m[1m167[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://localhost:[1m5173[22m/[39m
+  [32m➜[39m  [1mNetwork[22m: [36mhttp://172.30.247.14:[1m5173[22m/[39m  [2mvgate0[22m
+  [32m➜[39m  [1mNetwork[22m: [36mhttp://192.168.2.208:[1m5173[22m/[39m  [2m以太网[22m
+  [32m➜[39m  [1mNetwork[22m: [36mhttp://172.17.144.1:[1m5173[22m/[39m   [2mvEthernet (Default …[22m
+[2m[32m  ➜[39m[22m[2m  press [22m[1mh + enter[22m[2m to show help[22m
+[2m16:25:29[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m16:25:39[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrLayout.tsx[22m
+[2m16:55:47[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m17:06:37[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m17:06:42[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m18:22:06[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m18:23:25[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m18:23:26[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m18:23:32[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m18:23:37[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m18:24:26[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m18:24:29[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m18:24:33[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m18:24:37[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m18:24:40[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m18:27:19[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m18:30:11[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m18:30:17[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m18:33:19[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m18:33:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m18:39:05[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m18:45:51[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m18:55:26[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m19:02:40[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m19:02:49[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m19:02:53[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m19:12:39[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m19:17:51[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m19:23:20[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m19:31:17[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m19:48:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m19:48:31[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m19:48:36[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m19:50:21[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m19:50:25[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx[22m
+[2m21:18:36[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m21:19:59[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m21:21:16[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m21:24:55[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m21:24:59[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m21:25:09[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m21:25:54[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m21:30:13[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m21:30:24[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m21:30:37[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m21:30:52[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m21:35:13[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m21:37:35[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m21:40:13[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m21:40:23[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m21:42:21[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m21:42:26[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m21:42:30[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m21:45:12[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m21:50:51[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/ReportContent.tsx[22m
+[2m21:51:00[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrOrdersPage.tsx[22m
+[2m21:57:44[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrOrdersPage.tsx[22m
+[2m21:58:11[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m21:58:22[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m21:58:27[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m22:13:04[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/app.tsx, /client/src/pages/Hospital/Emr/EmrPatientContext.tsx, /client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx, /client/src/components/selectors/PatientSelect.tsx, /client/src/pages/His/Pharmacy/DispensePage.tsx, /client/src/pages/Hospital/Emr/ConsentSurgeryPage.tsx, /client/src/pages/Hospital/Emr/components/ConsentPatientInfoBar.tsx, /client/src/pages/Hospital/Emr/ConsentAnesthesiaPage.tsx, /client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m22:13:04[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [33mhmr invalidate [39m[2m/client/src/pages/Hospital/Emr/EmrPatientContext.tsx[22m Could not Fast Refresh ("useEmrPatient" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+[2m22:13:04[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrLayout.tsx, /client/src/pages/Hospital/Emr/DocFormPage.tsx, /client/src/components/PatientSelect.tsx, /client/src/pages/Hospital/Emr/EmrOrdersPage.tsx[22m
+[2m22:13:08[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m22:15:39[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx, /client/src/pages/Hospital/Emr/EmrOrdersPage.tsx, /client/src/pages/Hospital/Emr/ConsentSurgeryPage.tsx, /client/src/pages/Hospital/Emr/ConsentAnesthesiaPage.tsx[22m
+[2m22:15:45[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx, /client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx, /client/src/pages/Hospital/Emr/EmrOrdersPage.tsx, /client/src/pages/Hospital/Emr/ConsentSurgeryPage.tsx, /client/src/pages/Hospital/Emr/ConsentAnesthesiaPage.tsx[22m
+[2m22:17:21[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/selectors/DiagnosisSelect.tsx[22m
+[2m22:17:26[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/selectors/DiagnosisSelect.tsx[22m
+[2m22:17:32[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/selectors/DiagnosisSelect.tsx[22m
+[2m22:17:38[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/selectors/DiagnosisSelect.tsx[22m
+[2m22:17:44[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/selectors/DiagnosisSelect.tsx[22m
+[2m22:17:48[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/selectors/DiagnosisSelect.tsx[22m
+[2m22:18:04[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/selectors/DiagnosisSelect.tsx[22m
+[2m22:28:41[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/selectors/PatientSelect.tsx[22m
+[2m22:30:20[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx, /client/src/components/selectors/DiagnosisSelect.tsx[22m
+[2m22:30:30[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/selectors/DiagnosisSelect.tsx[22m
+[2m22:30:36[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/selectors/DiagnosisSelect.tsx[22m
+[2m22:30:53[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/selectors/DiagnosisSelect.tsx[22m
+[2m22:31:13[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/selectors/DiagnosisSelect.tsx[22m
+[2m22:31:54[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx, /client/src/pages/Hospital/Emr/EmrOrdersPage.tsx, /client/src/pages/Hospital/Emr/ConsentSurgeryPage.tsx, /client/src/pages/Hospital/Emr/ConsentAnesthesiaPage.tsx, /client/src/pages/Hospital/Emr/ConsentInvoluntaryPage.tsx[22m
+[2m22:32:03[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx, /client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx, /client/src/pages/Hospital/Emr/EmrOrdersPage.tsx, /client/src/pages/Hospital/Emr/ConsentSurgeryPage.tsx, /client/src/pages/Hospital/Emr/ConsentAnesthesiaPage.tsx, /client/src/pages/Hospital/Emr/ConsentInvoluntaryPage.tsx[22m
+[2m22:34:07[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m22:42:27[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrOrdersPage.tsx[22m
+[2m22:46:19[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx, /client/src/pages/Hospital/Emr/EmrOrdersPage.tsx, /client/src/pages/Hospital/Emr/ConsentSurgeryPage.tsx, /client/src/pages/Hospital/Emr/ConsentAnesthesiaPage.tsx, /client/src/pages/Hospital/Emr/ConsentInvoluntaryPage.tsx[22m
+[2m22:46:27[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx, /client/src/pages/Hospital/Emr/EmrOrdersPage.tsx, /client/src/pages/Hospital/Emr/ConsentSurgeryPage.tsx, /client/src/pages/Hospital/Emr/ConsentAnesthesiaPage.tsx, /client/src/pages/Hospital/Emr/ConsentInvoluntaryPage.tsx[22m
+[2m22:48:27[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m22:48:33[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m22:50:04[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/index.tsx[22m
+[2m22:50:04[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [33mhmr invalidate [39m[2m/client/src/index.tsx[22m Could not Fast Refresh ("true" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+[2m22:50:04[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mpage reload [39m[2mclient/src/index.tsx[22m
+[2m23:08:39[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/selectors/PatientSelect.tsx[22m
+[2m23:09:08[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m23:09:14[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m23:09:31[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m23:09:39[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m23:09:46[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m23:09:54[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m23:10:00[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m23:10:05[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m23:10:10[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m23:10:13[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m23:10:31[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m23:10:41[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m23:10:47[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m23:12:10[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/PatientSelect.tsx[22m
+[2m23:13:48[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/PatientSelect.tsx[22m
+[2m23:19:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx, /client/src/pages/Hospital/Emr/EmrOrdersPage.tsx, /client/src/pages/Hospital/Emr/ConsentSurgeryPage.tsx, /client/src/pages/Hospital/Emr/ConsentAnesthesiaPage.tsx, /client/src/pages/Hospital/Emr/ConsentInvoluntaryPage.tsx[22m
+[2m23:20:25[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m23:20:30[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m23:23:25[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx, /client/src/pages/Hospital/Emr/EmrOrdersPage.tsx, /client/src/pages/Hospital/Emr/ConsentSurgeryPage.tsx, /client/src/pages/Hospital/Emr/ConsentAnesthesiaPage.tsx, /client/src/pages/Hospital/Emr/ConsentInvoluntaryPage.tsx[22m
+[2m23:33:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentAnesthesiaPage.tsx[22m
+[2m23:33:31[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentAnesthesiaPage.tsx[22m
+[2m23:33:39[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentSpecialPage.tsx[22m
+[2m23:33:42[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentSpecialPage.tsx[22m
+[2m23:33:48[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentSelfPayPage.tsx[22m
+[2m23:33:51[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentSelfPayPage.tsx[22m
+[2m23:33:57[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentCriticalPage.tsx[22m
+[2m23:34:05[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentCriticalPage.tsx[22m
+[2m23:34:09[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentInvoluntaryPage.tsx[22m
+[2m23:34:13[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentInvoluntaryPage.tsx[22m
+[2m23:34:16[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentNarcoticsPage.tsx[22m
+[2m23:34:23[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentNarcoticsPage.tsx[22m
+[2m23:34:26[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentSurgeryPage.tsx[22m
+[2m23:34:30[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentSurgeryPage.tsx[22m
+[2m23:34:43[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentNarcoticsPage.tsx[22m
+[2m23:34:49[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentNarcoticsPage.tsx[22m
+[2m23:39:43[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/PatientSelect.tsx[22m
+[2m23:40:10[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/selectors/PatientSelect.tsx[22m
+[2m23:42:15[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/PatientSelect.tsx[22m
+[2m23:42:20[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/PatientSelect.tsx[22m
+[2m23:42:30[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/selectors/PatientSelect.tsx[22m
+[2m23:49:24[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentCriticalPage.tsx[22m
+[2m23:49:30[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentSpecialPage.tsx[22m
+[2m23:49:35[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentSurgeryPage.tsx[22m
+[2m23:49:39[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentInvoluntaryPage.tsx[22m
+[2m23:53:03[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/selectors/PatientSelect.tsx[22m
+[2m23:53:09[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/selectors/PatientSelect.tsx[22m
+[2m23:53:20[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentNarcoticsPage.tsx[22m
+[2m23:56:08[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentCriticalPage.tsx[22m
+[2m00:04:02[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/app.tsx, /client/src/pages/Hospital/Emr/EmrPatientContext.tsx, /client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx, /client/src/components/selectors/PatientSelect.tsx, /client/src/pages/His/Pharmacy/DispensePage.tsx, /client/src/pages/Hospital/Emr/ConsentSurgeryPage.tsx, /client/src/pages/Hospital/Emr/components/ConsentPatientInfoBar.tsx, /client/src/pages/Hospital/Emr/ConsentAnesthesiaPage.tsx, /client/src/pages/Hospital/Emr/ConsentInvoluntaryPage.tsx and 5 more[22m
+[2m00:04:02[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [33mhmr invalidate [39m[2m/client/src/pages/Hospital/Emr/EmrPatientContext.tsx[22m Could not Fast Refresh ("useEmrPatient" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+[2m00:04:02[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrLayout.tsx, /client/src/pages/Hospital/Emr/DocFormPage.tsx, /client/src/components/PatientSelect.tsx, /client/src/pages/Hospital/Emr/EmrOrdersPage.tsx, /client/src/pages/Hospital/Or/OrLayout.tsx[22m
+[2m00:04:07[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m00:04:13[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m00:04:17[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m00:04:22[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m00:04:27[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrPrescriptionPage.tsx[22m
+[2m00:06:40[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/His/Pharmacy/DispensePage.tsx[22m
+[2m00:14:22[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/app.tsx, /client/src/pages/Hospital/Emr/EmrPatientContext.tsx, /client/src/pages/Hospital/Emr/EmrWorkbenchPage.tsx, /client/src/components/selectors/PatientSelect.tsx, /client/src/pages/His/Pharmacy/DispensePage.tsx, /client/src/pages/Hospital/Emr/ConsentSurgeryPage.tsx, /client/src/pages/Hospital/Emr/components/ConsentPatientInfoBar.tsx, /client/src/pages/Hospital/Emr/ConsentAnesthesiaPage.tsx, /client/src/pages/Hospital/Emr/ConsentInvoluntaryPage.tsx and 6 more[22m
+[2m00:14:22[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [33mhmr invalidate [39m[2m/client/src/pages/Hospital/Emr/EmrPatientContext.tsx[22m Could not Fast Refresh ("useEmrPatient" export is incompatible). Learn more at https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#consistent-components-exports
+[2m00:14:22[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrLayout.tsx, /client/src/pages/Hospital/Emr/DocFormPage.tsx, /client/src/components/PatientSelect.tsx, /client/src/pages/Hospital/Emr/EmrOrdersPage.tsx, /client/src/pages/Hospital/Or/OrLayout.tsx[22m
+[2m00:14:26[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Pis/OutpatientPharmacyPage.tsx[22m
+[2m00:14:35[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Pis/OutpatientPharmacyPage.tsx[22m
+[2m00:14:41[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Pis/OutpatientPharmacyPage.tsx[22m
+[2m00:30:21[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/ReportContent.tsx[22m
+[2m00:32:02[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx, /client/src/pages/Hospital/Or/SurgeryRequestPage.tsx, /client/src/pages/Hospital/Emr/DocFormPage.tsx, /client/src/pages/His/Pharmacy/DispensePage.tsx, /client/src/pages/Hospital/Emr/ConsentSurgeryPage.tsx, /client/src/pages/Hospital/Emr/ConsentAnesthesiaPage.tsx, /client/src/pages/Hospital/Emr/ConsentInvoluntaryPage.tsx and 4 more[22m
+[2m00:45:08[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m00:45:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m00:45:35[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m00:52:44[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m00:52:59[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx[22m
+[2m00:53:04[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/ReportPage.tsx[22m
+[2m00:53:08[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/ReportPage.tsx[22m
+[2m00:53:23[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/ReportContent.tsx[22m
+[2m00:54:46[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m00:55:13[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m00:55:24[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m00:57:49[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m00:58:37[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m00:59:16[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m01:11:01[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m01:11:17[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m01:11:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m01:14:40[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m01:14:43[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m01:14:46[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/ReportContent.tsx[22m
+[2m01:14:54[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/ReportContent.tsx[22m
+[2m01:15:00[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/ReportContent.tsx[22m
+[2m01:15:15[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m01:15:23[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m01:15:30[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m01:25:30[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m01:30:24[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m01:30:29[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/ReportContent.tsx[22m
+[2m01:30:33[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/ReportContent.tsx[22m
+[2m01:30:37[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/ReportContent.tsx[22m
+[2m01:30:49[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/ReportContent.tsx[22m
+[2m01:30:52[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/ReportContent.tsx[22m
+[2m01:30:57[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m01:31:01[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m01:31:05[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m01:31:23[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/ReportContent.tsx[22m
+[2m01:31:37[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m01:31:42[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m01:33:06[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/ReportContent.tsx[22m
+[2m01:33:16[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/ReportContent.tsx[22m
+[2m01:33:19[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/ReportContent.tsx[22m
+[2m01:33:22[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/ReportContent.tsx[22m
+[2m01:33:25[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/ReportContent.tsx[22m
+[2m01:33:33[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/ReportContent.tsx[22m
+[2m01:33:36[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/ReportContent.tsx[22m
+[2m01:33:47[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m01:33:55[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m01:34:12[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m01:34:17[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m01:34:22[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m01:34:26[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/ReportContent.tsx[22m
+[2m01:38:23[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m01:38:26[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx[22m
+[2m01:45:58[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m01:46:01[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m01:46:04[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m01:46:08[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m01:46:12[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m01:46:17[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m01:46:20[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m01:48:32[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m01:48:37[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m01:52:23[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m01:52:26[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m01:52:30[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m01:52:33[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m01:52:37[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m01:52:47[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m01:52:54[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m02:05:03[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m02:05:21[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m02:05:34[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/CombinedReportPage.tsx, /client/src/pages/Home/HomePage.tsx, /client/src/pages/Assessment/AssessmentPage.tsx, /client/src/pages/Report/ReportPage.tsx, /client/src/components/CategoryTabs.tsx[22m
+[2m02:11:44[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/ReportPage.tsx[22m
+[2m02:17:53[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Report/ReportPage.tsx[22m

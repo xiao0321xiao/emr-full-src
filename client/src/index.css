@@ -1300,7 +1300,6 @@ img[alt*="sig"] {
 .ProseMirror table,
 .rte-editor table {
   border-collapse: collapse;
-  table-layout: auto;
 }
 .ProseMirror table td,
 .ProseMirror table th,
@@ -1310,13 +1309,66 @@ img[alt*="sig"] {
 .rte-editor table th {
   border: 1px solid #1a202c !important;
   vertical-align: middle !important;
-  padding: 2px 4px !important;
-  line-height: 1.55 !important;
-  word-break: normal !important;
-  overflow-wrap: break-word !important;
-  white-space: normal !important;
 }
 .ProseMirror td p,
 .ProseMirror th p {
   margin: 0 !important;
+}
+/* 知情同意书编辑页二级标题不加横线；预览页与打印页的横线由各自打印 HTML 内的 title 样式单独控制 */
+.xy-section-title {
+  display: block !important;
+  width: 100% !important;
+  margin: 14px 0 8px !important;
+  padding: 0 0 5px !important;
+  border-bottom: 2px solid #000 !important;
+  font-weight: 700 !important;
+  font-size: 15px !important;
+  line-height: 1.5 !important;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+@media print {
+  .xy-section-title {
+    border-bottom: 2px solid #000 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+}
+
+/* 20261213: 页面主标题在窄容器下不再逐字换行 */
+main h1, main h2 { white-space: nowrap; word-break: keep-all; }
+
+
+/* 20261213: 住院文书统一屏幕表头 */
+.emr-standard-screen-header { width: 100%; max-width: 720px; margin: 0 auto; padding: 6px 0 10px; }
+.emr-standard-screen-header .doc-print-header { justify-content: center; }
+.emr-standard-info { margin-top: 8px; border-top: 1px solid #111; border-bottom: 1px solid #111; padding: 6px 0; font-family: "SimSun", "宋体", serif; font-size: 13px; line-height: 1.9; }
+.emr-standard-info-row { display: grid; grid-template-columns: 1.05fr .8fr .85fr 1.7fr 2fr .9fr; column-gap: 6px; white-space: nowrap; }
+.emr-standard-info-row + .emr-standard-info-row { grid-template-columns: 1.2fr 1.4fr 1.4fr; border-top: 1px solid #111; margin-top: 4px; padding-top: 3px; }
+.emr-standard-info b { font-weight: 700; }
+@media (max-width: 760px) { .emr-standard-info { font-size: 12px; } }
+
+/* 患者挂号端：隐藏所有滚动条，保留滚动能力 */
+.patient-portal,
+.patient-portal * {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+.patient-portal::-webkit-scrollbar,
+.patient-portal *::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
+  background: transparent !important;
+}
+html:has(.patient-portal),
+body:has(.patient-portal) {
+  scrollbar-width: none !important;
+  -ms-overflow-style: none !important;
+}
+html:has(.patient-portal)::-webkit-scrollbar,
+body:has(.patient-portal)::-webkit-scrollbar {
+  width: 0 !important;
+  height: 0 !important;
+  display: none !important;
 }

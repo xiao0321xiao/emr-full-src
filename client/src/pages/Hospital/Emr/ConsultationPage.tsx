@@ -151,7 +151,7 @@ const consContentBoxStyle: CSSProperties = {
 
 function ConsultationPrintContent({ record }: { record: HisConsultation }) {
   const { hospitalName, hospitalEnName } = useHospitalName();
-  const genderText = record.patientGender === 'male' ? '男' : record.patientGender === 'female' ? '女' : (record.patientGender || '其他');
+  const genderText = record.patientGender === 'male' ? '男' : record.patientGender === 'female' ? '女' : '';
   const typeText = CONSULTATION_TYPES.find((t) => t.value === record.consultationType)?.label || '';
   const requestDate = record.createdAt
     ? new Date(record.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(/\//g, '/')
@@ -711,7 +711,7 @@ export default function ConsultationPage() {
 
   // ===== A4 文档版式 =====
   const buildPrintHtml = (r: HisConsultation): string => {
-    const genderText = r.patientGender === 'male' ? '男' : r.patientGender === 'female' ? '女' : (r.patientGender || '其他');
+    const genderText = r.patientGender === 'male' ? '男' : r.patientGender === 'female' ? '女' : '';
     const typeText = CONSULTATION_TYPES.find((t) => t.value === r.consultationType)?.label || '';
     const requestDate = r.createdAt
       ? new Date(r.createdAt).toLocaleString('zh-CN', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }).replace(/\//g, '/')
@@ -732,9 +732,9 @@ export default function ConsultationPage() {
 <html><head><meta charset="utf-8">
 <title>会诊单 - ${r.patientName}</title>
 <style>
-  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
+  @page { size: A4; margin: 20mm 18mm; }
   body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
-  .print-page { position: relative; width: 210mm; padding: 12mm 15mm 15mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
+  .print-page { position: relative; width: 210mm; padding: 20mm 18mm; box-sizing: border-box; background: #fff; page-break-after: always; }
   .print-header { display: flex; flex-direction: column; align-items: center; justify-content: center; margin-bottom: 12px; }
   .header-left { display: flex; align-items: center; gap: 10px; justify-content: center; }
   .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }

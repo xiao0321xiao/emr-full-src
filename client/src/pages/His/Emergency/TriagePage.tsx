@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { formatAge } from '@shared/utils/age';
 import { Ambulance, AlertTriangle, UserRound, Clock, ChevronRight, Plus, Trash2, Edit, Eye } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -61,12 +62,22 @@ const statusMap: Record<string, { label: string; className: string }> = {
 };
 
 export default function EmergencyTriagePage() {
+  const [searchParams] = useSearchParams();
   const [patients, setPatients] = useState<EmergencyPatient[]>([]);
-  const [activeTab, setActiveTab] = useState<TriageTab>('triage');
+  const [activeTab, setActiveTab] = useState<TriageTab>(() => {
+    const tab = searchParams.get('tab');
+    return tab === 'green' || tab === 'observation' ? tab : 'triage';
+  });
   const [levelFilter, setLevelFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [searchText, setSearchText] = useState('');
 
+  useEffect(() => {
+    const tab = searchParams.get('tab');
+    if (tab === 'triage' || tab === 'green' || tab === 'observation') {
+      setActiveTab(tab);
+    }
+  }, [searchParams]);
   // 新增患者弹窗
   const [addDialogOpen, setAddDialogOpen] = useState(false);
   const [addMode, setAddMode] = useState<'normal' | 'ambulance'>('normal');

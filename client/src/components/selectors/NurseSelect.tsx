@@ -70,7 +70,7 @@ export function NurseSelect(props: NurseSelectProps) {
   }, [searchKeyword, departmentList, deptFilter]);
 
   const allNurses = useMemo(
-    () => [...serverNurses, ...customNurses],
+    () => [...serverNurses, ...customNurses].filter((n) => n.name && n.name !== '当班护士'),
     [serverNurses, customNurses]
   );
 
@@ -138,9 +138,11 @@ export function NurseSelect(props: NurseSelectProps) {
   );
 
   const handleCreate = (keyword: string) => {
+    const name = keyword.trim();
+    if (!name || name === '当班护士') return;
     const newNurse: NurseItem = {
       id: `nurse_custom_${Date.now()}`,
-      name: keyword,
+      name,
       department: '未分配',
       title: '护士',
     };

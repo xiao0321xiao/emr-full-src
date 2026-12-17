@@ -2073,8 +2073,8 @@ export default function ClinicWorkstationPage() {
     const sectionLineStyle = 'border-bottom: 1px solid #000; min-height: 2.4em; width: 100%; display: block;';
     exportContainer.innerHTML = `
       <div style="text-align: center; margin-bottom: 20px;">
-        <div style="font-size: 22px; font-weight: bold; letter-spacing: 4px; font-family: SimHei, 黑体, sans-serif;">奶龙国第一人民医院</div>
-        <div style="font-size: 11px; color: #333; margin-top: 2px; font-family: 'Palatino, Palatino Linotype, Georgia, Times New Roman, serif'; font-style: italic; letter-spacing: 0.08em; text-align: justify; text-align-last: justify; width: 100%; display: block;">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
+        <div style="font-size: 22px; font-weight: bold; letter-spacing: 4px; font-family: SimHei, 黑体, sans-serif;">奶龙国奶蛙市第一人民医院</div>
+        <div style="font-size: 11px; color: #333; margin-top: 2px; font-family: 'Palatino, Palatino Linotype, Georgia, Times New Roman, serif'; font-style: italic; letter-spacing: 0.08em; text-align: justify; text-align-last: justify; width: 100%; display: block;">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>
         <div style="font-size: 26px; font-weight: bold; letter-spacing: 8px; margin-top: 16px; font-family: SimHei, 黑体, sans-serif;">门 诊 病 历</div>
         <div style="font-size: 10px; color: #666; margin-top: 4px; letter-spacing: 2px;">OUTPATIENT MEDICAL RECORD</div>
       </div>
@@ -2434,8 +2434,8 @@ export default function ClinicWorkstationPage() {
       <div class="emblem-block">
         <img src="${emblemUrl}" class="hospital-emblem" alt="医院院徽" />
         <div class="hospital-names">
-          <div class="hospital-name-cn">奶龙国第一人民医院</div>
-          <div class="hospital-name-en">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
+          <div class="hospital-name-cn">奶龙国奶蛙市第一人民医院</div>
+          <div class="hospital-name-en">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>
         </div>
       </div>
       <div class="record-title-block">
@@ -4402,10 +4402,10 @@ export default function ClinicWorkstationPage() {
                   />
                   <div>
                    <div className="text-2xl font-bold text-slate-800 tracking-wide print:text-2xl">
-                       奶龙国第一人民医院
+                       奶龙国奶蛙市第一人民医院
                      </div>
                      <div className="text-[10px] text-slate-500 mt-0.5" style={{ fontFamily: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif', fontStyle: 'italic', letterSpacing: '0.08em' }}>
-                       NAILONGGUO FIRST PEOPLE'S HOSPITAL
+                       NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL
                      </div>
                   </div>
                 </div>

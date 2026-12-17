@@ -4,22 +4,8 @@ import type { HisDepartment } from '@shared/api.interface';
 import { getDepartmentDisplayName } from '@client/src/utils/department-map';
 
 export const EXTRA_DEPARTMENTS: HisDepartment[] = [
-  // ===== 精神心理科系 =====
-  { id: 'dept-psy-01', code: 'PSY', name: '精神科', deptType: 'clinical', description: '精神科' },
-  { id: 'dept-psy-02', code: 'PSYP', name: '精神心理科', deptType: 'clinical', description: '精神心理科' },
-  { id: 'dept-psy-03', code: 'CLINPSY', name: '临床心理科', deptType: 'clinical', description: '临床心理科' },
-  { id: 'dept-psy-04', code: 'PSM', name: '心身医学科', deptType: 'clinical', description: '心身医学科' },
-  { id: 'dept-psy-05', code: 'GEROPSY', name: '老年精神科', deptType: 'clinical', description: '老年精神科' },
-  { id: 'dept-psy-06', code: 'CHILDPSY', name: '儿童精神科', deptType: 'clinical', description: '儿童精神科' },
-  { id: 'dept-psy-07', code: 'ADDICTION', name: '成瘾医学科', deptType: 'clinical', description: '成瘾医学科' },
-  { id: 'dept-psy-08', code: 'MHC', name: '精神卫生中心', deptType: 'clinical', description: '精神卫生中心' },
-  { id: 'dept-psy-09', code: 'PSYPHARM', name: '精神药理学', deptType: 'clinical', description: '精神药理学' },
-  { id: 'dept-psy-10', code: 'PSYCHOTHER', name: '心理治疗', deptType: 'clinical', description: '心理治疗' },
-  { id: 'dept-psy-11', code: 'PSY', name: '心理科', deptType: 'clinical', description: '心理科' },
-  { id: 'dept-psy-12', code: 'SLEEP', name: '睡眠医学科', deptType: 'clinical', description: '睡眠医学科' },
-  { id: 'dept-psy-13', code: 'REHABPSY', name: '精神康复科', deptType: 'clinical', description: '精神康复科' },
-  { id: 'dept-psy-14', code: 'MECT', name: 'MECT治疗室', deptType: 'clinical', description: 'MECT治疗室' },
-  { id: 'dept-psy-15', code: 'RTMS', name: 'rTMS治疗室', deptType: 'clinical', description: 'rTMS治疗室' },
+  // ===== 精神病学科（已合并，不再保留任何细分科室） =====
+  { id: 'dept-psy-02', code: 'PSYP', name: '精神病学科', deptType: 'clinical', description: '精神病学科' },
 
   // ===== 内科系统 =====
   { id: 'dept-int-01', code: 'NEU', name: '神经内科', deptType: 'clinical', description: '神经内科' },
@@ -252,8 +238,8 @@ export const DEPARTMENT_NAMES: string[] = EXTRA_DEPARTMENTS.map((d) => d.name);
 // 同一组内的科室互为别名：搜索命中任一成员，则整组都出现在结果中
 // 医生筛选也按此分组：选某科室则返回整组医生
 export const DEPT_ALIAS_GROUPS: string[][] = [
-  // 精神心理组
-  ['心理科', '精神心理科', '精神科', '临床心理科', '心身医学科', '精神卫生中心', '儿童精神科'],
+  // 精神心理组（已合并为精神病学科，旧细分科室全部删除）
+  ['精神病学科', '精神病学科一病区', '精神病学科二病区', '临床心理一病区', '临床心理二病区', '临床心理三病区', '临床心理四病区'],
   // 肛肠组
   ['肛肠科', '肛肠外科'],
   // 心血管组
@@ -332,7 +318,7 @@ export interface ClinicDepartmentOption {
 const NAME_TO_KEY: Record<string, string> = {
   '精神科': 'psychiatry',
   '心理科': 'psychology',
-  '精神心理科': 'psycho-psychology',
+  '精神病学科': 'psycho-psychology',
   '临床心理科': 'clinical-psychology',
   '心身医学科': 'psychosomatic-medicine',
   '老年精神科': 'geriatric-psychiatry',

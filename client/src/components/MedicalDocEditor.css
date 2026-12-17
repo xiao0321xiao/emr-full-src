@@ -1,0 +1,335 @@
+.medical-doc-editor {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  background: #eceff3;
+  color: #0f172a;
+}
+
+.medical-doc-editor.mde-fullscreen {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  height: 100vh;
+  background: #eceff3;
+}
+
+.mde-toolbar {
+  position: relative;
+  z-index: 20;
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  background: #fbfcfe;
+  border-bottom: 1px solid #d8dee9;
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.06);
+  padding: 5px 10px 4px;
+}
+
+.mde-toolbar-left {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px;
+  min-height: 30px;
+}
+
+.mde-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 27px;
+  height: 27px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: #475569;
+  cursor: pointer;
+  transition: all 0.12s ease;
+  flex: 0 0 auto;
+}
+
+.mde-btn:hover {
+  background: #eef4ff;
+  border-color: #c7d7f5;
+  color: #1d4ed8;
+}
+
+.mde-btn-active {
+  background: #e0ecff;
+  border-color: #9dbdf3;
+  color: #1d4ed8;
+}
+
+.mde-select {
+  height: 26px;
+  border: 1px solid #d7dee9;
+  border-radius: 4px;
+  background: #fff;
+  color: #334155;
+  font-size: 12px;
+  padding: 0 3px;
+  cursor: pointer;
+  flex: 0 0 auto;
+}
+
+.mde-select:focus {
+  outline: none;
+  border-color: #7aa7ee;
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.12);
+}
+
+.mde-sep {
+  width: 1px;
+  height: 20px;
+  margin: 0 3px;
+  background: #dfe5ee;
+  flex: 0 0 auto;
+}
+
+.mde-color {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 29px;
+  height: 27px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  color: #475569;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.mde-color:hover {
+  background: #eef4ff;
+  border-color: #c7d7f5;
+}
+
+.mde-color input[type='color'] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.mde-symbols {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px;
+  padding: 6px 0 2px;
+  border-top: 1px dashed #e2e8f0;
+  margin-top: 4px;
+}
+
+.mde-symbols button {
+  width: 26px;
+  height: 26px;
+  border: 1px solid #e2e8f0;
+  border-radius: 4px;
+  background: #fff;
+  color: #334155;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.mde-symbols button:hover {
+  background: #eef4ff;
+  border-color: #b9cef2;
+}
+
+.mde-body {
+  flex: 1 1 auto;
+  display: flex;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.mde-outline {
+  flex: 0 0 208px;
+  width: 208px;
+  overflow-y: auto;
+  background: #fff;
+  border-right: 1px solid #dfe5ee;
+  padding: 0 0 20px;
+}
+
+.mde-outline-head {
+  position: sticky;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 12px;
+  background: #f8fafc;
+  border-bottom: 1px solid #e8edf4;
+  font-size: 12px;
+  font-weight: 600;
+  color: #334155;
+}
+
+.mde-outline-head button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  background: transparent;
+  color: #94a3b8;
+  cursor: pointer;
+}
+
+.mde-outline-item {
+  display: block;
+  width: 100%;
+  border: 0;
+  border-bottom: 1px solid #f4f6f9;
+  background: transparent;
+  text-align: left;
+  padding: 7px 12px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: #475569;
+  cursor: pointer;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mde-outline-item:hover {
+  background: #f4f8ff;
+  color: #1d4ed8;
+}
+
+.mde-outline-empty {
+  padding: 18px 12px;
+  font-size: 12px;
+  color: #94a3b8;
+}
+
+.mde-canvas {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+  padding: 18px 20px 64px;
+  background:
+    linear-gradient(90deg, rgba(148, 163, 184, 0.16) 1px, transparent 1px) 0 0 / 24px 24px,
+    linear-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px) 0 0 / 24px 24px,
+    #e9edf2;
+}
+
+.mde-paper {
+  width: 794px;
+  margin: 0 auto;
+  background: #fff;
+  box-shadow: 0 2px 14px rgba(15, 23, 42, 0.16);
+  transform-origin: top center;
+}
+
+.mde-paper-label {
+  display: none;
+}
+
+.mde-page {
+  width: 794px;
+  min-height: 1123px;
+  outline: none;
+  background: #fff;
+  caret-color: #1d4ed8;
+}
+
+.mde-page:empty::before {
+  content: '开始书写文书…';
+  display: block;
+  padding: 48px 52px;
+  color: #b6c0cd;
+  font-size: 13px;
+}
+
+/* 页面内文档根节点：交给 DOC_STYLES 控制 */
+.mde-page .doc-full-document {
+  margin: 0 !important;
+  box-shadow: none !important;
+}
+
+.mde-statusbar {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  height: 30px;
+  padding: 0 12px;
+  background: #fbfcfe;
+  border-top: 1px solid #d8dee9;
+  color: #64748b;
+  font-size: 11.5px;
+}
+
+.mde-status-spacer {
+  flex: 1 1 auto;
+}
+
+.mde-zoom,
+.mde-fit {
+  height: 22px;
+  border: 1px solid #dbe3ef;
+  border-radius: 4px;
+  background: #fff;
+  color: #475569;
+  font-size: 11.5px;
+  padding: 0 7px;
+  cursor: pointer;
+}
+
+.mde-zoom:hover,
+.mde-fit:hover {
+  border-color: #a9c2ee;
+  color: #1d4ed8;
+}
+
+@media (max-width: 900px) {
+  .mde-canvas {
+    padding: 10px 8px 40px;
+  }
+  .mde-paper,
+  .mde-page {
+    width: 794px;
+  }
+  .mde-outline {
+    flex-basis: 150px;
+    width: 150px;
+  }
+}
+
+@media print {
+  .mde-toolbar,
+  .mde-statusbar,
+  .mde-outline,
+  .mde-paper-label {
+    display: none !important;
+  }
+  .mde-canvas,
+  .mde-body,
+  .medical-doc-editor,
+  .mde-paper,
+  .mde-page {
+    background: #fff !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-shadow: none !important;
+    width: 100% !important;
+    height: auto !important;
+    overflow: visible !important;
+    zoom: 1 !important;
+  }
+}

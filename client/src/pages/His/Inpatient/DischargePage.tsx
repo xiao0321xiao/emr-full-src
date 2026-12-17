@@ -332,14 +332,12 @@ export default function DischargePage() {
                     </td>
                     <td className="px-4 py-3 text-slate-600">
                       {(() => {
-                        // 在院患者 daysHospitalized 默认是 0，需按入院日期实时计算
                         const stored = Number(ip.daysHospitalized);
                         if (Number.isFinite(stored) && stored > 0) return `${stored} 天`;
                         if (!ip.admissionDate) return '-';
                         const start = new Date(ip.admissionDate).getTime();
                         if (!Number.isFinite(start)) return '-';
-                        const diff = Math.max(0, Math.floor((Date.now() - start) / 86400000));
-                        return `${diff} 天`;
+                        return `${Math.max(0, Math.floor((Date.now() - start) / 86400000))} 天`;
                       })()}
                     </td>
                     <td className="px-4 py-3">

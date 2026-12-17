@@ -56,14 +56,19 @@ function saveLocal(record: DocRecord): void {
   };
   if (!toSave.createdAt) toSave.createdAt = now;
   try {
-    const serialized = JSON.stringify(toSave);
+    let serialized = JSON.stringify(toSave);
+    /* 带图片的 richHtml 很容易超过 localStorage 5MB 配额：超大时本地只留摘要，
+       正文以云端（本地 API）为准，避免 setItem 抛错导致整条记录都没存下来 */
+    if (serialized.length > 3_000_000 && toSave.richHtml) {
+      serialized = JSON.stringify({ ...toSave, richHtml: '', richHtmlOmitted: true });
+    }
     localStorage.setItem(STORAGE_PREFIX + record.id, serialized);
   } catch (err) {
     const safeFormData: Record<string, string> = {};
     for (const [k, v] of Object.entries(record.formData)) {
       safeFormData[k] = Array.isArray(v) ? v.join(',') : v;
     }
-    const fallback = { ...toSave, formData: safeFormData };
+    const fallback = { ...toSave, formData: safeFormData, richHtml: '' };
     localStorage.setItem(STORAGE_PREFIX + record.id, JSON.stringify(fallback));
   }
 }
@@ -150,15 +155,6 @@ export async function getDocHistoryCount(docId: number): Promise<number> {
 }
 
 /**
- * 读取本机缓存的文书历史（云端写入失败时仍可查看刚保存的记录）
- */
-export function listLocalDocRecords(filter: { docId?: string; patientId?: string } = {}): DocRecord[] {
-  return getAllLocalRecords().filter(
-    (r) => (!filter.docId || r.docId === filter.docId) && (!filter.patientId || r.patientId === filter.patientId),
-  );
-}
-
-/**
  * 保存文书记录
  * - 云端 UUID 记录：PATCH 更新云端 + localStorage
  * - 本地格式记录：POST 创建云端记录 + 更新 localStorage id
@@ -172,9 +168,6 @@ export async function saveDocRecord(record: DocRecord): Promise<DocRecord> {
     formData: { ...record.formData },
   };
   if (!toSave.createdAt) toSave.createdAt = now;
-
-  // 关键：先在本地落一份，再走云端。云端慢/失败/断网时，历史记录里也能立刻看到刚保存的文书。
-  saveLocal(toSave);
 
   if (isCloudId(record.id)) {
     // 已有云端记录：尝试更新

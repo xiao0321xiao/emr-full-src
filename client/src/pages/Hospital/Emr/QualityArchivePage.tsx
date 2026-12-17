@@ -1,4 +1,3 @@
-import { getLocalDateString } from '@client/src/utils/format-cn-datetime';
 import { useState, useEffect } from 'react';
 import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import { toast } from 'sonner';
@@ -52,7 +51,7 @@ interface ArchiveRecord {
   archivedBy?: string;
 }
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 function readMeta(rec: DocRecord, key: '_qc' | '_archive'): Record<string, unknown> {
@@ -159,7 +158,7 @@ export default function QualityArchivePage() {
   const totalPages = filtered.reduce((sum, r) => sum + (r.pageCount ?? 0), 0);
 
   const handleArchive = (id: string) => {
-    const archDate = getLocalDateString();
+    const archDate = new Date().toISOString().split('T')[0];
     const archivedBy = String(currentUser?.realName || currentUser?.username || '').trim();
     setRecords((prev) =>
       prev.map((r) =>
@@ -212,7 +211,7 @@ export default function QualityArchivePage() {
 <html><head><meta charset="utf-8">
 <title>归档质控检查</title>
 <style>
-  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
+  @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   .print-header { display: flex; align-items: center; justify-content: space-between; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
@@ -451,7 +450,7 @@ export default function QualityArchivePage() {
             />
             <div>
              <div className="text-3xl font-bold text-slate-800 tracking-wide">
-                  奶龙国第一人民医院
+                  奶龙国奶蛙市第一人民医院
                 </div>
                 <div
                   className="text-xs text-slate-500 mt-0.5"
@@ -583,4 +582,3 @@ export default function QualityArchivePage() {
     </div>
   );
 }
-

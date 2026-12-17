@@ -1,10 +1,17 @@
 import { aiChat } from '@client/src/api/ai';
 import { stripThink, cleanDocMarkdown } from '@client/src/utils/ai-parse';
 import type { Patient } from '@client/src/data/patients';
+import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 
 /** 患者基本信息上下文（供 AI 生成文书时引用） */
 export function patientContextLine(p: Patient | null | undefined): string {
   if (!p) return '（当前未选择患者，以下信息留空，按模板占位生成）';
+  const ext = p as Patient & {
+    superiorDoctor?: string;
+    attendingDoctor?: string;
+    primaryDoctor?: string;
+    extra?: Record<string, string>;
+  };
   const parts: string[] = [];
   if (p.name) parts.push(`姓名：${p.name}`);
   if (p.gender) parts.push(`性别：${p.gender}`);
@@ -18,6 +25,12 @@ export function patientContextLine(p: Patient | null | undefined): string {
   if (p.phone) parts.push(`联系电话：${p.phone}`);
   if (p.outpatientNo) parts.push(`门诊号：${p.outpatientNo}`);
   if (p.inpatientNo) parts.push(`住院号：${p.inpatientNo}`);
+  const superior = ext.superiorDoctor || ext.extra?.superiorDoctor || '乐可';
+  const attending = ext.attendingDoctor || ext.extra?.attendingDoctor;
+  const primary = ext.primaryDoctor || ext.extra?.primaryDoctor;
+  parts.push(`上级医师：${superior}`);
+  if (attending) parts.push(`主治医师：${attending}`);
+  if (primary) parts.push(`管床医师：${primary}`);
   if (!p.outpatientNo && !p.inpatientNo && p.patientNo) {
     const label = /^MZ/i.test(p.patientNo) ? '门诊号' : /^ZY/i.test(p.patientNo) ? '住院号' : '编号';
     parts.push(`${label}：${p.patientNo}`);
@@ -25,9 +38,137 @@ export function patientContextLine(p: Patient | null | undefined): string {
   return parts.join('，') || '（患者信息为空）';
 }
 
+/**
+ * 所有文书通用的硬性输出规则。放在系统提示末尾，优先级高于各文书模板的文风要求。
+ * 目的：用户明确写进“本次写作要求”的医师姓名、药物、剂量与调整方案，必须逐条落到正文；
+ * 不得以“信息不足/不得编造”为由省略，也不得夹带英文缩写。
+ */
+const OUTPUT_HARD_RULES = `
+【硬性执行规则（最高优先级，逐条核对，漏一项即视为不合格）】
+1. 用户“本次写作要求”中的每一条都必须落实到正文；要求里明确给出的医师姓名与职称、药物名称、剂量、用法、增减量，视为已提供的事实，必须原样写入正文，不得删除、不得改成“继续原方案”“调整用药”“待定”等空话，也不得以“不虚构”为由拒绝写入。
+2. 用户要求“加药/增加用药/调整剂量”时，必须逐条写出每一种药名、具体剂量、频次与用法；要求给出调整前后剂量的，要写明“由多少调整至多少”，不得只写“调整用药”。
+3. 正文只使用规范中文病历表述。不得出现英文单词或英文缩写（剂量单位 mg、ml、mmHg 等必需单位除外）；遇到无抽搐电休克治疗、认知行为治疗、磁共振、心电图、脑电图、各类量表等，一律写中文全称，禁止写 MECT、CBT、MRI、ECG、EEG、PANSS、HAMD 等英文缩写。
+4. 药物只能使用“本次写作要求”或“现有草稿”中明确出现的药名；不得自行新增、替换或臆造药名。若只知道上次剂量而不知道药名，写“原方案药物”并说明剂量调整，不得虚构具体药名。
+5. 用户要求写明上级医师姓名时，正文首次提到上级医师必须写成“上级医师＋姓名＋职称”，例如“上级医师乐可主任医师、奶蛙主任医师查看患者后指出”，不得只写“上级医师”。
+6. 不要因为模板字数或段落限制而截断要求；宁可段落稍长，也不得漏掉用户点名的人物、药物和剂量。
+7. 只输出正文，不输出核对说明、解释、标题或 Markdown。`;
+
+/** 常见英文医学缩写 → 中文规范全称（生成后兜底替换，避免正文残留英文） */
+const MEDICAL_TERM_CN: Array<[RegExp, string]> = [
+  [/\bMECT\b/gi, '无抽搐电休克治疗'],
+  [/\bECT\b/gi, '电休克治疗'],
+  [/\bCBT\b/gi, '认知行为治疗'],
+  [/\bDBT\b/gi, '辩证行为治疗'],
+  [/\bSSRIs?\b/gi, '选择性5-羟色胺再摄取抑制剂'],
+  [/\bSNRIs?\b/gi, '5-羟色胺和去甲肾上腺素再摄取抑制剂'],
+  [/\bMRI\b/gi, '磁共振成像'],
+  [/\bCT\b/gi, '计算机断层扫描'],
+  [/\bECG\b/gi, '心电图'],
+  [/\bEKG\b/gi, '心电图'],
+  [/\bEEG\b/gi, '脑电图'],
+  [/\bPANSS\b/gi, '阳性与阴性症状量表'],
+  [/\bHAMD\b/gi, '汉密尔顿抑郁量表'],
+  [/\bHAMA\b/gi, '汉密尔顿焦虑量表'],
+  [/\bBPRS\b/gi, '简明精神病评定量表'],
+  [/\bYMRS\b/gi, '杨氏躁狂量表'],
+  [/\bMMSE\b/gi, '简易智力状态检查量表'],
+  [/\bMoCA\b/gi, '蒙特利尔认知评估量表'],
+  [/\bBMI\b/gi, '体质指数'],
+  [/\bVTE\b/gi, '静脉血栓栓塞症'],
+  [/\bpersecutory\s+delusions?\b/gi, '被害妄想'],
+  [/\bdelusions?\b/gi, '妄想'],
+  [/\bhallucinations?\b/gi, '幻觉'],
+  [/\binsight\b/gi, '自知力'],
+  [/\bseverity\b/gi, '严重程度'],
+  [/\bqn\b/gi, '每晚一次'],
+  [/\bqd\b/gi, '每日一次'],
+  [/\bbid\b/gi, '每日两次'],
+  [/\btid\b/gi, '每日三次'],
+  [/\bqid\b/gi, '每日四次'],
+  [/\bq8h\b/gi, '每八小时一次'],
+  [/\bpo\b/gi, '口服'],
+  [/\bivgtt\b/gi, '静脉滴注'],
+  [/\bim\b/gi, '肌肉注射'],
+  [/(\d+(?:\.\d+)?)\s*mg\b/gi, '$1毫克'],
+  [/(\d+(?:\.\d+)?)\s*ml\b/gi, '$1毫升'],
+  [/(\d+(?:\.\d+)?)\s*mmHg\b/gi, '$1毫米汞柱'],
+  [/(\d+(?:\.\d+)?)\s*g\b/gi, '$1克'],
+];
+
+export function localizeMedicalTerms(text: string): string {
+  let s = String(text || '');
+  for (const [re, cn] of MEDICAL_TERM_CN) s = s.replace(re, cn);
+  // 清理模型残余的英文单词/短语，避免正文夹带英文；单位已在上面转成中文
+  s = s.replace(/[A-Za-z][A-Za-z'’\-]*/g, '');
+  s = s.replace(/患者目前诊断为本次诊断/g, '患者目前诊断尚需结合病史及检查进一步明确');
+  s = s.replace(/[（(]\s*[)）]/g, '');
+  s = s.replace(/[ \t]+([，。；：、）])/g, '$1');
+  s = s.replace(/([（])\s+/g, '$1');
+  s = s.replace(/[ \t]{2,}/g, ' ');
+  return s;
+}
+
+/** 剂量调整兜底：要求里写了“上次 X，本次调整为 Y”时，确保正文出现“由 X 调整至 Y” */
+function ensureDoseAdjustment(text: string, instruction: string): string {
+  const oldM = String(instruction || '').match(
+    /([\u4e00-\u9fa5]{2,15})\s*(\d+(?:\.\d+)?)\s*(mg|g|毫克|克)/i
+  );
+  if (!oldM) return text;
+  const drug = oldM[1]
+    .replace(/^(上次|本次|使用|服用|口服|予以|给予|继续|原用|原方案|目前|现在)+/, '')
+    .trim();
+  if (!drug || drug.length > 12) return text;
+  const after = String(instruction || '').slice((oldM.index || 0) + oldM[0].length);
+  const newM = after.match(
+    /(?:这次|本次|现在|调整|改为|改成|增至|加至)[^0-9]{0,12}?(\d+(?:\.\d+)?)\s*(mg|g|毫克|克)/i
+  );
+  if (!newM) return text;
+  const oldUnit = /^m/i.test(oldM[3]) ? '毫克' : oldM[3].includes('毫') ? '毫克' : '克';
+  const newUnit = /^m/i.test(newM[2]) ? '毫克' : newM[2].includes('毫') ? '毫克' : '克';
+  const oldCn = `${oldM[2]}${oldUnit}`;
+  const newCn = `${newM[1]}${newUnit}`;
+  if (text.includes(`由${oldM[2]}`) && text.includes(`至${newM[1]}`)) return text;
+  const re = new RegExp(`${escapeRegExp(drug)}\\s*${escapeRegExp(newM[1])}\\s*(?:毫克|克|mg|g)`, 'i');
+  if (re.test(text)) {
+    return text.replace(re, `${drug}由${oldCn}调整至${newCn}`);
+  }
+  return text;
+}
+
+/** 从写作要求中提取已点名且存在于本院医生库的医师，避免模型漏写 */
+function mentionedDoctors(instruction: string): string[] {
+  const text = String(instruction || '');
+  if (!text) return [];
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const doc of DEFAULT_DOCTORS) {
+    const name = String(doc.name || '').trim();
+    if (!name || seen.has(name)) continue;
+    if (!text.includes(name)) continue;
+    seen.add(name);
+    const title = String(doc.title || '').trim();
+    out.push(title ? `${name}${title}` : name);
+  }
+  return out;
+}
+
+/** 医师姓名兜底：要求里点了名但正文没写全时，把姓名补进第一处“上级医师”表述 */
+function ensureMentionedDoctors(text: string, instruction: string): string {
+  const names = mentionedDoctors(instruction);
+  if (!names.length) return text;
+  const missing = names.filter((n) => !text.includes(n.replace(/主任医师|副主任医师|主治医师|住院医师/g, '')));
+  if (!missing.length) return text;
+  const phrase = missing.join('、');
+  if (text.includes('上级医师')) {
+    return text.replace('上级医师', `上级医师${phrase}`);
+  }
+  return `上级医师${phrase}查看患者后指出：${text}`;
+}
+
 function escapeRegExp(text: string): string {
   return String(text || '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
 
 export function stripLeadingFieldHeading(text: string, label?: string): string {
   const lines = String(text || '').split(/\n+/);
@@ -148,7 +289,9 @@ const DOC_SYSTEM: Record<string, string> = {
   'first-course':
     '你是精神科首次病程记录书写助理。请撰写首次病程记录：病例特点、初步诊断、诊断依据、鉴别诊断、诊疗计划。信息不足处留占位，不得编造。',
   'daily-course':
-    '你是精神科日常病程记录书写助理。只写“本次写作要求”和现有草稿中明确出现的信息，允许同义扩写，但严禁新增任何未出现的症状、情绪、睡眠、饮食、二便、体重、行为、自杀或自伤意念、查体体征、检查结果、药物与剂量。可补充“继续观察病情变化、按计划治疗”这类不含具体事实的通用医嘱；信息不足时直接收尾，不要虚构细节凑字数。',
+    '你是三甲医院精神科住院部日常病程记录书写助理。按真实病历书写习惯，写 3 段、约 300-450 字的连贯病历叙述，不分节、不加【】标题、不用 Markdown。第一段写今日一般情况：夜间睡眠、晨起进食、大小便、生活自理、有无自伤自杀意念、冲动、外走、毁物、拒药、约束等风险行为；第二段写精神检查与查体：意识、接触合作程度、言语、情绪情感、思维内容、感知、认知、意志行为，以及生命体征和神经系统阳性/阴性要点；第三段写今日处理与计划：具体药物名称、剂量与调整、心理/物理治疗、护理观察重点、需复查的化验或量表、下一步诊疗安排。使用“患者今日晨起……”“今晨查房……”“查体：……”“予……”“继续……”等本院病历惯用语；每句判断都要落在可核对的事实上，禁止只写“病情稳定”“继续观察”“对症处理”等空泛套话；统一称“患者”，不写姓名、性别、年龄、床号、住院号、科室；不编造具体生命体征数值、化验结果、量表分数或未提供的病史，缺失处写“待查”或“待回报”。',
+  'rounds':
+    '你是三甲医院精神科上级医师查房记录书写助理。按真实查房记录格式写 3 段、约 300-450 字，不分节、不加【】标题、不用 Markdown。第一段固定以“今晨随上级医师查房”或“上级医师查看患者后”起句，写患者今日一般情况、精神检查、查体与辅助检查要点；第二段写上级医师对诊断依据、鉴别诊断、病情严重程度及自伤自杀/冲动外走等风险的回顾分析；第三段写上级医师指示：治疗方案与药物剂量调整、护理级别与观察重点、心理治疗安排、需复查的量表或化验、复诊/出院评估计划。使用“上级医师查看患者后指出”“指示”“继续”“调整”等规范表述。凡本次写作要求中明确给出的医师姓名与职称，必须原样写入正文，不得省略，也不得虚构要求之外的医师；要求中点名的每一种药物、剂量和增减方案都必须逐条写入第三段，不得以“调整用药”概括。不写患者姓名、床号、住院号、年龄性别；不编造未提供的检查数值、量表分数或诊断，但要求中明确给出的药物与剂量属于已提供信息，必须使用。全文只写中文规范表述，禁止英文缩写。',
   'consultation':
     '你是会诊记录书写助理。请撰写会诊意见：病情摘要、会诊目的、会诊所见、建议与处理意见。信息不足处留占位。',
   'discussion':
@@ -173,7 +316,7 @@ const DOC_SYSTEM: Record<string, string> = {
 const DOC_ALIAS: Record<string, string> = {
   admission: 'inpatient-record',
   readmission: 'inpatient-record',
-  rounds: 'daily-course',
+  rounds: 'rounds',
   preop_summary: 'daily-course',
   postop_course: 'daily-course',
   death_discussion: 'discussion',
@@ -224,19 +367,17 @@ export async function generateDocText(params: GenerateDocParams): Promise<string
     fieldLabel = '',
   } = params;
 
-  const system = DOC_SYSTEM[DOC_ALIAS[docType] || docType] || DOC_SYSTEM.default;
+  const baseSystem = DOC_SYSTEM[DOC_ALIAS[docType] || docType] || DOC_SYSTEM.default;
+  const system = `${baseSystem}\n${OUTPUT_HARD_RULES}`;
 
   // 从写作要求中提取字数目标（兼容“5000字 / 5千字 / 5000汉字 / 5000个字 / 5000个汉字”）
   const wordMatch = instruction ? instruction.match(/(\d+(?:\.\d+)?)\s*(千?)\s*(?:个|汉)*字/) : null;
   const explicitTargetWords = wordMatch ? Math.round(Number(wordMatch[1]) * (wordMatch[2] === '千' ? 1000 : 1)) : 0;
   const targetWords = Math.max(explicitTargetWords, minimumWords);
 
-  // 输出额度：显式传入优先；日常病程是短文书，限制额度避免本地大模型长时间空转；
-  // 其他文书按目标字数预留中文正文与推理额度，封顶 32768，默认 16384。
+  // 输出额度：显式传入优先；否则按目标字数预留中文正文与模型推理额度，封顶 32768，默认 16384
   const resolvedMaxTokens = maxTokens
-    ?? (docType === 'daily-course'
-      ? Math.max(800, Math.min(targetWords * 2, 1600))
-      : (targetWords > 0 ? Math.min(Math.ceil(targetWords * 2.5), 32768) : 16384));
+    ?? (targetWords > 0 ? Math.min(Math.ceil(targetWords * 2.5), 32768) : 16384);
 
   const userLines: string[] = [`请撰写《${docTitle}》。`];
   if (!excludePatientContext) {
@@ -247,20 +388,16 @@ export async function generateDocText(params: GenerateDocParams): Promise<string
     userLines.push(`现有草稿（请保留其中已填写的有效信息，在此基础上补全润色，不要删除已填内容）：\n${draft}`);
   }
   if (instruction && instruction.trim()) {
-    userLines.push(`本次写作要求：${instruction.trim()}`);
+    userLines.push(`本次写作要求（最高优先级，必须逐条落实，漏掉任何医师姓名、药物、剂量或调整方案都视为不合格）：\n${instruction.trim()}`);
   }
   if (docType === 'clinic-field') {
     userLines.push('只写患者本次明确提供的信息；未采集到的既往史、个人史、家族史写“未提供”，不得默认用“否认”“无”代替，也不得编造。');
-  }
-  // 病历类文书统一的事实边界：可以按临床逻辑组织语言，但不能凭空新增事实。
-  userLines.push('事实边界：只能使用患者信息、现有草稿、补充资料和本次写作要求中出现的内容；不得新增未提供的症状、体征、阳性或阴性结果、检查检验数值、用药名称与剂量、既往史、手术史、过敏史。信息不足时只做客观概括或写“未提供/待补充”，不得为了凑字数虚构具体临床细节。');
-  if (docType === 'daily-course') {
-    userLines.push('日常病程严格模式：本次只做同义扩写。除写作要求、现有草稿、患者信息中已有的内容外，不得添加任何新事实，尤其不得添加幻觉、妄想、自杀自伤、情绪低落、睡眠饮食改变、体重变化、查体阳性或阴性所见、检查检验数值、换药或调药方案。没有的内容直接不写，不要用推测句补足。');
   }
   if (targetWords > 0) {
     userLines.push(`篇幅硬性要求：本字段正文不少于 ${targetWords} 个汉字；各段落充分展开、内容充实，逐条写明；严禁过早收尾、严禁大量留空或只写提纲；信息不足处按病历规范合理展开表述，但不得编造具体检查数值与既往病史。`);
   }
   userLines.push('严格限制输出范围：只填写当前题目/当前字段所要求的内容；不要撰写其他分节、其他字段，不要复述患者姓名、性别、年龄、科室、病区、床号、门诊号、住院号、病案号、日期、诊断等表头或其他字段已列出的信息；叙事正文只用“患者”指代，不要写出姓名、性别、年龄、床号、住院号、科室、病区或诊断全称；不要输出患者签名、医生签名、见证人签名等签名区；不要输出文书标题、章节标题或书名号标题行。');
+  userLines.push('生成前请逐项核对：①要求中出现的医师姓名与职称是否已写入正文；②要求中提到的每一种药物、剂量、调整前后用量是否已逐条写入；③正文是否仍有英文单词或英文缩写；④是否遗漏要求中的任何一项。任一项未满足，请先补齐再输出。');
   userLines.push('请直接输出本字段/文书所需的正文内容，不要输出解释性开场白，不要使用 Markdown 代码围栏。');
 
   const countHan = (text: string) => (text.match(/[\u4e00-\u9fff]/g) || []).length;
@@ -273,20 +410,17 @@ export async function generateDocText(params: GenerateDocParams): Promise<string
     const res = await aiChat({
       system,
       messages,
-      temperature: 0.35,
+      temperature: 0.5,
       maxTokens: resolvedMaxTokens,
     });
     let part = cleanDocMarkdown(stripThink(res.reply || ''));
+    part = localizeMedicalTerms(part);
     part = stripLeadingFieldHeading(part, fieldLabel);
     if (!excludePatientContext) part = sanitizeNarrativeIdentity(part, patient);
     cleaned = round === 0 ? part : `${cleaned}\n${part}`;
     cleaned = dedupeNarrativeBlocks(cleaned);
-    // 首轮即空回复（模型拒答/上游异常空包）时直接返回：日常病程有明确写作要求时
-    // 退回中性模板，保证“写入正文”始终可用，不把空白结果丢给医生。
-    if (round === 0 && !part.trim()) {
-      const core = instruction.replace(/[。；;\s]+$/g, '').trim();
-      return docType === 'daily-course' && core ? `患者今日${core}。` : '';
-    }
+    // 首轮即空回复（模型拒答/上游异常空包）时直接返回，避免空转续写凑字数
+    if (round === 0 && !part.trim()) return '';
     // 回灌清洗后的正文，避免把 R1 推理链原样塞回上下文导致多轮续写时上下文膨胀/重复输出
     messages.push({ role: 'assistant', content: part });
 
@@ -297,60 +431,10 @@ export async function generateDocText(params: GenerateDocParams): Promise<string
       content: `继续围绕当前字段续写：当前正文约 ${han} 个汉字，需补足到不少于 ${targetWords} 个汉字；请换用尚未展开的角度补充，不要重复上文已写段落，不要新增其他分节、其他字段，不要复述表头身份信息，不要输出标题或签名区。`,
     });
   }
-  const guarded = docType === 'daily-course'
-    ? sanitizeDailyCourse(
-        cleaned,
-        [instruction, draft, extraContext, patientContextLine(patient)].join('\n'),
-        instruction,
-      )
-    : cleaned;
-  return dedupeNarrativeBlocks(guarded);
-}
-
-/**
- * 日常病程事实闸门：模型容易自行补出“情绪、睡眠、体重、查体、幻觉妄想”等未提供细节。
- * 逐句丢弃含“未在写作要求/草稿/患者信息中出现”的临床细节句，并去掉重复句；
- * 若过滤后为空，则退回按写作要求生成的中性模板，绝不让虚构内容进入正文。
- */
-function sanitizeDailyCourse(text: string, sourceText: string, instruction: string): string {
-  const allowed = sourceText || '';
-  const detailWords = [
-    '幻觉', '妄想', '自杀', '自伤', '冲动', '哭泣', '绝望', '疲惫', '兴趣', '精力',
-    '睡眠', '失眠', '入睡', '早醒', '梦境', '噩梦', '饮食', '食欲', '进食', '体重',
-    '二便', '大小便', '情绪', '焦虑', '抑郁', '低落', '查体', '生命体征', '血压',
-    '心率', '神经', '病理', '化验', '检查', '药物', '剂量', '换药', '调药', '加药', '减药',
-  ];
-  const split = text
-    .replace(/\r/g, '')
-    .split(/(?<=[。！？；\n])/)
-    .map((s) => s.trim())
-    .filter(Boolean);
-  const seen = new Set<string>();
-  const kept: string[] = [];
-  for (const sentence of split) {
-    const norm = sentence.replace(/[，,。；;、\s]/g, '');
-    if (!norm || seen.has(norm)) continue;
-    const hasUnknownDetail = detailWords.some((w) => sentence.includes(w) && !allowed.includes(w));
-    if (hasUnknownDetail) continue;
-    seen.add(norm);
-    kept.push(sentence);
-  }
-  const result = kept.join('').trim();
-  const core = instruction.replace(/[。；;\s]+$/g, '').trim();
-  if (result.replace(/[，,。；;、\s]/g, '').length >= 8) {
-    // 生成结果必须覆盖写作要求里的“实质信息段”，不能只靠“继续观察/按计划治疗”
-    // 这类通用句过关；跑题成诊断复述或空话时，直接退回按写作要求生成的中性句子。
-    const genericSegments = [
-      '继续观察', '观察病情', '病情变化', '继续治疗', '按计划治疗', '对症处理',
-      '目前诊断', '本次诊断', '患者未主动陈述主诉', '继续用药', '维持治疗',
-    ];
-    const segments = core
-      .split(/[，,。；;、]/)
-      .map((s) => s.trim())
-      .filter((s) => s.length >= 2 && !genericSegments.includes(s));
-    if (!segments.length || segments.some((s) => result.includes(s))) return result;
-  }
-  return core ? `患者今日${core}。` : '';
+  return ensureMentionedDoctors(
+    ensureDoseAdjustment(localizeMedicalTerms(dedupeNarrativeBlocks(cleaned)), instruction),
+    instruction,
+  );
 }
 
 /**

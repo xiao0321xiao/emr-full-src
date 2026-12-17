@@ -33,7 +33,6 @@ import type { BedItem } from '@client/src/data/beds';
 import { GENDER_OPTIONS, type Patient } from '@client/src/data/patients';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
-import { findExistingPatient } from '@client/src/utils/patient-store';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
 import {
@@ -127,6 +126,11 @@ function mergeDiagnosisSubcategories(items: DiagnosisOption[]): DiagnosisOption[
   return result;
 }
 
+// 住院证本地存储 key，与门诊工作站共享，实现数据流通
+const ADMISSION_CERT_STORAGE_KEY = 'his_admission_certificates';
+// 转住院待入院列表 key（门诊开转住院医嘱后写入，入院登记页读取）
+const PENDING_ADMISSION_KEY = 'his_pending_admissions';
+
 // 住院证数据结构（与门诊端一致，用于跨页面数据流通）
 interface AdmissionCertificate {
   id: string;
@@ -185,6 +189,9 @@ export default function AdmissionPage() {
   const [outpatientDeptId, setOutpatientDeptId] = useState('');
   const [patientSearchValue, setPatientSearchValue] = useState('');
   const [includeInpatients, setIncludeInpatients] = useState(true);
+  /* 免住院证直接入院：手填姓名等信息即可登记，不需要先在门诊开住院证 */
+  const [directAdmit, setDirectAdmit] = useState(false);
+  const [manualName, setManualName] = useState('');
 
   const [diagnosis, setDiagnosis] = useState('');
   const [diagnosisOptions, setDiagnosisOptions] = useState<DiagnosisOption[]>([]);
@@ -367,9 +374,8 @@ export default function AdmissionPage() {
   const [bedError, setBedError] = useState('');
 
   // ========== 住院证相关状态 ==========
-  // 待入院住院证列表（服务端持久化）
+  // 待入院住院证列表（localStorage 降级）
   const [pendingCerts, setPendingCerts] = useState<AdmissionCertificate[]>([]);
-  const pendingCertsRef = useRef<AdmissionCertificate[]>([]);
   // 后端入院申请列表
   const [admissionRequests, setAdmissionRequests] = useState<HisAdmissionRequest[]>([]);
   const [requestsLoading, setRequestsLoading] = useState(false);
@@ -404,31 +410,6 @@ export default function AdmissionPage() {
 
   // ========== 转住院待入院列表 ==========
   const [pendingTransfers, setPendingTransfers] = useState<PendingAdmissionRecord[]>([]);
-  const pendingTransfersRef = useRef<PendingAdmissionRecord[]>([]);
-
-  const persistPendingAdmissions = (
-    nextCerts: AdmissionCertificate[],
-    nextTransfers: PendingAdmissionRecord[],
-  ) => {
-    hisApi.savePendingAdmissions({
-      certificates: nextCerts as unknown as Record<string, unknown>[],
-      transfers: nextTransfers as unknown as Record<string, unknown>[],
-    }).catch(() => {
-      toast.error('待入院数据保存失败');
-    });
-  };
-
-  const replacePendingCerts = (nextAll: AdmissionCertificate[]) => {
-    pendingCertsRef.current = nextAll;
-    setPendingCerts(nextAll.filter((c) => c.status === 'pending'));
-    persistPendingAdmissions(nextAll, pendingTransfersRef.current);
-  };
-
-  const replacePendingTransfers = (nextAll: PendingAdmissionRecord[]) => {
-    pendingTransfersRef.current = nextAll;
-    setPendingTransfers(nextAll.filter((r) => r.status === 'pending'));
-    persistPendingAdmissions(pendingCertsRef.current, nextAll);
-  };
   // 当前办理入院的转住院记录标识（patientId）
   const [activeTransferPatientId, setActiveTransferPatientId] = useState<string | null>(null);
 
@@ -457,8 +438,18 @@ export default function AdmissionPage() {
           logger.warn('后端删除住院证失败，继续本地删除', e);
         }
       }
-      // 从服务端快照移除
-      replacePendingCerts(pendingCertsRef.current.filter((c) => c.id !== certId));
+      // 从 localStorage 移除
+      try {
+        const all: AdmissionCertificate[] = JSON.parse(
+          localStorage.getItem(ADMISSION_CERT_STORAGE_KEY) || '[]'
+        );
+        const remaining = all.filter((c) => c.id !== certId);
+        localStorage.setItem(ADMISSION_CERT_STORAGE_KEY, JSON.stringify(remaining));
+      } catch (e: unknown) {
+        logger.error('更新 localStorage 住院证失败', e);
+      }
+      // 更新状态
+      setPendingCerts((prev) => prev.filter((c) => c.id !== certId));
       toast.success('住院证已删除');
       setCertDeleteOpen(false);
       setDeletingCert(null);
@@ -471,22 +462,35 @@ export default function AdmissionPage() {
   };
 
   /**
-   * 从服务端加载待入院住院证与转住院待入院列表
+   * 从 localStorage 加载待入院住院证列表
+   * 每次打开页面时读取，仅显示 status = 'pending' 的住院证
    */
-  const loadPendingAdmissions = async () => {
+  const loadPendingCertificates = () => {
     try {
-      const data = await hisApi.getPendingAdmissions();
-      const allCerts = Array.isArray(data?.certificates) ? (data.certificates as unknown as AdmissionCertificate[]) : [];
-      const allTransfers = Array.isArray(data?.transfers) ? (data.transfers as unknown as PendingAdmissionRecord[]) : [];
-      pendingCertsRef.current = allCerts;
-      pendingTransfersRef.current = allTransfers;
-      setPendingCerts(allCerts.filter((c) => c.status === 'pending'));
-      setPendingTransfers(allTransfers.filter((r) => r.status === 'pending'));
+      const all: AdmissionCertificate[] = JSON.parse(
+        localStorage.getItem(ADMISSION_CERT_STORAGE_KEY) || '[]'
+      );
+      const pending = all.filter((c) => c.status === 'pending');
+      setPendingCerts(pending);
     } catch (e: unknown) {
-      logger.error('加载待入院数据失败', e);
-      pendingCertsRef.current = [];
-      pendingTransfersRef.current = [];
+      logger.error('加载住院证列表失败', e);
       setPendingCerts([]);
+    }
+  };
+
+  /**
+   * 从 localStorage 加载转住院待入院列表
+   * 读取 his_pending_admissions，仅显示 status = 'pending' 的记录
+   */
+  const loadPendingTransfers = () => {
+    try {
+      const all: PendingAdmissionRecord[] = JSON.parse(
+        localStorage.getItem(PENDING_ADMISSION_KEY) || '[]'
+      );
+      const pending = all.filter((r) => r.status === 'pending');
+      setPendingTransfers(pending);
+    } catch (e: unknown) {
+      logger.error('加载转住院待入院列表失败', e);
       setPendingTransfers([]);
     }
   };
@@ -496,10 +500,14 @@ export default function AdmissionPage() {
    */
   const updateTransferStatus = (patientId: string, status: 'pending' | 'admitted') => {
     try {
-      const updated = pendingTransfersRef.current.map((r) =>
+      const all: PendingAdmissionRecord[] = JSON.parse(
+        localStorage.getItem(PENDING_ADMISSION_KEY) || '[]'
+      );
+      const updated = all.map((r) =>
         r.patientId === patientId && r.status === 'pending' ? { ...r, status } : r
       );
-      replacePendingTransfers(updated);
+      localStorage.setItem(PENDING_ADMISSION_KEY, JSON.stringify(updated));
+      setPendingTransfers(updated.filter((r) => r.status === 'pending'));
     } catch (e: unknown) {
       logger.error('更新转住院状态失败', e);
     }
@@ -528,7 +536,8 @@ export default function AdmissionPage() {
 
   // 页面加载时读取待入院住院证 + 后端入院申请 + 转住院待入院 + 在院患者
   useEffect(() => {
-    void loadPendingAdmissions();
+    loadPendingCertificates();
+    loadPendingTransfers();
     void loadAdmissionRequests();
     // 加载在院患者（用于患者搜索包含在院选项）
     const loadInpatients = async () => {
@@ -675,14 +684,6 @@ export default function AdmissionPage() {
           if (bed.status === 'empty') stat.available += 1;
           wardMap.set(wardName, stat);
         }
-        /* 床位编制可能只录了部分病区，未建床的病区也要能选，按科室补齐 5 个病区 */
-        const deptName = departments.find((d) => d.id === selectedDeptId)?.name;
-        if (deptName) {
-          for (let i = 1; i <= 5; i++) {
-            const wardName = generateWardName(deptName, i);
-            if (!wardMap.has(wardName)) wardMap.set(wardName, { total: 0, available: 0 });
-          }
-        }
         setWardOptions(
           Array.from(wardMap.entries())
             .sort(([a], [b]) => a.localeCompare(b, 'zh-CN'))
@@ -697,6 +698,8 @@ export default function AdmissionPage() {
         if (selectedWard) {
           bedList = bedList.filter((b) => b.ward === selectedWard);
         }
+        /* 床位“已预约”以服务端预约台账为准（带预约患者ID，本人可选中自己的床），
+           不再叠加 localStorage 缓存，避免旧缓存把床锁死 */
         setBeds(bedList);
         setBedError('');
         if (!bedIdParam) {
@@ -712,20 +715,18 @@ export default function AdmissionPage() {
       }
     };
     void load();
-  }, [selectedDeptId, bedIdParam, selectedWard, departments]);
+  }, [selectedDeptId, bedIdParam, selectedWard]);
 
   useEffect(() => {
-    if (!outpatientDeptId) {
-      setClinicRecords([]);
-      return;
-    }
+    /* 默认不选科室也把全部门诊记录拉出来：此前必须先选“门诊科室”才出列表，
+       用户看到的是“暂无门诊患者/请先选择科室”，以为门诊患者丢失 */
     const load = async () => {
       try {
         setRecordsLoading(true);
         const res = await clinicApi.adminListClinicRecords({
           page: 1,
-          pageSize: 50,
-          department: outpatientDeptId,
+          pageSize: 200,
+          department: outpatientDeptId || undefined,
         });
         setClinicRecords(res.items);
       } catch (e: unknown) {
@@ -779,6 +780,8 @@ export default function AdmissionPage() {
       status: b.status,
       price: 0,
       patientName: b.patientName,
+      patientId: b.patientId,
+      reservedAt: (b as { reservedAt?: string }).reservedAt,
     }));
   }, [beds]);
 
@@ -1125,14 +1128,18 @@ export default function AdmissionPage() {
       toast.success('已确认入院，患者已加入在院列表');
       // 从列表中移除
       setAdmissionRequests((prev) => prev.filter((r) => r.id !== req.id));
-      // 同步服务端住院证快照（状态改为 admitted）
+      // 同步到 localStorage 住院证（状态改为 admitted）
       try {
-        const updated = pendingCertsRef.current.map((c) =>
+        const all: AdmissionCertificate[] = JSON.parse(
+          localStorage.getItem(ADMISSION_CERT_STORAGE_KEY) || '[]'
+        );
+        const updated = all.map((c) =>
           c.patientId === req.patientId && c.status === 'pending'
             ? { ...c, status: 'admitted' as const }
             : c
         );
-        replacePendingCerts(updated);
+        localStorage.setItem(ADMISSION_CERT_STORAGE_KEY, JSON.stringify(updated));
+        setPendingCerts(updated.filter((c) => c.status === 'pending'));
       } catch {
         // ignore
       }
@@ -1227,15 +1234,23 @@ export default function AdmissionPage() {
         }
       }
 
-      // 更新服务端住院证快照
+      // 更新 localStorage
       try {
-        const updatedList = pendingCertsRef.current.map((c) =>
+        const all: AdmissionCertificate[] = JSON.parse(
+          localStorage.getItem(ADMISSION_CERT_STORAGE_KEY) || '[]'
+        );
+        const updatedList = all.map((c) =>
           c.id === editingCert.id ? { ...updated } : c
         );
-        replacePendingCerts(updatedList);
+        localStorage.setItem(ADMISSION_CERT_STORAGE_KEY, JSON.stringify(updatedList));
       } catch (e: unknown) {
-        logger.error('更新住院证快照失败', e);
+        logger.error('更新 localStorage 住院证失败', e);
       }
+
+      // 更新 pendingCerts 状态
+      setPendingCerts((prev) =>
+        prev.map((c) => (c.id === editingCert.id ? { ...updated } : c))
+      );
 
       // 同步更新打印预览数据
       const printData: HospitalCertificate = {
@@ -1514,7 +1529,7 @@ export default function AdmissionPage() {
   }
 </style></head><body>
   <div class="hc-header">
-    <div class="hc-cn-name">奶龙国第一人民医院</div>
+    <div class="hc-cn-name">奶龙国奶蛙市第一人民医院</div>
     <div class="hc-en-name">${DEFAULT_HOSPITAL_EN}</div>
   </div>
 
@@ -1642,21 +1657,38 @@ export default function AdmissionPage() {
    */
   const updateCertificateStatus = (certId: string, status: AdmissionCertificate['status']) => {
     try {
-      const updated = pendingCertsRef.current.map((c) =>
+      const all: AdmissionCertificate[] = JSON.parse(
+        localStorage.getItem(ADMISSION_CERT_STORAGE_KEY) || '[]'
+      );
+      const updated = all.map((c) =>
         c.id === certId ? { ...c, status } : c
       );
-      replacePendingCerts(updated);
+      localStorage.setItem(ADMISSION_CERT_STORAGE_KEY, JSON.stringify(updated));
+      // 刷新待入院列表
+      setPendingCerts(updated.filter((c) => c.status === 'pending'));
     } catch (e: unknown) {
       logger.error('更新住院证状态失败', e);
     }
   };
 
   const handleSubmit = async () => {
-    if (!selectedRecord) {
-      setError('请选择患者');
+    /* 免住院证直接入院：允许不选左侧患者，手填姓名后直接登记 */
+    const chosenRecord: ClinicRecord | null = selectedRecord || (directAdmit && manualName.trim()
+      ? ({
+          id: `direct_${Date.now()}`,
+          recordNo: '',
+          patientName: manualName.trim(),
+          gender: '',
+          age: patientAge,
+          department: '',
+          diagnoses: [],
+        } as unknown as ClinicRecord)
+      : null);
+    if (!chosenRecord) {
+      setError('请选择患者，或开启“新患者直接入院”并填写姓名');
       return;
     }
-    if (!selectedRecord.patientName?.trim()) {
+    if (!chosenRecord.patientName?.trim()) {
       setError('患者姓名不能为空');
       return;
     }
@@ -1721,8 +1753,8 @@ export default function AdmissionPage() {
       setError('入院科室无效，请重新选择');
       return;
     }
-    // 床位 ID（如有）必须是合法 UUID
-    if (selectedBedId && !uuidRegex.test(selectedBedId)) {
+    // 床位 ID 采用系统编制床位号（bed_ 前缀），不再按 UUID 校验；只校验所选床位仍在当前病区列表内
+    if (selectedBedId && beds.length > 0 && !beds.some((b) => b.id === selectedBedId)) {
       setError('床位信息无效，请重新选择');
       return;
     }
@@ -1733,24 +1765,18 @@ export default function AdmissionPage() {
     }
 
     // 门诊记录 ID：仅当格式为 UUID 时才传递，否则传 undefined（避免后端 safeUuid 转 undefined 时语义不一致）
-    const clinicRecordId = selectedRecord.id && uuidRegex.test(selectedRecord.id)
-      ? selectedRecord.id
+    const clinicRecordId = chosenRecord.id && uuidRegex.test(chosenRecord.id)
+      ? chosenRecord.id
       : undefined;
 
     try {
       setSubmitting(true);
       setError('');
-      // 关键：住院记录必须绑定患者主档 ID。之前只传姓名，落库后 patientName/patientId 为空，
-      // 住院工作站选患者时表头、病程归属都会丢，甚至多个患者共用空身份。
-      const existingPatient = findExistingPatient(selectedRecord.patientName.trim(), selectedRecord.phone || undefined);
-      const selectedPatientId =
-        (selectedRecord as ClinicRecord & { patientId?: string }).patientId || existingPatient?.id || undefined;
       const result = await api.his.admitInpatient({
-        patientName: selectedRecord.patientName.trim(),
-        patientId: selectedPatientId,
+        patientName: chosenRecord.patientName.trim(),
         gender: genderFinal.trim(),
         age: ageNum,
-        phone: selectedRecord.phone || undefined,
+        phone: chosenRecord.phone || undefined,
         clinicRecordId,
         deptId: selectedDeptId,
         bedId: selectedBedId || undefined,
@@ -1788,20 +1814,20 @@ export default function AdmissionPage() {
 
       toast(`入院登记成功，住院号：${result.inpatientNo}`);
 
-      // 如果选择了床位，预约床位
+      // 入院登记成功即占床：床位转“已占用”，并清掉预约台账里的这条预约
       if (selectedBedId && result.id) {
         try {
-          await api.his.reserveBed(selectedBedId, {
-            patientId: selectedRecord.id,
-            patientName: selectedRecord.patientName,
-            admissionId: result.id,
+          await api.his.occupyBed(selectedBedId, {
+            patientId: chosenRecord.id,
+            patientName: chosenRecord.patientName,
+            inpatientId: result.id,
           });
         } catch (e: unknown) {
-          logger.warn('床位预约 API 调用失败', e);
+          logger.warn('床位占用 API 调用失败', e);
         }
       }
 
-      navigate('/his/inpatient/beds');
+      navigate('/hospital/inpatient-station/beds');
     } catch (e: unknown) {
       logger.error('入院登记失败', e);
       // 尝试从错误响应中提取具体错误信息，支持多种后端错误结构
@@ -2254,18 +2280,36 @@ export default function AdmissionPage() {
 
           {/* Patient info */}
           <div className="mb-5">
-            <h3 className="text-sm font-medium text-slate-700 mb-3 pb-2 border-b border-slate-100">
-              患者基本信息
-            </h3>
+            <div className="flex items-center justify-between mb-3 pb-2 border-b border-slate-100">
+              <h3 className="text-sm font-medium text-slate-700">患者基本信息</h3>
+              <button
+                type="button"
+                className={`text-xs px-2 py-1 rounded border ${directAdmit ? 'border-blue-500 bg-blue-50 text-blue-700' : 'border-slate-300 text-slate-600 hover:bg-slate-50'}`}
+                onClick={() => {
+                  const next = !directAdmit;
+                  setDirectAdmit(next);
+                  if (next) {
+                    setSelectedRecord(null);
+                    setPatientSearchValue('');
+                    setManualName('');
+                  } else {
+                    setManualName('');
+                  }
+                }}
+              >
+                {directAdmit ? '已开启：新患者直接入院' : '＋ 新患者直接入院（免住院证）'}
+              </button>
+            </div>
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <label className="block text-sm text-slate-600 mb-1">姓名</label>
                 <input
                   type="text"
-                  className="w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-slate-50 text-slate-700"
-                  value={selectedRecord?.patientName || ''}
-                  readOnly
-                  placeholder="从左侧选择患者"
+                  className={`w-full border border-slate-300 rounded-md px-3 py-2 text-sm ${directAdmit ? 'bg-white text-slate-900' : 'bg-slate-50 text-slate-700'}`}
+                  value={directAdmit ? manualName : (selectedRecord?.patientName || '')}
+                  onChange={(e) => { if (directAdmit) setManualName(e.target.value); }}
+                  readOnly={!directAdmit}
+                  placeholder={directAdmit ? '请输入患者姓名' : '从左侧选择患者'}
                 />
               </div>
               <div>
@@ -2374,6 +2418,7 @@ export default function AdmissionPage() {
                    onChange={handleBedChange}
                    department={departments.find((d) => d.id === selectedDeptId)?.name}
                    items={bedItems}
+                   selfPatientId={selectedRecord?.id}
                    onlyEmpty={false}
                    placeholder={selectedWard ? '请选择床位' : '请先选择病区'}
                    allowCreate
@@ -2409,8 +2454,9 @@ export default function AdmissionPage() {
                   <DoctorSelect
                     value={selectedDoctor?.id || ''}
                     onChange={setSelectedDoctor}
-                    deptFilter={selectedDeptId || undefined}
-                    placeholder={selectedDeptId ? '搜索并选择主治医生' : '请先选择科室'}
+                    deptFilter="全部科室"
+                    preferredDept={departments.find((d) => d.id === selectedDeptId)?.name}
+                    placeholder={selectedDeptId ? '搜索并选择医师（默认全院医师库）' : '请先选择科室'}
                     disabled={!selectedDeptId}
                     allowCreate
                   />
@@ -2451,6 +2497,10 @@ export default function AdmissionPage() {
                  );
                })()}
                <div className="col-span-2">
+                 <label className="mb-1 flex items-center justify-between text-sm text-slate-600">
+                   <span>入院诊断</span>
+                   <span className="text-[11px] text-slate-400">第1条作为主要诊断，其余为其他诊断；第1条决定病案首页「主要诊断」</span>
+                 </label>
                  <SearchableSelect<DiagnosisOption>
                    items={allDiagnosisOptions}
                    value={diagnosisOptions.map((it: DiagnosisOption) => it.key)}
@@ -2478,6 +2528,20 @@ export default function AdmissionPage() {
                      </span>
                    )}
                  />
+                 {diagnosisOptions.length > 0 && (
+                   <div className="mt-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed">
+                     <div>
+                       <span className="text-slate-500">主要诊断：</span>
+                       <span className="font-medium text-orange-700">{diagnosisOptions[0]?.name}</span>
+                     </div>
+                     <div className="mt-0.5">
+                       <span className="text-slate-500">其他诊断：</span>
+                       <span className="text-slate-700">
+                         {diagnosisOptions.slice(1).map((d: DiagnosisOption) => d.name).join('、') || '无'}
+                       </span>
+                     </div>
+                   </div>
+                 )}
                </div>
               <div className="col-span-2">
                 <label className="block text-sm text-slate-600 mb-1">住院原因</label>

@@ -1,0 +1,49 @@
+
+  [32m[1mVITE[22m v8.2.2[39m  [2mready in [0m[1m650[22m[2m[0m ms[22m
+
+  [32m➜[39m  [1mLocal[22m:   [36mhttp://127.0.0.1:[1m5173[22m/[39m
+[2m[32m  ➜[39m[22m[2m  press [22m[1mh + enter[22m[2m to show help[22m
+[2m01:24:40[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/components/A4DocumentDialog.tsx, /client/src/index.css[22m
+[2m01:32:35[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx, /client/src/index.css[22m
+[2m01:44:13[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentSurgeryPage.tsx, /client/src/index.css[22m
+[2m01:53:40[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/ConsentSurgeryPage.tsx, /client/src/index.css[22m
+[2m02:22:22[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m02:23:06[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m02:23:19[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m02:23:26[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m02:26:23[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrEditorPage.tsx, /client/src/index.css[22m
+[2m02:26:32[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m02:27:26[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m02:31:40[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m02:34:22[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m02:35:10[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m02:38:24[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m02:38:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m02:43:40[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m02:47:28[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m02:51:10[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx, /client/src/index.css[22m
+[2m02:51:13[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx, /client/src/index.css[22m
+[2m02:52:06[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx, /client/src/index.css[22m
+[2m02:52:06[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrEditorPage.tsx, /client/src/index.css[22m
+[2m02:52:35[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx, /client/src/index.css[22m
+[2m02:52:35[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m02:52:35[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrEditorPage.tsx, /client/src/index.css[22m
+[2m02:56:35[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx, /client/src/index.css[22m
+[2m03:32:21[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx, /client/src/index.css[22m
+[2m03:32:21[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m03:32:21[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrEditorPage.tsx, /client/src/index.css[22m
+[2m03:44:21[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m03:44:21[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx, /client/src/index.css[22m
+[2m03:44:21[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrEditorPage.tsx, /client/src/index.css[22m
+[2m03:50:01[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m03:50:01[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx, /client/src/index.css[22m
+[2m03:50:01[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrEditorPage.tsx, /client/src/index.css[22m
+[2m03:56:18[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx, /client/src/index.css[22m
+[2m03:56:18[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m03:56:18[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrEditorPage.tsx, /client/src/index.css[22m
+[2m03:57:19[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx, /client/src/index.css[22m
+[2m03:57:19[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m03:57:19[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrEditorPage.tsx, /client/src/index.css[22m
+[2m04:03:49[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/DocFormPage.tsx, /client/src/index.css[22m
+[2m04:03:49[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/TemplateListPage.tsx, /client/src/index.css[22m
+[2m04:03:49[22m [36m[1m[vite][22m[39m [90m[2m(client)[22m[39m [32mhmr update [39m[2m/client/src/pages/Hospital/Emr/EmrEditorPage.tsx, /client/src/index.css[22m

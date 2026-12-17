@@ -1,6 +1,6 @@
 import { useState, useRef, useEffect, useMemo } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Stethoscope, ArrowRight, X, FileText, Search, UserPlus, Check, ChevronDown, Plus } from 'lucide-react';
+import { Stethoscope, ArrowRight, X, FileText, Search, UserPlus, Check, ChevronDown, Plus, Mail } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
   savePendingRegistration,
@@ -315,10 +315,10 @@ const ClinicHomePage = () => {
           }}
         >
           <div
-            className="mx-auto flex items-center justify-between gap-4 px-4 py-3"
+            className="mx-auto flex flex-wrap items-center justify-between gap-3 px-4 py-3"
             style={{ maxWidth: 860 }}
           >
-            <div className="flex items-center gap-3 min-w-0">
+            <div className="flex min-w-0 flex-1 items-center gap-2 overflow-hidden">
               <Link
                 to="/hospital"
                 className="text-white hover:text-blue-100 flex items-center gap-1 text-sm transition-colors whitespace-nowrap"
@@ -329,21 +329,30 @@ const ClinicHomePage = () => {
               <div className="w-9 h-9 shrink-0 rounded-[2px] bg-white/10 flex items-center justify-center border border-white/30">
                 <Stethoscope className="w-5 h-5" />
               </div>
-              <h1 className="text-[20px] font-bold tracking-wide whitespace-nowrap">
-                奶龙国第一人民医院
+              <h1 className="text-[18px] font-bold tracking-wide whitespace-nowrap">
+                奶龙国奶蛙市第一人民医院
               </h1>
               <span className="px-2 py-0.5 bg-white/15 border border-white/30 rounded-[2px] text-xs text-white whitespace-nowrap">
                 心理门诊 · 挂号系统
               </span>
             </div>
-            <button
-              onClick={() => navigate('/clinic/my-records')}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/15 hover:bg-white/25 border border-white/40 rounded-[2px] text-sm text-white transition-colors whitespace-nowrap shrink-0"
-              data-testid="my-records-link"
-            >
-              <FileText className="w-4 h-4" />
-              我的病历
-            </button>
+            <div className="ml-auto flex items-center gap-2 shrink-0">
+              <button
+                onClick={() => navigate('/clinic/report-mail')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/15 hover:bg-white/25 border border-white/40 rounded-[2px] text-sm text-white transition-colors whitespace-nowrap"
+              >
+                <Mail className="w-4 h-4" />
+                测评结果发送
+              </button>
+              <button
+                onClick={() => navigate('/clinic/my-records')}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/15 hover:bg-white/25 border border-white/40 rounded-[2px] text-sm text-white transition-colors whitespace-nowrap shrink-0"
+                data-testid="my-records-link"
+              >
+                <FileText className="w-4 h-4" />
+                我的病历
+              </button>
+            </div>
           </div>
         </div>
 

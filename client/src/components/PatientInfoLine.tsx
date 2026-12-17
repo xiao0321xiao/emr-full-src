@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   getPatientNoLabel,
+  normalizeDepartmentName,
   resolveWard,
 } from '@client/src/utils/patient-info';
 
@@ -34,7 +35,7 @@ export const PatientInfoLine: React.FC<PatientInfoLineProps> = ({
     { label: '姓名', value: name, minWidth: '3em' },
     { label: '性别', value: gender, minWidth: '3em' },
     { label: '年龄', value: age, minWidth: '3em' },
-    { label: '科别', value: department, minWidth: '5em' },
+    { label: '科别', value: normalizeDepartmentName(department), minWidth: '5em' },
     { label: '病区', value: resolvedWard || undefined, minWidth: '5em' },
     { label: '床号', value: bedNo, minWidth: '3em' },
     { label: inpatientNoLabel, value: patientNo, minWidth: '8em' },

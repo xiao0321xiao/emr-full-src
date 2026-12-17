@@ -370,11 +370,29 @@ export function buildPrintHtml(
   const visitDateStr = formatVisitDate(record.visitDate);
 
   // 初步印象 HTML
-  const prelimRaw = record.preliminaryImpressions?.length
-    ? record.preliminaryImpressions
-    : (record as unknown as { preliminaryDiagnoses?: ClinicPreliminaryImpressionItem[] }).preliminaryDiagnoses?.length
-    ? (record as unknown as { preliminaryDiagnoses: ClinicPreliminaryImpressionItem[] }).preliminaryDiagnoses
-    : [];
+  // 兼容历史数据：初步印象可能是数组、单个对象，或已经存成字符串。
+  const prelimToList = (value: unknown): ClinicPreliminaryImpressionItem[] => {
+    if (Array.isArray(value)) return value as ClinicPreliminaryImpressionItem[];
+    if (typeof value === 'string') {
+      const text = value.trim();
+      if (!text) return [];
+      // 旧数据把初步印象序列化成了 JSON 字符串，直接当文本会打印出一整段 JSON
+      if ((text.startsWith('[') && text.endsWith(']')) || (text.startsWith('{') && text.endsWith('}'))) {
+        try {
+          return prelimToList(JSON.parse(text));
+        } catch {
+          return [{ customName: text } as ClinicPreliminaryImpressionItem];
+        }
+      }
+      return [{ customName: text } as ClinicPreliminaryImpressionItem];
+    }
+    return value && typeof value === 'object' ? [value as ClinicPreliminaryImpressionItem] : [];
+  };
+  const prelimFromMain = prelimToList(record.preliminaryImpressions);
+  const prelimFromLegacy = prelimToList(
+    (record as unknown as { preliminaryDiagnoses?: unknown }).preliminaryDiagnoses,
+  );
+  const prelimRaw = prelimFromMain.length > 0 ? prelimFromMain : prelimFromLegacy;
   const normalizedPrelim = normalizeDiagnosisList(
     prelimRaw.map((item: ClinicPreliminaryImpressionItem) => {
       const ext = item as ClinicPreliminaryImpressionItem & { displayName?: string; diseaseName?: string; suspected?: boolean; isSuspected?: boolean; customName?: string; name?: string };
@@ -407,7 +425,14 @@ export function buildPrintHtml(
     : '';
 
   // 诊断列表 HTML
-  const normalizedDiagnoses = normalizeDiagnosisList(record.diagnoses || [], { customNameLookup });
+  // 旧数据里 diagnoses / treatmentPlan / prescriptions 可能被存成对象或字符串，
+  // 统一先规整成数组，避免打印页整页渲染失败。
+  const asArray = <T,>(value: unknown): T[] => {
+    if (Array.isArray(value)) return value as T[];
+    if (typeof value === 'string') return value.trim() ? [value as T] : [];
+    return value && typeof value === 'object' ? [value as T] : [];
+  };
+  const normalizedDiagnoses = normalizeDiagnosisList(asArray(record.diagnoses), { customNameLookup });
   const diagnosisList = normalizedDiagnoses.length > 0
     ? normalizedDiagnoses
       .map((item, idx: number) => {
@@ -426,7 +451,7 @@ export function buildPrintHtml(
     : '';
 
   // 诊疗意见 HTML：按治疗计划分类展示，旧数据 type=general 时按 key/name 归入对应小节
-  const treatmentPlan = record.treatmentPlan ?? [];
+  const treatmentPlan = asArray<ClinicTreatmentItem>(record.treatmentPlan);
   type TreatmentPlanType = 'drug' | 'surgery' | 'psychotherapy' | 'physical' | 'nursing' | 'assessment' | 'exam' | 'general';
 
   const normalizeType = (t: ClinicTreatmentItem): TreatmentPlanType => {
@@ -577,7 +602,7 @@ export function buildPrintHtml(
     const rawDetails = convertScaleDetailsToChinese(psychItem.details);
     psychScaleKeys = extractScaleKeysFromText(rawDetails);
   }
-  const safeResults = assessmentResults ?? [];
+  const safeResults = asArray<ClinicAssessmentResult>(assessmentResults);
 
   // 兜底：无量表配置但已有测评结果时，从结果中反推量表列表
   if (psychScaleKeys.length === 0 && safeResults.length > 0) {
@@ -762,12 +787,13 @@ export function buildPrintHtml(
   };
 
   // 处方 HTML
+  const prescriptions = asArray<ClinicPrescriptionItem>(record.prescriptions);
   const prescriptionHtml =
-    record.prescriptions && record.prescriptions.length > 0
+    prescriptions.length > 0
       ? `<div class="section">
            <div class="rx-label">Rⅹ</div>
            <div class="section-body prescription-list">
-             ${record.prescriptions
+             ${prescriptions
                .map((p: ClinicPrescriptionItem, index: number) => {
                  const pAny = p as unknown as Record<string, unknown>;
                  const rawKey = String(p.drugKey ?? pAny.drug_key ?? '').trim();
@@ -970,7 +996,7 @@ export function buildPrintHtml(
             ].filter(Boolean).join(';');
             return `<div class="signature-item" style="${itemStyle};">
               <span class="sig-label" style="flex-shrink:0;font-size:10.5pt;color:#000;text-align:right;height:42px;line-height:42px;white-space:nowrap;overflow:visible;position:relative;">医师签名<span class="sig-colon-anchor" style="display:inline-block;position:relative;z-index:1;line-height:42px;overflow:visible;">：</span></span>
-              <span class="sig-name" style="flex-shrink:0;font-size:10.5pt;color:#000;font-weight:600;text-align:left;height:42px;line-height:42px;position:relative;z-index:1;">${name}${stamped ? `<img src="${stampAbsUrl}" class="per-sig-stamp" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:42mm!important;height:42mm!important;max-width:none!important;z-index:-1;opacity:0.82;mix-blend-mode:multiply;pointer-events:none;object-fit:contain;" alt="医院业务专用章"/>` : ''}</span>
+              <span class="sig-name" style="flex-shrink:0;font-size:10.5pt;color:#000;font-weight:600;text-align:left;height:42px;line-height:42px;position:relative;z-index:1;">${name}${stamped ? `<img src="${stampAbsUrl}" class="per-sig-stamp" style="position:absolute;left:0;top:50%;transform:translate(-50%,-50%);width:42mm!important;height:42mm!important;max-width:none!important;z-index:-1;opacity:0.82;mix-blend-mode:multiply;pointer-events:none;object-fit:contain;" alt="医院业务专用章"/>` : ''}</span>
               ${showSig
                 ? `<span class="sig-image-box" style="flex-shrink:0;display:inline-flex;align-items:center;justify-content:flex-start;width:auto;height:42px;overflow:visible;position:relative;">
                      <img src="${sigAbsUrl}" class="signature-img" style="height:36px;width:auto;display:block;object-fit:contain;vertical-align:middle;background:transparent;filter:contrast(1.15) brightness(0.95);" alt="${name} 签名" onerror="this.style.display='none';"/>
@@ -984,7 +1010,7 @@ export function buildPrintHtml(
           .join('')
         : `<div class="signature-item" style="display:flex;align-items:center;justify-content:flex-end;gap:6px;height:44px;line-height:1;white-space:nowrap;word-break:keep-all;writing-mode:horizontal-tb;flex-wrap:nowrap;position:relative;z-index:2;overflow:visible;padding-right:12px;flex:0 0 calc(50% - 12px);margin-left:auto;">
             <span class="sig-label" style="flex-shrink:0;font-size:10.5pt;color:#000;text-align:right;height:42px;line-height:42px;white-space:nowrap;overflow:visible;position:relative;">医师签名<span class="sig-colon-anchor" style="display:inline-block;position:relative;z-index:1;line-height:42px;overflow:visible;">：</span></span>
-            <span class="sig-name" style="flex-shrink:0;font-size:10.5pt;color:#000;font-weight:600;text-align:left;height:42px;line-height:42px;position:relative;z-index:1;">&nbsp;${stamped ? `<img src="${stampAbsUrl}" class="per-sig-stamp" style="position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:42mm!important;height:42mm!important;max-width:none!important;z-index:-1;opacity:0.82;mix-blend-mode:multiply;pointer-events:none;object-fit:contain;" alt="医院业务专用章"/>` : ''}</span>
+            <span class="sig-name" style="flex-shrink:0;font-size:10.5pt;color:#000;font-weight:600;text-align:left;height:42px;line-height:42px;position:relative;z-index:1;">&nbsp;${stamped ? `<img src="${stampAbsUrl}" class="per-sig-stamp" style="position:absolute;left:0;top:50%;transform:translate(-50%,-50%);width:42mm!important;height:42mm!important;max-width:none!important;z-index:-1;opacity:0.82;mix-blend-mode:multiply;pointer-events:none;object-fit:contain;" alt="医院业务专用章"/>` : ''}</span>
             <span class="signature-blank" style="display:inline-block;width:124px;height:42px;border-bottom:1px solid #2d3748;position:relative;z-index:1;"></span>
           </div>`
       }

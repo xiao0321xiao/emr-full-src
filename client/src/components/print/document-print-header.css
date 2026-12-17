@@ -38,15 +38,21 @@
 }
 
 .doc-print-header .doc-header-row {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  margin-bottom: 4px;
+  gap: 0;
+  width: 370px;
+  margin: 0 auto 4px;
   transition: none !important;
 }
 
 .doc-print-header .doc-emblem-wrap {
+  position: absolute;
+  left: -72px;
+  top: 50%;
+  transform: translateY(-50%);
   flex-shrink: 0;
   display: flex;
   align-items: center;
@@ -83,9 +89,9 @@
   flex-direction: column;
   justify-content: center;
   gap: 4px;
-  flex: 0 0 330px;
-  width: 330px;
-  min-width: 330px;
+  flex: 0 0 370px;
+  width: 370px;
+  min-width: 370px;
   align-items: stretch;
   transition: none !important;
 }
@@ -95,9 +101,9 @@
   justify-content: space-between;
   align-items: center;
   font-family: "SimHei", "黑体", "STHeiti", sans-serif;
-  font-size: 24pt;
+  font-size: 22pt;
   font-weight: bold;
-  width: 330px;
+  width: 370px;
   color: #000;
   line-height: 1.2;
   letter-spacing: normal;
@@ -111,17 +117,18 @@
 }
 
 .doc-print-header .doc-hospital-name-en {
-  display: flex;
-  width: 330px;
-  justify-content: space-between;
-  align-items: center;
+  display: block;
+  width: 370px;
+  max-width: 370px;
   margin: 0 auto;
   text-align: center;
-  font-size: 11pt;
+  font-size: 9.5pt;
   color: #000;
-  font-family: Georgia, serif;
+  font-family: "Times New Roman", Georgia, serif;
   line-height: 1.2;
   white-space: nowrap;
+  letter-spacing: 0;
+  transform: scaleX(0.65);
   transform-origin: center center;
   transition: none !important;
 }

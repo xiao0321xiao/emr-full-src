@@ -38,6 +38,7 @@ import {
 } from '@client/src/data/exam-items';
 import { SCALE_LIST_FOR_EXAM, SCALE_CATEGORIES } from '@client/src/data/scales';
 import { createExamRequest } from '@client/src/api/his';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 
 const SCALE_CATEGORY_NAME = '心理测评';
 
@@ -420,7 +421,7 @@ export function ExamRequestModal({
         onOpenChange(false);
       }
     } catch (err) {
-      console.log('检查申请提交失败', err);
+      logger.info('检查申请提交失败', String(err));
       toast.error('保存失败，请稍后重试');
     }
   };

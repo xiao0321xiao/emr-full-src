@@ -1,8 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { useNavigate } from 'react-router-dom';
-import { formatPatientLine, deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
-import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
+import { formatPatientLine, normalizeDepartmentName, resolveWard, getPatientNoLabel } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   Printer,
@@ -18,7 +17,6 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Label } from '@client/src/components/ui/label';
 import { Input } from '@client/src/components/ui/input';
 import PatientSelect from '@client/src/components/PatientSelect';
-import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
 import { type Patient } from '@client/src/data/patients';
 import { useEmrPatient } from './EmrPatientContext';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -53,14 +51,14 @@ interface UnifiedCourseNote {
     treatmentPlan: string;
   };
   signers: Array<{ name: string; title?: string }>;
-  /** 该患者还没有首次病程记录时补一个空位，避免合并成册直接漏掉这一页 */
-  missingFirst?: boolean;
 }
 
 interface FirstCourseNoteRaw {
   id: string;
   date: string;
   doctor: string;
+  /** 协同签名医师（可多个） */
+  coDoctors?: string[];
   type: string;
   content: string;
   signatureTime?: string;
@@ -70,6 +68,8 @@ interface DailyCourseNoteRaw {
   id: string;
   date: string;
   doctor: string;
+  /** 协同签名医师（可多个） */
+  coDoctors?: string[];
   type: '病程记录' | '主治医师查房' | '主任查房';
   content: string;
   signatureTime?: string;
@@ -79,6 +79,8 @@ interface RoundsRecordRaw {
   id: string;
   date: string;
   doctor: string;
+  /** 协同签名医师（可多个） */
+  coDoctors?: string[];
   level: '主任医师' | '副主任医师' | '主治医师';
   content: string;
   signed: boolean;
@@ -87,25 +89,14 @@ interface RoundsRecordRaw {
 
 // ============== Hook：合并多源病程数据 ==============
 
-/** 首次病程是每份合并成册的第一页。没有真实记录时保留一个空位并明确提示补录，
- *  不能直接把整页吞掉，否则打印出来就像这份病历从来没写过首次病程。 */
-function ensureFirstCoursePage(
-  notes: UnifiedCourseNote[],
-  patient: Patient | null,
-): UnifiedCourseNote[] {
-  if (notes.some((n) => n.type === 'first-course')) return notes;
-  return [
-    {
-      id: '__missing-first-course__',
-      type: 'first-course',
-      typeLabel: '首次病程记录',
-      datetime: patient?.admissionDate || '',
-      content: '',
-      signers: [],
-      missingFirst: true,
-    },
-    ...notes,
-  ];
+/** 签名人：主签名医师 + 协同签名医师，逐人一条，保证协同签名的医师（如奶蛙）在病程册里也出现 */
+function toSigners(doctor: string, coDoctors?: string[], title?: string): UnifiedCourseNote['signers'] {
+  const names = [doctor, ...(coDoctors || [])]
+    .flatMap((s) => String(s || '').split(/[\/、,，;；]/))
+    .map((s) => s.trim())
+    .filter(Boolean);
+  const unique = Array.from(new Set(names));
+  return unique.map((name) => ({ name, title }));
 }
 
 function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient | null, refreshKey: number): UnifiedCourseNote[] {
@@ -138,7 +129,7 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
               typeLabel: '首次病程记录',
               datetime: note.date,
               content: note.content,
-              signers: [{ name: note.doctor }],
+              signers: toSigners(note.doctor, note.coDoctors),
             });
           }
         }
@@ -160,7 +151,7 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
             let noteLabel = '日常病程记录';
             if (note.type === '主任查房') {
               noteType = 'director-rounds';
-              noteLabel = '主任查房记录';
+              noteLabel = '主任医师查房记录';
             } else if (note.type === '主治医师查房') {
               noteType = 'attending-rounds';
               noteLabel = '主治医师查房记录';
@@ -171,7 +162,7 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
               typeLabel: noteLabel,
               datetime: note.date,
               content: note.content,
-              signers: [{ name: note.doctor }],
+              signers: toSigners(note.doctor, note.coDoctors),
             });
           }
         }
@@ -203,7 +194,7 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
               typeLabel: rdLabel,
               datetime: record.date,
               content: record.content,
-              signers: [{ name: record.doctor, title: record.level }],
+              signers: toSigners(record.doctor, record.coDoctors, record.level),
             });
           }
         }
@@ -211,7 +202,33 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
         // ignore
       }
 
-      return result;
+      // 同一天、同一类病程可能在「日常病程」与「查房记录」两个缓存里各存一份：
+      // 旧标签「主任查房记录」与新标签「主任医师查房记录」不同，按标题去重会漏掉，
+      // 因此统一用标准化类型 + 日期做键，后读入的「查房记录」覆盖旧稿。
+      const deduped: UnifiedCourseNote[] = [];
+      const keyIndex = new Map<string, number>();
+      for (const note of result) {
+        const key = `${note.type}|${String(note.datetime || '').slice(0, 10)}`;
+        const existing = keyIndex.get(key);
+        if (existing === undefined) {
+          keyIndex.set(key, deduped.length);
+          deduped.push(note);
+        } else {
+          // 同一份病程可能同时存在「日常病程」与「查房记录」两份缓存：
+          // 后读入的一份通常只有主签名，直接覆盖会丢掉另一份里的协同签名。
+          // 内容以后读入的为准，签名人员取两边的并集，保证合并成册签全。
+          const prev = deduped[existing];
+          const mergeNames = (list: UnifiedCourseNote['signers']) =>
+            list.flatMap((s) => String(s.name || '').split(/[\/、,，;；]/)).map((s) => s.trim()).filter(Boolean);
+          const allNames = Array.from(new Set([...mergeNames(prev.signers), ...mergeNames(note.signers)]));
+          const titleMap = new Map(prev.signers.map((s) => [s.name, s.title]));
+          deduped[existing] = {
+            ...note,
+            signers: allNames.map((name) => ({ name, title: titleMap.get(name) || note.signers.find((s) => s.name === name)?.title })),
+          };
+        }
+      }
+      return deduped;
     };
 
     const localNotes = loadLocal();
@@ -224,11 +241,11 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
       return a.datetime.localeCompare(b.datetime);
     });
 
-    setNotes(ensureFirstCoursePage(localNotes, patient));
+    setNotes(localNotes);
 
-    // 住院号/patientType 字段可能缺失（如黄昕柔），只要选了患者就拉后端，
-    // 否则本地没有缓存时会错误显示“共 0 条”。
-    if (patientId) {
+    // localStorage 为空且是住院患者 → 从后端加载
+    const isInpatient = patient?.inpatientNo && patient?.patientType !== '门诊';
+    if (localNotes.length === 0 && isInpatient) {
       let cancelled2 = false;
       (async () => {
         try {
@@ -263,22 +280,19 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
             return a.datetime.localeCompare(b.datetime);
           });
           if (!cancelled2 && backendResult.length > 0) {
-            // 后端记录为准，同时保留只存在本地的文书，避免本地有缓存时漏拉后端病程
-            const backendIds = new Set(backendResult.map((n) => n.id));
-            const merged = [
-              ...backendResult,
-              ...localNotes.filter(
-                (n) => !backendIds.has(n.id) &&
-                  !backendResult.some((b) => b.datetime === n.datetime && b.content === n.content),
-              ),
-            ];
-            merged.sort((a, b) => {
-              const ta = new Date(a.datetime.replace(/\//g, '-')).getTime();
-              const tb = new Date(b.datetime.replace(/\//g, '-')).getTime();
-              if (!Number.isNaN(ta) && !Number.isNaN(tb)) return ta - tb;
-              return a.datetime.localeCompare(b.datetime);
-            });
-            setNotes(ensureFirstCoursePage(merged, patient));
+            const backendDeduped: UnifiedCourseNote[] = [];
+            const backendKeyIndex = new Map<string, number>();
+            for (const note of backendResult) {
+              const key = `${note.type}|${String(note.datetime || '').slice(0, 10)}`;
+              const existing = backendKeyIndex.get(key);
+              if (existing === undefined) {
+                backendKeyIndex.set(key, backendDeduped.length);
+                backendDeduped.push(note);
+              } else {
+                backendDeduped[existing] = note;
+              }
+            }
+            setNotes(backendDeduped);
           }
         } catch (err) {
           logger.warn('CourseRecord 从后端加载病程记录失败', err);
@@ -331,37 +345,26 @@ function buildFirstCourseStructureHtml(note: UnifiedCourseNote): string {
 }
 
 function buildSignersHtml(signers: UnifiedCourseNote['signers'], datetime = ''): string {
-  // 签名表里“乐恻”和“乐可”是同一份真迹的两个 OCR 变体，同时出现会打印成两条重复签名。
-  const SIGNER_ALIASES: Record<string, string> = { 乐恻: '乐可' };
-  const names = Array.from(
-    new Set(
-      (signers || [])
-        .flatMap((s) => String(s.name || '').split(/[\/、,，]/))
-        .map((s) => s.trim())
-        .map((s) => SIGNER_ALIASES[s] || s)
-        .filter(Boolean),
-    ),
-  );
+  const names = (signers || [])
+    .flatMap((s) => String(s.name || '').split(/[\/、,，]/))
+    .map((s) => s.trim())
+    .filter(Boolean);
   if (names.length === 0) return '';
   // 签名日期必须带时分秒，多个医师用 / 分隔，整体靠右
   const dateTime = formatCourseDateTime(datetime);
-  // 每个医师都先出中文印刷体姓名，再紧跟本人手写签名；只签字不写名字无法核对是谁。
   const nameHtml = names
     .map((name) => {
       const img = getSignatureByName(name, 'doctor');
-      const label = `<span class="print-sign-name">${escapeHtml(name)}</span>`;
-      return img
-        ? `<span class="print-sign-item">${label}<img class="print-sign-img" src="${img}" alt="${escapeHtml(name)}签名" title="${escapeHtml(name)}" /></span>`
-        : `<span class="print-sign-item">${label}</span>`;
+      return `<span class="print-sign-name">${escapeHtml(name)}</span>${img ? `<img class="print-sign-img" src="${img}" alt="${escapeHtml(name)}签名" />` : ''}`;
     })
     .join('<span class="print-sign-sep">/</span>');
   return `
-    <div class="print-sign-block" style="width:fit-content !important;min-width:0 !important;margin-left:auto !important;">
-      <div class="print-sign-row" style="width:fit-content !important;grid-template-columns:max-content max-content !important;">
+    <div class="print-sign-block">
+      <div class="print-sign-row">
         <span class="print-sign-label">医师签名：</span>
         <span class="print-sign-value print-sign-multi">${nameHtml}</span>
       </div>
-      <div class="print-sign-row" style="width:fit-content !important;grid-template-columns:max-content max-content !important;">
+      <div class="print-sign-row">
         <span class="print-sign-label">日　　期：</span>
         <span class="print-sign-value">${escapeHtml(dateTime)}</span>
       </div>
@@ -369,33 +372,40 @@ function buildSignersHtml(signers: UnifiedCourseNote['signers'], datetime = ''):
   `;
 }
 
-function formatCourseDateTime(raw: string): string {
+function formatCourseDate(raw: string): string {
   const s = String(raw || '').trim();
   if (!s) return '';
-  const p = (n: string | number) => String(n).padStart(2, '0');
-  // 签名日期必须带时:分:秒；记录只存到分钟时补 00 秒。
-  const direct = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{1,2})(?::(\d{1,2}))?)?/);
+  const direct = s.match(/^(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})/);
   if (direct) {
-    const [, y, m, d, hh, mm, ss] = direct;
-    return `${y}年${p(m)}月${p(d)}日 ${p(hh || 0)}:${p(mm || 0)}:${p(ss || 0)}`;
-  }
-  const cn = s.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日(?:\s*(\d{1,2})时(\d{1,2})分(?::?(\d{1,2})秒)?)?/);
-  if (cn) {
-    const [, y, m, d, hh, mm, ss] = cn;
-    return `${y}年${p(m)}月${p(d)}日 ${p(hh || 0)}:${p(mm || 0)}:${p(ss || 0)}`;
+    const [, y, m, d] = direct;
+    return `${y}年${m.padStart(2, '0')}月${d.padStart(2, '0')}日`;
   }
   const dt = new Date(s);
   if (Number.isNaN(dt.getTime())) return s;
-  return `${dt.getFullYear()}年${p(dt.getMonth() + 1)}月${p(dt.getDate())}日 ${p(dt.getHours())}:${p(dt.getMinutes())}:${p(dt.getSeconds())}`;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${dt.getFullYear()}年${p(dt.getMonth() + 1)}月${p(dt.getDate())}日`;
+}
+
+function formatCourseDateTime(raw: string): string {
+  const s = String(raw || '').trim();
+  if (!s) return '';
+  // 病程册日期统一用中文表述，禁止混用 2026-12-16 这类符号格式
+  const direct = s.match(/^(\d{4})[-/年](\d{1,2})[-/月](\d{1,2})(?:日)?[ T](\d{1,2})[:时](\d{1,2})(?:[:分](\d{1,2}))?/);
+  if (direct) {
+    const [, y, m, d, hh, mm, ss] = direct;
+    return `${y}年${m.padStart(2, '0')}月${d.padStart(2, '0')}日 ${hh.padStart(2, '0')}时${mm.padStart(2, '0')}分${(ss || '00').padStart(2, '0')}秒`;
+  }
+  const dt = new Date(s);
+  if (Number.isNaN(dt.getTime())) return s;
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${dt.getFullYear()}年${p(dt.getMonth() + 1)}月${p(dt.getDate())}日 ${p(dt.getHours())}时${p(dt.getMinutes())}分${p(dt.getSeconds())}秒`;
 }
 
 function buildNoteItemHtml(note: UnifiedCourseNote, index: number): string {
   const bodyHtml =
-    note.missingFirst
-      ? '<p class="cr-paragraph cr-missing-first">首次病程记录尚未录入，请先在「首次病程记录」页补录并保存后再打印。</p>'
-      : note.type === 'first-course' && note.firstCourseStructure
-        ? buildFirstCourseStructureHtml(note)
-        : formatContentLines(note.content);
+    note.type === 'first-course' && note.firstCourseStructure
+      ? buildFirstCourseStructureHtml(note)
+      : formatContentLines(note.content);
 
   return `
     <div class="cr-note-item" data-note-index="${index}">
@@ -424,7 +434,7 @@ interface BuildCourseRecordHtmlParams {
 }
 
 const COURSE_RECORD_STYLES = `
-  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
+  @page { size: A4 portrait; margin: 15mm 20mm; }
   .cr-view-container, .cr-view-container * { box-sizing: border-box; }
   /* 只作用于预览容器，不能写成 body —— 内联 <style> 会串到整个工作台，导致全站字体突变 */
   .cr-view-container {
@@ -459,41 +469,33 @@ const COURSE_RECORD_STYLES = `
   }
   /* 屏幕预览按 A4 页边距留白；打印时由 @page 承担，容器内边距归零 */
   @media screen {
-    .cr-page { padding: 12mm 15mm 15mm 18mm !important; }
+    .cr-page { padding: 15mm 20mm !important; }
   }
   @media print {
     .cr-page { padding: 0 !important; }
   }
-  .cr-view-container .cr-page { padding: 12mm 15mm 15mm 18mm; }
+  .cr-view-container .cr-page { padding: 15mm 20mm; }
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; }
-  /* 签名区固定块宽靠右，标签列等宽左对齐，签名与日期值同一左起点 */
-  .cr-page .print-sign-block { width: fit-content !important; min-width: 0 !important; margin-left: auto !important; margin-right: 0 !important; align-items: stretch !important; }
-  .cr-page .print-sign-row { width: fit-content !important; max-width: 100%; display: grid !important; grid-template-columns: max-content max-content !important; justify-content: end !important; column-gap: 4px !important; }
-  /* 屏幕上签名区与日常病程一致，直接贴到 A4 纸张右边缘（打印仍由 @page 右边距约束） */
-  @media screen {
-    .cr-page .print-sign-block { margin-right: -15mm !important; }
-  }
-  .print-sign-label { text-align: left !important; font-weight: 400 !important; line-height: 30px !important; }
-  .print-sign-value { min-width: 0 !important; min-height: 34px !important; line-height: 30px !important; align-items: center !important; }
-  .print-sign-row { min-height: 36px !important; align-items: center !important; }
-  .print-sign-block { gap: 4px !important; }
+  /* 签名区：医师签名/日期两行必须共用同一标签列与值列，冒号和值起点严格对齐 */
+  .print-sign-block { width: max-content !important; max-width: 68% !important; margin-left: auto !important; margin-right: 0 !important; align-items: stretch !important; }
+  .print-sign-row { display: grid !important; grid-template-columns: 120px minmax(0, 1fr); column-gap: 8px; width: 100% !important; align-self: stretch; align-items: end; }
+  .print-sign-label { width: auto !important; min-width: 0 !important; max-width: none !important; text-align: right !important; justify-content: flex-end !important; }
+  .print-sign-value { flex: none !important; width: auto !important; min-width: 0 !important; text-align: left !important; }
   .print-sign-multi { white-space: nowrap !important; }
-  .print-sign-item { display: inline-flex !important; align-items: center !important; gap: 8px !important; vertical-align: middle !important; }
-  .print-sign-name { font-family: "SimSun", "宋体", serif !important; font-size: 14px !important; line-height: 30px !important; color: #000 !important; white-space: nowrap !important; }
-  .print-sign-sep { margin: 0 10px; font-size: 14px; color: #000; }
+  .print-sign-sep { margin: 0 6px; font-size: 14px; color: #000; }
   /* 签名图固定 38px 高，禁止被其它页面的全局图片规则放大 */
   .cr-view-container .print-sign-img,
   .print-sign-img {
-    height: 30px !important;
-    max-height: 30px !important;
+    height: 38px !important;
+    max-height: 38px !important;
     width: auto !important;
-    max-width: 140px !important;
+    max-width: 150px !important;
     object-fit: contain !important;
     display: inline-block !important;
     position: static !important;
     float: none !important;
     vertical-align: bottom !important;
-    margin: 0 !important;
+    margin: 0 0 0 6px !important;
     background: transparent !important;
   }
   @media print { .cr-view-container .cr-page { padding: 0; } }
@@ -625,10 +627,6 @@ const COURSE_RECORD_STYLES = `
     font-size: 14px;
     line-height: 1.8;
   }
-  .cr-missing-first {
-    color: #b45309;
-    font-weight: 700;
-  }
   .cr-section-title {
     font-family: "SimHei", "微软雅黑", "Microsoft YaHei", sans-serif;
     font-weight: bold;
@@ -756,6 +754,7 @@ const COURSE_RECORD_STYLES = `
   }
   .cr-patient-info {
     border-top: 1.5px solid #1a202c;
+    border-bottom: 1.5px solid #1a202c;
     padding: 8px 2px;
     margin-bottom: 14px;
   }
@@ -816,11 +815,10 @@ const COURSE_RECORD_STYLES = `
 export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): string {
   const { notes, patient, hospitalName, hospitalEnName, emblemUrl, pageNumber = 1 } = params;
 
-  const stay = getPatientStayInfo(patient?.id);
-  const ward = patient?.ward || (patient as any)?.wardName || (patient as any)?.currentWardName || stay.ward || (patient?.department ? deriveWardFromDept(patient.department) : '');
-  const bedNo = patient?.bedNo || stay.bedNo || '';
-  const patientNo = patient?.inpatientNo || patient?.patientNo || (patient as any)?.inpatientNos?.[0] || '';
-  const dept = patient?.department || (patient as any)?.deptName || (patient as any)?.currentDeptName || (patient as any)?.admissionDeptName || stay.department || '';
+  const ward = resolveWard((patient as any)?.ward, patient?.department);
+  const dept = normalizeDepartmentName(patient?.department || '');
+  const bedNo = patient?.bedNo || '';
+  const patientNo = patient?.patientNo || '';
 
   const notesHtml =
     notes.length === 0
@@ -842,15 +840,14 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
         hospitalEn: hospitalEnName,
         title: '病程记录',
         showDivider: true,
-        cnFontSize: 22,
-        enFontSize: 11,
-        titleFontSize: 22,
-        cnLetterSpacing: '2px',
-        enLetterSpacing: '0.5px',
-        titleLetterSpacing: '0.15em',
+        cnFontSize: 32,
+        enFontSize: 15,
+        titleFontSize: 21,
+        cnLetterSpacing: '0px',
+        enLetterSpacing: '0px',
+        titleLetterSpacing: '0.1em',
         nameBlockWidthRatio: 0.8,
       })}
-      <div style="padding-bottom:4px;margin-bottom:8px;">
       ${buildPrintInfoBar([
         { label: '姓名', value: patient?.name || '' },
         { label: '性别', value: patient?.gender || '' },
@@ -859,10 +856,9 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
         { label: '病区', value: ward || '' },
         { label: '床号', value: bedNo || '' },
         { label: getPatientNoLabel(patientNo), value: patientNo || '' },
-        { label: '入院日期', value: formatCourseDateTime(String((patient as any)?.admissionDate || stay.admissionDate || '')) },
-        { label: '出院日期', value: formatCourseDateTime(String((patient as any)?.dischargeDate || stay.dischargeDate || '')) },
-      ], 5)}
-      </div>
+        { label: '入院日期', value: formatCourseDate(String((patient as any)?.admissionDate || '')) },
+        { label: '出院日期', value: formatCourseDate(String((patient as any)?.dischargeDate || '')) },
+      ], 6)}
     </div>
 
     <!-- 正文 -->
@@ -876,8 +872,8 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
 
 // ============== 页面组件 ==============
 
-const HOSPITAL_NAME_DEFAULT = '奶龙国第一人民医院';
-const HOSPITAL_EN_DEFAULT = "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+const HOSPITAL_NAME_DEFAULT = '奶龙国奶蛙市第一人民医院';
+const HOSPITAL_EN_DEFAULT = "NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL";
 
 export default function CourseRecordPage() {
   const navigate = useNavigate();
@@ -1018,12 +1014,10 @@ export default function CourseRecordPage() {
           <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center shrink-0">
             <BookOpen className="w-5 h-5 text-white" />
           </div>
-          <div className="min-w-0 flex-1">
-            <h2 className="text-xl font-bold text-slate-800">病程记录（合并成册）</h2>
-            <p className="text-sm text-slate-500">
-              {patient
-                ? <>患者：{patient.name} · 共 {notes.length} 条病程记录</>
-                : '患者：未选择 · 请先选择患者后再查病程记录'}
+          <div className="min-w-[220px] flex-1">
+            <h2 className="text-xl font-bold text-slate-800 whitespace-nowrap">病程记录（合并成册）</h2>
+            <p className="text-sm text-slate-500 whitespace-nowrap">
+              患者：{patient?.name || '未选择'} · 共 {notes.length} 条病程记录
             </p>
           </div>
         </div>
@@ -1099,36 +1093,28 @@ export default function CourseRecordPage() {
         </div>
       )}
 
-      {/* A4 预览区 — 未选患者时不渲染空白文书，避免“共 0 条”误解 */}
-      {patient ? (
-        <div className="flex justify-center">
-          <iframe
-            title="病程记录预览"
-            srcDoc={viewHtml}
-            scrolling="no"
-            onLoad={(e) => {
-              const frame = e.currentTarget;
-              const h = frame.contentDocument?.documentElement?.scrollHeight || 1123;
-              setViewHeight(Math.max(1123, h));
-            }}
-            style={{
-              width: '210mm',
-              maxWidth: '100%',
-              height: viewHeight,
-              border: 0,
-              boxShadow: '0 2px 12px rgba(0,0,0,0.08)',
-              background: '#fff',
-              display: 'block',
-            }}
-          />
-        </div>
-      ) : (
-        <div className="max-w-4xl mx-auto mt-10 rounded-xl border border-dashed border-slate-300 bg-white py-16 text-center">
-          <BookOpen className="w-10 h-10 mx-auto text-slate-300" />
-          <p className="mt-3 text-base font-medium text-slate-600">请先选择患者</p>
-          <p className="mt-1 text-sm text-slate-400">选择患者后自动汇总首次病程、日常病程和查房记录</p>
-        </div>
-      )}
+      {/* A4 预览区 — 用独立 iframe 承载完整 HTML，样式与字体不会串到工作台其它页面 */}
+      <div className="flex justify-center">
+        <iframe
+          title="病程记录预览"
+          srcDoc={viewHtml}
+          scrolling="no"
+          onLoad={(e) => {
+            const frame = e.currentTarget;
+            const h = frame.contentDocument?.documentElement?.scrollHeight || 1123;
+            setViewHeight(Math.max(1123, h));
+          }}
+          style={{
+            width: '210mm',
+            maxWidth: '100%',
+            height: viewHeight,
+            border: 0,
+            boxShadow: '0 2px 12px rgba(0,0,0,0.08)',
+            background: '#fff',
+            display: 'block',
+          }}
+        />
+      </div>
 
       {/* 编辑病程记录对话框 */}
       <Dialog open={editOpen} onOpenChange={(o) => !o && setEditOpen(false)}>
@@ -1281,49 +1267,6 @@ export default function CourseRecordPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-
-      <AiDocWriterPanel
-        docKey="course_record"
-        docType="daily-course"
-        docTitle="病程记录（合并成册）"
-        patient={patient}
-        currentText={editingContent}
-        onApply={(text) => {
-          if (!patient?.id) {
-            toast.error('请先选择患者');
-            return;
-          }
-          // AI 写入必须生成一条有效的新病程：之前只填 editingContent、不生成 editingNoteId，
-          // 保存按钮会因 !editingNoteId 直接 return，表现为“AI 有结果但写不进病程记录”。
-          const now = new Date();
-          const pad = (n: number) => String(n).padStart(2, '0');
-          const dt = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
-          const noteId = `ai_course_${Date.now()}`;
-          const key = `emr_daily_course_${patient.id}`;
-          try {
-            const raw = localStorage.getItem(key);
-            const list: any[] = raw ? JSON.parse(raw) : [];
-            list.push({
-              id: noteId,
-              date: dt,
-              doctor: '',
-              type: '病程记录',
-              content: text,
-            });
-            localStorage.setItem(key, JSON.stringify(list));
-          } catch {
-            toast.error('AI 内容写入失败');
-            return;
-          }
-          setEditingNoteId(noteId);
-          setEditingType('daily');
-          setEditingDatetime(dt);
-          setEditingContent(text);
-          setEditOpen(true);
-          setRefreshKey((k) => k + 1);
-          toast.success('AI 内容已写入日常病程记录');
-        }}
-      />
     </div>
   );
 }

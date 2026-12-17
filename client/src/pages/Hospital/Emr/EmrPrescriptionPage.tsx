@@ -73,7 +73,7 @@ interface PrescriptionDrug {
   price: number;
 }
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function EmrPrescriptionPage() {
@@ -381,7 +381,7 @@ export default function EmrPrescriptionPage() {
 <html><head><meta charset="utf-8">
 <title>${typeLabel}处方笺</title>
 <style>
-  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
+  @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   .print-header { display: flex; align-items: center; justify-content: space-between; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
@@ -537,7 +537,7 @@ export default function EmrPrescriptionPage() {
           <div className="flex items-center gap-3">
             <Image src={nailongEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
             <div>
-              <div className="text-3xl font-bold text-slate-900">奶龙国第一人民医院</div>
+              <div className="text-3xl font-bold text-slate-900">奶龙国奶蛙市第一人民医院</div>
                <div
                  className="text-xs text-slate-600 mt-0.5"
                  style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
@@ -968,7 +968,7 @@ export default function EmrPrescriptionPage() {
             <div className="flex items-center gap-3">
               <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
               <div>
-                 <div className="print-hospital-name">奶龙国第一人民医院</div>
+                 <div className="print-hospital-name">奶龙国奶蛙市第一人民医院</div>
                  <div className="print-hospital-en">{HOSPITAL_EN}</div>
               </div>
             </div>

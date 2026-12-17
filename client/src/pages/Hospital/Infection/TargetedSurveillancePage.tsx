@@ -150,7 +150,7 @@ export default function TargetedSurveillancePage() {
       return;
     }
     const text = [
-      '奶龙国第一人民医院 目标性监测报告',
+      '奶龙国奶蛙市第一人民医院 目标性监测报告',
       `统计周期：${records[0]?.period ?? ''}`,
       `感染病例 ${totalInfections} 例，涉及病区 ${wardCount} 个，重点部位 ${records.length} 项，需关注 ${warningCount} 项。`,
       '',

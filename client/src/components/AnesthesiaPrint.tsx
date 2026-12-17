@@ -170,7 +170,7 @@ export const AnesthesiaPrint: React.FC<AnesthesiaPrintProps> = ({
     <div className={className} style={{ fontFamily: FONT }}>
       <div style={outerStyle}>
         <PrintDocumentHeader
-          hospitalEn="NAILONGGUO FIRST PEOPLE'S HOSPITAL"
+          hospitalEn="NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL"
           title="麻醉记录单"
           cnFontSize={24}
           cnLetterSpacing="3px"

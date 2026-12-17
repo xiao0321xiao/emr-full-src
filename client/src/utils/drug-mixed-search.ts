@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from 'react';
+import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 import {
   DRUG_SPEC_LIST,
   searchDrugSpecs,
@@ -11,10 +12,42 @@ import {
   type NhsaDrugItem,
 } from '@client/src/data/drug-nhsa-loader';
 
+export interface HospitalDrugItem {
+  id?: string;
+  drugKey?: string;
+  name: string;
+  spec?: string;
+  manufacturer?: string;
+  unit?: string;
+  price?: number;
+  stock?: number;
+}
+
 export interface MixedDrugResult {
   drug: DrugSpecItem;
-  source: 'common' | 'nhsa';
+  source: 'hospital' | 'common' | 'nhsa';
   nhsaItem?: NhsaDrugItem;
+  hospitalItem?: HospitalDrugItem;
+}
+
+/** 医院药库条目 → 统一药品结构 */
+export function hospitalDrugToDrugSpec(d: HospitalDrugItem): DrugSpecItem {
+  return {
+    id: `hospital-${d.id || d.drugKey || d.name}`,
+    genericName: d.name,
+    brandName: d.name,
+    dosageForm: '片剂',
+    spec: d.spec || '',
+    packageSpec: d.spec || '',
+    manufacturer: d.manufacturer || '',
+    unit: d.unit || '盒',
+    price: Number(d.price) || 0,
+    stock: Number(d.stock) || 0,
+    defaultUsage: '口服',
+    defaultFrequency: '每日3次(TID)',
+    defaultDosage: '',
+    category: '医院药库',
+  };
 }
 
 /**
@@ -94,24 +127,51 @@ export function useMixedDrugSearch(options: UseMixedDrugSearchOptions = {}) {
         return;
       }
 
-      // 有关键词：常用药即时搜索
+      // 有关键词：医院药库优先，其次常用药，最后医保目录
       const commonResults = searchDrugSpecs(trimmed).slice(0, commonLimit);
       const commonMapped: MixedDrugResult[] = commonResults.map((drug) => ({
         drug,
         source: 'common' as const,
       }));
 
-      // 合并当前结果（先只放常用药）
-      setMixedResults(commonMapped);
+      const hospitalPromise = axiosForBackend
+        .get('/api/his/drugs', { params: { q: trimmed }, timeout: 8000 })
+        .then((res) => (Array.isArray(res?.data?.data) ? res.data.data : []) as HospitalDrugItem[])
+        .catch(() => [] as HospitalDrugItem[]);
+
+      hospitalPromise.then((hospitalRows) => {
+        const hospitalMapped: MixedDrugResult[] = hospitalRows.map((item) => ({
+          drug: hospitalDrugToDrugSpec(item),
+          source: 'hospital' as const,
+          hospitalItem: item,
+        }));
+        const seen = new Set<string>();
+        const merged: MixedDrugResult[] = [];
+        for (const r of [...hospitalMapped, ...commonMapped]) {
+          const key = `${r.drug.genericName}|${r.drug.spec}|${r.drug.manufacturer}`;
+          if (!seen.has(key)) {
+            seen.add(key);
+            merged.push(r);
+          }
+        }
+        setMixedResults(merged);
+      });
 
       // 触发医保库加载 + 防抖搜索
       triggerNhsaLoad().then(() => {
         if (nhsaSearchTimerRef.current) {
           clearTimeout(nhsaSearchTimerRef.current);
         }
-        nhsaSearchTimerRef.current = setTimeout(() => {
+        nhsaSearchTimerRef.current = setTimeout(async () => {
           const kw = keyword.trim();
           if (!kw) return;
+
+          const hospitalRows = await hospitalPromise;
+          const hospitalMapped: MixedDrugResult[] = hospitalRows.map((item) => ({
+            drug: hospitalDrugToDrugSpec(item),
+            source: 'hospital' as const,
+            hospitalItem: item,
+          }));
 
           const result = searchNhsaDrugs(kw, { limit: nhsaLimit * 3 });
           setNhsaTotal(result.total);
@@ -128,7 +188,7 @@ export function useMixedDrugSearch(options: UseMixedDrugSearchOptions = {}) {
           const seen = new Set<string>();
           const merged: MixedDrugResult[] = [];
 
-          for (const r of commonMapped) {
+          for (const r of [...hospitalMapped, ...commonMapped]) {
             const key = `${r.drug.genericName}|${r.drug.spec}|${r.drug.manufacturer}`;
             if (!seen.has(key)) {
               seen.add(key);

@@ -16,7 +16,7 @@ const HisAuthContext = createContext<HisAuthContextValue | null>(null);
 const TOKEN_KEY = 'his_token';
 const USER_KEY = 'his_user';
 const DATA_VERSION_KEY = 'his_data_version';
-const CURRENT_DATA_VERSION = '2';
+const CURRENT_DATA_VERSION = '3';
 
 const HIS_DATA_KEYS = [
   'his_outpatient_records',
@@ -53,24 +53,40 @@ export function HisAuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState<boolean>(true);
 
   useEffect(() => {
-    try {
-      const savedVersion = localStorage.getItem(DATA_VERSION_KEY);
-      if (savedVersion !== CURRENT_DATA_VERSION) {
-        clearHisBusinessData();
-      }
-      const savedToken = localStorage.getItem(TOKEN_KEY);
-      const savedUser = localStorage.getItem(USER_KEY);
-      if (savedToken) {
+    let cancelled = false;
+    (async () => {
+      try {
+        /* 旧版本把登录态存在 localStorage，升级后先清掉，避免“重开仍免登录”。 */
+        localStorage.removeItem(TOKEN_KEY);
+        localStorage.removeItem(USER_KEY);
+
+        const savedVersion = localStorage.getItem(DATA_VERSION_KEY);
+        if (savedVersion !== CURRENT_DATA_VERSION) {
+          clearHisBusinessData();
+        }
+        const savedToken = sessionStorage.getItem(TOKEN_KEY);
+        if (!savedToken) {
+          if (!cancelled) setLoading(false);
+          return;
+        }
+        /* 令牌必须回服务端校验：账号被删、被停用或服务重启后失效，都不能继续用。 */
+        const me = await hisApi.getMe();
+        if (cancelled) return;
         setToken(savedToken);
+        setUser(me);
+        sessionStorage.setItem(USER_KEY, JSON.stringify(me));
+      } catch {
+        sessionStorage.removeItem(TOKEN_KEY);
+        sessionStorage.removeItem(USER_KEY);
+        if (!cancelled) {
+          setToken(null);
+          setUser(null);
+        }
+      } finally {
+        if (!cancelled) setLoading(false);
       }
-      if (savedUser) {
-        setUser(JSON.parse(savedUser) as HisUser);
-      }
-    } catch {
-      // ignore
-    } finally {
-      setLoading(false);
-    }
+    })();
+    return () => { cancelled = true; };
   }, []);
 
   const login = useCallback(async (username: string, password: string): Promise<boolean> => {
@@ -78,8 +94,8 @@ export function HisAuthProvider({ children }: { children: ReactNode }) {
       const result = await hisApi.login({ username: username.trim(), password });
       setToken(result.token);
       setUser(result.user);
-      localStorage.setItem(TOKEN_KEY, result.token);
-      localStorage.setItem(USER_KEY, JSON.stringify(result.user));
+      sessionStorage.setItem(TOKEN_KEY, result.token);
+      sessionStorage.setItem(USER_KEY, JSON.stringify(result.user));
       return true;
     } catch {
       return false;
@@ -94,8 +110,8 @@ export function HisAuthProvider({ children }: { children: ReactNode }) {
     }
     setToken(null);
     setUser(null);
-    localStorage.removeItem(TOKEN_KEY);
-    localStorage.removeItem(USER_KEY);
+    sessionStorage.removeItem(TOKEN_KEY);
+    sessionStorage.removeItem(USER_KEY);
   }, []);
 
   return (

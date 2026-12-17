@@ -11,8 +11,8 @@ export const CAMPUS_OPTIONS = [
   { id: 'north', name: '北院区' },
 ];
 
-const BASE_NAME = '奶龙国第一人民医院';
-const BASE_EN_NAME = 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL';
+const BASE_NAME = '奶龙国奶蛙市第一人民医院';
+const BASE_EN_NAME = 'NAILONGGUO NAIWA CITY FIRST PEOPLE\'S HOSPITAL';
 
 export function getHospitalName(campusId?: string): string {
   return BASE_NAME;

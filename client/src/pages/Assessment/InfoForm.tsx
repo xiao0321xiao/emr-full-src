@@ -334,7 +334,7 @@ export const InfoForm: React.FC<InfoFormProps> = ({ scale, userInfo, onStart, on
               </label>
             </div>
 
-             {enableReliabilitySetting && (
+             {false && enableReliabilitySetting && (
                <div className="flex items-start gap-3">
                  <Checkbox
                    id="reliability"

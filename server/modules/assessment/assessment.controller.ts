@@ -34,7 +34,6 @@ export class AssessmentController {
     @Query('scaleKey') scaleKey?: string,
     @Query('page') page?: string,
     @Query('pageSize') pageSize?: string,
-    @Query('clinicRecordId') clinicRecordId?: string,
   ): Promise<SearchAssessmentsResponse> {
     const pageNum = page ? Number(page) : 1;
     const pageSizeNum = pageSize ? Number(pageSize) : 20;
@@ -43,7 +42,6 @@ export class AssessmentController {
       scaleKey || undefined,
       pageNum,
       pageSizeNum,
-      clinicRecordId || undefined,
     );
   }
 

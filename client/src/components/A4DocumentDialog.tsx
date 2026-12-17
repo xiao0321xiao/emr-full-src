@@ -23,6 +23,8 @@ export interface A4DocumentDialogProps {
   inline?: boolean;
   /** 纸张整体缩放：按真实 A4 宽度排版后再缩放显示，保证预览换行与打印一致 */
   paperZoom?: number;
+  /** 纸张方向：横向护理记录单等宽表使用 landscape */
+  paperOrientation?: 'portrait' | 'landscape';
 }
 
 const PAPER_WIDTH = 794;
@@ -38,7 +40,11 @@ export function A4DocumentDialog({
   showCloseButton = true,
   inline = false,
   paperZoom,
+  paperOrientation = 'portrait',
 }: A4DocumentDialogProps) {
+  const isLandscape = paperOrientation === 'landscape';
+  const paperWidth = isLandscape ? 1123 : PAPER_WIDTH;
+  const paperMinHeight = isLandscape ? '794px' : '1123px';
   if (inline) {
     if (!open) return null;
     return (
@@ -58,10 +64,10 @@ export function A4DocumentDialog({
         >
           <div
             style={{
-              width: paperZoom ? `${PAPER_WIDTH}px` : '100%',
-              maxWidth: `${PAPER_WIDTH}px`,
+              width: paperZoom ? `${paperWidth}px` : '100%',
+              maxWidth: `${paperWidth}px`,
               minWidth: 0,
-              minHeight: '1123px',
+              minHeight: paperMinHeight,
               height: 'auto',
               maxHeight: 'none',
               margin: '0 auto',
@@ -93,7 +99,7 @@ export function A4DocumentDialog({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        style={{ maxWidth: 900, height: '90vh', maxHeight: '90vh' }}
+        style={{ maxWidth: isLandscape ? 1220 : 900, height: '90vh', maxHeight: '90vh' }}
         className="!p-0 !overflow-hidden !flex !flex-col !gap-0 overscroll-contain"
         autoFocus={false}
         onFocusOutside={(e) => {
@@ -131,9 +137,9 @@ export function A4DocumentDialog({
           <div
             style={{
               width: '100%',
-              maxWidth: `${PAPER_WIDTH}px`,
+              maxWidth: `${paperWidth}px`,
               minWidth: 0,
-              minHeight: '1123px',
+              minHeight: paperMinHeight,
               height: 'auto',
               margin: '0 auto',
               flexShrink: 0,

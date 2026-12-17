@@ -30,6 +30,7 @@ import { getAiHealth } from '@client/src/api/ai';
 import { generateOrderSuggestionText } from '@client/src/utils/ai-order-writer';
 import { parseAiOrderSuggestions, type AiOrderSuggestion } from '@client/src/utils/ai-orders';
 import { normalizeAiOrderSuggestions } from '@client/src/utils/ai-order-normalize';
+import { resolveOrderPrice } from '@client/src/utils/order-pricing';
 import { Pill, Stethoscope, Heart, Sparkles, X, Syringe, AlertTriangle, CheckCircle2, Clock, DollarSign, Zap, ClipboardList, Printer, Eye, FileText, X as XIcon, Loader2 } from 'lucide-react';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import { Textarea } from '@client/src/components/ui/textarea';
@@ -259,7 +260,7 @@ export default function OrdersPage() {
 
   const { hospitalName, hospitalEnName } = useHospitalName();
 
-  const HOSPITAL_NAME = '奶龙国第一人民医院';
+  const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
   const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
   // 加载患者列表
@@ -316,7 +317,7 @@ export default function OrdersPage() {
         if (!cancelled) {
           // 本地接口可能忽略 inpatientId 过滤，这里按患者主档 id 再兜底收敛，避免把其他住院患者的医嘱串进来
           const scoped = data.filter((order) => !order.inpatientId || String(order.inpatientId) === String(patientScope));
-          setOrders(scoped);
+          setOrders(data);
         }
       } catch (err) {
         logger.error('加载医嘱列表失败', err);
@@ -446,6 +447,7 @@ export default function OrdersPage() {
     setSelectedMfr(mfr);
     setSelectedSpecDrug(null);
   };
+
 
   // 重置表单
   const resetForm = () => {
@@ -632,6 +634,11 @@ export default function OrdersPage() {
           dosage: s.dosage && s.dosage !== '-' ? s.dosage : undefined,
           frequency: s.frequency && s.frequency !== '-' ? s.frequency : undefined,
           route: s.route && s.route !== '-' ? s.route : undefined,
+          price: resolveOrderPrice(
+            s.content,
+            s.category === '药物治疗' ? '药品' : s.category === '护理常规' ? '护理' : s.category === '检查化验' ? '检查' : s.category === '手术相关' ? '手术' : s.category === '饮食' ? '饮食' : '其他',
+            s.price,
+          ),
           doctorName: doctorName || undefined,
           remark:
             [s.specification && `规格：${s.specification}`, s.manufacturer && `厂家：${s.manufacturer}`]
@@ -752,6 +759,7 @@ export default function OrdersPage() {
           content,
           route: `麻醉方式：${anesthesiaType}${surgeryDate ? `；手术时间：${surgeryDate}` : ''}`,
           orderUrgency: urgency,
+          price: resolveOrderPrice(content, '手术'),
           remark: remark.trim() || undefined,
           doctorName: doctorName || undefined,
         });
@@ -763,6 +771,7 @@ export default function OrdersPage() {
           content: selectedTreatment,
           frequency: actualFrequency,
           orderUrgency: urgency,
+          price: resolveOrderPrice(selectedTreatment, '治疗'),
           remark: remark.trim() || undefined,
           doctorName: doctorName || undefined,
         });
@@ -777,6 +786,7 @@ export default function OrdersPage() {
           orderCategory: 'nursing',
           content,
           orderUrgency: urgency,
+          price: resolveOrderPrice(content, '护理'),
           remark: remark.trim() || undefined,
           doctorName: doctorName || undefined,
         });
@@ -1888,7 +1898,7 @@ export default function OrdersPage() {
                         <span className="text-xs border border-slate-200 rounded px-1.5 py-0.5 text-slate-600">{s.category}</span>
                         <span className="text-sm text-slate-800 break-all">{s.content}</span>
                       </div>
-                      {(s.specification || s.manufacturer || s.dosage || s.frequency || s.route) && (
+                      {(s.specification || s.manufacturer || s.dosage || s.frequency || s.route || s.price != null) && (
                         <div className="text-xs text-slate-500 mt-1">
                           {[
                             s.specification && `规格：${s.specification}`,
@@ -1896,6 +1906,7 @@ export default function OrdersPage() {
                             s.dosage && `剂量：${s.dosage}`,
                             s.frequency && `频次：${s.frequency}`,
                             s.route && `用法：${s.route}`,
+                            `单价：¥${(s.price || 0).toFixed(2)}`,
                           ]
                             .filter(Boolean).join('　')}
                         </div>

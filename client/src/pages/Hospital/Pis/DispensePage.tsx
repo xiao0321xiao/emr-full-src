@@ -44,7 +44,7 @@ interface DispenseDrug {
 
 const WINDOWS = ['1号窗口', '2号窗口', '3号窗口', '4号窗口'];
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function DispensePage() {

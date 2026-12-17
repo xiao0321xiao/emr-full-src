@@ -207,7 +207,11 @@ function EmrSidebarNav({ onNavClick }: SidebarNavProps) {
           {item.path ? (
             <NavLink
               to={item.path}
-              onClick={onNavClick}
+              onClick={() => {
+                // 点击没有子菜单的模块时，立即收起其他展开的分组
+                setExpandedKey(null);
+                onNavClick?.();
+              }}
               className={`flex items-center px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors ${
                 location.pathname === item.path ? 'bg-blue-600 text-white' : 'text-slate-200'
               }`}
@@ -279,13 +283,19 @@ function EmrSidebarFooter({ onNavClick }: SidebarNavProps) {
 
 function getCurrentDoctor() {
   try {
-    // 优先使用 HIS 实际登录用户，避免把“全科医学科”写死给精神心理科医生
+    // 优先使用 HIS 实际登录用户，避免把“全科医学科”写死给精神病学科医生
     const rawUser = localStorage.getItem('his_user');
+    const cleanDept = (value: unknown): string => {
+      const text = String(value || '').replace(/精神心理科/g, '精神病学科').trim();
+      if (!text) return '';
+      const main = text.split('·')[0].replace(/[一二三四五六七八九十]+病区$/, '').replace(/病区$/, '').trim();
+      return main || '';
+    };
     if (rawUser) {
       const u = JSON.parse(rawUser) as { realName?: string; name?: string; username?: string; department?: string };
       const name = (u.realName || u.name || u.username || '').trim();
       if (name) {
-        return { name, department: (u.department || '').trim() || '精神心理科' };
+        return { name, department: cleanDept(u.department) || '精神病学科' };
       }
     }
     const raw = localStorage.getItem('his_doctors');
@@ -296,18 +306,18 @@ function getCurrentDoctor() {
         const target = onDuty || doctors[0];
         return {
           name: target.name || target.doctorName || '乐可',
-          department: target.department || target.dept || '精神心理科',
+          department: cleanDept(target.department || target.dept) || '精神病学科',
         };
       }
     }
   } catch {
     /* ignore */
   }
-  return { name: '乐可', department: '精神心理科' };
+  return { name: '乐可', department: '精神病学科' };
 }
 
 export default function EmrLayout() {
-  const [doctor, setDoctor] = useState({ name: '乐可', department: '精神心理科' });
+  const [doctor, setDoctor] = useState({ name: '乐可', department: '精神病学科' });
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   useEffect(() => {
@@ -387,7 +397,7 @@ export default function EmrLayout() {
         </header>
         <main
           className={`flex-1 min-h-0 overflow-y-auto overflow-x-hidden ${location.pathname === '/hospital/emr/workbench' ? 'p-0' : 'p-4'}`}
-          style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y', overscrollBehaviorY: 'auto' }}
+          style={{ WebkitOverflowScrolling: 'touch', touchAction: 'pan-y', overscrollBehaviorY: 'contain' }}
         ><EmrPatientProvider><Outlet /></EmrPatientProvider></main>
       </div>
     </div>

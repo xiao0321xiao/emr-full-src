@@ -102,7 +102,7 @@ export default function PisReportPage() {
       return;
     }
     const text = [
-      '奶龙国第一人民医院 药品统计报表',
+      '奶龙国奶蛙市第一人民医院 药品统计报表',
       `药品品规 ${drugTypes} 个，库存总量 ${totalOutQty}，库存金额 ¥${totalOutAmount.toFixed(2)}，平均单价 ¥${avgPrice.toFixed(2)}。`,
       '',
       ...filtered.map((s) => `${s.name}｜${s.spec}｜${s.category}｜库存 ${s.inQty}｜预警线 ${s.outQty}｜金额 ¥${s.amount.toFixed(2)}`),

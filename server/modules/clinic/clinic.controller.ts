@@ -1,4 +1,4 @@
-  import {
+import {
   Controller,
   Get,
   Post,
@@ -9,8 +9,8 @@
   Body,
   Req,
   NotFoundException,
-  UnauthorizedException,
 } from '@nestjs/common';
+import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
 import {
   IsString,
@@ -314,46 +314,17 @@ class BatchDeleteDto implements BatchDeleteClinicRecordsRequest {
 export class ClinicController {
   constructor(private readonly clinicService: ClinicService) {}
 
-  /**
-   * 兼容两种登录态：HIS 工号 token 换取平台用户 ID，平台登录直接用 userContext。
-   */
-  private async resolveUserId(req: Request): Promise<string | undefined> {
-    const token = (req.headers['x-his-token'] as string)
-      || req.headers['authorization']?.replace('Bearer ', '')
-      || '';
-    if (token) {
-      const hisUserId = await this.clinicService.resolveHisUserId(token);
-      if (hisUserId) return hisUserId;
-    }
-    return req.userContext?.userId;
-  }
-
-  /** 门诊病历是患者隐私数据：必须有 HIS 工号或平台登录态，匿名请求一律拒绝。 */
-  private async requireUserId(req: Request): Promise<string> {
-    const userId = await this.resolveUserId(req);
-    if (!userId) throw new UnauthorizedException('请先登录后再访问门诊病历');
-    return userId;
-  }
-
+  @NeedLogin()
   @Post()
   async create(
     @Req() req: Request,
     @Body() dto: CreateClinicRecordDto,
   ): Promise<{ id: string }> {
-    const userId = await this.requireUserId(req);
+    const { userId } = req.userContext;
     return this.clinicService.create({ userId, dto });
   }
 
-  /**
-   * 一次性归属迁移：把「医师签名=当前医生姓名」的历史无归属病历划给本人。
-   * 幂等，只处理当前医生自己的旧病历。
-   */
-  @Post('claim-legacy-owner')
-  async claimLegacyOwner(@Req() req: Request): Promise<{ updated: number; doctorName: string }> {
-    const userId = await this.requireUserId(req);
-    return this.clinicService.claimUnownedRecords(userId);
-  }
-
+  @NeedLogin()
   @Get('mine')
   async listMine(
     @Req() req: Request,
@@ -362,7 +333,7 @@ export class ClinicController {
     @Query('patientName') patientName?: string,
     @Query('department') department?: string,
   ): Promise<ClinicRecordListResponse> {
-    const userId = await this.requireUserId(req);
+    const { userId } = req.userContext;
     return this.clinicService.listByUser(userId, {
       page: parseInt(page, 10),
       pageSize: parseInt(pageSize, 10),
@@ -381,37 +352,39 @@ export class ClinicController {
     return { keys };
   }
 
+  @NeedLogin()
   @Get(':id')
   async getOne(
-    @Req() req: Request,
     @Param('id') id: string,
   ): Promise<ClinicRecord> {
-    const userId = await this.requireUserId(req);
-    return this.clinicService.getById(id, userId);
+    return this.clinicService.getById(id);
   }
 
+  @NeedLogin()
   @Patch(':id')
   async update(
     @Req() req: Request,
     @Param('id') id: string,
     @Body() dto: UpdateClinicRecordDto,
   ): Promise<void> {
-    const userId = await this.requireUserId(req);
+    const { userId } = req.userContext;
     await this.clinicService.update({ id, userId, dto });
   }
 
+  @NeedLogin()
   @Delete(':id')
   async remove(@Req() req: Request, @Param('id') id: string): Promise<void> {
-    const userId = await this.requireUserId(req);
+    const { userId } = req.userContext;
     await this.clinicService.delete(id, userId);
   }
 
+  @NeedLogin()
   @Post('batch-delete')
   async batchRemove(
     @Req() req: Request,
     @Body() dto: BatchDeleteDto,
   ): Promise<BatchDeleteClinicRecordsResponse> {
-    const userId = await this.requireUserId(req);
+    const { userId } = req.userContext;
     return this.clinicService.batchDelete(dto.ids, userId);
   }
 }
@@ -479,6 +452,7 @@ class SyncPatientDto implements SyncPatientRequest {
 export class ClinicPatientsController {
   constructor(private readonly clinicService: ClinicService) {}
 
+  @NeedLogin()
   @Get('search')
   async search(
     @Req() req: Request,
@@ -486,7 +460,7 @@ export class ClinicPatientsController {
     @Query('page') page: string,
     @Query('pageSize') pageSize: string,
   ): Promise<PatientSearchResponse> {
-    const userId = req.userContext?.userId;
+    const { userId } = req.userContext;
     return this.clinicService.searchPatients(userId, {
       keyword: keyword ?? '',
       page: parseInt(page, 10),
@@ -498,6 +472,7 @@ export class ClinicPatientsController {
    * 同步门诊患者信息到 EMR 患者库（his_patients）
    * 按 patient_no 匹配：存在则更新，不存在则创建
    */
+  @NeedLogin()
   @Post('sync')
   async sync(
     @Body() dto: SyncPatientDto,
@@ -542,32 +517,34 @@ export class ClinicCustomDiagnosesController {
     return { items };
   }
 
+  @NeedLogin()
   @Post()
   async create(
     @Req() req: Request,
     @Body() dto: CreateCustomDiagnosisDto,
   ): Promise<CustomDiagnosis> {
-    const userId = req.userContext?.userId;
+    const { userId } = req.userContext;
     return this.clinicService.createCustomDiagnosis(userId, dto);
   }
 
+  @NeedLogin()
   @Patch(':id')
   async update(
     @Req() req: Request,
     @Param('id') id: string,
     @Body() dto: UpdateCustomDiagnosisDto,
   ): Promise<CustomDiagnosis> {
-    const userId = req.userContext?.userId;
+    const { userId } = req.userContext;
     return this.clinicService.updateCustomDiagnosis(userId, id, dto);
   }
 
+  @NeedLogin()
   @Delete(':id')
   async remove(
     @Req() req: Request,
     @Param('id') id: string,
   ): Promise<void> {
-    const userId = req.userContext?.userId;
+    const { userId } = req.userContext;
     await this.clinicService.deleteCustomDiagnosis(userId, id);
   }
 }
-

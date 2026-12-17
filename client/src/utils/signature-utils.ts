@@ -51,6 +51,32 @@ export function getSignatureByName(name: string, role: SignatureRole = 'doctor')
   return '';
 }
 
+/** 把“乐可/黄昕柔”这类多医师签名串拆成独立姓名 */
+export function splitSigningNames(raw: string | undefined | null): string[] {
+  return String(raw || '')
+    .split(/[\/／、,，]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+/**
+ * 逐个医师给出“姓名 + 签名图”：
+ * - 签名串里有多人时按 / 拆开，每人各自出图（乐可走真迹、其余走打印体），不再把整串画成一张打印图
+ * - 单人时优先用调用方传入的签名图
+ */
+export function getSigningPeople(
+  raw: string | undefined | null,
+  role: SignatureRole = 'doctor',
+  fallbackImg?: string,
+): Array<{ name: string; img: string }> {
+  const names = splitSigningNames(raw);
+  if (!names.length) return [];
+  return names.map((name, idx) => ({
+    name,
+    img: getSignatureByName(name, role) || (idx === 0 ? fallbackImg || '' : ''),
+  }));
+}
+
 export function hasRealSignature(name: string, role: SignatureRole = 'doctor'): boolean {
   const trimmed = name?.trim();
   if (!trimmed) return false;

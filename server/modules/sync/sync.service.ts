@@ -183,12 +183,7 @@ export class SyncService {
   async applyImport(body: {
     token?: string;
     changes?: Array<{ table?: string; action?: string; rows?: unknown[] }>;
-  }): Promise<{
-    ok: true;
-    applied: number;
-    failed: number;
-    failedRows: Array<{ table: string; id?: string; error: string }>;
-  }> {
+  }): Promise<{ ok: true; applied: number }> {
     // defense in depth：再校验一次 token
     if (!this.validateToken(body.token)) {
       throw new BadRequestException('invalid token');
@@ -200,7 +195,6 @@ export class SyncService {
     }
 
     let applied = 0;
-    const failed: Array<{ table: string; id?: string; error: string }> = [];
 
     for (const change of changes) {
       const table = change.table;
@@ -222,29 +216,17 @@ export class SyncService {
       }
       if (rows.length === 0) continue;
 
-      /* 单表失败不能拖死整批：老版本客户端一次推多张表，其中一张脏表会让整批 500，
-         云端一条都进不来。这里逐表兜底，能写的先写，失败的行单独记下来返回。 */
-      try {
-        if (action === 'upsert') {
-          const result = await this.upsertRows(realTable, rows as Record<string, unknown>[]);
-          applied += result.written;
-          result.failed.forEach((f) => failed.push({ table: String(table), ...f }));
-        } else {
-          // delete
-          await this.deleteRows(realTable, rows as Record<string, unknown>[]);
-          applied += rows.length;
-        }
-      } catch (err) {
-        failed.push({ table: String(table), error: this.describeError(err) });
+      if (action === 'upsert') {
+        const n = await this.upsertRows(realTable, rows as Record<string, unknown>[]);
+        applied += n;
+      } else {
+        // delete
+        await this.deleteRows(realTable, rows as Record<string, unknown>[]);
+        applied += rows.length;
       }
     }
 
-    return {
-      ok: true,
-      applied,
-      failed: failed.length,
-      failedRows: failed.slice(0, 50),
-    };
+    return { ok: true, applied };
   }
 
   /** 查询指定时间之后的变更（基于 _updated_at 的快照模式） */
@@ -313,110 +295,15 @@ export class SyncService {
    * - custom_diagnoses（icd）：按 name 去重，只取 name 列，多余字段忽略
    * - 其他表：按 id 主键 upsert（ON CONFLICT (id) DO UPDATE）
    */
-  private async upsertRows(
-    table: WhitelistedTable,
-    rows: Record<string, unknown>[],
-  ): Promise<{ written: number; failed: Array<{ id?: string; error: string }> }> {
-    if (rows.length === 0) return { written: 0, failed: [] };
+  private async upsertRows(table: WhitelistedTable, rows: Record<string, unknown>[]): Promise<number> {
+    if (rows.length === 0) return 0;
 
     if (table === 'custom_diagnoses') {
-      return { written: await this.upsertDiagnoses(rows), failed: [] };
+      return this.upsertDiagnoses(rows);
     }
 
-    /* 老版本客户端会多带 _created_at/_created_by 这类平台审计列，直接拼进 SQL 会报
-       "invalid column name" 让整批 400。这里先按库里的真实列名过滤，多出来的列直接忽略；
-       字段结构不一致的行按“列集合”分组批量写，某组失败再逐行回退，坏行跳过不阻塞其它行。 */
-    const allowed = await this.getAllowedColumns(table);
-    const groups = new Map<string, Record<string, unknown>[]>();
-    const failed: Array<{ id?: string; error: string }> = [];
-
-    for (const row of rows) {
-      if (!row || typeof row !== 'object') {
-        failed.push({ error: 'row must be object' });
-        continue;
-      }
-      const keys = Object.keys(row).filter((col) => {
-        if (/^[a-z][a-z0-9_]{0,62}$/.test(col) === false) return false;
-        if (col.startsWith('_')) return false;
-        return allowed.size > 0 ? allowed.has(col) : true;
-      });
-      if (!keys.includes('id')) {
-        failed.push({ error: 'row missing id column' });
-        continue;
-      }
-      const clean: Record<string, unknown> = {};
-      keys.forEach((col) => {
-        clean[col] = row[col];
-      });
-      const sig = keys.slice().sort().join(',');
-      const list = groups.get(sig);
-      if (list) list.push(clean);
-      else groups.set(sig, [clean]);
-    }
-
-    let written = 0;
-    for (const list of groups.values()) {
-      try {
-        await this.upsertRowsById(table, list);
-        written += list.length;
-      } catch (err) {
-        const message = this.describeError(err);
-        for (const row of list) {
-          try {
-            await this.upsertRowsById(table, [row]);
-            written += 1;
-          } catch (rowErr) {
-            failed.push({
-              id: row.id === undefined || row.id === null ? undefined : String(row.id),
-              error: this.describeError(rowErr),
-            });
-          }
-        }
-        if (list.length > 1) {
-          console.warn('[sync] 分批写入失败已逐行回退', table, message);
-        }
-      }
-    }
-
-    return { written, failed };
-  }
-
-  /** 只吐出数据库真正的原因，避免把整条 SQL 塞进响应 */
-  private describeError(err: unknown): string {
-    const cause = (err as { cause?: { message?: string } })?.cause;
-    if (cause && typeof cause.message === 'string' && cause.message.length > 0) {
-      return cause.message.slice(0, 200);
-    }
-    const message = err instanceof Error ? err.message : String(err);
-    return message.slice(0, 200);
-  }
-
-  /** 读一次表结构并缓存，用于过滤客户端多带的列（审计列等）。 */
-  private columnCache = new Map<string, Set<string>>();
-
-  private async getAllowedColumns(table: string): Promise<Set<string>> {
-    const cached = this.columnCache.get(table);
-    if (cached) return cached;
-    const result = await this.db.execute(sql`
-      SELECT column_name FROM information_schema.columns
-      WHERE table_schema = 'public' AND table_name = ${table}
-    `);
-    const rows = this.extractRows(result) as Array<{
-      column_name?: string;
-      columnName?: string;
-      COLUMN_NAME?: string;
-    }>;
-    const set = new Set(
-      rows
-        .map((row) => {
-          if (!row) return '';
-          const name = row.column_name || row.columnName || row.COLUMN_NAME;
-          return String(name || '').trim();
-        })
-        .filter((name) => name.length > 0),
-    );
-    if (set.size > 0) this.columnCache.set(table, set);
-    return set;
+    await this.upsertRowsById(table, rows);
+    return rows.length;
   }
 
   /**
@@ -465,54 +352,58 @@ export class SyncService {
     const columns = Object.keys(rows[0]);
     if (columns.length === 0) return;
 
-    // 列名来自白名单表，但具体列名是从 rows[0] 取的，先做严格校验防止注入
+    // 为每一行构造一组参数占位：($1, $2, ...), ($n, $n+1, ...), ...
+    // 用 sql.join 组合每行的值列表
+    const rowSqls: SQL[] = [];
+    for (const row of rows) {
+      const valuesSqls: SQL[] = columns.map((col: string) => {
+        const val = row[col];
+        // 将 undefined 转为 null
+        if (val === undefined) return sql`NULL`;
+        return sql`${val}`;
+      });
+      rowSqls.push(sql`(${sql.join(valuesSqls, sql`, `)})`);
+    }
+
+    // 列名来自白名单表，但具体列名是从 rows[0] 取的。
+    // 为防止列名注入，我们用一个严格的正则校验列名（字母、数字、下划线）
     for (const col of columns) {
       if (!/^[a-z][a-z0-9_]{0,63}$/i.test(col)) {
         throw new BadRequestException(`invalid column name: ${col}`);
       }
     }
 
-    const allowed = await this.getAllowedColumns(table);
-    const usable = (col: string) =>
-      col === '_created_at' || col === '_updated_at'
-        ? true
-        : !col.startsWith('_') && (allowed.size === 0 || allowed.has(col));
-    const now = new Date().toISOString();
+    // 构造列名 SQL
+    const columnsSql = sql.join(
+      columns.map((c: string) => sql.identifier(c)),
+      sql`, `,
+    );
+    const valuesSql = sql.join(rowSqls, sql`, `);
 
-    // 用 jsonb_populate_record 交给数据库按真实列类型转换：jsonb / text[] / uuid / 时间戳
-    // 都不用手工拼参数，也不会出现空数组被拼成 () 的语法错误；
-    // 客户端多带的审计列、库里不存在的列会被自动忽略。
-    const updateColumns = columns.filter((c: string) => c !== 'id' && usable(c));
+    // 构造 ON CONFLICT (id) DO UPDATE SET col = EXCLUDED.col
+    const updateColumns = columns.filter((c: string) => c !== 'id');
 
-    for (const row of rows) {
-      const payload: Record<string, unknown> = {};
-      for (const col of columns) {
-        if (!usable(col)) continue;
-        payload[col] = row[col] === undefined ? null : row[col];
-      }
-      if (payload.id === undefined || payload.id === null) {
-        throw new BadRequestException('row missing id column');
-      }
-      // 平台审计列是 NOT NULL，老客户端不带就会整行被拒，这里统一补齐
-      if (payload._created_at === undefined || payload._created_at === null) {
-        payload._created_at = now;
-      }
-      payload._updated_at = now;
-      const conflictSql =
-        updateColumns.length === 0
-          ? sql`ON CONFLICT (id) DO NOTHING`
-          : sql`ON CONFLICT (id) DO UPDATE SET ${sql.join(
-              updateColumns.map(
-                (c: string) => sql`${sql.identifier(c)} = EXCLUDED.${sql.identifier(c)}`,
-              ),
-              sql`, `,
-            )}`;
-      await this.db.execute(sql`
-        INSERT INTO ${sql.identifier(table)}
-        SELECT * FROM jsonb_populate_record(NULL::${sql.identifier(table)}, ${JSON.stringify(payload)}::jsonb)
-        ${conflictSql}
-      `);
+    let query: SQL;
+    if (updateColumns.length === 0) {
+      // 只有 id 列，ON CONFLICT DO NOTHING
+      query = sql`
+        INSERT INTO ${sql.identifier(table)} (${columnsSql})
+        VALUES ${valuesSql}
+        ON CONFLICT (id) DO NOTHING
+      `;
+    } else {
+      const updateSets = updateColumns.map(
+        (c: string) => sql`${sql.identifier(c)} = EXCLUDED.${sql.identifier(c)}`,
+      );
+      query = sql`
+        INSERT INTO ${sql.identifier(table)} (${columnsSql})
+        VALUES ${valuesSql}
+        ON CONFLICT (id) DO UPDATE SET
+        ${sql.join(updateSets, sql`, `)}
+      `;
     }
+
+    await this.db.execute(query);
   }
 
   /**
@@ -533,4 +424,3 @@ export class SyncService {
     );
   }
 }
-

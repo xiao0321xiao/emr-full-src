@@ -1,5 +1,10 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { getAnesthesiaSession, saveAnesthesiaSession } from '@client/src/api/his';
+import { useLocalStorage } from './utils/useLocalStorage';
+import {
+  getAnesthesiaRecordsByPatient,
+  saveAnesthesiaRecord,
+  type SharedAnesthesiaRecord,
+} from '@client/src/data/shared-anesthesia-records';
 import {
   Activity,
   Pill,
@@ -118,76 +123,7 @@ const VITAL_RECORDS: VitalRecord[] = [];
 const DRUG_RECORDS: DrugRecord[] = [];
 
 export default function AnesthesiaPage() {
-  const [rawPatient, setRawPatientState] = useState<(PatientInfo & { surgery?: string }) | null>(PATIENT_INFO);
-  const [vitalRecords, setVitalRecordsState] = useState<VitalRecord[]>(VITAL_RECORDS);
-  const [drugRecords, setDrugRecordsState] = useState<DrugRecord[]>(DRUG_RECORDS);
-  const patientRef = useRef<(PatientInfo & { surgery?: string }) | null>(PATIENT_INFO);
-  const vitalRef = useRef<VitalRecord[]>(VITAL_RECORDS);
-  const drugRef = useRef<DrugRecord[]>(DRUG_RECORDS);
-
-  const persistAnesthesiaSession = (
-    nextPatient: (PatientInfo & { surgery?: string }) | null,
-    nextVital: VitalRecord[],
-    nextDrug: DrugRecord[],
-  ) => {
-    saveAnesthesiaSession({
-      patient: nextPatient as unknown as Record<string, unknown> | null,
-      vitalRecords: nextVital as unknown as Record<string, unknown>[],
-      drugRecords: nextDrug as unknown as Record<string, unknown>[],
-    }).catch(() => {
-      toast.error('麻醉记录保存失败');
-    });
-  };
-
-  const setRawPatient = (value: (PatientInfo & { surgery?: string }) | null | ((prev: (PatientInfo & { surgery?: string }) | null) => (PatientInfo & { surgery?: string }) | null)) => {
-    setRawPatientState((prev) => {
-      const next = typeof value === 'function' ? value(prev) : value;
-      patientRef.current = next;
-      persistAnesthesiaSession(next, vitalRef.current, drugRef.current);
-      return next;
-    });
-  };
-
-  const setVitalRecords = (value: VitalRecord[] | ((prev: VitalRecord[]) => VitalRecord[])) => {
-    setVitalRecordsState((prev) => {
-      const next = typeof value === 'function' ? value(prev) : value;
-      vitalRef.current = next;
-      persistAnesthesiaSession(patientRef.current, next, drugRef.current);
-      return next;
-    });
-  };
-
-  const setDrugRecords = (value: DrugRecord[] | ((prev: DrugRecord[]) => DrugRecord[])) => {
-    setDrugRecordsState((prev) => {
-      const next = typeof value === 'function' ? value(prev) : value;
-      drugRef.current = next;
-      persistAnesthesiaSession(patientRef.current, vitalRef.current, next);
-      return next;
-    });
-  };
-
-  useEffect(() => {
-    let cancelled = false;
-    getAnesthesiaSession()
-      .then((data) => {
-        if (cancelled) return;
-        const nextPatient = data?.patient ? (data.patient as unknown as PatientInfo & { surgery?: string }) : null;
-        const nextVital = Array.isArray(data?.vitalRecords) ? (data.vitalRecords as unknown as VitalRecord[]) : [];
-        const nextDrug = Array.isArray(data?.drugRecords) ? (data.drugRecords as unknown as DrugRecord[]) : [];
-        patientRef.current = nextPatient;
-        vitalRef.current = nextVital;
-        drugRef.current = nextDrug;
-        setRawPatientState(nextPatient);
-        setVitalRecordsState(nextVital);
-        setDrugRecordsState(nextDrug);
-      })
-      .catch(() => {
-        if (!cancelled) toast.error('麻醉记录加载失败');
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+  const [rawPatient, setRawPatient] = useLocalStorage<(PatientInfo & { surgery?: string }) | null>('or_anesthesia_patient', PATIENT_INFO);
   const patient: PatientInfo | null = rawPatient
     ? {
         ...rawPatient,
@@ -206,6 +142,10 @@ export default function AnesthesiaPage() {
       return next as (PatientInfo & { surgery?: string }) | null;
     });
   };
+  const [vitalRecords, setVitalRecords] = useLocalStorage<VitalRecord[]>('or_anesthesia_vitals', VITAL_RECORDS);
+  const [drugRecords, setDrugRecords] = useLocalStorage<DrugRecord[]>('or_anesthesia_drugs', DRUG_RECORDS);
+  // 当前共享麻醉记录 ID（与 EMR 端共用）
+  const [currentRecordId, setCurrentRecordId] = useState<string | null>(null);
   const [showAddVitalDialog, setShowAddVitalDialog] = useState(false);
   const [showAddDrugDialog, setShowAddDrugDialog] = useState(false);
   const [showSelectPatientDialog, setShowSelectPatientDialog] = useState(false);
@@ -286,27 +226,52 @@ export default function AnesthesiaPage() {
     }
     const p = selectedPatientInfo;
     const patientName = p?.name || '未命名患者';
+    const patientId = p?.id || '';
     const matching = approvedRequests
       .filter((r) => r.patient === patientName)
       .sort((a, b) => (b.id > a.id ? 1 : -1));
     const latest = matching[0];
 
-    // 切换患者时清空当前麻醉记录，重新开始一份
-    setPatient({
-      name: patientName,
-      gender: p?.gender || '男',
-      age: p?.age ? Number(p.age) || 0 : 0,
-      dept: p?.department || '普通外科',
-      surgeries: latest?.surgeries && latest.surgeries.length > 0
-        ? [...latest.surgeries]
-        : [],
-      surgeon: latest?.doctor || '',
-      anesthetist: '',
-      anesthesiaType: latest?.anesthesiaType || '全身麻醉（气管插管全麻）',
-      room: 'OR-01',
-    });
-    setVitalRecords([]);
-    setDrugRecords([]);
+    // 优先从共享数据层加载该患者的麻醉记录（EMR 端写入的也能读到）
+    const sharedRecords = getAnesthesiaRecordsByPatient(patientId, patientName);
+    if (sharedRecords.length > 0) {
+      const first = sharedRecords[0];
+      setCurrentRecordId(first.id);
+      setPatient({
+        name: first.patient || patientName,
+        gender: first.gender || p?.gender || '男',
+        age: typeof first.age === 'number' ? first.age : Number(first.age) || Number(p?.age) || 0,
+        dept: first.dept || p?.department || '普通外科',
+        surgeries: first.surgeries && first.surgeries.length > 0
+          ? [...first.surgeries]
+          : latest?.surgeries && latest.surgeries.length > 0
+            ? [...latest.surgeries]
+            : [],
+        surgeon: first.surgeon || latest?.doctor || '',
+        anesthetist: first.anesthetist || first.signingDoctor || '',
+        anesthesiaType: first.anesthesiaType || latest?.anesthesiaType || '全身麻醉（气管插管全麻）',
+        room: first.room || 'OR-01',
+      });
+      setVitalRecords(first.vitalRecords || []);
+      setDrugRecords(first.drugRecords || []);
+    } else {
+      setCurrentRecordId(null);
+      setPatient({
+        name: patientName,
+        gender: p?.gender || '男',
+        age: p?.age ? Number(p.age) || 0 : 0,
+        dept: p?.department || '普通外科',
+        surgeries: latest?.surgeries && latest.surgeries.length > 0
+          ? [...latest.surgeries]
+          : [],
+        surgeon: latest?.doctor || '',
+        anesthetist: '',
+        anesthesiaType: latest?.anesthesiaType || '全身麻醉（气管插管全麻）',
+        room: 'OR-01',
+      });
+      setVitalRecords([]);
+      setDrugRecords([]);
+    }
 
     setShowSelectPatientDialog(false);
     setSelectedPatientId('');
@@ -317,6 +282,40 @@ export default function AnesthesiaPage() {
       toast.success(`已选择患者：${patientName}`);
     }
   };
+
+  // 数据变化时同步到共享数据层（与 EMR 端共用）
+  useEffect(() => {
+    if (!patient) return;
+    if (vitalRecords.length === 0 && drugRecords.length === 0 && !patient.anesthetist) return;
+    try {
+      const recordId = currentRecordId || `anes_${Date.now()}`;
+      const record: SharedAnesthesiaRecord = {
+        id: recordId,
+        patientId: selectedPatientInfo?.id || '',
+        patient: patient.name,
+        gender: patient.gender,
+        age: patient.age,
+        dept: patient.dept,
+        surgeries: patient.surgeries,
+        surgeon: patient.surgeon,
+        anesthetist: patient.anesthetist,
+        anesthesiaType: patient.anesthesiaType,
+        room: patient.room,
+        date: new Date().toISOString().slice(0, 10),
+        content: '',
+        status: 'ongoing',
+        signingDoctor: patient.anesthetist,
+        vitalRecords,
+        drugRecords,
+      };
+      saveAnesthesiaRecord(record);
+      if (!currentRecordId) {
+        setCurrentRecordId(recordId);
+      }
+    } catch {
+      // 忽略同步失败
+    }
+  }, [patient, vitalRecords, drugRecords, currentRecordId, selectedPatientInfo]);
 
   const handleAddVital = () => {
     if (!vitalForm.hr && !vitalForm.sbp) {

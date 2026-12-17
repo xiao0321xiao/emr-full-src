@@ -2509,7 +2509,7 @@ ${footerText.trim() || showPageNumber ? `<div class="print-footer"><span>${foote
                   value={headerText}
                   onChange={(e) => setHeaderText(e.target.value)}
                   style={{ height: 32, border: '1px solid #cbd5e1', borderRadius: 4, padding: '0 8px', fontSize: 13 }}
-                  placeholder="如：奶龙国第一人民医院"
+                  placeholder="如：奶龙国奶蛙市第一人民医院"
                 />
                 <label style={{ fontSize: 12, color: '#475569' }}>页脚文字</label>
                 <input

@@ -1,0 +1,150 @@
+>  SWC  Running...
+Successfully compiled: 59 files with swc (249.41ms)
+Watching for file changes.
+鈼?injected env (14) from .env // tip: 鈱?auth for agents [www.vestauth.com]
+[32m[Nest] 51704  - [39m2026/11/23 18:36:35 [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 51704  - [39m2026/11/23 18:36:35 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +14ms[39m
+[32m[Nest] 51704  - [39m2026/11/23 18:36:35 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCommonModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 51704  - [39m2026/11/23 18:36:35 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHttpModule dependencies initialized[39m[38;5;3m +4ms[39m
+[32m[Nest] 51704  - [39m2026/11/23 18:36:35 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mViewModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 51704  - [39m2026/11/23 18:36:35 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigHostModule dependencies initialized[39m[38;5;3m +0ms[39m
+[Nest] 51704  - 2026/11/23 18:36:35   ERROR [ExceptionHandler] 骞冲彴妯″紡闇€瑕佸熀纭€鍩熷悕锛岃璁剧疆鐜鍙橀噺 FORCE_AUTHN_INNERAPI_DOMAIN
+Error: 骞冲彴妯″紡闇€瑕佸熀纭€鍩熷悕锛岃璁剧疆鐜鍙橀噺 FORCE_AUTHN_INNERAPI_DOMAIN
+    at resolvePlatformBaseURL (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\http-client\src\plugins\platform-plugin.ts:76:11)
+    at new HttpClient (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\http-client\src\core\HttpClient.ts:89:38)
+    at new PlatformHttpClientService (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\fullstack-nestjs-core\dist\index.cjs:806:19)
+    at Injector.instantiateClass (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:373:19)
+    at callback (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:65:45)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async Injector.resolveConstructorParams (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:145:24)
+    at async Injector.loadInstance (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:70:13)
+    at async Injector.loadProvider (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:98:9)
+    at async D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\instance-loader.js:56:13
+[32m[Nest] 51704  - [39m2026/11/23 18:36:35 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAiModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 51704  - [39m2026/11/23 18:36:35 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDiscoveryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 51704  - [39m2026/11/23 18:36:35 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNestjsObservableModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 51704  - [39m2026/11/23 18:36:35 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 51704  - [39m2026/11/23 18:36:35 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+Error: 骞冲彴妯″紡闇€瑕佸熀纭€鍩熷悕锛岃璁剧疆鐜鍙橀噺 FORCE_AUTHN_INNERAPI_DOMAIN
+    at resolvePlatformBaseURL (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\http-client\src\plugins\platform-plugin.ts:76:11)
+    at new HttpClient (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\http-client\src\core\HttpClient.ts:89:38)
+    at new PlatformHttpClientService (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\fullstack-nestjs-core\dist\index.cjs:806:19)
+    at Injector.instantiateClass (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:373:19)
+    at callback (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:65:45)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async Injector.resolveConstructorParams (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:145:24)
+    at async Injector.loadInstance (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:70:13)
+    at async Injector.loadProvider (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:98:9)
+    at async D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\instance-loader.js:56:13
+
+Node.js v22.23.2
+鈼?injected env (14) from .env // tip: 鈱?override existing { override: true }
+[32m[Nest] 33160  - [39m2026/11/23 18:37:28 [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 33160  - [39m2026/11/23 18:37:28 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +16ms[39m
+[32m[Nest] 33160  - [39m2026/11/23 18:37:28 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCommonModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 33160  - [39m2026/11/23 18:37:28 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHttpModule dependencies initialized[39m[38;5;3m +4ms[39m
+[32m[Nest] 33160  - [39m2026/11/23 18:37:28 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mViewModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 33160  - [39m2026/11/23 18:37:28 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigHostModule dependencies initialized[39m[38;5;3m +1ms[39m
+[Nest] 33160  - 2026/11/23 18:37:28   ERROR [ExceptionHandler] 骞冲彴妯″紡闇€瑕佸熀纭€鍩熷悕锛岃璁剧疆鐜鍙橀噺 FORCE_AUTHN_INNERAPI_DOMAIN
+Error: 骞冲彴妯″紡闇€瑕佸熀纭€鍩熷悕锛岃璁剧疆鐜鍙橀噺 FORCE_AUTHN_INNERAPI_DOMAIN
+    at resolvePlatformBaseURL (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\http-client\src\plugins\platform-plugin.ts:76:11)
+    at new HttpClient (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\http-client\src\core\HttpClient.ts:89:38)
+    at new PlatformHttpClientService (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\fullstack-nestjs-core\dist\index.cjs:806:19)
+    at Injector.instantiateClass (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:373:19)
+    at callback (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:65:45)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async Injector.resolveConstructorParams (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:145:24)
+    at async Injector.loadInstance (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:70:13)
+    at async Injector.loadProvider (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:98:9)
+    at async D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\instance-loader.js:56:13
+[32m[Nest] 33160  - [39m2026/11/23 18:37:28 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAiModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 33160  - [39m2026/11/23 18:37:28 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDiscoveryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 33160  - [39m2026/11/23 18:37:28 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNestjsObservableModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 33160  - [39m2026/11/23 18:37:28 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 33160  - [39m2026/11/23 18:37:28 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+Error: 骞冲彴妯″紡闇€瑕佸熀纭€鍩熷悕锛岃璁剧疆鐜鍙橀噺 FORCE_AUTHN_INNERAPI_DOMAIN
+    at resolvePlatformBaseURL (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\http-client\src\plugins\platform-plugin.ts:76:11)
+    at new HttpClient (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\http-client\src\core\HttpClient.ts:89:38)
+    at new PlatformHttpClientService (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\fullstack-nestjs-core\dist\index.cjs:806:19)
+    at Injector.instantiateClass (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:373:19)
+    at callback (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:65:45)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async Injector.resolveConstructorParams (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:145:24)
+    at async Injector.loadInstance (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:70:13)
+    at async Injector.loadProvider (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:98:9)
+    at async D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\instance-loader.js:56:13
+
+Node.js v22.23.2
+鈼?injected env (14) from .env // tip: 鈱?suppress logs { quiet: true }
+[32m[Nest] 52836  - [39m2026/11/23 18:46:52 [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 52836  - [39m2026/11/23 18:46:52 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +17ms[39m
+[32m[Nest] 52836  - [39m2026/11/23 18:46:52 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCommonModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 52836  - [39m2026/11/23 18:46:52 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHttpModule dependencies initialized[39m[38;5;3m +5ms[39m
+[32m[Nest] 52836  - [39m2026/11/23 18:46:52 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mViewModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 52836  - [39m2026/11/23 18:46:52 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigHostModule dependencies initialized[39m[38;5;3m +0ms[39m
+[Nest] 52836  - 2026/11/23 18:46:52   ERROR [ExceptionHandler] 骞冲彴妯″紡闇€瑕佸熀纭€鍩熷悕锛岃璁剧疆鐜鍙橀噺 FORCE_AUTHN_INNERAPI_DOMAIN
+Error: 骞冲彴妯″紡闇€瑕佸熀纭€鍩熷悕锛岃璁剧疆鐜鍙橀噺 FORCE_AUTHN_INNERAPI_DOMAIN
+    at resolvePlatformBaseURL (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\http-client\src\plugins\platform-plugin.ts:76:11)
+    at new HttpClient (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\http-client\src\core\HttpClient.ts:89:38)
+    at new PlatformHttpClientService (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\fullstack-nestjs-core\dist\index.cjs:806:19)
+    at Injector.instantiateClass (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:373:19)
+    at callback (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:65:45)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async Injector.resolveConstructorParams (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:145:24)
+    at async Injector.loadInstance (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:70:13)
+    at async Injector.loadProvider (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:98:9)
+    at async D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\instance-loader.js:56:13
+[32m[Nest] 52836  - [39m2026/11/23 18:46:52 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAiModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 52836  - [39m2026/11/23 18:46:52 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDiscoveryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 52836  - [39m2026/11/23 18:46:52 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNestjsObservableModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 52836  - [39m2026/11/23 18:46:52 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 52836  - [39m2026/11/23 18:46:52 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+鈼?injected env (14) from .env // tip: 鈱?enable debugging { debug: true }
+[32m[Nest] 41212  - [39m2026/11/23 18:46:54 [32m    LOG[39m [38;5;3m[NestFactory] [39m[32mStarting Nest application...[39m
+[32m[Nest] 41212  - [39m2026/11/23 18:46:54 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAppModule dependencies initialized[39m[38;5;3m +12ms[39m
+[32m[Nest] 41212  - [39m2026/11/23 18:46:54 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mCommonModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 41212  - [39m2026/11/23 18:46:54 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mHttpModule dependencies initialized[39m[38;5;3m +4ms[39m
+[32m[Nest] 41212  - [39m2026/11/23 18:46:54 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mViewModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 41212  - [39m2026/11/23 18:46:54 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigHostModule dependencies initialized[39m[38;5;3m +0ms[39m
+[Nest] 41212  - 2026/11/23 18:46:54   ERROR [ExceptionHandler] 骞冲彴妯″紡闇€瑕佸熀纭€鍩熷悕锛岃璁剧疆鐜鍙橀噺 FORCE_AUTHN_INNERAPI_DOMAIN
+Error: 骞冲彴妯″紡闇€瑕佸熀纭€鍩熷悕锛岃璁剧疆鐜鍙橀噺 FORCE_AUTHN_INNERAPI_DOMAIN
+    at resolvePlatformBaseURL (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\http-client\src\plugins\platform-plugin.ts:76:11)
+    at new HttpClient (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\http-client\src\core\HttpClient.ts:89:38)
+    at new PlatformHttpClientService (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\fullstack-nestjs-core\dist\index.cjs:806:19)
+    at Injector.instantiateClass (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:373:19)
+    at callback (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:65:45)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async Injector.resolveConstructorParams (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:145:24)
+    at async Injector.loadInstance (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:70:13)
+    at async Injector.loadProvider (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:98:9)
+    at async D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\instance-loader.js:56:13
+[32m[Nest] 41212  - [39m2026/11/23 18:46:54 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mAiModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 41212  - [39m2026/11/23 18:46:54 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mDiscoveryModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 41212  - [39m2026/11/23 18:46:54 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mNestjsObservableModule dependencies initialized[39m[38;5;3m +0ms[39m
+[32m[Nest] 41212  - [39m2026/11/23 18:46:54 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +1ms[39m
+[32m[Nest] 41212  - [39m2026/11/23 18:46:54 [32m    LOG[39m [38;5;3m[InstanceLoader] [39m[32mConfigModule dependencies initialized[39m[38;5;3m +0ms[39m
+node:internal/process/promises:394
+    triggerUncaughtException(err, true /* fromPromise */);
+    ^
+
+Error: 骞冲彴妯″紡闇€瑕佸熀纭€鍩熷悕锛岃璁剧疆鐜鍙橀噺 FORCE_AUTHN_INNERAPI_DOMAIN
+    at resolvePlatformBaseURL (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\http-client\src\plugins\platform-plugin.ts:76:11)
+    at new HttpClient (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\http-client\src\core\HttpClient.ts:89:38)
+    at new PlatformHttpClientService (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@lark-apaas\fullstack-nestjs-core\dist\index.cjs:806:19)
+    at Injector.instantiateClass (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:373:19)
+    at callback (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:65:45)
+    at process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    at async Injector.resolveConstructorParams (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:145:24)
+    at async Injector.loadInstance (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:70:13)
+    at async Injector.loadProvider (D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\injector.js:98:9)
+    at async D:\EMR\濂堕緳鍥界涓€浜烘皯鍖婚櫌-蹇冪悊娴嬭瘎鍔╂墜\node_modules\@nestjs\core\injector\instance-loader.js:56:13
+
+Node.js v22.23.2

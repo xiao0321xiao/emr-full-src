@@ -8,8 +8,8 @@ import {
   BadRequestException,
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq, desc, and, or, ilike, count, inArray, sql, isNull, gte } from 'drizzle-orm';
-import { clinicRecords, hisPatients, hisExaminationRequests, customDiagnoses, adminSessions, appUsers } from '@server/database/schema';
+import { eq, desc, and, or, ilike, count, inArray, sql, isNull } from 'drizzle-orm';
+import { clinicRecords, hisPatients, hisExaminationRequests, customDiagnoses } from '@server/database/schema';
 import type {
   CreateClinicRecordRequest,
   UpdateClinicRecordRequest,
@@ -33,89 +33,6 @@ export class ClinicService {
   constructor(
     @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
   ) {}
-
-  /**
-   * HIS 工号登录态 → 平台用户 ID。
-   * HIS token 存在 admin_sessions，token 里没有平台 userContext，
-   * 这里按 session 用户名反查 app_users，保证门诊病历能按医生归属。
-   */
-  async resolveHisUserId(token?: string): Promise<string | undefined> {
-    return (await this.resolveHisIdentity(token))?.id;
-  }
-
-  /**
-   * HIS 工号登录态 → 平台用户 ID + 角色。
-   * 管理员（role 含 admin）可跨医生查看，普通医生只看到自己或未归属病历。
-   */
-  async resolveHisIdentity(token?: string): Promise<{ id: string; roles: string[] } | undefined> {
-    if (!token) return undefined;
-    try {
-      const [session] = await this.db
-        .select()
-        .from(adminSessions)
-        .where(and(eq(adminSessions.sessionToken, token), gte(adminSessions.expiresAt, new Date())))
-        .limit(1);
-      if (!session) return undefined;
-      const [user] = await this.db
-        .select({ id: appUsers.id, role: appUsers.role })
-        .from(appUsers)
-        .where(or(eq(appUsers.username, session.adminUsername), eq(appUsers.empNo, session.adminUsername)))
-        .limit(1);
-      return user ? { id: user.id, roles: Array.isArray(user.role) ? user.role : [] } : undefined;
-    } catch {
-      return undefined;
-    }
-  }
-
-  /**
-   * 一次性归属迁移：历史病历没有 user_id，导致所有医生都能看到。
-   * 只把「医师签名与当前登录医生姓名一致」且当前无归属的记录划给本人，
-   * 不动其他医生的记录，重复调用幂等。
-   */
-  async claimUnownedRecords(userId?: string): Promise<{ updated: number; doctorName: string }> {
-    if (!userId) return { updated: 0, doctorName: '' };
-    const [user] = await this.db
-      .select({ realName: appUsers.realName })
-      .from(appUsers)
-      .where(eq(appUsers.id, userId))
-      .limit(1);
-    const doctorName = (user?.realName || '').trim();
-    if (!doctorName) return { updated: 0, doctorName: '' };
-    return this.db.transaction(async (tx) => {
-      // HIS 工号登录没有平台 userContext，需显式设置 RLS 身份才能写入
-      await tx.execute(sql`SELECT set_config('app.user_id', ${userId}, true)`);
-      const result = await tx.execute(sql`
-        UPDATE clinic_records
-        SET user_id = ROW(${userId}::text)::user_profile
-        WHERE doctor_name = ${doctorName}
-          AND (
-            (user_id).user_id IS NULL OR (user_id).user_id = ''
-          )
-          AND (
-            (_created_by).user_id IS NULL OR (_created_by).user_id = ''
-          )
-        RETURNING id
-      `);
-      const rows = Array.isArray(result) ? result : ((result as any)?.rows || []);
-      return { updated: rows.length, doctorName };
-    });
-  }
-
-  /**
-   * HIS 端登录态不会注入平台 userContext，userId 为空时不做归属过滤；
-   * 有平台用户时仍按 user_id/_created_by 隔离。
-   */
-  private ownerCondition(userId?: string) {
-    if (!userId) return undefined;
-    return or(
-      sql`(${clinicRecords.userId}).user_id = ${userId}`,
-      sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
-      sql`(
-        ((${clinicRecords.userId}).user_id IS NULL OR (${clinicRecords.userId}).user_id = '')
-        AND ((${clinicRecords.createdBy}).user_id IS NULL OR (${clinicRecords.createdBy}).user_id = '')
-      )`,
-    );
-  }
 
   async onModuleInit(): Promise<void> {
     // 幂等加列：preliminary_impressions jsonb
@@ -349,22 +266,9 @@ export class ClinicService {
           doctorName,
           signatureHidden: dto.signatureHidden ?? [],
           qcStatus: 'draft',
+          userId,
         } as typeof clinicRecords.$inferInsert)
         .returning({ id: clinicRecords.id });
-
-      // 归属字段不能直接走 insert（user_profile 复合类型对文本 cast 不稳定），
-      // 插入后用明确 ROW(uuid) 回写，保证 HIS 工号登录也能按医生隔离。
-      if (userId) {
-        try {
-          await tx.execute(sql`
-            UPDATE clinic_records
-            SET user_id = ROW(${userId}::text)::user_profile
-            WHERE id = ${result.id}::uuid
-          `);
-        } catch (err) {
-          this.logger.warn(`写入门诊病历归属失败: ${(err as Error)?.message || err}`);
-        }
-      }
 
       // 单独写 preliminary_impressions（schema.ts 可能尚未刷新，走 raw sql）
       try {
@@ -412,14 +316,13 @@ export class ClinicService {
     return { id: recordId };
   }
 
-  async getById(id: string, userId?: string, allowAll = false): Promise<ClinicRecord> {
-    const owner = allowAll ? undefined : this.ownerCondition(userId);
+  async getById(id: string): Promise<ClinicRecord> {
     const rows = await this.db
       .select()
       .from(clinicRecords)
-      .where(owner ? and(eq(clinicRecords.id, id), owner) : eq(clinicRecords.id, id))
+      .where(eq(clinicRecords.id, id))
       .limit(1);
-    if (rows.length === 0) throw new NotFoundException('病历不存在或无权限查看');
+    if (rows.length === 0) throw new NotFoundException('病历不存在');
     return this.mapRow(rows[0]);
   }
 
@@ -453,13 +356,19 @@ export class ClinicService {
     userId: string,
     params: ClinicRecordListParams,
   ): Promise<ClinicRecordListResponse> {
-    if (!userId) return this.listAllForAdmin(params);
     const page = Math.max(1, Number(params.page) || 1);
     const pageSize = Math.min(50, Math.max(1, Number(params.pageSize) || 10));
     const offset = (page - 1) * pageSize;
 
     const whereConditions = [
-      this.ownerCondition(userId),
+      or(
+        sql`(${clinicRecords.userId}).user_id = ${userId}`,
+        sql`(${clinicRecords.userId}).user_id IS NULL`,
+        sql`(${clinicRecords.userId}).user_id = ''`,
+        sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
+        sql`(${clinicRecords.createdBy}).user_id IS NULL`,
+        sql`(${clinicRecords.createdBy}).user_id = ''`,
+      ),
     ];
     if (params.patientName) {
       whereConditions.push(ilike(clinicRecords.patientName, `%${params.patientName}%`));
@@ -500,7 +409,14 @@ export class ClinicService {
     const existing = await this.db
       .select({ id: clinicRecords.id })
       .from(clinicRecords)
-      .where(and(eq(clinicRecords.id, id), this.ownerCondition(userId)))
+      .where(and(eq(clinicRecords.id, id), or(
+        sql`(${clinicRecords.userId}).user_id = ${userId}`,
+        sql`(${clinicRecords.userId}).user_id IS NULL`,
+        sql`(${clinicRecords.userId}).user_id = ''`,
+        sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
+        sql`(${clinicRecords.createdBy}).user_id IS NULL`,
+        sql`(${clinicRecords.createdBy}).user_id = ''`,
+      )))
       .limit(1);
     if (existing.length === 0) throw new NotFoundException('病历不存在或无权限修改');
 
@@ -514,7 +430,14 @@ export class ClinicService {
         await tx
           .update(clinicRecords)
           .set(patch as typeof clinicRecords.$inferInsert)
-          .where(and(eq(clinicRecords.id, id), this.ownerCondition(userId)));
+          .where(and(eq(clinicRecords.id, id), or(
+            sql`(${clinicRecords.userId}).user_id = ${userId}`,
+            sql`(${clinicRecords.userId}).user_id IS NULL`,
+            sql`(${clinicRecords.userId}).user_id = ''`,
+            sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
+            sql`(${clinicRecords.createdBy}).user_id IS NULL`,
+            sql`(${clinicRecords.createdBy}).user_id = ''`,
+          )));
       }
 
       if (hasPrelim) {
@@ -616,12 +539,19 @@ export class ClinicService {
     const existing = await this.db
       .select({ id: clinicRecords.id })
       .from(clinicRecords)
-      .where(and(eq(clinicRecords.id, id), this.ownerCondition(userId)))
+      .where(and(eq(clinicRecords.id, id), or(
+        sql`(${clinicRecords.userId}).user_id = ${userId}`,
+        sql`(${clinicRecords.userId}).user_id IS NULL`,
+        sql`(${clinicRecords.userId}).user_id = ''`,
+        sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
+        sql`(${clinicRecords.createdBy}).user_id IS NULL`,
+        sql`(${clinicRecords.createdBy}).user_id = ''`,
+      )))
       .limit(1);
     if (existing.length === 0) throw new NotFoundException('病历不存在或无权限删除');
 
     try {
-      const success = await this.deleteClinicRecordCascading(id, userId);
+      const success = await this.deleteClinicRecordCascading(id);
       if (!success) throw new NotFoundException('病历不存在或无权限删除');
     } catch (err) {
       if (err instanceof NotFoundException) throw err;
@@ -650,14 +580,21 @@ export class ClinicService {
     const allowed = await this.db
       .select({ id: clinicRecords.id })
       .from(clinicRecords)
-      .where(and(inArray(clinicRecords.id, ids), this.ownerCondition(userId)));
+      .where(and(inArray(clinicRecords.id, ids), or(
+        sql`(${clinicRecords.userId}).user_id = ${userId}`,
+        sql`(${clinicRecords.userId}).user_id IS NULL`,
+        sql`(${clinicRecords.userId}).user_id = ''`,
+        sql`(${clinicRecords.createdBy}).user_id = ${userId}`,
+        sql`(${clinicRecords.createdBy}).user_id IS NULL`,
+        sql`(${clinicRecords.createdBy}).user_id = ''`,
+      )));
     const allowedIds = allowed.map((row: { id: string }) => row.id);
     if (allowedIds.length === 0) return { deletedCount: 0 };
 
     let deletedCount = 0;
     for (const id of allowedIds) {
       try {
-        const success = await this.deleteClinicRecordCascading(id, userId);
+        const success = await this.deleteClinicRecordCascading(id);
         if (success) deletedCount += 1;
       } catch (err) {
         const sqlState = this.extractPostgresErrorCode(err);
@@ -723,11 +660,11 @@ export class ClinicService {
       return { items: [], total: 0, page, pageSize };
     }
 
-    const userCondition = userId ? or(
+    const userCondition = or(
       sql`(${clinicRecords.userId}).user_id = ${userId}`,
       sql`(${clinicRecords.userId}).user_id IS NULL`,
       sql`(${clinicRecords.userId}).user_id = ''`,
-    ) : sql`TRUE`;
+    );
 
     // 去重：按患者姓名+手机号分组，取最新一条记录的 id
     // 使用子查询找到每组最新的 id
@@ -866,15 +803,9 @@ export class ClinicService {
    * 防止外键约束导致删除失败（23503）
    * 用事务保证整体一致
    */
-  private async deleteClinicRecordCascading(recordId: string, userId?: string): Promise<boolean> {
+  private async deleteClinicRecordCascading(recordId: string): Promise<boolean> {
     const id = recordId;
     return this.db.transaction(async (tx) => {
-      // HIS 工号登录没有平台 userContext，RLS 以 app.user_id 判权；
-      // 不显式设置会导致 DELETE 静默命中 0 行，前端却收到成功。
-      if (userId) {
-        await tx.execute(sql`SELECT set_config('app.user_id', ${userId}, true)`);
-      }
-
       // 1. 先确认记录存在（用原生 SQL 避开可能的 RLS 行可见性限制）
       const existsResult = await tx.execute(sql<{ id: string }>`
         SELECT id FROM clinic_records WHERE id = ${id}::uuid LIMIT 1
@@ -988,11 +919,9 @@ export class ClinicService {
       // 3. 删除门诊病历主记录（用原生 SQL，避开 RLS 对 DELETE 的限制）
       const deleteResult = await tx.execute(sql`
         DELETE FROM clinic_records WHERE id = ${id}::uuid
-        RETURNING id
       `);
-      const resultRows = (deleteResult as unknown as { rows?: { id?: string }[] }).rows
-        ?? (Array.isArray(deleteResult) ? deleteResult as { id?: string }[] : []);
-      return resultRows.length > 0;
+      const rowCount = (deleteResult as { rowCount?: number }).rowCount ?? 1;
+      return rowCount > 0;
     });
   }
 
@@ -1385,6 +1314,3 @@ export class ClinicService {
     if (updated.length === 0) throw new NotFoundException('自定义诊断不存在');
   }
 }
-
-
-
