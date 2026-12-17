@@ -40,6 +40,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
+import { Image } from '@client/src/components/ui/image';
 
 interface SystemCard {
   name: string;
@@ -345,7 +346,7 @@ export default function HospitalNavPage() {
   return (
     <div className="min-h-screen bg-[#f3f6fb]">
       <header className="relative mx-auto max-w-[1240px] px-6 pt-6">
-        <div className="relative overflow-hidden rounded-[28px] border border-slate-200/80 bg-white px-8 py-7 shadow-[0_24px_70px_-46px_rgba(15,42,74,0.45)]">
+        <div className="relative overflow-hidden rounded-[28px] border border-slate-200/80 bg-white px-8 py-7 shadow-[0_24px_70px_-46px_rgba(15_42_74_0.45)]">
           <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-blue-200/35 blur-3xl" />
           <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-cyan-100/40 blur-3xl" />
           <div
@@ -360,10 +361,10 @@ export default function HospitalNavPage() {
             <div className="flex min-w-0 items-center gap-5">
               <div className="relative shrink-0">
                 <span className="absolute -inset-3 rounded-full bg-blue-200/40 blur-xl" aria-hidden="true" />
-                <img
+                <Image
                   src={nailongEmblem}
                   alt="奶龙国奶蛙市第一人民医院院徽"
-                  className="relative h-[82px] w-[82px] rounded-full bg-white object-cover ring-[5px] ring-white shadow-[0_16px_34px_-20px_rgba(15,42,74,0.55)]"
+                  className="relative h-[82px] w-[82px] rounded-full bg-white object-cover ring-[5px] ring-white shadow-[0_16px_34px_-20px_rgba(15_42_74_0.55)]"
                 />
               </div>
               <div className="min-w-0">
@@ -443,7 +444,7 @@ export default function HospitalNavPage() {
               自定义 <ChevronRight size={13} />
             </button>
           </div>
-          <div className="rounded-2xl border border-slate-200/70 bg-white p-2.5 shadow-[0_16px_46px_-38px_rgba(15,42,74,0.6)]">
+          <div className="rounded-2xl border border-slate-200/70 bg-white p-2.5 shadow-[0_16px_46px_-38px_rgba(15_42_74_0.6)]">
             <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
               {quickItems.map((item, index) => (
                 <Link
@@ -469,7 +470,7 @@ export default function HospitalNavPage() {
         {categories.map((category, catIndex) => (
           <section
             key={catIndex}
-            className="rounded-[24px] border border-slate-200/70 bg-white p-5 shadow-[0_20px_56px_-44px_rgba(15,42,74,0.65)]"
+            className="rounded-[24px] border border-slate-200/70 bg-white p-5 shadow-[0_20px_56px_-44px_rgba(15_42_74_0.65)]"
           >
             <div className="mb-4 flex items-end justify-between gap-3">
               <div className="min-w-0">
@@ -487,10 +488,10 @@ export default function HospitalNavPage() {
                 <Link
                   key={sysIndex}
                   to={system.path}
-                  className="group relative flex min-h-[112px] items-start gap-3.5 overflow-hidden rounded-[18px] border border-slate-200/80 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-[0_20px_44px_-32px_rgba(15,42,74,0.55)]"
+                  className="group relative flex min-h-[112px] items-start gap-3.5 overflow-hidden rounded-[18px] border border-slate-200/80 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-[0_20px_44px_-32px_rgba(15_42_74_0.55)]"
                 >
-                  <div className={`relative flex h-[52px] w-[52px] shrink-0 items-center justify-center overflow-hidden rounded-[16px] bg-gradient-to-br ${system.color} text-white shadow-[0_14px_28px_-16px_rgba(15,42,74,0.75)] ring-1 ring-white/35 transition-transform duration-200 group-hover:scale-105`}>
-                    <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_28%_18%,rgba(255,255,255,0.5),transparent_58%)]" />
+                  <div className={`relative flex h-[52px] w-[52px] shrink-0 items-center justify-center overflow-hidden rounded-[16px] bg-gradient-to-br ${system.color} text-white shadow-[0_14px_28px_-16px_rgba(15_42_74_0.75)] ring-1 ring-white/35 transition-transform duration-200 group-hover:scale-105`}>
+                    <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_28%_18%,rgba(255_255_255_0.5),transparent_58%)]" />
                     <span className="relative z-10 drop-shadow-sm">{system.icon}</span>
                   </div>
                   <div className="min-w-0 flex-1">

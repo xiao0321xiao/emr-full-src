@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, BadgeCheck, CalendarDays, ChevronDown, ChevronUp, MapPin } from 'lucide-react';
+import { Image } from '@client/src/components/ui/image';
 
 const DOCTOR = {
   name: '奶蛙',
@@ -37,10 +38,10 @@ const DoctorIntroPage: React.FC = () => {
           <span className="text-xs text-[#8a949e]">奶龙国奶蛙市第一人民医院 · 精神病学科</span>
         </div>
 
-        <div className="overflow-hidden rounded-[22px] border border-[#d7dde2] bg-white shadow-[0_10px_34px_rgba(21,49,62,0.10)]">
+        <div className="overflow-hidden rounded-[22px] border border-[#d7dde2] bg-white shadow-[0_10px_34px_rgba(21_49_62_0.10)]">
           <div className="bg-[#3fbfa9] px-5 pb-5 pt-6 text-white sm:px-8 sm:pb-6 sm:pt-8">
             <div className="flex items-start gap-4 sm:gap-6">
-              <img
+              <Image
                 src={DOCTOR.photo}
                 alt={`${DOCTOR.name}医生`}
                 className="h-[92px] w-[92px] flex-shrink-0 rounded-2xl border-[3px] border-white/35 object-cover sm:h-[132px] sm:w-[132px]"

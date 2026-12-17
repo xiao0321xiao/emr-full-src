@@ -1289,7 +1289,6 @@ export const hisOrders = pgTable("his_orders", {
   status: varchar("status", { length: 20 }).notNull().default('pending'),
   doctorName: varchar("doctor_name", { length: 50 }),
   nurseName: varchar("nurse_name", { length: 50 }),
-  nurseSignatureUrl: varchar("nurse_signature_url", { length: 500 }),
   executedAt: customTimestamptz("executed_at", { precision: 3 }),
   remark: text("remark"),
   billingStatus: varchar("billing_status", { length: 20 }).default('unbilled'),

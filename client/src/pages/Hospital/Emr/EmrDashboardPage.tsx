@@ -40,7 +40,7 @@ interface StatCardProps {
 function StatCard({ icon, value, label, change, iconBg, iconColor }: StatCardProps) {
   const changePositive = (change ?? 0) >= 0;
   return (
-    <div className="group relative overflow-hidden rounded-2xl border border-slate-100 bg-white px-4 py-4 shadow-[0_10px_30px_-26px_rgba(15,42,74,0.55)] transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_38px_-28px_rgba(15,42,74,0.6)]">
+    <div className="group relative overflow-hidden rounded-2xl border border-slate-100 bg-white px-4 py-4 shadow-[0_10px_30px_-26px_rgba(15_42_74_0.55)] transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_38px_-28px_rgba(15_42_74_0.6)]">
       <div className={`absolute inset-x-0 top-0 h-[3px] ${iconBg}`} />
       <div className="flex items-center gap-3">
         <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${iconBg}`}>
@@ -188,7 +188,7 @@ export default function EmrDashboardPage() {
   return (
     <div className="space-y-5 pb-6">
       {/* 页面标题 */}
-      <div className="relative overflow-hidden rounded-[22px] bg-gradient-to-r from-[#102b4d] via-[#174a7c] to-[#1f7a83] px-6 py-5 text-white shadow-[0_24px_60px_-42px_rgba(15,42,74,0.85)]">
+      <div className="relative overflow-hidden rounded-[22px] bg-gradient-to-r from-[#102b4d] via-[#174a7c] to-[#1f7a83] px-6 py-5 text-white shadow-[0_24px_60px_-42px_rgba(15_42_74_0.85)]">
         <div className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/10 blur-2xl" />
         <div className="pointer-events-none absolute -bottom-20 right-32 h-40 w-40 rounded-full bg-cyan-300/10 blur-2xl" />
         <div className="relative flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
@@ -245,7 +245,7 @@ export default function EmrDashboardPage() {
       {/* 主内容区 */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* 左侧：待办病历列表 */}
-        <Card className="overflow-hidden rounded-2xl border-slate-100 shadow-[0_12px_36px_-30px_rgba(15,42,74,0.55)] lg:col-span-2">
+        <Card className="overflow-hidden rounded-2xl border-slate-100 shadow-[0_12px_36px_-30px_rgba(15_42_74_0.55)] lg:col-span-2">
           <CardHeader className="flex flex-col items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center">
             <div>
               <CardTitle className="flex items-center gap-2 text-[15px] font-semibold text-slate-800">
@@ -420,7 +420,7 @@ export default function EmrDashboardPage() {
 
         {/* 右侧：快捷操作 + 今日排班 */}
         <div className="space-y-4">
-          <Card className="overflow-hidden rounded-2xl border-slate-100 shadow-[0_12px_36px_-30px_rgba(15,42,74,0.55)]">
+          <Card className="overflow-hidden rounded-2xl border-slate-100 shadow-[0_12px_36px_-30px_rgba(15_42_74_0.55)]">
             <CardHeader className="border-b border-slate-100 px-4 py-3.5">
               <CardTitle className="text-[14px] font-semibold text-slate-800">快捷操作</CardTitle>
             </CardHeader>
@@ -445,7 +445,7 @@ export default function EmrDashboardPage() {
             </CardContent>
           </Card>
 
-          <Card className="overflow-hidden rounded-2xl border-slate-100 shadow-[0_12px_36px_-30px_rgba(15,42,74,0.55)]">
+          <Card className="overflow-hidden rounded-2xl border-slate-100 shadow-[0_12px_36px_-30px_rgba(15_42_74_0.55)]">
             <CardHeader className="border-b border-slate-100 px-4 py-3.5">
               <CardTitle className="flex items-center gap-2 text-[14px] font-semibold text-slate-800">
                 <Calendar className="h-4 w-4 text-blue-600" />
