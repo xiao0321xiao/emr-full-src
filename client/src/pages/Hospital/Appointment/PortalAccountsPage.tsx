@@ -7,11 +7,10 @@ import {
   updatePortalAccount,
 } from '@client/src/api/patientPortal';
 import type { PortalAccount } from '@client/src/api/patientPortal';
-import { showConfirm } from '@lark-apaas/client-toolkit';
 
 const emptyForm = { name: '', email: '', password: '', idCard: '', relation: '本人' };
 
-export default function PortalAccountsPage() {
+export default function PortalAccountsPage({ embedded = false }: { embedded?: boolean }) {
   const [items, setItems] = useState<PortalAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -83,7 +82,7 @@ export default function PortalAccountsPage() {
   };
 
   const remove = async (account: PortalAccount) => {
-    if (!await showConfirm(`确认删除账号 ${account.name}（${account.email}）？删除后患者将无法登录。`)) return;
+    if (!window.confirm(`确认删除账号 ${account.name}（${account.email}）？删除后患者将无法登录。`)) return;
     try {
       await deletePortalAccount(account.id);
       await load();
@@ -110,10 +109,12 @@ export default function PortalAccountsPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-800">挂号端账号管理</h1>
-          <p className="mt-1 text-sm text-slate-500">统一管理患者挂号端注册账号，可新增、禁用、删除并查看患者设置的密码。</p>
-        </div>
+        {!embedded && (
+          <div>
+            <h1 className="text-xl font-semibold text-slate-800">挂号端账号管理</h1>
+            <p className="mt-1 text-sm text-slate-500">统一管理患者挂号端注册账号，可新增、禁用、删除并查看患者设置的密码。</p>
+          </div>
+        )}
         <div className="ml-auto flex items-center gap-2">
           <div className="flex h-9 items-center gap-2 rounded border border-slate-300 bg-white px-3">
             <Search size={16} className="text-slate-400" />
