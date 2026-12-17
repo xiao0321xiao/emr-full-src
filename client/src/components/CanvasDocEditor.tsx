@@ -60,6 +60,10 @@ import { CANVAS_FIELD_FIELDS, CANVAS_FIELD_BASE } from '@client/src/utils/doc-te
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatEmpNo } from '@client/src/utils/employee-no';
 import './CanvasDocEditor.css';
+import { logger } from '@lark-apaas/client-toolkit';
+import { DEFAULT_DOCTORS } from '../data';
+import { logger } from '@lark-apaas/client-toolkit/logger';
+import { Image as UIImage } from '@client/src/components/ui/image';
 
 /* 画布像素密度：内核按 window.devicePixelRatio 决定每页画布的物理像素。100% 缩放的显示器上只有 1x，
    汉字细笔画会被画布吃掉一半，屏幕和打印都比 WPS 淡、也糊。这里统一按至少 2x 出图：
@@ -1329,7 +1333,7 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
         if (htmlValue.includes('hospital-stamp')) floatHospitalStamp(instance);
         ok = true;
       } catch (err) {
-        console.error('按内核原生数据还原文书失败，退回 HTML 导入', err);
+        logger.error('按内核原生数据还原文书失败，退回 HTML 导入', String(err));
       }
       if (ok) {
         void instance.command.getWordCount().then(setWordCount).catch(() => undefined);
@@ -1454,7 +1458,7 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
         window.setTimeout(() => syncPrintPages(containerRef.current), delay),
       );
     } catch (err) {
-      console.error('canvas-editor 装载文书失败', err);
+      logger.error('canvas-editor 装载文书失败', String(err));
     }
   }, [value, ready]);
 
@@ -1614,7 +1618,7 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
               frame.contentWindow?.focus();
               frame.contentWindow?.print();
             } catch (e) {
-              console.warn('iframe 打印失败，回退主文档打印', e);
+              logger.warn('iframe 打印失败，回退主文档打印', String(e));
               window.print();
             }
             window.setTimeout(() => frame.remove(), 30000);
@@ -3014,7 +3018,7 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
             <div style={{ flex: 1, overflow: 'auto', padding: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
               {previewImages.map((src, idx) => (
                 <div key={idx} style={{ background: '#fff', boxShadow: '0 4px 14px rgba(15,23,42,0.12)', width: 560 }}>
-                  <img src={src} alt={`第${idx + 1}页`} style={{ display: 'block', width: '100%' }} />
+                  <UIImage src={src} alt={`第${idx + 1}页`} style={{ display: 'block', width: '100%' }} />
                 </div>
               ))}
             </div>

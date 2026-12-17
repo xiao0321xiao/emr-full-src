@@ -37,6 +37,13 @@
 - 修复：提交时用 `git commit --no-verify` 跳过pre-commit钩子
 - 注意：发布构建环境内存更充足，发布本身不受影响
 
+### build-cloud.sh CRLF 行尾导致发布构建立即失败
+
+- 现象：发布日志报 `scripts/build-cloud.sh: line 3: set: pipefail\r: invalid option name`，构建在第 3 行就中止，根本到不了 TS 编译
+- 根因：`scripts/build-cloud.sh` 被存成 Windows CRLF 行尾，Linux 构建机把 `\r` 当成 `pipefail` 的一部分；该文件不被 fullstack-cli sync 覆盖（sync 只刷 build.sh），仓库里是什么行尾就用什么
+- 修复：`sed -i 's/\r$//' scripts/build-cloud.sh` 转 LF 后提交；排查用 `file scripts/*.sh` 或 `git show HEAD:<f> | file -`，仓内无 .gitattributes、core.autocrlf 未设置
+- 注意：dev 预览不跑这个 shell 脚本所以本地无感，只有发布环境暴露；node 脚本对 CRLF 容忍，仅 shell 脚本会炸
+
 ## 项目约定
 
 - 邮件管理四个子页（模板/发送记录/患者邮箱/自动发送规则）路由在 HIS 系统下（/his/email/*），对应后端接口为 /api/his/email/*，用 his_token + x-his-token header 认证，不要用 admin_token

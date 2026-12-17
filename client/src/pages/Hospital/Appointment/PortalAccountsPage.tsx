@@ -7,6 +7,7 @@ import {
   updatePortalAccount,
 } from '@client/src/api/patientPortal';
 import type { PortalAccount } from '@client/src/api/patientPortal';
+import { showConfirm } from '@lark-apaas/client-toolkit';
 
 const emptyForm = { name: '', email: '', password: '', idCard: '', relation: '本人' };
 
@@ -82,7 +83,7 @@ export default function PortalAccountsPage() {
   };
 
   const remove = async (account: PortalAccount) => {
-    if (!window.confirm(`确认删除账号 ${account.name}（${account.email}）？删除后患者将无法登录。`)) return;
+    if (!await showConfirm(`确认删除账号 ${account.name}（${account.email}）？删除后患者将无法登录。`)) return;
     try {
       await deletePortalAccount(account.id);
       await load();

@@ -69,6 +69,7 @@ import {
   sendOrderToPharmacy,
   createOrder,
 } from '@client/src/api/his';
+import { Image } from '@client/src/components/ui/image';
 
 const NURSE_NAME = '当班护士';
 
@@ -1606,7 +1607,7 @@ ${headerHtml}
                   <Label className="text-xs text-slate-400">执行护士</Label>
                   <div className="text-slate-700 flex items-center gap-2">
                     {detailSignatureUrl ? (
-                      <img
+                      <Image
                         src={detailSignatureUrl}
                         alt={selectedOrder.nurseName || '护士签名'}
                         className="h-7 w-auto object-contain"

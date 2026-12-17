@@ -5,6 +5,7 @@ import { getAiHealth } from '@client/src/api/ai';
 import { generateDocText } from '@client/src/utils/ai-doc-writer';
 import type { Patient } from '@client/src/data/patients';
 import { toast } from 'sonner';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 
 interface AiDocWriterPanelProps {
   /** 文书类型唯一标识；同时作为 docType 兜底，命中内置写作角色时复用对应口径 */
@@ -153,7 +154,7 @@ export default function AiDocWriterPanel({
       if (!text) throw new Error('AI 未返回内容');
       setResult(text);
     } catch (err) {
-      console.error('AI 撰写失败', err);
+      logger.error('AI 撰写失败', String(err));
       toast.error(err instanceof Error ? err.message : 'AI 生成失败，请检查本地模型是否启动');
     } finally {
       setLoading(false);

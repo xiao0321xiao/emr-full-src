@@ -56,7 +56,8 @@ import {
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
-import { formatCnDateTimeFull } from '@client/src/utils/format-cn-datetime';
+import { formatCnDateTimeFull, formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';import { showConfirm } from '@lark-apaas/client-toolkit';
+
 
 
 interface DailyCourseNote {
@@ -465,8 +466,8 @@ export default function EmrDailyCoursePage() {
   };
 
   /* 单条删除：先确认，再从本地状态与缓存里移除 */
-  const handleDeleteNote = (note: DailyCourseNote) => {
-    if (!window.confirm(`确定删除这条${note.type}（${formatCnDateTimeFull(note.date)}）吗？删除后不可恢复。`)) return;
+  const handleDeleteNote = async (note: DailyCourseNote) => {
+    if (!await showConfirm(`确定删除这条${note.type}（${formatCnDateTimeFull(note.date)}）吗？删除后不可恢复。`)) return;
     setNotes((prev) => prev.filter((n) => n.id !== note.id));
     if (!note.id.startsWith('DC-') && patient?.inpatientNo) {
       hisApi.deleteProgressNote(note.id).catch((err) => {
