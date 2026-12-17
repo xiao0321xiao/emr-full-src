@@ -16,6 +16,8 @@ interface AiDocWriterPanelProps {
   patient?: Patient | null;
   /** 当前已有正文（纯文本），作为草稿供 AI 在保留已填信息的基础上补全润色 */
   currentText?: string;
+  /** 额外临床上下文（诊断、最近一次病程、用药等），帮助生成连贯的院内记录 */
+  extraContext?: string;
   /** 把生成正文写回对应字段；不传则只展示、手动复制 */
   onApply?: (reply: string) => void;
 }
@@ -35,6 +37,7 @@ export default function AiDocWriterPanel({
   docType,
   patient,
   currentText,
+  extraContext,
   onApply,
 }: AiDocWriterPanelProps) {
   const [enabled, setEnabled] = useState(false);
@@ -138,38 +141,19 @@ export default function AiDocWriterPanel({
     if (loading) return;
     setLoading(true);
     setResult('');
-    const activeDocType = docType || docKey;
-    const core = instruction.replace(/[。；;\s]+$/g, '').trim();
-    // 日常病程没有写作要求时，模型无法知道患者今天的情况，自动生成必然靠编。
-    // 这里直接给不含具体症状的中性骨架，医生补两句即可，避免长时间等待和虚构。
-    if (activeDocType === 'daily-course' && !core) {
-      setResult('患者今日继续观察病情变化，按计划治疗。');
-      setLoading(false);
-      return;
-    }
     try {
-      const generateTask = generateDocText({
-        docType: activeDocType,
+      const text = await generateDocText({
+        docType: docType || docKey,
         docTitle,
         patient: patient ?? null,
         draft: currentText,
+        extraContext,
         instruction: instruction.trim(),
       });
-      // 本地模型偶尔长时间不返回；超时后用写作要求生成可编辑草稿，别让按钮一直转。
-      const timeoutTask = new Promise<never>((_, reject) => {
-        setTimeout(() => reject(new Error('AI_TIMEOUT')), 45000);
-      });
-      const text = await Promise.race([generateTask, timeoutTask]);
       if (!text) throw new Error('AI 未返回内容');
       setResult(text);
     } catch (err) {
       console.error('AI 撰写失败', err);
-      // 日常病程不能因为本地模型抖动就变成“没有 AI”：有写作要求时先给出可编辑的中性草稿。
-      if (activeDocType === 'daily-course' && core) {
-        setResult(`患者今日${core}。`);
-        toast.info('AI 暂未返回，已按写作要求生成中性草稿，请核对修改');
-        return;
-      }
       toast.error(err instanceof Error ? err.message : 'AI 生成失败，请检查本地模型是否启动');
     } finally {
       setLoading(false);
@@ -188,9 +172,7 @@ export default function AiDocWriterPanel({
     }
   };
 
-  // 即使健康检查暂未通过也保留入口，避免病程页完全看不到 AI 撰写功能；
-  // 真正生成时若网关未启用会给出明确错误提示。
-
+  if (!enabled) return null;
 
   return (
     <>
@@ -198,7 +180,6 @@ export default function AiDocWriterPanel({
       <button
         type="button"
         onClick={openWindow}
-        title={enabled ? 'AI 撰写' : 'AI 服务未启用，点击可重试'}
         style={{
           position: 'fixed',
           right: 20,

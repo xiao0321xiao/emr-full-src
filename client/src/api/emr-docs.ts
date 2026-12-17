@@ -20,12 +20,12 @@ export async function listDocRecords(
       url: `/api/emr-docs${qs ? `?${qs}` : ''}`,
       method: 'GET',
     });
-    // 云端返回 { items, total }；本地/平板内置服务直接返回数组，这里统一成同一结构，
-    // 否则历史弹窗读 res.items 永远是空数组（表现为“保存成功但历史记录为空”）。
-    if (Array.isArray(response.data)) {
-      return { items: response.data, total: response.data.length };
+    const data = response.data;
+    /* 后端实际返回的是数组（曾按 {items,total} 读取，导致右侧“该患者历史文书”永远空列表） */
+    if (Array.isArray(data)) {
+      return { items: data, total: data.length } as ListDocRecordsResponse;
     }
-    return response.data;
+    return data;
   } catch (error) {
     logger.error('获取文书记录列表失败', error);
     throw error;

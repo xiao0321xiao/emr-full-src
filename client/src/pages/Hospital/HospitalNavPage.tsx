@@ -1,10 +1,14 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
-  Building2,
-  FileText,
+  Hospital,
+  ClipboardPlus,
+  ScanLine,
+  HeartHandshake,
+  Boxes,
+  Biohazard,
+  MonitorSmartphone,
   FlaskConical,
-  Image,
   Radio,
   Heart,
   Syringe,
@@ -15,22 +19,19 @@ import {
   AlertTriangle,
   FileCheck,
   CalendarCheck,
-  Monitor,
   Smartphone,
   Stethoscope,
   Users,
   BedDouble,
   Scissors,
   Bell,
-  Clock,
   ChevronRight,
   ClipboardList,
   Gauge,
 } from 'lucide-react';
-import { Badge } from '@client/src/components/ui/badge';
-import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Checkbox } from '@client/src/components/ui/checkbox';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import {
   Dialog,
   DialogContent,
@@ -59,11 +60,11 @@ interface CategorySection {
 const defaultQuickNames = ['HIS系统', 'EMR电子病历', 'LIS检验', 'PACS影像'];
 
 const allQuickSystems = [
-  { name: 'HIS系统', path: '/his', icon: <Building2 size={18} />, color: 'bg-blue-600' },
-  { name: 'EMR电子病历', path: '/hospital/emr', icon: <FileText size={18} />, color: 'bg-indigo-600' },
+  { name: 'HIS系统', path: '/his', icon: <Hospital size={18} />, color: 'bg-blue-600' },
+  { name: 'EMR电子病历', path: '/hospital/emr', icon: <ClipboardPlus size={18} />, color: 'bg-indigo-600' },
   { name: '住院工作站', path: '/hospital/inpatient-station', icon: <BedDouble size={18} />, color: 'bg-emerald-600' },
   { name: 'LIS检验', path: '/hospital/lis', icon: <FlaskConical size={18} />, color: 'bg-emerald-600' },
-  { name: 'PACS影像', path: '/hospital/pacs', icon: <Image size={18} />, color: 'bg-cyan-600' },
+  { name: 'PACS影像', path: '/hospital/pacs', icon: <ScanLine size={18} />, color: 'bg-cyan-600' },
   { name: 'RIS放射系统', path: '/hospital/ris', icon: <Radio size={18} />, color: 'bg-teal-600' },
   { name: 'NIS护理系统', path: '/hospital/nis', icon: <Heart size={18} />, color: 'bg-indigo-600' },
   { name: '手术麻醉系统', path: '/hospital/or', icon: <Syringe size={18} />, color: 'bg-violet-600' },
@@ -95,10 +96,10 @@ const categories: CategorySection[] = [
     accent: 'border-l-blue-600',
     systems: [
       {
-        name: '奶龙国第一人民医院 HIS',
+        name: '奶龙国奶蛙市第一人民医院 HIS',
         description: '住院/门诊/收费/药房 一体化医院信息管理',
         path: '/his',
-        icon: <Building2 size={28} />,
+        icon: <Hospital size={28} />,
         color: 'from-[#1a365d] to-[#2c5282]',
         iconBg: 'bg-blue-500/20',
       },
@@ -106,7 +107,7 @@ const categories: CategorySection[] = [
          name: 'EMR 电子病历',
          description: '电子病历书写、医嘱处方、检查检验结果',
          path: '/hospital/emr',
-         icon: <FileText size={28} />,
+         icon: <ClipboardPlus size={28} />,
          color: 'from-[#1e3a5f] to-[#2b6cb0]',
          iconBg: 'bg-indigo-500/20',
        },
@@ -118,14 +119,22 @@ const categories: CategorySection[] = [
          color: 'from-[#0369a1] to-[#0ea5e9]',
          iconBg: 'bg-sky-500/20',
        },
-       {
-         name: '住院工作站',
-         description: '办理住院·住院医嘱·病程记录·住院管理',
-         path: '/hospital/inpatient-station',
-         icon: <BedDouble size={28} />,
-         color: 'from-[#065f46] to-[#059669]',
-         iconBg: 'bg-emerald-500/20',
-       },
+      {
+        name: '住院工作站',
+        description: '住院管理·病历文书·知情同意·医嘱处方',
+        path: '/hospital/inpatient-station',
+        icon: <BedDouble size={28} />,
+        color: 'from-[#065f46] to-[#047857]',
+        iconBg: 'bg-emerald-500/20',
+      },
+      {
+        name: '门诊工作站',
+        description: '在线咨询·医技预约·挂号端配置·账号管理',
+        path: '/hospital/outpatient',
+        icon: <Stethoscope size={28} />,
+        color: 'from-[#7c2d12] to-[#c2410c]',
+        iconBg: 'bg-orange-500/20',
+      },
      ],
    },
   {
@@ -145,7 +154,7 @@ const categories: CategorySection[] = [
         name: 'PACS 影像系统',
         description: 'CT/核磁/X光/超声影像存储调阅',
         path: '/hospital/pacs',
-        icon: <Image size={28} />,
+        icon: <ScanLine size={28} />,
         color: 'from-[#0e7490] to-[#0891b2]',
         iconBg: 'bg-cyan-500/20',
       },
@@ -168,7 +177,7 @@ const categories: CategorySection[] = [
         name: 'NIS 护理系统',
         description: '医嘱执行、护理记录、排班',
         path: '/hospital/nis',
-        icon: <Heart size={28} />,
+        icon: <HeartHandshake size={28} />,
         color: 'from-[#4338ca] to-[#4f46e5]',
         iconBg: 'bg-indigo-500/20',
       },
@@ -176,7 +185,7 @@ const categories: CategorySection[] = [
         name: '手术麻醉系统',
         description: '手术排班、麻醉记录、术中用药',
         path: '/hospital/or',
-        icon: <Syringe size={28} />,
+        icon: <Scissors size={28} />,
         color: 'from-[#6d28d9] to-[#7c3aed]',
         iconBg: 'bg-violet-500/20',
       },
@@ -207,7 +216,7 @@ const categories: CategorySection[] = [
         name: 'HRP 医院资源',
         description: '人力、财务、物资、设备、成本核算',
         path: '/hospital/hrp',
-        icon: <Wallet size={28} />,
+        icon: <Boxes size={28} />,
         color: 'from-[#b45309] to-[#d97706]',
         iconBg: 'bg-amber-500/20',
       },
@@ -223,7 +232,7 @@ const categories: CategorySection[] = [
         name: '院感控制系统',
         description: '院内感染监测、传染病上报、抗菌药物管控',
         path: '/hospital/infection',
-        icon: <AlertTriangle size={28} />,
+        icon: <Biohazard size={28} />,
         color: 'from-[#166534] to-[#16a34a]',
         iconBg: 'bg-green-500/20',
       },
@@ -251,20 +260,12 @@ const categories: CategorySection[] = [
         iconBg: 'bg-pink-500/20',
       },
       {
-        name: '自助机系统',
-        description: '自助挂号/缴费/打印',
-        path: '/hospital/kiosk',
-        icon: <Monitor size={28} />,
+        name: '患者挂号端',
+        description: '患者自助预约挂号、查看电子住院证与住院证信息',
+        path: '/patient',
+        icon: <MonitorSmartphone size={28} />,
         color: 'from-[#0f766e] to-[#14b8a6]',
         iconBg: 'bg-teal-500/20',
-      },
-      {
-        name: '掌上医院',
-        description: '线上问诊、在线开方、报告查询',
-        path: '/hospital/mobile',
-        icon: <Smartphone size={28} />,
-        color: 'from-[#7c2d12] to-[#c2410c]',
-        iconBg: 'bg-orange-500/20',
       },
     ],
   },
@@ -342,62 +343,83 @@ export default function HospitalNavPage() {
   };
 
   return (
-    <div className="min-h-screen bg-slate-100">
-      {/* 顶部深蓝色头部 */}
-      <header className="bg-gradient-to-r from-[#1a365d] via-[#2c5282] to-[#1a365d] text-white">
-        <div className="max-w-7xl mx-auto px-6 py-8">
-          <div className="flex items-start justify-between">
-            <div className="flex items-center gap-4">
-              <div className="w-14 h-14 rounded-full bg-white/10 backdrop-blur flex items-center justify-center">
-                <Building2 size={36} className="text-blue-300" />
+    <div className="min-h-screen bg-[#f3f6fb]">
+      <header className="relative mx-auto max-w-[1240px] px-6 pt-6">
+        <div className="relative overflow-hidden rounded-[28px] border border-slate-200/80 bg-white px-8 py-7 shadow-[0_24px_70px_-46px_rgba(15,42,74,0.45)]">
+          <div className="pointer-events-none absolute -right-20 -top-24 h-72 w-72 rounded-full bg-blue-200/35 blur-3xl" />
+          <div className="pointer-events-none absolute -bottom-24 left-1/3 h-64 w-64 rounded-full bg-cyan-100/40 blur-3xl" />
+          <div
+            className="pointer-events-none absolute inset-0 opacity-[0.04]"
+            style={{
+              backgroundImage:
+                'linear-gradient(rgba(15,42,74,.7) 1px, transparent 1px), linear-gradient(90deg, rgba(15,42,74,.7) 1px, transparent 1px)',
+              backgroundSize: '44px 44px',
+            }}
+          />
+          <div className="relative flex flex-col gap-6 md:flex-row md:items-center">
+            <div className="flex min-w-0 items-center gap-5">
+              <div className="relative shrink-0">
+                <span className="absolute -inset-3 rounded-full bg-blue-200/40 blur-xl" aria-hidden="true" />
+                <img
+                  src={nailongEmblem}
+                  alt="奶龙国奶蛙市第一人民医院院徽"
+                  className="relative h-[82px] w-[82px] rounded-full bg-white object-cover ring-[5px] ring-white shadow-[0_16px_34px_-20px_rgba(15,42,74,0.55)]"
+                />
               </div>
-              <div>
-                <h1 className="text-3xl font-bold tracking-wide">
-                  奶龙国第一人民医院
-                </h1>
-                <p className="text-blue-200 text-base mt-1">
-                  数字化医院一站式工作台
-                </p>
+              <div className="min-w-0">
+                <div className="inline-grid max-w-full grid-cols-[min-content]">
+                  <h1 className="whitespace-nowrap text-[clamp(20px,2.5vw,31px)] font-bold leading-tight tracking-[0.1em] text-slate-900">
+                    奶龙国奶蛙市第一人民医院HIS系统
+                  </h1>
+                  <p
+                    className="mt-2 flex w-full items-baseline justify-between font-extrabold uppercase leading-snug text-[#0b1220]"
+                    style={{ fontSize: 'max(11px, calc(clamp(20px, 2.5vw, 31px) * 0.47))', letterSpacing: '-0.05em' }}
+                    aria-label="NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL HIS SYSTEM"
+                  >
+                    <span>NAILONGGUO</span>
+                    <span>NAIWA</span>
+                    <span>CITY</span>
+                    <span>FIRST</span>
+                    <span>PEOPLE&apos;S</span>
+                    <span>HOSPITAL</span>
+                    <span>HIS</span>
+                    <span>SYSTEM</span>
+                  </p>
+                </div>
               </div>
             </div>
-            <div className="text-right flex flex-col items-end gap-2">
+            <div className="flex flex-1 flex-col items-start gap-3 md:items-end">
               <Link
                 to="/"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-blue-200 bg-white/10 hover:bg-white/20 rounded-lg border border-white/10 transition-colors"
+                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
               >
-                ← 返回心理测评助手
+                ← 返回心理测评
               </Link>
-              <div>
-                <div className="text-3xl font-mono font-light text-blue-100">
+              <div className="text-left md:text-right">
+                <div className="font-mono text-[27px] font-semibold tracking-[0.12em] text-slate-900">
                   {formatTime(currentTime)}
                 </div>
-                <div className="text-sm text-blue-300 mt-1">
-                  {formatDate(currentTime)}
-                </div>
+                <div className="mt-1 text-xs text-slate-500">{formatDate(currentTime)}</div>
               </div>
             </div>
           </div>
-        </div>
 
-        {/* 数据概览条 */}
-        <div className="max-w-7xl mx-auto px-6 pb-6">
-          <div className="grid grid-cols-4 gap-3">
+          {/* 数据概览：与院名同一白色底，减少页面碎块 */}
+          <div className="relative mt-7 grid grid-cols-2 gap-3 border-t border-slate-100 pt-5 lg:grid-cols-4">
             {statsData.map((stat, index) => (
               <div
                 key={index}
-                className="bg-white/10 backdrop-blur-sm rounded-xl p-4 border border-white/10"
+                className="flex items-center gap-3 rounded-2xl border border-slate-100 bg-slate-50/80 px-4 py-3 transition hover:border-blue-100 hover:bg-blue-50/60"
               >
-                <div className="flex items-center gap-3">
-                  <div className={`w-10 h-10 rounded-lg ${stat.bg} flex items-center justify-center`}>
-                    <span className={stat.color}>{stat.icon}</span>
-                  </div>
-                  <div>
-                    <div className="text-2xl font-bold text-white">{stat.value}</div>
-                    <div className="text-xs text-blue-200">{stat.label}</div>
-                  </div>
+                <div className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${stat.bg} ${stat.color}`}>
+                  {stat.icon}
                 </div>
-                <div className={`text-xs mt-2 ${stat.positive ? 'text-emerald-300' : 'text-amber-300'}`}>
-                  {stat.change} 较昨日
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="text-[22px] font-bold leading-none text-slate-900">{stat.value}</span>
+                    <span className="truncate text-[11px] text-slate-500">{stat.label}</span>
+                  </div>
+                  <div className="mt-1 text-[10px] text-slate-400">{stat.change} 较昨日</div>
                 </div>
               </div>
             ))}
@@ -405,85 +427,83 @@ export default function HospitalNavPage() {
         </div>
       </header>
 
-      <main className="max-w-7xl mx-auto px-6 py-6 space-y-6">
+      <main className="relative mx-auto max-w-[1240px] space-y-6 px-6 py-6">
         {/* 快捷入口 */}
         <section>
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="text-lg font-bold text-slate-800 flex items-center gap-2">
-              <span className="w-1 h-5 bg-blue-600 rounded-full" />
+          <div className="mb-3 flex items-center justify-between">
+            <h2 className="flex items-center gap-2 text-[17px] font-bold text-slate-800">
+              <span className="h-4 w-1 rounded-full bg-blue-600" />
               我的快捷入口
             </h2>
             <button
               type="button"
               onClick={openCustomDialog}
-              className="text-sm text-blue-600 hover:text-blue-700 flex items-center"
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium text-blue-600 transition hover:bg-blue-50 hover:text-blue-700"
             >
-              自定义 <ChevronRight size={14} />
+              自定义 <ChevronRight size={13} />
             </button>
           </div>
-          <div className="grid grid-cols-4 gap-3">
-            {quickItems.map((item, index) => (
-              <Link
-                key={index}
-                to={item.path}
-                className="flex items-center gap-3 p-4 bg-white rounded-xl shadow-sm hover:shadow-md hover:-translate-y-0.5 transition-all border border-slate-100"
-              >
-                <div className={`w-11 h-11 rounded-lg ${item.color} flex items-center justify-center text-white`}>
-                  {item.icon}
-                </div>
-                <div>
-                  <div className="font-semibold text-slate-800">{item.name}</div>
-                  <div className="text-xs text-slate-500">立即进入</div>
-                </div>
-              </Link>
-            ))}
+          <div className="rounded-2xl border border-slate-200/70 bg-white p-2.5 shadow-[0_16px_46px_-38px_rgba(15,42,74,0.6)]">
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
+              {quickItems.map((item, index) => (
+                <Link
+                  key={index}
+                  to={item.path}
+                  className="group flex items-center gap-3.5 rounded-xl px-3.5 py-3 transition hover:bg-blue-50/60"
+                >
+                  <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${item.color} text-white shadow-sm transition group-hover:scale-105`}>
+                    {item.icon}
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-[13px] font-semibold text-slate-800 group-hover:text-blue-700">{item.name}</div>
+                    <div className="mt-0.5 text-[11px] text-slate-400">立即进入</div>
+                  </div>
+                  <ChevronRight size={15} className="shrink-0 text-slate-300 transition group-hover:translate-x-0.5 group-hover:text-blue-500" />
+                </Link>
+              ))}
+            </div>
           </div>
         </section>
 
-        {/* 系统分类 */}
+        {/* 系统分类：每个分类收进一张底板，避免满屏漂浮卡片 */}
         {categories.map((category, catIndex) => (
-          <section key={catIndex}>
-            <div className="flex items-end justify-between mb-3">
-              <div>
-                <h2 className={`text-lg font-bold text-slate-800 flex items-center gap-2 pl-3 border-l-4 ${category.accent}`}>
+          <section
+            key={catIndex}
+            className="rounded-[24px] border border-slate-200/70 bg-white p-5 shadow-[0_20px_56px_-44px_rgba(15,42,74,0.65)]"
+          >
+            <div className="mb-4 flex items-end justify-between gap-3">
+              <div className="min-w-0">
+                <h2 className={`flex items-center gap-2 border-l-[3px] pl-3 text-[17px] font-bold text-slate-800 ${category.accent}`}>
                   {category.title}
                 </h2>
-                <p className="text-sm text-slate-500 mt-1 pl-3">{category.subtitle}</p>
+                <p className="mt-1 pl-3 text-xs text-slate-500">{category.subtitle}</p>
               </div>
-              <Badge variant="secondary" className="text-xs">
+              <span className="shrink-0 rounded-full bg-slate-50 px-2.5 py-1 text-[11px] font-medium text-slate-500 ring-1 ring-slate-100">
                 {category.systems.length} 个系统
-              </Badge>
+              </span>
             </div>
-            <div className="grid grid-cols-4 gap-4">
+            <div className={`grid grid-cols-2 gap-3 ${category.systems.length <= 2 ? 'lg:grid-cols-2' : category.systems.length === 3 ? 'lg:grid-cols-3' : category.systems.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-5'}`}>
               {category.systems.map((system, sysIndex) => (
                 <Link
                   key={sysIndex}
                   to={system.path}
-                  className="group bg-white rounded-xl shadow-sm hover:shadow-lg hover:-translate-y-1 transition-all duration-200 overflow-hidden border border-slate-100"
+                  className="group relative flex min-h-[112px] items-start gap-3.5 overflow-hidden rounded-[18px] border border-slate-200/80 bg-white p-4 transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-200 hover:shadow-[0_20px_44px_-32px_rgba(15,42,74,0.55)]"
                 >
-                  <div className={`h-2 bg-gradient-to-r ${system.color}`} />
-                  <CardContent className="p-5">
-                    <div className="flex items-start gap-4">
-                      <div className={`w-12 h-12 rounded-xl bg-gradient-to-br ${system.color} flex items-center justify-center text-white shadow-md flex-shrink-0 group-hover:scale-110 transition-transform`}>
-                        {system.icon}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <h3 className="font-bold text-slate-800 group-hover:text-blue-700 transition-colors truncate">
-                          {system.name}
-                        </h3>
-                        <p className="text-xs text-slate-500 mt-1 leading-relaxed line-clamp-2">
-                          {system.description}
-                        </p>
-                      </div>
+                  <div className={`relative flex h-[52px] w-[52px] shrink-0 items-center justify-center overflow-hidden rounded-[16px] bg-gradient-to-br ${system.color} text-white shadow-[0_14px_28px_-16px_rgba(15,42,74,0.75)] ring-1 ring-white/35 transition-transform duration-200 group-hover:scale-105`}>
+                    <span className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_28%_18%,rgba(255,255,255,0.5),transparent_58%)]" />
+                    <span className="relative z-10 drop-shadow-sm">{system.icon}</span>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-center justify-between gap-1">
+                      <h3 className="line-clamp-2 text-[13.5px] font-semibold leading-snug text-slate-800 transition-colors group-hover:text-blue-700">
+                        {system.name}
+                      </h3>
+                      <ChevronRight size={14} className="shrink-0 text-slate-300 transition-all group-hover:translate-x-0.5 group-hover:text-blue-500" />
                     </div>
-                    <div className="mt-4 flex items-center justify-between">
-                      <span className="text-xs text-slate-400 flex items-center gap-1">
-                        <Clock size={12} />
-                        点击进入
-                      </span>
-                      <ChevronRight size={16} className="text-slate-300 group-hover:text-blue-500 group-hover:translate-x-1 transition-all" />
-                    </div>
-                  </CardContent>
+                    <p className="mt-1.5 line-clamp-2 text-[11.5px] leading-relaxed text-slate-500">
+                      {system.description}
+                    </p>
+                  </div>
                 </Link>
               ))}
             </div>
@@ -546,11 +566,12 @@ export default function HospitalNavPage() {
 
         {/* 底部信息 */}
         <footer className="text-center text-xs text-slate-400 pt-4 pb-8">
-          <p>奶龙国第一人民医院 · 数字化医院整体解决方案</p>
+          <p>奶龙国奶蛙市第一人民医院 · 数字化医院整体解决方案</p>
           <p className="mt-1">
             共 {categories.reduce((sum, c) => sum + c.systems.length, 0)} 个业务系统 · 全院一体化
           </p>
         </footer>
+
       </main>
     </div>
   );

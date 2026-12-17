@@ -1,0 +1,47 @@
+<span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 16px;">附件一</span><span style="font-family: SimSun; font-size: 15px;">
+</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 16px;">&nbsp;</span><span style="font-family: SimSun; font-size: 15px;">
+</span><div style="text-align: center;"><span style="font-family: SimSun; text-align: center; color: rgb(31, 34, 41); font-weight: 600; font-size: 22px;">自愿住院同意书</span></div><table cellspacing="0" cellpadding="0" border="0" style="border-top: 1px solid rgb(0, 0, 0); border-left: 1px solid rgb(0, 0, 0); width: 682px;"><colgroup><col width="85.25"><col width="85.25"><col width="85.25"><col width="85.25"><col width="85.25"><col width="85.25"><col width="85.25"><col width="85.25"></colgroup><tbody><tr style="height: 42px;"><td colspan="1" rowspan="1" style="border-right: 1px solid rgb(0, 0, 0); border-bottom: 1px solid rgb(0, 0, 0); vertical-align: top;"><div style="text-align: center;"><span style="font-family: SimSun; text-align: center; color: rgb(31, 34, 41); font-size: 12px;">患者姓名</span></div></td><td colspan="1" rowspan="1" style="border-right: 1px solid rgb(0, 0, 0); border-bottom: 1px solid rgb(0, 0, 0); vertical-align: top;"><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 15px;">　　</span></td><td colspan="1" rowspan="1" style="border-right: 1px solid rgb(0, 0, 0); border-bottom: 1px solid rgb(0, 0, 0); vertical-align: top;"><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 12px;">性别</span></td><td colspan="1" rowspan="1" style="border-right: 1px solid rgb(0, 0, 0); border-bottom: 1px solid rgb(0, 0, 0); vertical-align: top;"><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 15px;">女</span></td><td colspan="1" rowspan="1" style="border-right: 1px solid rgb(0, 0, 0); border-bottom: 1px solid rgb(0, 0, 0); vertical-align: top;"><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 12px;">年龄</span></td><td colspan="1" rowspan="1" style="border-right: 1px solid rgb(0, 0, 0); border-bottom: 1px solid rgb(0, 0, 0); vertical-align: top;"><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 15px;">17</span></td><td colspan="1" rowspan="1" style="border-right: 1px solid rgb(0, 0, 0); border-bottom: 1px solid rgb(0, 0, 0); vertical-align: top;"><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 12px;">住院号</span></td><td colspan="1" rowspan="1" style="border-right: 1px solid rgb(0, 0, 0); border-bottom: 1px solid rgb(0, 0, 0); vertical-align: top;"><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 10px;">ZY202612109925</span></td></tr><tr style="height: 61px;"><td colspan="8" rowspan="1" style="border-right: 1px solid rgb(0, 0, 0); border-bottom: 1px solid rgb(0, 0, 0); vertical-align: top;"><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 12px;">尊敬的病人、患者家属：
+　　您好！感谢您对我们的信任和支持。作为自愿入院患者，向您告知如下信息：</span></td></tr><tr style="height: 853px;"><td colspan="8" rowspan="1" style="border-right: 1px solid rgb(0, 0, 0); border-bottom: 1px solid rgb(0, 0, 0); vertical-align: top;"><span style="font-family: SimSun; color: rgb(31, 34, 41); font-weight: 600; font-size: 12px;">诊断与治疗</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 12px;">
+　　您对医师提出的诊断及治疗方案享有选择权和决定权。如果医师认为您的选择从医学的角度对您不利时，医师将与您进行解释和协商、帮助您选择最适当的治疗。如果您与医师在治疗问题上不能达成基本一致的意见，您可以选择终止治疗关系。</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 12px;">
+
+</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-weight: 600; font-size: 12px;">信息公开</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 12px;">
+　　您或者监护人可以查阅、复制病历资料；但是，患者查阅、复制病历资料可能对其治疗产生不利影响的除外。您或者监护人可以在我院最后一次门诊或者最近一次出院后的2年内向医疗机构索要门诊或者住院治疗的书面诊断结论。您本人索要书面诊断结论时，必须提交有效身份证明及写明索要的理由的申请书；监护人索要书面复核诊断结论时，必须提交有效身份证明、与患者代理关系的法定证明材料，以及写明索要的理由的申请书。</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 12px;">
+
+</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-weight: 600; font-size: 12px;">通讯与会客</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 12px;">
+　　您在住院期间享有通讯和会见探访者等权利，但当您处在急性发病期或者为了避免妨碍治疗时，该权利可能暂时性受到限制。</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 12px;">
+
+</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-weight: 600; font-size: 12px;">约束与隔离</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 12px;">
+　　如果您在住院期间发生或者将要发生伤害自身、危害他人安全、扰乱医疗秩序的行为，院方在没有其他可替代措施的情况下，将可能暂时对您实施约束、隔离等保护性医疗措施，并在实施后告知您的负有监护责任的近亲属。</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 12px;">
+
+</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-weight: 600; font-size: 12px;">出院</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-weight: 600; font-size: 12px;">
+</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 12px;">　　您在住院期间可以随时提出申请出院，经医生检查确定可以出院后，您可以自行或者委托您的监护人办理出院手续。如果医生检查后认为您的病情不宜出院，会将不宜出院的理由告知您本人及监护人。如果您本人或者您的监护人仍然要求出院，须签署书面的《出院病人告知书》，方可办理自动出院手续，院方将在告知书中提出出院以后的医学建议。</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 12px;">
+
+</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-weight: 600; font-size: 12px;">其他注意事项：</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 12px;">
+
+</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-weight: 600; font-size: 12px;">
+</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-weight: 600; font-size: 14px;">
+为了您能尽快熟悉我院病区环境，积极配合治疗，早日康复，特此为您介绍病区管理的规章制度，请予合作。</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-weight: 600; font-size: 16px;">
+</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 12px;">
+</span></td></tr><tr style="height: 251px;"><td colspan="8" rowspan="1" style="border-right: 1px solid rgb(0, 0, 0); border-bottom: 1px solid rgb(0, 0, 0); vertical-align: top;"><span style="font-family: SimSun; color: rgb(31, 34, 41); font-weight: 600; font-size: 14px;">
+患者意见：</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 16px;">
+</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 14px;">　　本人（姓名）　　　　　　经医生检查评估，诊断为精神障碍 。医院工作人员（姓名）　　　 已向我充分告知我的病情以及我住院期间的权利</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 16px;">
+</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 14px;">　　我已知晓并理解入院知情同意书全部内容，我同意在奶龙国第一人民医院接受自愿住院治疗</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 14px;">
+
+
+</span></td></tr><tr style="height: 247px;"><td colspan="8" rowspan="1" style="border-right: 1px solid rgb(0, 0, 0); border-bottom: 1px solid rgb(0, 0, 0); vertical-align: top;"><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 14px;">
+患者（年龄大于16岁）签名________________________日期____________________患者监护人姓名__________</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 16px;">
+</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 14px;">患者（患者年龄小于16岁）监护人签名________________日期____________________
+
+
+
+
+</span></td></tr><tr style="height: 351px;"><td colspan="8" rowspan="1" style="border-right: 1px solid rgb(0, 0, 0); border-bottom: 1px solid rgb(0, 0, 0); vertical-align: top;"><span style="font-family: SimSun; color: rgb(31, 34, 41); font-weight: 600; font-size: 14px;">医护人员陈述：</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 16px;">
+</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 14px;">　　我已经将患者目前的病情与诊断，住院时的权利与注意事项向患者详细告知。</span><span style="font-family: SimSun; color: rgb(31, 34, 41); font-size: 14px;">
+
+</span><div style="text-align: right;"><span style="font-family: SimSun; text-align: right; color: rgb(31, 34, 41); font-size: 16px;">
+医护人员签名______________________
+签名日期</span><span style="font-family: SimSun; text-align: right; color: rgb(31, 34, 41); font-size: 14px;">__________</span><span style="font-family: SimSun; text-align: right; color: rgb(31, 34, 41); font-size: 16px;">年</span><span style="font-family: SimSun; text-align: right; color: rgb(31, 34, 41); font-size: 14px;">______</span><span style="font-family: SimSun; text-align: right; color: rgb(31, 34, 41); font-size: 16px;">月</span><span style="font-family: SimSun; text-align: right; color: rgb(31, 34, 41); font-size: 14px;">_______</span><span style="font-family: SimSun; text-align: right; color: rgb(31, 34, 41); font-size: 16px;">日
+
+
+
+</span></div></td></tr></tbody></table><p><br></p>

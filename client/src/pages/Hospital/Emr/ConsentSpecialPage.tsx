@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
-import { getPatientNoLabel, resolvePatientDisplayNo } from '@client/src/utils/patient-info';
+import { getPatientNoLabel, resolvePatientDisplayNo, normalizeDepartmentName } from '@client/src/utils/patient-info';
 import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
@@ -45,6 +45,7 @@ import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
 import {
   xiangyaWrapHtml,
@@ -235,6 +236,7 @@ export default function ConsentSpecialPage() {
           localStorage.removeItem(STORAGE_KEY);
           return initialState;
         }
+        if (parsed.department) parsed.department = normalizeDepartmentName(parsed.department);
         return { ...initialState, ...parsed };
       }
     } catch {
@@ -290,7 +292,7 @@ export default function ConsentSpecialPage() {
       patientName: patient?.name ?? '',
       patientGender: patient?.gender ?? '',
       patientAge: patient ? String(patient.age) : '',
-      department: patient?.department ?? '',
+      department: normalizeDepartmentName(patient?.department ?? ''),
       bedNo: patient?.bedNo ?? '',
       patientNo: resolvePatientDisplayNo(patient),
       diagnosis: formatDiagnosisString(diagItems),
@@ -367,7 +369,7 @@ export default function ConsentSpecialPage() {
       ? `我已详细阅读并理解以上内容，不同意进行本${typeText}。`
       : '拒绝治疗。';
     const refusalStatementHtml = d.patientRefusesTreatment
-      ? `<div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者拒绝治疗声明</div>
+      ? `<div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者拒绝治疗声明</div>
         <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">患者明确表示拒绝接受 ${d.itemName || '上述'}${typeText}。${d.refusedTreatmentDetail ? `拒绝原因/补充说明：${d.refusedTreatmentDetail}。` : ''}医师已充分告知拒绝治疗可能导致的病情加重、并发症甚至危及生命等不良后果，患者仍坚持拒绝，一切后果由患者本人/家属自行承担。</div>`
       : '';
     const refuseReasonHtml = d.consentOpinion === 'refuse' && d.refuseReason
@@ -385,7 +387,7 @@ export default function ConsentSpecialPage() {
         age: d.patientAge,
         patientNo: d.patientNo,
         patientNoLabel: getPatientNoLabel(d.patientNo),
-        department: d.department,
+        department: normalizeDepartmentName(d.department),
         ward: stay.ward,
         bedNo: d.bedNo,
         admissionDate: stay.admissionDate,
@@ -401,7 +403,7 @@ export default function ConsentSpecialPage() {
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">${typeText}项目：</span>${d.itemName || typeText || '—'}
       </div>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">风险及可能发生的并发症</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">风险及可能发生的并发症</div>
       <ul style="margin:8px 0;padding-left:20px;column-count:2;column-gap:24px;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${riskItemsHtml}
         ${otherRiskHtml}
@@ -409,7 +411,7 @@ export default function ConsentSpecialPage() {
 
       ${refusalStatementHtml}
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者/家属意见</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者/家属意见</div>
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">${opinionText}</div>
       ${refuseReasonHtml}
 
@@ -594,7 +596,15 @@ export default function ConsentSpecialPage() {
 
         <Card className="overflow-hidden">
           <CardContent className="p-0">
-            <h1 className="text-2xl font-bold text-center text-slate-800 mb-6">
+            <div className="print:hidden pb-2">
+              <DocumentPrintHeader
+                hospitalName={hospitalName}
+                hospitalEnName={hospitalEnName}
+                title={`${typeText}知情同意书`}
+                showDivider={false}
+              />
+            </div>
+            <h1 className="hidden print:block text-2xl font-bold text-center text-slate-800 mb-6">
               {typeText}知情同意书
             </h1>
 
@@ -656,7 +666,7 @@ export default function ConsentSpecialPage() {
             </div>
 
             <div className="mb-4">
-              <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>临床诊断</label>
+              <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 10 }}>临床诊断</label>
               <div className="print:hidden">
                 <SearchableSelect<DiagnosisOption>
                   items={[...allDiagnosisOptions, ...form.diagnosisItems]}
@@ -717,7 +727,7 @@ export default function ConsentSpecialPage() {
 
             <div className="grid grid-cols-2 gap-4 mb-4">
               <div className="relative">
-                <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>
+                <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 10 }}>
                   检查/治疗项目名称
                 </label>
                 <Input
@@ -758,7 +768,7 @@ export default function ConsentSpecialPage() {
                 )}
               </div>
               <div>
-                <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>项目类型</label>
+                <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 10 }}>项目类型</label>
                 <Select value={form.itemType} onValueChange={(v) => updateField('itemType', v)}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -771,7 +781,7 @@ export default function ConsentSpecialPage() {
             </div>
 
             <div className="mb-4">
-              <label className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>
+              <label className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 10 }}>
                 <AlertTriangle className="w-4 h-4 text-amber-500" />
                 可能存在的风险及并发症
               </label>
@@ -1305,6 +1315,7 @@ export default function ConsentSpecialPage() {
     </div>
   );
 }
+
 
 
 

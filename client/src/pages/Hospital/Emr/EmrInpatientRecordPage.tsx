@@ -23,7 +23,7 @@ import { DatePicker } from '@client/src/components/ui/date-picker';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@client/src/components/ui/select';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { printDocument, buildPrintInfoBar } from './utils/print-utils';
+import { printDocument } from './utils/print-utils';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
@@ -31,6 +31,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 import {
+  EmrDocumentHeader,
   EmrSignatureBlock,
   formatDateTime,
   formatIsoDate,
@@ -122,7 +123,7 @@ const BLANK_INPATIENT_RECORD_TEMPLATE = `【一般情况】
 3.
 `;
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function EmrInpatientRecordPage() {
@@ -297,17 +298,10 @@ export default function EmrInpatientRecordPage() {
       titleLetterSpacing: '0.15em',
       nameBlockWidthRatio: 0.8,
     })}
-    ${buildPrintInfoBar([
-      { label: '姓名', value: patient?.name || '' },
-      { label: '性别', value: patient?.gender || '' },
-      { label: '年龄', value: formatAge(patient?.age) },
-      { label: '科别', value: patient?.department || '' },
-      { label: '病区', value: ward || '' },
-      { label: '床号', value: bedNo || '' },
-      { label: patientNoLabel, value: patientNo },
-      { label: '入院日期', value: admitDateStr },
-      { label: '出院日期', value: formatDateTime(patient?.dischargeDate) },
-    ], 6)}
+    <div class="print-patient-bar">
+      <span>姓名：${esc(patient?.name || '')}　性别：${esc(patient?.gender || '')}　年龄：${formatAge(patient?.age)}　科别：${esc(patient?.department || '')}　病区：${esc(ward || '')}　床号：${esc(bedNo)}</span>
+      <span>${patientNoLabel}：${esc(patientNo)}　入院日期：${esc(admitDateStr)}</span>
+    </div>
   </div>
   <div class="print-body">${contentHtml}</div>
   <div class="print-sign-block">
@@ -381,22 +375,20 @@ export default function EmrInpatientRecordPage() {
       <Card className="print:hidden">
         <CardHeader className="py-3 px-4 border-b border-slate-200">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center shrink-0">
+            <div className="flex items-center gap-4">
+              <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
                 <User className="w-6 h-6 text-blue-600" />
               </div>
-              <div className="min-w-0">
-                <div className="font-bold text-slate-800 text-lg whitespace-nowrap">
+              <div>
+                <div className="font-bold text-slate-800 text-lg">
                   {patient?.name || '未选择'}
-                  {patient && <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {formatAge(patient?.age)}</span>}
+                  <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {formatAge(patient?.age)}</span>
                 </div>
-                {patient && (
                 <div className="text-sm text-slate-500 flex items-center gap-3">
                   <span><BedDouble className="w-3 h-3 inline mr-1" />{patient?.bedNo || '-'} 床</span>
                   <span><Calendar className="w-3 h-3 inline mr-1" />入院：{patient?.admissionDate || '-'}</span>
                   <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</span>
                 </div>
-                )}
               </div>
             </div>
             <div className="flex items-center gap-2">
@@ -482,12 +474,13 @@ export default function EmrInpatientRecordPage() {
         </CardHeader>
         <CardContent>
           <div data-print-content className={`max-w-4xl mx-auto bg-white rounded-lg p-8 print:border-0 print:shadow-none ${isEditing ? 'border border-slate-200' : 'border-2'}`} style={!isEditing ? { borderColor: '#2563eb', boxShadow: '0 4px 12px rgba(0,0,0,0.08)' } : {}}>
+            <EmrDocumentHeader title="住院病历" patient={patient} />
             {/* 打印抬头 */}
             <div className="hidden print:flex items-center justify-between pb-4 mb-4 border-b-2 border-slate-800">
               <div className="flex items-center gap-3">
                 <Image src={nailongEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
                 <div>
-              <div className="text-3xl font-bold text-slate-900">奶龙国第一人民医院</div>
+              <div className="text-3xl font-bold text-slate-900">奶龙国奶蛙市第一人民医院</div>
                    <div
                      className="text-xs text-slate-600 mt-0.5"
                      style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
@@ -498,10 +491,10 @@ export default function EmrInpatientRecordPage() {
               </div>
                 <div className="text-right text-xs text-slate-600">
                   <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{formatAge(patient?.age)}</div>
-                  <div>{formatPatientLine({ department: patient?.department, ward: patient?.ward, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+                  <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
                 </div>
             </div>
-            <h2 className="text-2xl font-bold text-center text-slate-800 mb-6">住 院 病 历</h2>
+            <h2 className="hidden print:block text-2xl font-bold text-center text-slate-800 mb-6">住 院 病 历</h2>
             {isEditing ? (
               <div>
                 <div className="flex flex-wrap items-center justify-between gap-2 mb-2 print:hidden">
@@ -571,13 +564,13 @@ export default function EmrInpatientRecordPage() {
             <div className="flex items-center gap-3">
               <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
               <div>
-                 <div className="print-hospital-name">奶龙国第一人民医院</div>
+                 <div className="print-hospital-name">奶龙国奶蛙市第一人民医院</div>
                  <div className="print-hospital-en">{HOSPITAL_EN}</div>
               </div>
             </div>
             <div className="print-patient-info">
               <div>姓名：{patient?.name || ''} &nbsp; 性别：{patient?.gender || ''} &nbsp; 年龄：{formatAge(patient?.age)}</div>
-              <div>{formatPatientLine({ department: patient?.department, ward: patient?.ward, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
+              <div>{formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo })}</div>
             </div>
           </div>
 

@@ -18,7 +18,6 @@ import {
 import type { DocRecord, HisNurseSchedule } from '@shared/api.interface';
 import { emrDocs, his } from '@client/src/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
-import { Badge } from '@client/src/components/ui/badge';
 import { Button } from '@client/src/components/ui/button';
 import {
   Table,
@@ -41,29 +40,28 @@ interface StatCardProps {
 function StatCard({ icon, value, label, change, iconBg, iconColor }: StatCardProps) {
   const changePositive = (change ?? 0) >= 0;
   return (
-    <Card className="overflow-hidden hover:shadow-md transition-shadow">
-      <CardContent className="p-4">
-        <div className="flex items-start justify-between">
-          <div className={`w-10 h-10 rounded-lg ${iconBg} flex items-center justify-center`}>
-            <span className={iconColor}>{icon}</span>
-          </div>
-          {change !== undefined && (
-            <span
-              className={`flex items-center gap-0.5 text-xs font-medium ${
-                changePositive ? 'text-emerald-600' : 'text-red-500'
-              }`}
-            >
-              {changePositive ? <TrendingUp className="w-3 h-3" /> : <TrendingDown className="w-3 h-3" />}
-              {Math.abs(change).toFixed(1)}%
-            </span>
-          )}
+    <div className="group relative overflow-hidden rounded-2xl border border-slate-100 bg-white px-4 py-4 shadow-[0_10px_30px_-26px_rgba(15,42,74,0.55)] transition-all hover:-translate-y-0.5 hover:shadow-[0_18px_38px_-28px_rgba(15,42,74,0.6)]">
+      <div className={`absolute inset-x-0 top-0 h-[3px] ${iconBg}`} />
+      <div className="flex items-center gap-3">
+        <div className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${iconBg}`}>
+          <span className={iconColor}>{icon}</span>
         </div>
-        <div className="mt-3">
-          <div className="text-2xl font-bold text-slate-800">{value}</div>
-          <div className="text-sm text-slate-500 mt-0.5">{label}</div>
+        <div className="min-w-0 flex-1">
+          <div className="text-[24px] font-bold leading-none tracking-tight text-slate-800">{value}</div>
+          <div className="mt-1.5 truncate text-[12px] text-slate-500">{label}</div>
         </div>
-      </CardContent>
-    </Card>
+        {change !== undefined && (
+          <span
+            className={`flex shrink-0 items-center gap-0.5 rounded-full px-2 py-1 text-[11px] font-medium ${
+              changePositive ? 'bg-emerald-50 text-emerald-600' : 'bg-red-50 text-red-500'
+            }`}
+          >
+            {changePositive ? <TrendingUp className="h-3 w-3" /> : <TrendingDown className="h-3 w-3" />}
+            {Math.abs(change).toFixed(1)}%
+          </span>
+        )}
+      </div>
+    </div>
   );
 }
 
@@ -76,16 +74,17 @@ function toLocalDateString(d: Date): string {
   return `${y}-${m}-${day}`;
 }
 
+function formatChineseDate(d: Date): string {
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}年${p(d.getMonth() + 1)}月${p(d.getDate())}日`;
+}
+
 function formatDateTime(value?: string): string {
   if (!value) return '—';
   const d = new Date(value);
   if (Number.isNaN(d.getTime())) return '—';
-  return d.toLocaleString('zh-CN', {
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}年${p(d.getMonth() + 1)}月${p(d.getDate())}日 ${p(d.getHours())}时${p(d.getMinutes())}分`;
 }
 
 function getDepartment(record: DocRecord): string {
@@ -187,92 +186,108 @@ export default function EmrDashboardPage() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5 pb-6">
       {/* 页面标题 */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 md:gap-0">
-        <div className="flex items-center gap-3">
-          <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center">
-            <BarChart3 className="w-5 h-5 text-white" />
+      <div className="relative overflow-hidden rounded-[22px] bg-gradient-to-r from-[#102b4d] via-[#174a7c] to-[#1f7a83] px-6 py-5 text-white shadow-[0_24px_60px_-42px_rgba(15,42,74,0.85)]">
+        <div className="pointer-events-none absolute -right-10 -top-16 h-48 w-48 rounded-full bg-white/10 blur-2xl" />
+        <div className="pointer-events-none absolute -bottom-20 right-32 h-40 w-40 rounded-full bg-cyan-300/10 blur-2xl" />
+        <div className="relative flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/20 backdrop-blur">
+              <BarChart3 className="h-5 w-5 text-white" />
+            </div>
+            <div>
+              <h1 className="text-[22px] font-bold tracking-wide">EMR 工作台</h1>
+              <p className="mt-0.5 text-[13px] text-blue-100/80">待办病历 · 质控统计 · 今日提醒</p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-bold text-slate-800">EMR 工作台</h1>
-            <p className="text-sm text-slate-500">待办病历 · 质控统计 · 今日提醒</p>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/10 px-3 py-1.5 text-xs text-blue-50 backdrop-blur">
+              <Calendar className="h-3.5 w-3.5" />
+              {formatChineseDate(new Date())}
+            </span>
           </div>
-        </div>
-        <div className="flex items-center gap-2">
-          <Badge variant="outline" className="gap-1 text-slate-600">
-            <Calendar className="w-4 h-4" />
-             {new Date().toLocaleDateString('zh-CN')}
-          </Badge>
         </div>
       </div>
 
       {/* 统计卡片 */}
-      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <StatCard
           icon={<FileText className="w-5 h-5" />}
           value={loading ? '—' : stats.pending.length}
           label="待完成病历"
-          iconBg="bg-blue-100"
+          iconBg="bg-blue-50"
           iconColor="text-blue-600"
         />
         <StatCard
           icon={<CheckCircle className="w-5 h-5" />}
           value={loading ? '—' : stats.completedThisMonth.length}
           label="本月已完成"
-          iconBg="bg-emerald-100"
+          iconBg="bg-emerald-50"
           iconColor="text-emerald-600"
         />
         <StatCard
           icon={<AlertTriangle className="w-5 h-5" />}
           value={loading ? '—' : stats.overdue.length}
           label={`超 ${OVERDUE_HOURS} 小时未完成`}
-          iconBg="bg-amber-100"
+          iconBg="bg-amber-50"
           iconColor="text-amber-600"
         />
         <StatCard
           icon={<BarChart3 className="w-5 h-5" />}
           value={loading ? '—' : `${stats.qcRate}%`}
           label="质控完成率"
-          iconBg="bg-purple-100"
-          iconColor="text-purple-600"
+          iconBg="bg-violet-50"
+          iconColor="text-violet-600"
         />
       </div>
 
       {/* 主内容区 */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
         {/* 左侧：待办病历列表 */}
-        <Card className="lg:col-span-2 overflow-hidden">
-          <CardHeader className="py-3 px-4 border-b border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2">
-            <CardTitle className="text-base font-medium flex items-center gap-2">
-              <Clock className="w-4 h-4 text-blue-600" />
-              待办病历列表
-            </CardTitle>
-            <div className="flex gap-1 flex-wrap w-full sm:w-auto">
-              <Button
-                variant={activeTab === 'pending' ? 'default' : 'ghost'}
-                size="sm"
+        <Card className="overflow-hidden rounded-2xl border-slate-100 shadow-[0_12px_36px_-30px_rgba(15,42,74,0.55)] lg:col-span-2">
+          <CardHeader className="flex flex-col items-start justify-between gap-3 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-[15px] font-semibold text-slate-800">
+                <Clock className="h-4 w-4 text-blue-600" />
+                待办病历列表
+              </CardTitle>
+              <p className="mt-1 text-[11px] text-slate-400">按最后更新时间从早到晚排序</p>
+            </div>
+            <div className="flex w-full flex-wrap gap-1 rounded-full bg-slate-100 p-1 sm:w-auto">
+              <button
+                type="button"
                 onClick={() => setActiveTab('pending')}
-                className="text-xs"
+                className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                  activeTab === 'pending'
+                    ? 'bg-white text-blue-700 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
               >
-                 待完成 ({stats.pending.length})
-              </Button>
-              <Button
-                variant={activeTab === 'quality' ? 'default' : 'ghost'}
-                size="sm"
+                待完成 ({stats.pending.length})
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveTab('quality')}
-                className="text-xs"
+                className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                  activeTab === 'quality'
+                    ? 'bg-white text-blue-700 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
               >
                 质控统计
-              </Button>
-              <Button
-                variant={activeTab === 'reminder' ? 'default' : 'ghost'}
-                size="sm"
+              </button>
+              <button
+                type="button"
                 onClick={() => setActiveTab('reminder')}
-                className="text-xs"
+                className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
+                  activeTab === 'reminder'
+                    ? 'bg-white text-blue-700 shadow-sm'
+                    : 'text-slate-500 hover:text-slate-700'
+                }`}
               >
                 今日提醒
-              </Button>
+              </button>
             </div>
           </CardHeader>
           <CardContent className="p-0">
@@ -283,48 +298,47 @@ export default function EmrDashboardPage() {
                 <div className="overflow-x-auto">
                   <Table>
                     <TableHeader>
-                      <TableRow className="bg-slate-50">
-                        <TableHead>文书编号</TableHead>
-                        <TableHead>患者姓名</TableHead>
-                        <TableHead>科室/医师</TableHead>
-                        <TableHead>病历类型</TableHead>
-                        <TableHead>最后更新</TableHead>
-                        <TableHead>状态</TableHead>
-                        <TableHead className="text-right">操作</TableHead>
+                      <TableRow className="border-b border-slate-100 bg-slate-50/80 hover:bg-slate-50/80">
+                        <TableHead className="text-[11px] font-medium text-slate-500">文书编号</TableHead>
+                        <TableHead className="text-[11px] font-medium text-slate-500">患者姓名</TableHead>
+                        <TableHead className="text-[11px] font-medium text-slate-500">科室 / 医师</TableHead>
+                        <TableHead className="text-[11px] font-medium text-slate-500">病历类型</TableHead>
+                        <TableHead className="text-[11px] font-medium text-slate-500">最后更新</TableHead>
+                        <TableHead className="text-[11px] font-medium text-slate-500">状态</TableHead>
+                        <TableHead className="text-right text-[11px] font-medium text-slate-500">操作</TableHead>
                       </TableRow>
                     </TableHeader>
                     <TableBody>
                       {pendingList.map((item) => (
-                        <TableRow key={item.id} className="hover:bg-slate-50">
-                          <TableCell className="font-mono text-sm text-slate-600">{item.docId}</TableCell>
+                        <TableRow key={item.id} className="border-b border-slate-50 transition hover:bg-blue-50/40">
+                          <TableCell className="font-mono text-xs text-slate-500">{item.docId}</TableCell>
                           <TableCell className="font-medium text-slate-800">
-                            <div className="flex items-center gap-2">
-                              <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center">
-                                <User className="w-4 h-4 text-blue-600" />
+                            <div className="flex items-center gap-2.5">
+                              <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-blue-50 to-cyan-50 ring-1 ring-blue-100">
+                                <User className="h-3.5 w-3.5 text-blue-600" />
                               </div>
                               {item.patientName || '未填写患者'}
                             </div>
                           </TableCell>
-                          <TableCell className="text-sm text-slate-600">
+                          <TableCell className="text-xs text-slate-600">
                             <div>{getDepartment(item)}</div>
-                            <div className="text-xs text-slate-400">{item.doctorName || '未签名'}</div>
+                            <div className="mt-0.5 text-[11px] text-slate-400">{item.doctorName || '未签名'}</div>
                           </TableCell>
-                          <TableCell className="text-sm text-slate-600">{item.docName}</TableCell>
-                          <TableCell className="text-sm text-slate-600">
+                          <TableCell className="text-xs text-slate-600">{item.docName}</TableCell>
+                          <TableCell className="text-xs text-slate-500">
                             {formatDateTime(item.updatedAt || item.createdAt)}
                           </TableCell>
                           <TableCell>
                             {getAgeHours(item) > OVERDUE_HOURS ? (
-                              <Badge variant="destructive" className="text-xs">超期</Badge>
+                              <span className="inline-flex rounded-full bg-red-50 px-2 py-1 text-[11px] font-medium text-red-600">超期</span>
                             ) : (
-                              <Badge variant="secondary" className="text-xs">待完成</Badge>
+                              <span className="inline-flex rounded-full bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-700">待完成</span>
                             )}
                           </TableCell>
                           <TableCell className="text-right">
                             <Button
                               size="sm"
-                              variant="default"
-                              className="text-xs"
+                              className="h-7 rounded-full bg-blue-600 px-3 text-[11px] hover:bg-blue-700"
                               onClick={() => handleWriteEmr(item.docName)}
                             >
                               立即书写
@@ -406,39 +420,39 @@ export default function EmrDashboardPage() {
 
         {/* 右侧：快捷操作 + 今日排班 */}
         <div className="space-y-4">
-          <Card className="overflow-hidden">
-            <CardHeader className="py-3 px-4 border-b border-slate-200">
-              <CardTitle className="text-base font-medium">快捷操作</CardTitle>
+          <Card className="overflow-hidden rounded-2xl border-slate-100 shadow-[0_12px_36px_-30px_rgba(15,42,74,0.55)]">
+            <CardHeader className="border-b border-slate-100 px-4 py-3.5">
+              <CardTitle className="text-[14px] font-semibold text-slate-800">快捷操作</CardTitle>
             </CardHeader>
-            <CardContent className="p-3 grid grid-cols-2 gap-2">
+            <CardContent className="grid grid-cols-2 gap-2 p-3">
               {[
-                { label: '新建门诊病历', icon: <FileText className="w-5 h-5" />, color: 'bg-blue-100 text-blue-600', action: () => navigate('/hospital/emr/outpatient') },
-                { label: '新建住院病历', icon: <Stethoscope className="w-5 h-5" />, color: 'bg-emerald-100 text-emerald-600', action: () => navigate('/hospital/emr/inpatient') },
-                { label: '医嘱录入', icon: <Pill className="w-5 h-5" />, color: 'bg-amber-100 text-amber-600', action: () => navigate('/hospital/emr/orders') },
-                { label: '病历质控', icon: <CheckCircle className="w-5 h-5" />, color: 'bg-purple-100 text-purple-600', action: () => setActiveTab('quality') },
+                { label: '新建门诊病历', icon: <FileText className="w-5 h-5" />, color: 'bg-blue-50 text-blue-600', action: () => navigate('/hospital/emr/outpatient') },
+                { label: '新建住院病历', icon: <Stethoscope className="w-5 h-5" />, color: 'bg-emerald-50 text-emerald-600', action: () => navigate('/hospital/emr/inpatient') },
+                { label: '医嘱录入', icon: <Pill className="w-5 h-5" />, color: 'bg-amber-50 text-amber-600', action: () => navigate('/hospital/emr/orders') },
+                { label: '病历质控', icon: <CheckCircle className="w-5 h-5" />, color: 'bg-violet-50 text-violet-600', action: () => setActiveTab('quality') },
               ].map((action) => (
                 <button
                   key={action.label}
                   onClick={action.action}
-                  className="flex flex-col items-center gap-2 p-3 rounded-lg border border-slate-200 hover:bg-slate-50 hover:border-blue-300 transition-colors"
+                  className="flex flex-col items-center gap-2 rounded-xl border border-slate-100 bg-white p-3 transition-all hover:-translate-y-0.5 hover:border-blue-100 hover:bg-blue-50/30 hover:shadow-sm"
                 >
-                  <div className={`w-10 h-10 rounded-lg ${action.color} flex items-center justify-center`}>
+                  <div className={`flex h-9 w-9 items-center justify-center rounded-lg ${action.color}`}>
                     {action.icon}
                   </div>
-                  <span className="text-xs text-slate-600">{action.label}</span>
+                  <span className="text-[11px] font-medium text-slate-600">{action.label}</span>
                 </button>
               ))}
             </CardContent>
           </Card>
 
-          <Card className="overflow-hidden">
-            <CardHeader className="py-3 px-4 border-b border-slate-200">
-              <CardTitle className="text-base font-medium flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-blue-600" />
+          <Card className="overflow-hidden rounded-2xl border-slate-100 shadow-[0_12px_36px_-30px_rgba(15,42,74,0.55)]">
+            <CardHeader className="border-b border-slate-100 px-4 py-3.5">
+              <CardTitle className="flex items-center gap-2 text-[14px] font-semibold text-slate-800">
+                <Calendar className="h-4 w-4 text-blue-600" />
                 今日排班
               </CardTitle>
             </CardHeader>
-            <CardContent className="p-4 space-y-3">
+            <CardContent className="space-y-2.5 p-4">
               {loading ? (
                 <div className="py-8 text-center text-sm text-slate-400">正在读取排班…</div>
               ) : schedules.length > 0 ? (
@@ -446,28 +460,27 @@ export default function EmrDashboardPage() {
                   {schedules.map((item) => (
                     <div
                       key={item.id}
-                      className="flex items-center justify-between rounded-lg border border-slate-200 px-3 py-2"
+                      className="flex items-center justify-between rounded-xl border border-slate-100 bg-slate-50/50 px-3 py-2.5"
                     >
                       <div className="min-w-0">
-                        <div className="text-sm font-medium text-slate-800 truncate">
+                        <div className="truncate text-[13px] font-medium text-slate-800">
                           {item.nurseName || '未命名护士'}
                         </div>
-                        <div className="text-xs text-slate-400 truncate">
+                        <div className="mt-0.5 truncate text-[11px] text-slate-400">
                           {item.departmentName || '—'}
                         </div>
                       </div>
-                      <Badge
-                        variant={item.isActive ? 'default' : 'secondary'}
-                        className="text-xs flex-shrink-0"
-                      >
+                      <span className={`ml-2 shrink-0 rounded-full px-2 py-1 text-[11px] font-medium ${
+                        item.isActive ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'
+                      }`}>
                         {item.isActive ? item.shiftType : '休息'}
-                      </Badge>
+                      </span>
                     </div>
                   ))}
                 </div>
               ) : (
                 <div className="py-8 text-center text-sm text-slate-400">
-                  <User className="w-10 h-10 mx-auto mb-2 text-slate-300" />
+                  <User className="mx-auto mb-2 h-10 w-10 text-slate-300" />
                   今日暂无排班
                 </div>
               )}

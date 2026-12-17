@@ -10,7 +10,7 @@ import {
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
-import { ScrollArea } from '@client/src/components/ui/scroll-area';
+
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import {
@@ -31,10 +31,12 @@ export interface DiagnosisPickerProps {
   title?: string;
   mode?: 'single' | 'multiple';
   selectedCodes?: string[];
+  selectedNames?: string[];
 }
 
 const RESULT_LIMIT = 200;
 const CHAPTER_RESULT_LIMIT = 200;
+const EMPTY_CODES: string[] = [];
 
 export function DiagnosisPicker({
   open,
@@ -42,7 +44,7 @@ export function DiagnosisPicker({
   onSelect,
   title = '选择诊断',
   mode = 'single',
-  selectedCodes = [],
+  selectedNames = EMPTY_CODES,
 }: DiagnosisPickerProps) {
   const [keyword, setKeyword] = useState('');
   const [activeChapter, setActiveChapter] = useState<string>('');
@@ -51,24 +53,24 @@ export function DiagnosisPicker({
   const [error, setError] = useState<string | null>(null);
   const [retryKey, setRetryKey] = useState(0);
   const [selected, setSelected] = useState<Map<string, DiagnosisEntry>>(new Map());
+  const [customName, setCustomName] = useState('');
 
-  // 打开弹窗时重置状态、加载数据
+  const selectedNamesKey = selectedNames.join('|');
+
+  // 每次打开都按当前患者已选诊断重建，避免切换患者后残留上一位患者的勾选
   useEffect(() => {
     if (!open) return;
     setKeyword('');
     setActiveChapter('');
     setError(null);
     setRetryKey(0);
-    setSelected(new Map());
-    // 同步外部已选编码（多选模式下，按 code 匹配，同一 code 下的第一个条目作为已选）
-    if (mode === 'multiple' && selectedCodes.length > 0) {
-      const initial = new Map<string, DiagnosisEntry>();
-      for (const code of selectedCodes) {
-        initial.set(code, { code, name: '', chapter: '', level: '' });
-      }
-      setSelected(initial);
-    }
-  }, [open, mode, selectedCodes]);
+    setCustomName('');
+    const initial = new Map<string, DiagnosisEntry>();
+    selectedNames.forEach((name) => {
+      if (name.trim()) initial.set(`name|${name}`, { code: '自定义', name, chapter: '自定义诊断', level: '自定义' });
+    });
+    setSelected(initial);
+  }, [open, selectedNamesKey]);
 
   // 加载 ICD-10 数据
   useEffect(() => {
@@ -89,15 +91,15 @@ export function DiagnosisPicker({
             const next = new Map<string, DiagnosisEntry>();
             const prevEntries = Array.from(prev.values());
             for (const entry of result) {
-              const matched = prevEntries.find((p) => p.code === entry.code);
+              const matched = prevEntries.find((p) => (p.code && p.code === entry.code) || (p.name && p.name === entry.name));
               if (matched) {
                 next.set(getDiagnosisItemKey(entry), entry);
               }
             }
-            // 保留未匹配到的条目（保持原 key）
+            // 保留未匹配到的条目（保持原 key），同名条目已补全时不再重复添加
             for (const entry of prevEntries) {
               const hasMatch = result.some((r) => r.code === entry.code);
-              if (!hasMatch) {
+              if (!hasMatch && !Array.from(next.values()).some((v) => v.name === entry.name)) {
                 next.set(getDiagnosisItemKey(entry), entry);
               }
             }
@@ -166,6 +168,10 @@ export function DiagnosisPicker({
           if (next.has(key)) {
             next.delete(key);
           } else {
+            // 同名只保留一条，避免从“已选回填”再点同一条时出现重复诊断
+            for (const [k, v] of next) {
+              if (v.name === item.name) next.delete(k);
+            }
             next.set(key, item);
           }
           return next;
@@ -174,6 +180,19 @@ export function DiagnosisPicker({
     },
     [mode],
   );
+
+  const handleAddCustom = useCallback(() => {
+    const name = customName.trim();
+    if (!name) return;
+    const item: DiagnosisEntry = { code: '自定义', name, chapter: '自定义诊断', level: '自定义' };
+    const key = `custom|${name}`;
+    setSelected((prev) => {
+      const next = new Map(prev);
+      next.set(key, item);
+      return next;
+    });
+    setCustomName('');
+  }, [customName]);
 
   const handleConfirm = useCallback(() => {
     const items = Array.from(selected.values()).filter((it) => it.name);
@@ -202,20 +221,10 @@ export function DiagnosisPicker({
     <Dialog open={open} onOpenChange={(openVal) => !openVal && onClose()}>
       <DialogContent className="max-w-4xl w-[92vw] max-h-[85vh] min-h-[60vh] flex flex-col p-0 gap-0">
         <DialogHeader className="px-5 py-3 border-b border-slate-200 flex-shrink-0">
-          <div className="flex items-center justify-between">
+          <div className="flex items-center justify-between pr-8">
             <DialogTitle className="text-base font-semibold text-slate-800">
               {title}
             </DialogTitle>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              className="h-7 w-7 text-slate-400 hover:text-slate-600"
-              onClick={onClose}
-              aria-label="关闭"
-            >
-              <X size={16} />
-            </Button>
           </div>
         </DialogHeader>
 
@@ -232,6 +241,37 @@ export function DiagnosisPicker({
           </div>
         </div>
 
+        {/* 已选诊断：明确列出名称，并支持直接点 × 移除误选 */}
+        {mode === 'multiple' && selected.size > 0 && (
+          <div className="max-h-24 flex-shrink-0 overflow-y-auto border-b border-slate-100 px-5 py-2">
+            <div className="mb-1 text-xs text-slate-500">已选 {selected.size} 项（点 × 可移除）</div>
+            <div className="flex flex-wrap gap-1.5">
+              {Array.from(selected.entries()).map(([key, item]) => (
+                <span
+                  key={key}
+                  className="inline-flex max-w-full items-center gap-1 rounded-full border border-blue-200 bg-blue-50 px-2 py-0.5 text-xs text-blue-700"
+                >
+                  <span className="truncate">{item.name}</span>
+                  <button
+                    type="button"
+                    className="shrink-0 rounded-full p-0.5 text-blue-500 hover:bg-blue-100 hover:text-blue-800"
+                    onClick={() => {
+                      setSelected((prev) => {
+                        const next = new Map(prev);
+                        next.delete(key);
+                        return next;
+                      });
+                    }}
+                    aria-label={`移除 ${item.name}`}
+                  >
+                    <X size={12} />
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* 主体：左侧章节 + 右侧结果 */}
         <div className="flex-1 flex min-h-0 overflow-hidden">
           {/* 左侧章节列表 */}
@@ -240,7 +280,7 @@ export function DiagnosisPicker({
               <div className="px-3 py-2 text-xs font-medium text-slate-500 border-b border-slate-200">
                 章节列表
               </div>
-              <ScrollArea className="flex-1">
+              <div className="flex-1 overflow-y-auto overscroll-contain">
                 {loading && data.length === 0 ? (
                   <div className="p-4 text-center text-xs text-slate-400">
                     <Loader2 size={18} className="mx-auto mb-2 animate-spin" />
@@ -268,7 +308,7 @@ export function DiagnosisPicker({
                     ))}
                   </div>
                 )}
-              </ScrollArea>
+              </div>
             </div>
           )}
 
@@ -293,7 +333,7 @@ export function DiagnosisPicker({
               )}
             </div>
 
-            <ScrollArea className="flex-1">
+            <div className="flex-1 overflow-y-auto overscroll-contain">
               {loading && data.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-20 text-slate-400">
                   <Loader2 size={28} className="animate-spin mb-3" />
@@ -374,23 +414,42 @@ export function DiagnosisPicker({
                   })}
                 </div>
               )}
-            </ScrollArea>
+            </div>
           </div>
         </div>
 
         {/* 底部操作 */}
-        <DialogFooter className="px-5 py-3 border-t border-slate-200 flex-shrink-0">
-          <Button type="button" variant="outline" size="sm" onClick={onClose}>
-            取消
-          </Button>
-          <Button
-            type="button"
-            size="sm"
-            onClick={handleConfirm}
-            disabled={mode === 'multiple' && selected.size === 0}
-          >
-            确认{mode === 'multiple' ? `（${selected.size}）` : ''}
-          </Button>
+        <DialogFooter className="px-5 py-3 border-t border-slate-200 flex-shrink-0 gap-2 sm:justify-between">
+          <div className="flex min-w-0 flex-1 items-center gap-2">
+            <Input
+              value={customName}
+              onChange={(e) => setCustomName(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleAddCustom();
+                }
+              }}
+              placeholder="没有匹配项？直接输入自定义诊断"
+              className="h-8 min-w-0 flex-1 text-xs"
+            />
+            <Button type="button" variant="outline" size="sm" className="h-8 shrink-0" onClick={handleAddCustom} disabled={!customName.trim()}>
+              添加
+            </Button>
+          </div>
+          <div className="flex shrink-0 items-center gap-2">
+            <Button type="button" variant="outline" size="sm" onClick={onClose}>
+              取消
+            </Button>
+            <Button
+              type="button"
+              size="sm"
+              onClick={handleConfirm}
+              disabled={mode === 'multiple' && selected.size === 0}
+            >
+              确认{mode === 'multiple' ? `（${selected.size}）` : ''}
+            </Button>
+          </div>
         </DialogFooter>
       </DialogContent>
     </Dialog>

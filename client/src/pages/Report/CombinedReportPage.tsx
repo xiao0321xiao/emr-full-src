@@ -22,10 +22,10 @@ import hospitalEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 
 const PAGE_PADDING_MM = 20;
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
-const HOSPITAL_EN_NAME = 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL';
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
+const HOSPITAL_EN_NAME = 'NAILONGGUO NAIWA CITY FIRST PEOPLE\'S HOSPITAL';
 const REPORT_TITLE = '心理测评结果报告单';
-const FOOTER_LEFT = '奶龙国第一人民医院 · 临床心理测评中心';
+const FOOTER_LEFT = '奶龙国奶蛙市第一人民医院 · 临床心理测评中心';
 
 /** AI 校对问题：必须写明在哪（量表/板块）、错在哪个字段、怎么改 */
 type AiAuditFix = 'regenerate_analysis' | 'regenerate_interpret' | 'manual';
@@ -499,7 +499,7 @@ const CombinedReportPage: React.FC = () => {
   const [records, setRecords] = useState<GetAssessmentResponse[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [exporting, setExporting] = useState<'image' | 'word' | null>(null);
+  const [exporting, setExporting] = useState<'image' | 'longimage' | 'word' | null>(null);
   const [selectedRecordIds, setSelectedRecordIds] = useState<string[]>([]);
 
   const reportNo = useMemo(() => generateReportNo(ids.join(',')), [ids]);
@@ -1265,6 +1265,26 @@ const CombinedReportPage: React.FC = () => {
     }
   };
 
+  const handleExportLongImage = async () => {
+    if (!reportRef.current) return;
+    setExporting('longimage');
+    try {
+      await exportA4PagedImages(reportRef.current, {
+        fileName: `心理测评综合报告_${patientName}_${reportDateStr}_长图`,
+        allowLastPageBorrow: false,
+        footerLeftText: FOOTER_LEFT,
+        mergeToLongImage: true,
+        continuous: true,
+      });
+      toast.success('导出长图成功');
+    } catch (err: unknown) {
+      logger.error('导出长图失败', err);
+      toast.error('导出长图失败');
+    } finally {
+      setExporting(null);
+    }
+  };
+
   const handleExportWord = async () => {
     if (!reportRef.current) return;
     setExporting('word');
@@ -1340,6 +1360,15 @@ const CombinedReportPage: React.FC = () => {
               导出图片
             </button>
             <button
+              onClick={handleExportLongImage}
+              disabled={exporting !== null}
+              title="把整份报告合并为一张纵向长图下载"
+              className="flex items-center gap-1 px-3 py-1.5 text-[13px] border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+            >
+              {exporting === 'longimage' ? <Loader2 className="w-4 h-4 animate-spin" /> : <Image className="w-4 h-4" />}
+              导出长图
+            </button>
+            <button
               onClick={handleExportWord}
               disabled={exporting !== null}
               className="flex items-center gap-1 px-3 py-1.5 text-[13px] bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
@@ -1376,6 +1405,7 @@ const CombinedReportPage: React.FC = () => {
               {aiAuditing ? <Loader2 className="w-4 h-4 animate-spin" /> : <ShieldCheck className="w-4 h-4" />}
               {aiAuditing ? 'AI 校对中…' : aiAudit ? '重新 AI 校对' : 'AI 校对'}
             </button>
+            {false && (
             <button
               onClick={() => void handleAiReliability()}
               disabled={aiReliabilityRunning || displayRecords.length === 0}
@@ -1389,6 +1419,7 @@ const CombinedReportPage: React.FC = () => {
                   ? '重新 AI 可靠性评估'
                   : 'AI 可靠性评估'}
             </button>
+            )}
           </div>
         </div>
         {/* 报告内容开关：决定 AI 分析与可靠性板块是否进入正文/打印 */}
@@ -1397,7 +1428,6 @@ const CombinedReportPage: React.FC = () => {
           {[
             { label: 'AI 综合分析', on: showAiAnalysis, set: setShowAiAnalysis },
             { label: '逐项 AI 解读', on: showAiInterpret, set: setShowAiInterpret },
-            { label: '综合可靠性评估', on: showReliability, set: setShowReliability },
           ].map((item) => (
             <button
               key={item.label}
@@ -2364,7 +2394,7 @@ const CombinedReportPage: React.FC = () => {
               )}
 
               {/* 综合量表报告：整体可靠性评估（含 AI 可靠性复核） */}
-              {displayRecords.length > 0 && showReliability && (
+              {false && displayRecords.length > 0 && showReliability && (
                 <div className="report-keep-together" style={{ marginTop: '14px', border: '1px solid #e2e8f0', borderRadius: '6px', padding: '10px 12px', background: '#f7fafc', breakInside: 'avoid', pageBreakInside: 'avoid' }}>
                   <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '8px', marginBottom: '6px' }}>
                     <div style={{ fontSize: '13px', fontWeight: 600, color: '#2d3748' }}>

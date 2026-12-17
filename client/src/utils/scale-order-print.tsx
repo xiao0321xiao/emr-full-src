@@ -57,6 +57,30 @@ export interface ScaleOrderOptions {
   applyTime?: string;
   /** 签名取图方式，默认走医生签名库 */
   signatureFor?: (name: string) => string;
+  /** 邮件专用：已栅格化的二维码 PNG data URL（邮箱不支持 SVG） */
+  qrDataUrl?: string;
+  /** 邮件专用：患者在线作答网址 */
+  assessmentUrl?: string;
+}
+
+/** 量表检查单对应的患者作答网址（无待作答项时返回空字符串） */
+export function getScaleOrderAssessmentUrl(opts: ScaleOrderOptions): string {
+  const pending = opts.rows
+    .filter((r) => !r.done && !r.external && r.self)
+    .map((r) => r.key);
+  if (pending.length === 0) return '';
+  const params = new URLSearchParams();
+  params.set('scales', pending.join(','));
+  if (opts.clinicRecordId) params.set('clinicRecordId', opts.clinicRecordId);
+  if (opts.patientName) params.set('name', opts.patientName);
+  if (opts.gender) params.set('gender', opts.gender);
+  if (opts.age) params.set('age', opts.age);
+  if (opts.department) params.set('department', opts.department);
+  const convertedKeys = opts.rows
+    .filter((r) => !r.done && !r.external && r.self && r.converted)
+    .map((r) => r.key);
+  if (convertedKeys.length > 0) params.set('self', convertedKeys.join(','));
+  return resolveShareUrl(`/clinic/assessment-task?${params.toString()}`);
 }
 
 const escapeHtml = (str: unknown): string =>
@@ -156,7 +180,7 @@ export function buildScaleOrderHtml(opts: ScaleOrderOptions): string {
     visitDate,
     clinicRecordId,
     doctorNames = [],
-    hospitalName = '奶龙国第一人民医院',
+    hospitalName = '奶龙国奶蛙市第一人民医院',
     hospitalEnName = "NAILONGUO FIRST PEOPLE'S HOSPITAL",
     diagnosis = '',
     bedNo = '',
@@ -235,9 +259,7 @@ export function buildScaleOrderHtml(opts: ScaleOrderOptions): string {
     ? `<p>${escapeHtml(summary)}</p>`
     : '<p style="text-indent:0;color:#000">&nbsp;</p>';
 
-  return `<!DOCTYPE html>
-<html lang="zh-CN"><head><meta charset="utf-8">
-<title>心理评估申请单</title>
+  return `<!DOCTYPE html><html><head><meta charset="utf-8"><title>心理评估申请单</title>
 <style>
   @page { size: A4 portrait; margin: 13mm; }
   * { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -366,4 +388,161 @@ export function buildScaleOrderHtml(opts: ScaleOrderOptions): string {
 
 </div></body></html>`;
 }
+/**
+ * 手机邮件版检查单：全部样式内联，不依赖 <style> 类选择器。
+ * 163/QQ 等邮箱会清洗 head 样式，只有内联样式能稳定保留，宽度全部用百分比，避免横向滚动。
+ */
+export function buildScaleOrderMailHtml(opts: ScaleOrderOptions): string {
+  const {
+    rows,
+    patientName = '',
+    gender = '',
+    age = '',
+    department = '',
+    recordNo = '',
+    visitDate = '',
+    doctorNames = [],
+    diagnosis = '',
+    bedNo = '',
+    feeType = '自费',
+    summary = '',
+    exam = '',
+    examReason = '检查',
+    location = '',
+    notice,
+    qrDataUrl = '',
+    assessmentUrl = '',
+    hospitalName,
+    hospitalEnName,
+  } = opts;
+  const hName = (hospitalName || '').trim() || '奶龙国奶蛙市第一人民医院';
+  const hEn = (hospitalEnName || '').trim() || "NAILONG GUO FIRST PEOPLE'S HOSPITAL";
+  const applyNo = (opts.applyNo || '').trim() || buildApplyNo(visitDate, recordNo);
+  const applyTime = (opts.applyTime || '').trim() || formatApplyTime();
+  const deptName = (department || '').trim();
+  const cleanName = (it: ScaleOrderRow): string =>
+    it.name.replace(/（他评）|\(他评\)|（自评）|\(自评\)/g, '').trim();
+  const statusOf = (it: ScaleOrderRow): string =>
+    it.done ? '已完成' : it.external ? '需外部施测' : it.self ? '待患者扫码作答' : '待医护评定';
+  const examLine = rows.length > 0
+    ? rows.map((it) => `${it.done ? '【已查】' : '【待查】'}${cleanName(it)}`).join(' ')
+    : exam;
+  const noticeText = (notice || '').trim() || '无';
+  const cell = 'border:1px solid #000;padding:6px 7px;font-size:12px;line-height:1.5;vertical-align:middle;word-break:break-word;overflow-wrap:anywhere;';
+  const para = `${cell}vertical-align:top;white-space:normal;`;
+  const items = rows.length > 0
+    ? rows
+        .map((it, idx) => {
+          const baseName = cleanName(it);
+          const name = it.converted ? `${baseName}（原他评·已转作答）` : baseName;
+          const badge = it.done ? '' : `〔${statusOf(it)}〕`;
+          return `<div style="text-indent:2em;font-size:12px;line-height:1.7;">${idx + 1}. ${escapeHtml(name)}${badge}</div>`;
+        })
+        .join('')
+    : `<div style="text-indent:2em;font-size:12px;line-height:1.7;">暂未选择心理量表</div>`;
+  const extraItems = [
+    rows.some((i) => i.external)
+      ? `<div style="text-indent:2em;font-size:11px;line-height:1.7;color:#334155;">注：标〔需外部施测〕的量表暂无本地题本，需在纸质或外部系统完成后由医师录入结果。</div>`
+      : '',
+    rows.filter((r) => !r.done && !r.external && r.self).length > 0
+      ? `<div style="text-indent:2em;font-size:11px;line-height:1.7;color:#334155;">注：标〔待患者扫码作答〕的共 ${rows.filter((r) => !r.done && !r.external && r.self).length} 项，患者点击上方测评网址后在线作答；标〔待医护评定〕的由医师或护士在病历页录入。</div>`
+      : '',
+  ].join('');
+  const doctors = doctorNames.filter(Boolean).map((n) => escapeHtml(n)).join('、') || '—';
+  const doctorSigns = doctorNames
+    .filter(Boolean)
+    .map((n) => {
+      const src = opts.signatureFor ? opts.signatureFor(n) : '';
+      return src
+        ? `<img src="${escapeHtml(src)}" width="70" height="28" alt="${escapeHtml(n)}签名" style="display:inline-block;width:70px;height:28px;object-fit:contain;vertical-align:middle;margin-left:4px;border:0;" />`
+        : '';
+    })
+    .join('');
+  const pendingSelf = rows.filter((r) => !r.done && !r.external && r.self).length;
+  const qrBlock = qrDataUrl
+    ? `<div style="text-align:center;padding:10px 0 2px;">
+         <img src="${qrDataUrl}" width="150" height="150" alt="扫码作答" style="display:inline-block;width:150px;height:150px;border:0;" />
+         <div style="font-size:11px;line-height:1.6;color:#334155;">扫码作答 ${pendingSelf} 项</div>
+       </div>`
+    : '';
+  const linkBlock = assessmentUrl
+    ? `<div style="padding:2px 0 6px;font-size:11px;line-height:1.6;color:#1d4ed8;word-break:break-all;">
+         测评链接：<a href="${escapeHtml(assessmentUrl)}" style="color:#1d4ed8;text-decoration:underline;word-break:break-all;">${escapeHtml(assessmentUrl)}</a>
+       </div>`
+    : '';
+
+  return `<div style="width:100%;max-width:100%;font-family:'SimSun','宋体','Microsoft YaHei',Arial,sans-serif;color:#000;">
+  <table align="center" cellpadding="0" cellspacing="0" border="0" style="border:none;border-collapse:collapse;margin:2px auto 8px auto;width:100%;">
+    <tr>
+      <td valign="middle" align="center" style="border:none;padding:0 10px 0 0;line-height:0;width:62px;"><img src="${NAILONG_EMBLEM_DATA_URL}" width="62" height="62" alt="院徽" style="display:block;width:62px;height:62px;border-radius:50%;border:0;" /></td>
+      <td valign="middle" align="center" style="border:none;padding:0;text-align:center;">
+        <div style="font-size:17px;font-weight:700;line-height:1.35;letter-spacing:1px;white-space:nowrap;color:#000;">${escapeHtml(hName)}</div>
+        <div style="font-size:8px;color:#475569;line-height:1.4;margin-top:3px;letter-spacing:0.3px;white-space:normal;word-break:break-word;">${escapeHtml(hEn)}</div>
+      </td>
+      <td style="border:none;padding:0;width:62px;"></td>
+    </tr>
+  </table>
+  <div style="text-align:center;font-size:18px;font-weight:700;letter-spacing:1px;padding:4px 0 8px;">心理评估申请单</div>
+  <div style="font-size:12px;line-height:1.7;margin:0 0 6px 1px;">
+    <span style="display:inline-block;margin-right:8px;">执行科室：${escapeHtml(deptName || '—')}</span>
+  </div>
+  <table width="100%" cellpadding="0" cellspacing="0" style="width:100%;max-width:100%;table-layout:fixed;border-collapse:collapse;border:1px solid #000;">
+    <colgroup><col style="width:34%"><col style="width:26%"><col style="width:40%"></colgroup>
+    <tr>
+      <td style="${cell}">病案号：${escapeHtml(recordNo)}</td>
+      <td style="${cell}">姓　名：${escapeHtml(patientName)}</td>
+      <td style="${cell}">申请单编号：${escapeHtml(applyNo)}</td>
+    </tr>
+    <tr>
+      <td style="${cell}">床　号：${escapeHtml(bedNo)}</td>
+      <td style="${cell}">费　别：${escapeHtml(feeType)}</td>
+      <td style="${cell}">年　龄：${escapeHtml(age)}${age ? '岁' : ''}</td>
+    </tr>
+    <tr>
+      <td style="${cell}">性　别：${escapeHtml(gender)}</td>
+      <td style="${cell}">科　别：${escapeHtml(deptName || '—')}</td>
+      <td style="${cell}">就诊日期：${escapeHtml(visitDate)}</td>
+    </tr>
+    <tr>
+      <td colspan="3" style="${cell}white-space:normal;word-break:break-word;">诊　断：${escapeHtml(diagnosis || '—')}</td>
+    </tr>
+    <tr>
+      <td colspan="3" style="${para}min-height:110px;">
+        <div style="font-size:12px;line-height:1.7;">病历摘要：</div>
+        <div style="font-size:12px;line-height:1.8;text-indent:2em;white-space:pre-wrap;">${escapeHtml(summary || '')}</div>
+      </td>
+    </tr>
+    <tr>
+      <td colspan="3" style="${para}"><span style="font-size:12px;">检查：</span>${escapeHtml(examLine)}</td>
+    </tr>
+    <tr>
+      <td colspan="3" style="${para}"><span style="font-size:12px;">检查理由：</span>${escapeHtml(examReason)}</td>
+    </tr>
+    <tr>
+      <td colspan="3" style="${para}">
+        <div style="font-size:12px;line-height:1.7;">检查部位及要求：</div>
+        ${items}${extraItems}${qrBlock}${linkBlock}
+      </td>
+    </tr>
+    <tr>
+      <td colspan="3" style="${para}"><span style="font-size:12px;">注意事项：</span>${escapeHtml(noticeText)}</td>
+    </tr>
+    <tr>
+      <td colspan="3" style="${para}">
+        <table width="100%" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;">
+          <tr>
+            <td style="font-size:12px;line-height:1.7;word-break:break-word;">申请医师：${doctors}${doctorSigns}</td>
+            <td style="font-size:12px;line-height:1.7;text-align:right;word-break:break-word;">申请时间：${escapeHtml(applyTime)}</td>
+          </tr>
+        </table>
+      </td>
+    </tr>
+    <tr>
+      <td colspan="3" style="${para}"><span style="font-size:12px;">地　址：</span>${escapeHtml(location || '')}</td>
+    </tr>
+  </table>
+</div>`;
+}
+
+
 

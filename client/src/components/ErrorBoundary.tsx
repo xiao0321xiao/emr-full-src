@@ -30,11 +30,23 @@ export class ErrorBoundary extends React.Component<
   }
 
   static getDerivedStateFromError(error: Error): ErrorBoundaryState {
+    // React 移除 Suspense 占位时的 DOM 竞态不是业务错误：
+    // 不能在 componentDidCatch 里再 setState 恢复，否则会把 fallback 与 children
+    // 同时挂到根节点上，出现整页上下重复渲染。这里直接不进入错误态。
+    const msg = String((error && error.message) || '');
+    if (/Failed to execute 'removeChild'|Failed to execute 'insertBefore'/.test(msg)) {
+      return { hasError: false };
+    }
     return { hasError: true, error };
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
     logger.error('页面渲染错误', error, info);
+
+    const msg = String((error && error.message) || '');
+    if (/Failed to execute 'removeChild'|Failed to execute 'insertBefore'/.test(msg)) {
+      return;
+    }
 
     // 留现场，方便排查：路径 + 报错 + 栈
     try {

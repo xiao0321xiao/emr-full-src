@@ -67,28 +67,65 @@ export function pickInpatientNo(p: { inpatientNo?: string; inpatientNos?: string
 export function deriveWardFromDept(dept: string): string {
   if (!dept) return '';
 
+  const cleanDept = normalizeDepartmentName(dept);
+  const deptWithWard = (dept || '').trim();
+  if (/([一二三四五六七八九十百]+病区|病区)$/.test(deptWithWard)) {
+    return collapseRepeatedWard(deptWithWard);
+  }
+
   // 特殊单字科：内科 → 内一病区，外科 → 外一病区
-  if (dept === '内科') return '内一病区';
-  if (dept === '外科') return '外一病区';
-  if (dept === '儿科') return '儿一病区';
-  if (dept === '妇科') return '妇一病区';
+  if (cleanDept === '内科') return '内一病区';
+  if (cleanDept === '外科') return '外一病区';
+  if (cleanDept === '儿科') return '儿一病区';
+  if (cleanDept === '妇科') return '妇一病区';
 
   // 以"科"结尾：精神科 → 精神科一病区
-  if (dept.endsWith('科')) {
-    return `${dept}一病区`;
+  if (cleanDept.endsWith('科')) {
+    return `${cleanDept}一病区`;
   }
 
   // 兜底
-  return `${dept}一病区`;
+  return `${cleanDept}一病区`;
 }
 
 /**
- * 获取最终病区名：优先用传入的 ward，否则从 department 推导
+ * 科别只保留科室名，去掉末尾的“一病区/二病区/病区”等病区后缀。
+ * 合并后的六病区形如“精神病学科·精神科二病区”，科别只应显示“精神病学科”，
+ * 不能把“·精神科”也带进科别栏。
+ * 例：精神心理科一病区 → 精神心理科
+ */
+export function normalizeDepartmentName(dept: string | undefined): string {
+  const clean = String(dept || '').trim().replace(/(?:[一二三四五六七八九十百]+病区|病区|[一二三四五六七八九十百]+)$/g, '').trim();
+  // 精神病学科合并后的六个病区，科别统一只显示“精神病学科”
+  if (/^(精神病学科|临床心理|精神科|精神心理科)$/.test(clean)) return '精神病学科';
+  if (clean.includes('·')) return clean.split('·')[0].trim();
+  return clean;
+}
+
+/**
+ * 病区名去重：把“一病区一病区”“精神心理科一病区精神心理科一病区”收敛成一个。
+ */
+export function collapseRepeatedWard(ward: string | undefined): string {
+  let value = String(ward || '').trim();
+  if (!value) return '';
+  for (let i = 0; i < 3; i += 1) {
+    const next = value.replace(/([^（）()]{1,30}?病区)\1$/g, '$1');
+    if (next === value) break;
+    value = next;
+  }
+  return value;
+}
+
+/**
+ * 获取最终病区名：优先用传入的 ward，否则从 department 推导；统一去掉重复病区后缀。
  */
 export function resolveWard(ward: string | undefined, department: string | undefined): string {
-  if (ward) return ward;
-  if (department) return deriveWardFromDept(department);
-  return '';
+  const dept = String(department || '').trim();
+  let value = String(ward || '').trim();
+  if (!value) {
+    value = deriveWardFromDept(dept);
+  }
+  return collapseRepeatedWard(value);
 }
 
 /**
@@ -102,7 +139,7 @@ export function formatPatientLine(info: PatientInfoForFormat, opts?: { escape?: 
     opts?.escape ? v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;') : v;
 
   if (info.department) {
-    parts.push(`科别：${esc(info.department)}`);
+    parts.push(`科别：${esc(normalizeDepartmentName(info.department))}`);
   }
 
   const ward = resolveWard(info.ward, info.department);

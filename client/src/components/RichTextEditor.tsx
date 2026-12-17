@@ -644,7 +644,51 @@ const RichTextEditor: React.FC<RichTextEditorProps> = ({
   };
 
   const handlePrint = () => {
-    window.print();
+    const contentHtml = editor.getHTML();
+    const host = document.createElement('iframe');
+    host.setAttribute('aria-hidden', 'true');
+    host.style.cssText =
+      'position:fixed;right:0;bottom:0;width:0;height:0;border:0;opacity:0;pointer-events:none;';
+    document.body.appendChild(host);
+
+    const win = host.contentWindow;
+    if (!win) {
+      host.remove();
+      return;
+    }
+
+    const doc = win.document;
+    doc.open();
+    doc.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>${aiDocName || '病历文书'}</title>
+      <style>
+        @page { size: A4 portrait; margin: 15mm 18mm; }
+        html, body { margin: 0; padding: 0; background: #fff; }
+        body { color: #000; font-family: "SimSun", "宋体", serif; font-size: 14pt; line-height: 1.8; }
+        .print-doc { width: 100%; }
+        .print-doc p { margin: 0 0 0.6em; text-indent: 2em; }
+        .print-doc h1, .print-doc h2, .print-doc h3 { text-align: center; margin: 0.5em 0; }
+        .print-doc table { width: 100%; border-collapse: collapse; }
+        .print-doc td, .print-doc th { border: 1px solid #000; padding: 4px 6px; }
+        .print-doc img { max-width: 100%; height: auto; }
+        .print-doc .is-empty::before { content: none; }
+        .print-doc * { color: #000 !important; background: transparent !important; }
+        .print-doc hr { border: 0; border-top: 1px solid #000; }
+      </style></head><body><div class="print-doc">${contentHtml}</div></body></html>`);
+    doc.close();
+
+    const doPrint = () => {
+      try {
+        win.focus();
+        win.print();
+      } finally {
+        window.setTimeout(() => host.remove(), 1200);
+      }
+    };
+    if (doc.readyState === 'complete') {
+      window.setTimeout(doPrint, 120);
+    } else {
+      host.onload = () => window.setTimeout(doPrint, 80);
+    }
   };
 
   const handleIndentIncrease = () => {

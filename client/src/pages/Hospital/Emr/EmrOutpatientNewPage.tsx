@@ -371,7 +371,7 @@ export default function EmrOutpatientNewPage() {
     <div class="header-top">
       <img src="${emblemUrl}" class="hospital-emblem" alt="医院院徽" data-emblem="true" style="display:block !important;visibility:visible !important;opacity:1 !important;" crossorigin="anonymous" />
       <div class="hospital-names">
-        <div class="hospital-name-cn">奶龙国第一人民医院</div>
+        <div class="hospital-name-cn">奶龙国奶蛙市第一人民医院</div>
         <div class="hospital-name-en" data-role="hospital-name-en">${DEFAULT_HOSPITAL_EN}</div>
       </div>
     </div>

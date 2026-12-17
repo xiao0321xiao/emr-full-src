@@ -29,6 +29,7 @@ import {
   TrendingUp,
   ListTodo,
   Ticket,
+  Inbox,
 } from 'lucide-react';
 
 const EMPTY_DASHBOARD_STATS: AdminDashboardStats = {
@@ -343,6 +344,13 @@ const AdminDashboardPage: React.FC = () => {
             >
               <Users className="w-4 h-4" />
               <span className="hidden md:inline whitespace-nowrap">患者管理</span>
+            </button>
+            <button
+              onClick={() => navigate('/admin/portal-requests')}
+               className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
+            >
+              <Inbox className="w-4 h-4" />
+              <span className="hidden md:inline whitespace-nowrap">服务申请</span>
             </button>
             <button
               onClick={() => navigate('/admin/settings')}

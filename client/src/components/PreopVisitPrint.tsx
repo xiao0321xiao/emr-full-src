@@ -23,6 +23,8 @@ interface PreopVisitPrintProps {
     surgeries: string[];
     surgeryLevel?: string;
     date: string;
+    admissionDate?: string;
+    dischargeDate?: string;
     anesthetist: string;
     anesthesiaType: string;
     diagnosis: DiagnosisItem[];
@@ -124,6 +126,8 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
     marginTop: 10,
     marginBottom: 4,
     lineHeight: 1.4,
+    borderBottom: '2px solid #000',
+    paddingBottom: 2,
   };
 
   const diagnosisNames = data.diagnosis?.length
@@ -171,13 +175,13 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
           style={{
             display: 'flex',
             flexWrap: 'wrap',
+            justifyContent: 'space-between',
             rowGap: '2px',
             columnGap: '0',
             fontFamily: FONT,
             fontSize: 12,
             color: '#000',
             padding: '4px 0',
-            borderBottom: '1px solid #000',
             marginTop: 4,
           }}
           className="no-break-inside"
@@ -211,7 +215,11 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
           </span>
           <span style={{ flexShrink: 0 }}>　</span>
           <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
-            <span className="print-label">入院日期：</span><span className="print-value" style={{ minWidth: 80, textAlign: 'center' }}>{data.date || DASH}</span>
+            <span className="print-label">入院日期：</span><span className="print-value" style={{ minWidth: 80, textAlign: 'center' }}>{data.admissionDate || DASH}</span>
+          </span>
+          <span style={{ flexShrink: 0 }}>　</span>
+          <span className="print-label-row" style={{ flexShrink: 0, color: '#000' }}>
+            <span className="print-label">出院日期：</span><span className="print-value" style={{ minWidth: 80, textAlign: 'center' }}>{data.dischargeDate || DASH}</span>
           </span>
         </div>
 

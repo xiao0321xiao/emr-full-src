@@ -602,8 +602,8 @@ function HospitalHeader({
             {/* 第2行：病区对齐姓名列，住院号对齐性别列，入院日期/出院日期依次对齐年龄/科别列 */}
             <PatientInfoItem label="病 区" value={patientInfo.ward} gridColumn="1" />
             <PatientInfoItem label="住院号" value={patientInfo.inpatientNo} noEllipsis gridColumn="2" />
-            <PatientInfoItem label="入院日期" value={String(patientInfo.admissionDate || '').slice(0, 10)} noEllipsis gridColumn="3" />
-            <PatientInfoItem label="出院日期" value={String(patientInfo.dischargeDate || '').slice(0, 10)} noEllipsis gridColumn="4" />
+            <PatientInfoItem label="入院日期" value={patientInfo.admissionDate} noEllipsis gridColumn="3" />
+            <PatientInfoItem label="出院日期" value={patientInfo.dischargeDate} noEllipsis gridColumn="4" />
           </div>
         </div>
       )}
@@ -1271,7 +1271,8 @@ export default function DocFormPage() {
   };
 
   const updateFieldArray = (key: string, values: string[]) => {
-    const normalized = Array.from(new Set((values || []).map((n) => String(n || '').trim()).filter(Boolean)));
+    const normalizedRaw = Array.from(new Set((values || []).map((n) => String(n || '').trim()).filter(Boolean)));
+    const normalized = normalizedRaw.length > 1 ? normalizedRaw.filter((n) => n !== '乐可') : normalizedRaw;
     setRecord((prev) => {
       if (!prev) return prev;
       return {
@@ -2795,14 +2796,14 @@ export default function DocFormPage() {
               />
               <EditablePatientField
                 label="入院日期"
-                value={String(record.formData.admissionDate || '').slice(0, 10)}
+                value={String(record.formData.admissionDate || '')}
                 onChange={(v) => updateField('admissionDate', v)}
                 noEllipsis
                 gridColumn="3"
               />
               <EditablePatientField
                 label="出院日期"
-                value={String(record.formData.dischargeDate || '').slice(0, 10)}
+                value={String(record.formData.dischargeDate || '')}
                 onChange={(v) => updateField('dischargeDate', v)}
                 noEllipsis
                 gridColumn="4"
@@ -3058,12 +3059,9 @@ function isDateTimeField(field: DocField): boolean {
 // 判断字段是否为评估者字段（混合医师+治疗师）
 function isAssessorField(field: DocField): boolean {
   if (field.type === 'assessor') return true;
-  if (/^assessor/i.test(field.key)) return true;
-  // “评定医师/评估者/测评者/评定医生”都属于评估者签名，必须整行并紧贴标签，
-  // 否则会被当成普通医师字段塞进右列，和标签拉开一大段空白。
-  if (/评定医师|评定医生|评估者|测评者|评定者/.test(field.label || '')) return true;
   if (field.type !== 'text') return false;
   if (field.label === '评估者' || field.label === '评估者签名') return true;
+  if (/^assessor/i.test(field.key)) return true;
   return false;
 }
 
@@ -3125,15 +3123,11 @@ function isStaffSignatureField(field: DocField): boolean {
 // 2) 长标签（≥8 字，如受试者声明整句）也独占一行，避免标签把输入框压成右侧窄竖条
 // 3) 分数字段（number）、日期/选择类保持行内布局
 function isLongLabelField(field: DocField): boolean {
+  if (field.type === 'number') return false;
+  if (field.type === 'date' || field.type === 'select') return false;
+  if (field.type === 'surgery') return false;
   const label = (field.label || '').replace(/[：:\s]/g, '');
-  // 带分值说明的长标题（如“对疾病的认识（0-4分）”）必须整行：
-  // 否则标签文字会溢出 4.6em 标签列，被右侧输入框直接盖住。
-  if (/[（(][^）)]*分[）)]/.test(label)) return true;
-  // 长标签一律整行（含下拉/日期/手术），避免标签被输入框盖住或截断。
-  // 之前把 select 整体排除，导致「对疾病的认识（0-4分）」这类长标签下拉仍挤在双列里被裁掉。
-  if (label.length >= 6) return true;
-  if (field.type === 'date' || field.type === 'select' || field.type === 'surgery') return false;
-  return false;
+  return label.length >= 8;
 }
 
 function isStackedField(field: DocField): boolean {
@@ -3444,8 +3438,8 @@ function renderFormSections(
       ? v.split(/[、,，;；/\s]+/)
       : Array.isArray(v) ? v : [String(v)];
     const unique = Array.from(new Set(raw.map((n) => String(n || '').trim()).filter(Boolean)));
-    // 多医师签名必须完整保留所有姓名，不能把“乐可”从多选结果里剔除
-    return unique;
+    // 历史草稿会把默认账号“乐可”与后选医师一起存进签名字段，导致改了签名仍显示乐可
+    return unique.length > 1 ? unique.filter((n) => n !== '乐可') : unique;
   };
 
   // 找同 section 的签名字段关联日期字段
@@ -3662,7 +3656,7 @@ function renderFormSections(
 
       return (
         <div className="flex-1 w-full">
-          <div className="flex items-center justify-start flex-wrap gap-2">
+          <div className="flex items-center justify-end flex-wrap gap-2">
             <SignatureSelect
               role={sigRole}
               mixedRoles={sigMixedRoles}
@@ -3670,9 +3664,7 @@ function renderFormSections(
               values={names}
               onChange={(vals) => {
                 updateFieldArray(field.key, vals);
-                // 评定医师是多选字段，不能把首个人名回写到全局 doctorName：
-                // 回写会触发页面状态重算，导致刚选中的第一位医师被冲掉。
-                if (sigRole === 'doctor' && !isAssessor) {
+                if (sigRole === 'doctor' || isAssessor) {
                   const primary = vals[0] || '';
                   onDoctorSignatureChange?.(primary);
                   if (primary) updateField('doctorName', primary);
@@ -3685,9 +3677,9 @@ function renderFormSections(
               width={isAssessor ? 320 : 280}
             />
           </div>
-          {/* 签名日期行：紧跟签名起点，不再右对齐拉开空白 */}
+          {/* 签名日期行（与签名选择器配套，右对齐） */}
           {names.length > 0 && dateField && (
-            <div className="mt-1" style={{ display: 'flex', justifyContent: 'flex-start' }}>
+            <div className="mt-1" style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <div
                 style={{
                   display: 'flex',
@@ -4108,7 +4100,7 @@ function renderFormSections(
 
   const renderFieldRow = (field: DocField, sectionFields: DocField[]): React.ReactNode => {
     const stacked = isStackedField(field) || field.type === 'textarea';
-    const isFullRow = field.fullWidth || (field.span || 1) === 2 || field.type === 'textarea' || isLongLabelField(field) || isDateTimeField(field) || isDoctorField(field) || isAssessorField(field) || field.type === 'signature' || isStaffSignatureField(field);
+    const isFullRow = field.fullWidth || (field.span || 1) === 2 || field.type === 'textarea' || isLongLabelField(field) || isDateTimeField(field);
     const isSelectorField =
       field.type === 'surgery' ||
       isDateField(field) ||
@@ -4154,7 +4146,7 @@ function renderFormSections(
               flex: '0 0 auto',
               width: 'auto',
               minWidth: '4.6em',
-              maxWidth: 'none',
+              maxWidth: '7.2em',
               display: 'inline-flex',
               alignItems: 'center',
               alignSelf: stacked || field.type === 'textarea' ? 'flex-start' : 'center',
@@ -4210,7 +4202,7 @@ function renderFormSections(
       const field = fields[i];
       const span = field.span || 1;
       // 长标签字段整行独占（标签一行、方框下一行通栏），不再挤在双列网格里
-      const isFullRow = field.fullWidth || span === 2 || field.type === 'textarea' || isLongLabelField(field) || isDateTimeField(field) || isDoctorField(field) || isAssessorField(field) || field.type === 'signature' || isStaffSignatureField(field);
+      const isFullRow = field.fullWidth || span === 2 || field.type === 'textarea' || isLongLabelField(field) || isDateTimeField(field);
       const stacked = isStackedField(field);
 
       if (isFullRow) {
@@ -4842,8 +4834,8 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
     assessmentDate = '',
   } = opts;
   const dash = '';
-  const admissionDisplay = patientAdmissionDate ? formatChineseDate(String(patientAdmissionDate).slice(0, 10)) : dash;
-  const dischargeDisplay = patientDischargeDate ? formatChineseDate(String(patientDischargeDate).slice(0, 10)) : dash;
+  const admissionDisplay = patientAdmissionDate ? formatChineseDateTime(patientAdmissionDate) : dash;
+  const dischargeDisplay = patientDischargeDate ? formatChineseDateTime(patientDischargeDate) : dash;
   const assessmentDisplay = assessmentDate ? formatChineseDateTime(assessmentDate) : dash;
   const item = (label: string, value: string): string =>
     `<div style="display:flex;align-items:baseline;white-space:nowrap;min-width:0;font-size:10px;"><span style="white-space:nowrap;flex-shrink:0;width:5em;text-align:justify;text-align-last:justify;padding-right:4px;font-size:10px;">${label}：</span><span style="flex:1 1 auto;min-width:0;max-width:100%;padding:0 2px;line-height:1.6;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:9px;">${escapePrintHtml(value || dash)}</span></div>`;
@@ -4923,11 +4915,12 @@ function buildViewDocumentHtml(
   stampUrl = '',
   inpatientNos: string[] = [],
 ): string {
+  // 签名日期优先取文书签发日期；模板只有入院日期时不再套用入院日期，按当天生成
   const dateField = template.fields.find(
-    (f) => f.key === 'issueDate' || f.key === 'visitDate' || f.key === 'admissionDate' || f.key === 'startTime' || f.key === 'noticeDateTime'
+    (f) => f.key === 'issueDate' || f.key === 'signDate' || f.key === 'noticeDateTime' || f.key === 'visitDate'
   );
   const dateVal = dateField ? String(formData[dateField.key] || '') : '';
-  const signDateStr = formatChineseDateTime(dateVal || formatDateTime(new Date()));
+  const signDateStr = formatChineseDateTime(/年.*月.*日|\d{4}-\d{1,2}-\d{1,2}/.test(dateVal) ? dateVal : formatDateTime(new Date()));
 
   const isNarcotic = template.id === 54;
   const isPsychotropic = template.id === 55;

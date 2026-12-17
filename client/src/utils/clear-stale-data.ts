@@ -1,5 +1,5 @@
 const DATA_VERSION_KEY = 'his_data_version';
-const CURRENT_VERSION = 2;
+const CURRENT_VERSION = 3;
 
 const BUSINESS_KEY_PREFIXES = [
   'his_',

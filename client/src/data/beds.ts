@@ -15,6 +15,7 @@ export interface BedItem {
   status: BedStatus;     // 床位状态
   price: number;         // 床位日费（元）
   patientName?: string;  // 占用患者姓名（occupied 状态）
+  patientId?: string;    // 占用/预约患者ID（reserved 状态用于判断是否本人预约）
   reservedAt?: string;   // 预约时间（reserved 状态）
 }
 
@@ -24,21 +25,8 @@ export interface BedItem {
 // 临床住院科室统一 5 个病区，每病区 100 张床位
 // 门诊/医技/辅助科室不设住院病区（wards: 0）
 const INPATIENT_DEPARTMENTS: { name: string; wards: number }[] = [
-  // ===== 精神心理科系（临床住院科室，每科5病区）=====
-  { name: '精神科', wards: 5 },
-  { name: '精神心理科', wards: 5 },
-  { name: '临床心理科', wards: 5 },
-  { name: '心身医学科', wards: 5 },
-  { name: '心理科', wards: 5 },
-  { name: '老年精神科', wards: 5 },
-  { name: '儿童精神科', wards: 5 },
-  { name: '成瘾医学科', wards: 5 },
-  { name: '精神卫生中心', wards: 5 },
-  { name: '睡眠医学科', wards: 5 },
-  { name: '精神康复科', wards: 5 },
-  // 非住院/治疗室类（0病区）
-  { name: '精神药理学', wards: 0 },
-  { name: '心理治疗', wards: 0 },
+  // ===== 精神病学科系（父科室，下辖 6 个固定病区）=====
+  { name: '精神病学科', wards: 5 },
   { name: 'MECT治疗室', wards: 0 },
   { name: 'rTMS治疗室', wards: 0 },
   // ===== 内科系统（临床住院科室，每科5病区）=====
@@ -235,6 +223,9 @@ function numberToChinese(num: number): string {
  * 仅生成病区结构，不再生成任何模拟床位；床位数据统一从 HIS 后端读取。
  */
 export function getWardsByDepartment(department: string): string[] {
+  if (department === '精神病学科') {
+    return ['临床心理一病区', '临床心理二病区', '临床心理三病区', '临床心理四病区', '精神病学科一病区', '精神病学科二病区'];
+  }
   const dept = INPATIENT_DEPARTMENTS.find((d) => d.name === department);
   if (!dept || dept.wards <= 0) return [];
   if (department === 'ICU') return ['ICU'];

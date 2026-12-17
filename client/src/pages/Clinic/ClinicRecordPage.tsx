@@ -5,8 +5,9 @@ import {
   useCallback,
   useRef,
 } from 'react';
+import { QRCodeCanvas } from 'qrcode.react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
-import { ArrowLeft, Printer, Download, AlertCircle, AlertTriangle, LogIn, Edit3, Stamp, Search, UserPen, FileText, RefreshCw, Link2, Trash2, Brain } from 'lucide-react';
+import { ArrowLeft, Printer, Download, AlertCircle, AlertTriangle, LogIn, Edit3, Stamp, Search, UserPen, FileText, RefreshCw, Link2, Trash2, Brain, Mail } from 'lucide-react';
 
 import { getRecordById, saveRecord, deleteRecord, readScaleSelfKeys, applyScaleSelfKeys, type ClinicRecord, type TreatmentPlanItem, migrateSpecialtyExamsToAuxiliary, decodeAuxExamScalesFromText, extractScaleKeysFromText } from '@client/src/data/clinic';
 import { scales, SCALE_LIST_FOR_EXAM, getScaleAssessor, SCALE_ASSESSOR_LABEL } from '@client/src/data/scales';
@@ -22,8 +23,10 @@ import { getDoctorSignature, hasDoctorSignature, getSignatureDataUrl, preloadSig
 import { buildPrintHtml as buildClinicPrintHtml, preloadSignatureDataUrls, stripAuxScaleAnnotations } from '@client/src/utils/clinic-print';
 import {
   buildScaleOrderHtml,
+  buildScaleOrderMailHtml as buildScaleOrderMailHtmlShared,
   buildClinicSummary,
   buildDiagnosisText,
+  getScaleOrderAssessmentUrl,
   type ScaleOrderRow,
 } from '@client/src/utils/scale-order-print';
 import type { ClinicRecord as SharedClinicRecord } from '@shared/api.interface';
@@ -36,6 +39,7 @@ import { getClinicDepartmentDisplay } from '@client/src/data/departments-extra';
 import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
 import { fallbackAssessmentsByIdentity } from '@client/src/utils/clinic-assessment-fallback';
 import { getCurrentDoctorName } from '@client/src/utils/current-doctor';
+import { getPatientEmailByKey, sendScaleOrderEmail, upsertPatientEmail } from '@client/src/api/email';
 
 const escapeHtml = (str: unknown): string =>
   String(str ?? '')
@@ -89,18 +93,11 @@ const ClinicRecordPage = () => {
   const [assessmentResults, setAssessmentResults] = useState<ClinicAssessmentResult[]>([]);
   // 量表检查单预览（查看页入口）
   const [scaleOrderPreview, setScaleOrderPreview] = useState<string | null>(null);
-  const [scaleOrderPreviewUrl, setScaleOrderPreviewUrl] = useState<string | null>(null);
-  // srcDoc 在部分 WebView/桌面壳里会因为文档过大或编码问题被拦截成空白页，
-  // 改为 Blob URL 交给 iframe 正常加载，预览不再出现“渲染加载失败”。
-  useEffect(() => {
-    if (!scaleOrderPreview) {
-      setScaleOrderPreviewUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(new Blob([scaleOrderPreview], { type: 'text/html;charset=utf-8' }));
-    setScaleOrderPreviewUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [scaleOrderPreview]);
+  const [scaleMailOpen, setScaleMailOpen] = useState(false);
+  const [scaleMailTo, setScaleMailTo] = useState('');
+  const [scaleMailBusy, setScaleMailBusy] = useState(false);
+  const [scaleMailQrUrl, setScaleMailQrUrl] = useState('');
+  const scaleMailQrRef = useRef<HTMLCanvasElement | null>(null);
   const [scaleExporting, setScaleExporting] = useState(false);
   const [scaleSavingKey, setScaleSavingKey] = useState<string | null>(null);
   // AI 复核面板：逐题重算得分/总分/分级并与报告比对
@@ -1044,6 +1041,24 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
   };
 
   // 构建门诊病历 A4 文档 HTML：复用 clinic-print 统一模板
+  // 进入编辑页前把当前病历快照写入会话存储：
+  // 即使详情接口偶发失败或本地缓存被清理，编辑页也不会静默跳回挂号页。
+  const openEditPage = (query = ''): void => {
+    if (!record?.id) {
+      toast.error('病历编号缺失，无法进入编辑页');
+      return;
+    }
+    try {
+      window.sessionStorage.setItem(
+        `clinic:edit-snapshot:${record.id}`,
+        JSON.stringify(record),
+      );
+    } catch {
+      /* sessionStorage 不可用时仍按原路径进入 */
+    }
+    navigate(`/clinic/consult/${record.id}${query}`);
+  };
+
   const buildPrintHtml = (): string => {
     if (!record) return '<!DOCTYPE html><html><body></body></html>';
     const emblemDataUrl = NAILONG_EMBLEM_DATA_URL;
@@ -1163,17 +1178,16 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
     return record;
   };
 
-  const buildScaleOrderHtmlForRecord = (rec: SharedClinicRecord | null = record): string => {
-    if (!rec) return '<!DOCTYPE html><html><body></body></html>';
-    const visitDateStr = rec.visitDate || new Date().toLocaleDateString('zh-CN');
-    return buildScaleOrderHtml({
+  const buildScaleOrderOptionsForRecord = (rec: SharedClinicRecord | null = record) => {
+    if (!rec) return null;
+    return {
       rows: buildScaleOrderForRecord(),
       patientName: rec.patientName || '',
       gender: rec.gender || '',
       age: rec.age || '',
       department: getClinicDepartmentDisplay(rec.department, rec.departments),
       recordNo: rec.recordNo || '',
-      visitDate: visitDateStr,
+      visitDate: rec.visitDate || new Date().toLocaleDateString('zh-CN'),
       clinicRecordId: id || rec.id,
       hospitalName,
       hospitalEnName,
@@ -1182,13 +1196,23 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
       exam: stripAuxScaleAnnotations(rec.auxiliaryExam || ''),
       doctorNames: (rec.doctorName || '').split(/[,，、]/).filter((n: string) => n && n !== '未设置'),
       signatureFor: (name: string) => signatureMap[name] || getDoctorSignature(name),
-    });
+    };
+  };
+
+  const buildScaleOrderHtmlForRecord = (rec: SharedClinicRecord | null = record): string => {
+    const opts = buildScaleOrderOptionsForRecord(rec);
+    return opts ? buildScaleOrderHtml(opts) : '<!DOCTYPE html><html><body></body></html>';
   };
 
   const handlePreviewScaleOrder = async (): Promise<void> => {
-    const fresh = await fetchFreshRecord();
-    if (fresh) setRecord(fresh);
-    setScaleOrderPreview(buildScaleOrderHtmlForRecord(fresh));
+    try {
+      const fresh = await fetchFreshRecord();
+      if (fresh) setRecord(fresh);
+      setScaleOrderPreview(buildScaleOrderHtmlForRecord(fresh));
+    } catch (e: unknown) {
+      logger.error('量表检查单预览生成失败', e);
+      toast.error(`量表检查单加载失败：${e instanceof Error ? e.message : String(e)}`);
+    }
   };
 
   const handlePrintScaleOrder = async (): Promise<void> => {
@@ -1208,6 +1232,10 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
       const fresh = await fetchFreshRecord();
       await exportHtmlAsA4Images(buildScaleOrderHtmlForRecord(fresh), {
         fileName: `心理量表检查单_${(fresh || record).patientName || '患者'}`,
+        // 多页合并成一张长图，只触发一次下载；避免浏览器拦截连续多文件下载导致没有保存窗口
+        mergeToLongImage: true,
+        // 优先弹系统文件夹选择框，超过 2 页也逐页写入所选目录，不会被浏览器拦截
+        saveToDirectory: true,
         onNodeReady: async (node: HTMLElement) => {
           const sigImgs = node.querySelectorAll<HTMLImageElement>('img[alt$="签名"]');
           const sigNames: string[] = [];
@@ -1236,11 +1264,77 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
     }
   };
 
+  const buildScaleOrderMailHtml = async (): Promise<string> => {
+    if (!record) return '';
+    const fresh = await fetchFreshRecord().catch(() => null);
+    const rec = fresh || record;
+    const opts = buildScaleOrderOptionsForRecord(rec);
+    if (!opts) return '';
+    let qrDataUrl = '';
+    try {
+      qrDataUrl = scaleMailQrRef.current?.toDataURL('image/png') || '';
+    } catch {
+      qrDataUrl = '';
+    }
+    return buildScaleOrderMailHtmlShared({ ...opts, qrDataUrl, assessmentUrl: getScaleOrderAssessmentUrl(opts) });
+  };
+  const openScaleMail = async (): Promise<void> => {
+    if (!record) return;
+    setScaleMailQrUrl('');
+    setScaleMailOpen(true);
+    const fresh = await fetchFreshRecord().catch(() => null);
+    const opts = buildScaleOrderOptionsForRecord(fresh || record);
+    if (opts) setScaleMailQrUrl(getScaleOrderAssessmentUrl(opts));
+    const key = record.outpatientNo || record.recordNo || record.id;
+    const saved = await getPatientEmailByKey(key).catch(() => '');
+    setScaleMailTo(saved);
+  };
+  const handleSendScaleMail = async (): Promise<void> => {
+    if (!record) return;
+    const to = scaleMailTo.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+      toast.error('请输入正确的患者邮箱');
+      return;
+    }
+    setScaleMailBusy(true);
+    try {
+      const html = await buildScaleOrderMailHtml();
+      const key = record.outpatientNo || record.recordNo || record.id;
+      const res = await sendScaleOrderEmail({
+        recipientEmail: to,
+        subject: `【心理量表检查单】${record.patientName || '患者'} - ${record.visitDate || ''}`.trim(),
+        html,
+        patientKey: key,
+        patientName: record.patientName,
+        gender: record.gender,
+        age: String(record.age ?? ''),
+        phone: record.phone,
+      });
+      if (!res.success) {
+        toast.error(res.error || '发送失败');
+        return;
+      }
+      await upsertPatientEmail({
+        patientKey: key,
+        name: record.patientName,
+        patientName: record.patientName,
+        email: to,
+      }).catch(() => undefined);
+      toast.success(`检查单已发送至 ${to}`);
+      setScaleMailOpen(false);
+    } catch (e) {
+      logger.error('发送检查单失败', e);
+      toast.error(`发送失败：${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setScaleMailBusy(false);
+    }
+  };
+
   // 构建心理测评报告单 HTML：汇总本患者已完成的各量表结果
   const buildAssessmentReportHtml = (): string => {
     if (!record) return '<!DOCTYPE html><html><body></body></html>';
-    const hName = hospitalName || '奶龙国第一人民医院';
-    const hEn = hospitalEnName || "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+    const hName = hospitalName || '奶龙国奶蛙市第一人民医院';
+    const hEn = hospitalEnName || "NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL";
     const deptName = getClinicDepartmentDisplay(record.department, record.departments);
     const visitDateStr = record.visitDate || new Date().toLocaleDateString('zh-CN');
 
@@ -1538,7 +1632,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                     : '全部签名'}
                 </button>
                  <button
-                  onClick={() => navigate(`/clinic/consult/${record.id}`)}
+                  onClick={() => openEditPage()}
                    className="inline-flex items-center gap-1 text-white/90 border border-white/25 rounded-[3px] hover:bg-white/10 hover:text-white transition-colors whitespace-nowrap flex-shrink-0"
                    style={{ height: 32, padding: '0 11px', fontSize: 12 }}
                 >
@@ -1831,7 +1925,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                       <span className="whitespace-nowrap">
                         {result.createdAt ? new Date(result.createdAt).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' }) : ''}
                       </span>
-                      {candidateReliabilityIssue(result) ? (
+                      {false && candidateReliabilityIssue(result) ? (
                         <span
                           className="inline-flex items-center rounded px-1.5 py-0.5 text-[11px] font-medium bg-[#fff5f5] text-[#c53030] border border-[#feb2b2]"
                           title={result.reliability?.details || candidateReliabilityIssue(result)}
@@ -1900,10 +1994,10 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
           <DialogHeader className="shrink-0">
             <DialogTitle>关联历史测评报告</DialogTitle>
             <DialogDescription>
-              仅列出与本病历患者同名、且尚未关联任何病历的测评，按与就诊日期的接近程度排序并标注相差天数。请核对性别、年龄、量表、日期与作答可靠性后手动选择，系统不会按姓名自动绑定。
+              仅列出与本病历患者同名、且尚未关联任何病历的测评，按与就诊日期的接近程度排序并标注相差天数。请核对性别、年龄、量表与日期后手动选择，系统不会按姓名自动绑定。
             </DialogDescription>
           </DialogHeader>
-          {(() => {
+          {false && (() => {
             const lowCount = sortedLinkCandidates.filter((candidate) => candidateReliabilityIssue(candidate)).length;
             const unassessedCount = sortedLinkCandidates.filter((candidate) => candidateReliabilityUnassessed(candidate)).length;
             if (lowCount === 0 && unassessedCount === 0) return null;
@@ -1978,7 +2072,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                       {isHighConfidenceCandidate(candidate) ? (
                         <span className="px-1.5 py-0.5 rounded bg-[#e6fffa] text-[#2c7a7b] text-[10px] font-medium">高置信</span>
                       ) : null}
-                      {reliabilityIssue ? (
+                      {false && reliabilityIssue ? (
                         <span
                           className="px-1.5 py-0.5 rounded bg-[#fff5f5] text-[#c53030] text-[10px] font-medium"
                           title={candidate.reliability?.details || reliabilityIssue}
@@ -1990,7 +2084,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                           可靠性未评估
                         </span>
                       ) : null}
-                      {candidate.reliability?.backfilled ? (
+                      {false && candidate.reliability?.backfilled ? (
                         <span className="px-1.5 py-0.5 rounded bg-[#ebf8ff] text-[#2b6cb0] text-[10px] font-medium" title="根据历史答题记录与总答题时长补算，非原始实时采集">
                           补算
                         </span>
@@ -2189,7 +2283,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
             <div style={{ fontSize: 12, fontWeight: 600, color: '#1f4e79', marginBottom: 9 }}>快捷操作</div>
             <button
               type="button"
-              onClick={() => navigate(`/clinic/consult/${record.id}`)}
+              onClick={() => openEditPage()}
               className="flex items-center justify-center gap-1.5 w-full"
               style={{ height: 32, borderRadius: 5, border: 0, color: '#fff', background: 'linear-gradient(135deg,#1f4e79,#2b6cb0)', fontSize: 12, fontWeight: 600, cursor: 'pointer', boxShadow: '0 2px 6px rgba(31,78,121,.18)' }}
             >
@@ -2218,7 +2312,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
             </div>
             <button
               type="button"
-              onClick={() => navigate(`/clinic/consult/${record.id}?cert=1`)}
+              onClick={() => openEditPage('?cert=1')}
               className="flex items-center justify-center gap-1 w-full"
               style={{ marginTop: 7, height: 29, borderRadius: 5, border: '1px solid #f6c988', background: '#fffaf0', color: '#b7791f', fontSize: 11, cursor: 'pointer' }}
             >
@@ -2259,7 +2353,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                   </div>
                   <button
                     type="button"
-                    onClick={() => navigate(`/clinic/consult/${record.id}`)}
+                    onClick={() => openEditPage()}
                     className="flex items-center justify-center gap-1.5 w-full"
                     style={{ height: 30, marginTop: 7, borderRadius: 5, border: '1px solid #bee3f8', background: '#f7fbff', color: '#2b6cb0', fontSize: 11, cursor: 'pointer' }}
                   >
@@ -2479,7 +2573,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
               <div style={{ width: '794px', minWidth: '794px', margin: '0 auto', background: '#fff', boxShadow: '0 4px 24px rgba(0,0,0,.12)' }}>
                 <iframe
                   title="心理量表检查单预览"
-                  src={scaleOrderPreviewUrl || undefined}
+                  srcDoc={scaleOrderPreview}
                   onLoad={(e) => {
                     const iframe = e.currentTarget;
                     try {
@@ -2515,6 +2609,50 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
               className="px-4 py-2 text-sm bg-[#3182ce] text-white rounded-md hover:bg-[#2c5282] disabled:opacity-60"
             >
               {scaleExporting ? '导出中…' : '导出图片'}
+            </button>
+            <button
+              type="button"
+              onClick={() => void openScaleMail()}
+              className="px-4 py-2 text-sm bg-indigo-600 text-white rounded-md hover:bg-indigo-700 inline-flex items-center gap-1.5"
+            >
+              <Mail className="w-4 h-4" />
+              发送给患者邮箱
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={scaleMailOpen} onOpenChange={setScaleMailOpen}>
+        <DialogContent className="max-w-md">
+          <div style={{ position: 'fixed', left: -10000, top: 0, width: 1, height: 1, overflow: 'hidden', opacity: 0, pointerEvents: 'none' }} aria-hidden="true">
+            {scaleMailQrUrl ? (
+              <QRCodeCanvas value={scaleMailQrUrl} size={320} level="M" includeMargin ref={scaleMailQrRef} />
+            ) : null}
+          </div>
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Mail className="w-4 h-4 text-indigo-600" />
+              发送心理量表检查单
+            </DialogTitle>
+            <DialogDescription>
+              将网页版检查单（医院表头、患者信息、测评网址和完整 A4 检查单）直接写入邮件正文发送。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-1">
+            <label className="block text-sm font-medium text-slate-700">患者邮箱</label>
+            <input
+              type="email"
+              value={scaleMailTo}
+              onChange={(e) => setScaleMailTo(e.target.value)}
+              placeholder="请输入患者邮箱，例如 patient@example.com"
+              className="h-9 w-full rounded-md border border-slate-300 px-3 text-sm outline-none focus:border-blue-400"
+            />
+            <div className="text-xs text-slate-500">发送成功后自动按该患者记忆邮箱。</div>
+          </div>
+          <DialogFooter>
+            <button type="button" onClick={() => setScaleMailOpen(false)} disabled={scaleMailBusy} className="px-4 py-2 text-sm border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50">取消</button>
+            <button type="button" onClick={() => void handleSendScaleMail()} disabled={scaleMailBusy} className="px-4 py-2 text-sm bg-indigo-600 text-white rounded-md hover:bg-indigo-700 disabled:opacity-60">
+              {scaleMailBusy ? '发送中…' : '发送'}
             </button>
           </DialogFooter>
         </DialogContent>

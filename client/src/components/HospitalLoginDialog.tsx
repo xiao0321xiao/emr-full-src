@@ -109,7 +109,7 @@ export default function HospitalLoginDialog({
               医院系统登录
             </DialogTitle>
             <DialogDescription className="text-sm text-[#718096]">
-              奶龙国第一人民医院 · 数字化医院工作台（初始密码 123456，也可填本人工号）
+              奶龙国奶蛙市第一人民医院 · 数字化医院工作台
             </DialogDescription>
           </DialogHeader>
 

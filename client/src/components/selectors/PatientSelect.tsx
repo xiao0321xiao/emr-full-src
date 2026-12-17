@@ -225,35 +225,6 @@ export function PatientSelect(props: PatientSelectProps) {
         }
       }
 
-      // 住院记录里才有当前科室/病区/床号；患者主档可能只有姓名、性别、住院号。
-      // 统一在这里补齐，所有引用 PatientSelect 的页面都能拿到完整住院位置。
-      if (activeType !== 'outpatient') {
-        try {
-          const ipRes = await api.listInpatients({ page: 1, pageSize: 200 });
-          const ipList: HisInpatient[] = Array.isArray(ipRes)
-            ? (ipRes as HisInpatient[])
-            : (((ipRes as unknown as { items?: HisInpatient[] })?.items) || []);
-          const ipMap = new Map<string, HisInpatient>();
-          for (const ip of ipList) {
-            const pid = String((ip as any).patientId || (ip as any).patient_id || '');
-            if (pid) ipMap.set(pid, ip);
-          }
-          for (const p of results) {
-            const ip = ipMap.get(String(p.id));
-            if (!ip) continue;
-            const anyIp = ip as any;
-            p.department = p.department || anyIp.currentDeptName || anyIp.admittingDeptName || '';
-            p.ward = p.ward || anyIp.ward || '';
-            p.bedNo = p.bedNo || anyIp.bedNo || '';
-            p.inpatientNo = p.inpatientNo || anyIp.inpatientNo || '';
-            p.patientType = '住院';
-            p.admissionDate = p.admissionDate || anyIp.admissionDate || anyIp.createdAt || '';
-          }
-        } catch {
-          // 住院接口不可用时保持原搜索结果，不阻塞选择
-        }
-      }
-
       setSearchResults(results);
       setLoading(false);
       setHasSearched(true);
@@ -362,6 +333,7 @@ export function PatientSelect(props: PatientSelectProps) {
       onCreate={onCreate}
       createText={(kw: string) => `新增并使用该患者「${kw}」`}
       width={width}
+      panelMinWidth={520}
       disabled={disabled}
       emptyText={emptyText}
       multiple={multiple}

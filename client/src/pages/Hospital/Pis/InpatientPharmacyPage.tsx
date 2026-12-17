@@ -55,7 +55,7 @@ function isPharmacyOrder(o: HisOrder): boolean {
   return ps === 'pending_dispense' || ps === 'dispensed';
 }
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function InpatientPharmacyPage() {

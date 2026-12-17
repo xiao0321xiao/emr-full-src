@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
+import { splitDiagnosisNames, joinDiagnosisNames } from '@client/src/utils/diagnosis-split';
 import { toast } from 'sonner';
 import {
   FileText,
@@ -20,6 +21,10 @@ import {
   FileCheck,
   Edit3,
   Printer,
+  UserCog,
+  ChevronDown,
+  Check,
+  X,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -27,6 +32,9 @@ import { Input } from '@client/src/components/ui/input';
 import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { DoctorSignature } from '@client/src/components/DoctorSignature';
+import { SearchableInput } from '@client/src/components/SearchableInput';
+import { ETHNIC_GROUPS } from '@client/src/data/ethnic-groups';
+import { CHINA_ADDRESS_OPTIONS, CHINA_NATIVE_PLACE_OPTIONS } from '@client/src/data/china-regions';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@client/src/components/ui/tabs';
 import {
@@ -41,11 +49,25 @@ import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import type { Patient } from '@client/src/data/patients';
 import { listInpatients } from '@client/src/api/his';
+import * as api from '@client/src/api';
 import type { HisInpatient } from '@shared/api.interface';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import { printFullHtml, buildPrintInfoBar } from './utils/print-utils';
 import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@client/src/components/ui/popover';
+import { useDoctors } from '@client/src/hooks/useDoctors';
+import { DEFAULT_DOCTORS, type Doctor } from '@client/src/data/doctors';
+import { DiagnosisPicker } from '@client/src/components/DiagnosisPicker';
+import type { DiagnosisEntry } from '@client/src/data/diagnosis-loader';
+
+// 住院文书标签：仅保留底部蓝色指示线，去掉浏览器默认的整圈选中边框
+const inpatientTabClass =
+  'inline-flex items-center gap-1.5 h-10 px-4 rounded-none border-0 border-b-2 border-b-transparent bg-transparent text-slate-500 shadow-none transition-colors hover:text-slate-800 focus-visible:outline-none focus-visible:ring-0 data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-blue-600 data-[state=active]:shadow-none';
 
 interface InpatientRecord {
   id: string;
@@ -60,6 +82,31 @@ interface InpatientRecord {
   diagnosis: string;
   status: 'active' | 'pending-review' | 'completed' | 'draft';
   doctor: string;
+  /** 患者主档 ID（住院记录里的 patientId 是主档 id，用于回写医师分工） */
+  masterPatientId?: string;
+  superiorDoctor?: string;
+  attendingDoctor?: string;
+  primaryDoctor?: string;
+  dischargeDate?: string;
+  outpatientDiagnosis?: string;
+  admissionDiagnosis?: string;
+  dischargeDiagnosis?: string;
+  idCard?: string;
+  birthDate?: string;
+  nativePlace?: string;
+  nationality?: string;
+  maritalStatus?: string;
+  occupation?: string;
+  workUnit?: string;
+  address?: string;
+  phone?: string;
+  contactName?: string;
+  contactPhone?: string;
+  contactRelation?: string;
+  nursingGrade?: string;
+  dietType?: string;
+  admissionRoute?: string;
+  dischargeOutcome?: string;
 }
 
 interface ProgressNote {
@@ -79,7 +126,6 @@ function inpatientToRecord(p: HisInpatient): InpatientRecord {
     name: p.patientName,
     patientId: p.inpatientNo,
     gender: p.gender || '',
-    // 后端 age 为字符串（如“17岁”“17”），不能强转 Number，否则会变成 0 岁
     age: String(p.age ?? '').trim(),
     dept,
     ward: p.ward || deriveWardFromDept(dept),
@@ -88,6 +134,31 @@ function inpatientToRecord(p: HisInpatient): InpatientRecord {
     diagnosis: p.diagnosis || '',
     status: p.status === 'discharged' ? 'completed' : 'active',
     doctor: '',
+    masterPatientId: p.patientId || '',
+    superiorDoctor: (p as unknown as { superiorDoctor?: string }).superiorDoctor || '',
+    attendingDoctor: (p as unknown as { attendingDoctor?: string }).attendingDoctor || '',
+    primaryDoctor: (p as unknown as { primaryDoctor?: string }).primaryDoctor || '',
+    dischargeDate: (p as unknown as { dischargeDate?: string }).dischargeDate || '',
+    outpatientDiagnosis: (p as unknown as { outpatientDiagnosis?: string }).outpatientDiagnosis || '',
+    admissionDiagnosis:
+      (p as unknown as { admissionDiagnosis?: string }).admissionDiagnosis || p.diagnosis || '',
+    dischargeDiagnosis: (p as unknown as { dischargeDiagnosis?: string }).dischargeDiagnosis || '',
+    idCard: p.idCard || '',
+    birthDate: (p as unknown as { birthDate?: string }).birthDate || '',
+    nativePlace: (p as unknown as { nativePlace?: string }).nativePlace || '',
+    nationality: (p as unknown as { nationality?: string }).nationality || '',
+    maritalStatus: (p as unknown as { maritalStatus?: string }).maritalStatus || '',
+    occupation: (p as unknown as { occupation?: string }).occupation || '',
+    workUnit: (p as unknown as { workUnit?: string }).workUnit || '',
+    address: p.address || '',
+    contactName: (p as unknown as { contactName?: string }).contactName || '',
+    contactPhone: (p as unknown as { contactPhone?: string }).contactPhone || '',
+    contactRelation: (p as unknown as { contactRelation?: string }).contactRelation || '',
+    phone: p.phone || '',
+    nursingGrade: (p as unknown as { nursingGrade?: string }).nursingGrade || '',
+    dietType: (p as unknown as { dietType?: string }).dietType || '',
+    admissionRoute: (p as unknown as { admissionRoute?: string }).admissionRoute || '',
+    dischargeOutcome: (p as unknown as { dischargeOutcome?: string }).dischargeOutcome || '',
   };
 }
 
@@ -95,16 +166,209 @@ const EMPTY_NOTE = '';
 
 const EMPTY_PROGRESS_NOTES: ProgressNote[] = [];
 
-export default function InpatientEmrPage() {
+/** 把后端的日期/ISO 统一转成 datetime-local 需要的 2026-12-16T20:30 */
+function toDateTimeInput(value?: string): string {
+  if (!value) return '';
+  const m = String(value).match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2}):(\d{2})(?::(\d{2}))?)?/);
+  if (!m) return '';
+  const hh = m[4] || '00';
+  const mm = m[5] || '00';
+  return `${m[1]}-${String(m[2]).padStart(2, '0')}-${String(m[3]).padStart(2, '0')}T${String(hh).padStart(2, '0')}:${mm}`;
+}
+
+function nowDateTimeInput(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
+
+function dateTimeInputToText(value: string): string {
+  return value ? value.replace('T', ' ') : '';
+}
+
+function dateTimeValue(value?: string): number {
+  if (!value) return 0;
+  const t = Date.parse(String(value).replace(' ', 'T'));
+  return Number.isNaN(t) ? 0 : t;
+}
+
+/* 诊断选择器候选：常用诊断组合库全量键 */
+
+const EMPTY_EXTRA_FORM = {
+  idCard: '',
+  birthDate: '',
+  nativePlace: '',
+  nationality: '',
+  maritalStatus: '',
+  occupation: '',
+  workUnit: '',
+  address: '',
+  phone: '',
+  contactName: '',
+  contactPhone: '',
+  contactRelation: '',
+};
+
+/** 常驻医师：医院账号库里可能没有，这里兜底补上并置顶 */
+const SETTINGS_PINNED_DOCTORS = ['乐可', '黄昕柔', '小乖', '奶蛙'];
+
+/** 医师分工选择器：存姓名，支持搜索姓名/科室/职称，含乐可、黄昕柔、小乖、奶蛙 */
+function DoctorNamePicker({
+  value,
+  onChange,
+  placeholder,
+}: {
+  value: string;
+  onChange: (name: string) => void;
+  placeholder: string;
+}) {
+  const { doctors } = useDoctors();
+  const [open, setOpen] = useState(false);
+  const [keyword, setKeyword] = useState('');
+
+  const people = useMemo(() => {
+    const base: Array<{ name: string; title: string; department: string }> = doctors.map((d) => ({
+      name: d.name,
+      title: d.title || '',
+      department: d.department || '',
+    }));
+    const names = new Set(base.map((p) => p.name));
+    SETTINGS_PINNED_DOCTORS.forEach((name) => {
+      if (names.has(name)) return;
+      const d = DEFAULT_DOCTORS.find((x: Doctor) => x.name === name);
+      if (d) {
+        base.push({ name: d.name, title: d.title || '', department: d.department || '' });
+        names.add(name);
+      }
+    });
+    const rank = (name: string) => {
+      const idx = SETTINGS_PINNED_DOCTORS.indexOf(name);
+      return idx === -1 ? SETTINGS_PINNED_DOCTORS.length : idx;
+    };
+    return base.sort((a, b) => rank(a.name) - rank(b.name));
+  }, [doctors]);
+
+  const filtered = useMemo(() => {
+    const kw = keyword.trim().toLowerCase();
+    if (!kw) return people;
+    return people.filter((p) => [p.name, p.title, p.department].join(' ').toLowerCase().includes(kw));
+  }, [people, keyword]);
+
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button variant="outline" className="w-full justify-between font-normal h-9 px-3">
+          <span className={`flex items-center gap-2 truncate ${value ? 'text-slate-800' : 'text-slate-400'}`}>
+            <Stethoscope className="w-4 h-4 shrink-0" />
+            {value || placeholder}
+          </span>
+          <ChevronDown className="w-4 h-4 shrink-0 opacity-60" />
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent className="w-[300px] p-0 flex flex-col overflow-hidden" align="start" side="bottom" sideOffset={4}>
+        <div className="relative p-2 flex-shrink-0 border-b border-slate-100">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+          <Input
+            value={keyword}
+            onChange={(e) => setKeyword(e.target.value)}
+            placeholder="输入姓名/科室/职称搜索"
+            className="pl-8 h-8 text-sm"
+            autoFocus
+          />
+        </div>
+        <div className="overflow-y-auto overflow-x-hidden flex-1 min-h-0 p-1" style={{ maxHeight: 300 }}>
+          {filtered.length === 0 ? (
+            <div className="py-8 text-center text-sm text-slate-400">未找到匹配的医生</div>
+          ) : (
+            filtered.map((p) => (
+              <div
+                key={p.name}
+                onClick={() => {
+                  onChange(p.name);
+                  setOpen(false);
+                  setKeyword('');
+                }}
+                className={`px-2 py-2 rounded-md cursor-pointer hover:bg-slate-100 ${value === p.name ? 'bg-blue-50' : ''}`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-medium text-slate-800">{p.name}</span>
+                  {value === p.name ? <Check className="w-4 h-4 text-blue-600" /> : <span className="text-xs text-blue-600">{p.title}</span>}
+                </div>
+                <div className="mt-0.5 text-xs text-slate-500">{p.department}</div>
+              </div>
+            ))
+          )}
+        </div>
+        {value && (
+          <button
+            type="button"
+            onClick={() => {
+              onChange('');
+              setOpen(false);
+            }}
+            className="flex-shrink-0 border-t border-slate-100 py-2 text-xs text-slate-500 hover:bg-slate-50"
+          >
+            清除选择
+          </button>
+        )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+export default function InpatientEmrPage({ settingsMode = false }: { settingsMode?: boolean } = {}) {
   const [selectedId, setSelectedId] = useState('');
   const [activeTab, setActiveTab] = useState('admission');
   const [searchKeyword, setSearchKeyword] = useState('');
+  const [statusFilter, setStatusFilter] = useState<'admitted' | 'discharged'>('admitted');
   const [inpatients, setInpatients] = useState<InpatientRecord[]>([]);
   const [inpatientsLoading, setInpatientsLoading] = useState(true);
   const [admissionSigned, setAdmissionSigned] = useState(false);
   const [operationSigned, setOperationSigned] = useState(false);
   const [dischargeSigned, setDischargeSigned] = useState(false);
   const [isAdmissionEditing, setIsAdmissionEditing] = useState(false);
+  /* 医师分工设置：上级医师/主治医师/管床医师，保存到患者主档，住院病案首页自动带出 */
+  const [doctorDialogOpen, setDoctorDialogOpen] = useState(false);
+  const [superiorDoctor, setSuperiorDoctor] = useState('');
+  const [attendingDoctor, setAttendingDoctor] = useState('');
+  const [primaryDoctor, setPrimaryDoctor] = useState('');
+  const [doctorSaving, setDoctorSaving] = useState(false);
+  /* 住院设置：诊断 / 起止时间 / 在院出院状态 */
+  const [admissionDateInput, setAdmissionDateInput] = useState('');
+  const [dischargeDateInput, setDischargeDateInput] = useState('');
+  const [outpatientDiagnosisInput, setOutpatientDiagnosisInput] = useState('');
+  const [admissionDiagnosisInput, setAdmissionDiagnosisInput] = useState('');
+  const [dischargeDiagnosisInput, setDischargeDiagnosisInput] = useState('');
+  const [inHospitalInput, setInHospitalInput] = useState(true);
+  const [nursingGradeInput, setNursingGradeInput] = useState('');
+  const [dietTypeInput, setDietTypeInput] = useState('');
+  const [admissionRouteInput, setAdmissionRouteInput] = useState('');
+  const [dischargeOutcomeInput, setDischargeOutcomeInput] = useState('');
+  const [phoneInput, setPhoneInput] = useState('');
+  const [diagnosisPickTarget, setDiagnosisPickTarget] = useState<'outpatient' | 'admission' | 'discharge' | null>(null);
+  const [diagnosisDraft, setDiagnosisDraft] = useState<Record<'outpatient' | 'admission' | 'discharge', string>>({
+    outpatient: '',
+    admission: '',
+    discharge: '',
+  });
+  const diagnosisValueOf = (target: 'outpatient' | 'admission' | 'discharge'): string =>
+    target === 'outpatient' ? outpatientDiagnosisInput : target === 'admission' ? admissionDiagnosisInput : dischargeDiagnosisInput;
+  const setDiagnosisValueOf = (target: 'outpatient' | 'admission' | 'discharge', value: string): void => {
+    if (target === 'outpatient') setOutpatientDiagnosisInput(value);
+    else if (target === 'admission') setAdmissionDiagnosisInput(value);
+    else setDischargeDiagnosisInput(value);
+  };
+  const diagnosisTags = (value: string): string[] => splitDiagnosisNames(value);
+  const appendDiagnosis = (target: 'outpatient' | 'admission' | 'discharge', name: string): void => {
+    /* 诊断全名里的中文逗号必须保留，只清理系统使用的顿号/分号分隔符 */
+    const clean = name.trim().replace(/[、；;\n]/g, '');
+    if (!clean) return;
+    const tags = diagnosisTags(diagnosisValueOf(target));
+    if (tags.includes(clean)) return;
+    setDiagnosisValueOf(target, joinDiagnosisNames(splitDiagnosisNames(joinDiagnosisNames([...tags, clean]))));
+  };
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [extraForm, setExtraForm] = useState({ ...EMPTY_EXTRA_FORM });
   const [admissionNote, setAdmissionNote] = useState(EMPTY_NOTE);
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -145,11 +409,15 @@ export default function InpatientEmrPage() {
       );
       if (found) {
         targetId = found.id;
+        if (found.status === 'completed') setStatusFilter('discharged');
       }
     }
 
     if (!targetId) {
-      targetId = inpatients[0].id;
+      const admitted = inpatients
+        .filter((p) => p.status !== 'completed')
+        .sort((a, b) => dateTimeValue(b.admitDate) - dateTimeValue(a.admitDate));
+      targetId = (admitted[0] || inpatients[0]).id;
     }
 
     if (targetId) {
@@ -179,14 +447,26 @@ export default function InpatientEmrPage() {
       name: selected.name,
       gender: selected.gender,
       age: selected.age,
-      phone: '',
-      idCard: '',
-      address: '',
+      phone: selected.phone || '',
+      idCard: selected.idCard || '',
+      address: selected.address || '',
+      birthDate: selected.birthDate || '',
+      nativePlace: selected.nativePlace || '',
+      nationality: selected.nationality || '',
+      maritalStatus: selected.maritalStatus || '',
+      occupation: selected.occupation || '',
+      workUnit: selected.workUnit || '',
+      contactName: selected.contactName || '',
+      contactPhone: selected.contactPhone || '',
+      contactRelation: selected.contactRelation || '',
       department: selected.dept,
       bedNo: selected.bedNo,
       patientType: '住院',
       admissionDate: selected.admitDate,
       diagnosis: selected.diagnosis,
+      outpatientDiagnosis: selected.outpatientDiagnosis,
+      admissionDiagnosis: selected.admissionDiagnosis,
+      dischargeDiagnosis: selected.dischargeDiagnosis,
       status: selected.status,
     };
     setEmrPatient(patient);
@@ -229,14 +509,186 @@ export default function InpatientEmrPage() {
     }
   };
 
-  const filteredPatients = inpatients.filter(
-    (p) =>
-      p.name.includes(searchKeyword) ||
-      p.patientId.includes(searchKeyword) ||
-      p.diagnosis.includes(searchKeyword)
-  );
+  const filteredPatients = inpatients
+    .filter((p) => {
+      if (statusFilter === 'admitted') return p.status === 'active' || p.status === 'pending-review' || p.status === 'draft';
+      return p.status === 'completed';
+    })
+    .filter(
+      (p) =>
+        p.name.includes(searchKeyword) ||
+        p.patientId.includes(searchKeyword) ||
+        p.diagnosis.includes(searchKeyword)
+    )
+    /* 入院最晚的排最上面 */
+    .sort((a, b) => dateTimeValue(b.admitDate) - dateTimeValue(a.admitDate));
+
+  const admittedCount = inpatients.filter(
+    (p) => p.status === 'active' || p.status === 'pending-review' || p.status === 'draft'
+  ).length;
+  const dischargedCount = inpatients.filter((p) => p.status === 'completed').length;
+
+  /* 实际住院天数：按当前表单里的入院/出院时间实时算 */
+  const hospitalDays = (() => {
+    const start = dateTimeValue(admissionDateInput);
+    const end = dateTimeValue(dischargeDateInput) || (inHospitalInput ? Date.now() : 0);
+    if (!start || !end) return '';
+    return String(Math.max(1, Math.ceil((end - start) / 86400000)));
+  })();
 
   const selectedPatient = inpatients.find((p) => p.id === selectedId);
+
+  const openDoctorDialog = () => {
+    if (!selectedPatient) return;
+    setSuperiorDoctor(selectedPatient.superiorDoctor || '');
+    setAttendingDoctor(selectedPatient.attendingDoctor || '');
+    setPrimaryDoctor(selectedPatient.primaryDoctor || '');
+    setDoctorDialogOpen(true);
+  };
+
+  /* 切换患者时把住院设置表单回填成该患者当前值 */
+  useEffect(() => {
+    const p = inpatients.find((item) => item.id === selectedId);
+    if (!p) return;
+    setSuperiorDoctor(p.superiorDoctor || '');
+    setAttendingDoctor(p.attendingDoctor || '');
+    setPrimaryDoctor(p.primaryDoctor || '');
+    setAdmissionDateInput(toDateTimeInput(p.admitDate) || nowDateTimeInput());
+    setDischargeDateInput(toDateTimeInput(p.dischargeDate));
+    setOutpatientDiagnosisInput(joinDiagnosisNames(splitDiagnosisNames(p.outpatientDiagnosis || '')));
+    setAdmissionDiagnosisInput(joinDiagnosisNames(splitDiagnosisNames(p.admissionDiagnosis || p.diagnosis || '')));
+    setDischargeDiagnosisInput(joinDiagnosisNames(splitDiagnosisNames(p.dischargeDiagnosis || '')));
+    setDiagnosisDraft({ outpatient: '', admission: '', discharge: '' });
+    setInHospitalInput(p.status !== 'completed');
+    setNursingGradeInput(p.nursingGrade || '');
+    setDietTypeInput(p.dietType || '');
+    setAdmissionRouteInput(p.admissionRoute || '');
+    setDischargeOutcomeInput(p.dischargeOutcome || '');
+    setPhoneInput(p.phone || '');
+    setExtraForm({
+      idCard: p.idCard || '',
+      birthDate: p.birthDate || '',
+      nativePlace: p.nativePlace || '',
+      nationality: p.nationality || '',
+      maritalStatus: p.maritalStatus || '',
+      occupation: p.occupation || '',
+      workUnit: p.workUnit || '',
+      address: p.address || '',
+      phone: p.phone || '',
+      contactName: p.contactName || '',
+      contactPhone: p.contactPhone || '',
+      contactRelation: p.contactRelation || '',
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedId]);
+
+  const handleSaveSettings = async () => {
+    if (!selectedPatient) return;
+    const masterId = selectedPatient.masterPatientId;
+    if (!masterId) {
+      toast.error('该患者缺少患者主档 ID，无法保存住院设置');
+      return;
+    }
+    setSettingsSaving(true);
+    try {
+      const dischargeDate = inHospitalInput
+        ? dateTimeInputToText(dischargeDateInput)
+        : (dateTimeInputToText(dischargeDateInput) || dateTimeInputToText(nowDateTimeInput()));
+      /* 保存时把旧数据里的诊断碎片合并成完整 ICD 名称，避免下次仍显示成两条 */
+      const outpatientDiag = joinDiagnosisNames(splitDiagnosisNames(outpatientDiagnosisInput));
+      const admissionDiag = joinDiagnosisNames(splitDiagnosisNames(admissionDiagnosisInput));
+      const dischargeDiag = joinDiagnosisNames(splitDiagnosisNames(dischargeDiagnosisInput));
+      await api.his.updateInpatientSettings(selectedPatient.id, {
+        admissionDate: dateTimeInputToText(admissionDateInput),
+        dischargeDate,
+        outpatientDiagnosis: outpatientDiag,
+        admissionDiagnosis: admissionDiag,
+        dischargeDiagnosis: dischargeDiag,
+        diagnosis: admissionDiag,
+        status: inHospitalInput ? 'admitted' : 'discharged',
+        superiorDoctor: superiorDoctor.trim(),
+        attendingDoctor: attendingDoctor.trim(),
+        primaryDoctor: primaryDoctor.trim(),
+        nursingGrade: nursingGradeInput,
+        dietType: dietTypeInput,
+        admissionRoute: admissionRouteInput,
+        dischargeOutcome: dischargeOutcomeInput,
+        phone: phoneInput.trim(),
+        ...extraForm,
+      } as never);
+      setInpatients((prev) =>
+        prev.map((p) =>
+          p.id === selectedPatient.id
+            ? {
+                ...p,
+                status: inHospitalInput ? ('active' as const) : ('completed' as const),
+                admitDate: dateTimeInputToText(admissionDateInput),
+                dischargeDate,
+                diagnosis: admissionDiag,
+                admissionDiagnosis: admissionDiag,
+                outpatientDiagnosis: outpatientDiag,
+                dischargeDiagnosis: dischargeDiag,
+                superiorDoctor: superiorDoctor.trim(),
+                attendingDoctor: attendingDoctor.trim(),
+                primaryDoctor: primaryDoctor.trim(),
+                doctor: attendingDoctor.trim(),
+                nursingGrade: nursingGradeInput,
+                dietType: dietTypeInput,
+                admissionRoute: admissionRouteInput,
+                dischargeOutcome: dischargeOutcomeInput,
+                phone: phoneInput.trim(),
+                ...extraForm,
+              }
+            : p,
+        ),
+      );
+      setOutpatientDiagnosisInput(outpatientDiag);
+      setAdmissionDiagnosisInput(admissionDiag);
+      setDischargeDiagnosisInput(dischargeDiag);
+      toast.success('住院设置已保存，住院病案首页会自动回填');
+    } catch (err) {
+      console.error('保存住院设置失败', err);
+      toast.error('保存住院设置失败，请重试');
+    } finally {
+      setSettingsSaving(false);
+    }
+  };
+
+  const handleSaveDoctors = async () => {
+    if (!selectedPatient) return;
+    const masterId = selectedPatient.masterPatientId;
+    if (!masterId) {
+      toast.error('该患者缺少患者主档 ID，无法保存医师设置');
+      return;
+    }
+    setDoctorSaving(true);
+    try {
+      await api.his.updatePatient(masterId, {
+        superiorDoctor: superiorDoctor.trim() || undefined,
+        attendingDoctor: attendingDoctor.trim() || undefined,
+        primaryDoctor: primaryDoctor.trim() || undefined,
+      } as never);
+      setInpatients((prev) =>
+        prev.map((p) =>
+          p.id === selectedPatient.id
+            ? {
+                ...p,
+                superiorDoctor: superiorDoctor.trim(),
+                attendingDoctor: attendingDoctor.trim(),
+                primaryDoctor: primaryDoctor.trim(),
+              }
+            : p,
+        ),
+      );
+      toast.success('医师设置已保存，住院病案首页会自动带出');
+      setDoctorDialogOpen(false);
+    } catch (err) {
+      console.error('保存医师设置失败', err);
+      toast.error('保存医师设置失败，请重试');
+    } finally {
+      setDoctorSaving(false);
+    }
+  };
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -330,7 +782,7 @@ export default function InpatientEmrPage() {
 <html><head><meta charset="utf-8">
 <title>${title}</title>
 <style>
-  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
+  @page { size: A4 portrait; margin: 20mm; }
   @page { @bottom-center { content: "第 " counter(page) " 页 共 " counter(pages) " 页"; font-size: 9pt; color: #666; } }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${EMR_HEADER_CSS}
@@ -412,6 +864,22 @@ export default function InpatientEmrPage() {
               onChange={(e) => setSearchKeyword(e.target.value)}
             />
           </div>
+          <div className="inline-flex w-full rounded-lg border border-slate-200 overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setStatusFilter('admitted')}
+              className={`flex-1 h-8 text-xs transition-colors ${statusFilter === 'admitted' ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
+            >
+              在院 {admittedCount}
+            </button>
+            <button
+              type="button"
+              onClick={() => setStatusFilter('discharged')}
+              className={`flex-1 h-8 text-xs border-l border-slate-200 transition-colors ${statusFilter === 'discharged' ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
+            >
+              已出院 {dischargedCount}
+            </button>
+          </div>
         </CardHeader>
         <CardContent className="flex-1 overflow-y-auto p-0">
           <div className="divide-y divide-slate-100">
@@ -447,10 +915,7 @@ export default function InpatientEmrPage() {
                   <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center">
                     <User className="w-4 h-4 text-blue-600" />
                   </div>
-                  <span className="font-medium text-sm text-slate-800">{patient.name}</span>
-                  {patient.status === 'completed' && (
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">已出院</span>
-                  )}
+                  <span className="font-medium text-sm text-slate-800">{patient.name}</span>{patient.status === 'completed' && (<span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-500">已出院</span>)}
                   <Badge variant="outline" className="text-xs ml-auto">{patient.bedNo}床</Badge>
                 </div>
                 <div className="text-xs text-slate-500 ml-9">
@@ -486,42 +951,60 @@ export default function InpatientEmrPage() {
                     <div className="text-sm text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
                       <span><BedDouble className="w-3 h-3 inline mr-1" />{selectedPatient.ward} {selectedPatient.bedNo}床</span>
                       <span><Calendar className="w-3 h-3 inline mr-1" />入院：{selectedPatient.admitDate}</span>
-                      <span>主治医师：{selectedPatient.doctor || '—'}</span>
+                      <span>上级医师：{selectedPatient.superiorDoctor || '—'}</span>
+                      <span>主治医师：{selectedPatient.attendingDoctor || '—'}</span>
+                      <span>管床医师：{selectedPatient.primaryDoctor || '—'}</span>
                     </div>
                   </div>
                 </div>
-                {getStatusBadge(selectedPatient.status)}
+                <div className="flex items-center gap-2">
+                  {!settingsMode && (
+                    <Button size="sm" variant="outline" onClick={openDoctorDialog} className="gap-1 h-8">
+                      <UserCog className="w-3.5 h-3.5" />
+                      医师设置
+                    </Button>
+                  )}
+                  {settingsMode && (
+                    <Button size="sm" onClick={handleSaveSettings} disabled={settingsSaving} className="gap-1 h-8 bg-[#2b6cb0] hover:bg-[#2c5282]">
+                      <Save className="w-3.5 h-3.5" />
+                      {settingsSaving ? '保存中…' : '保存设置'}
+                    </Button>
+                  )}
+                  {getStatusBadge(selectedPatient.status)}
+                </div>
               </div>
             </CardHeader>
 
+            {!settingsMode && (
+              <>
             {/* 标签页 */}
             <div className="border-b border-slate-200 bg-white overflow-x-auto">
               <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
                 <TabsList className="px-4 bg-transparent gap-1 h-auto py-0 print:hidden min-w-max">
                   <TabsTrigger
                     value="admission"
-                    className="data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none h-10"
+                    className={inpatientTabClass}
                   >
                     <FileText className="w-4 h-4 mr-1" />
                     入院记录
                   </TabsTrigger>
                   <TabsTrigger
                     value="progress"
-                    className="data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none h-10"
+                    className={inpatientTabClass}
                   >
                     <Stethoscope className="w-4 h-4 mr-1" />
                     病程记录
                   </TabsTrigger>
                   <TabsTrigger
                     value="operation"
-                    className="data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none h-10"
+                    className={inpatientTabClass}
                   >
                     <Scissors className="w-4 h-4 mr-1" />
                     手术记录
                   </TabsTrigger>
                   <TabsTrigger
                     value="discharge"
-                    className="data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none h-10"
+                    className={inpatientTabClass}
                   >
                     <LogOut className="w-4 h-4 mr-1" />
                     出院小结
@@ -537,12 +1020,12 @@ export default function InpatientEmrPage() {
                 <div className="flex items-center gap-3">
                   <Image src={nailongEmblem} alt="医院院徽" style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover' }} />
                   <div>
-                    <div className="text-3xl font-bold text-slate-900">奶龙国第一人民医院</div>
+                    <div className="text-3xl font-bold text-slate-900">奶龙国奶蛙市第一人民医院</div>
                     <div
                       className="text-xs text-slate-600 mt-0.5"
                       style={{ letterSpacing: '0.22em', textAlign: 'justify', textAlignLast: 'justify', width: 'fit-content' }}
                     >
-                       NAILONGGUO FIRST PEOPLE&apos;S HOSPITAL
+                       NAILONGGUO NAIWA CITY FIRST PEOPLE&apos;S HOSPITAL
                     </div>
                   </div>
                 </div>
@@ -830,6 +1313,427 @@ export default function InpatientEmrPage() {
                 </div>
               )}
             </CardContent>
+              </>
+            )}
+
+            {settingsMode && (
+              <>
+              <CardContent key={selectedId} className="flex-1 overflow-y-auto p-4 bg-slate-50/60">
+                <div className="w-full">
+                  <div className="mb-2 flex items-center justify-between rounded-lg border border-blue-100 bg-blue-50 px-3 py-1.5 text-[11px] text-blue-800">
+                    <span>当前设置患者：<b className="text-sm">{selectedPatient.name}</b> · {selectedPatient.ward} {selectedPatient.bedNo}床 · 住院号 {selectedPatient.patientId || '—'}</span>
+                    <span className="shrink-0">{selectedPatient.status === 'completed' ? '已出院' : '在院'}</span>
+                  </div>
+                  <div className="grid grid-cols-1 lg:grid-cols-2 gap-3 items-start">
+                  <div className="space-y-3 min-w-0">
+                  <div className="rounded-xl border border-slate-200 bg-white p-4">
+                    <div className="text-[13px] font-semibold text-slate-800 mb-2 flex items-center gap-2">
+                      <User className="w-4 h-4 text-blue-600" />
+                      患者基本信息（住院病案首页预设）
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-1.5 text-xs">
+                      <div className="flex"><span className="w-[4.5rem] shrink-0 text-slate-500">住院号</span><span className="text-slate-800 truncate">{selectedPatient.patientId || '—'}</span></div>
+                      <div className="flex"><span className="w-[4.5rem] shrink-0 text-slate-500">姓名</span><span className="text-slate-800">{selectedPatient.name}</span></div>
+                      <div className="flex"><span className="w-[4.5rem] shrink-0 text-slate-500">性别 / 年龄</span><span className="text-slate-800">{selectedPatient.gender || '—'} · {formatAge(selectedPatient.age)}</span></div>
+                      <div className="flex"><span className="w-[4.5rem] shrink-0 text-slate-500">科室 / 病区</span><span className="text-slate-800 truncate">{selectedPatient.dept || '—'}</span></div>
+                      <div className="flex"><span className="w-[4.5rem] shrink-0 text-slate-500">床号</span><span className="text-slate-800">{selectedPatient.bedNo || '—'}</span></div>
+                      <div className="flex"><span className="w-[4.5rem] shrink-0 text-slate-500">实际住院天数</span><span className="text-slate-800">{hospitalDays ? `${hospitalDays} 天` : '—'}</span></div>
+                    </div>
+                    <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">身份证号</label>
+                        <Input value={extraForm.idCard} onChange={(e) => setExtraForm({ ...extraForm, idCard: e.target.value })} placeholder="18 位身份证号" className="h-9" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">出生日期</label>
+                        <Input type="date" value={extraForm.birthDate} onChange={(e) => setExtraForm({ ...extraForm, birthDate: e.target.value })} className="h-9" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">籍贯</label>
+                        <SearchableInput
+                          value={extraForm.nativePlace}
+                          onChange={(v) => setExtraForm({ ...extraForm, nativePlace: v })}
+                          options={CHINA_NATIVE_PLACE_OPTIONS}
+                          placeholder="搜索省 / 市 / 区县"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">民族</label>
+                        <SearchableInput
+                          value={extraForm.nationality}
+                          onChange={(v) => setExtraForm({ ...extraForm, nationality: v })}
+                          options={ETHNIC_GROUPS}
+                          placeholder="搜索或选择民族"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">婚姻状况</label>
+                        <select
+                          value={extraForm.maritalStatus}
+                          onChange={(e) => setExtraForm({ ...extraForm, maritalStatus: e.target.value })}
+                          className="w-full h-9 rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-700 outline-none focus:border-blue-500"
+                        >
+                          <option value="">请选择</option>
+                          {['未婚', '已婚', '离异', '丧偶'].map((v) => (
+                            <option key={v} value={v}>{v}</option>
+                          ))}
+                          {extraForm.maritalStatus && !['未婚', '已婚', '离异', '丧偶'].includes(extraForm.maritalStatus) && (
+                            <option value={extraForm.maritalStatus}>{extraForm.maritalStatus}</option>
+                          )}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">职业</label>
+                        <Input value={extraForm.occupation} onChange={(e) => setExtraForm({ ...extraForm, occupation: e.target.value })} placeholder="如：学生 / 职员 / 农民" className="h-9" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">工作单位及地址</label>
+                        <SearchableInput
+                          value={extraForm.workUnit}
+                          onChange={(v) => setExtraForm({ ...extraForm, workUnit: v })}
+                          options={CHINA_ADDRESS_OPTIONS}
+                          placeholder="单位名称 + 地址，可搜索地址"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">现住址</label>
+                        <SearchableInput
+                          value={extraForm.address}
+                          onChange={(v) => setExtraForm({ ...extraForm, address: v })}
+                          options={CHINA_ADDRESS_OPTIONS}
+                          placeholder="搜索省 / 市 / 区县 / 街道"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">联系电话</label>
+                        <Input value={extraForm.phone} onChange={(e) => setExtraForm({ ...extraForm, phone: e.target.value })} placeholder="患者本人手机号" className="h-9" />
+                      </div>
+                    </div>
+                    <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-2 sm:grid-cols-3 gap-2">
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">联系人姓名</label>
+                        <Input value={extraForm.contactName} onChange={(e) => setExtraForm({ ...extraForm, contactName: e.target.value })} className="h-9" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">联系人电话</label>
+                        <Input value={extraForm.contactPhone} onChange={(e) => setExtraForm({ ...extraForm, contactPhone: e.target.value })} className="h-9" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">与联系人关系</label>
+                        <select
+                          value={extraForm.contactRelation}
+                          onChange={(e) => setExtraForm({ ...extraForm, contactRelation: e.target.value })}
+                          className="w-full h-9 rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-700 outline-none focus:border-blue-500"
+                        >
+                          <option value="">请选择</option>
+                          {['本人', '配偶', '父母', '子女', '兄弟姐妹', '其他亲属', '朋友', '同事'].map((v) => (
+                            <option key={v} value={v}>{v}</option>
+                          ))}
+                          {extraForm.contactRelation && !['本人', '配偶', '父母', '子女', '兄弟姐妹', '其他亲属', '朋友', '同事'].includes(extraForm.contactRelation) && (
+                            <option value={extraForm.contactRelation}>{extraForm.contactRelation}</option>
+                          )}
+                        </select>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-200 bg-white p-4">
+                    <div className="text-[13px] font-semibold text-slate-800 mb-2 flex items-center gap-2">
+                      <UserCog className="w-4 h-4 text-blue-600" />
+                      医师分工
+                    </div>
+                    <div className="grid grid-cols-1 gap-2">
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">上级医师（科主任／主任医师）</label>
+                        <DoctorNamePicker value={superiorDoctor} onChange={setSuperiorDoctor} placeholder="请选择上级医师" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">主治医师</label>
+                        <DoctorNamePicker value={attendingDoctor} onChange={setAttendingDoctor} placeholder="请选择主治医师" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">管床医师（住院医师）</label>
+                        <DoctorNamePicker value={primaryDoctor} onChange={setPrimaryDoctor} placeholder="请选择管床医师" />
+                      </div>
+                    </div>
+                  </div>
+
+                  </div>
+                  <div className="space-y-3 min-w-0">
+                  <div className="rounded-xl border border-slate-200 bg-white p-4">
+                    <div className="text-[13px] font-semibold text-slate-800 mb-2 flex items-center gap-2">
+                      <FileText className="w-4 h-4 text-blue-600" />
+                      诊断信息
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {[
+                        { label: '门诊诊断', value: outpatientDiagnosisInput, target: 'outpatient' as const },
+                        { label: '入院诊断', value: admissionDiagnosisInput, target: 'admission' as const },
+                        { label: '出院诊断', value: dischargeDiagnosisInput, target: 'discharge' as const },
+                      ].map((f) => (
+                        <div key={f.target}>
+                          <label className="mb-1 flex items-center justify-between text-xs text-slate-600">
+                            <span>{f.label}</span>
+                            <span className="text-[10px] text-slate-400">第1条为主要诊断 · 可多选</span>
+                          </label>
+                          <div className="flex min-h-9 flex-wrap items-center gap-1 rounded-md border border-slate-200 bg-white px-1.5 py-1 focus-within:border-blue-500">
+                            {diagnosisTags(f.value).map((tag, idx) => (
+                              <span key={tag} className={`inline-flex max-w-full items-center gap-0.5 rounded-full border py-0.5 pl-1.5 pr-1 text-[11px] ${idx === 0 ? 'border-orange-300 bg-orange-50 text-orange-800' : 'border-blue-200 bg-blue-50 text-blue-700'}`}>
+                                {idx === 0 ? (
+                                  <span className="rounded bg-orange-500 px-1 text-[9px] font-medium text-white">主</span>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    title="设为主要诊断"
+                                    onClick={() => {
+                                      const tags = diagnosisTags(f.value);
+                                      setDiagnosisValueOf(f.target, [tag, ...tags.filter((t) => t !== tag)].join('、'));
+                                    }}
+                                    className="rounded px-0.5 text-[9px] text-slate-400 hover:bg-blue-100 hover:text-blue-700"
+                                  >
+                                    ☆
+                                  </button>
+                                )}
+                                <span className="truncate">{tag}</span>
+                                <button
+                                  type="button"
+                                  title={`移除 ${tag}`}
+                                  onClick={() => setDiagnosisValueOf(f.target, diagnosisTags(f.value).filter((t) => t !== tag).join('、'))}
+                                  className="rounded-full p-0.5 text-blue-500 hover:bg-blue-100 hover:text-blue-800"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </span>
+                            ))}
+                            <input
+                              value={diagnosisDraft[f.target]}
+                              onChange={(e) => setDiagnosisDraft({ ...diagnosisDraft, [f.target]: e.target.value })}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter') {
+                                  e.preventDefault();
+                                  appendDiagnosis(f.target, diagnosisDraft[f.target]);
+                                  setDiagnosisDraft({ ...diagnosisDraft, [f.target]: '' });
+                                }
+                              }}
+                              placeholder={f.value ? '自定义诊断，回车添加' : '输入自定义诊断，或点下方诊断库'}
+                              className="h-7 min-w-[7rem] flex-1 bg-transparent text-xs text-slate-800 outline-none placeholder:text-slate-400"
+                            />
+                          </div>
+                          <div className="mt-1 flex items-center gap-1">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (diagnosisDraft[f.target].trim()) {
+                                  appendDiagnosis(f.target, diagnosisDraft[f.target]);
+                                  setDiagnosisDraft({ ...diagnosisDraft, [f.target]: '' });
+                                }
+                                setDiagnosisPickTarget(f.target);
+                              }}
+                              className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 text-[11px] text-slate-600 hover:border-blue-400 hover:text-blue-600"
+                            >
+                              <Search className="h-3.5 w-3.5" />
+                              诊断库多选
+                            </button>
+                            {f.value && (
+                              <button
+                                type="button"
+                                onClick={() => setDiagnosisValueOf(f.target, '')}
+                                className="inline-flex h-7 items-center rounded-md border border-slate-200 px-2 text-[11px] text-slate-400 hover:text-red-500"
+                              >
+                                清空
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                      <div className="text-[11px] text-slate-400 sm:col-span-2">诊断可多选、可手动输入自定义疾病，回车即添加；选中项点 × 可单独移除。</div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-200 bg-white p-4">
+                    <div className="text-[13px] font-semibold text-slate-800 mb-2 flex items-center gap-2">
+                      <Stethoscope className="w-4 h-4 text-blue-600" />
+                      住院信息
+                    </div>
+                    <div className="grid grid-cols-2 sm:grid-cols-2 gap-2">
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">护理等级</label>
+                        <select
+                          value={nursingGradeInput}
+                          onChange={(e) => setNursingGradeInput(e.target.value)}
+                          className="w-full h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500"
+                        >
+                          <option value="">请选择</option>
+                          {['特级护理', '一级护理', '二级护理', '三级护理'].map((v) => (
+                            <option key={v} value={v}>{v}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">饮食类型</label>
+                        <select
+                          value={dietTypeInput}
+                          onChange={(e) => setDietTypeInput(e.target.value)}
+                          className="w-full h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500"
+                        >
+                          <option value="">请选择</option>
+                          {['普食', '软食', '半流质', '流质', '糖尿病饮食', '低盐低脂饮食', '禁食'].map((v) => (
+                            <option key={v} value={v}>{v}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">入院途径</label>
+                        <select
+                          value={admissionRouteInput}
+                          onChange={(e) => setAdmissionRouteInput(e.target.value)}
+                          className="w-full h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500"
+                        >
+                          <option value="">请选择</option>
+                          {['急诊', '门诊', '其他医疗机构转入', '其他'].map((v) => (
+                            <option key={v} value={v}>{v}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">出院转归</label>
+                        <select
+                          value={dischargeOutcomeInput}
+                          onChange={(e) => setDischargeOutcomeInput(e.target.value)}
+                          className="w-full h-9 rounded-md border border-slate-200 bg-white px-3 text-sm text-slate-700 outline-none focus:border-blue-500"
+                        >
+                          <option value="">请选择</option>
+                          {['治愈', '好转', '未愈', '自动出院', '死亡'].map((v) => (
+                            <option key={v} value={v}>{v}</option>
+                          ))}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">实际住院天数</label>
+                        <div className="h-9 flex items-center px-3 rounded-md bg-slate-50 border border-slate-200 text-sm text-slate-700">
+                          {hospitalDays ? `${hospitalDays} 天` : '按入院／出院时间自动计算'}
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-200 bg-white p-4">
+                    <div className="text-[13px] font-semibold text-slate-800 mb-2 flex items-center gap-2">
+                      <Calendar className="w-4 h-4 text-blue-600" />
+                      住院时间与状态
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">入院时间</label>
+                        <Input type="datetime-local" value={admissionDateInput} onChange={(e) => setAdmissionDateInput(e.target.value)} className="h-9" />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs text-slate-600">出院时间</label>
+                        <Input type="datetime-local" value={dischargeDateInput} onChange={(e) => setDischargeDateInput(e.target.value)} className="h-9" />
+                      </div>
+                    </div>
+                    <div className="mt-3 flex items-center gap-2">
+                      <span className="text-xs text-slate-600">住院状态：</span>
+                      <div className="inline-flex rounded-lg border border-slate-200 overflow-hidden">
+                        <button
+                          type="button"
+                          onClick={() => setInHospitalInput(true)}
+                          className={`px-4 h-8 text-xs transition-colors ${inHospitalInput ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
+                        >
+                          在院
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setInHospitalInput(false)}
+                          className={`px-4 h-8 text-xs border-l border-slate-200 transition-colors ${!inHospitalInput ? 'bg-blue-600 text-white' : 'bg-white text-slate-600 hover:bg-slate-50'}`}
+                        >
+                          已出院
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  </div>
+                  </div>
+
+                  <DiagnosisPicker
+                    open={diagnosisPickTarget !== null}
+                    onClose={() => setDiagnosisPickTarget(null)}
+                    mode="multiple"
+                    title={
+                      diagnosisPickTarget === 'outpatient'
+                        ? '选择门诊诊断'
+                        : diagnosisPickTarget === 'admission'
+                          ? '选择入院诊断'
+                          : '选择出院诊断'
+                    }
+                    selectedNames={(
+                      diagnosisPickTarget === 'outpatient'
+                        ? outpatientDiagnosisInput
+                        : diagnosisPickTarget === 'admission'
+                          ? admissionDiagnosisInput
+                          : dischargeDiagnosisInput
+                    ).split(/、|；|;|\r?\n/).map((s) => s.trim()).filter(Boolean)}
+                    onSelect={(items) => {
+                      const name = joinDiagnosisNames(
+                        splitDiagnosisNames(joinDiagnosisNames(items.map((i) => i.name).filter(Boolean))),
+                      );
+                      if (diagnosisPickTarget === 'outpatient') setOutpatientDiagnosisInput(name);
+                      else if (diagnosisPickTarget === 'admission') setAdmissionDiagnosisInput(name);
+                      else if (diagnosisPickTarget === 'discharge') setDischargeDiagnosisInput(name);
+                      setDiagnosisPickTarget(null);
+                    }}
+                  />
+
+                </div>
+              </CardContent>
+              <div className="flex-none border-t border-slate-200 bg-white px-4 py-2.5 flex items-center justify-between gap-3">
+                <span className="text-[11px] text-slate-500 truncate">保存后自动回填住院病案首页对应栏目</span>
+                <div className="flex items-center gap-2 shrink-0">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      const p = selectedPatient;
+                      setSuperiorDoctor(p.superiorDoctor || '');
+                      setAttendingDoctor(p.attendingDoctor || '');
+                      setPrimaryDoctor(p.primaryDoctor || '');
+                      setAdmissionDateInput(toDateTimeInput(p.admitDate) || nowDateTimeInput());
+                      setDischargeDateInput(toDateTimeInput(p.dischargeDate));
+                      setOutpatientDiagnosisInput(p.outpatientDiagnosis || '');
+                      setAdmissionDiagnosisInput(p.admissionDiagnosis || p.diagnosis || '');
+                      setDischargeDiagnosisInput(p.dischargeDiagnosis || '');
+                      setInHospitalInput(p.status !== 'completed');
+                      setNursingGradeInput(p.nursingGrade || '');
+                      setDietTypeInput(p.dietType || '');
+                      setAdmissionRouteInput(p.admissionRoute || '');
+                      setDischargeOutcomeInput(p.dischargeOutcome || '');
+                      setExtraForm({
+                        idCard: p.idCard || '',
+                        birthDate: p.birthDate || '',
+                        nativePlace: p.nativePlace || '',
+                        nationality: p.nationality || '',
+                        maritalStatus: p.maritalStatus || '',
+                        occupation: p.occupation || '',
+                        workUnit: p.workUnit || '',
+                        address: p.address || '',
+                        phone: p.phone || '',
+                        contactName: p.contactName || '',
+                        contactPhone: p.contactPhone || '',
+                        contactRelation: p.contactRelation || '',
+                      });
+                    }}
+                  >
+                    撤销修改
+                  </Button>
+                  <Button size="sm" onClick={handleSaveSettings} disabled={settingsSaving} className="bg-[#2b6cb0] hover:bg-[#2c5282]">
+                    <Save className="w-4 h-4 mr-1" />
+                    {settingsSaving ? '保存中…' : '保存住院设置'}
+                  </Button>
+                </div>
+              </div>
+              </>
+            )}
           </>
         ) : (
           <div className="flex-1 flex items-center justify-center text-slate-400">
@@ -837,6 +1741,62 @@ export default function InpatientEmrPage() {
           </div>
         )}
       </Card>
+
+      {/* 医师分工设置弹窗 */}
+      {doctorDialogOpen && selectedPatient && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4"
+          onClick={() => setDoctorDialogOpen(false)}
+        >
+          <div
+            className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="text-base font-semibold text-slate-800">医师分工设置</div>
+            <div className="mt-1 text-xs text-slate-500">
+              {selectedPatient.name}（{selectedPatient.ward} {selectedPatient.bedNo}床）· 保存后住院病案首页的
+              科主任／主任（副主任）医师／主治医师／住院医师栏会自动带出。
+            </div>
+            <div className="mt-4 space-y-3">
+              <div>
+                <label className="mb-1 block text-xs text-slate-600">上级医师（科主任／主任医师）</label>
+                <Input
+                  value={superiorDoctor}
+                  onChange={(e) => setSuperiorDoctor(e.target.value)}
+                  placeholder="如：乐可"
+                  className="h-9"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-slate-600">主治医师</label>
+                <Input
+                  value={attendingDoctor}
+                  onChange={(e) => setAttendingDoctor(e.target.value)}
+                  placeholder="如：黄昕柔"
+                  className="h-9"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-slate-600">管床医师（住院医师）</label>
+                <Input
+                  value={primaryDoctor}
+                  onChange={(e) => setPrimaryDoctor(e.target.value)}
+                  placeholder="如：奶蛙"
+                  className="h-9"
+                />
+              </div>
+            </div>
+            <div className="mt-5 flex justify-end gap-2">
+              <Button variant="outline" size="sm" onClick={() => setDoctorDialogOpen(false)}>
+                取消
+              </Button>
+              <Button size="sm" onClick={handleSaveDoctors} disabled={doctorSaving}>
+                {doctorSaving ? '保存中…' : '保存'}
+              </Button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <style>{`
         @media print {
@@ -855,12 +1815,14 @@ export default function InpatientEmrPage() {
           body { overflow: visible !important; }
           .overflow-hidden, .card { overflow: visible !important; }
           * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-          @page { margin: 12mm 15mm 15mm 18mm; size: A4 portrait; }
+          @page { margin: 12mm 15mm 18mm 18mm; size: A4 portrait; }
           @page { @bottom-center { content: "第 " counter(page) " 页 / 共 " counter(pages) " 页"; font-size: 9pt; color: #666; } }
           @page :first { margin-top: 12mm; }
-          section { break-inside: avoid; page-break-inside: avoid; }
+          section { break-inside: avoid; page-break-inside: auto; }
         }
       `}</style>
     </div>
   );
 }
+
+

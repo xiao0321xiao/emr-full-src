@@ -30,15 +30,16 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
-import { useDoctors } from '@client/src/hooks/useDoctors';
+import { useDoctors, invalidateDoctorsCache } from '@client/src/hooks/useDoctors';
 import { updateUser as apiUpdateUser } from '@client/src/api/his';
 import { DOCTOR_TITLE_OPTIONS, DOCTOR_LEVEL_OPTIONS } from '@client/src/data/doctors';
+import { formatEmpNo } from '@client/src/utils/employee-no';
 import { toast } from 'sonner';
 import type { HisDepartment } from '@shared/api.interface';
 import { Image } from '@client/src/components/ui/image';
 
 export default function DoctorManagementPage() {
-  const { doctors, addDoctor, removeDoctor, updateDoctor, refresh: loadDoctors } = useDoctors();
+  const { doctors, addDoctor, removeDoctor, refresh: loadDoctors } = useDoctors();
   const [deptOptions, setDeptOptions] = useState<HisDepartment[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -55,6 +56,7 @@ export default function DoctorManagementPage() {
   const [signaturePreview, setSignaturePreview] = useState<string | null>(null);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<{ id: string; name: string } | null>(null);
+  const [saving, setSaving] = useState(false);
 
   // 从后端 API 加载科室列表
   const fetchDepartments = useCallback(async () => {
@@ -132,12 +134,15 @@ export default function DoctorManagementPage() {
     reader.readAsDataURL(file);
   };
 
-  const handleSubmit = () => {
+  const handleSubmit = async () => {
     if (!name.trim()) {
       toast.error('请输入医生姓名');
       return;
     }
-    if (departmentIds.length === 0) {
+    const trimmedNames = departmentNames.map((n) => n.trim()).filter((n) => n.length > 0);
+    /* 科室 ID 可能因科室列表尚未加载而暂时缺失，不能因此拦下保存；
+       后端会保留原有 department_id，名称仍会正常写入。 */
+    if (trimmedNames.length === 0) {
       toast.error('请选择科室');
       return;
     }
@@ -146,7 +151,6 @@ export default function DoctorManagementPage() {
       return;
     }
 
-    const trimmedNames = departmentNames.map((n) => n.trim()).filter((n) => n.length > 0);
     const payload = {
       name: name.trim(),
       gender: gender || undefined,
@@ -164,30 +168,35 @@ export default function DoctorManagementPage() {
     };
 
     if (editingId) {
-      apiUpdateUser(editingId, {
-        realName: name.trim(),
-        gender: gender || undefined,
-        title: title.trim(),
-        level: level || undefined,
-        department: trimmedNames[0] || undefined,
-        departmentId: departmentIds[0] || undefined,
-        specialty: specialty.trim() || undefined,
-        introduction: bio.trim() || undefined,
-        signatureUrl: signaturePreview || undefined,
-      })
-        .then(() => {
-          toast.success('医生信息已更新');
-          void loadDoctors();
-        })
-        .catch(() => {
-          // 接口不可用时回退到本地 state
-          updateDoctor(editingId, payload);
-          toast.success('医生信息已更新');
+      setSaving(true);
+      try {
+        await apiUpdateUser(editingId, {
+          realName: name.trim(),
+          gender: gender || undefined,
+          title: title.trim(),
+          level: level || undefined,
+          department: trimmedNames[0] || undefined,
+          departmentId: departmentIds[0] || undefined,
+          specialty: specialty.trim() || undefined,
+          introduction: bio.trim() || undefined,
+          signatureUrl: signaturePreview || undefined,
         });
-    } else {
-      addDoctor(payload);
-      toast.success(`已添加医生：${name.trim()}`);
+        /* 不清缓存会继续读到旧的花名册，表现为“保存成功但介绍没变”。 */
+        invalidateDoctorsCache();
+        await loadDoctors();
+        toast.success('医生信息已更新');
+        setDialogOpen(false);
+      } catch (e) {
+        console.error('[doctor-update] failed', e);
+        toast.error('保存失败，请稍后重试');
+      } finally {
+        setSaving(false);
+      }
+      return;
     }
+
+    addDoctor(payload);
+    toast.success(`已添加医生：${name.trim()}`);
     setDialogOpen(false);
   };
 
@@ -297,6 +306,7 @@ export default function DoctorManagementPage() {
               <Table>
                 <TableHeader>
                    <TableRow>
+                     <TableHead>工号</TableHead>
                      <TableHead>姓名</TableHead>
                      <TableHead>性别</TableHead>
                      <TableHead>科室</TableHead>
@@ -311,6 +321,9 @@ export default function DoctorManagementPage() {
                 <TableBody>
                   {doctors.map((doctor) => (
                     <TableRow key={doctor.id}>
+                      <TableCell className="text-slate-500 font-mono text-sm">
+                        {formatEmpNo(doctor.name, doctor.empNo, 'doctor') || '-'}
+                      </TableCell>
                       <TableCell className="font-medium text-slate-800">
                         {doctor.name}
                       </TableCell>
@@ -516,11 +529,11 @@ export default function DoctorManagementPage() {
             </div>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>
+            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
               取消
             </Button>
-            <Button onClick={handleSubmit}>
-              {editingId ? '保存修改' : '添加'}
+            <Button onClick={handleSubmit} disabled={saving}>
+              {saving ? '保存中…' : (editingId ? '保存修改' : '添加')}
             </Button>
           </DialogFooter>
         </DialogContent>

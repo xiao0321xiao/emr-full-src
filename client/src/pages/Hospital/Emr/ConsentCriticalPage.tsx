@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { getPatientNoLabel, resolvePatientDisplayNo } from '@client/src/utils/patient-info';
+import { getPatientNoLabel, resolvePatientDisplayNo, normalizeDepartmentName } from '@client/src/utils/patient-info';
 import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
@@ -34,6 +34,7 @@ import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
 import {
   xiangyaWrapHtml,
@@ -127,6 +128,7 @@ export default function ConsentCriticalPage() {
           localStorage.removeItem(STORAGE_KEY);
           return initialState;
         }
+        if (parsed.department) parsed.department = normalizeDepartmentName(parsed.department);
         return { ...initialState, ...parsed };
       }
     } catch {
@@ -171,7 +173,7 @@ export default function ConsentCriticalPage() {
       patientName: patient.name,
       patientGender: patient.gender,
       patientAge: String(patient.age),
-      department: patient.department,
+      department: normalizeDepartmentName(patient.department),
       bedNo: patient.bedNo,
       patientNo: resolvePatientDisplayNo(patient),
       diagnosis: patient.diagnosis,
@@ -254,7 +256,7 @@ export default function ConsentCriticalPage() {
         age: d.patientAge,
         patientNo: d.patientNo,
         patientNoLabel: getPatientNoLabel(d.patientNo),
-        department: d.department,
+        department: normalizeDepartmentName(d.department),
         ward: stay.ward,
         bedNo: d.bedNo,
         admissionDate: stay.admissionDate,
@@ -270,12 +272,12 @@ export default function ConsentCriticalPage() {
         ${d.condition || '患者目前病情危重，随时可能出现生命体征变化，甚至危及生命。'}
       </div>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">拟采取的救治措施</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">拟采取的救治措施</div>
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.measures || '积极抢救治疗，包括但不限于心肺复苏、气管插管、机械通气、心电监护、血管活性药物等。'}
       </div>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">家属知情意见</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">家属知情意见</div>
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${knownText || '家属未明确表态。'}
       </div>
@@ -369,7 +371,7 @@ export default function ConsentCriticalPage() {
 
   return (
     <div className="consent-critical-page space-y-4 pb-8">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-2 print:hidden">
+      <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-3 print:hidden">
         <div className="flex items-center gap-3 min-w-0">
           <div className="w-10 h-10 rounded-lg bg-red-600 flex items-center justify-center animate-pulse flex-shrink-0">
             <AlertOctagon className="w-5 h-5 text-white" />
@@ -475,6 +477,15 @@ export default function ConsentCriticalPage() {
          </div>
          <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
+            <div className="print:hidden pb-2">
+              <DocumentPrintHeader
+                hospitalName={hospitalName}
+                hospitalEnName={hospitalEnName}
+                title={levelText}
+                showDivider={false}
+              />
+            </div>
+
             <div className="text-center mb-6">
               <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-red-100 text-red-700 mb-3">
                 <AlertOctagon className="w-5 h-5" />
@@ -556,7 +567,7 @@ export default function ConsentCriticalPage() {
             </div>
 
              <div className="mb-4">
-               <label className="text-sm font-bold text-slate-700 mb-2 block flex items-center gap-2" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>
+               <label className="text-sm font-bold text-slate-700 mb-2 block flex items-center gap-2" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 10 }}>
                  <Heart className="w-4 h-4 text-red-500" />
                  目前诊断
                </label>
@@ -595,7 +606,7 @@ export default function ConsentCriticalPage() {
              </div>
 
             <div className="mb-4">
-              <label className="text-sm font-bold text-slate-700 mb-2 block flex items-center gap-2" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>
+              <label className="text-sm font-bold text-slate-700 mb-2 block flex items-center gap-2" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 10 }}>
                 <AlertTriangle className="w-4 h-4 text-red-500" />
                 病情告知
               </label>
@@ -610,7 +621,7 @@ export default function ConsentCriticalPage() {
             </div>
 
             <div className="mb-5">
-              <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>
+              <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 10 }}>
                 拟采取的抢救治疗措施
               </label>
               <Textarea
@@ -854,6 +865,7 @@ export default function ConsentCriticalPage() {
     </div>
   );
 }
+
 
 
 

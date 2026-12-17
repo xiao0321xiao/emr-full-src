@@ -168,6 +168,14 @@ export interface ExportA4ImageOptions {
    * 与打印件 @page 页边距盒一致；不传则保持原来的居中页码。
    */
   footerLeftText?: string;
+  /** 不分页，直接把整段内容导出为一张连续长图（不插入 A4 空白页） */
+  continuous?: boolean;
+  /**
+   * 用系统「选择文件夹」窗口保存：点击导出时立即弹出文件夹选择框，
+   * 生成完成后把每一页 PNG 写入选中的目录。超过 2 页也不会被浏览器
+   * 连续下载拦截，用户能明确选择保存路径。
+   */
+  saveToDirectory?: boolean;
 }
 
 const renderNodeToPng = async (
@@ -352,6 +360,32 @@ const downloadDataUrl = (dataUrl: string, fileName: string): void => {  const li
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);
+};
+
+/** 把 dataURL 图片写入系统选择器选中的文件夹；用于多页导出避免连续下载被拦截 */
+const saveDataUrlToDirectory = async (
+  dirHandle: any,
+  dataUrl: string,
+  fileName: string,
+): Promise<void> => {
+  const response = await fetch(dataUrl);
+  const blob = await response.blob();
+  const fileHandle = await dirHandle.getFileHandle(fileName, { create: true });
+  const writable = await fileHandle.createWritable();
+  await writable.write(blob);
+  await writable.close();
+};
+
+const pickExportDirectory = async (): Promise<any | null> => {
+  const picker = (window as unknown as { showDirectoryPicker?: (opts?: Record<string, unknown>) => Promise<any> }).showDirectoryPicker;
+  if (typeof picker !== 'function') return null;
+  try {
+    return await picker.call(window, { id: 'emr-export-images', mode: 'readwrite' });
+  } catch (err: unknown) {
+    const name = err instanceof Error ? err.name : '';
+    if (name === 'AbortError') return null;
+    throw err;
+  }
 };
 
 export function walkAndInlineStyles(root: HTMLElement): void {
@@ -819,6 +853,25 @@ const sliceLongImageByBlankRows = (
       cutY = idealEnd;
     }
 
+    // 无论切点来自行盒底边、块边界还是硬切，都再吸附到最近的整行空白处。
+    // 行盒底边在少数行高小于字身高度时会落在字形内部，直接切会把下一行
+    // 的笔画顶端截掉；吸附到空白行可保证上下两页都不出现半行残字。
+    const snapLimit = Math.max(currentStart + 20, cutY - 72);
+    for (let y = cutY; y >= snapLimit; y -= 1) {
+      if (isRowAllWhite(data, width, y, blankThreshold)) {
+        cutY = y + 1;
+        break;
+      }
+    }
+    if (!isRowAllWhite(data, width, cutY - 1, blankThreshold)) {
+      for (let y = cutY + 1; y <= Math.min(height - 1, cutY + 24); y += 1) {
+        if (isRowAllWhite(data, width, y, blankThreshold)) {
+          cutY = y + 1;
+          break;
+        }
+      }
+    }
+
     if (isRangeAllWhite(data, width, currentStart, cutY, blankThreshold)) {
       currentStart = cutY;
       continue;
@@ -1079,7 +1132,9 @@ const hidePrintOnlyElements = (node: HTMLElement): {
     const h = el.offsetHeight;
     const txt = (el.textContent || '').trim();
     const hasChildren = el.children.length > 0;
-    if (h <= 6 && !txt && !hasChildren) {
+    /* 2px 及以上的底线是文书里的分隔横线（如住院证标题下那条），不是填空占位线，必须保留 */
+    const bw = parseFloat(getComputedStyle(el).borderBottomWidth || '0') || 0;
+    if (h <= 6 && !txt && !hasChildren && bw < 2) {
       borderBottomEls.push(el);
       (el as HTMLElement & { _origDisplay?: string })._origDisplay = el.style.display;
       el.style.display = 'none';
@@ -1153,6 +1208,17 @@ export async function exportA4PagedImages(
   options: ExportA4ImageOptions = {},
 ): Promise<void> {
   const { fileName = '导出图片', onProgress } = options;
+
+  /* 必须在点击后的第一时间弹出系统文件夹选择框，保留用户手势；
+     生成完再弹会被浏览器判定为非用户操作而拒绝。 */
+  let saveDirHandle: any = null;
+  if (options.saveToDirectory) {
+    const hasPicker = typeof (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker === 'function';
+    if (hasPicker) {
+      saveDirHandle = await pickExportDirectory();
+      if (!saveDirHandle) return;
+    }
+  }
 
   const parentNode = node.parentNode;
   const nextSibling = node.nextSibling;
@@ -1235,8 +1301,16 @@ export async function exportA4PagedImages(
     }
 
     const contentWidthMm = PAGE_WIDTH_MM - PAGE_PADDING_MM * 2;
-    node.style.setProperty('width', `${contentWidthMm}mm`, 'important');
-    node.style.setProperty('padding', '0', 'important');
+    if (options.continuous) {
+      /* 连续长图不经过 A4 页面合成，必须自己留出左右 20mm 页边距，
+         否则内容会顶到图片最左边、右边只剩浏览器默认空白。 */
+      node.style.setProperty('width', `${PAGE_WIDTH_MM}mm`, 'important');
+      node.style.setProperty('padding', `${PAGE_PADDING_MM}mm`, 'important');
+    } else {
+      node.style.setProperty('width', `${contentWidthMm}mm`, 'important');
+      node.style.setProperty('padding', '0', 'important');
+    }
+    node.style.setProperty('box-sizing', 'border-box', 'important');
     node.style.setProperty('margin', '0 auto', 'important');
     node.style.setProperty('display', 'block', 'important');
     node.style.setProperty('visibility', 'visible', 'important');
@@ -1326,6 +1400,16 @@ export async function exportA4PagedImages(
       height: pixelH,
     });
 
+    // 连续长图：整段内容一次输出，不按 A4 切页，页面之间不会留下半页空白
+    if (options.continuous) {
+      setProgress('正在生成连续长图...');
+      downloadDataUrl(longImageDataUrl, `${fileName}.png`);
+      setProgress('导出完成');
+      toast.success('导出长图成功');
+      await new Promise<void>((resolve) => setTimeout(resolve, 300));
+      return;
+    }
+
     setProgress('正在切分页面...');
     const longImg = await loadImageFromDataUrl(longImageDataUrl);
 
@@ -1353,7 +1437,16 @@ export async function exportA4PagedImages(
     const shouldMerge = options.mergeToLongImage === true
       && totalPages > 1
       && totalPages <= MAX_STITCH_PAGES;
-    if (shouldMerge) {
+    if (saveDirHandle) {
+      for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
+        setProgress(`正在保存第 ${pageIdx + 1} / ${totalPages} 页...`);
+        const pageNum = pageIdx + 1;
+        const pageFileName = totalPages > 1
+          ? `${fileName}_第${pageNum}页.png`
+          : `${fileName}.png`;
+        await saveDataUrlToDirectory(saveDirHandle, pageDataUrls[pageIdx], pageFileName);
+      }
+    } else if (shouldMerge) {
       setProgress(`正在合并 ${totalPages} 页长图...`);
       const longDataUrl = await stitchA4PagesToLongImage(pageDataUrls);
       downloadDataUrl(longDataUrl, `${fileName}_共${totalPages}页.png`);
@@ -1413,13 +1506,27 @@ export function exportSelectorAsImage(
 export interface ExportHtmlA4ImageOptions extends ExportA4ImageOptions {
   styleText?: string;
   onNodeReady?: (node: HTMLElement) => void | Promise<void>;
+  /** 只返回 dataURL，不触发浏览器下载（供邮件内嵌使用） */
+  returnDataUrls?: boolean;
+  /** 静默渲染：不显示“正在生成图片”遮罩 */
+  silent?: boolean;
 }
 
 export async function exportHtmlAsA4Images(
   html: string,
   options: ExportHtmlA4ImageOptions = {},
-): Promise<void> {
-  const { fileName = '导出图片', styleText, onProgress, onNodeReady } = options;
+): Promise<string[] | void> {
+  const { fileName = '导出图片', styleText, onProgress, onNodeReady, returnDataUrls, silent } = options;
+
+  /* 多页导出先选文件夹，再慢慢生成；避免生成后连续下载被浏览器拦截 */
+  let saveDirHandle: any = null;
+  if (options.saveToDirectory && !returnDataUrls) {
+    const hasPicker = typeof (window as unknown as { showDirectoryPicker?: unknown }).showDirectoryPicker === 'function';
+    if (hasPicker) {
+      saveDirHandle = await pickExportDirectory();
+      if (!saveDirHandle) return;
+    }
+  }
 
   const overlay = document.createElement('div');
   overlay.style.cssText = 'position:fixed;left:-20000px;top:0;width:auto;height:auto;max-height:none;overflow:visible;background:#fff;z-index:99999;';
@@ -1427,10 +1534,10 @@ export async function exportHtmlAsA4Images(
   loadingText.style.cssText = 'position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);font-size:14px;color:#4a5568;z-index:100000;';
   loadingText.textContent = '正在生成图片...';
   document.body.appendChild(overlay);
-  document.body.appendChild(loadingText);
+  if (!silent) document.body.appendChild(loadingText);
 
   const setProgress = (text: string): void => {
-    loadingText.textContent = text;
+    if (!silent) loadingText.textContent = text;
     if (onProgress) onProgress(text);
   };
 
@@ -1564,11 +1671,25 @@ export async function exportHtmlAsA4Images(
     setProgress('正在合成 A4 页面...');
     const pageDataUrls = await composeA4Pages(longImg, sliceResult.pages, sliceResult.longWidth, options.overlayImages, options.footerLeftText);
 
+    if (returnDataUrls) {
+      setProgress('导出完成');
+      return pageDataUrls;
+    }
+
     const totalPages = pageDataUrls.length;
     const shouldMerge = options.mergeToLongImage === true
       && totalPages > 1
       && totalPages <= MAX_STITCH_PAGES;
-    if (shouldMerge) {
+    if (saveDirHandle) {
+      for (let pageIdx = 0; pageIdx < totalPages; pageIdx += 1) {
+        setProgress(`正在保存第 ${pageIdx + 1} / ${totalPages} 页...`);
+        const pageNum = pageIdx + 1;
+        const pageFileName = totalPages > 1
+          ? `${fileName}_第${pageNum}页.png`
+          : `${fileName}.png`;
+        await saveDataUrlToDirectory(saveDirHandle, pageDataUrls[pageIdx], pageFileName);
+      }
+    } else if (shouldMerge) {
       setProgress(`正在合并 ${totalPages} 页长图...`);
       const longDataUrl = await stitchA4PagesToLongImage(pageDataUrls);
       downloadDataUrl(longDataUrl, `${fileName}_共${totalPages}页.png`);
@@ -1589,9 +1710,11 @@ export async function exportHtmlAsA4Images(
     }
 
     setProgress('导出完成');
-    toast.success(shouldMerge
-      ? `导出图片成功（共 ${totalPages} 页，已合并为一张长图）`
-      : `导出图片成功（共 ${totalPages} 页）`);
+    toast.success(saveDirHandle
+      ? `已保存到所选文件夹（共 ${totalPages} 页）`
+      : shouldMerge
+        ? `导出图片成功（共 ${totalPages} 页，已合并为一张长图）`
+        : `导出图片成功（共 ${totalPages} 页）`);
     await new Promise<void>((resolve) => setTimeout(resolve, 300));
   } catch (err: unknown) {
     logger.error('导出图片失败', err);

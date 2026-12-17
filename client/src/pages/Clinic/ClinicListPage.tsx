@@ -10,6 +10,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Loader2,
+  Upload,
   Edit3,
   Download,
   Eye,
@@ -108,6 +109,15 @@ const ClinicListPage = () => {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
   const [batchDeleting, setBatchDeleting] = useState(false);
+  const [syncingSelected, setSyncingSelected] = useState(false);
+  const [uploadedToAdminIds, setUploadedToAdminIds] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem(SYNCED_IDS_KEY);
+      return new Set(raw ? JSON.parse(raw) : []);
+    } catch {
+      return new Set();
+    }
+  });
   const [uploadOpen, setUploadOpen] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [uploadForm, setUploadForm] = useState({
@@ -117,6 +127,11 @@ const ClinicListPage = () => {
     diagnosis: '',
     content: '',
   });
+
+  const UPLOADED_KEY = 'clinic_uploaded_records';
+  const HIS_UPLOADED_KEY = 'his_uploaded_medical_records';
+
+  const SYNCED_IDS_KEY = 'his_outpatient_synced_ids';
 
   // 列表表格是否溢出（窄屏需要横滑才能看到状态/操作）
   useEffect(() => {
@@ -161,6 +176,19 @@ const ClinicListPage = () => {
       const axiosErr = err as {
         response?: { status?: number; data?: { error?: { message?: string } } };
       };
+      // 服务重启/网络抖动时接口可能瞬时失败，先自动重试一次，避免页面直接留红字
+      if (axiosErr.response?.status !== 401) {
+        try {
+          const retry = await listMyClinicRecords({
+            page: 1,
+            pageSize: SERVER_FETCH_PAGE_SIZE,
+          });
+          setAllRecords(retry.items || []);
+          return;
+        } catch {
+          /* 仍失败则走下面的错误提示 */
+        }
+      }
       setAllRecords([]);
       if (axiosErr.response?.status === 401) {
         setIsUnauthorized(true);
@@ -427,6 +455,159 @@ const ClinicListPage = () => {
     return normalizeDiagnosisList([first])[0]?.name || '未诊断';
   };
 
+  // 同步选中的本地病历到后台（一键上传选中）
+  const handleSyncSelected = async () => {
+    if (selectedIds.size === 0) {
+      toast.info('请先勾选要同步的病历');
+      return;
+    }
+    setSyncingSelected(true);
+    try {
+      const syncedRaw = localStorage.getItem(SYNCED_IDS_KEY);
+      const syncedIds = new Set<string>(syncedRaw ? JSON.parse(syncedRaw) : []);
+
+      // 直接从当前列表 records 里取选中且是本地、且未同步的记录
+      const toSync = records.filter(
+        (r) => r._isLocal && selectedIds.has(r.id) && !syncedIds.has(r.id),
+      );
+
+      if (toSync.length === 0) {
+        toast.info('选中的病历均已同步，无需重复上传');
+        return;
+      }
+
+      let successCount = 0;
+      let failCount = 0;
+      let firstErrorMsg = '';
+      const newlySynced: string[] = [];
+
+      for (const rec of toSync) {
+        try {
+          const diagNames = normalizeDiagnosisList(rec.diagnoses ?? [])
+            .map((item) => item.name)
+            .filter(Boolean);
+          const diagnoses = diagNames.length > 0
+            ? diagNames.map((name: string) => ({ diseaseKey: name, displayName: name }))
+            : [{ diseaseKey: '未填写', displayName: '未填写' }];
+          const planNames = (rec.treatmentPlan ?? [])
+            .map((p) => p.name)
+            .filter(Boolean);
+          const treatmentPlan = planNames.length > 0
+            ? planNames.map((name: string, idx: number) => ({ key: `plan_${idx}`, name }))
+            : [];
+          const presc = (rec.prescriptions ?? []).map((p) => ({
+            drugKey: p.drugKey || p.drugName || '',
+            drugName: p.drugName || '',
+            form: p.form || '',
+            specLabel: p.specLabel || '',
+            manufacturer: p.manufacturer || '',
+            dosage: p.dosage || '',
+            frequency: p.frequency || '',
+            usage: p.usage || '',
+            durationDays: Number(p.durationDays) || 0,
+            quantity: Number(p.quantity) || 0,
+          }));
+          const payload: CreateClinicRecordRequest = {
+            recordNo: rec.recordNo || `MZ${new Date().toISOString().slice(0, 10).replace(/-/g, '')}${Math.floor(Math.random() * 9000 + 1000)}`,
+            patientName: rec.patientName || '',
+            gender: typeof rec.gender === 'string' ? rec.gender : '',
+            age: typeof rec.age === 'string' ? rec.age : String(rec.age || ''),
+            phone: rec.phone || '',
+            visitMethod: rec.visitMethod || '',
+            cooperation: rec.cooperation || '',
+            occupation: rec.occupation || '',
+            education: rec.education || '',
+            ethnicity: rec.ethnicity || '',
+            nativePlace: rec.nativePlace || '',
+            address: rec.address || '',
+            department: rec.department || '',
+            departments: rec.departments && rec.departments.length > 0 ? rec.departments : [rec.department || ''],
+            visitDate: rec.visitDate || '',
+            chiefComplaint: rec.chiefComplaint || '',
+            presentIllness: rec.presentIllness || '',
+            pastHistory: typeof rec.pastHistory === 'string' ? rec.pastHistory : '无',
+            personalHistory: rec.personalHistory || '',
+            familyHistory: rec.familyHistory || '',
+            physicalExam: rec.physicalExam || {
+              consciousness: [],
+              consciousnessNotes: '',
+              orientation: [],
+              orientationNotes: '',
+              perception: [],
+              perceptionNotes: '',
+              thinking: [],
+              thinkingNotes: '',
+              emotion: [],
+              emotionNotes: '',
+              cognition: [],
+              cognitionNotes: '',
+              behavior: [],
+              behaviorNotes: '',
+              general: '',
+              notes: '',
+            },
+            auxiliaryExam: rec.auxiliaryExam || '',
+            diagnoses,
+            treatmentPlan,
+            nonDrugTreatment: rec.nonDrugTreatment || '',
+            healthEducation: rec.healthEducation || '',
+            prescriptions: presc,
+            doctorName: rec.doctorName || '',
+          };
+          await createClinicRecord(payload);
+          successCount += 1;
+          newlySynced.push(rec.id);
+         } catch (err: unknown) {
+           failCount += 1;
+           logger.error('同步病历到HIS失败', err, rec.id);
+           const axiosErr = err as {
+             response?: { status?: number; data?: { error?: { message?: string } } };
+             message?: string;
+           };
+           if (axiosErr.response?.status === 401) {
+             setIsUnauthorized(true);
+           } else if (!firstErrorMsg) {
+             firstErrorMsg =
+               axiosErr.response?.data?.error?.message ||
+               axiosErr.message ||
+               '未知错误';
+           }
+         }
+      }
+
+      if (newlySynced.length > 0) {
+        const allSynced = new Set([...syncedIds, ...newlySynced]);
+        localStorage.setItem(SYNCED_IDS_KEY, JSON.stringify([...allSynced]));
+        setUploadedToAdminIds((prev) => {
+          const next = new Set(prev);
+          for (const id of newlySynced) next.add(id);
+          return next;
+        });
+      }
+       if (failCount === 0 && successCount > 0) {
+         toast.success(`已上传到后台，共 ${successCount} 条病历`);
+       } else if (successCount > 0) {
+         toast.warning(`同步完成：成功 ${successCount} 条，失败 ${failCount} 条${firstErrorMsg ? `（${firstErrorMsg}）` : ''}`);
+       } else if (isUnauthorized) {
+         toast.error('同步失败：请先登录后再上传病历');
+       } else {
+         toast.error(`同步失败：${firstErrorMsg || '请稍后重试'}`);
+       }
+      setSelectedIds((prev) => {
+        const next = new Set(prev);
+        for (const id of newlySynced) next.delete(id);
+        return next;
+      });
+     } catch (err: unknown) {
+       logger.error('一键同步选中病历失败', err);
+       const e = err as { message?: string; response?: { data?: { error?: { message?: string } } } };
+       const msg = e.response?.data?.error?.message || e.message || '请稍后重试';
+       toast.error(`同步失败：${msg}`);
+    } finally {
+      setSyncingSelected(false);
+    }
+  };
+
   const handleSubmitUpload = async () => {
     if (!uploadForm.recordName.trim()) {
       toast.error('请填写病历名称');
@@ -487,7 +668,30 @@ const ClinicListPage = () => {
         doctorName: '',
       };
 
-      await createClinicRecord(payload);
+      const result = await createClinicRecord(payload);
+
+      const newRecord = {
+        id: result.id,
+        recordName: uploadForm.recordName.trim(),
+        visitDate: uploadForm.visitDate,
+        department: uploadForm.department.trim() || '未指定科室',
+        diagnosis: uploadForm.diagnosis.trim(),
+        content: uploadForm.content.trim(),
+        createdAt: Date.now(),
+        synced: true,
+      };
+
+      const existingRaw = localStorage.getItem(UPLOADED_KEY);
+      const existing = existingRaw ? JSON.parse(existingRaw) : [];
+      existing.unshift(newRecord);
+      localStorage.setItem(UPLOADED_KEY, JSON.stringify(existing));
+
+      const syncedRaw = localStorage.getItem(SYNCED_IDS_KEY);
+      const syncedIds = syncedRaw ? JSON.parse(syncedRaw) : [];
+      syncedIds.push(result.id);
+      localStorage.setItem(SYNCED_IDS_KEY, JSON.stringify(syncedIds));
+      setUploadedToAdminIds((prev) => new Set(prev).add(result.id));
+
       toast.success('上传成功，病历已同步至医生工作站');
       setUploadOpen(false);
       setUploadForm({ recordName: '', visitDate: '', department: '', diagnosis: '', content: '' });
@@ -712,6 +916,23 @@ const ClinicListPage = () => {
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
                 <button
+                  onClick={handleSyncSelected}
+                  disabled={syncingSelected || selectedIds.size === 0}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-white bg-[#2b6cb0] rounded-[3px] hover:bg-[#24598f] transition-colors disabled:bg-[#cbd5e0] disabled:cursor-not-allowed"
+                >
+                  {syncingSelected ? (
+                    <>
+                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                      上传中...
+                    </>
+                  ) : (
+                    <>
+                      <Upload className="w-3.5 h-3.5" />
+                      上传选中
+                    </>
+                  )}
+                </button>
+                <button
                   onClick={() => setUploadOpen(true)}
                   className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#4a5568] bg-white border border-[#cbd5e0] rounded-[3px] hover:border-[#90cdf4] hover:text-[#2b6cb0] transition-colors"
                 >
@@ -764,6 +985,10 @@ const ClinicListPage = () => {
                    </thead>
                    <tbody>
                      {records.map((record: MergedRecord) => {
+                       const isUploaded = uploadedToAdminIds.has(record.id);
+                       const isManualUpload = Boolean(
+                         (record as MergedRecord & { _isUploaded?: boolean })._isUploaded,
+                       );
                        const deptText =
                          getDepartmentDisplay(record.department, record.departments) || '—';
                        const ageText = formatAge(record.age, '');
@@ -833,9 +1058,26 @@ const ClinicListPage = () => {
                            </td>
                            <td className="px-3 py-2.5">
                              <div className="flex flex-wrap gap-1">
-                               <span className="text-[10px] text-[#2b6cb0] bg-[#ebf8ff] border border-[#bee3f8] px-1.5 py-0.5 rounded-sm whitespace-nowrap">
-                                 云端
-                               </span>
+                               {record._isLocal && !isUploaded && (
+                                 <span className="text-[10px] text-[#b7791f] bg-[#fefcbf] border border-[#f6e05e] px-1.5 py-0.5 rounded-sm whitespace-nowrap">
+                                   未同步
+                                 </span>
+                               )}
+                               {isManualUpload && (
+                                 <span className="text-[10px] text-[#2f855a] bg-[#f0fff4] border border-[#9ae6b4] px-1.5 py-0.5 rounded-sm whitespace-nowrap">
+                                   手动上传
+                                 </span>
+                               )}
+                               {isUploaded && (
+                                 <span className="text-[10px] text-[#2f855a] bg-[#f0fff4] border border-[#9ae6b4] px-1.5 py-0.5 rounded-sm whitespace-nowrap">
+                                   已上传
+                                 </span>
+                               )}
+                               {!record._isLocal && !isUploaded && (
+                                 <span className="text-[10px] text-[#2b6cb0] bg-[#ebf8ff] border border-[#bee3f8] px-1.5 py-0.5 rounded-sm whitespace-nowrap">
+                                   云端
+                                 </span>
+                               )}
                              </div>
                            </td>
                            <td className="px-3 py-2.5" onClick={(e) => e.stopPropagation()}>
@@ -866,7 +1108,17 @@ const ClinicListPage = () => {
                                    <Eye className="w-4 h-4" />
                                  </button>
                                  <button
-                                   onClick={() => navigate(`/clinic/consult/${record.id}`)}
+                                   onClick={() => {
+                                     try {
+                                       window.sessionStorage.setItem(
+                                         `clinic:edit-snapshot:${record.id}`,
+                                         JSON.stringify(record),
+                                       );
+                                     } catch {
+                                       /* sessionStorage 不可用时仍按原路径进入 */
+                                     }
+                                     navigate(`/clinic/consult/${record.id}`);
+                                   }}
                                    className="w-7 h-7 flex items-center justify-center rounded-[3px] text-[#dd6b20] hover:bg-[#fffaf0] transition-colors"
                                    title="重新编辑"
                                    aria-label="重新编辑"

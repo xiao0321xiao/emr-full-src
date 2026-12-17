@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
-import { getPatientNoLabel, formatPatientLine, resolvePatientDisplayNo } from '@client/src/utils/patient-info';
+import { getPatientNoLabel, formatPatientLine, resolvePatientDisplayNo, normalizeDepartmentName } from '@client/src/utils/patient-info';
 import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
@@ -48,6 +48,7 @@ import { formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatSurgeriesList } from '@client/src/utils/surgery-code';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import {
   xiangyaWrapHtml,
@@ -210,6 +211,7 @@ export default function ConsentAnesthesiaPage() {
           parsed.surgeries = parsed.surgeryName ? [parsed.surgeryName] : [''];
           delete parsed.surgeryName;
         }
+        if (parsed.department) parsed.department = normalizeDepartmentName(parsed.department);
         return { ...initialState, ...parsed };
       }
     } catch {
@@ -255,7 +257,7 @@ export default function ConsentAnesthesiaPage() {
       patientName: patient?.name ?? '',
       patientGender: patient?.gender ?? '',
       patientAge: patient ? String(patient.age) : '',
-      department: patient?.department ?? '',
+      department: normalizeDepartmentName(patient?.department ?? ''),
       bedNo: patient?.bedNo ?? '',
       patientNo: resolvePatientDisplayNo(patient),
       preDiagnosis: formatDiagnosisString(diagItems),
@@ -334,14 +336,14 @@ export default function ConsentAnesthesiaPage() {
         age: d.patientAge,
         patientNo: d.patientNo,
         patientNoLabel: getPatientNoLabel(d.patientNo),
-        department: d.department,
+        department: normalizeDepartmentName(d.department),
         ward: stay.ward,
         bedNo: d.bedNo,
         admissionDate: stay.admissionDate,
         dischargeDate: stay.dischargeDate,
       })}
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">术前诊断</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">术前诊断</div>
       <div style="display:flex;flex-wrap:wrap;gap:4px 24px;margin-bottom:10px;">${diagnosisItemsHtml}</div>
 
       <div style="margin:6px 0;font-family:'SimSun','宋体',serif;">
@@ -351,13 +353,13 @@ export default function ConsentAnesthesiaPage() {
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">拟施麻醉方式：</span>${d.anesthesia || '—'}
       </div>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">麻醉风险及可能发生的并发症</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">麻醉风险及可能发生的并发症</div>
       <ul style="margin:8px 0;padding-left:20px;column-count:2;column-gap:24px;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${riskItemsHtml}
         ${otherRiskHtml}
       </ul>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者/家属意见</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者/家属意见</div>
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.consentOpinion === 'agree'
           ? '我已详细阅读并理解以上内容，自愿同意麻醉。'
@@ -536,7 +538,15 @@ export default function ConsentAnesthesiaPage() {
          <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
         <Card>
           <CardContent className="p-0">
-            <h1 className="text-2xl font-bold text-center text-slate-800 mb-6">麻醉知情同意书</h1>
+            <div className="print:hidden pb-2">
+              <DocumentPrintHeader
+                hospitalName={hospitalName}
+                hospitalEnName={hospitalEnName}
+                title="麻醉知情同意书"
+                showDivider={false}
+              />
+            </div>
+            <h1 className="hidden print:block text-2xl font-bold text-center text-slate-800 mb-6">麻醉知情同意书</h1>
 
              <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50 print:hidden">
                <h3 className="text-sm font-bold text-slate-700 mb-3 w-full border-b-2 border-slate-800 pb-2 flex items-center gap-2" style={{ borderBottom: '3px solid #1f2937', paddingBottom: '6px' }}>
@@ -578,7 +588,7 @@ export default function ConsentAnesthesiaPage() {
              </div>
 
               <div className="mb-4">
-                <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>术前诊断</label>
+                <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 10 }}>术前诊断</label>
                 <div className="print:hidden">
                   <DiagnosisSelect
                     multiple
@@ -617,7 +627,7 @@ export default function ConsentAnesthesiaPage() {
               </div>
 
               <div className="mb-4">
-                <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>拟行手术</label>
+                <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 10 }}>拟行手术</label>
                 <div className="print:hidden space-y-2">
                   {form.surgeries.map((surgery: string, index: number) => (
                     <div
@@ -675,7 +685,7 @@ export default function ConsentAnesthesiaPage() {
               </div>
 
              <div className="mb-4">
-               <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>拟行麻醉方式</label>
+               <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 10 }}>拟行麻醉方式</label>
                <Select value={form.anesthesia} onValueChange={(v) => updateField('anesthesia', v)}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -691,7 +701,7 @@ export default function ConsentAnesthesiaPage() {
             </div>
 
             <div className="mb-4">
-              <label className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>
+              <label className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 10 }}>
                 <AlertTriangle className="w-4 h-4 text-amber-500" />
                 麻醉风险及并发症
               </label>
@@ -973,3 +983,4 @@ export default function ConsentAnesthesiaPage() {
     </div>
   );
 }
+

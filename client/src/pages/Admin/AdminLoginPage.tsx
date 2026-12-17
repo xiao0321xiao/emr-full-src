@@ -70,7 +70,7 @@ const AdminLoginPage: React.FC = () => {
               <Shield className="w-8 h-8 text-white" />
             </div>
             <h1 className="text-2xl font-bold text-gray-800 mb-1">管理员登录</h1>
-            <p className="text-[14px] text-gray-500">心理测评助手后台管理系统</p>
+            <p className="text-[14px] text-gray-500">心理测评后台管理系统</p>
           </div>
 
           <form onSubmit={handleSubmit} className="space-y-5">

@@ -1,7 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
-import { findExistingPatient } from '@client/src/utils/patient-store';
 import ListLoader from '@client/src/components/ListLoader';
 import { Spinner } from '@client/src/components/ui/spinner';
 import { useNavigate } from 'react-router-dom';
@@ -17,6 +16,7 @@ import {
    Stethoscope,
    FileText,
    ClipboardList,
+   Users,
  } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -44,7 +44,6 @@ import type { HisInpatient, HisDepartment, HisBed } from '@shared/api.interface'
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
-import { savePatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { DoctorSelect, DepartmentSelect, BedSelect } from '@client/src/components/selectors';
 import type { Doctor } from '@client/src/data/doctors';
 import { enrichDiagnosisText } from '@client/src/data/icd-search';
@@ -80,8 +79,7 @@ export default function InpatientListPage() {
 
   const [patientName, setPatientName] = useState('');
   const [deptId, setDeptId] = useState('');
-  // 默认只看在院患者，已出院患者到“出院管理”查看
-  const [status, setStatus] = useState('admitted');
+  const [status, setStatus] = useState('admitted'); // 默认只看在院患者
 
   // 选中行状态
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
@@ -116,6 +114,59 @@ export default function InpatientListPage() {
   const [newInpatientNo, setNewInpatientNo] = useState('');
   const [newDoctor, setNewDoctor] = useState<Doctor | null>(null);
   const [submitting, setSubmitting] = useState(false);
+
+  // 医师设置弹窗（上级医师/主治医师/管床医师，保存到患者主档，病案首页自动带出）
+  const [doctorDialogOpen, setDoctorDialogOpen] = useState(false);
+  const [doctorPatient, setDoctorPatient] = useState<HisInpatient | null>(null);
+  const [superiorDoctor, setSuperiorDoctor] = useState('');
+  const [attendingDoctor, setAttendingDoctor] = useState('');
+  const [primaryDoctor, setPrimaryDoctor] = useState('');
+  const [doctorSaving, setDoctorSaving] = useState(false);
+
+  const openDoctorDialog = (ip: HisInpatient) => {
+    const anyIp = ip as unknown as {
+      superiorDoctor?: string;
+      attendingDoctor?: string;
+      primaryDoctor?: string;
+    };
+    setDoctorPatient(ip);
+    setSuperiorDoctor(anyIp.superiorDoctor || '');
+    setAttendingDoctor(anyIp.attendingDoctor || '');
+    setPrimaryDoctor(anyIp.primaryDoctor || '');
+    setDoctorDialogOpen(true);
+  };
+
+  const handleSaveDoctors = async () => {
+    if (!doctorPatient) return;
+    const patientId = doctorPatient.patientId;
+    if (!patientId) {
+      toast.error('该患者缺少患者主档 ID，无法保存医师设置');
+      return;
+    }
+    setDoctorSaving(true);
+    try {
+      await api.his.updatePatient(patientId, {
+        superiorDoctor: superiorDoctor.trim() || undefined,
+        attendingDoctor: attendingDoctor.trim() || undefined,
+        primaryDoctor: primaryDoctor.trim() || undefined,
+      } as never);
+      // 页面内即时回显
+      setInpatients((prev) =>
+        prev.map((p) =>
+          p.id === doctorPatient.id
+            ? ({ ...p, superiorDoctor, attendingDoctor, primaryDoctor } as HisInpatient)
+            : p,
+        ),
+      );
+      toast.success('医师设置已保存，住院病案首页会自动带出');
+      setDoctorDialogOpen(false);
+    } catch (e: unknown) {
+      logger.error('保存医师设置失败', e);
+      toast.error('保存医师设置失败，请重试');
+    } finally {
+      setDoctorSaving(false);
+    }
+  };
 
   // 编排床位弹窗
   const [bedAssignDialogOpen, setBedAssignDialogOpen] = useState(false);
@@ -228,11 +279,8 @@ export default function InpatientListPage() {
     try {
       const dept = departments.find((d) => d.id === newDeptId);
       const bed = newBeds.find((b) => b.id === newBedId);
-      // 手工新增住院患者时也要尽量绑定已存在的患者主档，避免住院记录 patientId 为空。
-      const existingPatient = findExistingPatient(newName.trim());
       const result = await api.his.admitInpatient({
         patientName: newName.trim(),
-        patientId: existingPatient?.id || undefined,
         gender: normalizeGenderForSubmit(newGender),
         age: newAge,
         deptId: newDeptId,
@@ -446,31 +494,13 @@ export default function InpatientListPage() {
     if (!selectedBed) return;
     setAssignSubmitting(true);
     try {
-      const payload = {
+      await api.his.updateInpatientBed(bedAssignPatient.id, {
         bedId: assignBedId,
         bedNo: selectedBed.bedNo,
         ward: assignWard || selectedBed.ward,
         deptId: assignDeptId,
-        deptName:
-          departments.find((d) => d.id === assignDeptId)?.name ||
-          (selectedBed as any).deptName ||
-          departments.find((d) => d.id === (selectedBed as any).deptId)?.name ||
-          bedAssignPatient.currentDeptName ||
-          bedAssignPatient.admittingDeptName ||
-          (bedAssignPatient as any).department ||
-          '',
-      };
-      try {
-        await api.his.updateInpatientBed(bedAssignPatient.id, payload);
-      } catch (firstErr) {
-        // 兼容住院记录 id 与患者主档 id 不一致：用住院号再试一次，避免“床位编排失败，请重试”
-        const inpatientNo = String((bedAssignPatient as any).inpatientNo || '');
-        if (inpatientNo && inpatientNo !== bedAssignPatient.id) {
-          await api.his.updateInpatientBed(inpatientNo, payload);
-        } else {
-          throw firstErr;
-        }
-      }
+        deptName: departments.find((d) => d.id === assignDeptId)?.name || '',
+      });
       // 更新 localStorage 缓存
       try {
         const cacheKey = 'his_bed_status_cache';
@@ -486,32 +516,7 @@ export default function InpatientListPage() {
       } catch {
         // 忽略
       }
-      // 编排结果立即写入住院位置缓存：病程记录表头、同意书信息栏马上能带出科别/病区/床号，
-      // 不需要等全局患者列表下一次同步。
-      const newDeptName =
-        departments.find((d) => d.id === assignDeptId)?.name ||
-        (selectedBed as any).deptName ||
-        departments.find((d) => d.id === (selectedBed as any).deptId)?.name ||
-        bedAssignPatient.currentDeptName ||
-        bedAssignPatient.admittingDeptName ||
-        (bedAssignPatient as any).department ||
-        '';
-      savePatientStayInfo(
-        [
-          bedAssignPatient.patientId,
-          bedAssignPatient.id,
-          bedAssignPatient.inpatientNo,
-        ],
-        {
-          department: newDeptName,
-          ward: assignWard || selectedBed.ward,
-          bedNo: selectedBed.bedNo,
-          admissionDate: bedAssignPatient.admissionDate || '',
-          dischargeDate: bedAssignPatient.dischargeDate || '',
-        },
-      );
       toast.success('床位编排成功');
-      window.dispatchEvent(new Event('emr-patient-changed'));
       setBedAssignDialogOpen(false);
       loadData();
     } catch (e: unknown) {
@@ -621,21 +626,7 @@ export default function InpatientListPage() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1068px] table-fixed text-sm">
-                <colgroup>
-                  <col className="w-[40px]" />
-                  <col className="w-[112px]" />
-                  <col className="w-[60px]" />
-                  <col className="w-[40px]" />
-                  <col className="w-[56px]" />
-                  <col className="w-[86px]" />
-                  <col className="w-[112px]" />
-                  <col className="w-[44px]" />
-                  <col className="w-[180px]" />
-                  <col className="w-[92px]" />
-                  <col className="w-[60px]" />
-                  <col className="w-[176px]" />
-                </colgroup>
+              <table className="w-full text-sm">
                 <thead>
                   <tr className="border-b border-slate-200 text-slate-600">
                       <th className="w-12 py-3 px-3">
@@ -645,16 +636,16 @@ export default function InpatientListPage() {
                           aria-label="全选患者"
                         />
                       </th>
-                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">住院号</th>
-                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">姓名</th>
-                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">性别</th>
-                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">年龄</th>
-                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">科室</th>
-                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">病区</th>
-                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">床号</th>
-                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">诊断</th>
-                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">入院日期</th>
-                    <th className="text-left py-3 px-3 font-medium whitespace-nowrap">状态</th>
+                    <th className="text-left py-3 px-3 font-medium">住院号</th>
+                    <th className="text-left py-3 px-3 font-medium">姓名</th>
+                    <th className="text-left py-3 px-3 font-medium">性别</th>
+                    <th className="text-left py-3 px-3 font-medium">年龄</th>
+                    <th className="text-left py-3 px-3 font-medium">科室</th>
+                    <th className="text-left py-3 px-3 font-medium">病区</th>
+                    <th className="text-left py-3 px-3 font-medium">床号</th>
+                    <th className="text-left py-3 px-3 font-medium">诊断</th>
+                    <th className="text-left py-3 px-3 font-medium">入院日期</th>
+                    <th className="text-left py-3 px-3 font-medium">状态</th>
                     <th className="text-right py-3 px-3 font-medium">操作</th>
                   </tr>
                 </thead>
@@ -676,47 +667,55 @@ export default function InpatientListPage() {
                             aria-label={`选择患者 ${ip.patientName}`}
                           />
                         </td>
-                      <td className="py-3 px-3 font-mono text-blue-600 whitespace-nowrap">{ip.inpatientNo}</td>
-                      <td className="py-3 px-3 font-medium text-slate-800 whitespace-nowrap">{ip.patientName}</td>
+                      <td className="py-3 px-3 font-mono text-blue-600">{ip.inpatientNo}</td>
+                      <td className="py-3 px-3 font-medium text-slate-800">{ip.patientName}</td>
                       <td className="py-3 px-3 text-slate-600">
                         {getGenderDisplay(ip.gender)}
                       </td>
                        <td className="py-3 px-3 text-slate-600">
                          {formatAge(ip.age)}
                        </td>
-                      <td className="py-3 px-3 text-slate-600 whitespace-nowrap">{ip.currentDeptName}</td>
-                      <td className="py-3 px-3 text-slate-600 whitespace-nowrap">{ip.ward || '-'}</td>
-                      <td className="py-3 px-3 text-slate-600 whitespace-nowrap">{ip.bedNo || '-'}</td>
-                      <td className="py-3 px-3 text-slate-600 leading-relaxed whitespace-normal break-words">
+                      <td className="py-3 px-3 text-slate-600">{ip.currentDeptName}</td>
+                      <td className="py-3 px-3 text-slate-600">{ip.ward || '-'}</td>
+                      <td className="py-3 px-3 text-slate-600">{ip.bedNo || '-'}</td>
+                       <td className="py-3 px-3 text-slate-600 max-w-[240px] leading-relaxed whitespace-normal break-words">
                          {ip.diagnosis ? enrichDiagnosisText(ip.diagnosis) : '-'}
                        </td>
-                      <td className="py-3 px-3 text-slate-600 whitespace-nowrap"><span className="inline-flex items-center gap-1">
+                      <td className="py-3 px-3 text-slate-600 flex items-center gap-1">
                         <CalendarDays className="w-3 h-3" />
                         {ip.admissionDate?.toString().slice(0, 10) || '-'}
-                      </span></td>
+                      </td>
                       <td className="py-3 px-3">{getStatusBadge(ip.status)}</td>
                       <td className="py-3 px-3 text-right" onClick={(e) => e.stopPropagation()}>
                         <div className="flex items-center justify-end gap-1">
                            <Button
                              size="sm"
                              variant="outline"
-                             className="h-7 w-7 p-0"
-                             title="查看患者档案"
+                             className="text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50"
+                             onClick={() => openDoctorDialog(ip)}
+                             aria-label={`设置 ${ip.patientName} 的医师分工`}
+                           >
+                             <Users className="w-3 h-3 mr-1" />
+                             医师
+                           </Button>
+                           <Button
+                             size="sm"
+                             variant="outline"
                              onClick={() => {
                                setDetailPatient(ip);
                                setDetailDialogOpen(true);
                              }}
                              aria-label={`查看 ${ip.patientName} 的患者档案`}
                            >
-                             <Eye className="w-3.5 h-3.5" />
+                             <Eye className="w-3 h-3 mr-1" />
+                             查看
                            </Button>
                            {ip.status === 'admitted' && (
                              <>
                                <Button
                                  size="sm"
                                  variant="outline"
-                                 className="h-7 w-7 p-0 text-blue-600 hover:text-blue-700 hover:bg-blue-50"
-                                 title="编辑诊断"
+                                 className="text-blue-600 hover:text-blue-700 hover:bg-blue-50"
                                  onClick={() => {
                                    setDiagnosisPatient(ip);
                                    setDiagnosisText(ip.diagnosis || '');
@@ -724,39 +723,39 @@ export default function InpatientListPage() {
                                  }}
                                  aria-label={`编辑 ${ip.patientName} 的诊断`}
                                >
-                                 <Stethoscope className="w-3.5 h-3.5" />
+                                 <Stethoscope className="w-3 h-3 mr-1" />
+                                 编辑诊断
                                </Button>
                                <Button
                                  size="sm"
                                  variant="outline"
-                                 className="h-7 w-7 p-0 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
-                                 title="办理出院"
+                                 className="text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50"
                                  onClick={() => handleDischarge(ip.id, ip.patientName)}
                                  aria-label={`${ip.patientName} 出院`}
                                >
-                                 <LogOut className="w-3.5 h-3.5" />
+                                 <LogOut className="w-3 h-3 mr-1" />
+                                 出院
                                </Button>
                                <Button
                                  size="sm"
                                  variant="outline"
-                                 className="h-7 w-7 p-0 text-purple-600 hover:text-purple-700 hover:bg-purple-50"
-                                 title={ip.bedNo ? '调整床位' : '编排床位'}
+                                 className="text-purple-600 hover:text-purple-700 hover:bg-purple-50"
                                  onClick={() => handleOpenBedAssign(ip)}
                                  aria-label={`为 ${ip.patientName} 编排床位`}
                                >
-                                 <BedDouble className="w-3.5 h-3.5" />
+                                 <BedDouble className="w-3 h-3 mr-1" />
+                                 {ip.bedNo ? '调整床位' : '编排床位'}
                                </Button>
                              </>
                            )}
                           <Button
                             size="sm"
                             variant="ghost"
-                            className="h-7 w-7 p-0 text-red-500 hover:text-red-600 hover:bg-red-50"
-                            title="删除患者"
+                            className="text-red-500 hover:text-red-600 hover:bg-red-50"
                             onClick={() => handleDeleteClick(ip.id, ip.patientName)}
                             aria-label={`删除患者 ${ip.patientName}`}
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-3 h-3" />
                           </Button>
                         </div>
                       </td>
@@ -906,7 +905,19 @@ export default function InpatientListPage() {
                      当前医嘱概览
                    </h3>
                    <div className="bg-slate-50 p-4 rounded-lg text-sm text-slate-600">
-                     <div className="text-xs text-slate-400 mb-2">主治医生：{(detailPatient as { attendingDoctor?: string })?.attendingDoctor || '-'}</div>
+                     <div className="text-xs text-slate-500 mb-2 flex flex-wrap items-center gap-x-4 gap-y-1">
+                       <span>上级医师：{(detailPatient as { superiorDoctor?: string })?.superiorDoctor || '-'}</span>
+                       <span>主治医师：{(detailPatient as { attendingDoctor?: string })?.attendingDoctor || '-'}</span>
+                       <span>管床医师：{(detailPatient as { primaryDoctor?: string })?.primaryDoctor || '-'}</span>
+                       <Button
+                         size="sm"
+                         variant="outline"
+                         className="h-6 text-xs text-indigo-600"
+                         onClick={() => { setDetailDialogOpen(false); openDoctorDialog(detailPatient); }}
+                       >
+                         设置医师
+                       </Button>
+                     </div>
                      <div className="text-slate-500 text-sm">暂无长期医嘱记录</div>
                    </div>
                  </div>
@@ -923,7 +934,7 @@ export default function InpatientListPage() {
 
         {/* 编辑诊断弹窗 */}
         <Dialog open={diagnosisDialogOpen} onOpenChange={setDiagnosisDialogOpen}>
-          <DialogContent className="sm:max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogContent className="sm:max-w-xl">
             <DialogHeader>
               <DialogTitle>编辑诊断</DialogTitle>
               <DialogDescription>
@@ -950,6 +961,55 @@ export default function InpatientListPage() {
               </Button>
               <Button onClick={handleSaveDiagnosis} className="bg-blue-600 hover:bg-blue-700" disabled={diagnosisSaving}>
                 {diagnosisSaving ? '保存中...' : '保存'}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+
+        {/* 医师设置弹窗 */}
+        <Dialog open={doctorDialogOpen} onOpenChange={setDoctorDialogOpen}>
+          <DialogContent className="sm:max-w-lg">
+            <DialogHeader>
+              <DialogTitle>医师分工设置</DialogTitle>
+              <DialogDescription>
+                患者：{doctorPatient?.patientName}（住院号：{doctorPatient?.inpatientNo}）
+                保存后住院病案首页的科主任／主治医师／住院医师栏会自动带出。
+              </DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-2">
+              <div className="grid grid-cols-1 gap-4">
+                <div>
+                  <Label className="mb-1 block">上级医师（科主任／主任医师）</Label>
+                  <Input
+                    value={superiorDoctor}
+                    onChange={(e) => setSuperiorDoctor(e.target.value)}
+                    placeholder="如：乐可"
+                  />
+                </div>
+                <div>
+                  <Label className="mb-1 block">主治医师</Label>
+                  <Input
+                    value={attendingDoctor}
+                    onChange={(e) => setAttendingDoctor(e.target.value)}
+                    placeholder="如：黄昕柔"
+                  />
+                </div>
+                <div>
+                  <Label className="mb-1 block">管床医师（住院医师）</Label>
+                  <Input
+                    value={primaryDoctor}
+                    onChange={(e) => setPrimaryDoctor(e.target.value)}
+                    placeholder="如：奶蛙"
+                  />
+                </div>
+              </div>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={() => setDoctorDialogOpen(false)} disabled={doctorSaving}>
+                取消
+              </Button>
+              <Button onClick={handleSaveDoctors} className="bg-blue-600 hover:bg-blue-700" disabled={doctorSaving}>
+                {doctorSaving ? '保存中...' : '保存'}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -1212,7 +1272,3 @@ export default function InpatientListPage() {
     </div>
   );
 }
-
-
-
-

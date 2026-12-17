@@ -1,4 +1,3 @@
-import { getLocalDateString } from '@client/src/utils/format-cn-datetime';
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
@@ -26,7 +25,8 @@ import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { EmrSignatureBlock, formatDateTime, getTodayDateString } from './components/EmrDocumentHeader';
+import { EmrDocumentHeader, EmrSignatureBlock, formatDateTime, getTodayDateString } from './components/EmrDocumentHeader';
+import { formatAge } from '@shared/utils/age';
 import { printDocument } from './utils/print-utils';
 import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
 import { Image } from '@client/src/components/ui/image';
@@ -208,6 +208,10 @@ export default function EmrDeathDiscussionPage() {
   const buildPrintHtml = (): string => {
     const dateStr = getTodayDateString();
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
+    const deptName = String(patient?.department || '').replace(/[一二三四五六七八九十]+病区$/g, '');
+    const wardName = patient?.ward || (patient?.department ? `${patient.department}病区` : '');
+    const admissionDate = String(patient?.admissionDate || '').slice(0, 10);
+    const dischargeDate = String(patient?.dischargeDate || '').slice(0, 10);
     const signImg = signingDoctor
       ? getSignatureByName(signingDoctor, 'doctor')
       : '';
@@ -248,15 +252,16 @@ export default function EmrDeathDiscussionPage() {
     return `<!DOCTYPE html><html><head><meta charset="utf-8">
 <title>死亡病例讨论记录</title>
 <style>
-@page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
+@page { size: A4 portrait; margin: 15mm; }
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
-.print-header { display: flex; align-items: center; justify-content: space-between; }
-.print-emblem-col { display: flex; align-items: center; gap: 12px; }
+.std-head { text-align: center; }
+.std-hospital { display: flex; align-items: center; justify-content: center; gap: 10px; }
 .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
-.print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-.print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; text-align: justify; text-align-last: justify; }
-.print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-.print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
+.std-hname { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+.std-hen { font-size: 10px; color: #64748b; letter-spacing: 0.2em; margin-top: 2px; font-family: Georgia, serif; }
+.std-title { font-size: 22px; font-weight: bold; color: #1e293b; margin: 8px 0 10px 0; letter-spacing: 0.15em; }
+.std-info { text-align: left; font-size: 12.5px; line-height: 1.95; color: #000; border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 3px 0; margin-bottom: 14px; }
+.std-info > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
 .print-sign-block { width: 298px; margin-left: auto; margin-top: 18px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
 .print-sign-row { display: flex; align-items: flex-end; gap: 8px; }
@@ -268,21 +273,20 @@ body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8
 img { max-width: 100%; }
 </style></head><body>
 <div class="a4-page">
-  <div class="print-header">
-    <div class="print-emblem-col">
+  <div class="std-head">
+    <div class="std-hospital">
       <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
       <div>
-        <div class="print-hospital-name">${hospitalName}</div>
-        <div class="print-hospital-en">${hospitalEnName}</div>
+        <div class="std-hname">${hospitalName}</div>
+        <div class="std-hen">${hospitalEnName}</div>
       </div>
     </div>
-    <div class="print-patient-info">
-      <div>患者：${escapeHtml(patientName)}</div>
-      <div>共 ${records.length} 条死亡讨论记录</div>
+    <div class="std-title">死亡病例讨论记录</div>
+    <div class="std-info">
+      <div>姓名：${escapeHtml(patientName)}　性别：${escapeHtml(patient?.gender || '')}　年龄：${formatAge(patient?.age)}　科别：${escapeHtml(deptName)}　病区：${escapeHtml(wardName)}　床号：${escapeHtml(patient?.bedNo || '')}</div>
+      <div>住院号：${escapeHtml(patient?.patientNo || '')}　入院日期：${escapeHtml(admissionDate)}　出院日期：${escapeHtml(dischargeDate)}</div>
     </div>
   </div>
-  <div style="width:100%;height:2px;background:#1f2937;margin:12px 0 20px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
-  <h1 class="print-title">死亡病例讨论记录</h1>
   <div class="print-body">
     ${recordsHtml}
   </div>
@@ -313,7 +317,7 @@ img { max-width: 100%; }
       toast.info('请先选择患者');
       return;
     }
-    const dateStr = getLocalDateString();
+    const dateStr = new Date().toISOString().slice(0, 10);
     const iframe = document.createElement('iframe');
     iframe.style.cssText = 'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
     iframe.onload = () => {
@@ -461,7 +465,9 @@ img { max-width: 100%; }
       {viewMode === 'view' ? (
         <Card>
           <CardContent className="p-8" style={{ minHeight: '800px' }}>
-            <div dangerouslySetInnerHTML={{ __html: buildPrintHtml().replace(/<!DOCTYPE html><html><head>[\s\S]*?<\/head><body>/, '').replace(/<\/body><\/html>$/, '') }} />
+            <style>{`.death-discussion-view .print-header { display: none !important; }`}</style>
+            <EmrDocumentHeader title="死亡病例讨论记录" patient={patient} />
+            <div className="death-discussion-view" dangerouslySetInnerHTML={{ __html: buildPrintHtml().replace(/<!DOCTYPE html><html><head>[\s\S]*?<\/head><body>/, '').replace(/<\/body><\/html>$/, '') }} />
           </CardContent>
         </Card>
       ) : (
@@ -577,8 +583,8 @@ img { max-width: 100%; }
             <div className="flex items-center gap-3">
               <Image src={nailongEmblem} alt="医院院徽" className="print-logo rounded-full object-cover" />
               <div>
-                 <div className="print-hospital-name">奶龙国第一人民医院</div>
-                 <div className="print-hospital-en">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
+                 <div className="print-hospital-name">奶龙国奶蛙市第一人民医院</div>
+                 <div className="print-hospital-en">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>
               </div>
             </div>
             <div className="print-patient-info">
@@ -655,8 +661,8 @@ img { max-width: 100%; }
             padding: 0 !important; margin: 0 !important;
           }
           .print-page {
-            width: 100%; min-height: 0; background: #fff !important;
-            padding: 0; box-sizing: border-box;
+            width: 100%; min-height: 100vh; background: #fff !important;
+            padding: 15mm; box-sizing: border-box;
             font-family: "SimSun", "宋体", "SimHei", Georgia, serif; color: #1a202c;
           }
           .print-header {
@@ -729,7 +735,7 @@ img { max-width: 100%; }
           }
           body { overflow: visible !important; margin: 0 !important; padding: 0 !important; background: #fff !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
           * { -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
-          @page { size: A4 portrait !important; margin: 12mm 15mm 15mm 18mm !important; }
+          @page { size: A4 portrait !important; margin: 0 !important; }
           img { max-width: 100% !important; }
         }
       `}</style>
@@ -743,4 +749,3 @@ img { max-width: 100%; }
     </div>
   );
 }
-

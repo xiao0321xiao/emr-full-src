@@ -18,7 +18,6 @@ import {
   ChevronDown,
   ChevronRight,
 
-  Activity,
   LayoutGrid,
   Settings,
   Plus,
@@ -244,14 +243,7 @@ const menuItems: MenuItem[] = [
       { key: 'qc-clinic', label: '门诊病历质控', path: '/his/qc/clinic-records' },
     ],
   },
-  // 七、住院工作站（独立一级模块）
-  {
-    key: 'inpatient-station',
-    label: '住院工作站',
-    icon: <LayoutGrid size={18} />,
-    path: '/hospital/inpatient-station',
-  },
-  // 七A、住院管理
+  // 七、住院
   {
     key: 'inpatient',
     label: '住院管理',
@@ -288,9 +280,9 @@ const menuItems: MenuItem[] = [
     label: '急诊管理',
     icon: <AlertTriangle size={18} />,
     children: [
-      { key: 'emergency-triage', label: '急诊分诊', path: '/his/emergency/triage' },
-      { key: 'emergency-green', label: '绿色通道', path: '/his/emergency/triage' },
-      { key: 'emergency-observation', label: '留观管理', path: '/his/emergency/triage' },
+      { key: 'emergency-triage', label: '急诊分诊', path: '/his/emergency/triage?tab=triage' },
+      { key: 'emergency-green', label: '绿色通道', path: '/his/emergency/triage?tab=green' },
+      { key: 'emergency-observation', label: '留观管理', path: '/his/emergency/triage?tab=observation' },
     ],
   },
   // 十、财务
@@ -408,7 +400,6 @@ export default function HisLayout() {
     };
   });
 
-  // 值班医生信息与 HIS 实际登录用户对齐，避免把精神心理科医生显示成“全科医学科”
   useEffect(() => {
     try {
       const raw = localStorage.getItem('his_user');
@@ -432,20 +423,32 @@ export default function HisLayout() {
     return null;
   });
 
+  const childIsActive = (path: string) => {
+    const [pathnamePart, queryPart] = path.split('?');
+    if (queryPart) {
+      if (location.pathname !== pathnamePart) return false;
+      const wanted = new URLSearchParams(queryPart);
+      const current = new URLSearchParams(location.search);
+      for (const [key, value] of wanted.entries()) {
+        if (current.get(key) !== value) return false;
+      }
+      return true;
+    }
+    return location.pathname.startsWith(pathnamePart);
+  };
+
   // 路由变化时自动展开匹配的菜单组（手风琴：只展开当前匹配的）
   useEffect(() => {
     for (const item of visibleMenuItems) {
       if (!item.children) continue;
-      const match = item.children.some((c) =>
-        location.pathname.startsWith(c.path),
-      );
+      const match = item.children.some((c) => childIsActive(c.path));
       if (match) {
         setExpandedKey(item.key);
         return;
       }
     }
     setExpandedKey(null);
-  }, [location.pathname, visibleMenuItems]);
+  }, [location.pathname, location.search, visibleMenuItems]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [selectedDoctorName, setSelectedDoctorName] = useState('');
   const { campusId, setCampusId, hospitalName, campusOptions } = useHospitalName();
@@ -562,58 +565,65 @@ export default function HisLayout() {
 
   const isActive = (path?: string, children?: { path: string }[]) => {
     if (path && location.pathname === path) return true;
-    if (children && children.some((c) => location.pathname.startsWith(c.path))) return true;
+    if (children && children.some((c) => childIsActive(c.path))) return true;
     return false;
   };
 
   return (
     <div className="flex h-screen bg-slate-100 overflow-hidden">
-      <aside className="w-60 bg-slate-800 text-white flex flex-col flex-shrink-0 print:hidden hidden md:flex">
-        <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700 flex-shrink-0">
-          <Image src={nailongEmblem} alt="医院院徽" className="w-10 h-10 rounded-full object-cover flex-shrink-0" />
-          <span className="ml-3 font-bold text-base leading-tight">{hospitalName}<br />HIS 系统</span>
+      <aside className="w-60 flex flex-col flex-shrink-0 border-r border-slate-200 bg-white text-slate-800 shadow-[8px_0_30px_-24px_rgba(15,42,74,0.45)] print:hidden hidden md:flex">
+        <div className="flex h-16 flex-shrink-0 items-center border-b border-slate-100 px-4">
+          <Image src={nailongEmblem} alt="医院院徽" className="h-10 w-10 flex-shrink-0 rounded-full object-cover ring-2 ring-blue-50" />
+          <div className="ml-3 min-w-0">
+            <div className="whitespace-nowrap text-[12px] font-semibold leading-[1.25] tracking-[-0.01em] text-slate-900">{hospitalName}</div>
+            <div className="mt-0.5 text-[10px] font-semibold tracking-[0.18em] text-blue-600">HIS 系统</div>
+          </div>
         </div>
-        <nav className="flex-1 overflow-y-auto py-2 min-h-0">
+        <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 py-3">
           {visibleMenuItems.map((item) => (
             <div key={item.key}>
               {item.path ? (
                 <NavLink
                   to={item.path}
-                  className={`flex items-center px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors ${
-                    location.pathname === item.path ? 'bg-blue-600 text-white' : 'text-slate-200'
+                  className={`group flex items-center rounded-xl px-3 py-2.5 text-[13.5px] transition ${
+                    location.pathname === item.path
+                      ? 'bg-blue-50 font-semibold text-blue-700'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                   }`}
                 >
-                  <span className="mr-3">{item.icon}</span>
+                  <span className={`mr-3 flex h-7 w-7 items-center justify-center rounded-lg ${location.pathname === item.path ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-400 group-hover:text-blue-600'}`}>{item.icon}</span>
                   <span>{item.label}</span>
                 </NavLink>
               ) : (
                 <button
                   type="button"
                   onClick={() => toggle(item.key)}
-                  className={`w-full flex items-center justify-between px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors ${
-                    isActive(item.path, item.children) ? 'text-blue-400' : 'text-slate-200'
+                  className={`group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[13.5px] transition ${
+                    isActive(item.path, item.children)
+                      ? 'bg-blue-50/70 font-semibold text-blue-700'
+                      : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                   }`}
                 >
                   <span className="flex items-center">
-                    <span className="mr-3">{item.icon}</span>
+                    <span className={`mr-3 flex h-7 w-7 items-center justify-center rounded-lg ${isActive(item.path, item.children) ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-400 group-hover:text-blue-600'}`}>{item.icon}</span>
                     <span>{item.label}</span>
                   </span>
-                  {expandedKey === item.key ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                  {expandedKey === item.key ? <ChevronDown size={14} className="text-slate-400" /> : <ChevronRight size={14} className="text-slate-300 group-hover:text-slate-500" />}
                 </button>
               )}
               {item.children && expandedKey === item.key && (
-                <div className="bg-slate-900/50 pointer-events-auto">
+                <div className="ml-4 mt-0.5 space-y-0.5 border-l border-slate-100 pl-2.5">
                   {item.children.map((child) => (
                     <NavLink
                       key={child.key}
                       to={child.path}
-                      className={`flex items-center pl-11 pr-4 py-2 text-sm hover:bg-slate-700 transition-colors ${
-                        location.pathname.startsWith(child.path)
-                          ? 'text-blue-400 bg-slate-700/50 border-l-2 border-blue-500'
-                          : 'text-slate-400'
+                      className={`flex items-center rounded-lg px-2.5 py-1.5 text-[12.5px] transition ${
+                        childIsActive(child.path)
+                          ? 'bg-blue-50 font-medium text-blue-700'
+                          : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
                       }`}
                     >
-                      <Activity size={12} className="mr-2 opacity-60" />
+                      <span className={`mr-2 h-1.5 w-1.5 rounded-full ${childIsActive(child.path) ? 'bg-blue-500' : 'bg-slate-200'}`} />
                       {child.label}
                     </NavLink>
                   ))}
@@ -622,12 +632,12 @@ export default function HisLayout() {
             </div>
           ))}
         </nav>
-        <div className="border-t border-slate-700 py-2 px-3 flex-shrink-0">
+        <div className="flex-shrink-0 border-t border-slate-100 px-3 py-3">
           <NavLink
             to="/hospital"
-            className="flex items-center text-sm text-slate-300 hover:text-white"
+            className="flex items-center rounded-xl bg-slate-50 px-3 py-2 text-[13px] font-medium text-slate-500 transition hover:bg-blue-50 hover:text-blue-700"
           >
-            <HomeIcon size={16} className="mr-2" />
+            <HomeIcon size={15} className="mr-2" />
             返回医院导航
           </NavLink>
         </div>
@@ -635,17 +645,17 @@ export default function HisLayout() {
 
       <div className="flex-1 flex flex-col overflow-hidden">
         {/* 移动端顶部汉堡栏 */}
-        <div className="md:hidden h-12 bg-slate-800 text-white flex items-center px-3 flex-shrink-0 print:hidden border-b border-slate-700">
+        <div className="flex h-12 flex-shrink-0 items-center border-b border-slate-200 bg-white px-3 text-slate-900 md:hidden print:hidden">
           <Button
             variant="ghost"
             size="icon"
-            className="w-9 h-9 text-white hover:bg-slate-700 hover:text-white"
+            className="h-9 w-9 text-slate-600 hover:bg-slate-100 hover:text-slate-900"
             onClick={() => setSidebarOpen(true)}
             aria-label="打开菜单"
           >
             <Menu size={20} />
           </Button>
-          <span className="ml-3 font-bold text-base flex-1 text-center pr-9">
+          <span className="ml-3 flex-1 pr-9 text-center text-base font-semibold">
             {hospitalName} HIS
           </span>
         </div>
@@ -661,66 +671,73 @@ export default function HisLayout() {
 
         {/* 移动端抽屉侧栏 */}
         <aside
-          className={`md:hidden fixed top-0 left-0 h-full w-64 z-50 bg-slate-800 text-white flex flex-col transform transition-transform duration-300 print:hidden ${
+          className={`md:hidden fixed top-0 left-0 h-full w-64 z-50 flex flex-col border-r border-slate-200 bg-white text-slate-800 shadow-2xl transform transition-transform duration-300 print:hidden ${
             sidebarOpen ? 'translate-x-0' : '-translate-x-full'
           }`}
         >
-          <div className="h-14 flex items-center px-4 bg-slate-900 border-b border-slate-700 flex-shrink-0">
-            <Image src={nailongEmblem} alt="医院院徽" className="w-10 h-10 rounded-full object-cover flex-shrink-0" />
-            <span className="ml-3 font-bold text-base leading-tight flex-1">{hospitalName}<br />HIS 系统</span>
+          <div className="flex h-16 items-center border-b border-slate-100 px-4">
+            <Image src={nailongEmblem} alt="医院院徽" className="h-10 w-10 flex-shrink-0 rounded-full object-cover ring-2 ring-blue-50" />
+            <div className="ml-3 min-w-0 flex-1">
+              <div className="whitespace-nowrap text-[12px] font-semibold leading-[1.25] tracking-[-0.01em] text-slate-900">{hospitalName}</div>
+              <div className="mt-0.5 text-[10px] font-semibold tracking-[0.18em] text-blue-600">HIS 系统</div>
+            </div>
             <Button
               variant="ghost"
               size="icon"
-              className="w-8 h-8 text-white hover:bg-slate-700 hover:text-white"
+              className="h-8 w-8 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
               onClick={() => setSidebarOpen(false)}
               aria-label="关闭菜单"
             >
               <X size={18} />
             </Button>
           </div>
-          <nav className="flex-1 overflow-y-auto py-2 min-h-0">
+          <nav className="min-h-0 flex-1 space-y-0.5 overflow-y-auto px-3 py-3">
             {visibleMenuItems.map((item) => (
               <div key={item.key}>
                 {item.path ? (
                   <NavLink
                     to={item.path}
                     onClick={() => setSidebarOpen(false)}
-                    className={`flex items-center px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors ${
-                      location.pathname === item.path ? 'bg-blue-600 text-white' : 'text-slate-200'
+                    className={`group flex items-center rounded-xl px-3 py-2.5 text-[13.5px] transition ${
+                      location.pathname === item.path
+                        ? 'bg-blue-50 font-semibold text-blue-700'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                     }`}
                   >
-                    <span className="mr-3">{item.icon}</span>
+                    <span className={`mr-3 flex h-7 w-7 items-center justify-center rounded-lg ${location.pathname === item.path ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-400 group-hover:text-blue-600'}`}>{item.icon}</span>
                     <span>{item.label}</span>
                   </NavLink>
                 ) : (
                   <button
                     type="button"
                     onClick={() => toggle(item.key)}
-                    className={`w-full flex items-center justify-between px-4 py-2.5 text-sm hover:bg-slate-700 transition-colors ${
-                      isActive(item.path, item.children) ? 'text-blue-400' : 'text-slate-200'
+                    className={`group flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-[13.5px] transition ${
+                      isActive(item.path, item.children)
+                        ? 'bg-blue-50/70 font-semibold text-blue-700'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                     }`}
                   >
                     <span className="flex items-center">
-                      <span className="mr-3">{item.icon}</span>
+                      <span className={`mr-3 flex h-7 w-7 items-center justify-center rounded-lg ${isActive(item.path, item.children) ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-400 group-hover:text-blue-600'}`}>{item.icon}</span>
                       <span>{item.label}</span>
                     </span>
-                    {expandedKey === item.key ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                    {expandedKey === item.key ? <ChevronDown size={14} className="text-slate-400" /> : <ChevronRight size={14} className="text-slate-300" />}
                   </button>
                 )}
                 {item.children && expandedKey === item.key && (
-                  <div className="bg-slate-900/50 pointer-events-auto">
+                  <div className="ml-4 mt-0.5 space-y-0.5 border-l border-slate-100 pl-2.5">
                     {item.children.map((child) => (
                       <NavLink
                         key={child.key}
                         to={child.path}
                         onClick={() => setSidebarOpen(false)}
-                        className={`flex items-center pl-11 pr-4 py-2 text-sm hover:bg-slate-700 transition-colors ${
-                          location.pathname.startsWith(child.path)
-                            ? 'text-blue-400 bg-slate-700/50 border-l-2 border-blue-500'
-                            : 'text-slate-400'
+                        className={`flex items-center rounded-lg px-2.5 py-1.5 text-[12.5px] transition ${
+                          childIsActive(child.path)
+                            ? 'bg-blue-50 font-medium text-blue-700'
+                            : 'text-slate-500 hover:bg-slate-50 hover:text-slate-800'
                         }`}
                       >
-                        <Activity size={12} className="mr-2 opacity-60" />
+                        <span className={`mr-2 h-1.5 w-1.5 rounded-full ${childIsActive(child.path) ? 'bg-blue-500' : 'bg-slate-200'}`} />
                         {child.label}
                       </NavLink>
                     ))}
@@ -729,24 +746,24 @@ export default function HisLayout() {
               </div>
             ))}
           </nav>
-          <div className="border-t border-slate-700 py-2 px-3 flex-shrink-0">
+          <div className="flex-shrink-0 border-t border-slate-100 px-3 py-3">
             <NavLink
               to="/hospital"
               onClick={() => setSidebarOpen(false)}
-              className="flex items-center text-sm text-slate-300 hover:text-white"
+              className="flex items-center rounded-xl bg-slate-50 px-3 py-2 text-[13px] font-medium text-slate-500 transition hover:bg-blue-50 hover:text-blue-700"
             >
-              <HomeIcon size={16} className="mr-2" />
+              <HomeIcon size={15} className="mr-2" />
               返回医院导航
             </NavLink>
           </div>
         </aside>
 
-        <header className="h-12 bg-white border-b border-slate-200 flex items-center px-4 flex-shrink-0 print:hidden">
-          <div className="flex items-center">
-            <MapPin size={14} className="text-blue-600 mr-1.5" />
-            <span className="text-sm text-slate-500 mr-1">当前院区：</span>
+        <header className="flex h-12 flex-shrink-0 items-center gap-2 overflow-hidden border-b border-slate-200 bg-white px-3 print:hidden">
+          <div className="flex min-w-0 flex-shrink-0 items-center">
+            <MapPin size={14} className="mr-1.5 flex-shrink-0 text-blue-600" />
+            <span className="mr-1 hidden text-sm text-slate-500 lg:inline">当前院区：</span>
             <Select value={currentCampus.id} onValueChange={handleCampusChange}>
-              <SelectTrigger className="h-7 w-52 border-0 bg-transparent hover:bg-slate-100 px-2 text-sm font-medium text-slate-700 cursor-pointer">
+              <SelectTrigger className="h-7 w-32 cursor-pointer truncate border-0 bg-transparent px-2 text-sm font-medium text-slate-700 hover:bg-slate-100 sm:w-40">
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
@@ -758,41 +775,41 @@ export default function HisLayout() {
               </SelectContent>
             </Select>
           </div>
-          <div className="ml-4 text-sm text-slate-400">|</div>
-          <span className="ml-4 text-sm text-slate-500">
+          <div className="hidden text-sm text-slate-300 xl:block">|</div>
+          <span className="hidden min-w-0 truncate text-sm text-slate-500 2xl:block">
             当前位置：{hospitalName} HIS 系统
           </span>
-          <div className="ml-auto flex items-center gap-3 text-sm text-slate-600">
+          <div className="ml-auto flex flex-shrink-0 items-center gap-2 text-sm text-slate-600">
             <ThemeToggle />
-            <div className="flex items-center gap-2">
+            <div className="hidden items-center gap-2 2xl:flex">
               <UserRound size={14} className="text-blue-600" />
-              <span>值班医生：{dutyDoctor.name} / {dutyDoctor.department}</span>
+              <span className="truncate">值班医生：{dutyDoctor.name} / {dutyDoctor.department}</span>
             </div>
             <Button
               variant="ghost"
               size="icon"
-              className="w-7 h-7"
+              className="h-7 w-7"
               onClick={openSettings}
               aria-label="设置医生信息"
             >
               <Settings size={14} />
             </Button>
-            <div className="w-px h-5 bg-slate-200" />
+            <div className="hidden h-5 w-px bg-slate-200 sm:block" />
             <div className="flex items-center gap-2">
-              <div className="w-6 h-6 rounded-full bg-blue-100 flex items-center justify-center">
+              <div className="flex h-6 w-6 items-center justify-center rounded-full bg-blue-100">
                 <UserRound size={12} className="text-blue-600" />
               </div>
-              <span className="text-sm font-medium text-slate-700">
+              <span className="hidden max-w-[100px] truncate text-sm font-medium text-slate-700 sm:inline">
                 {user?.realName || user?.username || '用户'}
-                <span className="ml-1.5 px-1.5 py-0.5 text-[10px] rounded bg-blue-100 text-blue-700">
-                  {role === 'cashier' ? '收费员' : role === 'doctor' ? '医生' : role === 'nurse' ? '护士' : '管理员'}
-                </span>
+              </span>
+              <span className="hidden rounded bg-blue-100 px-1.5 py-0.5 text-[10px] text-blue-700 xl:inline-block">
+                {role === 'cashier' ? '收费员' : role === 'doctor' ? '医生' : role === 'nurse' ? '护士' : '管理员'}
               </span>
             </div>
             <Button
               variant="ghost"
               size="sm"
-              className="text-slate-500 hover:text-red-600 hover:bg-red-50"
+              className="text-slate-500 hover:bg-red-50 hover:text-red-600"
               onClick={() => {
                 logout();
                 navigate('/his/login', { replace: true });

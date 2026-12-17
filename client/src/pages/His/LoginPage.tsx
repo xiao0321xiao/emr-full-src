@@ -1,18 +1,17 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { User, Lock, Eye, EyeOff, AlertCircle, ChevronRight } from 'lucide-react';
+import { User, Lock, Eye, EyeOff, AlertCircle, ChevronRight, ShieldCheck } from 'lucide-react';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
+import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { toast } from 'sonner';
 import { Image } from '@client/src/components/ui/image';
 
-const ROLES = ['患者', '医生', '管理员'] as const;
-type RoleType = (typeof ROLES)[number];
-
 export default function LoginPage() {
   const { login, isAuthenticated } = useHisAuth();
+  const { hospitalName, hospitalEnName } = useHospitalName();
   const navigate = useNavigate();
   const location = useLocation();
   const [employeeNo, setEmployeeNo] = useState('');
@@ -20,7 +19,6 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [activeRole, setActiveRole] = useState<RoleType>('管理员');
 
   const from = (location.state as { from?: string } | null)?.from || '/hospital';
 
@@ -31,8 +29,8 @@ export default function LoginPage() {
   }, [isAuthenticated, navigate, from]);
 
   useEffect(() => {
-    document.title = '登录 - 奶龙国第一人民医院 HIS 系统';
-  }, []);
+    document.title = `登录 - ${hospitalName} HIS 系统`;
+  }, [hospitalName]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -67,274 +65,126 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="relative h-screen w-full overflow-hidden" style={{ background: 'linear-gradient(180deg, #a8c0d0 0%, #c9d8e0 60%, #d8e4e8 100%)' }}>
-      <svg
-        className="absolute inset-0 w-full h-full"
-        viewBox="0 0 1200 800"
-        preserveAspectRatio="xMidYMid slice"
-      >
-        <defs>
-          <linearGradient id="skyGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#a8c0d0" />
-            <stop offset="60%" stopColor="#c9d8e0" />
-            <stop offset="100%" stopColor="#d8e4e8" />
-          </linearGradient>
-          <linearGradient id="grassGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#68d391" />
-            <stop offset="100%" stopColor="#48bb78" />
-          </linearGradient>
-          <linearGradient id="buildingGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-            <stop offset="0%" stopColor="#5a6b7d" />
-            <stop offset="100%" stopColor="#4a5568" />
-          </linearGradient>
-        </defs>
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#f3f7fc]">
+      {/* 浅色背景装饰 */}
+      <div className="pointer-events-none absolute -left-40 -top-40 h-[520px] w-[520px] rounded-full bg-blue-200/25 blur-3xl" />
+      <div className="pointer-events-none absolute -right-40 top-1/4 h-[560px] w-[560px] rounded-full bg-teal-100/30 blur-3xl" />
+      <div
+        className="pointer-events-none absolute inset-0 opacity-[0.035]"
+        style={{
+          backgroundImage:
+            'linear-gradient(rgba(15,42,74,.9) 1px, transparent 1px), linear-gradient(90deg, rgba(15,42,74,.9) 1px, transparent 1px)',
+          backgroundSize: '48px 48px',
+        }}
+      />
 
-        <rect x="0" y="0" width="1200" height="800" fill="url(#skyGradient)" />
+      {/* 左上角品牌：中文院名 + HIS 系统 */}
+      <header className="relative z-10 flex items-center justify-between px-8 py-6 sm:px-12">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-white shadow-[0_10px_28px_-16px_rgba(15,42,74,0.45)] ring-1 ring-slate-200">
+            <Image src={nailongEmblem} alt="医院院徽" className="h-10 w-10 rounded-full object-cover" />
+          </div>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-baseline gap-x-2 text-[15px] font-semibold leading-6 text-slate-900">
+              <span className="whitespace-nowrap">{hospitalName}</span>
+              <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[11px] font-semibold tracking-[0.12em] text-blue-700">HIS 系统</span>
+            </div>
+            <p className="mt-0.5 whitespace-nowrap text-[10px] font-medium uppercase tracking-[0.12em] text-slate-400">
+              {hospitalEnName} · HIS SYSTEM
+            </p>
+          </div>
+        </div>
+        <span className="hidden items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/70 px-3 py-1.5 text-[11px] text-slate-500 backdrop-blur sm:inline-flex">
+          <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+          院内安全登录
+        </span>
+      </header>
 
-        <g className="clouds">
-          <g fill="white" fillOpacity="0.85">
-            <ellipse cx="150" cy="120" rx="60" ry="30" />
-            <ellipse cx="190" cy="100" rx="45" ry="25" />
-            <ellipse cx="120" cy="110" rx="35" ry="20" />
-          </g>
-          <g fill="white" fillOpacity="0.75">
-            <ellipse cx="900" cy="80" rx="70" ry="35" />
-            <ellipse cx="950" cy="65" rx="50" ry="28" />
-            <ellipse cx="860" cy="75" rx="40" ry="22" />
-          </g>
-          <g fill="white" fillOpacity="0.8">
-            <ellipse cx="500" cy="150" rx="55" ry="28" />
-            <ellipse cx="540" cy="135" rx="40" ry="22" />
-            <ellipse cx="470" cy="145" rx="32" ry="18" />
-          </g>
-          <g fill="white" fillOpacity="0.7">
-            <ellipse cx="1050" cy="180" rx="50" ry="25" />
-            <ellipse cx="1080" cy="170" rx="35" ry="20" />
-          </g>
-          <g fill="white" fillOpacity="0.75">
-            <ellipse cx="280" cy="200" rx="45" ry="22" />
-            <ellipse cx="310" cy="190" rx="32" ry="18" />
-          </g>
-        </g>
-
-        <g transform="translate(0, 580)">
-          <rect x="0" y="0" width="1200" height="220" fill="url(#grassGradient)" />
-          <ellipse cx="100" cy="10" rx="80" ry="8" fill="#48bb78" fillOpacity="0.4" />
-          <ellipse cx="350" cy="15" rx="100" ry="10" fill="#48bb78" fillOpacity="0.3" />
-          <ellipse cx="700" cy="8" rx="90" ry="7" fill="#48bb78" fillOpacity="0.35" />
-          <ellipse cx="1000" cy="12" rx="110" ry="9" fill="#48bb78" fillOpacity="0.3" />
-        </g>
-
-        <g transform="translate(120, 220)">
-          <rect x="0" y="180" width="80" height="120" fill="#8b5a2b" rx="4" />
-          <ellipse cx="40" cy="160" rx="90" ry="70" fill="#48bb78" />
-          <ellipse cx="20" cy="140" rx="55" ry="45" fill="#68d391" />
-          <ellipse cx="60" cy="130" rx="50" ry="40" fill="#68d391" />
-          <ellipse cx="40" cy="120" rx="45" ry="35" fill="#9ae6b4" />
-        </g>
-
-        <g transform="translate(900, 240)">
-          <rect x="0" y="170" width="70" height="110" fill="#8b5a2b" rx="4" />
-          <ellipse cx="35" cy="150" rx="80" ry="65" fill="#48bb78" />
-          <ellipse cx="15" cy="130" rx="50" ry="42" fill="#68d391" />
-          <ellipse cx="55" cy="125" rx="45" ry="38" fill="#68d391" />
-          <ellipse cx="35" cy="115" rx="40" ry="32" fill="#9ae6b4" />
-        </g>
-
-        <g transform="translate(380, 180)">
-          <rect x="0" y="40" width="440" height="360" fill="url(#buildingGradient)" rx="6" />
-
-          <rect x="-20" y="20" width="480" height="30" fill="#3d4a5a" rx="4" />
-
-          <rect x="120" y="-10" width="200" height="40" fill="white" rx="4" />
-          <text x="220" y="18" textAnchor="middle" fill="#e53e3e" fontSize="18" fontWeight="bold" fontFamily="Arial, sans-serif" letterSpacing="2">
-            HOSPITAL
-          </text>
-
-          <g fill="#90cdf4">
-            {[0, 1, 2, 3, 4, 5].map((row: number) => (
-              [0, 1, 2, 3, 4, 5, 6, 7].map((col: number) => (
-                <rect
-                  key={`w-${row}-${col}`}
-                  x={25 + col * 52}
-                  y={60 + row * 45}
-                  width="36"
-                  height="28"
-                  rx="2"
-                  fill={row === 3 && col === 3 ? 'transparent' : row === 3 && col === 4 ? 'transparent' : '#90cdf4'}
-                />
-              ))
-            ))}
-          </g>
-
-          <g fill="#bee3f8">
-            {[0, 1, 2, 3, 4, 5].map((row: number) => (
-              [0, 1, 2, 3, 4, 5, 6, 7].map((col: number) => (
-                <rect
-                  key={`wh-${row}-${col}`}
-                  x={25 + col * 52}
-                  y={60 + row * 45}
-                  width="18"
-                  height="28"
-                  rx="2"
-                  fill={row === 3 && col >= 3 && col <= 4 ? 'transparent' : '#bee3f8'}
-                />
-              ))
-            ))}
-          </g>
-
-          <g transform="translate(180, 195)">
-            <circle cx="40" cy="40" r="42" fill="white" />
-            <rect x="32" y="18" width="16" height="44" fill="#e53e3e" rx="2" />
-            <rect x="18" y="32" width="44" height="16" fill="#e53e3e" rx="2" />
-          </g>
-
-          <rect x="170" y="300" width="100" height="100" fill="white" rx="4" />
-          <rect x="180" y="310" width="80" height="90" fill="#bee3f8" rx="2" />
-          <line x1="220" y1="310" x2="220" y2="400" stroke="#4a5568" strokeWidth="2" />
-          <rect x="170" y="300" width="100" height="8" fill="#3d4a5a" />
-
-          <rect x="140" y="295" width="12" height="105" fill="#e2e8f0" rx="2" />
-          <rect x="288" y="295" width="12" height="105" fill="#e2e8f0" rx="2" />
-        </g>
-
-        <g transform="translate(560, 555)">
-          <rect x="0" y="20" width="180" height="70" fill="white" rx="8" stroke="#cbd5e0" strokeWidth="2" />
-          <rect x="130" y="0" width="50" height="30" fill="white" rx="6" stroke="#cbd5e0" strokeWidth="2" />
-
-          <rect x="10" y="45" width="160" height="12" fill="#e53e3e" />
-
-          <g transform="translate(25, 28)">
-            <circle cx="12" cy="12" r="14" fill="white" stroke="#e53e3e" strokeWidth="2" />
-            <rect x="9" y="4" width="6" height="16" fill="#e53e3e" />
-            <rect x="4" y="9" width="16" height="6" fill="#e53e3e" />
-          </g>
-
-          <rect x="140" y="8" width="30" height="14" fill="#f6e05e" rx="3" />
-          <rect x="142" y="10" width="26" height="10" fill="#faf089" rx="2" />
-
-          <circle cx="35" cy="90" r="15" fill="#2d3748" />
-          <circle cx="35" cy="90" r="8" fill="#718096" />
-          <circle cx="140" cy="90" r="15" fill="#2d3748" />
-          <circle cx="140" cy="90" r="8" fill="#718096" />
-
-          <rect x="155" y="30" width="20" height="25" fill="#bee3f8" rx="2" />
-        </g>
-
-        <g fill="#f6e05e">
-          <circle cx="80" cy="60" r="35" fillOpacity="0.3" />
-          <circle cx="80" cy="60" r="25" fillOpacity="0.5" />
-        </g>
-      </svg>
-
-      <div className="relative z-10 h-full w-full flex items-center justify-center px-4 md:justify-end md:pr-16 lg:pr-24">
-        <div className="w-full max-w-[400px]">
-          <div className="bg-white/95 backdrop-blur-sm rounded-xl shadow-2xl p-8 border border-white/50">
-            <div className="mb-6">
-              <div className="flex items-center justify-center gap-3">
-                <div className="w-12 h-12 flex-shrink-0">
-                  <Image src={nailongEmblem} alt="医院院徽" className="w-full h-full rounded-full object-cover" />
-                </div>
-                <div className="text-left">
-                  <h1 className="text-xl font-bold" style={{ color: '#dd6b20' }}>
-                    奶龙国第一人民医院
-                  </h1>
-                  <p className="text-sm text-slate-500 mt-0.5">HIS 系统</p>
-                </div>
+      {/* 登录卡片 */}
+      <main className="relative z-10 flex flex-1 items-center justify-center px-5 py-8">
+        <div className="w-full max-w-[430px]">
+          <div className="rounded-[26px] border border-slate-200/80 bg-white/95 p-7 shadow-[0_30px_80px_-52px_rgba(15,42,74,0.55)] backdrop-blur sm:p-9">
+            <div className="mb-8">
+              <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 ring-1 ring-blue-100">
+                <Image src={nailongEmblem} alt="医院院徽" className="h-11 w-11 rounded-full object-cover" />
               </div>
-              <p className="text-sm text-slate-500 mt-3 text-center">欢迎登录</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-600">WELCOME BACK</p>
+              <h1 className="mt-2 text-[27px] font-bold tracking-tight text-slate-900">欢迎登录</h1>
+              <p className="mt-2 text-[13px] leading-6 text-slate-500">请使用院内工号与密码登录 HIS 系统</p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="relative">
-                <User className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
-                <Input
-                  id="employeeNo"
-                  value={employeeNo}
-                  onChange={(e) => setEmployeeNo(e.target.value)}
-                  placeholder="请输入工号"
-                  autoComplete="username"
-                  autoFocus
-                  className="pl-10 h-11 bg-slate-50 border-slate-200 focus:bg-white"
-                />
+              <div>
+                <label htmlFor="employeeNo" className="mb-1.5 block text-[12px] font-medium text-slate-600">工号</label>
+                <div className="relative">
+                  <User className="absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" />
+                  <Input
+                    id="employeeNo"
+                    value={employeeNo}
+                    onChange={(e) => setEmployeeNo(e.target.value)}
+                    placeholder="请输入工号"
+                    autoComplete="username"
+                    autoFocus
+                    className="h-12 rounded-xl border-slate-200 bg-slate-50/80 pl-11 text-[14px] focus:border-blue-400 focus:bg-white"
+                  />
+                </div>
               </div>
 
-              <div className="relative">
-                <Lock className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
-                <Input
-                  id="password"
-                  type={showPassword ? 'text' : 'password'}
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="请输入密码"
-                  autoComplete="current-password"
-                  className="pl-10 pr-10 h-11 bg-slate-50 border-slate-200 focus:bg-white"
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword((v) => !v)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
-                  aria-label={showPassword ? '隐藏密码' : '显示密码'}
-                >
-                  {showPassword ? (
-                    <EyeOff className="w-4 h-4" />
-                  ) : (
-                    <Eye className="w-4 h-4" />
-                  )}
-                </button>
+              <div>
+                <label htmlFor="password" className="mb-1.5 block text-[12px] font-medium text-slate-600">密码</label>
+                <div className="relative">
+                  <Lock className="absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" />
+                  <Input
+                    id="password"
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="请输入密码"
+                    autoComplete="current-password"
+                    className="h-12 rounded-xl border-slate-200 bg-slate-50/80 pl-11 pr-11 text-[14px] focus:border-blue-400 focus:bg-white"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((v) => !v)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 rounded-md p-1 text-slate-400 transition hover:bg-slate-100 hover:text-slate-600"
+                    aria-label={showPassword ? '隐藏密码' : '显示密码'}
+                  >
+                    {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                  </button>
+                </div>
               </div>
 
               {error && (
-                <div className="flex items-center gap-2 text-sm text-red-600 bg-red-50 px-3 py-2 rounded-md">
-                  <AlertCircle className="w-4 h-4 flex-shrink-0" />
+                <div className="flex items-center gap-2 rounded-xl border border-red-100 bg-red-50 px-3 py-2.5 text-[12px] text-red-600">
+                  <AlertCircle className="h-4 w-4 flex-shrink-0" />
                   <span>{error}</span>
                 </div>
               )}
 
-              <div className="flex bg-slate-100 rounded-lg p-1">
-                {ROLES.map((role: RoleType) => (
-                  <button
-                    key={role}
-                    type="button"
-                    onClick={() => setActiveRole(role)}
-                    className={`flex-1 py-2 text-sm font-medium rounded-md transition-all ${
-                      activeRole === role
-                        ? 'bg-blue-500 text-white shadow-sm'
-                        : 'text-slate-600 hover:text-slate-800'
-                    }`}
-                  >
-                    {role}
-                  </button>
-                ))}
-              </div>
+              <Button
+                type="submit"
+                disabled={loading}
+                className="mt-2 h-12 w-full rounded-xl bg-[#0f5e63] text-[14px] font-semibold text-white shadow-[0_14px_28px_-18px_rgba(15,94,99,0.9)] transition hover:bg-[#0b4c50]"
+              >
+                {loading ? '登录中...' : '登 录'}
+                <ChevronRight className="ml-1 h-4 w-4" />
+              </Button>
+            </form>
 
-              <div className="flex items-center gap-3 pt-1">
-                <Button
-                  type="submit"
-                  disabled={loading}
-                  className="flex-1 h-11 text-white font-medium"
-                  style={{ backgroundColor: '#38a169' }}
-                >
-                  {loading ? '登录中...' : '登 录'}
-                  <ChevronRight className="w-4 h-4 ml-1" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="h-11 px-5 text-slate-500 border-slate-300"
-                >
-                  注册
-                </Button>
-              </div>
-
-             </form>
+            <div className="mt-7 flex items-center justify-between border-t border-slate-100 pt-4 text-[11px] text-slate-400">
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
+                加密传输 · 安全登录
+              </span>
+              <span>遇到问题请联系信息科</span>
+            </div>
           </div>
 
-          <p className="text-center text-xs text-slate-500 mt-4">
-            © 2026 奶龙国第一人民医院 HIS 系统 · 仅供内部使用
+          <p className="mt-7 text-center text-[11px] leading-5 text-slate-400">
+            © 2026 {hospitalName} · 仅供院内授权人员使用
           </p>
         </div>
-      </div>
+      </main>
     </div>
   );
 }

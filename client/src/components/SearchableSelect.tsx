@@ -535,12 +535,15 @@ export function SearchableSelect<T extends object>({
           data-dropdown-panel
           className="fixed bg-white shadow-2xl border border-slate-300 rounded-md flex flex-col overflow-hidden"
           style={{
-            left: panelLayout.left,
+            left: Math.max(8, Math.min(panelLayout.left, window.innerWidth - Math.max(panelLayout.width, panelMinWidth) - 8)),
             width: Math.max(panelLayout.width, panelMinWidth),
             ...(panelLayout.up
               ? { bottom: window.innerHeight - panelLayout.top + 4 }
               : { top: panelLayout.bottom + 4 }),
             zIndex: 2147482000,
+            /* 面板 portal 到 body：弹窗（Radix Dialog modal）会把 body 设成 pointer-events:none，
+               不显式放开就会吞掉第一次点击（表现为点两下才选中）。 */
+            pointerEvents: 'auto',
           }}
         >
           <div className="flex items-center border-b border-slate-200 pb-2 mb-2 mx-2 mt-2 flex-shrink-0">
@@ -607,6 +610,9 @@ export function SearchableSelect<T extends object>({
                     <div
                       key={String(getVal(item, valueKey))}
                       data-option-index={selectableIdx >= 0 ? selectableIdx : undefined}
+                      /* 按住列表项时不要让搜索框失焦：失焦会触发列表重渲染，
+                         mousedown 的元素被替换掉，click 就落空，表现为「点两下才选中」 */
+                      onMouseDown={(e) => e.preventDefault()}
                       onClick={() => handleSelect(item)}
                       onMouseEnter={() => {
                         if (selectableIdx >= 0) handleItemMouseEnter(selectableIdx);

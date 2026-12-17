@@ -1,0 +1,13 @@
+[dev-local] (1/4) env pull...
+[dev-local] (2/4) miaoda skills sync...
+stack	nestjs-react-fullstack
+versionSource	default-latest
+version	0.1.97
+syncedSkills	["nestjs-react-fullstack/skills_common/comments-guide","nestjs-react-fullstack/skills_common/map-guide","nestjs-react-fullstack/skills_common/mcp-guide","nestjs-react-fullstack/skills_common/server-contacts-contract","nestjs-react-fullstack/skills_common/trigger-guide","nestjs-react-fullstack/skills_common/user-identity","nestjs-react-fullstack/skills_local/authz-guide","nestjs-react-fullstack/skills_local/client-builtins-user-service","nestjs-react-fullstack/skills_local/code-fix","nestjs-react-fullstack/skills_local/coding-guide","nestjs-react-fullstack/skills_local/openapi-guide","nestjs-react-fullstack/skills_local/plugin-guide"]
+techSynced	false
+prunedStacks	[]
+claudeSkillsLink	unsupported
+[dev-local] (3/4) loading .env / .env.local...
+◇ injected env (0) from .env.local // tip: ⌘ multiple files { path: ['.env.local', '.env'] }
+◇ injected env (11) from .env // tip: ⌁ auth for agents [www.vestauth.com]
+[dev-local] (4/4) 并发起 dev:server + dev:client

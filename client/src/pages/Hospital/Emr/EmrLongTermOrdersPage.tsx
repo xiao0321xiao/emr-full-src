@@ -65,7 +65,7 @@ const FREQUENCY_OPTIONS = ['每日一次', '每日二次', '每日三次', '每�
 const CATEGORY_OPTIONS = ['护理常规', '饮食', '药物治疗', '检查化验', '手术相关', '其他'];
 const REFUSE_TYPES = ['拒绝手术', '拒绝药物', '拒绝治疗', '拒绝检查'];
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 // 中文类别 → orderCategory 映射
@@ -578,7 +578,7 @@ export default function EmrLongTermOrdersPage() {
             />
             <div>
              <div className="text-3xl font-bold text-slate-800 tracking-wide">
-                 奶龙国第一人民医院
+                 奶龙国奶蛙市第一人民医院
                </div>
                <div
                  className="text-xs text-slate-500 mt-0.5"

@@ -222,9 +222,9 @@ export const CLINIC_RECORD_TEMPLATES: ClinicRecordTemplate[] = [
   },
   {
     id: 'tpl-psychology',
-    name: '精神心理科门诊病历模板',
-    category: '精神心理科',
-    department: '精神心理科',
+    name: '精神病学科门诊病历模板',
+    category: '精神病学科',
+    department: '精神病学科',
     type: '专科',
     usageCount: 765,
     updateTime: '2026-10-25',

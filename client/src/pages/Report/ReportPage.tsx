@@ -32,7 +32,7 @@ const ReportPage: React.FC = () => {
   const fromLabel = from === 'clinic' ? '模拟门诊'
     : from === 'his' ? '模拟门诊'
     : from === 'admin' ? '管理后台'
-    : from === 'assistant' ? '心理测评助手'
+    : from === 'assistant' ? '心理测评'
     : '';
 
   // 签名医生：优先当前登录医生档案，其次取关联门诊记录的接诊医生，均无则留空
@@ -334,7 +334,7 @@ const ReportPage: React.FC = () => {
               </>
             ) : (
               <>
-                <Link to="/" className="hover:text-[#3182ce]">心理测评助手</Link>
+                <Link to="/" className="hover:text-[#3182ce]">心理测评</Link>
                 <span className="text-gray-300">›</span>
                 <span className="text-gray-700">报告</span>
               </>
@@ -389,7 +389,7 @@ const ReportPage: React.FC = () => {
               scaleKey={record.scaleKey}
               scale={scale}
               record={record}
-              showReliability={showReliability}
+              showReliability={false}
               testerName={testerName}
               reviewerName={reviewerName}
             />
@@ -400,7 +400,7 @@ const ReportPage: React.FC = () => {
       {/* 底部操作按钮 - 打印时隐藏 */}
       <div className="print:hidden max-w-[800px] mx-auto px-4 mt-8 mb-10">
         <div className="bg-white rounded-lg shadow-sm p-4 flex flex-wrap items-center justify-center gap-3">
-          {reliabilityMissing && (
+          {false && reliabilityMissing && (
             <button
               onClick={() => void handleBackfillReliability()}
               disabled={reliabilitySaving}
@@ -494,7 +494,7 @@ const ReportPage: React.FC = () => {
                     scaleKey={record.scaleKey}
                     scale={scale}
                     record={record}
-                    showReliability={showReliability}
+                    showReliability={false}
                     testerName={testerName}
                     reviewerName={reviewerName}
                   />

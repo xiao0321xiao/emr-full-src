@@ -163,7 +163,7 @@ export default function OutpatientPrescriptionPage() {
   const [viewMode, setViewMode] = useState(false);
   const { hospitalName, hospitalEnName } = useHospitalName();
 
-  const HOSPITAL_NAME = '奶龙国第一人民医院';
+  const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
   const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
   const { data, isLoading } = useQuery({

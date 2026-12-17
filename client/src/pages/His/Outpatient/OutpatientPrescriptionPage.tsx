@@ -72,7 +72,7 @@ const statusMap: Record<HisPrescriptionStatus, { label: string; className: strin
   cancelled: { label: '已取消', className: 'bg-slate-100 text-slate-400' },
 };
 
-const DEPARTMENTS = ['内科', '外科', '儿科', '妇产科', '皮肤科', '精神心理科'];
+const DEPARTMENTS = ['内科', '外科', '儿科', '妇产科', '皮肤科', '精神病学科'];
 
 function formatTime(value?: string) {
   if (!value) return '—';

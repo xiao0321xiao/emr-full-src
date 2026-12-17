@@ -97,8 +97,8 @@ export function buildDocumentHtml(params: GenerateDocumentImageParams): string {
   const emblemUri = loadEmblemBase64();
   const signatureUri = loadSignatureBase64();
 
-  const hospitalCn = '奶龙国第一人民医院';
-  const hospitalEn = 'NAILONGGUO FIRST PEOPLE\'S HOSPITAL';
+  const hospitalCn = '奶龙国奶蛙市第一人民医院';
+  const hospitalEn = 'NAILONGGUO NAIWA CITY FIRST PEOPLE\'S HOSPITAL';
 
   const infoRows: Array<{ label: string; value: string }> = [];
   infoRows.push({ label: '患者姓名', value: patientName });

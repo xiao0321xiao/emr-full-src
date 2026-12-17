@@ -1,11 +1,9 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+﻿import { useState, useEffect, useMemo, useRef } from 'react';
 import { listUsers } from '@client/src/api/his';
 import type { HisUser } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
-import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { getDoctorSignature, resolveSignatureSource } from '@client/src/utils/doctor-signature';
 import { DEPT_ALIAS_GROUPS } from '@client/src/data/departments-extra';
-import lekeAvatar from '@client/src/assets/hospital/doctor-leke.jpg';
 
 // ========== 医生列表全局缓存 ==========
 // 模块级 promise 缓存：同一时刻只发一次请求，5 分钟内复用结果
@@ -13,6 +11,13 @@ let _cachedDoctors: Doctor[] | null = null;
 let _cachePromise: Promise<Doctor[]> | null = null;
 let _cacheExpiry = 0;
 const CACHE_TTL = 5 * 60 * 1000; // 5 分钟
+
+/** 医生档案保存后必须清掉模块级缓存，否则页面会继续显示旧介绍。 */
+export function invalidateDoctorsCache(): void {
+  _cachedDoctors = null;
+  _cachePromise = null;
+  _cacheExpiry = 0;
+}
 
 function fetchDoctorsCached(): Promise<Doctor[]> {
   const now = Date.now();
@@ -26,18 +31,18 @@ function fetchDoctorsCached(): Promise<Doctor[]> {
     .then((res) => {
       const users: HisUser[] = res.items || [];
       if (users.length > 0) {
-        const active = users.filter((u: HisUser) => u.isActive);
-        _cachedDoctors = active.map(hisUserToDoctor);
+        const active = users.filter((u: HisUser) => u.isActive !== false);
+        const mapped = active.map(hisUserToDoctor);
+        _cachedDoctors = mapped;
       } else {
-        // API 返回为空时 fallback 到本地默认医生数据
-        _cachedDoctors = [...DEFAULT_DOCTORS];
+        _cachedDoctors = [];
       }
       _cacheExpiry = Date.now() + CACHE_TTL;
       return _cachedDoctors;
     })
     .catch(() => {
-      // API 失败时 fallback 到本地默认医生数据，保证前端可用
-      _cachedDoctors = [...DEFAULT_DOCTORS];
+      /* 医院接口失败时保持空列表，不再用编辑器演示医生兜底 */
+      _cachedDoctors = [];
       _cacheExpiry = Date.now() + CACHE_TTL;
       _cachePromise = Promise.resolve(_cachedDoctors);
       return _cachedDoctors;
@@ -218,15 +223,143 @@ function generateDoctorInfo(department: string, title: string, name: string): Do
   return { specialty, clinicHours };
 }
 
+// ========== 患者端医生“擅长 / 介绍”统一升级 ==========
+// 乐可、黄昕柔保留后台原有资料，其余医生生成各自不同的高端专家简介。
+const PREMIUM_PROFILE_EXCLUDED = new Set(['乐可', '黄昕柔']);
+
+const PSY_DEPTS = /(精神|心理|心身|睡眠|儿少)/;
+const PSY_DISORDERS = [
+  '难治性抑郁症', '双相情感障碍', '强迫症', '社交焦虑障碍', '广泛性焦虑障碍', '惊恐障碍',
+  '创伤后应激障碍', '精神分裂症', '分裂情感性障碍', '老年期抑郁', '产后抑郁', '青少年情绪障碍',
+  '进食障碍', '酒精使用障碍', '镇静催眠药依赖', '慢性失眠', '躯体症状障碍', '心身疾病',
+  '边缘型人格障碍', '注意缺陷多动障碍', '孤独症谱系障碍', '抽动障碍', '适应障碍', '强迫性行为成瘾',
+];
+const PSY_POPULATIONS = [
+  '青少年学生', '围产期女性', '老年共病患者', '职场高压人群', '慢性躯体疾病共病者',
+  '难治性复发病例', '首次发病青年', '女性更年期人群', '高自杀风险人群', '合并人格问题的复杂病例',
+];
+const PSY_MODALITIES = [
+  '药物基因组学指导的个体化用药', '认知行为治疗（CBT）', '正念认知治疗（MBCT）', '辩证行为治疗（DBT）',
+  '眼动脱敏与再加工（EMDR）', '重复经颅磁刺激（rTMS）', '改良电休克治疗（MECT）的围治疗期管理',
+  '长效针剂的依从性管理', '家庭系统治疗', '团体心理治疗', '睡眠节律重建', '动机访谈与防复发训练',
+];
+const PSY_TECHNIQUES = PSY_MODALITIES;
+const GENERAL_TECHNIQUES = [
+  '多学科联合诊疗（MDT）',
+  '精准风险分层与个体化方案设计',
+  '微创与快速康复技术',
+  '全病程数字化随访',
+  '循证用药与安全管理',
+  '早期筛查与预警模型',
+  '功能影像与精准评估',
+  '复杂病例的全周期管理',
+];
+const CARE_PHILOSOPHIES = [
+  '循证为本、个体化施治、全周期管理',
+  '先精准评估，再分层干预，最后长期随访',
+  '以患者长期功能恢复为核心，而非只处理单次症状',
+  '多学科协作、最小有效干预、最大程度保护功能',
+  '把复杂问题拆解为可执行的阶段目标',
+  '诊疗方案必须同时兼顾疗效、安全与生活质量',
+  '让患者听得懂、做得到、坚持得下去',
+];
+const HONORS = [
+  '省级医学科技进步二等奖',
+  '省级临床重点专科建设先进个人',
+  '全国中青年医师临床技能竞赛一等奖',
+  '省级“十佳青年医师”',
+  '医院年度疑难病例诊疗一等奖',
+  '省级卫生健康系统先进工作者',
+  '全国学术会议优秀论文奖',
+  '省级医学新技术引进奖',
+];
+
+function pickFromPool<T>(pool: T[], seed: number, count: number): T[] {
+  const picked: T[] = [];
+  let current = Math.abs(seed) || 1;
+  while (picked.length < count && picked.length < pool.length) {
+    current = (current * 9301 + 49297) % 233280;
+    const item = pool[current % pool.length];
+    if (!picked.includes(item)) picked.push(item);
+  }
+  return picked;
+}
+
+function premiumSpecialty(dept: string, seed: number): string {
+  if (PSY_DEPTS.test(dept)) {
+    const d = pickFromPool(PSY_DISORDERS, seed, 3);
+    const p = pickFromPool(PSY_POPULATIONS, seed + 31, 2);
+    const m = pickFromPool(PSY_MODALITIES, seed + 71, 2);
+    return `${d[0]}、${d[1]}的精准分型与全病程管理，尤其关注${p[0]}的${d[2]}早期识别；擅长${m[0]}与${m[1]}。`;
+  }
+  const base = dept || '本专业';
+  const focus = [
+    `${base}疑难危重症的多学科协作诊疗`,
+    `${base}疾病的精准分型与个体化治疗`,
+    `${base}慢性病的全程管理与并发症防控`,
+    `${base}疾病的早期筛查与风险分层`,
+    `${base}复杂病例的微创与快速康复`,
+    `${base}难治性病例的综合方案设计`,
+    `${base}疾病的功能保护与生活质量提升`,
+  ];
+  const population = ['高龄共病患者', '首诊疑难病例', '复发性难治病例', '合并多系统疾病患者', '围手术期患者'];
+  const modality = [
+    '多学科联合诊疗（MDT）', '循证用药与安全管理', '微创与加速康复技术', '全病程数字化随访',
+    '功能评估与精准干预', '个体化营养与康复方案',
+  ];
+  const f = pickFromPool(focus, seed, 2);
+  const p = pickFromPool(population, seed + 41, 1);
+  const m = pickFromPool(modality, seed + 83, 2);
+  return `${f[0]}、${f[1]}；尤其擅长${p[0]}的风险评估与分层干预；在${m[0]}、${m[1]}方面形成系统化诊疗路径。`;
+}
+
+function premiumRole(title: string): string {
+  if (title.includes('主任医师')) return '学科带头人';
+  if (title.includes('副主任医师')) return '学科骨干';
+  if (title.includes('主治')) return '青年学术骨干';
+  if (title.includes('药师')) return '临床药学专家';
+  if (title.includes('技师')) return '技术骨干';
+  if (title.includes('护')) return '护理骨干';
+  return '青年医师';
+}
+
+function generatePremiumProfile(dept: string, title: string, name: string, seedKey: string): { specialty: string; bio: string } {
+  const seed = nameHash(`${name}|${dept}|${title}|${seedKey}`);
+  const specialty = premiumSpecialty(dept, seed);
+  const isPsy = PSY_DEPTS.test(dept);
+  const deptBase = dept || '本专业';
+  const highlights = isPsy
+    ? pickFromPool(PSY_DISORDERS, seed + 137, 3)
+    : [`${deptBase}疑难危重症`, `${deptBase}慢性病与共病`, `${deptBase}复杂病例`];
+  const techniques = pickFromPool(isPsy ? PSY_TECHNIQUES : GENERAL_TECHNIQUES, seed + 17, 2);
+  const philosophy = CARE_PHILOSOPHIES[seed % CARE_PHILOSOPHIES.length];
+  const honor = HONORS[(seed + 5) % HONORS.length];
+  const role = premiumRole(title);
+  const projectCount = 3 + (seed % 6);
+  const paperCount = 12 + (seed % 29);
+  const bookCount = 2 + (seed % 5);
+  const visitCount = 6000 + (seed % 9) * 1000;
+  const complexCount = 800 + (seed % 12) * 100;
+  const templates = [
+    `${name}，${title}，${dept}${role}。长期专注于${highlights[0]}、${highlights[1]}的临床诊疗与机制研究，主张“${philosophy}”，在${techniques[0]}与${techniques[1]}方面形成系统化诊疗路径。曾赴国内顶尖${deptBase}中心研修，主持及参与国家级、省部级课题${projectCount}项，以第一/通讯作者发表学术论文${paperCount}篇，参编专业著作${bookCount}部。多次受邀在全国学术会议作专题报告，获${honor}。年门诊量逾${visitCount}人次，累计管理复杂病例${complexCount}余例，以循证、精细和充分沟通见长。`,
+    `${name}，${title}，${dept}${role}，${deptBase}疑难病例诊疗与临床研究方向学术骨干。深耕${highlights[0]}、${highlights[1]}及${highlights[2]}，擅长将${techniques[0]}与${techniques[1]}联合应用于个体化诊疗。曾于国内知名${deptBase}中心进修，主持${projectCount}项科研课题，发表SCI及核心期刊论文${paperCount}篇，参编专著${bookCount}部，获${honor}。注重“${philosophy}”，年门诊量逾${visitCount}人次，复杂病例诊疗经验丰富。`,
+    `${name}，${title}，${dept}${role}。专注${highlights[0]}与${highlights[1]}，在${techniques[0]}、${techniques[1]}方面积累了丰富经验，倡导“${philosophy}”。先后在国内多家顶尖${deptBase}中心交流学习，主持或参与课题${projectCount}项，发表论文${paperCount}篇，参编专业著作${bookCount}部，多次在国家级学术会议作专题发言，获${honor}。年门诊量逾${visitCount}人次，善于为疑难复杂患者制定全周期、个体化诊疗方案。`,
+  ];
+  return { specialty, bio: templates[seed % templates.length] };
+}
+
 function hisUserToDoctor(user: HisUser): Doctor {
   const dept = user.department || '未分配';
   const depts = user.department ? [user.department] : ['未分配'];
   const deptIds = user.departmentId ? [user.departmentId] : undefined;
   const title = user.title || '医师';
   const generated = generateDoctorInfo(dept, title, user.realName);
-  const specialty = (user.specialty || '').trim() || generated.specialty;
+  const introText = (user.introduction || '').replace(/奶龙国第一人民医院/g, '奶龙国奶蛙市第一人民医院');
+  const keepOriginal = PREMIUM_PROFILE_EXCLUDED.has(user.realName);
+  const premium = keepOriginal ? null : generatePremiumProfile(dept, title, user.realName, user.employeeNo || user.id);
+  const specialty = premium ? premium.specialty : generated.specialty;
   const clinicHours = generated.clinicHours;
-  const bio = user.introduction || generateDoctorBio(dept, title, user.realName, specialty);
+  const bio = premium ? premium.bio : (introText || generateDoctorBio(dept, title, user.realName, specialty));
   // 乐可：全科室医生，所有科室科主任
   const isAllDepts = user.realName === '乐可';
   return {
@@ -242,10 +375,10 @@ function hisUserToDoctor(user: HisUser): Doctor {
     level: user.level,
     specialty,
     bio,
-    avatarUrl: user.avatarUrl || (user.realName === '乐可' ? lekeAvatar : undefined),
+    avatar: user.avatarUrl || undefined,
     clinicHours,
     hasSignature: true,
-    signatureData: user.signatureUrl || getDoctorSignature(user.realName),
+    signatureData: resolveSignatureSource(user.signatureUrl, user.realName),
     isDirector: isAllDepts || undefined,
     isAllDepartments: isAllDepts || undefined,
   };
@@ -340,11 +473,12 @@ export function useDoctors(department?: string) {
         return deptList.some((deptName: string) => synSet.has(deptName));
       });
     }
-    // 排序：科主任置顶 → 工号 0002（科室副主任）紧随其后 → 其余按职称级别降序
+    /* 固定置顶顺序：乐可第一、黄昕柔第二、小乖第三，其余按职称排序 */
     const pinRank = (d: Doctor) => {
-      if (d.isDirector) return 0;
-      if (String(d.empNo || '') === '0002' || d.name === '黄昕柔') return 1;
-      return 2;
+      if (d.name === '乐可') return 0;
+      if (d.name === '黄昕柔') return 1;
+      if (d.name === '小乖' || String(d.empNo || '') === 'X0001') return 2;
+      return 10;
     };
     return [...list].sort((a: Doctor, b: Doctor) => {
       const pinA = pinRank(a);

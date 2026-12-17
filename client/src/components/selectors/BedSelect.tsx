@@ -43,6 +43,8 @@ interface BedSelectBaseProps {
   allowCreate?: boolean;
   onCreate?: (keyword: string) => void;
   items?: BedItem[];
+  /** 当前患者ID：该患者自己预约的床位允许选中（入院登记要用回自己约的床） */
+  selfPatientId?: string;
 }
 
 interface BedSelectSingleProps extends BedSelectBaseProps {
@@ -70,6 +72,7 @@ export function BedSelect(props: BedSelectProps) {
     allowCreate = false,
     onCreate,
     items: itemsProp,
+    selfPatientId,
   } = props;
 
   const multiple = props.multiple ?? false;
@@ -109,6 +112,8 @@ export function BedSelect(props: BedSelectProps) {
             status: bed.status,
             price: 0,
             patientName: bed.patientName,
+            patientId: bed.patientId,
+            reservedAt: (bed as { reservedAt?: string }).reservedAt,
           })),
         );
       } catch {
@@ -221,25 +226,15 @@ export function BedSelect(props: BedSelectProps) {
   };
 
   const isBedDisabled = (bed: BedItem): boolean => {
+    /* 该患者自己预约的床位不算被占：入院登记时要能选回自己那张床 */
+    if (bed.status === 'reserved' && selfPatientId && bed.patientId === selfPatientId) return false;
     return bed.status === 'occupied' || bed.status === 'reserved' || bed.status === 'maintenance';
   };
-
-  const resolvedSingleValue = useMemo(() => {
-    const raw = String(valueArr[0] || '');
-    if (!raw) return '';
-    const hit =
-      displayItems.find((b) => b.id === raw) ||
-      displayItems.find((b) => String(b.bedNo || '') === raw || formatBedNo(b.bedNo) === raw) ||
-      allItems.find((b) => String(b.bedNo || '') === raw || formatBedNo(b.bedNo) === raw);
-    /* 患者主档只存了床号（如 005），没有床位 UUID。这里把床号反查成床位项 id，
-       下拉才能显示“005床”，而不是一直停在“请选择床位”。 */
-    return hit?.id || raw;
-  }, [valueArr, displayItems, allItems]);
 
   return (
     <SearchableSelect<BedItem>
       items={displayItems}
-      value={(multiple ? valueArr : resolvedSingleValue) as string | string[]}
+      value={(multiple ? valueArr : valueArr[0] ?? '') as string | string[]}
       onChange={handleChange}
       searchKeys={['bedNo', 'department', 'ward']}
       labelKey="bedNo"
@@ -257,11 +252,19 @@ export function BedSelect(props: BedSelectProps) {
       renderItem={(item) => {
         const status = statusMap[item.status] || statusMap.empty;
         const disabled = isBedDisabled(item);
+        const selfReserved = item.status === 'reserved' && !!selfPatientId && item.patientId === selfPatientId;
         let tooltip = '';
         if (item.status === 'occupied' && item.patientName) {
           tooltip = `已占用：${item.patientName}`;
         } else if (item.status === 'reserved') {
-          tooltip = item.reservedAt ? `已预约：${item.reservedAt}` : '已预约';
+          const selfReserved = selfPatientId && item.patientId === selfPatientId;
+          tooltip = selfReserved
+            ? `本人已预约${item.patientName ? `：${item.patientName}` : ''}`
+            : item.patientName
+            ? `已预约：${item.patientName}`
+            : item.reservedAt
+            ? `已预约：${item.reservedAt}`
+            : '已预约';
         } else if (item.status === 'maintenance') {
           tooltip = '维修中，暂不可用';
         } else if (disabled) {
@@ -280,7 +283,7 @@ export function BedSelect(props: BedSelectProps) {
             <span
               className={`text-xs px-2 py-0.5 rounded-full font-medium whitespace-nowrap flex-shrink-0 ${status.color}`}
             >
-              {status.label}
+              {selfReserved ? '本人已预约' : status.label}
             </span>
           </div>
         );

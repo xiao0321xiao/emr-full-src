@@ -34,10 +34,13 @@ function localTailwindCss() {
       return null;
     },
     transformIndexHtml(html: string) {
-      return html.replace(
-        '</head>',
-        '  <link rel="stylesheet" href="/local-tailwind.css?v=list-ui-20261204a">\n  <link rel="stylesheet" href="/local-responsive.css?v=list-ui-20261204a">\n</head>',
-      );
+      /* 本地构建没有平台注入，__platform__ 占位必须就地替换成空对象，否则 JSON.parse 会抛错 */
+      return html
+        .replace(/\{\{\{__platform__\}\}\}/g, '{}')
+        .replace(
+          '</head>',
+          '  <link rel="stylesheet" href="/local-tailwind.css?v=list-ui-20261204a">\n  <link rel="stylesheet" href="/local-responsive.css?v=list-ui-20261204a">\n</head>',
+        );
     },
   };
 }
@@ -46,6 +49,11 @@ export default defineConfig({
   root: __dirname,
   publicDir: path.resolve(__dirname, 'client/public'),
   plugins: [localCapabilities(), react(), localTailwindCss()],
+  /* 院徽等 300KB 以内的图片全部内联成 data URL：避免重新构建（--emptyOutDir）
+     后旧哈希文件被删、老页面引用失效导致“院徽丢失/裂图”。 */
+  build: {
+    assetsInlineLimit: 300000,
+  },
   define: {
     'process.env.CLIENT_BASE_PATH': JSON.stringify(''),
   },

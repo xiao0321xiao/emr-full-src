@@ -75,7 +75,7 @@ const Layout = () => {
               </svg>
             </div>
             <h1 className="text-[15px] sm:text-base md:text-lg font-bold text-[#1a202c] whitespace-nowrap">
-              心理测评助手
+              心理测评
             </h1>
           </Link>
 

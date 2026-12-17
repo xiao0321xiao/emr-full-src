@@ -90,7 +90,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               paddingLeft: 120,
             }}
           >
-            奶龙国第一人民医院
+            奶龙国奶蛙市第一人民医院
           </div>
           {/* 医院英文副标题 */}
           <div
@@ -108,7 +108,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               marginTop: 4,
             }}
           >
-            NAILONGGUO FIRST PEOPLE&apos;S HOSPITAL
+            NAILONGGUO NAIWA CITY FIRST PEOPLE&apos;S HOSPITAL
           </div>
           {/* 住院证标题行：包含居中的住院证 + 右侧登记号 */}
           <div
@@ -157,8 +157,21 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           </div>
         </div>
 
-        {/* 顶部横线 */}
-        <div style={{ borderBottom: '2px solid #000', marginTop: 12, marginBottom: 20 }} />
+        {/* 顶部横线：用实体色块而不是空 div 的 border-bottom。
+            导出图片/打印的清理逻辑会把「高度≤6px 且只有 border-bottom 的空元素」当占位下划线删掉，
+            这条标题横线曾被一并删掉，改成有高度有背景色的实线后不会再被误删 */}
+        <div
+          style={{
+            height: 3,
+            lineHeight: '3px',
+            fontSize: 0,
+            backgroundColor: '#000',
+            WebkitPrintColorAdjust: 'exact',
+            printColorAdjust: 'exact',
+            marginTop: 12,
+            marginBottom: 20,
+          }}
+        />
 
         {/* 内容区：逐行字段，大部分无下划线 */}
         <div style={{ color: '#000', fontSize: FONT_SIZE, fontFamily: FONT }}>

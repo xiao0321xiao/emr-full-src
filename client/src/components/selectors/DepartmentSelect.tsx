@@ -15,6 +15,8 @@ interface DepartmentSelectBaseProps {
   disabled?: boolean;
   allowCreate?: boolean;
   onCreate?: (keyword: string) => void;
+  /** 是否同时列出科室下属病区（床位管理等按病区筛选的场景使用） */
+  includeWards?: boolean;
 }
 
 interface DepartmentSelectSingleProps extends DepartmentSelectBaseProps {
@@ -39,6 +41,7 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
     disabled,
     allowCreate = true,
     onCreate,
+    includeWards = false,
     multiple = false,
   } = props;
 
@@ -50,26 +53,38 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
     : (props as DepartmentSelectSingleProps).value;
 
   const baseItems = useMemo(() => {
-    const normalizeNames = (list: typeof EXTRA_DEPARTMENTS) =>
-      list.map((d) => {
-        const idText = String(d.id || '');
-        const nameText = String(d.name || '');
-        const extra = EXTRA_DEPARTMENTS.find((e) => e.id === idText || e.name === nameText);
-        /* 后端科室表偶尔把 name 存成 dept-psy-02 这类 ID，下拉会直接显示原始 ID。
-           这里按同 ID 的标准科室名纠正，只改显示，不动 id。 */
-        if (extra && (!nameText || nameText === idText || nameText.startsWith('dept'))) {
-          return { ...d, name: extra.name };
-        }
-        return d;
-      });
+    let list: HisDepartment[];
     if (departments && departments.length > 0) {
-      return mergeWithExtraDepts(normalizeNames(departments));
+      list = mergeWithExtraDepts(departments);
+    } else if (hookDepts && hookDepts.length > 0) {
+      list = hookDepts;
+    } else {
+      list = EXTRA_DEPARTMENTS;
     }
-    if (hookDepts && hookDepts.length > 0) {
-      return normalizeNames(hookDepts);
+    // 科室选择器默认只列科室；床位管理等场景需要按病区筛选时显式开启 includeWards
+    if (includeWards) {
+      // mergeWithExtraDepts 只保留标准科室名，会把院内病区丢掉，这里补回真实病区记录
+      const extraWards = list.filter((d) => /病区$/.test(String(d.name || '').trim()));
+      const seenIds = new Set(list.map((d) => d.id));
+      const seenNames = new Set(list.map((d) => d.name));
+      const source = departments && departments.length > 0 ? departments : hookDepts || [];
+      for (const ward of source) {
+        const name = String(ward.name || '').trim();
+        if (!/病区$/.test(name) || seenIds.has(ward.id) || seenNames.has(name)) continue;
+        extraWards.push(ward);
+        seenIds.add(ward.id);
+        seenNames.add(name);
+      }
+      const psyIndex = list.findIndex((d) => d.name === '精神病学科' || d.code === 'PSYCH');
+      if (psyIndex >= 0) {
+        list = [...list.slice(0, psyIndex + 1), ...extraWards, ...list.slice(psyIndex + 1)];
+      } else {
+        list = [...extraWards, ...list];
+      }
+      return list;
     }
-    return EXTRA_DEPARTMENTS;
-  }, [departments, hookDepts]);
+    return list.filter((d) => !/病区$/.test(String(d.name || '').trim()));
+  }, [departments, hookDepts, includeWards]);
 
   const [customItems, setCustomItems] = useState<HisDepartment[]>([]);
   const itemsWithCustom = useMemo(
@@ -110,6 +125,14 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
       const dept = fullPool.find((d) => d.code === v);
       if (dept) {
         foundById.set(v, dept);
+        continue;
+      }
+      // 仍在标准科室池中找不到时，回查内置科室表，避免把 dept-xxx 编码直接显示给用户
+      const extraDept = EXTRA_DEPARTMENTS.find(
+        (d) => d.id === v || d.name === v || d.code === v,
+      );
+      if (extraDept) {
+        foundById.set(v, extraDept);
         continue;
       }
       // 都不匹配：值本身作为名称显示（不显示编码/ID）

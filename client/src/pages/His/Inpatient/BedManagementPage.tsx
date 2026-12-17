@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { formatAge } from '@shared/utils/age';
 import {
   BedDouble,
@@ -12,7 +12,6 @@ import {
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import * as api from '@client/src/api';
-import { savePatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { Input } from '@client/src/components/ui/input';
@@ -108,9 +107,11 @@ export default function BedManagementPage() {
   const [beds, setBeds] = useState<HisBed[]>([]);
   const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
   const [loading, setLoading] = useState(true);
+  const skipDeptReload = useRef(true);
 
   const [searchText, setSearchText] = useState('');
-  const [deptFilter, setDeptFilter] = useState('all');
+  const PSY_DEPT_ID = 'f3c0a6d2-8e4b-4f6a-9c1d-2b7e5a8c0d31';
+  const [deptFilter, setDeptFilter] = useState(PSY_DEPT_ID);
   const [wardFilter, setWardFilter] = useState('all');
   const [statusFilter, setStatusFilter] = useState('all');
 
@@ -133,16 +134,11 @@ export default function BedManagementPage() {
       try {
         const [deptList, bedRes, ipRes] = await Promise.all([
           api.his.listDepartments(),
-          api.his.listBeds({ page: 1, pageSize: 500 }),
+          api.his.listBeds({ page: 1, pageSize: 1000, deptId: PSY_DEPT_ID }),
           api.his.listInpatients({ page: 1, pageSize: 500, status: 'admitted' }),
         ]);
         if (!mounted) return;
-        // 兼容后端历史字段名，避免科室下拉显示 UUID
-        const normalizedDepts = (deptList || []).map((d) => ({
-          ...d,
-          name: d.name || (d as any).deptName || (d as any).departmentName || '',
-        }));
-        setDepartments(normalizedDepts);
+        setDepartments(deptList);
         setBeds(bedRes.items);
         setInpatients(ipRes.items);
       } catch (error) {
@@ -157,7 +153,30 @@ export default function BedManagementPage() {
     };
   }, []);
 
-  // 在院患者按 bedId 映射
+  // 切换科室时按科室重新拉取床位，保证精神病学科六个病区各 100 张床完整展示
+  useEffect(() => {
+    if (skipDeptReload.current) {
+      skipDeptReload.current = false;
+      return;
+    }
+    let mounted = true;
+    setWardFilter('all');
+    (async () => {
+      try {
+        const res = await api.his.listBeds({
+          page: 1,
+          pageSize: 1000,
+          deptId: deptFilter === 'all' ? undefined : deptFilter,
+        });
+        if (mounted) setBeds(res.items);
+      } catch (error) {
+        logger.error('按科室加载床位失败', error);
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [deptFilter]);
   const inpatientByBedId = useMemo(() => {
     const map = new Map<string, HisInpatient>();
     for (const ip of inpatients) {
@@ -228,19 +247,6 @@ export default function BedManagementPage() {
         deptName: selectedBed.deptName || '',
       });
       toast.success('床位分配成功');
-      // 床位管理页编排后立刻写入住院位置缓存：日常病程、首次病程、同意书的
-      // 科别/病区/床号都从这里取，否则要等下一次患者列表同步，表头会一直空着。
-      savePatientStayInfo(
-        [inpatient.patientId, inpatient.id, inpatient.inpatientNo],
-        {
-          department: selectedBed.deptName || inpatient.currentDeptName || inpatient.admittingDeptName || '',
-          ward: selectedBed.ward || inpatient.ward || '',
-          bedNo: selectedBed.bedNo,
-          admissionDate: inpatient.admissionDate || '',
-          dischargeDate: inpatient.dischargeDate || '',
-        },
-      );
-      window.dispatchEvent(new Event('emr-patient-changed'));
       setAssignDialogOpen(false);
 
       // 刷新数据
@@ -545,7 +551,7 @@ export default function BedManagementPage() {
                         <TableCell className="text-sm text-slate-500">
                           {formatDate(ip?.admissionDate)}
                         </TableCell>
-                        <TableCell>{'-'}</TableCell>
+                        <TableCell className="text-sm">{ip?.primaryNurse || '-'}</TableCell>
                         <TableCell>
                           <div className="flex items-center gap-1.5">
                             <div className={`w-2 h-2 rounded-full ${statusInfo.dotColor}`} />

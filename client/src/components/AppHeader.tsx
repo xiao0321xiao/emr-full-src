@@ -27,7 +27,7 @@ const AppHeader = () => {
             to="/"
             className="text-lg md:text-xl font-bold text-[#3182ce] hover:opacity-80 transition-opacity"
           >
-            心理测评助手
+            心理测评
           </Link>
         </div>
 

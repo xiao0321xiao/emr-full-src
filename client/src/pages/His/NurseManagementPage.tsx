@@ -32,6 +32,7 @@ import { toast } from 'sonner';
 import { listUsers, createUser, updateUser } from '@client/src/api/his';
 import type { HisUser } from '@shared/api.interface';
 import type { Nurse } from '@client/src/data/nurses';
+import { formatEmpNo } from '@client/src/utils/employee-no';
 import { getSignatureByName, hasRealSignature } from '@client/src/utils/signature-utils';
 
 const NURSE_TITLE_OPTIONS = [
@@ -383,7 +384,7 @@ export default function NurseManagementPage() {
                   {filteredNurses.map((nurse) => (
                     <TableRow key={nurse.id}>
                       <TableCell className="text-slate-500 font-mono text-sm">
-                        {nurse.empNo || '-'}
+                        {formatEmpNo(nurse.name, nurse.empNo, 'nurse') || '-'}
                       </TableCell>
                       <TableCell className="font-medium text-slate-800">
                         {nurse.name}

@@ -1,6 +1,6 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, type CSSProperties } from 'react';
 import { formatAge } from '@shared/utils/age';
-import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
+import {deriveWardFromDept, getPatientNoLabel, normalizeDepartmentName } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   UserCheck,
@@ -12,6 +12,7 @@ import {
   Clock,
   Image as ImageIcon,
   Pencil,
+  Trash2,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -42,41 +43,43 @@ import { useEmrPatient } from './EmrPatientContext';
 import {
   printDocument,
   getPrintSignBlockCss,
-  buildPrintSignatureBlock,
+  buildPrintSignatureBlockMulti,
   buildPrintInfoBar,
   escapePrintHtml,
 } from './utils/print-utils';
 import {
   EmrDocumentHeader,
-  EmrSignatureBlock,
   EmrA4Container,
   formatDateTime,
-  formatIsoDate,
 } from './components/EmrDocumentHeader';
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+import { formatCnDateTimeFull, formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
 
 
 interface RoundsRecord {
   id: string;
   date: string;
   doctor: string;
+  /** 协同签名医师（可多个），doctor 为第一签名医师 */
+  coDoctors?: string[];
   level: '主任医师' | '副主任医师' | '主治医师';
   content: string;
   signed: boolean;
   signatureTime?: string;
 }
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 const INITIAL_RECORDS: RoundsRecord[] = [];
 
 function levelFromTitle(title: string): RoundsRecord['level'] {
-  if (title.includes('主任医师')) return '主任医师';
-  if (title.includes('副主任医师')) return '副主任医师';
-  if (title.includes('主治医师')) return '主治医师';
+  const text = String(title || '');
+  if (text.includes('副主任')) return '副主任医师';
+  if (text.includes('主任')) return '主任医师';
+  if (text.includes('主治')) return '主治医师';
   return '主治医师';
 }
 
@@ -106,6 +109,78 @@ function isHtmlEmpty(html: string): boolean {
     .trim();
   return stripped.length === 0;
 }
+
+function splitDoctorNames(raw: string): string[] {
+  return String(raw || '')
+    .split(/[、,，;；/]/)
+    .map((s) => s.trim())
+    .filter(Boolean);
+}
+
+function getRecordDoctors(record: RoundsRecord): string[] {
+  const list = [record.doctor, ...(record.coDoctors || [])]
+    .map((s) => String(s || '').trim())
+    .filter(Boolean);
+  return Array.from(new Set(list));
+}
+
+/** 查房记录多医师签名区：医师签名行可并列显示多位医师及各自签名图，日期行统一对齐 */
+function RoundsSignatureBlock({ doctors, dateValue }: { doctors: string[]; dateValue: string }) {
+  const labelStyle: CSSProperties = {
+    width: 80,
+    minWidth: 80,
+    maxWidth: 80,
+    flexShrink: 0,
+    whiteSpace: 'nowrap',
+    textAlign: 'right',
+    color: '#000',
+    fontSize: 14,
+    lineHeight: '28px',
+    fontFamily: 'SimSun, 宋体, serif',
+  };
+  const valueStyle: CSSProperties = {
+    flex: 'none',
+    minWidth: 0,
+    padding: '0 4px',
+    textAlign: 'left',
+    lineHeight: '28px',
+    color: '#000',
+    fontSize: 14,
+    fontFamily: 'SimSun, 宋体, serif',
+  };
+  return (
+    <div style={{ width: '100%', display: 'flex', justifyContent: 'flex-end', marginTop: 18 }}>
+      {/* 块宽按内容收缩并整体靠右，避免固定 560px 宽度让签名看起来停在页面中间 */}
+      <div style={{ width: 'auto', maxWidth: 560, display: 'flex', flexDirection: 'column', gap: 7 }}>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
+          <span style={labelStyle}>医师签名：</span>
+          <div style={{ ...valueStyle, display: 'flex', flexWrap: 'wrap', alignItems: 'flex-end', gap: '6px 14px' }}>
+            {doctors.map((name, idx) => {
+              const img = getSignatureByName(name, 'doctor');
+              return (
+                <span key={name} style={{ display: 'inline-flex', alignItems: 'flex-end', gap: 3, whiteSpace: 'nowrap' }}>
+                  {idx > 0 && <span style={{ margin: '0 2px', color: '#000' }}>/</span>}
+                  <span>{name}</span>
+                  {img && (
+                    <img
+                      src={img}
+                      alt={`${name}签名`}
+                      style={{ height: 32, width: 'auto', maxWidth: 92, objectFit: 'contain', background: 'transparent' }}
+                    />
+                  )}
+                </span>
+              );
+            })}
+          </div>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'flex-end', gap: 8 }}>
+          <span style={labelStyle}>日　　期：</span>
+          <span style={valueStyle}>{formatCnDateTimeFull(dateValue)}</span>
+        </div>
+      </div>
+    </div>
+  );
+}
  
 export default function EmrRoundsPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -122,12 +197,30 @@ export default function EmrRoundsPage() {
   const [editorLevel, setEditorLevel] = useState<RoundsRecord['level']>('主治医师');
   const [editorContent, setEditorContent] = useState('');
   const [editorDoctor, setEditorDoctor] = useState('');
+  const [editorCoDoctors, setEditorCoDoctors] = useState<string[]>([]);
   const [editorDate, setEditorDate] = useState('');
   const [patient, setPatient] = useEmrPatient();
   // 就地编辑：当前正在编辑的记录 ID（null = 全部只读）
   const [editingInlineId, setEditingInlineId] = useState<string | null>(null);
   const [inlineDraft, setInlineDraft] = useState<string>('');
   const STORAGE_KEY = 'emr_rounds';
+
+  // 同级别、同一时间只保留最后修改的一版，避免旧版与新版同时出现在查房记录/合并册
+  const dedupeRecords = (list: RoundsRecord[]): RoundsRecord[] => {
+    const map = new Map<string, RoundsRecord>();
+    list.forEach((record) => {
+      const level = levelFromTitle(record.level);
+      const doctors = [...splitDoctorNames(record.doctor), ...(record.coDoctors || []).map((s) => String(s || '').trim()).filter(Boolean)];
+      const uniqueDoctors = Array.from(new Set(doctors));
+      map.set(`${level}|${String(record.date || '').trim().slice(0, 10)}`, {
+        ...record,
+        doctor: uniqueDoctors[0] || '',
+        coDoctors: uniqueDoctors.slice(1),
+        level,
+      });
+    });
+    return Array.from(map.values());
+  };
 
   useEffect(() => {
     localStorage.setItem('emr_rounds_view_mode', viewMode);
@@ -141,6 +234,7 @@ export default function EmrRoundsPage() {
       setShowEditor(false);
       setEditingRecord(null);
       setEditorContent('');
+      setEditorCoDoctors([]);
       return;
     }
 
@@ -155,9 +249,9 @@ export default function EmrRoundsPage() {
         if (saved) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) {
-            localRecords = parsed;
+            localRecords = dedupeRecords(parsed);
           } else {
-            localRecords = parsed.records || [];
+            localRecords = dedupeRecords(parsed.records || []);
             localSigningDoctor = parsed.signingDoctor || '';
           }
         }
@@ -175,7 +269,7 @@ export default function EmrRoundsPage() {
         setSigningDoctor(localSigningDoctor);
       }
 
-      if (localRecords.length === 0 && patient.id) {
+      if (localRecords.length === 0 && patient.inpatientNo && patient.patientType !== '门诊') {
         setLoadingBackend(true);
         try {
           const allNotes = await hisApi.listProgressNotes(patient.id);
@@ -184,7 +278,8 @@ export default function EmrRoundsPage() {
             .map((n) => ({
               id: n.id,
               date: n.noteTime,
-              doctor: n.doctorName || '',
+              doctor: splitDoctorNames(n.doctorName || '')[0] || '',
+              coDoctors: splitDoctorNames(n.doctorName || '').slice(1),
               level: levelFromTitle(n.title),
               content: n.content,
               signed: true,
@@ -204,6 +299,7 @@ export default function EmrRoundsPage() {
         setShowEditor(false);
         setEditorContent('');
         setEditorDoctor('');
+        setEditorCoDoctors([]);
       }
     };
 
@@ -227,7 +323,8 @@ export default function EmrRoundsPage() {
     setEditorLevel('主治医师');
     setEditorContent('');
     setEditorDoctor(signingDoctor || '');
-    setEditorDate(formatDateTime(new Date().toISOString()));
+    setEditorCoDoctors([]);
+    setEditorDate(formatIsoDateTimeFull(new Date()));
     setShowEditor(true);
   };
 
@@ -236,6 +333,7 @@ export default function EmrRoundsPage() {
     setEditorLevel(record.level);
     setEditorContent(record.content);
     setEditorDoctor(record.doctor);
+    setEditorCoDoctors(record.coDoctors || []);
     setEditorDate(record.date);
     setShowEditor(true);
   };
@@ -272,7 +370,7 @@ export default function EmrRoundsPage() {
       toast.error('请填写日期时间');
       return;
     }
-    const sigTime = formatDateTime(new Date().toISOString());
+    const sigTime = formatIsoDateTimeFull(new Date());
 
     if (!editingRecord) {
       // 新增模式
@@ -280,6 +378,7 @@ export default function EmrRoundsPage() {
         id: `R-${Date.now()}`,
         date: editorDate,
         doctor: editorDoctor,
+        coDoctors: editorCoDoctors,
         level: editorLevel,
         content: editorContent,
         signed: true,
@@ -298,7 +397,7 @@ export default function EmrRoundsPage() {
             noteType: backendType,
             title,
             content: editorContent,
-            doctorName: editorDoctor,
+            doctorName: [editorDoctor, ...editorCoDoctors].filter(Boolean).join('、'),
             noteTime: editorDate,
           })
           .catch((err) => logger.warn('保存查房记录到后端失败', err));
@@ -314,6 +413,7 @@ export default function EmrRoundsPage() {
                 level: editorLevel,
                 content: editorContent,
                 doctor: editorDoctor,
+                coDoctors: editorCoDoctors,
                 date: editorDate,
                 signatureTime: sigTime,
               }
@@ -330,7 +430,7 @@ export default function EmrRoundsPage() {
             noteType: backendType,
             title,
             content: editorContent,
-            doctorName: editorDoctor,
+            doctorName: [editorDoctor, ...editorCoDoctors].filter(Boolean).join('、'),
             noteTime: editorDate,
           })
           .catch((err) => logger.warn('更新查房记录到后端失败', err));
@@ -381,6 +481,19 @@ export default function EmrRoundsPage() {
     setInlineDraft(record.content);
   };
 
+  /* 单条删除：查房记录可逐条删除 */
+  const handleDeleteRecord = (record: RoundsRecord) => {
+    if (!window.confirm(`确定删除这条${record.level}查房记录（${formatDateTime(record.date)}）吗？删除后不可恢复。`)) return;
+    setRecords((prev) => prev.filter((r) => r.id !== record.id));
+    if (!record.id.startsWith('R-') && patient?.inpatientNo) {
+      hisApi.deleteProgressNote(record.id).catch((err) => {
+        logger.warn('删除后端查房记录失败，仅本地已移除', err);
+      });
+    }
+    if (editingInlineId === record.id) setEditingInlineId(null);
+    toast.success('已删除该条查房记录');
+  };
+
   const handleInlineBlur = (recordId: string) => {
     handleInlineSaveContent(recordId, inlineDraft);
   };
@@ -404,18 +517,21 @@ export default function EmrRoundsPage() {
     const recordsHtml = sortedRecords.length === 0
       ? '<p class="print-empty">暂无查房记录</p>'
       : sortedRecords.map((record: RoundsRecord, idx: number) => {
-          const sigUrl = getSignatureByName(record.doctor, 'doctor');
+          const doctors = getRecordDoctors(record).map((name) => ({
+            name,
+            img: getSignatureByName(name, 'doctor'),
+          }));
           const sigDate = record.signatureTime || record.date;
-          const sigDateFormatted = formatIsoDate(sigDate);
+          const sigDateFormatted = formatCnDateTimeFull(sigDate);
           return `
             <div class="print-note-item">
               <div class="print-note-meta">
                 <span>第 ${idx + 1} 次</span>
                 <span>${record.level}查房</span>
-                <span>${formatDateTime(record.date)}</span>
+                <span>${formatCnDateTimeFull(record.date)}</span>
               </div>
               <div class="print-content">${escapePrintHtml(record.content)}</div>
-              ${buildPrintSignatureBlock(record.doctor, sigUrl, sigDateFormatted)}
+              ${buildPrintSignatureBlockMulti(doctors, sigDateFormatted)}
             </div>
           `;
         }).join('');
@@ -465,7 +581,7 @@ export default function EmrRoundsPage() {
       { label: '姓名', value: patient?.name || '' },
       { label: '性别', value: patient?.gender || '' },
       { label: '年龄', value: formatAge(patient?.age) },
-      { label: '科别', value: patient?.department || '' },
+      { label: '科别', value: normalizeDepartmentName(patient?.department) },
       { label: '病区', value: ward || '' },
       { label: '床号', value: bedNo || '' },
       { label: patientNoLabel, value: patientNo || '' },
@@ -551,7 +667,7 @@ export default function EmrRoundsPage() {
           </div>
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-800 whitespace-nowrap">上级医师查房记录</h2>
-            <p className="text-sm text-slate-500 whitespace-nowrap truncate">{patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)} · {patient?.department || '-'}{ward ? ` · ${ward}` : ''}{patient?.bedNo ? ` · ${patient.bedNo}床` : ''} · 共 {records.length} 条
+            <p className="text-sm text-slate-500 whitespace-nowrap truncate">{patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)} · {patient?.department || '-'} · 共 {records.length} 条
               {loadingBackend && <span className="ml-2 text-blue-500">（加载中...）</span>}
             </p>
           </div>
@@ -625,10 +741,10 @@ export default function EmrRoundsPage() {
                     <Badge variant="outline" className={`text-xs border-0 ${levelColor[record.level]}`}>
                       {record.level}查房
                     </Badge>
-                    <span className="font-medium text-slate-600">{record.doctor}</span>
+                    <span className="font-medium text-slate-600">{getRecordDoctors(record).join('、')}</span>
                     <span className="flex items-center gap-1 ml-auto">
                       <Clock className="w-3 h-3" />
-                      {formatDateTime(record.date)}
+                      {formatCnDateTimeFull(record.date)}
                     </span>
                     <Button
                       variant="ghost"
@@ -639,6 +755,16 @@ export default function EmrRoundsPage() {
                     >
                       <Pencil className="w-3 h-3 mr-1" />
                       重新编辑
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 text-xs px-2 text-slate-500 hover:text-red-600 print:hidden"
+                      onClick={() => handleDeleteRecord(record)}
+                      aria-label={`删除${record.level}查房记录`}
+                    >
+                      <Trash2 className="w-3 h-3 mr-1" />
+                      删除
                     </Button>
                   </div>
                   <div
@@ -657,10 +783,9 @@ export default function EmrRoundsPage() {
                       className="text-sm"
                     />
                   </div>
-                  <EmrSignatureBlock
-                    signingDoctor={record.doctor}
-                    signatureImgSrc={getSignatureByName(record.doctor, 'doctor')}
-                    dateValue={formatDateTime(record.signatureTime || record.date).slice(0, 10)}
+                  <RoundsSignatureBlock
+                    doctors={getRecordDoctors(record)}
+                    dateValue={record.signatureTime || record.date}
                   />
                 </div>
               ))}
@@ -685,7 +810,7 @@ export default function EmrRoundsPage() {
                         <Badge variant="outline" className={`text-xs border-0 ${levelColor[record.level]}`}>
                           {record.level}查房
                         </Badge>
-                        <span className="text-sm font-medium text-slate-700">{record.doctor}</span>
+                        <span className="text-sm font-medium text-slate-700">{getRecordDoctors(record).join('、')}</span>
                       </div>
                       <div className="flex items-center gap-2">
                         <Button
@@ -698,9 +823,19 @@ export default function EmrRoundsPage() {
                           <Pencil className="w-3 h-3 mr-1" />
                           编辑
                         </Button>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-6 text-xs px-2 text-slate-500 hover:text-red-600"
+                          onClick={() => handleDeleteRecord(record)}
+                          aria-label={`删除${record.level}查房记录`}
+                        >
+                          <Trash2 className="w-3 h-3 mr-1" />
+                          删除
+                        </Button>
                         <span className="text-xs text-slate-400 flex items-center gap-1">
                           <Clock className="w-3 h-3" />
-                          {formatDateTime(record.date)}
+                          {formatCnDateTimeFull(record.date)}
                         </span>
                       </div>
                     </CardHeader>
@@ -720,10 +855,9 @@ export default function EmrRoundsPage() {
                           minHeight="48px"
                         />
                       </div>
-                      <EmrSignatureBlock
-                        signingDoctor={record.doctor}
-                        signatureImgSrc={getSignatureByName(record.doctor, 'doctor')}
-                        dateValue={formatDateTime(record.signatureTime || record.date).slice(0, 10)}
+                      <RoundsSignatureBlock
+                        doctors={getRecordDoctors(record)}
+                        dateValue={record.signatureTime || record.date}
                       />
                     </CardContent>
                   </Card>
@@ -766,16 +900,24 @@ export default function EmrRoundsPage() {
               minHeight="260px"
             />
             <div className="flex items-center gap-3">
-              <span className="text-sm text-slate-600 shrink-0">签名医生：</span>
-              <div className="w-48">
+              <span className="text-xs text-slate-400 mr-auto">可多选，按顺序作为第一、协同签名医师</span>
+              <span className="text-sm text-slate-600 shrink-0">签名医师：</span>
+              <div className="w-72">
                 <SignatureSelect
                   role="doctor"
-                  value={editorDoctor || undefined}
+                  multiple
+                  values={[editorDoctor, ...editorCoDoctors].filter(Boolean)}
                   label=""
                   editable
                   variant="button"
-                  onSelect={(doc) => setEditorDoctor(doc.name)}
-                  onRevoke={() => setEditorDoctor('')}
+                  onChange={(names) => {
+                    setEditorDoctor(names[0] || '');
+                    setEditorCoDoctors(names.slice(1));
+                  }}
+                  onRevoke={() => {
+                    setEditorDoctor('');
+                    setEditorCoDoctors([]);
+                  }}
                 />
               </div>
             </div>
@@ -824,6 +966,10 @@ export default function EmrRoundsPage() {
         docTitle="上级医师查房记录"
         patient={patient}
         currentText={editorContent}
+        extraContext={[
+          patient?.diagnosis ? `诊断：${patient.diagnosis}` : '',
+          records.length ? `最近一次查房记录：${records[records.length - 1]?.content || ''}` : '',
+        ].filter(Boolean).join('\n')}
         onApply={(text) => {
           if (!showEditor) handleOpenEditorNew();
           setEditorContent(text);

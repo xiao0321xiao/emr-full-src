@@ -3,6 +3,8 @@ import { Search, X, Plus, UserCircle2, ChevronDown } from 'lucide-react';
 import { Input } from '@client/src/components/ui/input';
 import { toast } from 'sonner';
 import { listUsers } from '@client/src/api/his';
+import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
+import { DEFAULT_NURSES } from '@client/src/data/nurses';
 import type { HisUser } from '@shared/api.interface';
 import { cn } from '@/lib/utils';
 
@@ -74,7 +76,15 @@ export function CurrentUserSwitcher({
         const res = await listUsers({ role: source });
         const users: HisUser[] = res.items || [];
         const active = users.filter((u: HisUser) => u.isActive);
-        const staffList = active.map(hisUserToStaff);
+        const mapped = active.map(hisUserToStaff);
+        const builtin = source === 'doctor'
+          ? DEFAULT_DOCTORS
+              .filter((d) => d.name === '奶蛙' && !mapped.some((s) => s.name === d.name))
+              .map((d) => ({ id: `default_${d.id}`, name: d.name, department: d.department, title: d.title }))
+          : DEFAULT_NURSES
+              .filter((n) => !mapped.some((s) => s.name === n.name))
+              .map((n) => ({ id: `default_${n.id}`, name: n.name, department: n.department, title: n.title }));
+        const staffList = [...mapped, ...builtin];
         if (mounted) {
           setServerStaff(staffList);
           const saved = loadFromStorage(storageKey);
@@ -127,6 +137,7 @@ export function CurrentUserSwitcher({
   });
 
   const showCreate = search.trim().length > 0;
+  const visibleStaff = filtered.slice(0, 80);
 
   const handleSelect = (staff: CurrentStaff) => {
     setCurrentStaff(staff);
@@ -177,7 +188,7 @@ export function CurrentUserSwitcher({
 
       {open && (
         <div
-          className="absolute right-0 top-full mt-1 w-72 bg-white rounded-md shadow-lg border border-slate-200 z-50 overflow-hidden"
+          className="absolute right-0 top-full mt-1 w-72 bg-white rounded-md shadow-lg border border-slate-200 z-[2000] overflow-hidden"
           role="listbox"
         >
           <div className="flex items-center border-b border-slate-200 px-3 py-2">
@@ -207,7 +218,7 @@ export function CurrentUserSwitcher({
               <div className="py-6 text-center text-sm text-slate-400">无匹配人员</div>
             ) : (
               <>
-                {filtered.map((item) => {
+                {visibleStaff.map((item) => {
                   const selected = currentStaff?.id === item.id;
                   return (
                     <div

@@ -1,6 +1,8 @@
 import { useState, useEffect, useRef } from 'react';
 import { getPreopVisits, savePreopVisits, listSurgeryRequests } from '@client/src/api/his';
-import { Stethoscope, Plus, Search, Eye, Edit, Download, AlertTriangle, X, Printer, ImageIcon } from 'lucide-react';
+import { aiChat } from '@client/src/api/ai';
+import AiFloatingPanel from '@client/src/components/AiFloatingPanel';
+import { Stethoscope, Plus, Search, Eye, Edit, Download, AlertTriangle, X, Printer, ImageIcon, Sparkles } from 'lucide-react';
 import { toast } from 'sonner';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -36,11 +38,8 @@ import {
 import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Checkbox } from '@client/src/components/ui/checkbox';
-import { Calendar } from '@client/src/components/ui/calendar';
-import { Popover, PopoverContent, PopoverTrigger } from '@client/src/components/ui/popover';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { SearchableSelect } from '@client/src/components/SearchableSelect';
-import { format } from 'date-fns';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
@@ -93,6 +92,8 @@ interface PreopVisit {
   asa: string;
   risk: string;
   date: string;
+  admissionDate?: string;
+  dischargeDate?: string;
   anesthetist: string;
   status: string;
   anesthesiaType: string;
@@ -137,6 +138,8 @@ interface FormData {
   asa: string;
   risk: string;
   date: string;
+  admissionDate?: string;
+  dischargeDate?: string;
   anesthetist: string;
   status: string;
   anesthesiaType: string;
@@ -179,6 +182,8 @@ const emptyForm: FormData = {
   asa: 'ASA I级',
   risk: 'low',
   date: new Date().toISOString().split('T')[0],
+  admissionDate: '',
+  dischargeDate: '',
   anesthetist: '',
   status: 'unvisited',
   anesthesiaType: '全身麻醉（气管插管全麻）',
@@ -436,6 +441,8 @@ export default function PreopVisitPage() {
       asa: v.asa,
       risk: v.risk,
       date: v.date,
+      admissionDate: v.admissionDate || '',
+      dischargeDate: v.dischargeDate || '',
       anesthetist: v.anesthetist,
       status: v.status,
       anesthesiaType: v.anesthesiaType,
@@ -483,6 +490,8 @@ export default function PreopVisitPage() {
       asa: v.asa,
       risk: v.risk,
       date: v.date,
+      admissionDate: v.admissionDate || '',
+      dischargeDate: v.dischargeDate || '',
       anesthetist: v.anesthetist,
       status: v.status,
       anesthesiaType: v.anesthesiaType,
@@ -648,6 +657,8 @@ export default function PreopVisitPage() {
     asa: f.asa,
     risk: f.risk,
     date: f.date,
+    admissionDate: f.admissionDate,
+    dischargeDate: f.dischargeDate,
     anesthetist: f.anesthetist,
     status: f.status,
     anesthesiaType: f.anesthesiaType,
@@ -687,7 +698,7 @@ export default function PreopVisitPage() {
   };
 
   const { hospitalName, hospitalEnName } = useHospitalName();
-  const HOSPITAL_NAME = '奶龙国第一人民医院';
+  const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
   const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
   const escapeHtml = (str: string): string => {
@@ -1180,6 +1191,8 @@ export default function PreopVisitPage() {
       asa: v.asa,
       risk: v.risk,
       date: v.date,
+      admissionDate: v.admissionDate || '',
+      dischargeDate: v.dischargeDate || '',
       anesthetist: v.anesthetist,
       status: v.status,
       anesthesiaType: v.anesthesiaType || '全身麻醉',
@@ -1239,6 +1252,92 @@ export default function PreopVisitPage() {
     pending: visits.filter((v) => v.status === 'pending').length,
     completed: visits.filter((v) => v.status === 'completed').length,
     highRisk: visits.filter((v) => v.risk === 'high').length,
+  };
+
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiPanelOpen, setAiPanelOpen] = useState(false);
+
+  const applyPreopAiText = (rawText: string): boolean => {
+    const raw = String(rawText || '').replace(/```json|```/gi, '').trim();
+    const start = raw.indexOf('{');
+    const end = raw.lastIndexOf('}');
+    if (start < 0 || end <= start) return false;
+    let obj: Record<string, unknown>;
+    try {
+      obj = JSON.parse(raw.slice(start, end + 1)) as Record<string, unknown>;
+    } catch {
+      return false;
+    }
+    const text = (k: string): string => (typeof obj[k] === 'string' ? String(obj[k]).trim() : '');
+    const pick = (k: string, options: string[], fallback: string): string => {
+      const v = text(k);
+      return options.includes(v) ? v : fallback;
+    };
+    setFormData((prev) => ({
+      ...prev,
+      temperature: text('temperature') || prev.temperature,
+      pulse: text('pulse') || prev.pulse,
+      respiration: text('respiration') || prev.respiration,
+      bloodPressure: text('bloodPressure') || prev.bloodPressure,
+      spo2: text('spo2') || prev.spo2,
+      height: text('height') || prev.height,
+      weight: text('weight') || prev.weight,
+      bmi: text('bmi') || prev.bmi,
+      heartFunction: pick('heartFunction', ['I级', 'II级', 'III级', 'IV级'], prev.heartFunction),
+      lungFunction: pick('lungFunction', ['正常', '轻度受损', '中度受损', '重度受损'], prev.lungFunction),
+      airway: text('airway') || prev.airway,
+      bloodType: pick('bloodType', ['A型', 'B型', 'AB型', 'O型', 'Rh阴性', '不详'], prev.bloodType),
+      allergy: text('allergy') || prev.allergy,
+      pastHistory: text('pastHistory') || prev.pastHistory,
+      medication: text('medication') || prev.medication,
+      evaluation: text('evaluation') || prev.evaluation,
+      advice: text('advice') || prev.advice,
+      fasting: text('fasting') || prev.fasting,
+      premedication: text('premedication') || prev.premedication,
+      skinPrep: text('skinPrep') || prev.skinPrep,
+      bowelPrep: text('bowelPrep') || prev.bowelPrep,
+      asa: pick('asa', ['ASA I级', 'ASA II级', 'ASA III级', 'ASA IV级', 'ASA V级'], prev.asa),
+      risk: pick('risk', ['low', 'medium', 'high'], prev.risk),
+    }));
+    toast.success('AI 已填写术前三项评估与麻醉计划');
+    return true;
+  };
+
+  const preopAiSystem = `你是三甲医院麻醉科术前访视医师。依据患者基本信息、手术信息和医生在对话中提出的具体要求，生成规范的术前访视记录。
+只输出一个 JSON 对象，不要 Markdown 代码块，不要解释。数值用字符串。
+键名固定为：temperature, pulse, respiration, bloodPressure, spo2, height, weight, bmi,
+heartFunction, lungFunction, airway, bloodType, allergy, pastHistory, medication,
+evaluation, advice, fasting, premedication, skinPrep, bowelPrep, asa, risk。
+约束：heartFunction 只能是 I级/II级/III级/IV级；lungFunction 只能是 正常/轻度受损/中度受损/重度受损；
+bloodType 只能是 A型/B型/AB型/O型/Rh阴性/不详；asa 只能是 ASA I级/ASA II级/ASA III级/ASA IV级/ASA V级；
+risk 只能是 low/medium/high。evaluation 为“麻醉前评估”意见，advice 为“麻醉计划与注意事项”。
+生命体征无依据时填“—”，不要编造具体异常值；BMI 可按身高体重计算。医生对话中的要求优先执行。`;
+
+  const preopAiContext = (): string =>
+    `患者：${formData.patient || '未填写'}，${formData.gender || ''}，${formData.age || ''}岁；` +
+    `科室：${formData.dept || ''}；床号：${formData.bedNo || ''}；住院号：${formData.patientNo || ''}。` +
+    `拟行手术：${formData.surgeries.filter((x) => x.trim()).join('、') || '未填写'}；` +
+    `手术级别：${formData.surgeryLevel || '未填写'}；麻醉方式：${formData.anesthesiaType || '未填写'}；` +
+    `术前诊断：${formData.diagnosis.map((d) => d.name).join('、') || '未填写'}。`;
+
+  const handleAiFill = async (): Promise<void> => {
+    if (aiBusy) return;
+    setAiBusy(true);
+    const tid = toast.loading('本地 AI 正在撰写术前访视记录…');
+    try {
+      const res = await aiChat({
+        system: preopAiSystem,
+        message: `${preopAiContext()}\n\n请按固定 JSON 键名输出完整内容。`,
+        temperature: 0.2,
+        maxTokens: 2200,
+      });
+      if (!applyPreopAiText(String(res.reply || ''))) throw new Error('AI 未返回有效 JSON');
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : 'AI 撰写失败，请稍后重试');
+    } finally {
+      toast.dismiss(tid);
+      setAiBusy(false);
+    }
   };
 
   const renderForm = () => (
@@ -1415,32 +1514,30 @@ export default function PreopVisitPage() {
         </div>
         <div className="space-y-1">
           <Label className="text-xs">访视日期</Label>
-          <Popover>
-            <PopoverTrigger asChild>
-              <Button
-                variant="outline"
-                className="h-9 w-full text-sm font-normal justify-start text-left"
-              >
-                <Calendar className="w-3.5 h-3.5 mr-2 text-slate-400" />
-                {formData.date || '请选择日期'}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent className="w-auto p-0" align="start">
-              <Calendar
-                mode="single"
-                selected={formData.date ? new Date(formData.date) : undefined}
-                onSelect={(date) => {
-                  if (date) {
-                    setFormData({
-                      ...formData,
-                      date: format(date, 'yyyy-MM-dd'),
-                    });
-                  }
-                }}
-                initialFocus
-              />
-            </PopoverContent>
-          </Popover>
+          <Input
+            type="date"
+            className="h-9 text-sm"
+            value={formData.date}
+            onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">入院日期</Label>
+          <Input
+            type="date"
+            className="h-9 text-sm"
+            value={formData.admissionDate || ''}
+            onChange={(e) => setFormData({ ...formData, admissionDate: e.target.value })}
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="text-xs">出院日期</Label>
+          <Input
+            type="date"
+            className="h-9 text-sm"
+            value={formData.dischargeDate || ''}
+            onChange={(e) => setFormData({ ...formData, dischargeDate: e.target.value })}
+          />
         </div>
         <div className="space-y-1">
           <Label className="text-xs">访视医师</Label>
@@ -1592,6 +1689,15 @@ export default function PreopVisitPage() {
             placeholder="请输入麻醉评估意见..."
           />
         </div>
+        <div className="space-y-1">
+          <Label className="text-xs">麻醉计划与注意事项</Label>
+          <Textarea
+            className="min-h-[80px] text-sm"
+            value={formData.advice}
+            onChange={(e) => setFormData({ ...formData, advice: e.target.value })}
+            placeholder="请输入麻醉计划与注意事项..."
+          />
+        </div>
       </div>
 
       {/* 术前准备情况 */}
@@ -1739,16 +1845,6 @@ export default function PreopVisitPage() {
             </Label>
           </div>
         </div>
-      </div>
-
-      <div className="space-y-1 pt-2 border-t border-slate-200">
-        <Label className="text-xs">访视建议</Label>
-        <Textarea
-          className="min-h-[60px] text-sm"
-          value={formData.advice}
-          onChange={(e) => setFormData({ ...formData, advice: e.target.value })}
-          placeholder="请输入访视建议（麻醉计划与注意事项）..."
-        />
       </div>
     </div>
   );
@@ -1918,6 +2014,10 @@ export default function PreopVisitPage() {
             </div>
           </div>
           <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
+            <Button variant="outline" className="mr-auto" onClick={() => setAiPanelOpen(true)}>
+              <Sparkles className="mr-1 h-4 w-4 text-indigo-600" />
+              AI 对话撰写
+            </Button>
             <Button variant="outline" onClick={() => setShowAddDialog(false)}>取消</Button>
             <Button onClick={handleSubmitAdd}>保存</Button>
           </DialogFooter>
@@ -2242,6 +2342,10 @@ export default function PreopVisitPage() {
             </div>
           </div>
           <DialogFooter className="px-5 py-3 border-t border-slate-200 gap-2 flex-shrink-0">
+            <Button variant="outline" className="mr-auto" onClick={() => setAiPanelOpen(true)}>
+              <Sparkles className="mr-1 h-4 w-4 text-indigo-600" />
+              AI 对话撰写
+            </Button>
             <Button variant="outline" onClick={() => { setShowEditDialog(false); setEditItem(null); }}>取消</Button>
             <Button onClick={handleSubmitEdit}>保存修改</Button>
           </DialogFooter>
@@ -2291,6 +2395,29 @@ export default function PreopVisitPage() {
           <PreopVisitPrint data={{ ...buildVisitFromForm(viewFormData, viewItem.id) }} />
         )}
       </A4DocumentDialog>
+
+      <AiFloatingPanel
+        open={aiPanelOpen}
+        title="AI · 术前访视记录"
+        system={preopAiSystem}
+        context={preopAiContext()}
+        onInsert={(text) => {
+          if (!applyPreopAiText(text)) {
+            toast.error('AI 回复不是有效 JSON，请让它按术前访视格式重写');
+          }
+        }}
+        onClose={() => setAiPanelOpen(false)}
+        storageKey="or-preop-visit-ai-panel"
+        fieldLabel="术前访视记录"
+        insertLabel="写入访视记录"
+        placeholder="告诉 AI 患者情况和访视要求，例如：患者高血压十年，长期服氨氯地平，评估麻醉风险并写麻醉计划…"
+        emptyHint="直接说要求，AI 会按术前访视格式撰写；也可以先点下方快捷指令。"
+        quickPrompts={[
+          { label: '按现有病情撰写', prompt: '请根据当前患者信息、手术信息和术前诊断，撰写完整的术前访视记录。' },
+          { label: '重点评估麻醉风险', prompt: '请撰写术前访视记录，重点评估心功能、肺功能、气道和 ASA 分级，并给出麻醉计划。' },
+          { label: '按急诊手术访视', prompt: '请按急诊手术访视撰写，突出禁食时间、误吸风险、备血和术前用药。' },
+        ]}
+      />
     </div>
   );
 }

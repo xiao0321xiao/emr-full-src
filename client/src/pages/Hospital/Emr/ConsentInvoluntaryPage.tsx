@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { formatAge } from '@shared/utils/age';
-import { formatPatientLine, getPatientNoLabel, resolvePatientDisplayNo } from '@client/src/utils/patient-info';
+import { formatPatientLine, getPatientNoLabel, resolvePatientDisplayNo, normalizeDepartmentName } from '@client/src/utils/patient-info';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
@@ -43,6 +43,7 @@ import { ConsentPatientInfoBar } from './components/ConsentPatientInfoBar';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 import { type Patient } from '@client/src/data/patients';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { getIcd10Entries, loadIcd10, type IcdEntry } from '@client/src/data/icd-search';
@@ -169,7 +170,7 @@ export default function ConsentInvoluntaryPage() {
         if (data.patientName) setPatientName(data.patientName);
         if (data.patientGender) setPatientGender(data.patientGender);
         if (data.patientAge !== undefined) setPatientAge(data.patientAge);
-        if (data.department) setDepartment(data.department);
+        if (data.department) setDepartment(normalizeDepartmentName(data.department));
         if (data.bedNo !== undefined) setBedNo(data.bedNo);
         if (data.patientNo) setPatientNo(data.patientNo);
         if (data.diagnosisText !== undefined) {
@@ -231,7 +232,7 @@ export default function ConsentInvoluntaryPage() {
     setPatientName(patient.name);
     setPatientGender(patient.gender || '');
     setPatientAge(String(patient.age));
-    setDepartment(patient.department);
+    setDepartment(normalizeDepartmentName(patient.department));
     setBedNo(patient.bedNo);
     setPatientNo(resolvePatientDisplayNo(patient));
     setDiagnosisText(patient.diagnosis);
@@ -459,21 +460,21 @@ export default function ConsentInvoluntaryPage() {
         age: d.patientAge,
         patientNo: d.patientNo,
         patientNoLabel: getPatientNoLabel(d.patientNo),
-        department: d.department,
+        department: normalizeDepartmentName(d.department),
         bedNo: d.bedNo,
         hideStayFields: true,
       })}
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding-bottom:2px;margin:10px 0 5px;">诊断</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding-bottom:2px;margin:10px 0 5px;">诊断</div>
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.75;">${diagnosisStr || d.diagnosisText || '—'}</div>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding-bottom:2px;margin:10px 0 5px;">非自愿住院依据</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding-bottom:2px;margin:10px 0 5px;">非自愿住院依据</div>
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.75;">${baseLabels || '—'}${d.customBasisDetail ? `\n${d.customBasisDetail}` : ''}</div>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding-bottom:2px;margin:10px 0 5px;">医学诊断意见</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding-bottom:2px;margin:10px 0 5px;">医学诊断意见</div>
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.75;">${d.medicalOpinion || '根据《奶龙国精神卫生法》第三十条规定，建议对患者实施非自愿住院治疗。'}</div>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding-bottom:2px;margin:10px 0 5px;">法律告知</div>
+      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding-bottom:2px;margin:10px 0 5px;">法律告知</div>
       <div class="xy-legal-notice">
         ${LEGAL_NOTICE_ITEMS.map((item: string) => `<p>${item}</p>`).join('')}
       </div>
@@ -628,24 +629,15 @@ export default function ConsentInvoluntaryPage() {
 
         <Card>
           <CardContent className="p-0">
-             <div className="flex flex-col items-center mb-6">
-               <div className="flex items-center gap-3">
-                 <Image
-                   src={nailongEmblem}
-                   alt="院徽"
-                   className="w-12 h-12 rounded-full object-cover flex-shrink-0"
-                 />
-                 <div style={{ textAlign: 'center', width: '260px', minWidth: '260px' }}>
-                    <div className="font-bold text-slate-800" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '260px', fontSize: '28px', lineHeight: 1.2, letterSpacing: 0, whiteSpace: 'nowrap' }}>
-                      {Array.from(hospitalName).map((ch, i) => <span key={i}>{ch}</span>)}
-                     </div>
-                    <div className="text-slate-500" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '260px', fontSize: '9px', letterSpacing: 0, marginTop: '5px', fontFamily: 'Georgia, "Times New Roman", serif' }}>
-                      {Array.from(hospitalEnName).map((ch, i) => <span key={i}>{ch === ' ' ? '\u00A0' : ch}</span>)}
-                    </div>
-                 </div>
-               </div>
-             </div>
-<h1 className="text-2xl font-bold text-center text-slate-800 mb-6">非自愿住院治疗通知书</h1>
+<div className="print:hidden pb-2">
+  <DocumentPrintHeader
+    hospitalName={hospitalName}
+    hospitalEnName={hospitalEnName}
+    title="非自愿住院治疗通知书"
+    showDivider={false}
+  />
+</div>
+<h1 className="hidden print:block text-2xl font-bold text-center text-slate-800 mb-6">非自愿住院治疗通知书</h1>
 
             {/* 患者基本信息（屏幕编辑用；打印由顶部图2信息栏输出） */}
             <div className="border border-slate-300 rounded-lg p-4 mb-5 bg-slate-50 print:hidden">
@@ -684,7 +676,7 @@ export default function ConsentInvoluntaryPage() {
 
             {/* 诊断：ICD搜索 */}
             <div className="mb-4">
-              <label className="text-sm font-bold text-slate-700 mb-2 block flex items-center gap-2" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '1px solid #000', paddingBottom: 2, marginBottom: 6 }}>
+              <label className="text-sm font-bold text-slate-700 mb-2 block flex items-center gap-2" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 6 }}>
                 <Stethoscope className="w-4 h-4 text-blue-500" />
                 入院诊断
               </label>
@@ -725,7 +717,7 @@ export default function ConsentInvoluntaryPage() {
 
             {/* 非自愿住院依据 */}
             <div className="mb-4">
-              <label className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '1px solid #000', paddingBottom: 2, marginBottom: 6 }}>
+              <label className="text-sm font-bold text-slate-700 mb-2 flex items-center gap-2" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 6 }}>
                 <AlertTriangle className="w-4 h-4 text-red-500" />
                 非自愿住院依据
               </label>
@@ -757,7 +749,7 @@ export default function ConsentInvoluntaryPage() {
 
             {/* 医学诊断意见 */}
             <div className="mb-4">
-              <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '1px solid #000', paddingBottom: 2, marginBottom: 6 }}>
+              <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 6 }}>
                 医学诊断意见
               </label>
               <Textarea
@@ -1052,5 +1044,6 @@ export default function ConsentInvoluntaryPage() {
     </div>
   );
 }
+
 
 

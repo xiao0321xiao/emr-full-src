@@ -82,7 +82,7 @@ const DEFAULT_SMTP_HOST = 'smtp.163.com';
 const DEFAULT_SMTP_USER = 'nailongguodyrmyy@163.com';
 const DEFAULT_SMTP_PASS = 'SSutqM8yhC8c7Umz';
 const DEFAULT_SMTP_FROM = 'nailongguodyrmyy@163.com';
-const DEFAULT_SMTP_FROM_NAME = '奶龙国第一人民医院';
+const DEFAULT_SMTP_FROM_NAME = '奶龙国奶蛙市第一人民医院';
 
 // 默认模板种子数据
 const DEFAULT_TEMPLATES: Array<{
@@ -200,7 +200,7 @@ const DEFAULT_TEMPLATES: Array<{
   {
     docType: 'surgery_request',
     docName: '手术申请单',
-    subject: '【奶龙国第一人民医院】手术申请单 - {{patientName}}',
+    subject: '【奶龙国奶蛙市第一人民医院】手术申请单 - {{patientName}}',
     fields: [
       { label: '患者姓名', value: '{{patientName}}' },
       { label: '申请科室', value: '{{department}}' },
@@ -214,7 +214,7 @@ const DEFAULT_TEMPLATES: Array<{
   {
     docType: 'surgery_record',
     docName: '手术记录',
-    subject: '【奶龙国第一人民医院】手术记录 - {{patientName}}',
+    subject: '【奶龙国奶蛙市第一人民医院】手术记录 - {{patientName}}',
     fields: [
       { label: '患者姓名', value: '{{patientName}}' },
       { label: '手术名称', value: '{{surgeryName}}' },
@@ -393,7 +393,7 @@ export class MailService implements OnModuleInit {
     const logId = await this.createLog({
       recipientEmail: to,
       documentType: 'smtp_test',
-      subject: '奶龙国第一人民医院 SMTP 测试',
+      subject: '奶龙国奶蛙市第一人民医院 SMTP 测试',
       trigger: 'test',
     });
 
@@ -401,8 +401,8 @@ export class MailService implements OnModuleInit {
       const info = await this.transporter.sendMail({
         from: `"${this.fromName}" <${this.fromAddress}>`,
         to,
-        subject: '奶龙国第一人民医院 SMTP 测试',
-        text: '这是一封来自奶龙国第一人民医院邮件系统的测试邮件。',
+        subject: '奶龙国奶蛙市第一人民医院 SMTP 测试',
+        text: '这是一封来自奶龙国奶蛙市第一人民医院邮件系统的测试邮件。',
       });
       this.logger.log(`测试邮件已发送: ${to} (messageId: ${info.messageId})`);
       await this.markSuccess(logId, info.messageId);
@@ -1463,7 +1463,7 @@ export class MailService implements OnModuleInit {
           验证码 5 分钟内有效，请勿泄露给他人。如非本人操作，请忽略此邮件。
         </p>
         <p style="color: #a0aec0; font-size: 12px; margin-top: 24px;">
-          — 心理测评助手
+          — 心理测评
         </p>
       </div>
     `;
@@ -1480,6 +1480,36 @@ export class MailService implements OnModuleInit {
     } catch (err) {
       this.logger.error(`发送邮件失败: ${to}`, err);
       return false;
+    }
+  }
+
+  /** 发送任意 HTML 页面邮件（量表检查单等富页面） */
+  async sendRawHtmlEmail(params: {
+    to: string;
+    subject: string;
+    html: string;
+  }): Promise<{ success: boolean; messageId?: string; error?: string }> {
+    if (!this.transporter) {
+      await this.initSmtp();
+    }
+    if (!this.transporter) {
+      return { success: false, error: 'SMTP 邮件服务未配置或连接失败' };
+    }
+    try {
+      const info = await this.transporter.sendMail({
+        from: `"${this.fromName}" <${this.fromAddress}>`,
+        to: params.to,
+        subject: params.subject,
+        html: params.html,
+      });
+      this.logger.log(`HTML 页面邮件已发送: ${params.to}`);
+      return { success: true, messageId: info.messageId };
+    } catch (err) {
+      this.logger.error(`发送 HTML 页面邮件失败: ${params.to}`, err);
+      return {
+        success: false,
+        error: err instanceof Error ? this.formatSmtpError(err) : String(err),
+      };
     }
   }
 

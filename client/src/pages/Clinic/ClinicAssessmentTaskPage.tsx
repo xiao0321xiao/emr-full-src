@@ -567,6 +567,11 @@ const ClinicAssessmentTaskInner: React.FC = () => {
   /* 防重复提交：提交请求在飞时（含连点/自动跳题与手动点提交撞车）直接忽略，
      否则同一量表会落两条测评记录。*/
   const submittingRef = useRef(false);
+  /* 正在作答的量表快照：待答清单会随「已完成」刷新变短，currentScale 可能瞬间为 undefined */
+  const activeScaleRef = useRef<ScaleConfig | null>(null);
+  useEffect(() => {
+    if (currentScale) activeScaleRef.current = currentScale;
+  }, [currentScale]);
 
   // 当前量表的答案与时间戳（关键：必须由父组件维护并传入 QuizView）
   const [answers, setAnswers] = useState<number[]>([]);
@@ -737,33 +742,47 @@ const ClinicAssessmentTaskInner: React.FC = () => {
 
   const handleComplete = useCallback(
     async (finalAnswers: number[], timestamps: number[]) => {
-      if (!currentScale) return;
+      /* 列表会随着「已完成」刷新而变短，currentScale 可能在这一瞬间变成 undefined，
+         那样这里会直接 return，答题页的提交按钮就一直转圈。用 ref 兜住正在作答的量表。 */
+      const submittingScale = currentScale || activeScaleRef.current;
+      if (!submittingScale) {
+        setSubmitError('未找到正在作答的量表，请返回清单重新进入');
+        setPhase('quiz');
+        submittingRef.current = false;
+        return;
+      }
       if (submittingRef.current) return;
       submittingRef.current = true;
       setPhase('submitting');
       setSubmitError(null);
        try {
-         const id = await submitOne(currentScale, finalAnswers, timestamps);
+         /* 提交接口有时不返回（页面就一直转圈），加超时兜底，超时后给出明确提示并允许重试 */
+         const id = await Promise.race<string>([
+           submitOne(submittingScale, finalAnswers, timestamps),
+           new Promise<string>((_, reject) => {
+             setTimeout(() => reject(new Error('提交超时：网络较慢或服务暂时无响应，请稍后重新点击提交')), 45000);
+           }),
+         ]);
          const newIds = [...completedIds, id];
          setCompletedIds(newIds);
          // 提交成功立刻从列表里移除该量表；作答索引仍沿用本轮开始时的量表顺序，
          // 不能在这里改 completedScaleKeys，否则 currentIndex 会错位跳过下一项。
          setListCompletedKeys((prev) => {
            const next = new Set(prev);
-           next.add(currentScale.key);
+           next.add(submittingScale.key);
            return next;
          });
          try {
            const cacheKey = `clinic-task-completed:v1:${clinicRecordId || 'na'}:${assessmentCode || 'na'}`;
            const rawDone = localStorage.getItem(cacheKey);
            const doneMap: Record<string, boolean> = rawDone ? JSON.parse(rawDone) : {};
-           doneMap[currentScale.key] = true;
+           doneMap[submittingScale.key] = true;
            localStorage.setItem(cacheKey, JSON.stringify(doneMap));
          } catch (_e) {
            // localStorage 不可用时仍以服务端已完成列表为准
          }
          // 该量表已落库，清掉本地草稿，避免同一患者/下一位患者重复看到旧答案
-         removeTaskDraft(currentScale.key);
+         removeTaskDraft(submittingScale.key);
          if (isLast) removeTaskDraft();
          // 专属码：最后一个量表提交成功后标记为已使用
          if (isLast && clinicRecordId) {
@@ -773,7 +792,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
                raw ? JSON.parse(raw) : {};
              usedMap[clinicRecordId] = {
                used: true,
-               scaleKey: currentScale.key,
+               scaleKey: submittingScale.key,
                submittedAt: new Date().toISOString(),
              };
              localStorage.setItem('clinic_exclusive_used', JSON.stringify(usedMap));
@@ -784,7 +803,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
          if (isLast) {
            setCompletedScaleKeys((prev) => {
              const next = new Set(prev);
-             next.add(currentScale.key);
+             next.add(submittingScale.key);
              return next;
            });
            setPhase('all-done');
@@ -1065,108 +1084,99 @@ const ClinicAssessmentTaskInner: React.FC = () => {
     <div className="min-h-screen bg-[#f7fafc]">
       <div className="max-w-[640px] mx-auto px-4 py-6">
         {phase === 'intro' && (
-          <div style={{ background: '#eef4ff', borderRadius: 14, overflow: 'hidden', boxShadow: '0 8px 24px rgba(30,64,175,0.10)' }}>
-            <div style={{ background: 'linear-gradient(135deg,#172554 0%,#1d4ed8 100%)', padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, overflow: 'hidden' }}>
-              <img src={nailongEmblem} alt="院徽" style={{ width: 36, height: 36, objectFit: 'contain', borderRadius: '50%', background: '#fff', flexShrink: 0 }} />
-              <div style={{ flex: 1, minWidth: 0, display: 'flex', justifyContent: 'flex-start' }}>
-                <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'stretch', width: 'fit-content', maxWidth: '100%' }}>
-                  <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', letterSpacing: '6.4px', lineHeight: 1.3, display: 'block', width: 'fit-content', whiteSpace: 'nowrap' }}>奶龙国第一人民医院</div>
-                  <div aria-label="NAILONGGUO FIRST PEOPLE'S HOSPITAL" style={{ width: '100%', display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', fontSize: 6.2, fontWeight: 500, color: '#bfdbfe', lineHeight: 1.2, fontFamily: 'Georgia, serif', letterSpacing: 0, marginTop: 2, whiteSpace: 'nowrap' }}>
-                    {Array.from("NAILONGGUO FIRST PEOPLE'S HOSPITAL").map((ch, i) => (
-                      <span key={i} style={{ display: 'inline-block' }}>{ch === ' ' ? '\u00A0' : ch}</span>
-                    ))}
+          <div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 2px 12px', borderBottom: '1px solid #eef2f7', marginBottom: 14 }}>
+              <img src={nailongEmblem} alt="院徽" style={{ width: 58, height: 58, objectFit: 'contain', borderRadius: '50%', flexShrink: 0 }} />
+              <div style={{ minWidth: 0 }}>
+                <div style={{ fontSize: 22, fontWeight: 800, color: '#1a202c', letterSpacing: '2px', lineHeight: 1.25, whiteSpace: 'nowrap' }}>奶龙国奶蛙市第一人民医院</div>
+                <div style={{ fontSize: 9, color: '#4a5568', fontFamily: 'Georgia, serif', letterSpacing: '1.6px', lineHeight: 1.3, marginTop: 2, whiteSpace: 'nowrap' }}>NAILONGGUO NAIWA CITY FIRST PEOPLE&apos;S HOSPITAL</div>
+              </div>
+            </div>
+
+            <div style={{ background: 'linear-gradient(135deg,#1e40af 0%,#1d4ed8 60%,#2563eb 100%)', borderRadius: 14, padding: '18px 18px 16px', color: '#fff', boxShadow: '0 8px 20px rgba(30,64,175,0.18)' }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
+                <div style={{ width: 62, height: 62, borderRadius: '50%', background: 'rgba(255,255,255,0.14)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                  <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="#dbeafe" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
+                    <circle cx="12" cy="7" r="4" />
+                  </svg>
+                </div>
+                <div style={{ minWidth: 0, flex: 1 }}>
+                  <div style={{ fontSize: 24, fontWeight: 800, lineHeight: 1.25, wordBreak: 'break-word' }}>
+                    {userInfo.userName || nameParam || '患者'}
+                  </div>
+                  <div style={{ marginTop: 12, fontSize: 14, lineHeight: 1.9, color: '#eaf2ff' }}>
+                    <div>床号：{patientExtraInfo.bedNo || '—'}　住院号：{patientExtraInfo.inpatientNo || '—'}</div>
+                    <div style={{ marginTop: 2 }}>科室：{userInfo.department || '—'}</div>
                   </div>
                 </div>
               </div>
             </div>
-            <div style={{ padding: '14px 14px 18px' }}>
-              <div style={{ background: 'linear-gradient(135deg,#1e3a8a 0%,#1d4ed8 55%,#3b82f6 100%)', borderRadius: 16, padding: '16px 18px', color: '#fff', boxShadow: '0 8px 20px rgba(37,99,235,0.22)' }}>
-                <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-                  <div style={{ width: 60, height: 60, borderRadius: '50%', background: 'rgba(255,255,255,0.92)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                    <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#1d4ed8" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2" />
-                      <circle cx="12" cy="7" r="4" />
-                    </svg>
-                  </div>
-                  <div style={{ minWidth: 0, flex: 1 }}>
-                    <div style={{ fontSize: 22, fontWeight: 800, lineHeight: 1.2, display: 'flex', alignItems: 'baseline', gap: 8, flexWrap: 'wrap' }}>
-                      <span>{userInfo.userName || nameParam || '患者'}</span>
-                      <span style={{ fontSize: 13, fontWeight: 500, color: '#dbeafe' }}>
-                        {userInfo.age ? `${userInfo.age}${String(userInfo.age).includes('岁') ? '' : '岁'}` : ''}
-                        {userInfo.age && userInfo.gender ? '  ' : ''}
-                        {userInfo.gender || ''}
-                      </span>
-                    </div>
-                    <div style={{ marginTop: 10, fontSize: 13.5, lineHeight: 1.9, color: '#eff6ff' }}>
-                      <div>床号：<b>{patientExtraInfo.bedNo || '—'}</b>　住院号：<b>{patientExtraInfo.inpatientNo || '—'}</b></div>
-                      <div>科室：<b>{userInfo.department || '—'}</b></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
 
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', margin: '18px 2px 10px' }}>
-                <div style={{ fontSize: 16, fontWeight: 800, color: '#1e3a8a' }}>量表列表</div>
-                <div style={{ fontSize: 12, color: '#64748b' }}>{answerableScaleItems.filter((it) => !it.completed && !listCompletedKeys.has(it.scale.key)).length} 项</div>
-              </div>
+            <div style={{ margin: '16px 2px 10px', fontSize: 15, color: '#4a5568' }}>
+              本次共 {answerableScaleItems.length} 项，待完成 {pendingScaleItems.length} 项
+            </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-                {answerableScaleItems.filter((it) => !it.completed && !listCompletedKeys.has(it.scale.key)).map((item) => {
-                  const done = item.completed;
-                  return (
-                    <div key={item.scale.key} style={{ display: 'grid', gridTemplateColumns: '34px minmax(0,1fr) auto', alignItems: 'center', columnGap: 10, background: '#fff', borderRadius: 14, padding: '12px 12px', boxShadow: '0 3px 12px rgba(30,64,175,0.08)', border: '1px solid #e2e8f7', width: '100%', boxSizing: 'border-box', overflow: 'hidden' }}>
-                      <div style={{ width: 34, height: 34, borderRadius: '50%', background: done ? '#e0efff' : '#dbeafe', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
-                        <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={done ? '#2563eb' : '#1d4ed8'} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
-                          <polyline points="14 2 14 8 20 8" />
-                          <line x1="8" y1="13" x2="16" y2="13" />
-                          <line x1="8" y1="17" x2="14" y2="17" />
-                        </svg>
-                      </div>
-                      <div style={{ minWidth: 0, overflow: 'hidden' }}>
-                        <div style={{ fontSize: 14, fontWeight: 700, color: '#172554', lineHeight: 1.35, wordBreak: 'break-word' }}>{patientScaleName(item.scale)}</div>
-                        {item.assessor === 'self' && item.declaredAssessor !== 'self' && (
-                          <div style={{ fontSize: 11, color: '#2563eb', marginTop: 3 }}>医生已转由你作答</div>
-                        )}
-                      </div>
-                      {done ? (
-                        <button type="button" onClick={() => void openCompleted(item.scale)} style={{ flexShrink: 0, border: '1px solid #93c5fd', background: '#eff6ff', color: '#1d4ed8', borderRadius: 999, padding: '6px 11px', fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', cursor: 'pointer' }}>查看结果</button>
-                      ) : item.assessor !== 'self' ? (
-                        <span style={{ flexShrink: 0, border: '1px solid #cbd5e1', background: '#f8fafc', color: '#64748b', borderRadius: 999, padding: '6px 11px', fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap' }}>医师评定</span>
-                      ) : (
-                        <button type="button" onClick={() => {
-                          const idx = pendingScaleItems.findIndex((it) => it.scale.key === item.scale.key);
-                          setCurrentIndex(Math.max(0, idx));
-                          setPhase('info');
-                        }} style={{ flexShrink: 0, border: 0, background: '#2563eb', color: '#fff', borderRadius: 999, padding: '7px 12px', fontSize: 12.5, fontWeight: 700, whiteSpace: 'nowrap', boxShadow: '0 4px 10px rgba(37,99,235,0.25)', cursor: 'pointer' }}>开始作答</button>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+              {pendingScaleItems.map((item) => {
+                const done = item.completed;
+                return (
+                  <div key={item.scale.key} style={{ display: 'grid', gridTemplateColumns: '40px minmax(0,1fr) auto', alignItems: 'center', columnGap: 12, background: '#fff', borderRadius: 14, padding: '15px 14px', boxShadow: '0 4px 14px rgba(15,23,42,0.06)', width: '100%', boxSizing: 'border-box', overflow: 'hidden' }}>
+                    <div style={{ width: 40, height: 40, borderRadius: '50%', background: '#2563eb', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
+                      <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z" />
+                        <polyline points="14 2 14 8 20 8" />
+                        <line x1="8" y1="13" x2="16" y2="13" />
+                        <line x1="8" y1="17" x2="14" y2="17" />
+                      </svg>
+                    </div>
+                    <div style={{ minWidth: 0, overflow: 'hidden' }}>
+                      <div style={{ fontSize: 16, fontWeight: 700, color: '#1a202c', lineHeight: 1.4, wordBreak: 'break-word' }}>{patientScaleName(item.scale)}</div>
+                      {item.assessor === 'self' && item.declaredAssessor !== 'self' && (
+                        <div style={{ fontSize: 11, color: '#2563eb', marginTop: 3 }}>医生已转由你作答</div>
                       )}
                     </div>
-                  );
-                })}
-              </div>
-
-              {draftPrompt && (
-                <div style={{ marginTop: 16, borderRadius: 12, border: '1px solid #93c5fd', background: '#eff6ff', padding: '12px 13px' }}>
-                  <p style={{ margin: 0, marginBottom: 8, fontSize: 13, lineHeight: 1.7, color: '#1e3a8a' }}>
-                    检测到上次未提交的作答：{(() => {
-                      const s = validScales.find((x) => x.key === draftPrompt.scaleKey);
-                      return s ? `「${patientScaleName(s)}」已答 ${draftPrompt.answered} 题` : `已答 ${draftPrompt.answered} 题`;
-                    })()}。
-                  </p>
-                  <div style={{ display: 'flex', gap: 8 }}>
-                    <Button style={{ flex: 1 }} onClick={handleResumeDraft}>继续上次作答</Button>
-                    <button type="button" onClick={() => { removeTaskDraft(draftPrompt.scaleKey); setDraftPrompt(null); }} style={{ flex: 1, border: '1px solid #93c5fd', borderRadius: 9, background: '#fff', color: '#1e3a8a', padding: '9px 0', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>重新开始</button>
+                    {done ? (
+                      <button type="button" onClick={() => void openCompleted(item.scale)} style={{ flexShrink: 0, border: '1px solid #93c5fd', background: '#eff6ff', color: '#1d4ed8', borderRadius: 999, padding: '7px 12px', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', cursor: 'pointer' }}>查看结果</button>
+                    ) : item.assessor !== 'self' ? (
+                      <span style={{ flexShrink: 0, border: '1px solid #cbd5e1', background: '#f8fafc', color: '#64748b', borderRadius: 999, padding: '7px 12px', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap' }}>医师评定</span>
+                    ) : (
+                      <button type="button" onClick={() => {
+                        const idx = pendingScaleItems.findIndex((it) => it.scale.key === item.scale.key);
+                        setCurrentIndex(Math.max(0, idx));
+                        setPhase('info');
+                      }} style={{ flexShrink: 0, border: 0, background: '#2563eb', color: '#fff', borderRadius: 999, padding: '8px 14px', fontSize: 13, fontWeight: 700, whiteSpace: 'nowrap', boxShadow: '0 4px 10px rgba(37,99,235,0.22)', cursor: 'pointer' }}>开始作答</button>
+                    )}
                   </div>
-                </div>
-              )}
-              {pendingScaleItems.length > 0 && (
-                <button type="button" onClick={handleStart} style={{ marginTop: 18, width: '100%', border: 0, borderRadius: 12, background: 'linear-gradient(135deg,#1d4ed8,#2563eb)', color: '#fff', padding: '14px 0', fontSize: 15, fontWeight: 700, boxShadow: '0 8px 20px rgba(37,99,235,0.28)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
-                  开始测评
-                  <ChevronRight style={{ width: 16, height: 16 }} />
-                </button>
-              )}
-              <button type="button" onClick={() => navigate('/')} style={{ marginTop: 10, width: '100%', border: '1px solid #bfdbfe', borderRadius: 12, background: '#fff', color: '#1e40af', padding: '11px 0', fontSize: 13.5, fontWeight: 600, cursor: 'pointer' }}>返回首页</button>
+                );
+              })}
             </div>
+
+            <div style={{ marginTop: 14, background: '#f1f5f9', borderRadius: 12, padding: '14px 16px', fontSize: 14, lineHeight: 1.8, color: '#475569' }}>
+              请在安静环境下完成，所有题目均为必答。完成后结果将提交医师，由医师出具 AI 综合报告单。
+            </div>
+
+            {draftPrompt && (
+              <div style={{ marginTop: 16, borderRadius: 12, border: '1px solid #93c5fd', background: '#eff6ff', padding: '12px 13px' }}>
+                <p style={{ margin: 0, marginBottom: 8, fontSize: 13, lineHeight: 1.7, color: '#1e3a8a' }}>
+                  检测到上次未提交的作答：{(() => {
+                    const s = validScales.find((x) => x.key === draftPrompt.scaleKey);
+                    return s ? `「${patientScaleName(s)}」已答 ${draftPrompt.answered} 题` : `已答 ${draftPrompt.answered} 题`;
+                  })()}。
+                </p>
+                <div style={{ display: 'flex', gap: 8 }}>
+                  <Button style={{ flex: 1 }} onClick={handleResumeDraft}>继续上次作答</Button>
+                  <button type="button" onClick={() => { removeTaskDraft(draftPrompt.scaleKey); setDraftPrompt(null); }} style={{ flex: 1, border: '1px solid #93c5fd', borderRadius: 9, background: '#fff', color: '#1e3a8a', padding: '9px 0', fontSize: 13, fontWeight: 600, cursor: 'pointer' }}>重新开始</button>
+                </div>
+              </div>
+            )}
+            {pendingScaleItems.length > 0 && (
+              <button type="button" onClick={handleStart} style={{ marginTop: 18, width: '100%', border: 0, borderRadius: 12, background: 'linear-gradient(135deg,#1d4ed8,#2563eb)', color: '#fff', padding: '15px 0', fontSize: 16, fontWeight: 700, boxShadow: '0 8px 20px rgba(37,99,235,0.26)', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 4 }}>
+                开始测评
+                <ChevronRight style={{ width: 17, height: 17 }} />
+              </button>
+            )}
+            <button type="button" onClick={() => navigate('/')} style={{ marginTop: 10, width: '100%', border: '1px solid #e2e8f0', borderRadius: 12, background: '#fff', color: '#475569', padding: '11px 0', fontSize: 13.5, fontWeight: 600, cursor: 'pointer' }}>返回首页</button>
           </div>
         )}
 

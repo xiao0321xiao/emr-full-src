@@ -222,7 +222,8 @@ const AdminSettingsPage: React.FC = () => {
                 />
               </div>
 
-              {/* 启用作答可靠性评估 */}
+              {/* 启用作答可靠性评估已下线 */}
+              {false && (
               <div className="flex items-start justify-between gap-4 py-4 border-b border-gray-100">
                 <div className="flex-1">
                   <div className="flex items-center gap-2">
@@ -241,6 +242,7 @@ const AdminSettingsPage: React.FC = () => {
                   className="flex-shrink-0"
                 />
               </div>
+              )}
 
               {/* 强制注册后测评 */}
               <div className="flex items-start justify-between gap-4 py-4 border-b border-gray-100">

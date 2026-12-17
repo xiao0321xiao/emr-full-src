@@ -237,8 +237,8 @@ export default function IcuOrdersPage() {
     s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
   const buildPrintHtml = (): string => {
-    const hName = hospitalName || '奶龙国第一人民医院';
-    const hEn = hospitalEnName || "NAILONGGUO FIRST PEOPLE'S HOSPITAL";
+    const hName = hospitalName || '奶龙国奶蛙市第一人民医院';
+    const hEn = hospitalEnName || "NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL";
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;

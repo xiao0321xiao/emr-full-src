@@ -15,7 +15,7 @@ import {
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatAge } from '@shared/utils/age';
-import { getPatientNoLabel, resolvePatientDisplayNo } from '@client/src/utils/patient-info';
+import { getPatientNoLabel, resolvePatientDisplayNo, normalizeDepartmentName } from '@client/src/utils/patient-info';
 import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import PatientSelect from '@client/src/components/PatientSelect';
 import { PatientSelect as PatientSelectV2 } from '@client/src/components/selectors/PatientSelect';
@@ -28,6 +28,7 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { exportXiangyaImage } from '@client/src/utils/xiangya-print';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
 
 const STORAGE_KEY = 'consent_narcotics_data';
@@ -109,6 +110,7 @@ export default function ConsentNarcoticsPage() {
           localStorage.removeItem(STORAGE_KEY);
           return initialState;
         }
+        if (parsed.department) parsed.department = normalizeDepartmentName(parsed.department);
         return { ...initialState, ...parsed };
       }
     } catch {
@@ -219,7 +221,7 @@ export default function ConsentNarcoticsPage() {
     const stay = getPatientStayInfo(d.selectedPatientId);
     const gender = stay.gender;
     const age = formatAge(stay.age);
-    const department = stay.department;
+    const department = normalizeDepartmentName(stay.department);
     const ward = stay.ward;
     const bedNo = stay.bedNo;
     const admissionDate = stay.admissionDate;
@@ -261,6 +263,10 @@ export default function ConsentNarcoticsPage() {
           margin: 14px 0 8px;
           padding-bottom: 5px;
           border-bottom: 1.5px solid #000;
+          background-image: linear-gradient(#000,#000);
+          background-repeat: no-repeat;
+          background-position: left bottom;
+          background-size: 100% 1.5px;
           -webkit-print-color-adjust: exact;
           print-color-adjust: exact;
         }
@@ -560,43 +566,17 @@ export default function ConsentNarcoticsPage() {
         <Card className="border-slate-200 overflow-hidden">
           <CardContent className="p-0" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
             {/* 表头区 */}
-            <div className="mb-5">
-              <div className="flex items-center justify-center gap-3">
-                <Image
-                  src={nailongEmblem}
-                  alt="医院院徽"
-                  className="rounded-full object-cover flex-shrink-0"
-                  style={{ height: '52px', width: '52px' }}
-                />
-                <div style={{ textAlign: 'center', width: '300px', minWidth: '300px' }}>
-                  <div
-                    className="font-bold text-slate-800"
-                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '300px', fontSize: '30px', lineHeight: 1.2, letterSpacing: 0, textAlign: 'center' }}
-                  >
-                    {Array.from(hospitalName).map((ch, i) => (
-                      <span key={i}>{ch}</span>
-                    ))}
-                  </div>
-                  <div
-                    className="text-slate-500"
-                    style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '300px', fontSize: '11px', letterSpacing: 0, marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}
-                  >
-                    {Array.from(hospitalEnName).map((ch, i) => (
-                      <span key={i}>{ch === ' ' ? '\u00A0' : ch}</span>
-                    ))}
-                  </div>
-                </div>
-              </div>
-              <div
-                className="font-bold text-slate-800 text-center"
-                style={{ fontSize: '22px', margin: '20px 0' }}
-              >
-                麻醉药品和精神药品院外使用知情同意书
-              </div>
+            <div className="pb-2">
+              <DocumentPrintHeader
+                hospitalName={hospitalName}
+                hospitalEnName={hospitalEnName}
+                title="麻醉药品和精神药品院外使用知情同意书"
+                showDivider={false}
+              />
             </div>
 
             {/* 患者信息行 */}
-            <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>患者基本信息</label>
+            <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 10 }}>患者基本信息</label>
             <div className="mb-4" style={{ fontSize: '14px', lineHeight: 2 }}>
               <div className="flex justify-between gap-6">
                 <div className="flex items-baseline flex-1">
@@ -635,7 +615,7 @@ export default function ConsentNarcoticsPage() {
             </div>
 
             {/* 条款区 */}
-            <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>知情同意条款</label>
+            <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 10 }}>知情同意条款</label>
             <div
               className="mb-6"
               style={{
@@ -705,7 +685,7 @@ export default function ConsentNarcoticsPage() {
               </div>
 
             {/* 签名区 */}
-            <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>签字确认</label>
+            <label className="text-sm font-bold text-slate-700 mb-2 block" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 10 }}>签字确认</label>
             <div
               className="pt-4"
               style={{

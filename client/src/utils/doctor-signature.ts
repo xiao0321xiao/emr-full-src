@@ -1,11 +1,12 @@
 /**
  * 医生签名资源管理
  * —— 所有签名均来自用户提供的 834 位签名表（SIGNATURE_MAP）
- * —— 乐可、乐平使用单独上传的真迹原图
+ * —— 乐可、乐平、黄昕柔使用单独上传的真迹原图（黄昕柔为手写签名，已扣白底转透明）
  * —— 其余姓名统一走 SIGNATURE_MAP，查到即返回、查不到返回空
  */
 import lekeRealSig from '@client/src/assets/doctor-signatures/leke-real.png?inline';
 import lepingRealSig from '@client/src/assets/doctor-signatures/leping-real.png?inline';
+import huangxinrouRealSig from '@client/src/assets/doctor-signatures/huangxinrou-real.png?inline';
 import { SIGNATURE_MAP } from './signature-map.generated';
 import { getPrintedSignatureDataUrl } from './printed-signature';
 
@@ -15,6 +16,7 @@ export function getDoctorSignature(doctorName: string, _doctorId?: string): stri
 
   if (name === '乐可') return lekeRealSig;
   if (name === '乐平' || name === '乐坪') return lepingRealSig;
+  if (name === '黄昕柔') return huangxinrouRealSig;
 
   const mapped = SIGNATURE_MAP[name];
   if (mapped) return mapped;
@@ -28,6 +30,21 @@ export function hasDoctorSignature(doctorName: string, _doctorId?: string): bool
   if (!name) return false;
   // 签名落到“电子真迹”或“中文打印体”都视为可显示
   return Boolean(getDoctorSignature(name));
+}
+
+/**
+ * 选择可用的签名图源：
+ * 1) data: 内嵌图直接使用；
+ * 2) http(s) 外链不可靠（云端对象存储可能 403/过期，会显示破图），
+ *    优先用前端内置真迹/打印体兜底；
+ * 3) 兜底也没有时才回退到外链。
+ */
+export function resolveSignatureSource(url: string | undefined, doctorName: string): string {
+  const raw = (url || '').trim();
+  if (raw.startsWith('data:')) return raw;
+  const local = getDoctorSignature(doctorName || '');
+  if (local) return local;
+  return raw;
 }
 
 

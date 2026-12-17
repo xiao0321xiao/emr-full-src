@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
-import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
+import {deriveWardFromDept, getPatientNoLabel, normalizeDepartmentName } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   Stethoscope,
@@ -10,6 +10,7 @@ import {
   Clock,
   Image as ImageIcon,
   Edit,
+  Trash2,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import { Textarea } from '@client/src/components/ui/textarea';
@@ -26,13 +27,12 @@ import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
-import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
 import { useEmrPatient } from './EmrPatientContext';
 import {
   printDocument,
   getPrintSignBlockCss,
-  buildPrintMultiSignatureBlock,
+  buildPrintSignatureBlock,
   buildPrintInfoBar,
   escapePrintHtml,
 } from './utils/print-utils';
@@ -41,23 +41,33 @@ import {
   EmrSignatureBlock,
   EmrA4Container,
   formatDateTime,
-  formatIsoDate,
 } from './components/EmrDocumentHeader';
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+import { formatCnDateTimeFull } from '@client/src/utils/format-cn-datetime';
 
 
 interface CourseNote {
   id: string;
   date: string;
   doctor: string;
+  /** 协同签名医师（可多个），doctor 为第一签名医师 */
+  coDoctors?: string[];
   type: string;
   content: string;
   signatureTime?: string;
 }
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
+/** 签名医师串：主签名 + 协同签名，统一用 / 分隔交给签名区拆分 */
+function joinNoteDoctors(note: CourseNote): string {
+  const list = [note.doctor, ...(note.coDoctors || [])]
+    .map((s) => String(s || '').trim())
+    .filter(Boolean);
+  return Array.from(new Set(list)).join('/');
+}
+
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function EmrFirstCoursePage() {
@@ -67,6 +77,7 @@ export default function EmrFirstCoursePage() {
 
   const [newContent, setNewContent] = useState('');
   const [newNoteDoctor, setNewNoteDoctor] = useState('');
+  const [newNoteCoDoctors, setNewNoteCoDoctors] = useState<string[]>([]);
   const [status, setStatus] = useState<'draft' | 'pending-review' | 'completed'>('draft');
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [loadingBackend, setLoadingBackend] = useState(false);
@@ -114,7 +125,7 @@ export default function EmrFirstCoursePage() {
       }
 
       // localStorage 为空且是住院患者 → 从后端加载
-      if (localNotes.length === 0 && patient.id) {
+      if (localNotes.length === 0 && patient.inpatientNo && patient.patientType !== '门诊') {
         setLoadingBackend(true);
         try {
           const allNotes = await hisApi.listProgressNotes(patient.id);
@@ -166,9 +177,11 @@ export default function EmrFirstCoursePage() {
     if (notes.length > 0) {
       setNewContent(notes[0].content);
       setNewNoteDoctor(notes[0].doctor || signingDoctor || '');
+      setNewNoteCoDoctors(notes[0].coDoctors || []);
     } else {
       setNewContent('');
       setNewNoteDoctor(signingDoctor || '');
+      setNewNoteCoDoctors([]);
     }
     setShowEditDialog(true);
   };
@@ -195,6 +208,7 @@ export default function EmrFirstCoursePage() {
           ...updated[0],
           content: newContent,
           doctor: newNoteDoctor,
+          coDoctors: newNoteCoDoctors,
           signatureTime: sigTime,
         };
         return updated;
@@ -205,26 +219,16 @@ export default function EmrFirstCoursePage() {
         id: `FC-${Date.now()}`,
         date: sigTime,
         doctor: newNoteDoctor,
+        coDoctors: newNoteCoDoctors,
         type: '首次病程记录',
         content: newContent,
         signatureTime: sigTime,
       };
       setNotes([newNote]);
     }
-    setSigningDoctor(newNoteDoctor);
+    setSigningDoctor([newNoteDoctor, ...newNoteCoDoctors].filter(Boolean).join('/'));
     setShowEditDialog(false);
     toast.success('首次病程记录已保存');
-  };
-
-  const handleNoteSign = (noteId: string, names: string[]) => {
-    const doctor = names.join('/');
-    const signatureTime = new Date().toISOString();
-    setNotes((prev) => prev.map((n) => (n.id === noteId ? { ...n, doctor, signatureTime } : n)));
-    if (!noteId.startsWith('FC-')) {
-      hisApi
-        .updateProgressNote(noteId, { doctorName: doctor, noteTime: signatureTime })
-        .catch((err) => logger.warn('首次病程签名回写失败', err));
-    }
   };
 
   const handleSubmit = () => {
@@ -232,31 +236,42 @@ export default function EmrFirstCoursePage() {
     toast.success('首次病程记录已提交审核');
   };
 
+  /* 单条删除：首次病程记录可逐条删除 */
+  const handleDeleteNote = (note: CourseNote) => {
+    if (!window.confirm(`确定删除这条首次病程记录（${formatCnDateTimeFull(note.date)}）吗？删除后不可恢复。`)) return;
+    setNotes((prev) => prev.filter((n) => n.id !== note.id));
+    if (!note.id.startsWith('FC-') && patient?.inpatientNo) {
+      hisApi.deleteProgressNote(note.id).catch((err) => {
+        logger.warn('删除后端首次病程记录失败，仅本地已移除', err);
+      });
+    }
+    toast.success('已删除该条首次病程记录');
+  };
+
   const buildPrintHtml = (): string => {
     const hName = hospitalName || HOSPITAL_NAME;
     const hEn = hospitalEnName || HOSPITAL_EN;
     const emblemUrl = NAILONG_EMBLEM_DATA_URL;
-    const stay = getPatientStayInfo(patient?.id);
-    const dept = patient?.department || (patient as any)?.currentDeptName || stay.department || '';
-    const ward = patient?.ward || (patient as any)?.currentWardName || stay.ward || deriveWardFromDept(dept);
-    const bedNo = patient?.bedNo || stay.bedNo || '';
+    const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
+    const bedNo = patient?.bedNo || '';
     const patientNo = patient?.patientNo || '';
     const patientNoLabel = getPatientNoLabel(patientNo);
-    const admitDateStr = formatDateTime(patient?.admissionDate || stay.admissionDate);
-    const dischargeDateStr = formatDateTime(patient?.dischargeDate || stay.dischargeDate);
+    const admitDateStr = formatDateTime(patient?.admissionDate);
 
     const notesHtml = notes.length === 0
       ? '<p class="print-empty">暂无病程记录</p>'
       : notes.map((note: CourseNote, idx: number) => {
+          const sigUrl = getSignatureByName(note.doctor, 'doctor');
           const sigDate = note.signatureTime || note.date;
+          const sigDateFormatted = formatCnDateTimeFull(sigDate);
           return `
             <div class="print-note-item">
               <div class="print-note-meta">
                 <span>第 ${idx + 1} 次</span>
-                <span>${formatDateTime(note.date)}</span>
+                <span>${formatCnDateTimeFull(note.date)}</span>
               </div>
               <pre class="print-pre">${escapePrintHtml(note.content)}</pre>
-              ${buildPrintMultiSignatureBlock(note.doctor, sigDate, (name) => getSignatureByName(name, 'doctor'), true)}
+              ${buildPrintSignatureBlock(joinNoteDoctors(note), sigUrl, sigDateFormatted)}
             </div>
           `;
         }).join('');
@@ -291,7 +306,7 @@ export default function EmrFirstCoursePage() {
       hospitalName: hName,
       hospitalEn: hEn,
       title: '首次病程记录',
-      showDivider: true,
+      showDivider: false,
       cnFontSize: 22,
       enFontSize: 11,
       titleFontSize: 22,
@@ -304,12 +319,11 @@ export default function EmrFirstCoursePage() {
       { label: '姓名', value: patient?.name || '' },
       { label: '性别', value: patient?.gender || '' },
       { label: '年龄', value: formatAge(patient?.age) },
-      { label: '科别', value: dept || '' },
+      { label: '科别', value: normalizeDepartmentName(patient?.department) },
       { label: '病区', value: ward || '' },
       { label: '床号', value: bedNo || '' },
       { label: patientNoLabel, value: patientNo || '' },
       { label: '入院日期', value: admitDateStr || '' },
-      { label: '出院日期', value: dischargeDateStr || '' },
     ])}
   </div>
   <div class="print-body">${notesHtml}</div>
@@ -365,10 +379,8 @@ export default function EmrFirstCoursePage() {
     }, 1000);
   };
 
-  const stay = getPatientStayInfo(patient?.id);
-  const department = patient?.department || (patient as any)?.currentDeptName || stay.department || '';
-  const ward = patient?.ward || (patient as any)?.currentWardName || stay.ward || deriveWardFromDept(department);
-  const bedNo = patient?.bedNo || stay.bedNo || '';
+  const ward = patient?.department ? deriveWardFromDept(patient.department) : '';
+  const bedNo = patient?.bedNo || '';
   const patientNo = patient?.patientNo || '';
   const patientNoLabel = getPatientNoLabel(patientNo);
 
@@ -383,7 +395,7 @@ export default function EmrFirstCoursePage() {
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-800">首次病程记录</h2>
             <p className="text-sm text-slate-500">
-              患者：{patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)} · {department || '-'}{ward ? ` · ${ward}` : ''}{bedNo ? ` · ${bedNo}床` : ''} · 共 {notes.length} 条
+              患者：{patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)} · {patient?.department || '-'} {patient?.bedNo || ''}床 · 共 {notes.length} 条
               {loadingBackend && <span className="ml-2 text-blue-500">（加载中...）</span>}
             </p>
           </div>
@@ -438,8 +450,18 @@ export default function EmrFirstCoursePage() {
                     <div className="flex items-center gap-4 text-xs text-slate-500 mb-1 pb-0.5 border-b border-slate-100">
                       <span className="flex items-center gap-1">
                         <Clock className="w-3 h-3" />
-                        {formatDateTime(note.date)}
+                        {formatCnDateTimeFull(note.date)}
                       </span>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="h-6 text-xs px-2 ml-auto text-slate-500 hover:text-red-600 print:hidden"
+                        onClick={() => handleDeleteNote(note)}
+                        aria-label="删除首次病程记录"
+                      >
+                        <Trash2 className="w-3 h-3 mr-1" />
+                        删除
+                      </Button>
                     </div>
                     {/* 记录正文 */}
                     <pre
@@ -449,14 +471,10 @@ export default function EmrFirstCoursePage() {
                       {note.content}
                     </pre>
                     <EmrSignatureBlock
-                      signingDoctor={note.doctor}
+                      signingDoctor={joinNoteDoctors(note)}
                       signatureImgSrc={getSignatureByName(note.doctor, 'doctor')}
                       dateValue={note.signatureTime || note.date}
                       showTime
-                      editable
-                      multiple
-                      role="doctor"
-                      onSelectDoctors={(names) => handleNoteSign(note.id, names)}
                     />
                   </div>
                 ))}
@@ -487,12 +505,19 @@ export default function EmrFirstCoursePage() {
                 <div className="w-48">
                   <SignatureSelect
                     role="doctor"
-                    value={newNoteDoctor || undefined}
+                    multiple
+                    values={[newNoteDoctor, ...newNoteCoDoctors].filter(Boolean)}
                     label=""
                     editable
                     variant="button"
-                    onSelect={(doc) => setNewNoteDoctor(doc.name)}
-                    onRevoke={() => setNewNoteDoctor('')}
+                    onChange={(names) => {
+                      setNewNoteDoctor(names[0] || '');
+                      setNewNoteCoDoctors(names.slice(1));
+                    }}
+                    onRevoke={() => {
+                      setNewNoteDoctor('');
+                      setNewNoteCoDoctors([]);
+                    }}
                   />
                 </div>
               </div>
@@ -516,7 +541,8 @@ export default function EmrFirstCoursePage() {
         currentText={newContent}
         onApply={(text) => {
           setNewContent(text);
-          setNewNoteDoctor((prev) => prev || signingDoctor || notes[0]?.doctor || '');
+          setNewNoteDoctor((prev) => prev || notes[0]?.doctor || '');
+          setNewNoteCoDoctors((prev) => (prev.length > 0 ? prev : notes[0]?.coDoctors || []));
           setShowEditDialog(true);
         }}
       />

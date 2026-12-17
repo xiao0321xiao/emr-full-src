@@ -39,7 +39,10 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
 import { GENDER_OPTIONS } from '@client/src/data/patients';
+import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
+import { DEFAULT_NURSES } from '@client/src/data/nurses';
 import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
+import { normalizeDepartmentName } from '@client/src/utils/patient-info';
 
 // 表单数据类型
 interface PatientFormData {
@@ -59,6 +62,10 @@ interface PatientFormData {
   patientType?: string;
   status?: string;
   attendingDoctor?: string;
+  superiorDoctor?: string;
+  primaryDoctor?: string;
+  director?: string;
+  primaryNurse?: string;
   pastHistory?: string;
   admissionDate?: string;
   dischargeDate?: string;
@@ -74,6 +81,56 @@ const PATIENT_TYPE_OPTIONS: { value: string; label: string }[] = [
   { value: 'inpatient', label: '住院' },
 ];
 
+/* 住院判定：患者类型为住院，或已经分配了住院号，都必须有入院日期。 */
+function isInpatientRecord(data: { patientType?: string; inpatientNo?: string }): boolean {
+  return data.patientType === 'inpatient' ||
+    data.patientType === '住院' ||
+    Boolean(String(data.inpatientNo || '').trim());
+}
+
+/* 后端历史数据里患者类型是中文「住院/门诊」，下拉框值却是 inpatient/outpatient，
+   编辑时先归一，否则类型显示为空。 */
+function normalizePatientType_(value?: string): string {
+  const v = String(value || '').trim();
+  if (v === '住院' || v === 'inpatient') return 'inpatient';
+  if (v === '门诊' || v === 'outpatient') return 'outpatient';
+  return v;
+}
+
+/* 入院日期后端可能是「2026-11-11 23:02」，type=date 只认 yyyy-MM-dd，
+   截到日期段，避免编辑时日期框空白、又被必填校验拦住。 */
+function toDateInputValue_(value?: string): string {
+  const v = String(value || '').trim();
+  if (!v) return '';
+  const match = v.match(/\d{4}-\d{2}-\d{2}/);
+  return match ? match[0] : v.slice(0, 10);
+}
+
+/** 医疗组可选医师：全院医生去重后按姓名排序，乐可固定排最前作为默认上级医师 */
+const DOCTOR_NAMES: string[] = Array.from(
+  new Set(DEFAULT_DOCTORS.map((d) => d.name).filter(Boolean)),
+).sort((a, b) => (a === '乐可' ? -1 : b === '乐可' ? 1 : a.localeCompare(b, 'zh-CN')));
+
+/** 责任护士可选人员：护士库去重后按姓名排序 */
+const NURSE_NAMES: string[] = Array.from(
+  new Set(DEFAULT_NURSES.map((n) => n.name).filter(Boolean)),
+).sort((a, b) => a.localeCompare(b, 'zh-CN'));
+
+/** 兼容旧数据：医师/护士等扩展字段可能只存在 extra 里 */
+function extraField(patient: PatientItem, key: string): string {
+  const extra = patient.extra;
+  if (!extra) return '';
+  if (typeof extra === 'string') {
+    try {
+      const parsed = JSON.parse(extra) as Record<string, unknown>;
+      return String(parsed[key] ?? '');
+    } catch {
+      return '';
+    }
+  }
+  return String((extra as Record<string, unknown>)[key] ?? '');
+}
+
 export default function PatientManagementPage() {
   // 患者列表数据
   const [patients, setPatients] = useState<PatientItem[]>([]);
@@ -84,7 +141,7 @@ export default function PatientManagementPage() {
 
   // 分页
   const [page, setPage] = useState(1);
-  const pageSize = 10;
+  const pageSize = 500;
 
   // 筛选条件
   const [keyword, setKeyword] = useState('');
@@ -194,6 +251,14 @@ export default function PatientManagementPage() {
     return '';
   };
 
+  // 患者列表科室列：兼容科室名、科室编码、病区名，统一显示为规范科室名
+  const getDeptLabel = (value?: string) => {
+    const raw = String(value || '').trim();
+    if (!raw || raw === '-') return '-';
+    const hit = departments.find((d) => d.name === raw) || departments.find((d) => d.code === raw);
+    return normalizeDepartmentName(hit?.name || raw) || '-';
+  };
+
   // 打开新增表单
   const handleAdd = () => {
     setEditingPatient(null);
@@ -205,6 +270,8 @@ export default function PatientManagementPage() {
       phone: '',
       status: 'active',
       patientType: 'outpatient',
+      superiorDoctor: '乐可',
+      director: '乐可',
     });
     setFormOpen(true);
   };
@@ -225,7 +292,13 @@ export default function PatientManagementPage() {
       address: patient.address,
       departmentName: patient.department,
       diagnosis: patient.diagnosis,
-      patientType: patient.patientType,
+      superiorDoctor: patient.superiorDoctor || '乐可',
+      attendingDoctor: patient.attendingDoctor || '',
+      primaryDoctor: patient.primaryDoctor || '',
+      director: patient.director || extraField(patient, 'director') || '乐可',
+      primaryNurse: patient.primaryNurse || extraField(patient, 'primaryNurse') || '',
+      admissionDate: toDateInputValue_(patient.admissionDate || extraField(patient, 'admissionDate')),
+      patientType: normalizePatientType_(patient.patientType),
       status: patient.status,
     });
     setFormOpen(true);
@@ -239,6 +312,10 @@ export default function PatientManagementPage() {
     }
     if (!formData.gender) {
       toast.error('请选择性别');
+      return;
+    }
+    if (isInpatientRecord(formData) && !String(formData.admissionDate || '').trim()) {
+      toast.error('住院患者请填写入院日期');
       return;
     }
 
@@ -261,6 +338,20 @@ export default function PatientManagementPage() {
         address: formData.address?.trim() || undefined,
         department: deptName || undefined,
         diagnosis: formData.diagnosis?.trim() || undefined,
+        superiorDoctor: formData.superiorDoctor || '乐可',
+        attendingDoctor: formData.attendingDoctor || '',
+        primaryDoctor: formData.primaryDoctor || '',
+        director: formData.director || '乐可',
+        primaryNurse: formData.primaryNurse || '',
+        admissionDate: formData.admissionDate || undefined,
+        extra: {
+          superiorDoctor: formData.superiorDoctor || '乐可',
+          attendingDoctor: formData.attendingDoctor || '',
+          primaryDoctor: formData.primaryDoctor || '',
+          director: formData.director || '乐可',
+          primaryNurse: formData.primaryNurse || '',
+          admissionDate: formData.admissionDate || '',
+        },
         patientType: formData.patientType || undefined,
         status: formData.status || undefined,
       };
@@ -490,7 +581,7 @@ export default function PatientManagementPage() {
                         {formatAge(p.age)}
                       </td>
                       <td className="py-3 px-3 text-slate-600">{p.phone || '-'}</td>
-                      <td className="py-3 px-3 text-slate-600">{p.department || '-'}</td>
+                      <td className="py-3 px-3 text-slate-600">{getDeptLabel(p.department)}</td>
                       <td className="py-3 px-3">{getStatusBadge(p.status)}</td>
                       <td className="py-3 px-3 text-right">
                         <div className="flex items-center justify-end gap-1">
@@ -600,7 +691,7 @@ export default function PatientManagementPage() {
                 </Select>
               </div>
             </div>
-            <div className="grid grid-cols-2 gap-4">
+            <div className="grid grid-cols-3 gap-4">
               {/* 病历号 */}
               <div className="space-y-2">
                 <Label htmlFor="fm-patient-no">病历号</Label>
@@ -629,6 +720,21 @@ export default function PatientManagementPage() {
                     ))}
                   </SelectContent>
                 </Select>
+              </div>
+              {/* 入院日期 */}
+              <div className="space-y-2">
+                <Label htmlFor="fm-admission-date">
+                  入院日期
+                  {isInpatientRecord(formData) && (
+                    <span className="ml-1 text-red-500">*</span>
+                  )}
+                </Label>
+                <Input
+                  id="fm-admission-date"
+                  type="date"
+                  value={formData.admissionDate || ''}
+                  onChange={(e) => updateForm('admissionDate', e.target.value || '')}
+                />
               </div>
             </div>
             <div className="grid grid-cols-2 gap-4">
@@ -759,6 +865,51 @@ export default function PatientManagementPage() {
                 </div>
               </div>
             </div>
+
+            {/* 医疗组 */}
+            <div className="space-y-4 pt-3 border-t border-slate-100">
+              <div className="flex items-baseline gap-2">
+                <h4 className="text-sm font-medium text-slate-700">医疗组</h4>
+                <span className="text-xs text-slate-400">上级医师默认乐可，可按患者单独调整</span>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { key: 'superiorDoctor' as const, label: '上级医师', placeholder: '默认乐可' },
+                  { key: 'director' as const, label: '科主任', placeholder: '默认乐可' },
+                  { key: 'attendingDoctor' as const, label: '主治医师', placeholder: '请选择主治医师' },
+                  { key: 'primaryDoctor' as const, label: '管床医师', placeholder: '请选择管床医师' },
+                ].map((field) => (
+                  <div className="space-y-1.5" key={field.key}>
+                    <Label htmlFor={`fm-${field.key}`}>{field.label}</Label>
+                    <select
+                      id={`fm-${field.key}`}
+                      value={formData[field.key] || ''}
+                      onChange={(e) => updateForm(field.key, e.target.value)}
+                      className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                    >
+                      <option value="">{field.placeholder}</option>
+                      {DOCTOR_NAMES.map((name) => (
+                        <option key={name} value={name}>{name}</option>
+                      ))}
+                    </select>
+                  </div>
+                ))}
+                <div className="space-y-1.5">
+                  <Label htmlFor="fm-primary-nurse">责任护士</Label>
+                  <select
+                    id="fm-primary-nurse"
+                    value={formData.primaryNurse || ''}
+                    onChange={(e) => updateForm('primaryNurse', e.target.value)}
+                    className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-800 outline-none focus:border-blue-500"
+                  >
+                    <option value="">请选择责任护士</option>
+                    {NURSE_NAMES.map((name) => (
+                      <option key={name} value={name}>{name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
           </div>
           <DialogFooter className="px-6 py-4 border-t border-slate-100 shrink-0">
             <Button variant="outline" onClick={() => setFormOpen(false)} disabled={submitting}>
@@ -883,6 +1034,12 @@ export default function PatientManagementPage() {
                     label={getPatientNoLabel(viewingPatient.patientNo || '')}
                     value={viewingPatient.patientNo || '-'}
                   />
+                  <DetailItem label="上级医师" value={viewingPatient.superiorDoctor || '乐可'} />
+                  <DetailItem label="科主任" value={viewingPatient.director || extraField(viewingPatient, 'director') || '乐可'} />
+                  <DetailItem label="主治医师" value={viewingPatient.attendingDoctor || '-'} />
+                  <DetailItem label="管床医师" value={viewingPatient.primaryDoctor || '-'} />
+                  <DetailItem label="责任护士" value={viewingPatient.primaryNurse || extraField(viewingPatient, 'primaryNurse') || '-'} />
+                  <DetailItem label="入院日期" value={viewingPatient.admissionDate || extraField(viewingPatient, 'admissionDate') || '-'} />
                   <DetailItem label="诊断" value={viewingPatient.diagnosis} full />
                 </div>
               </div>

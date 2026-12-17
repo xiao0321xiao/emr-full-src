@@ -38,6 +38,36 @@ import type {
   ReliabilityResult,
 } from '@shared/api.interface';
 
+function parseMaybeJson(value: unknown): unknown {
+  if (typeof value !== 'string') return value;
+  const text = value.trim();
+  if (!text) return value;
+  try { return JSON.parse(text); } catch (_e) { return value; }
+}
+
+/** 兼容本地旧库/云端历史数据把 answers、factorScores、reliability 存成 JSON 字符串的情况。 */
+function normalizeAssessmentPayload<T>(row: T): T {
+  if (!row || typeof row !== 'object') return row;
+  const source = row as Record<string, unknown>;
+  const answersRaw = parseMaybeJson(source.answers);
+  const factorRaw = parseMaybeJson(source.factorScores ?? source.factor_scores);
+  const reliabilityRaw = parseMaybeJson(source.reliability);
+  const durationRaw = source.durationMs ?? source.duration_ms;
+  return {
+    ...source,
+    answers: Array.isArray(answersRaw)
+      ? answersRaw.map((v) => Number(v)).filter((v) => Number.isFinite(v))
+      : [],
+    factorScores: factorRaw && typeof factorRaw === 'object' && !Array.isArray(factorRaw)
+      ? factorRaw
+      : {},
+    reliability: reliabilityRaw && typeof reliabilityRaw === 'object' && !Array.isArray(reliabilityRaw)
+      ? reliabilityRaw
+      : null,
+    durationMs: Number(durationRaw) || 0,
+  } as T;
+}
+
 export async function createAssessment(
   data: CreateAssessmentRequest,
   userToken?: string
@@ -94,7 +124,7 @@ export async function getAssessment(
       url: `/api/assessments/${id}`,
       method: 'GET',
     });
-    return response.data;
+    return normalizeAssessmentPayload(response.data as GetAssessmentResponse);
   } catch (error) {
     logger.error('获取测评记录失败', error);
     throw error;
@@ -110,12 +140,16 @@ export async function searchAssessments(
     if (params.scaleKey) searchParams.append('scaleKey', params.scaleKey);
     if (params.page !== undefined) searchParams.append('page', String(params.page));
     if (params.pageSize !== undefined) searchParams.append('pageSize', String(params.pageSize));
-    if (params.clinicRecordId) searchParams.append('clinicRecordId', params.clinicRecordId);
     const response = await axiosForBackend({
       url: `/api/assessments?${searchParams.toString()}`,
       method: 'GET',
     });
-    return response.data;
+    return {
+      ...(response.data as SearchAssessmentsResponse),
+      items: Array.isArray((response.data as SearchAssessmentsResponse).items)
+        ? (response.data as SearchAssessmentsResponse).items.map((item) => normalizeAssessmentPayload(item))
+        : [],
+    };
   } catch (error) {
     logger.error('搜索测评记录失败', error);
     throw error;
@@ -131,7 +165,8 @@ export async function getAssessmentsByClinicRecordId(
       url: `/api/assessments/by-clinic-record/${clinicRecordId}${force ? '?force=1' : ''}`,
       method: 'GET',
     });
-    return response.data;
+    const rows = Array.isArray(response.data) ? response.data : [];
+    return (rows as ClinicAssessmentResult[]).map((row) => normalizeAssessmentPayload(row));
   } catch (error) {
     logger.error('获取病历测评结果失败', error);
     throw error;

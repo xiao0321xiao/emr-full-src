@@ -1,7 +1,6 @@
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
-import { deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
-import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
+import {deriveWardFromDept, getPatientNoLabel, normalizeDepartmentName } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   FileText,
@@ -43,6 +42,7 @@ import { useEmrPatient } from './EmrPatientContext';
 import {
   printDocument,
   getPrintSignBlockCss,
+  buildPrintSignatureBlock,
   buildPrintInfoBar,
   escapePrintHtml,
 } from './utils/print-utils';
@@ -51,74 +51,37 @@ import {
   EmrSignatureBlock,
   EmrA4Container,
   formatDateTime,
+  formatIsoDate,
 } from './components/EmrDocumentHeader';
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+import { formatCnDateTimeFull } from '@client/src/utils/format-cn-datetime';
 
 
 interface DailyCourseNote {
   id: string;
   date: string;
   doctor: string;
+  /** 协同签名医师（可多个），doctor 为第一签名医师 */
+  coDoctors?: string[];
   type: '病程记录' | '主治医师查房' | '主任查房';
   content: string;
   signatureTime?: string;
 }
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
+/** 签名医师串：主签名 + 协同签名，统一用 / 分隔交给签名区拆分 */
+function joinNoteDoctors(note: DailyCourseNote): string {
+  const list = [note.doctor, ...(note.coDoctors || [])]
+    .map((s) => String(s || '').trim())
+    .filter(Boolean);
+  return Array.from(new Set(list)).join('/');
+}
+
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 const INITIAL_NOTES: DailyCourseNote[] = [];
-
-function formatSignDate(raw: string): string {
-  const s = String(raw || '').trim();
-  if (!s) return '';
-  const p = (n: number | string) => String(n).padStart(2, '0');
-  const cn = s.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日(?:\s*(\d{1,2})[：:时](\d{1,2})分?(?:[：:]?(\d{1,2})秒?)?)?/);
-  if (cn) {
-    const [, y, m, d, hh, mi, ss] = cn;
-    const time = `${p(hh || 0)}:${p(mi || 0)}:${p(ss || 0)}`;
-    return `${y}年${p(m)}月${p(d)}日 ${time}`;
-  }
-  const direct = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2})[：:](\d{1,2})(?:[：:](\d{1,2}))?)?/);
-  if (direct) {
-    const [, y, m, d, hh, mi, ss] = direct;
-    const time = `${p(hh || 0)}:${p(mi || 0)}:${p(ss || 0)}`;
-    return `${y}年${p(m)}月${p(d)}日 ${time}`;
-  }
-  const dt = new Date(s);
-  if (Number.isNaN(dt.getTime())) return s;
-  return `${dt.getFullYear()}年${p(dt.getMonth() + 1)}月${p(dt.getDate())}日 ${p(dt.getHours())}:${p(dt.getMinutes())}:${p(dt.getSeconds())}`;
-}
-
-function buildMultiSignBlock(doctorNames: string, signTime: string): string {
-  const names = String(doctorNames || '')
-    .split(/[\/、,，]/)
-    .map((n) => n.trim())
-    .filter(Boolean);
-  if (names.length === 0) return '';
-  const nameHtml = names
-    .map((name) => {
-      const img = getSignatureByName(name, 'doctor');
-      return img
-        ? `<img class="print-sign-img" src="${img}" alt="${escapePrintHtml(name)}签名" title="${escapePrintHtml(name)}" />`
-        : `<span class="print-sign-name">${escapePrintHtml(name)}</span>`;
-    })
-    .join('<span class="print-sign-sep">/</span>');
-  return `
-    <div class="print-sign-block">
-      <div class="print-sign-row">
-        <span class="print-sign-label">医师签名：</span>
-        <span class="print-sign-value print-sign-multi">${nameHtml}</span>
-      </div>
-      <div class="print-sign-row">
-        <span class="print-sign-label">日　　期：</span>
-        <span class="print-sign-value">${escapePrintHtml(formatSignDate(signTime))}</span>
-      </div>
-    </div>
-  `;
-}
 
 function noteTypeFromTitle(title: string): DailyCourseNote['type'] | null {
   if (title.includes('主任查房')) return '主任查房';
@@ -133,8 +96,6 @@ function noteTypeFromBackend(
 ): DailyCourseNote['type'] | null {
   // 入院记录、知情同意书不出现在病程列表
   if (noteType === 'admission' || noteType === 'consent_admission') return null;
-  // 首次病程记录有独立页面，不能混进日常病程列表；合并成册里再统一汇总。
-  if (noteType === 'first_progress') return null;
   if (noteType === 'senior_rounding') {
     if (title.includes('主任')) return '主任查房';
     if (title.includes('主治')) return '主治医师查房';
@@ -191,18 +152,24 @@ export default function EmrDailyCoursePage() {
   const [editorType, setEditorType] = useState<DailyCourseNote['type']>('病程记录');
   const [editorContent, setEditorContent] = useState('');
   const [editorDoctor, setEditorDoctor] = useState('');
+  const [editorCoDoctors, setEditorCoDoctors] = useState<string[]>([]);
   const [editorDate, setEditorDate] = useState('');
   const [patient, setPatient] = useEmrPatient();
   // 就地编辑：当前正在编辑的病程 ID（null = 全部只读）
   const [editingInlineId, setEditingInlineId] = useState<string | null>(null);
   // 就地编辑的本地草稿（编辑态下实时变化，失焦时保存）
   const [inlineDraft, setInlineDraft] = useState<string>('');
-  /** 当前 notes 实际所属患者，防止切换患者时旧数据被写进新患者缓存 */
-  const notesPatientIdRef = useRef<string>('');
-  /** 保存进行中标记，避免连续点击“保存”把同一条病程重复写入后端 */
-  const savingRef = useRef(false);
 
   const STORAGE_KEY = 'emr_daily_course';
+
+  // 同一类型、同一时间只保留最后修改的一版，避免旧版与新版同时出现在病程/合并册
+  const dedupeNotes = (list: DailyCourseNote[]): DailyCourseNote[] => {
+    const map = new Map<string, DailyCourseNote>();
+    list.forEach((note) => {
+      map.set(`${note.type}|${String(note.date || '').trim().slice(0, 10)}`, note);
+    });
+    return Array.from(map.values());
+  };
 
   useEffect(() => {
     localStorage.setItem('emr_daily_course_view_mode', viewMode);
@@ -230,9 +197,9 @@ export default function EmrDailyCoursePage() {
         if (saved) {
           const parsed = JSON.parse(saved);
           if (Array.isArray(parsed)) {
-            localNotes = parsed;
+            localNotes = dedupeNotes(parsed);
           } else {
-            localNotes = parsed.notes || [];
+            localNotes = dedupeNotes(parsed.notes || []);
             localSigningDoctor = parsed.signingDoctor || '';
           }
         }
@@ -246,25 +213,19 @@ export default function EmrDailyCoursePage() {
         const sorted = [...localNotes].sort(
           (a, b) => new Date(a.date).getTime() - new Date(b.date).getTime()
         );
-        notesPatientIdRef.current = patient.id;
-        setNotes(
-          sorted.map((n) => ({ ...n, content: hisApi.stripProgressNotePlaceholders(n.content) }))
-        );
+        setNotes(sorted);
         setSigningDoctor(localSigningDoctor);
       }
 
-      // 2. 住院患者始终拉取后端记录，再与本地缓存合并
-      // 只读本地会漏掉其他设备/其他班次写入的病程，也会让“明明保存了却查不到”反复出现
-      if (patient.id) {
+      // 2. 如果 localStorage 为空且是住院患者，从后端加载
+      if (localNotes.length === 0 && patient.inpatientNo && patient.patientType !== '门诊') {
         setLoadingBackend(true);
         try {
           const allNotes = await hisApi.listProgressNotes(patient.id);
           const dailyNotes: DailyCourseNote[] = allNotes
             .filter((n) => {
-              // 入院记录、知情同意书、首次病程记录不显示在日常病程列表
-              return n.noteType !== 'admission'
-                && n.noteType !== 'consent_admission'
-                && n.noteType !== 'first_progress';
+              // 入院记录、知情同意书不显示在病程列表
+              return n.noteType !== 'admission' && n.noteType !== 'consent_admission';
             })
             .map((n) => {
               const type = noteTypeFromBackend(n.noteType, n.title) || '病程记录';
@@ -277,18 +238,10 @@ export default function EmrDailyCoursePage() {
                 signatureTime: n.noteTime,
               };
             });
-          const normKey = (n: DailyCourseNote) =>
-            `${String(n.date || '').replace(/\s+/g, '')}|${String(n.doctor || '').trim()}|${String(n.content || '').replace(/<[^>]*>/g, '').replace(/\s+/g, '').slice(0, 80)}`;
-          const seen = new Set(dailyNotes.map(normKey));
-          const localOnly = localNotes.filter((n) => !seen.has(normKey(n)));
-          const merged = [...dailyNotes, ...localOnly].map((n) => ({
-            ...n,
-            content: hisApi.stripProgressNotePlaceholders(n.content),
-          }));
-          merged.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+          // 按时间正序展示（最早在前）
+          dailyNotes.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
           if (!cancelled) {
-            notesPatientIdRef.current = patient.id;
-            setNotes(merged);
+            setNotes(dailyNotes);
           }
         } catch (err) {
           logger.warn('从后端加载日常病程记录失败', err);
@@ -315,8 +268,6 @@ export default function EmrDailyCoursePage() {
   // 保存到 localStorage（仅用户新增的本地病程）
   useEffect(() => {
     if (!patient) return;
-    // 患者切换后的首轮渲染里 notes 还是上一位患者的，绝不能写进新患者缓存
-    if (notesPatientIdRef.current !== patient.id) return;
     try {
       const key = `${STORAGE_KEY}_${patient.id}`;
       localStorage.setItem(key, JSON.stringify({ notes, signingDoctor }));
@@ -330,7 +281,8 @@ export default function EmrDailyCoursePage() {
     setEditorType('病程记录');
     setEditorContent('');
     setEditorDoctor(signingDoctor || '');
-    setEditorDate(formatDateTime(new Date().toISOString()));
+    setEditorCoDoctors([]);
+    setEditorDate(formatIsoDateTimeFull(new Date()));
     setShowEditor(true);
   };
 
@@ -339,47 +291,9 @@ export default function EmrDailyCoursePage() {
     setEditorType(note.type);
     setEditorContent(note.content);
     setEditorDoctor(note.doctor);
+    setEditorCoDoctors(note.coDoctors || []);
     setEditorDate(note.date);
     setShowEditor(true);
-  };
-
-  const handleDeleteNote = async (note: DailyCourseNote) => {
-    const ok = window.confirm(`确定删除这条「${note.type}」吗？删除后不可恢复。`);
-    if (!ok) return;
-    try {
-      if (!note.id.startsWith('FC-') && !note.id.startsWith('local-')) {
-        await hisApi.deleteProgressNote(note.id);
-      }
-      if (patient) {
-        // 本地缓存同步删除，否则刷新后这条记录会从 localStorage 再次冒出来。
-        const key = `${STORAGE_KEY}_${patient.id}`;
-        const raw = localStorage.getItem(key);
-        if (raw) {
-          try {
-            const parsed = JSON.parse(raw);
-            const list = Array.isArray(parsed) ? parsed : parsed.notes || [];
-            const next = (list as Array<{ id?: string }>).filter((n) => n.id !== note.id);
-            localStorage.setItem(key, JSON.stringify({ ...(Array.isArray(parsed) ? {} : parsed), notes: next }));
-          } catch { /* ignore */ }
-        }
-        // 首次病程若被从本页删除，也清掉它自己的缓存，避免两处状态不一致。
-        const fcKey = `emr_first_course_${patient.id}`;
-        const fcRaw = localStorage.getItem(fcKey);
-        if (fcRaw) {
-          try {
-            const parsed = JSON.parse(fcRaw);
-            const list = Array.isArray(parsed) ? parsed : parsed.notes || [];
-            const next = (list as Array<{ id?: string }>).filter((n) => n.id !== note.id);
-            localStorage.setItem(fcKey, JSON.stringify({ ...(Array.isArray(parsed) ? {} : parsed), notes: next }));
-          } catch { /* ignore */ }
-        }
-      }
-      setNotes((prev) => prev.filter((n) => n.id !== note.id));
-      toast.success('病程记录已删除');
-    } catch (err) {
-      logger.warn('删除病程记录失败', err);
-      toast.error('删除失败，请稍后重试');
-    }
   };
 
   const getEditorDateObj = (): Date | undefined => {
@@ -417,7 +331,6 @@ export default function EmrDailyCoursePage() {
   };
 
   const handleSaveEditor = () => {
-    if (savingRef.current) return;
     if (isHtmlEmpty(editorContent)) {
       toast.error('请输入病程内容');
       return;
@@ -435,10 +348,6 @@ export default function EmrDailyCoursePage() {
       return;
     }
     const sigTime = new Date().toISOString();
-    savingRef.current = true;
-    window.setTimeout(() => {
-      savingRef.current = false;
-    }, 900);
 
     if (!editingNote) {
       // 新增模式
@@ -446,6 +355,7 @@ export default function EmrDailyCoursePage() {
         id: `DC-${Date.now()}`,
         date: editorDate,
         doctor: editorDoctor,
+        coDoctors: editorCoDoctors,
         type: editorType,
         content: editorContent,
         signatureTime: sigTime,
@@ -455,7 +365,7 @@ export default function EmrDailyCoursePage() {
         updated.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
         return updated;
       });
-      if (patient) {
+      if (patient?.inpatientNo) {
         const { noteType: backendType, title } = mapNoteToBackend(editorType);
         hisApi
           .createProgressNote({
@@ -465,15 +375,6 @@ export default function EmrDailyCoursePage() {
             content: editorContent,
             doctorName: editorDoctor,
             noteTime: editorDate,
-          })
-          .then((res) => {
-            /* 临时 DC- id 只用于本地即时显示；后端成功后换成真实 id，
-               否则下次合并时同一条记录会被当成“本地独有 + 后端记录”显示两遍。 */
-            if (res && res.id) {
-              setNotes((prev) =>
-                prev.map((n) => (n.id === newNote.id ? { ...n, id: res.id } : n))
-              );
-            }
           })
           .catch((err) => logger.warn('保存病程到后端失败', err));
       }
@@ -488,6 +389,7 @@ export default function EmrDailyCoursePage() {
                 type: editorType,
                 content: editorContent,
                 doctor: editorDoctor,
+                coDoctors: editorCoDoctors,
                 date: editorDate,
                 signatureTime: sigTime,
               }
@@ -496,30 +398,19 @@ export default function EmrDailyCoursePage() {
         updated.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
         return updated;
       });
-      // 本地新增记录走新增接口；后端已有记录走更新接口，避免编辑后刷新丢失
-      if (patient) {
+      // 本地新增的记录同步到后端；后端已有记录的编辑暂不同步（无更新接口）
+      if (patient?.inpatientNo && editingNote.id.startsWith('DC-')) {
         const { noteType: backendType, title } = mapNoteToBackend(editorType);
-        if (editingNote.id.startsWith('DC-')) {
-          hisApi
-            .createProgressNote({
-              inpatientId: patient.id,
-              noteType: backendType,
-              title,
-              content: editorContent,
-              doctorName: editorDoctor,
-              noteTime: editorDate,
-            })
-            .catch((err) => logger.warn('更新病程到后端失败', err));
-        } else {
-          hisApi
-            .updateProgressNote(editingNote.id, {
-              title,
-              content: editorContent,
-              doctorName: editorDoctor,
-              noteTime: editorDate,
-            })
-            .catch((err) => logger.warn('同步病程修改到后端失败', err));
-        }
+        hisApi
+          .createProgressNote({
+            inpatientId: patient.id,
+            noteType: backendType,
+            title,
+            content: editorContent,
+            doctorName: editorDoctor,
+            noteTime: editorDate,
+          })
+          .catch((err) => logger.warn('更新病程到后端失败', err));
       }
       toast.success('病程记录已更新');
     }
@@ -573,14 +464,17 @@ export default function EmrDailyCoursePage() {
     handleInlineSaveContent(noteId, inlineDraft);
   };
 
-  /* A4 视图里直接点签名区可多选医师；改完立即回写本条病程，避免只改显示不改数据 */
-  const handleNoteSign = (noteId: string, names: string[]) => {
-    const doctor = names.filter(Boolean).join('/');
-    const signTime = new Date().toISOString();
-    setNotes((prev) => prev.map((n) => (n.id === noteId ? { ...n, doctor, signatureTime: signTime } : n)));
-    if (!noteId.startsWith('DC-')) {
-      updateProgressNote(noteId, { doctorName: doctor, noteTime: signTime }).catch(() => {});
+  /* 单条删除：先确认，再从本地状态与缓存里移除 */
+  const handleDeleteNote = (note: DailyCourseNote) => {
+    if (!window.confirm(`确定删除这条${note.type}（${formatCnDateTimeFull(note.date)}）吗？删除后不可恢复。`)) return;
+    setNotes((prev) => prev.filter((n) => n.id !== note.id));
+    if (!note.id.startsWith('DC-') && patient?.inpatientNo) {
+      hisApi.deleteProgressNote(note.id).catch((err) => {
+        logger.warn('删除后端病程记录失败，仅本地已移除', err);
+      });
     }
+    if (editingInlineId === note.id) setEditingInlineId(null);
+    toast.success('已删除该条病程记录');
   };
 
 
@@ -591,14 +485,11 @@ export default function EmrDailyCoursePage() {
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
-    const stay = getPatientStayInfo(patient?.id);
-    const dept = stay.department || (patient as any)?.currentDeptName || patient?.department || '';
-    const ward = stay.ward || (patient as any)?.currentWardName || patient?.ward || deriveWardFromDept(dept);
-    const bedNo = patient?.bedNo || stay.bedNo || '';
-    const patientNo = patient?.inpatientNo || patient?.patientNo || '';
+    const ward = patient?.ward || deriveWardFromDept(patient?.department || '');
+    const bedNo = patient?.bedNo || '';
+    const patientNo = patient?.patientNo || '';
     const patientNoLabel = getPatientNoLabel(patientNo);
-    const admitDateStr = formatDateTime(patient?.admissionDate || stay.admissionDate);
-    const dischargeDateStr = formatDateTime(patient?.dischargeDate || stay.dischargeDate);
+    const admitDateStr = formatDateTime(patient?.admissionDate);
 
     // 打印也按时间正序
     const sortedNotes = [...notes].sort(
@@ -607,16 +498,18 @@ export default function EmrDailyCoursePage() {
     const notesHtml = sortedNotes.length === 0
       ? '<p class="print-empty">暂无病程记录</p>'
       : sortedNotes.map((note: DailyCourseNote, idx: number) => {
-          const sigDate = note.signatureTime || note.date;
+          const sigUrl = getSignatureByName(note.doctor, 'doctor');
+    const sigDate = note.signatureTime && /\d{1,2}:\d{2}/.test(note.signatureTime) ? note.signatureTime : note.date;
+          const sigDateFormatted = formatCnDateTimeFull(sigDate);
           return `
             <div class="print-note-item">
               <div class="print-note-meta">
                 <span>第 ${idx + 1} 条</span>
                 <span>${note.type}</span>
-                <span>${formatDateTime(note.date)}</span>
+                <span>${formatCnDateTimeFull(note.date)}</span>
               </div>
               <div class="print-content">${escapePrintHtml(note.content)}</div>
-              ${buildMultiSignBlock(note.doctor, sigDate)}
+              ${buildPrintSignatureBlock(joinNoteDoctors(note), sigUrl, sigDateFormatted)}
             </div>
           `;
         }).join('');
@@ -642,13 +535,6 @@ export default function EmrDailyCoursePage() {
   .print-note-meta { display: flex; gap: 20px; font-size: 13px; color: #475569; margin-bottom: 6px; padding-bottom: 3px; border-bottom: 1px solid #e2e8f0; }
   ${getPrintSignBlockCss()}
   .print-note-item .print-sign-block { margin-top: 18px; }
-  .print-sign-block { width: 320px !important; margin-left: auto !important; align-items: stretch !important; gap: 6px !important; }
-  .print-sign-row { width: 100% !important; max-width: 100% !important; min-height: 36px !important; }
-  .print-sign-label { text-align: left !important; line-height: 30px !important; }
-  .print-sign-value { min-width: 0 !important; min-height: 34px !important; align-items: center !important; line-height: 30px !important; }
-  .print-sign-multi { white-space: nowrap !important; }
-  .print-sign-sep { margin: 0 6px; font-size: 14px; color: #000; }
-  .print-sign-img { height: 30px !important; max-height: 30px !important; max-width: 140px !important; width: auto !important; object-fit: contain !important; display: inline-block !important; margin-left: 2px !important; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -660,7 +546,7 @@ export default function EmrDailyCoursePage() {
       hospitalName: hName,
       hospitalEn: hEn,
       title: '日常病程记录',
-      showDivider: true,
+      showDivider: false,
       cnFontSize: 22,
       enFontSize: 11,
       titleFontSize: 22,
@@ -673,12 +559,11 @@ export default function EmrDailyCoursePage() {
       { label: '姓名', value: patient?.name || '' },
       { label: '性别', value: patient?.gender || '' },
       { label: '年龄', value: formatAge(patient?.age) },
-      { label: '科别', value: dept || '' },
+      { label: '科别', value: normalizeDepartmentName(patient?.department) },
       { label: '病区', value: ward || '' },
       { label: '床号', value: bedNo || '' },
       { label: patientNoLabel, value: patientNo || '' },
       { label: '入院日期', value: admitDateStr || '' },
-      { label: '出院日期', value: dischargeDateStr || '' },
     ])}
   </div>
   <div class="print-body">${notesHtml}</div>
@@ -740,11 +625,9 @@ export default function EmrDailyCoursePage() {
     '主任查房': 'bg-purple-100 text-purple-700',
   };
 
-  const stay = getPatientStayInfo(patient?.id);
-  const dept = stay.department || (patient as any)?.currentDeptName || patient?.department || '';
-  const ward = stay.ward || (patient as any)?.currentWardName || patient?.ward || deriveWardFromDept(dept);
-  const bedNo = stay.bedNo || patient?.bedNo || '';
-  const patientNo = patient?.inpatientNo || patient?.patientNo || '';
+  const ward = patient?.department ? deriveWardFromDept(patient.department) : '';
+  const bedNo = patient?.bedNo || '';
+  const patientNo = patient?.patientNo || '';
   const patientNoLabel = getPatientNoLabel(patientNo);
 
   return (
@@ -758,7 +641,7 @@ export default function EmrDailyCoursePage() {
           <div className="min-w-0 flex-1">
             <h2 className="text-xl font-bold text-slate-800">日常病程记录</h2>
             <p className="text-sm text-slate-500">
-              {patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)} · {dept || '-'} · {ward || '-'} · 床 {bedNo || '-'} · 共 {notes.length} 条
+              {patient?.name || '未选择'} · {patient?.gender || '-'} · {formatAge(patient?.age)} · {patient?.department || '-'} · 共 {notes.length} 条
               {loadingBackend && <span className="ml-2 text-blue-500">（加载中...）</span>}
             </p>
           </div>
@@ -824,7 +707,7 @@ export default function EmrDailyCoursePage() {
                     <span className="font-medium text-slate-600">{note.doctor}</span>
                     <span className="flex items-center gap-1 ml-auto">
                       <Clock className="w-3 h-3" />
-                      {formatDateTime(note.date)}
+                      {formatCnDateTimeFull(note.date)}
                     </span>
                     <Button
                       variant="ghost"
@@ -864,14 +747,10 @@ export default function EmrDailyCoursePage() {
                     />
                   </div>
                   <EmrSignatureBlock
-                    signingDoctor={note.doctor}
+                    signingDoctor={joinNoteDoctors(note)}
                     signatureImgSrc={getSignatureByName(note.doctor, 'doctor')}
-                    dateValue={note.signatureTime || note.date}
+dateValue={note.signatureTime && /\d{1,2}:\d{2}/.test(note.signatureTime) ? note.signatureTime : note.date}
                     showTime
-                    editable
-                    multiple
-                    role="doctor"
-                    onSelectDoctors={(names) => handleNoteSign(note.id, names)}
                   />
                 </div>
               ))}
@@ -913,7 +792,7 @@ export default function EmrDailyCoursePage() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="h-6 text-xs px-2 text-slate-400 hover:text-red-600"
+                          className="h-6 text-xs px-2 text-slate-500 hover:text-red-600"
                           onClick={() => handleDeleteNote(note)}
                           aria-label={`删除${note.type}`}
                         >
@@ -922,7 +801,7 @@ export default function EmrDailyCoursePage() {
                         </Button>
                         <span className="text-xs text-slate-400 flex items-center gap-1">
                           <Clock className="w-3 h-3" />
-                          {formatDateTime(note.date)}
+                          {formatCnDateTimeFull(note.date)}
                         </span>
                       </div>
                     </CardHeader>
@@ -943,9 +822,9 @@ export default function EmrDailyCoursePage() {
                         />
                       </div>
                       <EmrSignatureBlock
-                        signingDoctor={note.doctor}
+                        signingDoctor={joinNoteDoctors(note)}
                         signatureImgSrc={getSignatureByName(note.doctor, 'doctor')}
-                        dateValue={note.signatureTime || note.date}
+dateValue={note.signatureTime && /\d{1,2}:\d{2}/.test(note.signatureTime) ? note.signatureTime : note.date}
                         showTime
                       />
                     </CardContent>
@@ -994,12 +873,18 @@ export default function EmrDailyCoursePage() {
                 <SignatureSelect
                   role="doctor"
                   multiple
-                  values={editorDoctor ? editorDoctor.split('/').filter(Boolean) : []}
-                  label={editorDoctor ? '' : '选择签名医师（可多选）'}
+                  values={[editorDoctor, ...editorCoDoctors].filter(Boolean)}
+                  label={editorDoctor ? '' : '选择签名医师'}
                   editable
                   variant="button"
-                  onChange={(names) => setEditorDoctor(names.join('/'))}
-                  onRevoke={() => setEditorDoctor('')}
+                  onChange={(names) => {
+                    setEditorDoctor(names[0] || '');
+                    setEditorCoDoctors(names.slice(1));
+                  }}
+                  onRevoke={() => {
+                    setEditorDoctor('');
+                    setEditorCoDoctors([]);
+                  }}
                 />
               </div>
             </div>
@@ -1055,6 +940,10 @@ export default function EmrDailyCoursePage() {
         docTitle="日常病程记录"
         patient={patient}
         currentText={editorContent}
+        extraContext={[
+          patient?.diagnosis ? `诊断：${patient.diagnosis}` : '',
+          notes.length ? `最近一次日常病程：${notes[notes.length - 1]?.content || ''}` : '',
+        ].filter(Boolean).join('\n')}
         onApply={(text) => {
           /* AI 写好的病程正文要落进“新增/编辑病程记录”弹窗，由医师选签名医生和时间后保存 */
           if (!showEditor) handleOpenEditorNew();

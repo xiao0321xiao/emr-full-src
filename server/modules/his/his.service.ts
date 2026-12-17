@@ -1445,15 +1445,7 @@ export class HisService implements OnModuleInit {
       .limit(1);
     if (!newBed) throw new NotFoundException('目标床位不存在');
     if (newBed.status === 'occupied' && newBed.id !== inpatient.bedId) {
-      /* 床位状态可能是旧数据（患者已出院但床位没释放）：只有真的还有在院患者占用时才拒绝 */
-      const [occupant] = await this.db
-        .select({ id: hisInpatients.id, patientName: hisInpatients.patientName })
-        .from(hisInpatients)
-        .where(and(eq(hisInpatients.bedId, newBed.id), eq(hisInpatients.status, 'admitted')))
-        .limit(1);
-      if (occupant && occupant.id !== inpatientId) {
-        throw new ConflictException(`目标床位已被 ${occupant.patientName || '其他患者'} 占用`);
-      }
+      throw new ConflictException('目标床位已被占用');
     }
 
     await this.db.transaction(async (tx) => {
@@ -2191,94 +2183,6 @@ export class HisService implements OnModuleInit {
   }
 
   // 创建检查申请单（检验/影像/病理/心电等）
-  // 麻醉记录读取（EMR 麻醉文书与 HIS 手术麻醉共用，存 app_settings）
-  async listAnesthesiaRecords(patientId?: string): Promise<any[]> {
-    const key = 'shared_anesthesia_records';
-    const [row] = await this.db.select().from(appSettings).where(eq(appSettings.settingKey, key)).limit(1);
-    if (!row) return [];
-    try {
-      const parsed = JSON.parse(row.settingValue);
-      const list = Array.isArray(parsed) ? parsed : [];
-      if (!patientId) return list;
-      return list.filter((item: any) => String(item?.patientId || '') === String(patientId));
-    } catch {
-      return [];
-    }
-  }
-
-  // 麻醉记录保存（按 id 覆盖，不存在则追加）
-  async saveAnesthesiaRecord(dto: any): Promise<any> {
-    const key = 'shared_anesthesia_records';
-    const [row] = await this.db.select().from(appSettings).where(eq(appSettings.settingKey, key)).limit(1);
-    let list: any[] = [];
-    if (row) {
-      try {
-        const parsed = JSON.parse(row.settingValue);
-        list = Array.isArray(parsed) ? parsed : [];
-      } catch {
-        list = [];
-      }
-    }
-    const now = new Date().toISOString();
-    const idx = list.findIndex((item: any) => String(item?.id || '') === String(dto?.id || ''));
-    if (idx >= 0) {
-      list[idx] = { ...list[idx], ...dto, updatedAt: now };
-    } else {
-      list.push({ ...dto, createdAt: dto?.createdAt || now, updatedAt: now });
-    }
-    const value = JSON.stringify(list);
-    if (row) {
-      await this.db.update(appSettings).set({ settingValue: value, updatedAt: new Date() }).where(eq(appSettings.settingKey, key));
-    } else {
-      await this.db.insert(appSettings).values({ settingKey: key, settingValue: value });
-    }
-    return idx >= 0 ? list[idx] : list[list.length - 1];
-  }
-
-  // 删除麻醉记录
-  async deleteAnesthesiaRecord(id: string): Promise<void> {
-    const key = 'shared_anesthesia_records';
-    const [row] = await this.db.select().from(appSettings).where(eq(appSettings.settingKey, key)).limit(1);
-    if (!row) return;
-    try {
-      const parsed = JSON.parse(row.settingValue);
-      const list = Array.isArray(parsed) ? parsed : [];
-      const next = list.filter((item: any) => String(item?.id || '') !== String(id));
-      await this.db.update(appSettings).set({ settingValue: JSON.stringify(next), updatedAt: new Date() }).where(eq(appSettings.settingKey, key));
-    } catch {
-      // ignore
-    }
-  }
-
-  // 门诊质控评分元数据（score/level/opinion 等存 app_settings，随质控结果可跨端读取）
-  async listClinicQcMeta(): Promise<Record<string, any>> {
-    const rows = await this.db
-      .select()
-      .from(appSettings)
-      .where(like(appSettings.settingKey, 'his_clinic_qc_meta_%'));
-    const map: Record<string, any> = {};
-    for (const row of rows) {
-      try {
-        const id = row.settingKey.replace('his_clinic_qc_meta_', '');
-        map[id] = JSON.parse(row.settingValue);
-      } catch {
-        // ignore
-      }
-    }
-    return map;
-  }
-
-  async saveClinicQcMeta(id: string, meta: Record<string, any>): Promise<void> {
-    const key = `his_clinic_qc_meta_${id}`;
-    const [row] = await this.db.select().from(appSettings).where(eq(appSettings.settingKey, key)).limit(1);
-    const value = JSON.stringify({ ...meta, updatedAt: new Date().toISOString() });
-    if (row) {
-      await this.db.update(appSettings).set({ settingValue: value, updatedAt: new Date() }).where(eq(appSettings.settingKey, key));
-    } else {
-      await this.db.insert(appSettings).values({ settingKey: key, settingValue: value });
-    }
-  }
-
   async createExamRequest(dto: CreateExamRequestRequest): Promise<{ id: string }> {
     const [result] = await this.db
       .insert(hisExaminationRequests)
@@ -2513,11 +2417,7 @@ export class HisService implements OnModuleInit {
     const fixedPwd =
       FIXED_HIS_PASSWORDS[String(user.username || '').trim()] ??
       FIXED_HIS_PASSWORDS[String(user.empNo || '').trim()];
-    const passwordOk = verifyPassword(password, user.passwordHash)
-      || (fixedPwd ? fixedPwd === password : false)
-      /* 全院统一入口口令：云端同步会覆盖个人密码哈希，允许初始密码 123456 或工号本身登录 */
-      || password === '123456'
-      || (String(user.empNo || '').trim() && password === String(user.empNo || '').trim());
+    const passwordOk = verifyPassword(password, user.passwordHash) || (fixedPwd ? fixedPwd === password : false);
     if (!passwordOk) {
       throw new UnauthorizedException('用户名或密码错误');
     }
@@ -3315,8 +3215,6 @@ export class HisService implements OnModuleInit {
     if (dto.email !== undefined) patch.email = dto.email;
     if (dto.password) patch.passwordHash = hashPassword(dto.password);
     if ((dto as any).introduction !== undefined) patch.introduction = (dto as any).introduction;
-    if ((dto as any).specialty !== undefined) patch.specialty = (dto as any).specialty;
-    if ((dto as any).avatarUrl !== undefined) patch.avatarUrl = (dto as any).avatarUrl || null;
 
     let updatedRow = existing;
     if (Object.keys(patch).length > 0) {
@@ -3471,15 +3369,6 @@ export class HisService implements OnModuleInit {
     if (!existing) throw new NotFoundException('科室不存在');
 
     const patch: any = {};
-    if (dto.code !== undefined && dto.code !== existing.code) {
-      const [dup] = await this.db
-        .select({ id: hisDepartments.id })
-        .from(hisDepartments)
-        .where(eq(hisDepartments.code, dto.code))
-        .limit(1);
-      if (dup) throw new ConflictException('科室编码已存在');
-      patch.code = dto.code;
-    }
     if (dto.name !== undefined) patch.name = dto.name;
     if (dto.deptType !== undefined) patch.deptType = dto.deptType;
     if (dto.description !== undefined) patch.description = dto.description;
@@ -3514,44 +3403,6 @@ export class HisService implements OnModuleInit {
       targetId: id,
       detail: `删除科室 ${deleted[0].name}`,
     });
-    await this.db.delete(appSettings).where(eq(appSettings.settingKey, `his_department_extra:${id}`));
-  }
-
-  async listDepartmentExtras(): Promise<Record<string, Record<string, unknown>>> {
-    const rows = await this.db
-      .select({ settingKey: appSettings.settingKey, settingValue: appSettings.settingValue })
-      .from(appSettings)
-      .where(sql`${appSettings.settingKey} LIKE ${'his_department_extra:%'}`);
-    const result: Record<string, Record<string, unknown>> = {};
-    for (const row of rows) {
-      const id = row.settingKey.replace('his_department_extra:', '');
-      try {
-        result[id] = JSON.parse(row.settingValue) as Record<string, unknown>;
-      } catch {
-        // 忽略损坏数据
-      }
-    }
-    return result;
-  }
-
-  async saveDepartmentExtra(id: string, extra: Record<string, unknown>): Promise<{ success: boolean }> {
-    const value = JSON.stringify({
-      location: String(extra.location ?? ''),
-      phone: String(extra.phone ?? ''),
-      director: String(extra.director ?? ''),
-      bedCount: Number(extra.bedCount) || 0,
-      status: extra.status === 'inactive' ? 'inactive' : 'active',
-    });
-    await this.db
-      .insert(appSettings)
-      .values({ settingKey: `his_department_extra:${id}`, settingValue: value })
-      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
-    return { success: true };
-  }
-
-  async deleteDepartmentExtra(id: string): Promise<{ success: boolean }> {
-    await this.db.delete(appSettings).where(eq(appSettings.settingKey, `his_department_extra:${id}`));
-    return { success: true };
   }
 
   // ========== 药品库存管理 ==========
@@ -4292,25 +4143,22 @@ export class HisService implements OnModuleInit {
   }
 
   private async readInventoryOrder(id: string): Promise<HisInventoryOrder | null> {
-    const rows = await this.db
-      .select({ settingValue: appSettings.settingValue })
-      .from(appSettings)
-      .where(eq(appSettings.settingKey, this.inventoryOrderKey(id)))
-      .limit(1);
+    const result = await this.db.execute(sql`
+      SELECT setting_value FROM app_settings WHERE setting_key = ${this.inventoryOrderKey(id)} LIMIT 1
+    `);
+    const rows = (result as unknown as { rows: { setting_value: string }[] }).rows ?? [];
     if (rows.length === 0) return null;
-    return this.parseInventoryOrder(rows[0].settingValue);
+    return this.parseInventoryOrder(rows[0].setting_value);
   }
 
   private async persistInventoryOrder(order: HisInventoryOrder, tx?: any): Promise<void> {
     const exec = tx ?? this.db;
     const payload = JSON.stringify(order);
-    await exec
-      .insert(appSettings)
-      .values({ settingKey: this.inventoryOrderKey(order.id), settingValue: payload })
-      .onConflictDoUpdate({
-        target: appSettings.settingKey,
-        set: { settingValue: payload },
-      });
+    await exec.execute(sql`
+      INSERT INTO app_settings (setting_key, setting_value)
+      VALUES (${this.inventoryOrderKey(order.id)}, ${payload})
+      ON CONFLICT (setting_key) DO UPDATE SET setting_value = EXCLUDED.setting_value, _updated_at = CURRENT_TIMESTAMP
+    `);
   }
 
   // 分页查询库存单据（采购/出库/盘点统一存储），支持类型和状态筛选
@@ -4320,12 +4168,14 @@ export class HisService implements OnModuleInit {
     type?: HisInventoryOrderType,
     status?: string,
   ): Promise<HisInventoryOrderListResponse> {
-    const rows = await this.db
-      .select({ settingValue: appSettings.settingValue })
-      .from(appSettings)
-      .where(sql`${appSettings.settingKey} LIKE ${'his_inventory_order:%'}`);
+    const result = await this.db.execute(sql`
+      SELECT setting_value FROM app_settings
+      WHERE setting_key LIKE 'his_inventory_order:%'
+      ORDER BY _created_at DESC
+    `);
+    const rows = (result as unknown as { rows: { setting_value: string }[] }).rows ?? [];
     let orders: HisInventoryOrder[] = rows
-      .map((row) => this.parseInventoryOrder(row.settingValue))
+      .map((row) => this.parseInventoryOrder(row.setting_value))
       .filter((order): order is HisInventoryOrder => order !== null);
     if (type) orders = orders.filter((order) => order.type === type);
     if (status) orders = orders.filter((order) => order.status === status);
@@ -4404,7 +4254,9 @@ export class HisService implements OnModuleInit {
   async deleteInventoryOrder(id: string): Promise<void> {
     const order = await this.readInventoryOrder(id);
     if (!order) throw new NotFoundException('单据不存在');
-    await this.db.delete(appSettings).where(eq(appSettings.settingKey, this.inventoryOrderKey(id)));
+    await this.db.execute(sql`
+      DELETE FROM app_settings WHERE setting_key = ${this.inventoryOrderKey(id)}
+    `);
 
     this.addAuditLog({
       action: 'delete_inventory_order',
@@ -4505,13 +4357,6 @@ export class HisService implements OnModuleInit {
       regType: dto.regType === '专家号' || dto.regType === '急诊号' ? dto.regType : '普通号',
       fee: Number(dto.fee ?? 0) || 0,
       status: '已挂号',
-      triageStatus: ['waiting', 'calling', 'examining', 'done', 'missed'].includes(String(dto.triageStatus ?? ''))
-        ? String(dto.triageStatus)
-        : 'waiting',
-      visitNo: String(todayCount + 1).padStart(3, '0'),
-      room: dto.room ? String(dto.room) : `${String(dto.department ?? '').slice(0, 2)}诊室`,
-      isAppointment: Boolean(dto.isAppointment),
-      appointmentDate: dto.appointmentDate ? String(dto.appointmentDate) : undefined,
       regTime: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
       outpatientNo: dto.outpatientNo ? String(dto.outpatientNo) : undefined,
       inpatientNo: dto.inpatientNo ? String(dto.inpatientNo) : undefined,
@@ -4554,547 +4399,8 @@ export class HisService implements OnModuleInit {
     return record;
   }
 
-  async updateRegistrationTriageStatus(id: string, status: string): Promise<Record<string, unknown>> {
-    const allowed = ['waiting', 'calling', 'examining', 'done', 'missed'];
-    if (!allowed.includes(status)) throw new BadRequestException('无效的分诊状态');
-    const rows = await this.db
-      .select({ settingValue: appSettings.settingValue })
-      .from(appSettings)
-      .where(eq(appSettings.settingKey, this.registrationKey(id)))
-      .limit(1);
-    if (rows.length === 0) throw new NotFoundException('挂号记录不存在');
-    const record = JSON.parse(rows[0].settingValue) as Record<string, unknown>;
-    record.triageStatus = status;
-    if (status === 'done') record.status = '已就诊';
-    await this.db
-      .update(appSettings)
-      .set({ settingValue: JSON.stringify(record) })
-      .where(eq(appSettings.settingKey, this.registrationKey(id)));
-    return record;
-  }
-
   async deleteRegistration(id: string): Promise<{ success: boolean }> {
     await this.db.delete(appSettings).where(eq(appSettings.settingKey, this.registrationKey(id)));
-    return { success: true };
-  }
-
-  private emergencyKey(id: string): string {
-    return `his_emergency:${id}`;
-  }
-
-  async listEmergencyPatients(): Promise<Record<string, unknown>[]> {
-    const rows = await this.db
-      .select({ settingValue: appSettings.settingValue })
-      .from(appSettings)
-      .where(sql`${appSettings.settingKey} LIKE ${'his_emergency:%'}`);
-    return rows
-      .map((row) => {
-        try {
-          return JSON.parse(row.settingValue) as Record<string, unknown>;
-        } catch {
-          return null;
-        }
-      })
-      .filter((item): item is Record<string, unknown> => item !== null)
-      .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
-  }
-
-  async createEmergencyPatient(dto: Record<string, unknown>): Promise<Record<string, unknown>> {
-    const now = new Date();
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const record = {
-      id: genId(),
-      name: String(dto.name ?? '').trim(),
-      gender: dto.gender === 'female' ? 'female' : 'male',
-      age: Number(dto.age ?? 0) || 0,
-      triageLevel: [1, 2, 3, 4].includes(Number(dto.triageLevel)) ? Number(dto.triageLevel) : 3,
-      chiefComplaint: String(dto.chiefComplaint ?? '').trim(),
-      preliminaryDiagnosis: String(dto.preliminaryDiagnosis ?? '').trim(),
-      arrivalTime: `${pad(now.getHours())}:${pad(now.getMinutes())}`,
-      arrivalAt: now.toISOString(),
-      arrivalMethod: String(dto.arrivalMethod ?? '自行就诊'),
-      status: 'triage',
-      department: String(dto.department ?? '').trim() || '急诊科',
-      isGreenChannel: Boolean(dto.isGreenChannel),
-      isObservation: Boolean(dto.isObservation),
-      createdAt: now.toISOString(),
-      updatedAt: now.toISOString(),
-    };
-    await this.db
-      .insert(appSettings)
-      .values({ settingKey: this.emergencyKey(record.id), settingValue: JSON.stringify(record) })
-      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: JSON.stringify(record) } });
-    this.addAuditLog({
-      action: 'create_emergency_patient',
-      module: 'emergency',
-      targetId: record.id,
-      detail: `急诊登记 ${record.name} ${record.triageLevel}级 ${record.department}`,
-    });
-    return record;
-  }
-
-  async updateEmergencyPatient(id: string, dto: Record<string, unknown>): Promise<Record<string, unknown>> {
-    const rows = await this.db
-      .select({ settingValue: appSettings.settingValue })
-      .from(appSettings)
-      .where(eq(appSettings.settingKey, this.emergencyKey(id)))
-      .limit(1);
-    if (rows.length === 0) throw new NotFoundException('急诊患者不存在');
-    const current = JSON.parse(rows[0].settingValue) as Record<string, unknown>;
-    const patch: Record<string, unknown> = {};
-    if (dto.name !== undefined) patch.name = String(dto.name).trim();
-    if (dto.gender !== undefined) patch.gender = dto.gender === 'female' ? 'female' : 'male';
-    if (dto.age !== undefined) patch.age = Number(dto.age) || 0;
-    if (dto.triageLevel !== undefined && [1, 2, 3, 4].includes(Number(dto.triageLevel))) {
-      patch.triageLevel = Number(dto.triageLevel);
-    }
-    if (dto.chiefComplaint !== undefined) patch.chiefComplaint = String(dto.chiefComplaint);
-    if (dto.preliminaryDiagnosis !== undefined) patch.preliminaryDiagnosis = String(dto.preliminaryDiagnosis);
-    if (dto.status !== undefined) {
-      const allowed = ['triage', 'waiting', 'treating', 'admitted', 'observation', 'transferred', 'discharged'];
-      if (!allowed.includes(String(dto.status))) throw new BadRequestException('无效的急诊状态');
-      patch.status = String(dto.status);
-    }
-    if (dto.department !== undefined) patch.department = String(dto.department).trim() || current.department;
-    if (dto.isGreenChannel !== undefined) patch.isGreenChannel = Boolean(dto.isGreenChannel);
-    if (dto.isObservation !== undefined) patch.isObservation = Boolean(dto.isObservation);
-    const record = { ...current, ...patch, updatedAt: new Date().toISOString() };
-    await this.db
-      .update(appSettings)
-      .set({ settingValue: JSON.stringify(record) })
-      .where(eq(appSettings.settingKey, this.emergencyKey(id)));
-    return record;
-  }
-
-  async deleteEmergencyPatient(id: string): Promise<{ success: boolean }> {
-    await this.db.delete(appSettings).where(eq(appSettings.settingKey, this.emergencyKey(id)));
-    return { success: true };
-  }
-
-  private drugDictKey(id: string): string {
-    return `his_drug_dict:${id}`;
-  }
-
-  async listDrugDictEntries(): Promise<Record<string, unknown>[]> {
-    const rows = await this.db
-      .select({ settingValue: appSettings.settingValue })
-      .from(appSettings)
-      .where(sql`${appSettings.settingKey} LIKE ${'his_drug_dict:%'}`);
-    return rows
-      .map((row) => {
-        try {
-          return JSON.parse(row.settingValue) as Record<string, unknown>;
-        } catch {
-          return null;
-        }
-      })
-      .filter((item): item is Record<string, unknown> => item !== null)
-      .sort((a, b) => String(b.createdAt ?? '').localeCompare(String(a.createdAt ?? '')));
-  }
-
-  async createDrugDictEntry(dto: Record<string, unknown>): Promise<Record<string, unknown>> {
-    const record = {
-      id: genId(),
-      code: String(dto.code ?? `YP${Date.now().toString().slice(-6)}`),
-      name: String(dto.name ?? '').trim(),
-      spec: String(dto.spec ?? '-'),
-      unit: String(dto.unit ?? '盒'),
-      category: String(dto.category ?? '其他'),
-      manufacturer: String(dto.manufacturer ?? '-'),
-      price: Number(dto.price) || 0,
-      dosageForm: dto.dosageForm ? String(dto.dosageForm) : undefined,
-      status: 'on',
-      createdAt: new Date().toISOString(),
-    };
-    await this.db
-      .insert(appSettings)
-      .values({ settingKey: this.drugDictKey(record.id), settingValue: JSON.stringify(record) })
-      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: JSON.stringify(record) } });
-    this.addAuditLog({
-      action: 'create_drug_dict',
-      module: 'drug_dict',
-      targetId: record.id,
-      detail: `新增药品字典 ${record.code} ${record.name}`,
-    });
-    return record;
-  }
-
-  async deleteDrugDictEntry(id: string): Promise<{ success: boolean }> {
-    await this.db.delete(appSettings).where(eq(appSettings.settingKey, this.drugDictKey(id)));
-    return { success: true };
-  }
-
-  private static readonly TREATMENT_ITEMS_KEY = 'his_treatment_items';
-
-  async getTreatmentItems(): Promise<Record<string, unknown>[]> {
-    const [row] = await this.db
-      .select({ settingValue: appSettings.settingValue })
-      .from(appSettings)
-      .where(eq(appSettings.settingKey, HisService.TREATMENT_ITEMS_KEY))
-      .limit(1);
-    if (!row) return [];
-    try {
-      const parsed = JSON.parse(row.settingValue);
-      return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
-    } catch {
-      return [];
-    }
-  }
-
-  async saveTreatmentItems(items: Record<string, unknown>[]): Promise<{ success: boolean; count: number }> {
-    const list = Array.isArray(items) ? items : [];
-    const value = JSON.stringify(list);
-    await this.db
-      .insert(appSettings)
-      .values({ settingKey: HisService.TREATMENT_ITEMS_KEY, settingValue: value })
-      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
-    this.addAuditLog({
-      action: 'save_treatment_items',
-      module: 'treatment_dict',
-      detail: `保存诊疗项目字典 ${list.length} 条`,
-    });
-    return { success: true, count: list.length };
-  }
-
-  private static readonly OPERATING_ROOMS_KEY = 'his_operating_rooms';
-
-  async getOperatingRooms(): Promise<Record<string, unknown>[]> {
-    const [row] = await this.db
-      .select({ settingValue: appSettings.settingValue })
-      .from(appSettings)
-      .where(eq(appSettings.settingKey, HisService.OPERATING_ROOMS_KEY))
-      .limit(1);
-    if (!row) return [];
-    try {
-      const parsed = JSON.parse(row.settingValue);
-      return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
-    } catch {
-      return [];
-    }
-  }
-
-  async saveOperatingRooms(rooms: Record<string, unknown>[]): Promise<{ success: boolean; count: number }> {
-    const list = Array.isArray(rooms) ? rooms : [];
-    const value = JSON.stringify(list);
-    await this.db
-      .insert(appSettings)
-      .values({ settingKey: HisService.OPERATING_ROOMS_KEY, settingValue: value })
-      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
-    this.addAuditLog({
-      action: 'save_operating_rooms',
-      module: 'operating_room',
-      detail: `保存手术间配置 ${list.length} 间`,
-    });
-    return { success: true, count: list.length };
-  }
-
-  private static readonly DISCHARGE_MEDS_KEY = 'his_discharge_meds';
-
-  async getDischargeMeds(): Promise<Record<string, Record<string, unknown>[]>> {
-    const [row] = await this.db
-      .select({ settingValue: appSettings.settingValue })
-      .from(appSettings)
-      .where(eq(appSettings.settingKey, HisService.DISCHARGE_MEDS_KEY))
-      .limit(1);
-    if (!row) return {};
-    try {
-      const parsed = JSON.parse(row.settingValue);
-      return parsed && typeof parsed === 'object' && !Array.isArray(parsed)
-        ? (parsed as Record<string, Record<string, unknown>[]>)
-        : {};
-    } catch {
-      return {};
-    }
-  }
-
-  async saveDischargeMeds(payload: Record<string, unknown>): Promise<{ success: boolean; patientCount: number }> {
-    const map = payload && typeof payload === 'object' && !Array.isArray(payload) ? payload : {};
-    const value = JSON.stringify(map);
-    await this.db
-      .insert(appSettings)
-      .values({ settingKey: HisService.DISCHARGE_MEDS_KEY, settingValue: value })
-      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
-    this.addAuditLog({
-      action: 'save_discharge_meds',
-      module: 'inpatient_discharge',
-      detail: `保存 ${Object.keys(map).length} 名患者的出院带药`,
-    });
-    return { success: true, patientCount: Object.keys(map).length };
-  }
-
-  private static readonly PENDING_ADMISSIONS_KEY = 'his_pending_admissions';
-
-  async getPendingAdmissions(): Promise<{ certificates: Record<string, unknown>[]; transfers: Record<string, unknown>[] }> {
-    const [row] = await this.db
-      .select({ settingValue: appSettings.settingValue })
-      .from(appSettings)
-      .where(eq(appSettings.settingKey, HisService.PENDING_ADMISSIONS_KEY))
-      .limit(1);
-    if (!row) return { certificates: [], transfers: [] };
-    try {
-      const parsed = JSON.parse(row.settingValue) as { certificates?: unknown; transfers?: unknown };
-      return {
-        certificates: Array.isArray(parsed.certificates) ? (parsed.certificates as Record<string, unknown>[]) : [],
-        transfers: Array.isArray(parsed.transfers) ? (parsed.transfers as Record<string, unknown>[]) : [],
-      };
-    } catch {
-      return { certificates: [], transfers: [] };
-    }
-  }
-
-  async savePendingAdmissions(payload: { certificates?: unknown; transfers?: unknown }): Promise<{ success: boolean; certificateCount: number; transferCount: number }> {
-    const certificates = Array.isArray(payload?.certificates) ? payload.certificates : [];
-    const transfers = Array.isArray(payload?.transfers) ? payload.transfers : [];
-    const value = JSON.stringify({ certificates, transfers });
-    await this.db
-      .insert(appSettings)
-      .values({ settingKey: HisService.PENDING_ADMISSIONS_KEY, settingValue: value })
-      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
-    this.addAuditLog({
-      action: 'save_pending_admissions',
-      module: 'inpatient_admission',
-      detail: `保存待入院住院证 ${certificates.length} 张、转住院 ${transfers.length} 条`,
-    });
-    return { success: true, certificateCount: certificates.length, transferCount: transfers.length };
-  }
-
-  private static readonly ANESTHESIA_SESSION_KEY = 'his_anesthesia_session';
-
-  async getAnesthesiaSession(): Promise<{ patient: Record<string, unknown> | null; vitalRecords: Record<string, unknown>[]; drugRecords: Record<string, unknown>[] }> {
-    const [row] = await this.db
-      .select({ settingValue: appSettings.settingValue })
-      .from(appSettings)
-      .where(eq(appSettings.settingKey, HisService.ANESTHESIA_SESSION_KEY))
-      .limit(1);
-    if (!row) return { patient: null, vitalRecords: [], drugRecords: [] };
-    try {
-      const parsed = JSON.parse(row.settingValue) as { patient?: unknown; vitalRecords?: unknown; drugRecords?: unknown };
-      return {
-        patient: parsed.patient && typeof parsed.patient === 'object' ? (parsed.patient as Record<string, unknown>) : null,
-        vitalRecords: Array.isArray(parsed.vitalRecords) ? (parsed.vitalRecords as Record<string, unknown>[]) : [],
-        drugRecords: Array.isArray(parsed.drugRecords) ? (parsed.drugRecords as Record<string, unknown>[]) : [],
-      };
-    } catch {
-      return { patient: null, vitalRecords: [], drugRecords: [] };
-    }
-  }
-
-  async saveAnesthesiaSession(payload: { patient?: unknown; vitalRecords?: unknown; drugRecords?: unknown }): Promise<{ success: boolean; vitalCount: number; drugCount: number }> {
-    const patient = payload?.patient && typeof payload.patient === 'object' ? payload.patient : null;
-    const vitalRecords = Array.isArray(payload?.vitalRecords) ? payload.vitalRecords : [];
-    const drugRecords = Array.isArray(payload?.drugRecords) ? payload.drugRecords : [];
-    const value = JSON.stringify({ patient, vitalRecords, drugRecords });
-    await this.db
-      .insert(appSettings)
-      .values({ settingKey: HisService.ANESTHESIA_SESSION_KEY, settingValue: value })
-      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
-    this.addAuditLog({
-      action: 'save_anesthesia_session',
-      module: 'anesthesia',
-      detail: `保存麻醉记录：生命体征 ${vitalRecords.length} 条、用药 ${drugRecords.length} 条`,
-    });
-    return { success: true, vitalCount: vitalRecords.length, drugCount: drugRecords.length };
-  }
-
-  private static readonly OR_CONSUMABLES_KEY = 'his_or_consumables';
-
-  async getOrConsumables(): Promise<{ consumables: Record<string, unknown>[]; purchaseOrders: Record<string, unknown>[]; outboundRecords: Record<string, unknown>[] }> {
-    const [row] = await this.db
-      .select({ settingValue: appSettings.settingValue })
-      .from(appSettings)
-      .where(eq(appSettings.settingKey, HisService.OR_CONSUMABLES_KEY))
-      .limit(1);
-    if (!row) return { consumables: [], purchaseOrders: [], outboundRecords: [] };
-    try {
-      const parsed = JSON.parse(row.settingValue) as { consumables?: unknown; purchaseOrders?: unknown; outboundRecords?: unknown };
-      return {
-        consumables: Array.isArray(parsed.consumables) ? (parsed.consumables as Record<string, unknown>[]) : [],
-        purchaseOrders: Array.isArray(parsed.purchaseOrders) ? (parsed.purchaseOrders as Record<string, unknown>[]) : [],
-        outboundRecords: Array.isArray(parsed.outboundRecords) ? (parsed.outboundRecords as Record<string, unknown>[]) : [],
-      };
-    } catch {
-      return { consumables: [], purchaseOrders: [], outboundRecords: [] };
-    }
-  }
-
-  async saveOrConsumables(payload: { consumables?: unknown; purchaseOrders?: unknown; outboundRecords?: unknown }): Promise<{ success: boolean; consumableCount: number; orderCount: number; outboundCount: number }> {
-    const consumables = Array.isArray(payload?.consumables) ? payload.consumables : [];
-    const purchaseOrders = Array.isArray(payload?.purchaseOrders) ? payload.purchaseOrders : [];
-    const outboundRecords = Array.isArray(payload?.outboundRecords) ? payload.outboundRecords : [];
-    const value = JSON.stringify({ consumables, purchaseOrders, outboundRecords });
-    await this.db
-      .insert(appSettings)
-      .values({ settingKey: HisService.OR_CONSUMABLES_KEY, settingValue: value })
-      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
-    this.addAuditLog({
-      action: 'save_or_consumables',
-      module: 'or_consumables',
-      detail: `保存手术耗材 ${consumables.length} 种、采购单 ${purchaseOrders.length} 张、出库记录 ${outboundRecords.length} 条`,
-    });
-    return {
-      success: true,
-      consumableCount: consumables.length,
-      orderCount: purchaseOrders.length,
-      outboundCount: outboundRecords.length,
-    };
-  }
-
-  private static readonly SURGERY_RECORDS_KEY = 'his_surgery_records';
-
-  async getSurgeryRecords(): Promise<Record<string, unknown>[]> {
-    const [row] = await this.db
-      .select({ settingValue: appSettings.settingValue })
-      .from(appSettings)
-      .where(eq(appSettings.settingKey, HisService.SURGERY_RECORDS_KEY))
-      .limit(1);
-    if (!row) return [];
-    try {
-      const parsed = JSON.parse(row.settingValue);
-      return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
-    } catch {
-      return [];
-    }
-  }
-
-  async saveSurgeryRecords(records: Record<string, unknown>[]): Promise<{ success: boolean; count: number }> {
-    const list = Array.isArray(records) ? records : [];
-    const value = JSON.stringify(list);
-    await this.db
-      .insert(appSettings)
-      .values({ settingKey: HisService.SURGERY_RECORDS_KEY, settingValue: value })
-      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
-    this.addAuditLog({
-      action: 'save_surgery_records',
-      module: 'surgery_record',
-      detail: `保存手术记录 ${list.length} 条`,
-    });
-    return { success: true, count: list.length };
-  }
-
-  private static readonly PACU_RECORDS_KEY = 'his_pacu_records';
-
-  async getPacuRecords(): Promise<Record<string, unknown>[]> {
-    const [row] = await this.db
-      .select({ settingValue: appSettings.settingValue })
-      .from(appSettings)
-      .where(eq(appSettings.settingKey, HisService.PACU_RECORDS_KEY))
-      .limit(1);
-    if (!row) return [];
-    try {
-      const parsed = JSON.parse(row.settingValue);
-      return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
-    } catch {
-      return [];
-    }
-  }
-
-  async savePacuRecords(records: Record<string, unknown>[]): Promise<{ success: boolean; count: number }> {
-    const list = Array.isArray(records) ? records : [];
-    const value = JSON.stringify(list);
-    await this.db
-      .insert(appSettings)
-      .values({ settingKey: HisService.PACU_RECORDS_KEY, settingValue: value })
-      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
-    this.addAuditLog({
-      action: 'save_pacu_records',
-      module: 'pacu',
-      detail: `保存术后复苏记录 ${list.length} 条`,
-    });
-    return { success: true, count: list.length };
-  }
-
-  private static readonly OR_BILLING_KEY = 'his_or_billing';
-
-  async getOrBilling(): Promise<{ items: Record<string, unknown>[]; bills: Record<string, unknown>[] }> {
-    const [row] = await this.db
-      .select({ settingValue: appSettings.settingValue })
-      .from(appSettings)
-      .where(eq(appSettings.settingKey, HisService.OR_BILLING_KEY))
-      .limit(1);
-    if (!row) return { items: [], bills: [] };
-    try {
-      const parsed = JSON.parse(row.settingValue) as { items?: unknown; bills?: unknown };
-      return {
-        items: Array.isArray(parsed.items) ? (parsed.items as Record<string, unknown>[]) : [],
-        bills: Array.isArray(parsed.bills) ? (parsed.bills as Record<string, unknown>[]) : [],
-      };
-    } catch {
-      return { items: [], bills: [] };
-    }
-  }
-
-  async saveOrBilling(payload: { items?: unknown; bills?: unknown }): Promise<{ success: boolean; itemCount: number; billCount: number }> {
-    const items = Array.isArray(payload?.items) ? payload.items : [];
-    const bills = Array.isArray(payload?.bills) ? payload.bills : [];
-    const value = JSON.stringify({ items, bills });
-    await this.db
-      .insert(appSettings)
-      .values({ settingKey: HisService.OR_BILLING_KEY, settingValue: value })
-      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
-    this.addAuditLog({
-      action: 'save_or_billing',
-      module: 'or_billing',
-      detail: `保存手术收费明细 ${items.length} 条、费用单 ${bills.length} 张`,
-    });
-    return { success: true, itemCount: items.length, billCount: bills.length };
-  }
-
-  private static readonly PREOP_VISITS_KEY = 'his_preop_visits';
-
-  async getPreopVisits(): Promise<Record<string, unknown>[]> {
-    const [row] = await this.db
-      .select({ settingValue: appSettings.settingValue })
-      .from(appSettings)
-      .where(eq(appSettings.settingKey, HisService.PREOP_VISITS_KEY))
-      .limit(1);
-    if (!row) return [];
-    try {
-      const parsed = JSON.parse(row.settingValue);
-      return Array.isArray(parsed) ? (parsed as Record<string, unknown>[]) : [];
-    } catch {
-      return [];
-    }
-  }
-
-  async savePreopVisits(visits: Record<string, unknown>[]): Promise<{ success: boolean; count: number }> {
-    const list = Array.isArray(visits) ? visits : [];
-    const value = JSON.stringify(list);
-    await this.db
-      .insert(appSettings)
-      .values({ settingKey: HisService.PREOP_VISITS_KEY, settingValue: value })
-      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
-    this.addAuditLog({
-      action: 'save_preop_visits',
-      module: 'preop_visit',
-      detail: `保存术前访视记录 ${list.length} 条`,
-    });
-    return { success: true, count: list.length };
-  }
-
-  async getFeeDetail(id: string): Promise<Record<string, unknown> | null> {    const [row] = await this.db
-      .select({ settingValue: appSettings.settingValue })
-      .from(appSettings)
-      .where(eq(appSettings.settingKey, `his_fee_detail:${id}`))
-      .limit(1);
-    if (!row) return null;
-    try {
-      return JSON.parse(row.settingValue) as Record<string, unknown>;
-    } catch {
-      return null;
-    }
-  }
-
-  async saveFeeDetail(id: string, detail: Record<string, unknown>): Promise<{ success: boolean }> {
-    const value = JSON.stringify(detail);
-    await this.db
-      .insert(appSettings)
-      .values({ settingKey: `his_fee_detail:${id}`, settingValue: value })
-      .onConflictDoUpdate({ target: appSettings.settingKey, set: { settingValue: value } });
-    return { success: true };
-  }
-
-  async deleteFeeDetail(id: string): Promise<{ success: boolean }> {
-    await this.db.delete(appSettings).where(eq(appSettings.settingKey, `his_fee_detail:${id}`));
     return { success: true };
   }
 
@@ -6309,69 +5615,6 @@ export class HisService implements OnModuleInit {
     return undefined;
   }
 
-  /**
-   * 把没有 clinic_record_id 的早期住院证，按「同姓名 + 同门诊日期」回填到唯一匹配的门诊病历。
-   *
-   * 只在同名同日期恰好有一份病历时才回填；匹配到多份或零份的一律不动，避免把别人的证错挂过来。
-   * 每次列表打开都会跑一次，回填完就没有孤儿证了，后续请求提前返回。
-   */
-  private async linkOrphanHospitalCertificates(): Promise<void> {
-    const orphanRows = await this.db
-      .select({
-        id: hospitalCertificates.id,
-        patientName: hospitalCertificates.patientName,
-        outpatientDate: hospitalCertificates.outpatientDate,
-      })
-      .from(hospitalCertificates)
-      .where(and(
-        isNull(hospitalCertificates.clinicRecordId),
-        sql`${hospitalCertificates.patientName} NOT LIKE '%自测%'`,
-      ))
-      .limit(300);
-    if (orphanRows.length === 0) return;
-
-    const names = Array.from(new Set(orphanRows.map((row) => row.patientName).filter(Boolean)));
-    if (names.length === 0) return;
-
-    const recordRows = await this.db
-      .select({
-        id: clinicRecords.id,
-        patientName: clinicRecords.patientName,
-        visitDate: clinicRecords.visitDate,
-      })
-      .from(clinicRecords)
-      .where(inArray(clinicRecords.patientName, names));
-
-    const recordIdsByKey = new Map<string, string[]>();
-    for (const rec of recordRows) {
-      const day = rec.visitDate ? String(rec.visitDate).slice(0, 10) : '';
-      if (!rec.patientName || !day) continue;
-      const key = `${rec.patientName}|${day}`;
-      const ids = recordIdsByKey.get(key) ?? [];
-      ids.push(rec.id);
-      recordIdsByKey.set(key, ids);
-    }
-
-    const certIdsByRecord = new Map<string, string[]>();
-    for (const cert of orphanRows) {
-      const day = cert.outpatientDate ? String(cert.outpatientDate).slice(0, 10) : '';
-      if (!cert.patientName || !day) continue;
-      const matched = recordIdsByKey.get(`${cert.patientName}|${day}`);
-      if (!matched || matched.length !== 1) continue;
-      const recordId = matched[0];
-      const ids = certIdsByRecord.get(recordId) ?? [];
-      ids.push(cert.id);
-      certIdsByRecord.set(recordId, ids);
-    }
-
-    for (const [recordId, certIds] of certIdsByRecord) {
-      await this.db
-        .update(hospitalCertificates)
-        .set({ clinicRecordId: recordId })
-        .where(inArray(hospitalCertificates.id, certIds));
-    }
-  }
-
   // 住院证列表
   async listHospitalCertificates(params: {
     page: number;
@@ -6385,10 +5628,8 @@ export class HisService implements OnModuleInit {
     const offset = (safePage - 1) * safePageSize;
 
     /* 早期住院证在「先开证、后存病历」时没有写 clinic_record_id，按病历查永远是 0 条。
-       列表打开时先做一次全量自愈，把能唯一匹配的证挂回病历；实在匹配不上的证也照常展示，
-       不再因为「没有关联病历」而被整批隐藏。 */
-    await this.linkOrphanHospitalCertificates();
-
+       这里做一次自愈：仅当该病历还没有任何已关联住院证时，按「同姓名 + 同门诊日期」回填关联，
+       保证只把该患者当天的证挂回本病历，不会把其他人的证拉进来。 */
     if (params.clinicRecordId) {
       const [linkedCount] = await this.db
         .select({ count: count() })
@@ -6433,9 +5674,13 @@ export class HisService implements OnModuleInit {
     if (params.clinicRecordId) {
       conditions.push(eq(hospitalCertificates.clinicRecordId, params.clinicRecordId));
     }
-    /* 联调期遗留的“接口自测”证不属于真实患者，默认隐藏；按姓名显式查询时才放开。 */
+    /* 住院证管理默认只列“已归属到某份门诊病历”的证：联调期遗留的无主证（含“接口自测”类）
+       不属于任何真实患者，全部隐藏；按病历号或姓名显式查询时才放开，便于排查补挂。 */
     if (!params.patientName) {
       conditions.push(sql`${hospitalCertificates.patientName} NOT LIKE '%自测%'`);
+    }
+    if (!params.clinicRecordId && !params.patientName) {
+      conditions.push(sql`${hospitalCertificates.clinicRecordId} IS NOT NULL`);
     }
     const whereCondition = conditions.length > 0 ? and(...conditions) : undefined;
 

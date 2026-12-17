@@ -6,7 +6,6 @@ import * as api from '@client/src/api';
 import type { HisDepartment, HisOrder } from '@shared/api.interface';
 import { NurseSelect } from '@client/src/components/selectors';
 import type { NurseItem } from '@client/src/components/selectors';
-import { getSignatureByName } from '@client/src/utils/signature-utils';
 import {
   Popover,
   PopoverContent,
@@ -126,9 +125,7 @@ export default function ExecutePage() {
     if (!selectedOrder) return;
     setExecuting(true);
     try {
-      const nurseName = selectedNurse?.name || '';
-      const nurseSignatureUrl = nurseName ? getSignatureByName(nurseName, 'nurse') : '';
-      await api.his.executeOrder(selectedOrder.id, nurseName, nurseSignatureUrl);
+      await api.his.executeOrder(selectedOrder.id, selectedNurse?.name || '');
       toast.success('医嘱执行成功');
       setConfirmOpen(false);
       setSelectedOrder(null);

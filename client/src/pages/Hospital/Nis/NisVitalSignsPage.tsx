@@ -44,7 +44,7 @@ interface VitalRecord {
 const INITIAL_RECORDS: VitalRecord[] = [];
 const VITAL_SIGNS_STORAGE_KEY = 'nis_vital_signs';
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function NisVitalSignsPage() {

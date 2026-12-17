@@ -59,7 +59,7 @@ export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
             网站维护中
           </h1>
           <p className="text-[15px] text-gray-500 leading-relaxed">
-            心理测评助手正在进行系统维护，暂不可用。
+            心理测评正在进行系统维护，暂不可用。
             <br />
             给您带来不便，敬请谅解。
           </p>

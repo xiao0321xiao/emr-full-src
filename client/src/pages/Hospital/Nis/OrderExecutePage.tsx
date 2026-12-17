@@ -283,7 +283,7 @@ export default function OrderExecutePage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   /* 护士名单 + 当前执行护士：医嘱单签名必须落到具体护士，不能用固定占位名 */
   const [nurseOptions, setNurseOptions] = useState<NurseOption[]>([]);
-  const [activeNurse, setActiveNurse] = useState<string>(NURSE_NAME);
+  const [activeNurse, setActiveNurse] = useState<string>('');
   const listRef = useRef<HTMLDivElement>(null);
 
   /* 操作成功后把列表滚动回顶部：护士做完一条/一批，新结果直接出现在最上方，不用手动回滚 */
@@ -317,7 +317,13 @@ export default function OrderExecutePage() {
         if (added > 0) toast.info(`新增 ${added} 条医嘱，请核对`);
       }
       ordersInitedRef.current = true;
-      setOrders(merged);
+      /* 历史数据里的占位执行人「当班护士」不等于真实签名：统一清空，
+         让这些医嘱重新进入未签名/可补签列表，避免看起来已签但实际无签名。 */
+      setOrders(merged.map((o) => (
+        String(o.nurseName || '').trim() === NURSE_NAME
+          ? { ...o, nurseName: '', nurseSignatureUrl: undefined }
+          : o
+      )));
       setLoadError('');
     } catch (err: any) {
       setOrders(localDrafts);
@@ -404,12 +410,12 @@ export default function OrderExecutePage() {
           name: String(u.realName || u.real_name || u.name || u.username || '').trim(),
           signatureUrl: u.signatureUrl || u.signature_url || undefined,
         }))
-        .filter((n: NurseOption) => n.name);
+        .filter((n: NurseOption) => n.name && n.name !== NURSE_NAME);
       const dedup = Array.from(new Map(list.map((n) => [n.name, n])).values());
       dedup.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
       setNurseOptions(dedup);
     } catch {
-      /* 护士档案不可用时不阻断执行，保留默认占位名 */
+      /* 护士档案不可用时不阻断页面，但执行前仍必须手动填写实名护士 */
     }
   };
 
@@ -533,7 +539,7 @@ export default function OrderExecutePage() {
   const requireNamedNurse = () => {
     const name = String(activeNurse || '').trim();
     if (!name || name === NURSE_NAME) {
-      toast.error('请先在右上角选择或填写执行护士姓名：护理记录需实名');
+      toast.error('请先在右上角选择执行护士（必须选择具体护士，不能用“当班护士”）');
       return false;
     }
     return true;
@@ -938,14 +944,11 @@ ${headerHtml}
             <User className="w-4 h-4 text-slate-400" />
             <span className="text-xs text-slate-500 whitespace-nowrap">执行护士</span>
             {nurseOptions.length > 0 ? (
-              <Select value={activeNurse} onValueChange={setActiveNurse}>
+              <Select value={activeNurse || undefined} onValueChange={setActiveNurse}>
                 <SelectTrigger className="h-7 w-[120px] border-0 shadow-none px-1 text-sm text-slate-700 focus:ring-0">
                   <SelectValue placeholder="选择护士" />
                 </SelectTrigger>
                 <SelectContent className="max-h-[320px]">
-                  {!nurseOptions.some((n) => n.name === activeNurse) && (
-                    <SelectItem value={activeNurse}>{activeNurse}</SelectItem>
-                  )}
                   {nurseOptions.map((n) => (
                     <SelectItem key={n.name} value={n.name}>{n.name}</SelectItem>
                   ))}
@@ -953,7 +956,7 @@ ${headerHtml}
               </Select>
             ) : (
               <Input
-                value={activeNurse === NURSE_NAME ? '' : activeNurse}
+                value={activeNurse}
                 onChange={(e) => setActiveNurse(e.target.value)}
                 placeholder="输入护士姓名"
                 className="h-7 w-[120px] border-0 shadow-none px-1 text-sm text-slate-700"

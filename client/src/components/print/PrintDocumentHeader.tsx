@@ -39,7 +39,7 @@ export interface PrintHeaderProps {
   cnEnGap?: number;
 }
 
-const DEFAULT_HOSPITAL_NAME = '奶龙国第一人民医院';
+const DEFAULT_HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const DEFAULT_HOSPITAL_EN_NAME = DEFAULT_HOSPITAL_EN;
 const DEFAULT_CN_FONT = 'SimHei, "微软雅黑", "黑体", sans-serif';
 const DEFAULT_EN_FONT = "'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif";
@@ -223,69 +223,27 @@ export function PrintDocumentHeader({
 
   return (
     <div ref={containerRef} className={className} style={{ position: 'relative', marginBottom: 12, width: '100%' }}>
-      <div
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: '8px',
-          width: '100%',
-        }}
-      >
-        {showEmblem && (
-          <Image
-            src={nailongEmblem}
-            alt="院徽"
-            placeholder="empty"
-            className="!bg-transparent"
-            style={{
-              width: emblemSize,
-              height: emblemSize,
-              maxWidth: emblemSize,
-              maxHeight: emblemSize,
-              minWidth: emblemSize,
-              minHeight: emblemSize,
-              borderRadius: '50%',
-              objectFit: 'cover',
-              flexShrink: 0,
-              display: 'block',
-              backgroundColor: 'transparent',
-            }}
-          />
-        )}
-        <div
-          ref={(el) => {
-            if (el) {
-              (cnRef as React.MutableRefObject<HTMLDivElement | null>).current =
-                el.querySelector<HTMLDivElement>('.print-header-cn');
-              (enRef as React.MutableRefObject<HTMLDivElement | null>).current =
-                el.querySelector<HTMLDivElement>('.print-header-en');
-            }
-          }}
+      <div style={{ position: 'relative', width: '100%' }}>
+        <img
+          src="/hospital-header.png"
+          alt="医院院徽与院名"
           style={{
-            display: 'flex',
-            flexDirection: 'column',
-            alignItems: 'center',
-            justifyContent: 'center',
-            flexShrink: 0,
-            minWidth: 0,
+            display: 'block',
+            width: 'calc(100% - 120px)',
+            maxWidth: 540,
+            height: 'auto',
+            aspectRatio: '689 / 85',
+            objectFit: 'contain',
+            margin: '0 auto',
           }}
-        >
-          <div className="print-header-cn" ref={cnRef} style={cnFontStyle}>
-            {hospitalName}
-          </div>
-          <div className="print-header-en" ref={enRef} style={enFontStyle}>
-            {resolvedHospitalEn}
-          </div>
-        </div>
+        />
         {rightContent && (
           <div
             style={{
               position: 'absolute',
               right: 0,
-              top: '50%',
-              transform: 'translateY(-50%)',
-              fontSize: 13,
+              bottom: 0,
+              fontSize: 12,
               color: '#333',
               textAlign: 'right',
             }}

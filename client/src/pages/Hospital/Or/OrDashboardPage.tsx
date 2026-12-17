@@ -1,5 +1,4 @@
-import { useState, useEffect } from 'react';
-import { getOperatingRooms, listSurgeryRequests } from '@client/src/api/his';
+import { useLocalStorage } from './utils/useLocalStorage';
 import { INITIAL_ROOMS } from './constants';
 import {
   LayoutDashboard,
@@ -95,52 +94,11 @@ function StatCard({ icon, value, label, iconBg, iconColor }: StatCardProps) {
 }
 
 export default function OrDashboardPage() {
-  const [roomSource, setRoomSource] = useState<{ id: string; code: string; name: string; status: string }[]>(INITIAL_ROOMS);
-  const [surgerySource, setSurgerySource] = useState<TodaySurgery[]>([]);
+  const [storedSurgeries] = useLocalStorage<{ id: string; room: string; startTime: string; duration: number; patient: string; surgery: string; surgeon: string; type: string; anesthesiaType: string; surgeryDate?: string }[]>('or_surgeries', SEED_SURGERIES);
+  const [storedRooms] = useLocalStorage<{ id: string; code: string; name: string; status: string }[]>('or_rooms', INITIAL_ROOMS);
 
-  useEffect(() => {
-    let cancelled = false;
-    const now = new Date();
-    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
-    Promise.all([getOperatingRooms(), listSurgeryRequests({ page: 1, pageSize: 500 })])
-      .then(([roomsData, requests]) => {
-        if (cancelled) return;
-        const nextRooms = Array.isArray(roomsData)
-          ? (roomsData as unknown as { id: string; code: string; name: string; status: string }[])
-          : [];
-        if (nextRooms.length > 0) setRoomSource(nextRooms);
-        const items = requests.items || [];
-        const mapped: TodaySurgery[] = [];
-        for (const r of items) {
-          if ((r.scheduledDate || '') !== today) continue;
-          let status: TodaySurgery['status'] = 'pending';
-          if (r.status === 'completed') status = 'completed';
-          else if (r.status === 'in_progress') status = 'ongoing';
-          else if (r.status === 'scheduled' || r.status === 'approved') status = 'preparing';
-          mapped.push({
-            id: r.id,
-            time: r.scheduledTime || '',
-            room: r.room || '',
-            patient: r.patientName || '',
-            surgery: r.surgeryName || '',
-            surgeon: r.surgeonName || '',
-            status,
-            duration: r.estimatedDuration ? `${r.estimatedDuration}h` : '',
-            type: r.surgeryType === 'emergency' ? '急诊手术' : '择期手术',
-          });
-        }
-        setSurgerySource(mapped);
-      })
-      .catch(() => {
-        if (!cancelled) setSurgerySource([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  const rooms = roomSource.map(toDashboardRoom);
-  const surgeries = surgerySource;
+  const rooms = storedRooms.map(toDashboardRoom);
+  const surgeries = storedSurgeries.map(toDashboardSurgery);
 
   const activeCount = rooms.filter((r) => r.status === 'active').length;
   const completedCount = surgeries.filter((s) => s.status === 'completed').length;

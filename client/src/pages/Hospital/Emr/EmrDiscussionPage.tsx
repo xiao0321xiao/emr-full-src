@@ -1,6 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
 import { formatAge } from '@shared/utils/age';
-import { formatPatientLine } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   MessageSquare,
@@ -28,6 +27,7 @@ import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument, escapePrintHtml } from './utils/print-utils';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { formatCnDateTimeFull, formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { Image } from '@client/src/components/ui/image';
 import { useEmrPatientSafe } from './EmrPatientContext';
@@ -50,7 +50,7 @@ interface DiscussionRecord {
 
 const INITIAL_RECORDS: DiscussionRecord[] = [];
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function EmrDiscussionPage() {
@@ -143,7 +143,7 @@ export default function EmrDiscussionPage() {
       toast.error('请选择签名医生');
       return;
     }
-    const sigTime = new Date().toLocaleString('zh-CN', { hour12: false });
+    const sigTime = formatIsoDateTimeFull(new Date());
     const newRecord: DiscussionRecord = {
       id: `D-${Date.now()}`,
       date: sigTime,
@@ -176,6 +176,10 @@ export default function EmrDiscussionPage() {
     const emblemUrl = typeof window !== 'undefined'
       ? new URL(nailongEmblem, window.location.href).href
       : nailongEmblem;
+    const deptName = String(patient?.department || '').replace(/[一二三四五六七八九十]+病区$/g, '');
+    const wardName = patient?.ward || (patient?.department ? `${patient.department}病区` : '');
+    const admissionDate = String(patient?.admissionDate || '').slice(0, 10);
+    const dischargeDate = String(patient?.dischargeDate || '').slice(0, 10);
 
     const recordsHtml = records.length === 0
       ? '<p class="print-empty">暂无疑难病例讨论记录</p>'
@@ -187,7 +191,7 @@ export default function EmrDiscussionPage() {
                 第 ${idx + 1} 次讨论：${escapePrintHtml(record.topic)}
               </div>
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px 20px;font-size:13px;color:#475569;margin-bottom:12px;">
-                <div>讨论时间：${record.date}</div>
+                <div>讨论时间：${formatCnDateTimeFull(record.date)}</div>
                 <div>讨论地点：${escapePrintHtml(record.location)}</div>
                 <div>主持人：${escapePrintHtml(record.chairman)}</div>
                 <div>参加人员：${record.attendees.map((a: string) => escapePrintHtml(a)).join('、')}</div>
@@ -205,7 +209,7 @@ export default function EmrDiscussionPage() {
                 <pre class="print-pre">${escapePrintHtml(record.conclusion)}</pre>
               </div>
               <div class="print-note-sign">
-                <span style="font-size:12px;color:#64748b;margin-right:12px;">${record.signatureTime || record.date}</span>
+                <span style="font-size:12px;color:#64748b;margin-right:12px;">${formatCnDateTimeFull(record.signatureTime || record.date)}</span>
                 <div class="print-note-sign-row">
                   <span style="font-size:13px;color:#334155;margin-right:8px;">主持人：${escapePrintHtml(record.chairman)}</span>
                   <span class="print-note-sign-img"><img src="${sigUrl}" alt="签名" /></span>
@@ -222,13 +226,14 @@ export default function EmrDiscussionPage() {
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
+  .std-head { text-align: center; }
+  .std-hospital { display: flex; align-items: center; justify-content: center; gap: 10px; }
   .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
-  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
+  .std-hname { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
+  .std-hen { font-size: 10px; color: #64748b; letter-spacing: 0.2em; margin-top: 2px; font-family: Georgia, serif; }
+  .std-title { font-size: 22px; font-weight: bold; color: #1e293b; margin: 8px 0 10px 0; letter-spacing: 0.15em; }
+  .std-info { text-align: left; font-size: 12.5px; line-height: 1.95; color: #000; border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 3px 0; margin-bottom: 14px; }
+  .std-info > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
   .print-note-item { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px dashed #cbd5e1; }
@@ -242,21 +247,20 @@ export default function EmrDiscussionPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  <div class="print-header">
-    <div class="print-logo-wrap">
+  <div class="std-head">
+    <div class="std-hospital">
       <img src="${emblemUrl}" class="print-logo" alt="院徽" />
       <div>
-        <div class="print-hospital-name">${hName}</div>
-        <div class="print-hospital-en">${hEn}</div>
+        <div class="std-hname">${hName}</div>
+        <div class="std-hen">${hEn}</div>
       </div>
     </div>
-    <div class="print-patient-info">
-      <div>姓名：${escapePrintHtml(patient?.name || '')} &nbsp; 性别：${escapePrintHtml(patient?.gender || '')} &nbsp; 年龄：${formatAge(patient?.age)}</div>
-      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo }, { escape: true })}</div>
+    <div class="std-title">疑难病例讨论记录</div>
+    <div class="std-info">
+      <div>姓名：${escapePrintHtml(patient?.name || '')}　性别：${escapePrintHtml(patient?.gender || '')}　年龄：${formatAge(patient?.age)}　科别：${escapePrintHtml(deptName)}　病区：${escapePrintHtml(wardName)}　床号：${escapePrintHtml(patient?.bedNo || '')}</div>
+      <div>住院号：${escapePrintHtml(patient?.patientNo || '')}　入院日期：${escapePrintHtml(admissionDate)}　出院日期：${escapePrintHtml(dischargeDate)}</div>
     </div>
   </div>
-  <div style="width:100%;height:2px;background:#1f2937;margin:12px 0 20px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
-  <h1 class="print-title">疑难病例讨论记录</h1>
   <div class="print-body">${recordsHtml}</div>
 </body></html>
     `;
@@ -483,7 +487,7 @@ export default function EmrDiscussionPage() {
                   </span>
                   <span className="flex items-center gap-1">
                     <Calendar className="w-3.5 h-3.5" />
-                    {record.date}
+                    {formatCnDateTimeFull(record.date)}
                   </span>
                 </div>
               </div>
@@ -531,7 +535,7 @@ export default function EmrDiscussionPage() {
               </div>
             </div>
             <div className="flex justify-end items-end gap-3 mt-4 pt-3 border-t border-slate-100">
-              <span className="text-xs text-slate-400">{record.signatureTime || record.date}</span>
+              <span className="text-xs text-slate-400">{formatCnDateTimeFull(record.signatureTime || record.date)}</span>
               <div className="flex items-center gap-3 border-b border-slate-500 pb-0.5" style={{ minWidth: '200px' }}>
                 <span className="text-sm font-medium text-slate-700 flex-shrink-0">主持人：{record.chairman}</span>
                 <div className="overflow-hidden flex-shrink-0" style={{ width: '80px', height: '28px' }}>

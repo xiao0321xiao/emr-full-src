@@ -35,7 +35,15 @@ import {
   SelectContent,
   SelectItem,
 } from '@client/src/components/ui/select';
-import { PatientSelect } from '@client/src/components/selectors';
+import { PatientSelect, NurseSelect } from '@client/src/components/selectors';
+import type { Patient } from '@client/src/data/patients';
+import { formatAge } from '@shared/utils/age';
+import {
+  NursingRecordEditor,
+  buildNursingRecordSheetHtml,
+  emptyNursingRecordRow,
+  type NursingRecordRow,
+} from '@client/src/components/nursing/NursingRecordSheet';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { Label } from '@client/src/components/ui/label';
 import {
@@ -47,20 +55,28 @@ import {
 } from '@client/src/components/ui/dialog';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { useEmrPatientSafe } from '../Emr/EmrPatientContext';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+import { getAllGlobalPatients } from '@client/src/utils/patient-store';
 
 
 interface DocItem {
   id: string;
   patient: string;
+  patientNo?: string;
+  inpatientNo?: string;
+  gender?: string;
+  age?: number;
+  department?: string;
   bed: string;
   type: string;
   time: string;
   nurse: string;
   status: 'completed' | 'draft';
   content: string;
+  rows?: NursingRecordRow[];
 }
 
 interface TemplateItem {
@@ -69,19 +85,37 @@ interface TemplateItem {
   category: string;
 }
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 function loadNursingDocs(): DocItem[] {
   try {
     const raw = localStorage.getItem('nis_nursing_docs');
-    return raw ? (JSON.parse(raw) as DocItem[]) : [];
+    const list = raw ? (JSON.parse(raw) as DocItem[]) : [];
+    const all = getAllGlobalPatients();
+    const uuidLike = /^[0-9a-f]{8}-[0-9a-f]{4}-/i;
+    return list.map((doc) => {
+      if (!doc.patient || !uuidLike.test(doc.patient)) return doc;
+      const hit = all.find((p) => p.id === doc.patient);
+      if (!hit) return doc;
+      return {
+        ...doc,
+        patient: hit.name,
+        patientNo: doc.patientNo || hit.patientNo || '',
+        inpatientNo: doc.inpatientNo || hit.inpatientNo || '',
+        gender: doc.gender || hit.gender || '',
+        age: doc.age || hit.age || 0,
+        department: doc.department || hit.department || '',
+        bed: doc.bed && doc.bed !== '—' ? doc.bed : hit.bedNo || '—',
+      };
+    });
   } catch {
     return [];
   }
 }
 
 const NURSING_TEMPLATES: TemplateItem[] = [
+  { id: 'T000', name: '患者护理记录单', category: '护理记录' },
   { id: 'T001', name: '一般护理记录单', category: '护理记录' },
   { id: 'T002', name: '特级护理记录单', category: '护理记录' },
   { id: 'T003', name: '一级护理记录单', category: '护理记录' },
@@ -95,12 +129,16 @@ const NURSING_TEMPLATES: TemplateItem[] = [
 
 export default function NursingDocPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
+  const [globalPatient, setGlobalPatient] = useEmrPatientSafe();
   const [activeTab, setActiveTab] = useState('records');
   const [showEditor, setShowEditor] = useState(false);
   const [viewMode, setViewMode] = useState(false);
   const [selectedType, setSelectedType] = useState('一般护理记录单');
   const [docContent, setDocContent] = useState('');
+  const [recordRows, setRecordRows] = useState<NursingRecordRow[]>([emptyNursingRecordRow()]);
   const [selectedPatient, setSelectedPatient] = useState('');
+  const [selectedPatientMeta, setSelectedPatientMeta] = useState<Patient | null>(null);
+  const [selectedNurse, setSelectedNurse] = useState('张护士');
   const [searchKeyword, setSearchKeyword] = useState('');
   const [docs, setDocs] = useState<DocItem[]>(() => loadNursingDocs());
 
@@ -129,10 +167,14 @@ export default function NursingDocPage() {
   ];
 
   const openNewEditor = (typeName?: string) => {
+    const nurse = currentNurseName;
     setEditingDoc(null);
     setSelectedType(typeName || '一般护理记录单');
     setDocContent('');
-    setSelectedPatient('');
+    setSelectedNurse(nurse);
+    setRecordRows([{ ...emptyNursingRecordRow(), signature: nurse }]);
+    setSelectedPatient(globalPatient?.name || '');
+    setSelectedPatientMeta(globalPatient || null);
     setShowEditor(true);
   };
 
@@ -141,13 +183,97 @@ export default function NursingDocPage() {
     setViewMode(true);
   };
 
+  /** 把任意护理文书转换成湘雅二版“患者护理记录单”的一行，保证单独查看与全部查看同一模板 */
+  const docToNursingRow = (doc: DocItem): NursingRecordRow => {
+    const rawTime = String(doc.time || '').replace(/\//g, '-');
+    const [datePart, timePart] = rawTime.split(/\s+/);
+    return {
+      ...emptyNursingRecordRow(),
+      date: datePart || '',
+      time: (timePart || '').slice(0, 8),
+      nursingNote: String(doc.content || '').replace(/^护理记录\s+\d+\s+行$/, ''),
+      signature: doc.nurse || '',
+    };
+  };
+
+  /** 查看该患者全部护理文书：合并全部记录，统一套用湘雅二医院患者护理记录单模板 */
+  const openViewAll = (patientName: string) => {
+    const patientDocs = docs.filter((d) => d.patient === patientName);
+    if (!patientDocs.length) {
+      toast.info('该患者暂无护理文书');
+      return;
+    }
+    const first = patientDocs[0];
+    const mergedRows = patientDocs.flatMap((doc) =>
+      doc.rows && doc.rows.length ? doc.rows : [docToNursingRow(doc)]
+    );
+    setViewDoc({
+      ...first,
+      id: 'ALL',
+      type: '患者护理记录单',
+      time: '全部记录',
+      content: '',
+      rows: mergedRows,
+    });
+    setViewMode(true);
+  };
+
   const openEditDialog = (doc: DocItem) => {
+    const nurse = doc.nurse || currentNurseName;
     setEditingDoc(doc);
     setSelectedType(doc.type);
     setDocContent(doc.content);
+    setSelectedNurse(nurse);
+    setRecordRows(
+      doc.rows && doc.rows.length
+        ? doc.rows.map((row) => ({ ...row, signature: row.signature || nurse }))
+        : [{ ...emptyNursingRecordRow(), signature: nurse }]
+    );
     setSelectedPatient(doc.patient);
+    setSelectedPatientMeta({
+      id: getAllGlobalPatients().find((p) => p.name === doc.patient)?.id || '',
+      patientNo: doc.patientNo || '',
+      inpatientNo: doc.inpatientNo || doc.patientNo || '',
+      name: doc.patient,
+      gender: (doc.gender as Patient['gender']) || '男',
+      age: doc.age || 0,
+      bedNo: doc.bed,
+      department: doc.department || '',
+    } as Patient);
     setShowEditor(true);
   };
+
+  const isSheetRecord = selectedType === '患者护理记录单';
+
+  const currentNurseName = (() => {
+    try {
+      const staff = JSON.parse(localStorage.getItem('nis_current_staff') || 'null');
+      return staff?.name || '张护士';
+    } catch {
+      return '张护士';
+    }
+  })();
+
+  const handleNurseChange = (name: string) => {
+    const next = String(name || '').trim();
+    if (!next) return;
+    setSelectedNurse(next);
+    setRecordRows((prev) =>
+      prev.map((row) =>
+        !row.signature || row.signature === selectedNurse ? { ...row, signature: next } : row
+      )
+    );
+  };
+
+  const patientSnapshot = () => ({
+    patient: selectedPatient || '未指定患者',
+    patientNo: selectedPatientMeta?.patientNo || '',
+    inpatientNo: selectedPatientMeta?.inpatientNo || selectedPatientMeta?.patientNo || '',
+    gender: selectedPatientMeta?.gender || '',
+    age: selectedPatientMeta?.age || 0,
+    department: selectedPatientMeta?.department || '',
+    bed: selectedPatientMeta?.bedNo || '—',
+  });
 
   const handleSaveDraft = () => {
     const now = new Date().toLocaleString('zh-CN');
@@ -155,7 +281,7 @@ export default function NursingDocPage() {
       setDocs((prev) =>
         prev.map((d) =>
           d.id === editingDoc.id
-            ? { ...d, content: docContent, type: selectedType, patient: selectedPatient, time: now, status: 'draft' }
+            ? { ...d, ...patientSnapshot(), nurse: selectedNurse || d.nurse, content: isSheetRecord ? `护理记录 ${recordRows.length} 行` : docContent, rows: isSheetRecord ? recordRows : d.rows, type: selectedType, time: now, status: 'draft' }
             : d
         )
       );
@@ -163,13 +289,13 @@ export default function NursingDocPage() {
     } else {
       const newDoc: DocItem = {
         id: `D${Date.now()}`,
-        patient: selectedPatient || '未指定患者',
-        bed: '—',
+        ...patientSnapshot(),
         type: selectedType,
         time: now,
-        nurse: '张护士',
+        nurse: selectedNurse || currentNurseName,
         status: 'draft',
-        content: docContent,
+        content: isSheetRecord ? `护理记录 ${recordRows.length} 行` : docContent,
+        rows: isSheetRecord ? recordRows : undefined,
       };
       setDocs((prev) => [newDoc, ...prev]);
       toast.success('草稿已保存');
@@ -178,7 +304,11 @@ export default function NursingDocPage() {
   };
 
   const handleSubmit = () => {
-    if (!docContent.trim()) {
+    if (isSheetRecord && !selectedPatient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    if (!isSheetRecord && !docContent.trim()) {
       toast.error('请填写护理记录内容');
       return;
     }
@@ -187,7 +317,7 @@ export default function NursingDocPage() {
       setDocs((prev) =>
         prev.map((d) =>
           d.id === editingDoc.id
-            ? { ...d, content: docContent, type: selectedType, patient: selectedPatient, time: now, status: 'completed' }
+            ? { ...d, ...patientSnapshot(), nurse: selectedNurse || d.nurse, content: isSheetRecord ? `护理记录 ${recordRows.length} 行` : docContent, rows: isSheetRecord ? recordRows : d.rows, type: selectedType, time: now, status: 'completed' }
             : d
         )
       );
@@ -195,13 +325,13 @@ export default function NursingDocPage() {
     } else {
       const newDoc: DocItem = {
         id: `D${Date.now()}`,
-        patient: selectedPatient || '未指定患者',
-        bed: '—',
+        ...patientSnapshot(),
         type: selectedType,
         time: now,
-        nurse: '张护士',
+        nurse: selectedNurse || currentNurseName,
         status: 'completed',
-        content: docContent,
+        content: isSheetRecord ? `护理记录 ${recordRows.length} 行` : docContent,
+        rows: isSheetRecord ? recordRows : undefined,
       };
       setDocs((prev) => [newDoc, ...prev]);
       toast.success(`${selectedType} 已保存提交`);
@@ -286,7 +416,13 @@ export default function NursingDocPage() {
                               <div className="w-7 h-7 rounded-full bg-blue-100 flex items-center justify-center">
                                 <User className="w-4 h-4 text-blue-600" />
                               </div>
-                              <span className="font-medium text-slate-800">{doc.patient}</span>
+                              <span
+                                className="font-medium text-slate-800 cursor-pointer hover:text-blue-600"
+                                onClick={() => openViewAll(doc.patient)}
+                                title="查看该患者全部护理文书"
+                              >
+                                {doc.patient}
+                              </span>
                             </div>
                           </td>
                           <td className="px-4 py-3 text-slate-600">{doc.bed}</td>
@@ -312,6 +448,13 @@ export default function NursingDocPage() {
                               >
                                 <Eye className="w-3.5 h-3.5" />
                                 查看
+                              </button>
+                              <button
+                                className="text-sm text-indigo-600 hover:text-indigo-700 inline-flex items-center gap-1"
+                                onClick={() => openViewAll(doc.patient)}
+                              >
+                                <Eye className="w-3.5 h-3.5" />
+                                查看全部
                               </button>
                               <button
                                 className="text-sm text-amber-600 hover:text-amber-700 inline-flex items-center gap-1"
@@ -362,28 +505,32 @@ export default function NursingDocPage() {
 
       {/* 文书编辑器弹窗 */}
       <Dialog open={showEditor} onOpenChange={setShowEditor}>
-        <DialogContent className="max-w-4xl max-h-[85vh] flex flex-col">
-          <DialogHeader className="border-b border-slate-200 pb-3">
+        <DialogContent className={isSheetRecord ? 'max-sm:max-w-[98vw] max-w-[1180px] w-[98vw] h-[84vh] max-h-[84vh] p-0 gap-0 overflow-hidden flex flex-col' : 'max-w-4xl max-h-[85vh] flex flex-col'}>
+          <DialogHeader className={isSheetRecord ? 'shrink-0 border-b border-slate-200 px-6 py-4' : 'border-b border-slate-200 pb-3'}>
             <div className="flex items-center gap-2">
               <FileCheck className="w-5 h-5 text-blue-600" />
               <DialogTitle>{selectedType}</DialogTitle>
             </div>
           </DialogHeader>
-          <div className="flex-1 overflow-y-auto space-y-4 py-2">
+          <div className={isSheetRecord ? 'flex-1 min-h-0 overflow-y-auto space-y-4 px-6 py-3' : 'flex-1 overflow-y-auto space-y-4 py-2'}>
             {/* 基本信息 */}
-            <div className="grid grid-cols-4 gap-4 bg-slate-50 p-3 rounded-lg text-sm">
+            <div className="grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-3 text-sm md:grid-cols-4">
               <div>
                 <Label className="text-xs text-slate-400">患者姓名</Label>
                 <PatientSelect
-                  value={selectedPatient}
-                  onChange={(p) => setSelectedPatient(p.id)}
+                  value={selectedPatientMeta?.id || ''}
+                  onChange={(p) => {
+                    setSelectedPatient(p.name);
+                    setSelectedPatientMeta(p);
+                    setGlobalPatient(p);
+                  }}
                   placeholder="请选择患者"
                   width="100%"
                 />
               </div>
               <div>
                 <Label className="text-xs text-slate-400">床号</Label>
-                <div className="text-slate-700 mt-1">—</div>
+                <div className="text-slate-700 mt-1">{selectedPatientMeta?.bedNo || '—'}</div>
               </div>
               <div>
                 <Label className="text-xs text-slate-400">记录时间</Label>
@@ -391,10 +538,25 @@ export default function NursingDocPage() {
               </div>
               <div>
                 <Label className="text-xs text-slate-400">责任护士</Label>
-                <div className="text-slate-700 mt-1">张护士</div>
+                <div className="mt-1">
+                  <NurseSelect
+                    value={selectedNurse}
+                    onChange={(nurse) => handleNurseChange(nurse.name)}
+                    placeholder="选择责任护士"
+                    width="100%"
+                  />
+                </div>
               </div>
             </div>
 
+            {isSheetRecord ? (
+              <NursingRecordEditor
+                rows={recordRows}
+                onChange={setRecordRows}
+                defaultSignature={selectedNurse}
+              />
+            ) : (
+              <>
             {/* 生命体征 */}
             <div>
               <h4 className="text-sm font-bold text-slate-700 mb-2 border-l-4 border-blue-500 pl-2">生命体征</h4>
@@ -507,8 +669,10 @@ export default function NursingDocPage() {
                 ))}
               </div>
             </div>
+              </>
+            )}
           </div>
-          <DialogFooter className="border-t border-slate-200 pt-3">
+          <DialogFooter className={isSheetRecord ? 'shrink-0 border-t border-slate-200 px-6 py-3' : 'border-t border-slate-200 pt-3'}>
             <Button variant="outline" onClick={() => setShowEditor(false)}>
               <X className="w-4 h-4 mr-1" />
               取消
@@ -532,8 +696,9 @@ export default function NursingDocPage() {
           setViewMode(open);
           if (!open) setViewDoc(null);
         }}
-        title={viewDoc ? `${viewDoc.type} - ${viewDoc.patient}` : '护理文书'}
+        title={viewDoc ? (viewDoc.id === 'ALL' ? `${viewDoc.patient} - 全部护理文书` : `${viewDoc.type} - ${viewDoc.patient}`) : '护理文书'}
         paperPadding="0"
+        paperOrientation="landscape"
         footerActions={
           <>
             <Button
@@ -562,7 +727,7 @@ export default function NursingDocPage() {
             srcDoc={buildPrintHtml()}
             style={{
               width: '100%',
-              height: '297mm',
+              height: '210mm',
               border: 'none',
               display: 'block',
             }}
@@ -584,8 +749,54 @@ export default function NursingDocPage() {
       typeof window !== 'undefined'
         ? new URL(nailongEmblem, window.location.href).href
         : nailongEmblem;
+
+    // 护理文书统一套用湘雅二医院“患者护理记录单”横向模板：
+    // 单独查看一份、查看该患者全部护理文书，都使用同一张 26 列表格。
+    const rowsForSheet = viewDoc.rows && viewDoc.rows.length
+      ? viewDoc.rows
+      : [docToNursingRow(viewDoc)];
+
+    return buildNursingRecordSheetHtml({
+      hospitalName: hName,
+      hospitalEn: hEn,
+      emblemUrl,
+      title: viewDoc.id === 'ALL' ? '患者护理记录单' : viewDoc.type,
+      patient: {
+        name: viewDoc.patient,
+        bedNo: viewDoc.bed,
+        age: viewDoc.age,
+        gender: viewDoc.gender,
+        department: viewDoc.department,
+        patientNo: viewDoc.inpatientNo || viewDoc.patientNo,
+      },
+      rows: rowsForSheet,
+      fallbackNurse: viewDoc.nurse,
+    });
+
+    if (viewDoc.type === '患者护理记录单') {
+      return buildNursingRecordSheetHtml({
+        hospitalName: hName,
+        hospitalEn: hEn,
+        emblemUrl,
+        title: viewDoc.type,
+        patient: {
+          name: viewDoc.patient,
+          bedNo: viewDoc.bed,
+          age: viewDoc.age,
+          gender: viewDoc.gender,
+          department: viewDoc.department,
+          patientNo: viewDoc.inpatientNo || viewDoc.patientNo,
+        },
+        rows: viewDoc.rows || [emptyNursingRecordRow()],
+        fallbackNurse: viewDoc.nurse,
+      });
+    }
     const docType = escapeHtml(viewDoc.type || '护理记录单');
     const patient = escapeHtml(viewDoc.patient || '—');
+    const patientNo = escapeHtml(viewDoc.patientNo || '—');
+    const gender = escapeHtml(viewDoc.gender || '—');
+    const age = viewDoc.age ? escapeHtml(formatAge(viewDoc.age)) : '—';
+    const department = escapeHtml(viewDoc.department || '—');
     const bed = escapeHtml(viewDoc.bed || '—');
     const nurse = escapeHtml(viewDoc.nurse || '—');
     const time = escapeHtml(viewDoc.time || '—');
@@ -658,8 +869,8 @@ export default function NursingDocPage() {
     </div>
     <h1 class="print-title">${docType}</h1>
     <div class="print-meta">
-      <div>科室：—</div>
-      <div></div>
+      <div>科室：${department}</div>
+      <div>门诊号：${patientNo}</div>
     </div>
     <div class="print-section">
       <div class="print-section-title">患者信息</div>
@@ -670,11 +881,11 @@ export default function NursingDocPage() {
         </div>
         <div class="print-label-row">
           <span class="print-label">性　别：</span>
-          <span class="print-value print-value-underline">—</span>
+          <span class="print-value print-value-underline">${gender}</span>
         </div>
         <div class="print-label-row">
           <span class="print-label">年　龄：</span>
-          <span class="print-value print-value-underline">—</span>
+          <span class="print-value print-value-underline">${age}</span>
         </div>
         <div class="print-label-row">
           <span class="print-label">床　号：</span>
@@ -731,7 +942,7 @@ export default function NursingDocPage() {
     const html = buildPrintHtml();
     const iframe = document.createElement('iframe');
     iframe.style.cssText =
-      'position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;';
+      'position:fixed;left:-9999px;top:0;width:1123px;min-height:794px;z-index:-1;';
     document.body.appendChild(iframe);
 
     const doc = iframe.contentDocument;

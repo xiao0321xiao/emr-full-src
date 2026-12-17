@@ -29,13 +29,13 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
-import { formatDateTime } from './components/EmrDocumentHeader';
+import { EmrDocumentHeader, formatDateTime } from './components/EmrDocumentHeader';
 import { printDocument, escapePrintHtml } from './utils/print-utils';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { buildDocumentHeaderHtml, DOCUMENT_HEADER_CSS } from '@client/src/components/print/DocumentPrintHeader';
 
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function EmrDeathRecordPage() {
@@ -220,7 +220,7 @@ export default function EmrDeathRecordPage() {
 <html><head><meta charset="utf-8">
 <title>死亡记录</title>
 <style>
-  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
+  @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${DOCUMENT_HEADER_CSS}
   .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; margin-bottom: 16px; }
@@ -242,7 +242,7 @@ export default function EmrDeathRecordPage() {
   ${buildDocumentHeaderHtml({ title: '死亡记录', titleEn: 'DEATH RECORD', emblemUrl })}
   <div class="print-patient-info">
     <div>姓名：${patientName || ''} &nbsp; 性别：${patientGender || ''} &nbsp; 年龄：${formatAge(patientAge)}</div>
-    <div>${formatPatientLine({ department, ward: patient?.ward, bedNo, patientNo })} &nbsp; 入院：${formatDateTime(patient?.admissionDate)} &nbsp; 出院：${formatDateTime(patient?.dischargeDate) || '未出院'}</div>
+    <div>${formatPatientLine({ department, bedNo, patientNo })} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
   </div>
   <div class="print-body">${bodyHtml}</div>
 </body></html>
@@ -482,7 +482,7 @@ export default function EmrDeathRecordPage() {
         <CardContent className="py-5">
           {activeTab === 'record' && (
             <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8">
-              <h2 className="text-xl font-bold text-center text-slate-800 mb-6">死 亡 记 录</h2>
+              <EmrDocumentHeader title="死亡记录" patient={patient} />
               {isEditing ? (
                 <Textarea
                   value={recordContent}
@@ -528,7 +528,7 @@ export default function EmrDeathRecordPage() {
 
           {activeTab === 'discussion' && (
             <div className="max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8">
-              <h2 className="text-xl font-bold text-center text-slate-800 mb-6">死亡病例讨论记录</h2>
+              <EmrDocumentHeader title="死亡病例讨论记录" patient={patient} />
               {isEditing ? (
                 <Textarea
                   value={discussionContent}

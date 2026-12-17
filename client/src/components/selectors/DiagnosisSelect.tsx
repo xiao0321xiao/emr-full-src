@@ -4,6 +4,7 @@ import { searchIcd, loadIcd10, loadIcd11 } from '@client/src/data/icd-search';
 import type { IcdEntry } from '@client/src/data/icd-search';
 import { listCustomDiagnoses, createCustomDiagnosis } from '@client/src/api/clinic-custom-diagnoses';
 import { logger } from '@lark-apaas/client-toolkit/logger';
+import { lookupDiagnosisCode } from '@client/src/utils/diagnosis-split';
 
 export interface DiagnosisItem {
   id: string;
@@ -160,10 +161,26 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
     [...allItems, ...dbItems, ...customItems, ...selectedProp].forEach((d) => {
       allMap.set(d.id, d);
     });
+    /* 单选用业务页面常直接传诊断名称（如病案首页），不能只按 id 匹配 */
+    if (!multiple && valueArr.length === 1) {
+      const value = valueArr[0];
+      const found = allMap.get(value)
+        || [...allMap.values()].find((d) => d.name === value || d.code === value);
+      if (found) return [found];
+      if (value) {
+        return [{
+          id: value,
+          name: value,
+          code: lookupDiagnosisCode(value),
+          icdType: 'ICD-10' as const,
+        }];
+      }
+      return [];
+    }
     return valueArr
       .map((id) => allMap.get(id))
       .filter(Boolean) as DiagnosisItem[];
-  }, [valueArr, allItems, customItems, selectedProp]);
+  }, [valueArr, allItems, customItems, selectedProp, multiple]);
 
   const handleToggle = () => {
     if (disabled) return;
@@ -296,25 +313,25 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
   const hasSelected = selectedItems.length > 0;
 
   return (
-    <div ref={wrapperRef} className="relative w-full">
+    <div ref={wrapperRef} className="relative w-full min-w-0">
       <button
         type="button"
         onClick={handleToggle}
         disabled={disabled}
-        className={`w-full flex items-center gap-2 min-h-[36px] px-3 py-1.5 border rounded-md text-left transition-colors ${
+        className={`w-full min-w-0 overflow-hidden flex items-center gap-2 min-h-[36px] px-3 py-1.5 border rounded-md text-left transition-colors ${
           disabled
             ? 'bg-slate-50 border-slate-200 text-slate-400 cursor-not-allowed'
             : 'bg-white border-slate-300 text-slate-700 hover:border-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-400 focus:border-transparent'
         }`}
       >
         {hasSelected ? (
-          <div className="flex-1 flex flex-wrap gap-1">
+          <div className="flex-1 min-w-0 flex flex-wrap gap-1">
             {selectedItems.map((item) => (
               <span
                 key={item.id}
-                className="inline-flex items-center gap-1 px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-sm"
+                className="inline-flex items-center gap-1 min-w-0 max-w-full px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-sm"
               >
-                <span className="truncate max-w-[180px]">
+                <span className="truncate max-w-full">
                   {displayLabel(item)}
                 </span>
                 {!disabled && (

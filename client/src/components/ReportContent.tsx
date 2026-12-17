@@ -1973,10 +1973,10 @@ const ReportContent: React.FC<ReportContentProps> = ({
           />
           <div style={{ textAlign: 'center', lineHeight: 1.15 }}>
             <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 2, color: '#111827' }}>
-              奶龙国第一人民医院
+              奶龙国奶蛙市第一人民医院
             </div>
             <div style={{ fontSize: 9.5, fontWeight: 500, letterSpacing: 0.6, color: '#6b7280', marginTop: 2 }}>
-              NAILONGGUO FIRST PEOPLE&apos;S HOSPITAL
+              NAILONGGUO NAIWA CITY FIRST PEOPLE&apos;S HOSPITAL
             </div>
           </div>
         </div>
@@ -2013,8 +2013,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
         </div>
       )}
 
-      {/* 作答可靠性提示：详细评估区被后台关闭时，对低可靠或连续相同选项的作答给出简洁警示 */}
-      {showReliability !== true &&
+      {/* 作答可靠性评估已按业务要求整体下线，报告与自助测评均不再展示 */}
+      {false &&
+        showReliability !== true &&
         record.reliability &&
         typeof record.reliability === 'object' &&
         !Array.isArray(record.reliability) &&
@@ -2042,7 +2043,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
         )}
 
       {/* 作答可靠性评估 */}
-      {showReliability === true &&
+      {false &&
+        showReliability === true &&
         (!record.reliability ||
           typeof record.reliability !== 'object' ||
           Array.isArray(record.reliability)) && (
@@ -2064,7 +2066,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
             </div>
           </div>
         )}
-      {showReliability === true &&
+      {false &&
+        showReliability === true &&
         record.reliability &&
         typeof record.reliability === 'object' &&
         !Array.isArray(record.reliability) && (

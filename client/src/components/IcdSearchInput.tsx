@@ -35,8 +35,9 @@ function parseDiagnosisText(text: string): DiagnosisItem[] {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const rawText = line.replace(/^\d+\.\s*/, '').trim();
-    const isSuspected = rawText.startsWith('疑似：');
-    const diagText = isSuspected ? rawText.slice(4).trim() : rawText;
+    const SUSPECTED_PREFIX = '疑似：';
+    const isSuspected = rawText.startsWith(SUSPECTED_PREFIX);
+    const diagText = isSuspected ? rawText.slice(SUSPECTED_PREFIX.length).trim() : rawText;
     const key = diagText.toLowerCase().trim();
     // 跳过重复诊断（忽略大小写和疑似前缀）
     if (seen.has(key)) continue;
@@ -729,14 +730,11 @@ export const IcdSearchInput: React.FC<IcdSearchInputProps> = ({
           onChange(deduped.join('\n'));
         }}
         rows={rows}
-        className="doc-field-textarea mt-2 block w-full max-w-full border border-slate-300 rounded-md px-1 py-0.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"
+        className="doc-field-textarea w-full mt-2 border border-slate-300 rounded-md px-1 py-0.5 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 resize-y"
         style={{
           minHeight: '3.2em',
           lineHeight: '1.6',
           boxSizing: 'border-box',
-          overflowX: 'hidden',
-          overflowWrap: 'anywhere',
-          wordBreak: 'break-word',
         }}
         placeholder="已选诊断（可手动编辑）"
       />

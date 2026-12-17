@@ -1,4 +1,5 @@
 import { printHtml } from '@client/src/utils/print-iframe';
+import { getSignatureByName, getSigningPeople, splitSigningNames } from '@client/src/utils/signature-utils';
 
 export function printDocument(bodyHtml: string, title = '打印'): void {
   const trimmed = bodyHtml.trim();
@@ -12,7 +13,7 @@ export function printDocument(bodyHtml: string, title = '打印'): void {
   const extraCss = `
 @page { size: A4 portrait; margin: 12mm 14mm; }
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.6; color: #1a1a1a; background: #fff; width: 100%; margin: 0; }
-.rich-doc-body, .doc-page, .a4-page { padding: 0 !important; margin: 0 auto !important; min-height: 0 !important; height: auto !important; width: 100% !important; }
+.rich-doc-body, .doc-page, .a4-page { padding: 0 !important; margin: 0 auto !important; }
 img { max-width: 100%; }
   `;
   printHtml(bodyHtml, { title, extraCss, removeInputBorders: true, pageMargin: '12mm 14mm' });
@@ -160,51 +161,48 @@ export function getPrintA4Css(): string {
 export function getPrintSignBlockCss(): string {
   return `
   .print-sign-block {
-    break-inside: avoid;
-    page-break-inside: avoid;
-    width: fit-content;
-    min-width: 320px;
-    max-width: 100%;
+    width: 298px;
     margin-left: auto;
     margin-right: 0;
     margin-top: 18px;
     display: flex;
     flex-direction: column;
-    align-items: stretch;
-    gap: 6px;
+    gap: 7px;
     font-family: "SimSun", "宋体", serif;
     font-size: 14px;
     color: #000;
   }
   .print-sign-row {
-    display: grid;
-    grid-template-columns: 5.8em minmax(0, 1fr);
-    column-gap: 0;
-    align-items: center;
-    min-height: 34px;
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
     color: #000;
   }
   .print-sign-label {
-    width: auto;
-    min-width: 0;
-    max-width: none;
+    width: 80px;
+    min-width: 80px;
+    max-width: 80px;
+    flex: none;
     white-space: nowrap;
-    text-align: left;
+    text-align: right;
+    display: flex;
+    align-items: baseline;
+    justify-content: flex-end;
     color: #000;
     font-size: 14px;
-    line-height: 30px;
+    line-height: 28px;
     font-family: "SimSun", "宋体", serif;
   }
   .print-sign-value {
-    width: auto;
+    flex: 1;
     min-width: 0;
-    padding: 0 4px 2px 2px;
+    padding: 0 4px 2px 4px;
     text-align: left;
-    line-height: 30px;
-    min-height: 34px;
+    line-height: 28px;
+    min-height: 30px;
     white-space: nowrap;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     color: #000;
     font-size: 14px;
     font-family: "SimSun", "宋体", serif;
@@ -217,50 +215,39 @@ export function getPrintSignBlockCss(): string {
     line-height: 28px;
   }
   .print-sign-img {
-    height: 30px;
+    height: 38px;
     width: auto;
-    max-width: 140px;
+    max-width: none;
     object-fit: contain;
     vertical-align: bottom;
     background: transparent;
-    margin-left: 2px;
+    margin-left: 1px;
   }
-  .print-sign-multi {
+  .print-sign-block-multi {
+    /* 多医师签名块按内容宽度收缩并整体靠右，不能再写死 520px（否则块从右侧内缩，看起来像居中/靠左） */
+    width: max-content;
+    max-width: 100%;
+    margin-left: auto;
+    margin-right: 0;
+  }
+  .print-sign-value-multi {
+    flex: none;
     flex-wrap: wrap;
+    gap: 6px 14px;
     white-space: normal;
-    row-gap: 2px;
   }
-  .print-sign-img-multi {
-    max-width: 96px;
-    margin: 0 2px;
+  .print-sign-person {
+    display: inline-flex;
+    align-items: flex-end;
+    white-space: nowrap;
   }
   .print-sign-sep {
+    display: inline-block;
+    margin: 0 4px;
     color: #000;
     font-size: 14px;
-    line-height: 28px;
-    margin: 0 2px;
   }
   `;
-}
-
-/** 病程类文书签名日期：年月日 + 时分秒，缺秒补 00 */
-function signDateTime(raw: string): string {
-  const s = String(raw || '').trim();
-  if (!s) return '';
-  const p = (n: number | string) => String(n).padStart(2, '0');
-  const cn = s.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日(?:\s*(\d{1,2})[：:时](\d{1,2})分?(?:[：:]?(\d{1,2})秒?)?)?/);
-  if (cn) {
-    const [, y, m, d, hh, mi, ss] = cn;
-    return `${y}年${p(m)}月${p(d)}日 ${p(hh || 0)}:${p(mi || 0)}:${p(ss || 0)}`;
-  }
-  const iso = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})(?:[ T](\d{1,2})[：:](\d{1,2})(?:[：:](\d{1,2}))?)?/);
-  if (iso) {
-    const [, y, m, d, hh, mi, ss] = iso;
-    return `${y}年${p(m)}月${p(d)}日 ${p(hh || 0)}:${p(mi || 0)}:${p(ss || 0)}`;
-  }
-  const dt = new Date(s);
-  if (Number.isNaN(dt.getTime())) return s;
-  return `${dt.getFullYear()}年${p(dt.getMonth() + 1)}月${p(dt.getDate())}日 ${p(dt.getHours())}:${p(dt.getMinutes())}:${p(dt.getSeconds())}`;
 }
 
 /**
@@ -276,80 +263,62 @@ export function buildPrintSignatureBlock(
   signImgUrl: string,
   dateValue: string,
   signLabel = '医师签名',
-  dateLabel = '日　　期',
-  showTime = false,
+  dateLabel = '日期',
 ): string {
+  /* 签名串可能写成“乐可/黄昕柔”：拆开后每人各自出签名图，避免整串被画成一张打印体图 */
+  const names = splitSigningNames(doctorName);
+  if (names.length > 1) {
+    const doctors = getSigningPeople(doctorName, 'doctor', signImgUrl);
+    return buildPrintSignatureBlockMulti(doctors, dateValue, signLabel, dateLabel);
+  }
+  const name = names[0] || String(doctorName || '');
+  const img = getSignatureByName(name, 'doctor') || signImgUrl;
   return `
     <div class="print-sign-block">
       <div class="print-sign-row">
         <span class="print-sign-label">${signLabel}：</span>
         <span class="print-sign-value">
-          <span class="print-sign-name">${escapePrintHtml(doctorName)}</span>
-          ${signImgUrl ? `<img class="print-sign-img" src="${signImgUrl}" alt="${escapePrintHtml(doctorName)}签名" title="${escapePrintHtml(doctorName)}" />` : ''}
+          <span class="print-sign-name">${escapePrintHtml(name)}</span>
+          ${img ? `<img class="print-sign-img" src="${img}" alt="医师签名" />` : ''}
         </span>
       </div>
       <div class="print-sign-row">
         <span class="print-sign-label">${dateLabel}：</span>
-        <span class="print-sign-value">${escapePrintHtml(showTime ? signDateTime(dateValue) : signDateOnly(dateValue))}</span>
+        <span class="print-sign-value">${escapePrintHtml(dateValue)}</span>
       </div>
     </div>
   `;
 }
 
-/** 多名医师联合签名：姓名/签名图按“/”并列，日期可带时分秒 */
-export function buildPrintMultiSignatureBlock(
-  doctorNames: string,
+export function buildPrintSignatureBlockMulti(
+  doctors: Array<{ name: string; img?: string }>,
   dateValue: string,
-  resolveSignature: (name: string) => string,
-  showTime = true,
+  signLabel = '医师签名',
+  dateLabel = '日期',
 ): string {
-  const names = String(doctorNames || '')
-    .split(/[\/、,，]/)
-    .map((n) => n.trim())
-    .filter(Boolean);
-  if (names.length === 0) return '';
-  const valueHtml = names
-    .map((name) => {
-      const img = resolveSignature(name);
-      const nameHtml = `<span class="print-sign-name">${escapePrintHtml(name)}</span>`;
-      const imgHtml = img
-        ? `<img class="print-sign-img print-sign-img-multi" src="${img}" alt="${escapePrintHtml(name)}签名" title="${escapePrintHtml(name)}" />`
-        : '';
-      return nameHtml + imgHtml;
-    })
-    .join('<span class="print-sign-sep">/</span>');
+  const people = doctors
+    .filter((d) => String(d?.name || '').trim())
+    .map(
+      (d, idx) => `
+        ${idx > 0 ? '<span class="print-sign-sep">/</span>' : ''}
+        <span class="print-sign-person">
+          <span class="print-sign-name">${escapePrintHtml(d.name)}</span>
+          ${d.img ? `<img class="print-sign-img" src="${d.img}" alt="医师签名" />` : ''}
+        </span>`,
+    )
+    .join('');
   return `
-    <div class="print-sign-block">
+    <div class="print-sign-block print-sign-block-multi">
       <div class="print-sign-row">
-        <span class="print-sign-label">医师签名：</span>
-        <span class="print-sign-value print-sign-multi">${valueHtml}</span>
+        <span class="print-sign-label">${signLabel}：</span>
+        <span class="print-sign-value print-sign-value-multi">${people}</span>
       </div>
       <div class="print-sign-row">
-        <span class="print-sign-label">日　　期：</span>
-        <span class="print-sign-value">${escapePrintHtml(showTime ? signDateTime(dateValue) : signDateOnly(dateValue))}</span>
+        <span class="print-sign-label">${dateLabel}：</span>
+        <span class="print-sign-value">${escapePrintHtml(dateValue)}</span>
       </div>
     </div>
   `;
-}
-
-/** 落款日期只保留年月日，避免把“16时36分”或秒级时间打进签名区 */
-function signDateOnly(raw: string): string {
-  const s = String(raw || '').trim();
-  if (!s) return '';
-  const cn = s.match(/^(\d{4})年(\d{1,2})月(\d{1,2})日/);
-  if (cn) {
-    const [, y, m, d] = cn;
-    return `${y}年${m.padStart(2, '0')}月${d.padStart(2, '0')}日`;
-  }
-  const exact = s.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-  if (exact) {
-    const [, y, m, d] = exact;
-    return `${y}年${m.padStart(2, '0')}月${d.padStart(2, '0')}日`;
-  }
-  const dt = new Date(s);
-  if (Number.isNaN(dt.getTime())) return s;
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${dt.getFullYear()}年${p(dt.getMonth() + 1)}月${p(dt.getDate())}日`;
 }
 
 /**
@@ -370,20 +339,29 @@ export interface PrintInfoItem {
   value: string | number;
 }
 
+function getPrintInfoValueWidth(label: string): string {
+  const name = label.replace(/[：:\s]/g, '');
+  if (name === '姓名') return '60px';
+  if (name === '性别') return '32px';
+  if (name === '年龄') return '44px';
+  if (name === '科别') return '78px';
+  if (name === '病区') return '112px';
+  if (name === '床号') return '36px';
+  if (name.includes('日期') || name.includes('时间')) return '168px';
+  if (name.includes('号')) return '140px';
+  return '72px';
+}
+
 function renderPrintInfoItem(item: PrintInfoItem): string {
-  const text = String(item.value ?? '').trim();
-  const value = item.label === '出院日期' && (text === '' || /^[-—–]+$/.test(text))
-    ? '未出院'
-    : text;
   return `
-    <div class="print-info-item" style="display:inline-flex;align-items:center;white-space:nowrap;margin-right:16px;font-size:13px;line-height:1.8;box-sizing:border-box;">
+    <div class="print-info-item" style="display:inline-flex;align-items:center;white-space:nowrap;font-size:11px;line-height:1.65;box-sizing:border-box;">
       <span class="print-info-label" style="font-weight:700;flex:none;">${item.label}：</span>
-      <span class="print-info-value" style="flex:none;">${escapePrintHtml(value)}</span>
+      <span class="print-info-value" style="flex:none;width:${getPrintInfoValueWidth(item.label)};min-width:${getPrintInfoValueWidth(item.label)};box-sizing:border-box;">${escapePrintHtml(item.value)}</span>
     </div>
   `;
 }
 
-const INFO_ROW_STYLE = 'display:flex;flex-wrap:wrap;align-items:center;row-gap:2px;';
+const INFO_ROW_STYLE = 'display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;column-gap:8px;row-gap:0;';
 
 /**
  * 构建打印版患者信息栏。
@@ -391,20 +369,10 @@ const INFO_ROW_STYLE = 'display:flex;flex-wrap:wrap;align-items:center;row-gap:2
  */
 export function buildPrintInfoBar(items: PrintInfoItem[], splitIndex = 6): string {
   if (!items || items.length === 0) return '';
-  /* 空值字段（如在院患者还没有出院日期）不打印“出院日期：”这样的空标签，
-     避免信息栏出现只有标签没有内容的多余项。 */
-  const visible = items.filter((item) => {
-    const text = String(item.value ?? '').trim();
-    /* 出院日期必须始终出现在住院文书表头：在院患者还没有出院日期时显示“未出院”，
-       不能因为值为空就把整项过滤掉（用户会认为出院日期字段被删了）。 */
-    if (item.label === '出院日期') return true;
-    return text !== '' && !/^[-—–]+$/.test(text);
-  });
-  if (visible.length === 0) return '';
-  const first = visible.slice(0, splitIndex);
-  const rest = visible.slice(splitIndex);
+  const first = items.slice(0, splitIndex);
+  const rest = items.slice(splitIndex);
   const rows: string[] = [];
   if (first.length) rows.push(`<div class="print-info-row" style="${INFO_ROW_STYLE}">${first.map(renderPrintInfoItem).join('')}</div>`);
   if (rest.length) rows.push(`<div class="print-info-row" style="${INFO_ROW_STYLE}margin-top:2px;">${rest.map(renderPrintInfoItem).join('')}</div>`);
-  return `<div class="print-patient-bar" style="display:block;font-size:13px;color:#000;padding:4px 0;line-height:1.8;font-family:'SimSun','宋体',serif;">${rows.join('')}</div>`;
+  return `<div class="print-patient-bar" style="display:block;font-size:13px;color:#000;padding:3px 0;line-height:1.8;font-family:'SimSun','宋体',serif;border:none;margin:2px 0 10px;">${rows.join('')}</div>`;
 }

@@ -1,5 +1,8 @@
 import type { DocTemplate, DocField } from '@client/src/data/doc-templates';
 import { DEFAULT_HOSPITAL_NAME, DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
+import { getDepartmentDisplayName } from '@client/src/utils/department-map';
+import { normalizeDepartmentName, resolveWard } from '@client/src/utils/patient-info';
 
 export interface PatientInfo {
   name?: string;
@@ -23,6 +26,8 @@ export interface PatientInfo {
   address?: string;
   diagnosis?: string;
   doctorName?: string;
+  doctorTitle?: string;
+  doctorNo?: string;
 }
 
 /* ========================================================================
@@ -50,12 +55,31 @@ function isPureDateField(field: DocField): boolean {
   return true;
 }
 
-function datePartOf(v: string): string {
+function datePartOf(v: string | Date): string {
+  if (v instanceof Date && !Number.isNaN(v.getTime())) {
+    const y = v.getFullYear();
+    const m = String(v.getMonth() + 1).padStart(2, '0');
+    const d = String(v.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
   const m = String(v || '').trim().match(/^(\d{4}[-/]\d{1,2}[-/]\d{1,2})/);
   return m ? m[1].replace(/\//g, '-') : String(v || '');
 }
 
-function resolvePatientFieldValue(fieldKey: string, info?: PatientInfo, fieldLabel?: string): string {
+/* 文书正文展示统一用“年月日”，不再出现 2026-12-08 这类横杠日期 */
+function cnDateOf(v: string | Date): string {
+  const raw = datePartOf(v);
+  const m = raw.match(/(\d{4})-(\d{1,2})-(\d{1,2})/);
+  if (!m) return raw;
+  return `${m[1]}年${Number(m[2])}月${Number(m[3])}日`;
+}
+
+/* 落款日期永远取打开文书当天，不再沿用入院日期 */
+function todayCn(): string {
+  return cnDateOf(new Date());
+}
+
+export function resolvePatientFieldValue(fieldKey: string, info?: PatientInfo, fieldLabel?: string): string {
   if (!info) return '';
   const labelText = String(fieldLabel || '');
   const diagnosisKey = /diagnosis|impression/i.test(fieldKey);
@@ -175,7 +199,7 @@ function renderField(field: DocField, info?: PatientInfo): string {
   const placeholder = escapeHtml(field.placeholder || (isPureTimeField ? 'HH:mm' : '[请填写]'));
   const type = field.type || 'text';
   const span = field.span || 1;
-  const longLabel = String(field.label || '').length > 10;
+  const longLabel = String(field.label || '').length > 18;
   const longLabelLayout = longLabel && type !== 'number';
   let filledValue = resolvePatientFieldValue(field.key, info, field.label);
   if (isPureTimeField && filledValue) {
@@ -334,11 +358,11 @@ function renderBodySections(template: DocTemplate, info?: PatientInfo): string {
 
   sections.forEach((section, idx) => {
     const sectionTitle = escapeHtml(section.name);
-    const rowsHtml = renderFieldRows(section.fields, info, seenKeys, template.layout || 'default');
+    const rowsHtml = renderFieldRows(section.fields, info, seenKeys);
 
     parts.push(
       `<div class="doc-section" data-section-index="${idx}">` +
-      `<h3 class="doc-section-title" style="background:#f1f5f9;border-left:4px solid #2b6cb0;padding:4px 8px 4px 10px;text-align:left;justify-content:flex-start;">${sectionTitle}</h3>` +
+      `<h3 class="doc-section-title" style="background:transparent;border-left:0 none;padding:0;text-align:left;justify-content:flex-start;">${sectionTitle}</h3>` +
       `<div class="doc-section-body">${rowsHtml}</div>` +
       `</div>`,
     );
@@ -354,25 +378,17 @@ function renderBodySections(template: DocTemplate, info?: PatientInfo): string {
 }
 
 /**
- * 字段按 row 排列：
- * - default：两列，span=1 占一格、span=2 占整行
- * - table：三列，量表报告单的基本信息与条目并排，避免 54 个字段拉成几十行
- * - narrow：单列，精神检查/鉴定意见这类长文本按条目逐行留足书写空间
+ * 字段按 row 排列：span=1 一行两个，span=2 占一整行
  * 用 CSS grid 布局实现
  */
-function renderFieldRows(
-  fields: DocField[],
-  info?: PatientInfo,
-  seenKeys?: Set<string>,
-  layout: 'default' | 'table' | 'narrow' = 'default',
-): string {
-  const cols = layout === 'table' ? 3 : layout === 'narrow' ? 1 : 2;
+function renderFieldRows(fields: DocField[], info?: PatientInfo, seenKeys?: Set<string>): string {
+  // 直接输出所有 field row，由 CSS grid 控制两列布局
+  // span=1 → grid-column: span 1；span=2 → grid-column: span 2
   const items: string[] = [];
   const keySet = seenKeys || new Set<string>();
   for (const field of fields) {
-    const longLabel = String(field.label || '').length > 10;
-    const wantFullRow = field.type === 'textarea' || longLabel || field.fullWidth;
-    const span = wantFullRow ? cols : Math.min(Math.max(field.span || 1, 1), cols);
+    const longLabel = String(field.label || '').length > 18;
+    const span = field.type === 'textarea' || longLabel || field.fullWidth ? 2 : field.span || 1;
     let uniqueKey = field.key;
     let keySeq = 2;
     while (keySet.has(uniqueKey)) {
@@ -384,7 +400,7 @@ function renderFieldRows(
     items.push(`<div class="doc-field-item doc-field-span-${span}">${fieldHtml}</div>`);
   }
 
-  return `<div class="doc-fields-grid doc-fields-grid--${layout}">${items.join('\n')}</div>`;
+  return `<div class="doc-fields-grid">${items.join('\n')}</div>`;
 }
 
 /* ---------- 患者信息栏 ---------- */
@@ -406,8 +422,8 @@ function renderPatientInfo(patientInfo?: PatientInfo, isInpatient = false): stri
     ['姓名', info.name],
     ['性别', info.gender],
     ['年龄', info.age],
-    ['科别', department],
-    ['病区', info.ward],
+    ['科别', normalizeDepartmentName(department)],
+    ['病区', resolveWard(info.ward, department)],
     ['床号', info.bedNo],
     [noLabel, primaryNo],
     [visitLabel, visitValue],
@@ -443,7 +459,7 @@ function renderHeader(template: DocTemplate): string {
   return (
     `<div class="doc-header">` +
     `<div class="doc-header-top">` +
-    `<div class="doc-header-emblem" contenteditable="false"><img src="/hmEditor/demo/img/emblem.png" alt="院徽" width="52" height="52" style="width:52px;height:52px;object-fit:contain;display:block;" /></div>` +
+    `<div class="doc-header-emblem" contenteditable="false"><img src="/emblem.png" alt="院徽" width="52" height="52" style="width:52px;height:52px;object-fit:contain;display:block;" /></div>` +
     `<div class="doc-header-titles">` +
     `<div class="doc-hospital-name" contenteditable="false">${escapeHtml(DEFAULT_HOSPITAL_NAME)}</div>` +
     `<div class="doc-hospital-en" contenteditable="false">${escapeHtml(DEFAULT_HOSPITAL_EN)}</div>` +
@@ -486,7 +502,7 @@ export function generateFullDocumentHtml(
   const body = renderBodySections(template, patientInfo);
 
   return (
-    `<div class="doc-full-document" data-emr-gen="1" style="width: 794px; margin: 0 auto; background: #fff; padding: 48px 52px; box-sizing: border-box; font-family: 'SimSun', 'Songti SC', serif; font-size: 14px; color: #1a202c; line-height: 1.8;">` +
+    `<div class="doc-full-document" data-emr-gen="1" style="width: 794px; margin: 0 auto; background: #fff; padding: 42px 48px; box-sizing: border-box; font-family: 'SimSun', 'Songti SC', serif; font-size: 15px; color: #000; line-height: 1.9;">` +
     `<style>${DOC_STYLES}</style>` +
     header +
     patientInfoHtml +
@@ -495,6 +511,373 @@ export function generateFullDocumentHtml(
   );
 }
 
+/* ========================================================================
+ *  canvas-editor 专用文书 HTML
+ *  canvas-editor 的 HTML 导入只认段落/表格/图片等富文本子集，不解析复杂
+ *  的 flex/grid 打印样式。这里按同一套模板数据重新排版成 A4 段落流，
+ *  让 309 份文书在编辑器里直接分页、可编辑，而不是把打印 HTML 硬塞进去。
+ * ====================================================================== */
+
+function canvasFieldValue(field: DocField, info?: PatientInfo): string {
+  let value = resolvePatientFieldValue(field.key, info, field.label);
+  if (isPureDateField(field) && value) value = datePartOf(value);
+  return value;
+}
+
+/* 309 份文书的字段改由编辑器原生元素框承载：
+   每个字段生成一个私用区单字符占位，编辑器侧按注册表还原成 text/select/date/number 控件，
+   单字符不会被换行拆断，控件里自带花括号、灰色提示与预设单位/选项。 */
+export type CanvasFieldMeta = { label: string; type: string; options?: string[]; value: string };
+export const CANVAS_FIELD_FIELDS: CanvasFieldMeta[] = [];
+export const CANVAS_FIELD_BASE = 0xe300;
+
+export function canvasFieldToken(field: DocField, value: string): string {
+  const type = (field as any).type || 'text';
+  const options = Array.isArray((field as any).options) ? (field as any).options.map((o: any) => String(o)) : undefined;
+  const idx = CANVAS_FIELD_FIELDS.length;
+  CANVAS_FIELD_FIELDS.push({
+    label: String(field.label || field.key || '填写'),
+    type,
+    options,
+    value: String(value || ''),
+  });
+  return String.fromCharCode(CANVAS_FIELD_BASE + idx);
+}
+
+
+function canvasLine(label: string, value: string, opts?: { boldLabel?: boolean; align?: string; indent?: number; raw?: boolean }) {  const v = opts?.raw
+    ? value
+    : value && value.trim()
+      ? escapeHtml(value)
+      : '<span style="display:inline-block;min-width:220px;">&nbsp;</span>';
+  const labelHtml = opts?.boldLabel ? `<strong>${escapeHtml(label)}</strong>` : escapeHtml(label);
+  const align = opts?.align || 'left';
+  const indent = opts?.indent ? `text-indent:${opts.indent}px;` : '';
+  return (
+    `<p style="margin:2px 0;font-size:15px;line-height:2.0;text-align:${align};${indent}">` +
+    `${labelHtml}：${v}</p>`
+  );
+}
+
+/* canvas-editor 的 HTML 导入不接受表格边框配置，任何 <table> 都会被画成整格黑框，
+   因此表头、信息栏、二级标题一律不用表格，只用图片 + 段落 + <hr>（分隔线元素）。 */
+const CANVAS_INNER_WIDTH = 682; /* 794 - 56 - 56，与 CanvasDocEditor 的页面配置保持一致 */
+
+/* 汉字按 1 个字宽、数字字母按 0.5 个字宽估算，用于把落款两行拉成等宽 */
+function emWidth(text: string): number {
+  let w = 0;
+  for (const ch of String(text)) w += ch.charCodeAt(0) < 128 ? 0.5 : 1;
+  return w;
+}
+
+/* 把「2026年12月13日」在给定字数内拉开，使日期行与签名行同宽、冒号上下对齐 */
+/* 宋体 15px：汉字/全角 15px，ASCII 7.5px（半角）。按字符格精确计宽，
+   不再依赖运行时 measureText，落款两行可以精确到半字 */
+function pxWidth(text: string): number {
+  let w = 0;
+  for (const ch of String(text)) {
+    const code = ch.charCodeAt(0);
+    w += code < 128 ? 7.5 : 15;
+  }
+  return w;
+}
+
+/* 把日期行补到与签名行等宽：先补全角空格（15px），余下不足一字用半角空格（7.5px）补，
+   空格均匀插在年/月/日之前，保证右对齐后冒号落在同一竖线 */
+function alignDateLine(label: string, date: string, targetPx: number): string {
+  const m = String(date || '').match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
+  if (!m) return label + date;
+  const base = `${m[1]}年${m[2]}月${m[3]}日`;
+  const need = targetPx - pxWidth(label + base);
+  if (need <= 0) return label + base;
+  const full = Math.floor(need / 15);
+  const half = need - full * 15 >= 7.5 ? 1 : 0;
+  const per = Math.floor(full / 3);
+  const rest = full - per * 3;
+  const ideographic = '　';
+  const halfSpace = ' ';
+  return (
+    label +
+    `${m[1]}${ideographic.repeat(per + (rest > 0 ? 1 : 0))}${half && rest === 0 ? halfSpace : ''}年` +
+    `${m[2]}${ideographic.repeat(per + (rest > 1 ? 1 : 0))}月` +
+    `${m[3]}${ideographic.repeat(per)}日`
+  );
+}
+
+function spreadDate(text: string): string {
+  return String(text || '').replace(
+    /(\d{4})年(\d{1,2})月(\d{1,2})日/,
+    (_m, y, mo, d) => `${y}　年　${mo}　月　${d}　日`,
+  );
+}
+
+function spreadDateTo(text: string, targetEm: number): string {
+  const parts = String(text || '').match(/(\d{4})年(\d{1,2})月(\d{1,2})日/);
+  if (!parts) return String(text || '');
+  const base = { y: parts[1], mo: parts[2], d: parts[3] };
+  const flat = `${base.y}年${base.mo}月${base.d}日`;
+  const need = Math.max(0, Math.round(targetEm - emWidth(flat)));
+  const per = Math.floor(need / 3);
+  const rest = need - per * 3;
+  const gap = '　';
+  return `${base.y}${gap.repeat(per)}年${gap.repeat(per + (rest > 0 ? 1 : 0))}${base.mo}${gap.repeat(per + (rest > 1 ? 1 : 0))}月${gap.repeat(per)}${base.d}日`;
+}
+
+function canvasHeader(title: string): string {
+  /* 院徽 + 中文院名 + 英文院名做成一张整体图片（中英文左右边界严格对齐），整块居中；
+     标题居中，标题下一条整栏黑横线。 */
+  return (
+    `<div style="margin:0;padding:0;text-align:center;line-height:1;">` +
+    `<img src="/hospital-header.png" style="display:inline-block;width:calc(100% - 120px);max-width:540px;height:auto;aspect-ratio:689/85;object-fit:contain;vertical-align:top;" />` +
+    `</div>` +
+    `<p style="margin:8px 0 3px;font-size:19px;font-weight:bold;line-height:1.5;text-align:center;">${escapeHtml(title)}</p>` +
+    `<p style="margin:0 0 4px;text-align:center;line-height:1;"><img src="/doc-rule.png" width="680" height="2" style="width:680px;height:2px;" /></p>`
+  );
+}
+
+/* 二级标题：纯段落，左对齐加粗，不带任何框线 */
+function canvasSectionTitle(title: string): string {
+  return `<p style="margin:12px 0 4px;font-size:15px;line-height:1.8;font-weight:bold;text-align:left;">${title}</p>`;
+}
+
+/* 患者信息：单行、无表格线，按栏宽平均分散（左右两端对齐） */
+function canvasInfoLine(cells: Array<[string, string]>): string {
+  const labels = cells.map(([label, value]) => `${label}：${value || ''}`);
+  let gap = '　　';
+  try {
+    const ctx = document.createElement('canvas').getContext('2d');
+    if (ctx) {
+      ctx.font = '12.5px SimSun, serif';
+      const widths = labels.map((t) => ctx.measureText(t).width);
+      const sum = widths.reduce((a, b) => a + b, 0);
+      const spaceWidth = ctx.measureText(' ').width || 6.25;
+      const one = Math.max(1, Math.round((CANVAS_INNER_WIDTH - sum) / Math.max(1, labels.length - 1) / spaceWidth));
+      gap = ' '.repeat(one);
+    }
+  } catch {
+    /* 测量失败时退回全角空格 */
+  }
+  return (
+    `<p style="margin:0 0 6px;font-size:12.5px;line-height:1.9;text-align:left;white-space:nowrap;">` +
+    labels.map((t) => escapeHtml(t)).join(gap) +
+    `</p>`
+  );
+}
+
+function canvasOutpatientInfo(info: PatientInfo, department: string, primaryNo: string): string {
+  const today = cnDateOf(info.visitDate || info.admissionDate || new Date());
+  return canvasInfoLine([
+    ['姓名', info.name || ''],
+    ['年龄', info.age || ''],
+    ['性别', info.gender || ''],
+    ['登记号', primaryNo || ''],
+    ['就诊科室', department || ''],
+    ['就诊日期', today],
+  ]);
+}
+
+function canvasInpatientInfo(info: PatientInfo, department: string, primaryNo: string): string {
+  return canvasInfoLine([
+    ['姓名', info.name || ''],
+    ['性别', info.gender || ''],
+    ['年龄', info.age || ''],
+    ['科别', normalizeDepartmentName(department) || ''],
+    ['病区', resolveWard(info.ward, department) || ''],
+    ['床号', info.bedNo || ''],
+  ]) + canvasInfoLine([
+    ['住院号', primaryNo],
+    ['入院日期', cnDateOf(info.admissionDate || '')],
+    ['出院日期', cnDateOf(info.dischargeDate || '')],
+  ]);
+}
+
+function canvasOutpatientRecordHtml(info: PatientInfo, department: string, primaryNo: string): string {
+  return (
+    canvasHeader('门（急）诊病历') +
+    canvasOutpatientInfo(info, department, primaryNo) +
+    canvasSectionTitle('主　　诉：') +
+    `<p style="margin:0 0 6px;font-size:15px;line-height:1.9;text-indent:2em;">&nbsp;</p>` +
+    canvasSectionTitle('现　病　史：') +
+    `<p style="margin:0 0 6px;font-size:15px;line-height:1.9;text-indent:2em;">&nbsp;</p>` +
+    canvasSectionTitle('既　往　史：') +
+    `<p style="margin:0 0 6px;font-size:15px;line-height:1.9;text-indent:2em;">&nbsp;</p>` +
+    canvasSectionTitle('个　人　史：') +
+    `<p style="margin:0 0 6px;font-size:15px;line-height:1.9;text-indent:2em;">&nbsp;</p>` +
+    canvasSectionTitle('家　族　史：') +
+    `<p style="margin:0 0 6px;font-size:15px;line-height:1.9;text-indent:2em;">&nbsp;</p>` +
+    canvasSectionTitle('体　格　检　查：') +
+    `<p style="margin:0 0 4px;font-size:15px;line-height:1.9;text-indent:2em;">一般状况：&nbsp;</p>` +
+    `<p style="margin:0 0 4px;font-size:15px;line-height:1.9;text-indent:2em;">身高：@@HEIGHT@@　体重：@@WEIGHT@@　BMI：@@BMI@@@@ADVICE@@</p>` +
+    `<p style="margin:0 0 4px;font-size:15px;line-height:1.9;text-indent:2em;">神经精神检查：</p>` +
+    `<p style="margin:0 0 6px;font-size:15px;line-height:1.9;text-indent:4em;">意识：　　定向力：　　感知觉：　　思维：　　情感：　　认知功能：　　意志行为：　　补充说明：</p>` +
+    canvasSectionTitle('辅　助　检　查：') +
+    `<p style="margin:0 0 2px;font-size:15px;line-height:1.9;text-indent:2em;">&nbsp;</p>` +
+    canvasSectionTitle('初步印象：') +
+    `<p style="margin:0 0 6px;font-size:15px;line-height:1.9;text-indent:2em;">&nbsp;</p>` +
+    canvasSectionTitle('诊　断：') +
+    `<p style="margin:0 0 6px;font-size:15px;line-height:1.9;text-indent:2em;">&nbsp;</p>` +
+    canvasSectionTitle('诊 疗 意 见：') +
+    `<p style="margin:0 0 4px;font-size:15px;line-height:1.9;text-indent:2em;">&nbsp;</p>` +
+    canvasSectionTitle('Rx') +
+    `<p style="margin:0 0 2px;font-size:15px;line-height:1.9;text-indent:2em;">&nbsp;</p>` +
+    `<p style="margin:26px 0 0;font-size:15px;line-height:1.9;text-align:right;">医师签名：${escapeHtml(info.doctorName || '')}　　日期：${escapeHtml(todayCn())}</p>`
+  );
+}
+
+function canvasOutpatientCertificateHtml(info: PatientInfo, department: string, primaryNo: string): string {
+  const now = new Date();
+  const chineseDate = `${now.getFullYear()}年${String(now.getMonth() + 1).padStart(2, '0')}月${String(now.getDate()).padStart(2, '0')}日`;
+  const doctor = info.doctorName || '';
+  const doctorRecord = DEFAULT_DOCTORS.find((d) => d.name === doctor);
+  const doctorTitle = info.doctorTitle || doctorRecord?.title || '';
+  const doctorNo = info.doctorNo || doctorRecord?.empNo || '';
+  /* canvas-editor 导入 HTML 会丢弃 margin-left 等段落样式，靠左缩进不可用；
+     改为两行都右对齐，日期行内部按实测字宽补空格成与签名行等宽，冒号自然上下齐 */
+  /* 落款改为编辑器原生元素框：医师信息一个下拉（选中即把姓名、职称、工号一并换掉），日期一个日期框；
+     下拉数据来自医院医师库，找不到的人可直接在框内手输 */
+  const sigText = `医生签名：${doctor}　${doctorTitle}　工号：${doctorNo}`;
+  const dateLine = alignDateLine('日　　期：', chineseDate, pxWidth(sigText));
+  /* 身份证号只认真正的 15/18 位号码；患者库里若错存成住院号（ZY 开头）就不带出来，避免打印错号 */
+  const rawIdCard = String(info.idCard || '').trim();
+  const idCard = /^[0-9]{15}$|^[0-9]{17}[0-9Xx]$/.test(rawIdCard) ? rawIdCard : '';
+  /* 科室、诊断原先是编辑器控件（§/¤），空值时会被画成 {undefined}，
+     这两处在证明书上直接按文本带出，打印干净也不会出现占位花括号 */
+  /* 科别只写到科室，带出来的病区（如“精神心理科一病区”）要去掉，病区只出现在病区栏 */
+  const deptName = department
+    ? getDepartmentDisplayName(department).replace(/-/g, '').replace(/[一二三四五六七八九十0-9]+病区$/, '')
+    : '';
+  const deptText = deptName ? `　${/科$/.test(deptName) ? deptName : `${deptName}科`}　` : '　　　';
+  return (
+    canvasHeader('门诊疾病诊断证明书') +
+    `<p style="margin:12px 0 0;font-size:15px;line-height:2.0;">兹证明　${escapeHtml(info.name || '')}　性别　${escapeHtml(info.gender || '')}　年龄　${escapeHtml(info.age || '')}　身份证号：${escapeHtml(idCard)}　就诊号：${escapeHtml(info.outpatientNo || info.outpatientNos?.[0] || primaryNo)}　在本院${escapeHtml(deptText)}住院（门诊）诊治。</p>` +
+    `<p style="margin:0 0 4px;font-size:15px;line-height:2.0;">临床诊断：${escapeHtml(info.diagnosis || '')}</p>` +
+    `<p style="margin:0 0 4px;font-size:15px;line-height:2.0;text-indent:2em;">&nbsp;</p>` +
+    `<p style="margin:0 0 4px;font-size:15px;line-height:2.0;">处理意见：</p>` +
+    `<p style="margin:0 0 4px;font-size:15px;line-height:2.0;text-indent:2em;">&nbsp;</p>` +
+    `<p style="margin:0 0 4px;font-size:15px;line-height:2.0;text-indent:2em;">&nbsp;</p>` +
+    `<p style="margin:0 0 4px;font-size:15px;line-height:2.0;text-indent:2em;">&nbsp;</p>` +
+    /* 落款两行右对齐：日期行内部补空格补到与签名行等宽，冒号上下对齐 */
+    `<p style="margin:24px 42px 0 0;font-size:15px;line-height:2.2;text-align:right;">${sigText}</p>` +
+    `<p style="margin:0 42px 0 0;font-size:15px;line-height:2.2;text-align:right;">${dateLine}</p>` +
+    `<p style="margin:6px 0 0;font-size:13px;line-height:1.9;">（未经本院盖章者无效）</p>`
+  );
+}
+
+export function generateCanvasDocumentHtml(template: DocTemplate, patientInfo?: PatientInfo): string {
+  const info = patientInfo || {};
+  CANVAS_FIELD_FIELDS.length = 0;
+  const isOutpatient = info.patientType === '门诊';
+  const primaryInpatientNo = info.inpatientNo || info.inpatientNos?.[0] || '';
+  const primaryOutpatientNo = info.outpatientNo || info.outpatientNos?.[0] || '';
+  const primaryNo = isOutpatient
+    ? primaryOutpatientNo || info.patientNo || ''
+    : primaryInpatientNo || primaryOutpatientNo || info.patientNo || '';
+  const department = info.department || info.dept || '';
+
+  if (String(template.id) === '1') return canvasOutpatientRecordHtml(info, department, primaryNo);
+  if (String(template.id) === '8') return canvasOutpatientCertificateHtml(info, department, primaryNo);
+
+  const sections = groupBySection(template.fields || []);
+  /* 函数声明在打包后可能被裁掉（曾出现 canvasLine is not defined），
+     这里在用到的生成函数内部再声明一份，保证一定可用 */
+  function lineOf(
+    label: string,
+    value: string,
+    opts?: { boldLabel?: boolean; align?: string; indent?: number; raw?: boolean },
+  ) {
+    const v = opts?.raw
+      ? value
+      : value && value.trim()
+        ? escapeHtml(value)
+        : '<span style="display:inline-block;min-width:220px;">&nbsp;</span>';
+    const labelHtml = opts?.boldLabel ? `<strong>${escapeHtml(label)}</strong>` : escapeHtml(label);
+    const align = opts?.align || 'left';
+    const indent = opts?.indent ? `text-indent:${opts.indent}px;` : '';
+    return (
+      `<p style="margin:2px 0;font-size:15px;line-height:2.0;text-align:${align};${indent}">` +
+      `${labelHtml}：${v}</p>`
+    );
+  }
+  /* 模板自身已含“医师签名”字段时不再追加落款，避免一页出现两个签名 */
+  const hasSignatureRow = (template.fields || []).some(
+    (field) => field.type === 'signature' || /医师签名|医生签名|签名/.test(String(field.label || field.key || '')),
+  );
+  /* 表头信息栏已经写了姓名/性别/年龄/住院号/入院日期等，正文里同名列不再重复 */
+  const HEADER_DUP_LABELS = ['姓名', '患者姓名', '性别', '年龄', '住院号', '住院证号', '门诊号', '门诊号/病历号', '登记号', '入院日期', '出院日期', '科室', '就诊科别', '科别', '病区', '床号', '就诊日期', '就诊科室', '接诊医师'];
+  let signatureEmitted = false;
+  /* 编号按“实际输出的板块”递增：原先用源数组下标，前面若有板块被整块剔除
+     （比如全是表头重复字段），正文就从“二、”开始，看起来像漏了一节 */
+  let sectionSeq = 0;
+  const body = sections
+    .map((section) => {
+      const keptFields = section.fields.filter((field) => {
+        const label = String(field.label || field.key || '').replace(/[：:　\s]/g, '');
+        return !HEADER_DUP_LABELS.some((dup) => label === dup);
+      });
+      if (!keptFields.length) return '';
+      const seqLabel = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'][sectionSeq] || String(sectionSeq + 1);
+      sectionSeq += 1;
+      const cleanName = String(section.name || '').replace(/^[一二三四五六七八九十]+、/, '');
+      const title =
+        template.hideSectionTitles
+          ? ''
+          : `<p style="margin:14px 0 5px;font-size:15px;line-height:1.9;font-weight:bold;text-align:left;">` +
+            `${escapeHtml(`${seqLabel}、${cleanName}`)}</p>`;
+      const fields = keptFields
+        .map((field) => {
+          const value = canvasFieldValue(field, info);
+          const label = field.label || field.key;
+          const type = field.type || 'text';
+          if (!template.elementBoxes && (type === 'signature' || /signature|签名/i.test(String(label)))) {
+            /* 一份文书只允许一行医师签名：模板里同时写了“医师签名”“医生签名”时，
+               第二行及以后一律跳过，避免同页出现两个签名 */
+            if (signatureEmitted) return '';
+            signatureEmitted = true;
+            return lineOf(label, value, { align: 'right' });
+          }
+          /* 知情同意书：字段一律转成编辑器原生元素框，可点选/输入 */
+          if (template.elementBoxes) {
+            const token = canvasFieldToken(field, value);
+            return lineOf(label, token, { raw: true });
+          }
+          if (type === 'textarea' || field.fullWidth || String(label).length > 18) {
+            return (
+              `<p style="margin:8px 0 2px;font-size:15px;line-height:2.0;font-weight:bold;">${escapeHtml(label)}：</p>` +
+              `<p style="margin:0 0 6px;font-size:15px;line-height:2.0;text-indent:2em;">${value ? escapeHtml(value) : '&nbsp;'}</p>`
+            );
+          }
+          return lineOf(label, value);
+        })
+        .join('');
+      return title + fields;
+    })
+    .join('');
+
+  /* 原先所有住院文书表头都追加一行「入院方式 / 意识」勾选框，
+     与各文书自身的字段重复且干扰版式，已整行删除 */
+  const symptomNote = '';
+
+  /* 纯图片整册：只放扫描重排页，不加院徽表头、患者信息栏与落款，保证与原件逐页一致 */
+  if (template.barePage) {
+    return template.fixedHtml || '';
+  }
+
+  return (
+    canvasHeader(template.name) +
+    (isOutpatient
+      ? canvasOutpatientInfo(info, department, primaryNo)
+      : canvasInpatientInfo(info, department, primaryNo)) +
+    (template.fixedHtml || '') +
+    (body ||
+      (template.fixedHtml
+        ? ''
+        : `<p style="margin:16px 0 4px;font-size:15px;line-height:2.0;">本模板暂未配置字段，可直接在此书写内容。</p>`)) +
+    symptomNote +
+    (hasSignatureRow || template.fixedHtml
+      ? ''
+      : `<p style="margin:18px 42px 0 0;font-size:15px;line-height:2.0;text-align:right;">医师签名：${escapeHtml(info.doctorName || '')}　　日　期：${escapeHtml(todayCn())}</p>`)
+  );
+}
 /* ========================================================================
  *  内嵌样式
  *  - 保证在 RichTextEditor 内正确显示
@@ -508,24 +891,24 @@ export const DOC_STYLES = `
   min-height: 1123px;
   margin: 0 auto;
   background: #fff;
-  padding: 48px 52px;
+  padding: 42px 48px;
   box-sizing: border-box;
   font-family: "SimSun", "Songti SC", serif;
-  font-size: 14px;
-  color: #1a202c;
-  line-height: 1.8;
+  font-size: 15px;
+  color: #000;
+  line-height: 1.9;
 }
 
 /* ---------- 表头 ---------- */
 .doc-header {
-  margin-bottom: 20px;
+  margin-bottom: 18px;
 }
 .doc-header-top {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
-  margin-bottom: 8px;
+  gap: 14px;
+  margin-bottom: 6px;
 }
 .doc-header-emblem {
   width: 52px;
@@ -556,30 +939,31 @@ export const DOC_STYLES = `
   justify-content: center;
 }
 .doc-hospital-name {
-  font-size: 24pt;
+  font-size: 22pt;
   font-weight: bold;
   font-family: "SimSun", "Songti SC", serif;
-  letter-spacing: 4px;
+  letter-spacing: 3px;
   line-height: 1.15;
-  color: #1a202c;
+  color: #000;
 }
 .doc-hospital-en {
-  font-size: 11pt;
-  color: #64748b;
-  letter-spacing: 2px;
-  margin-top: 0;
-  line-height: 1.1;
+  font-size: 10pt;
+  color: #000;
+  letter-spacing: 0.4px;
+  margin-top: 1px;
+  line-height: 1.15;
 }
 .doc-title {
-  font-size: 16pt;
+  font-size: 18pt;
   font-weight: bold;
   text-align: center;
-  margin: 16px 0 8px;
-  color: #1a202c;
+  margin: 14px 0 6px;
+  color: #000;
+  letter-spacing: 2px;
 }
 .doc-divider {
-  border-bottom: 1px solid #1a202c;
-  margin: 8px 0 16px;
+  border-bottom: 1.5px solid #000;
+  margin: 6px 0 14px;
 }
 
 /* ---------- 患者信息栏 ---------- */
@@ -620,18 +1004,39 @@ export const DOC_STYLES = `
 
 /* ---------- 章节 ---------- */
 .doc-section {
-  margin-bottom: 20px;
+  margin-bottom: 16px;
 }
 .doc-section-title {
   font-size: 15px;
   font-weight: bold;
-  color: #1a202c;
-  margin: 0 0 12px;
-  padding: 4px 8px 4px 10px;
-  border-left: 4px solid #2b6cb0;
-  background: #f1f5f9;
+  color: #000;
+  margin: 16px 0 9px;
+  padding: 0;
+  border-left: 0 none;
+  background: transparent;
   text-align: left;
   justify-content: flex-start;
+  line-height: 1.7;
+}
+.doc-section-body {
+  padding: 0;
+}
+
+.doc-body table,
+.doc-full-document table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+.doc-body th,
+.doc-body td,
+.doc-full-document th,
+.doc-full-document td {
+  border: 1px solid #000;
+  padding: 4px 6px;
+  vertical-align: top;
+  font-size: 14px;
+  line-height: 1.7;
 }
 .doc-section-body {
   padding: 0 4px;
@@ -647,40 +1052,8 @@ export const DOC_STYLES = `
 .doc-field-item {
   display: block;
 }
-.doc-fields-grid--table {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 8px 12px;
-}
-.doc-fields-grid--table .doc-field-item {
-  border: 1px solid #cbd5e1;
-  padding: 4px 6px;
-}
-/* 三列表格模式下单元格很窄：标签与输入框一律上下排，避免输入框压住标题文字 */
-.doc-fields-grid--table .doc-field-row {
-  flex-direction: column;
-  align-items: stretch;
-}
-.doc-fields-grid--table .doc-field-label {
-  margin-right: 0;
-  margin-bottom: 3px;
-  align-self: flex-start;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.doc-fields-grid--table .doc-field {
-  display: block;
-  width: 100%;
-  max-width: 100%;
-}
-.doc-fields-grid--narrow {
-  grid-template-columns: minmax(0, 1fr);
-  gap: 12px;
-}
 .doc-field-span-2 {
   grid-column: span 2;
-}
-.doc-field-span-3 {
-  grid-column: span 3;
 }
 .doc-field-row-long-label,
 .doc-field-full-width {
@@ -699,10 +1072,10 @@ export const DOC_STYLES = `
 /* ---------- 字段行 ---------- */
 .doc-field-row {
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   gap: 0;
-  font-size: 14px;
-  line-height: 1.8;
+  font-size: 15px;
+  line-height: 1.9;
   width: 100%;
   min-width: 0;
   box-sizing: border-box;
@@ -710,15 +1083,15 @@ export const DOC_STYLES = `
 .doc-field-label {
   flex: 0 0 auto;
   min-width: 0;
-  color: #334155;
-  white-space: nowrap;
-  overflow-wrap: normal;
-  word-break: keep-all;
+  color: #000;
+  white-space: normal;
+  overflow-wrap: break-word;
+  word-break: normal;
   margin-right: 4px;
   user-select: none;
-  line-height: 1.7;
+  line-height: 1.8;
   text-align: left;
-  align-self: flex-end;
+  align-self: center;
 }
 .doc-field-row:has(.doc-field-textarea) {
   flex-direction: column;
@@ -877,46 +1250,20 @@ export const DOC_STYLES = `
   }
 }
 
-/* ---------- 签名字段紧跟标签，不再右对齐留出大片空白 ---------- */
+/* ---------- 签名字段右对齐 ---------- */
 .doc-field-signature {
-  display: inline-flex;
-  flex: 0 0 auto;
-  width: auto;
-  max-width: 100%;
-  min-width: 0;
-  justify-content: flex-start;
-  text-align: left;
-  margin-left: 0;
-  margin-right: 0;
-  padding-left: 0;
-  padding-right: 2px;
-}
-
-/* 医师/评定医师选择框按内容收窄，紧跟标签；不要撑满整行把签名推到最右侧 */
-.doc-field-doctor,
-.doc-field-assessor {
-  flex: 0 0 auto;
-  width: auto;
-  min-width: 0;
-  max-width: 100%;
+  display: block;
+  width: 100%;
+  text-align: right;
+  min-width: 120px;
 }
 
 /* ---------- 打印优化 ---------- */
 @media print {
-  @page { size: A4 portrait; margin: 15mm 20mm; }
-  html, body { margin: 0 !important; padding: 0 !important; }
-  /* 屏幕态固定 794×1123 只用于编辑预览。
-     打印时若保留 794px 宽 + 48/52 padding + 1123 最小高，
-     实际内容会超过可打印区，第一页明明有空间也会被推到第二页。 */
   .doc-full-document {
-    width: 100% !important;
-    min-height: 0 !important;
-    height: auto !important;
-    margin: 0 !important;
-    padding: 0 !important;
     box-shadow: none;
+    padding: 0;
   }
-  .doc-body { page-break-inside: auto; }
   .doc-field-textarea {
     border: none;
     border-bottom: 1px solid #1a202c;

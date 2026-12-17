@@ -119,7 +119,7 @@ export default function EnvironmentMonitorPage() {
       return;
     }
     const text = [
-      '奶龙国第一人民医院 环境卫生学监测报告',
+      '奶龙国奶蛙市第一人民医院 环境卫生学监测报告',
       `监测总数 ${records.length} 项，合格 ${passCount} 项，不合格 ${failCount} 项，合格率 ${passRate}%。`,
       '',
       ...records.map((r) => `${r.date}｜${r.location}｜${r.item}｜${r.result}｜${r.status === 'pass' ? '合格' : r.status === 'fail' ? '不合格' : '待复核'}｜${r.operator}`),

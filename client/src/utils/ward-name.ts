@@ -117,6 +117,10 @@ const DEPT_WARD_MAP: Record<string, number> = {
  */
 export function generateWardName(deptName: string, wardIndex: number): string {
   if (!deptName) return '';
+  if (deptName === '精神病学科') {
+    const psyWards = ['临床心理一病区', '临床心理二病区', '临床心理三病区', '临床心理四病区', '精神病学科一病区', '精神病学科二病区'];
+    return psyWards[wardIndex - 1] || '';
+  }
   const cnNum = numberToChinese(wardIndex);
   const prefix = deptName.endsWith('科') ? deptName : `${deptName}科`;
   return `${prefix}${cnNum}病区`;

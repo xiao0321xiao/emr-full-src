@@ -141,7 +141,7 @@ export async function exportHospitalCertificateToDocx(
       alignment: AlignmentType.CENTER,
       children: [
         new TextRun({
-          text: '奶龙国第一人民医院',
+          text: '奶龙国奶蛙市第一人民医院',
           bold: true,
           size: 72,
           font: FONT_SONG,

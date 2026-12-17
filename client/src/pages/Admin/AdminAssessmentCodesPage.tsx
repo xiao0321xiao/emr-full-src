@@ -126,6 +126,7 @@ const AdminAssessmentCodesPage: React.FC = () => {
     expiresAt: '',
     remark: '',
   });
+  const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
 
   // 二维码弹窗（支持批量）
   const [qrDialogData, setQrDialogData] = useState<QrCodeBatchData | null>(null);
@@ -275,6 +276,15 @@ const AdminAssessmentCodesPage: React.FC = () => {
         scaleNames: selectedNames,
         patientKey: createForm.patientKey || undefined,
         patientName: createForm.patientName || undefined,
+        patientId: createForm.patientId || undefined,
+        gender: selectedPatient?.gender || undefined,
+        age: selectedPatient ? String(selectedPatient.age) : undefined,
+        department: selectedPatient?.department || selectedPatient?.ward || undefined,
+        bedNo: selectedPatient?.bedNo || undefined,
+        inpatientNo:
+          selectedPatient?.patientType === '住院' || selectedPatient?.patientType === 'inpatient'
+            ? selectedPatient?.inpatientNo || selectedPatient?.patientNo || undefined
+            : undefined,
         expiresAt: createForm.expiresAt || undefined,
         remark: createForm.remark || undefined,
       });
@@ -290,6 +300,7 @@ const AdminAssessmentCodesPage: React.FC = () => {
         expiresAt: '',
         remark: '',
       });
+      setSelectedPatient(null);
       // 显示二维码弹窗（批量）
       setQrDialogData({
         batchId: result.batchId,
@@ -803,6 +814,7 @@ const AdminAssessmentCodesPage: React.FC = () => {
                     patientName: patient.name,
                     patientKey: key,
                   }));
+                  setSelectedPatient(patient);
                   void fetchAssessedScales(key);
                 }}
                 allowDelete

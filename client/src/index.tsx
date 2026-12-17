@@ -8,65 +8,12 @@ import { ErrorRender } from '@lark-apaas/client-toolkit/components/ErrorRender';
 
 import RoutesComponent from './app.tsx';
 import './index.css';
+import './pages/Hospital/hospital-ui-refresh.css';
+import './pages/Hospital/Emr/consent-ui-refresh.css';
 import { createPortal } from 'react-dom';
 import { Toaster } from '@client/src/components/ui/sonner';
 
 const CLIENT_BASE_PATH = process.env.CLIENT_BASE_PATH || '/';
-
-/* 版本发布后旧页面仍引用上一版带哈希的 JS 分块，分块 404 会让 React.lazy 路由直接白屏。
-   这里监听 Vite 的分块预加载失败事件，自动整页刷新一次拿新 index.html；
-   60 秒内只允许刷新一次，避免网络异常时无限刷新。 */
-function reloadForNewVersion(): boolean {
-  try {
-    const key = 'emr_chunk_reload_at';
-    const last = Number(sessionStorage.getItem(key) || '0');
-    const now = Date.now();
-    if (now - last < 60_000) return false;
-    sessionStorage.setItem(key, String(now));
-    window.location.reload();
-    return true;
-  } catch {
-    window.location.reload();
-    return true;
-  }
-}
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('vite:preloadError', (event) => {
-    event.preventDefault();
-    reloadForNewVersion();
-  });
-  window.addEventListener('error', (event) => {
-    const msg = String((event as ErrorEvent).message || '');
-    if (/Failed to fetch dynamically imported module|Importing a module script failed|Loading chunk .* failed/i.test(msg)) {
-      reloadForNewVersion();
-    }
-  }, true);
-}
-
-
-/* 所有“查看预览”都用 srcdoc iframe 承载打印 HTML，@page 在屏幕态不生效，
-   这里统一给没有自带内边距的预览补一圈页边距，避免预览贴边。 */
-if (typeof window !== 'undefined') {
-  document.addEventListener('load', (event) => {
-    const target = event.target as HTMLElement | null;
-    if (!target || target.tagName !== 'IFRAME') return;
-    const frame = target as HTMLIFrameElement;
-    if (!frame.getAttribute('srcdoc')) return;
-    try {
-      const doc = frame.contentDocument;
-      const body = doc?.body;
-      if (!body) return;
-      const paddingTop = parseFloat(doc.defaultView?.getComputedStyle(body).paddingTop || '0');
-      if (paddingTop >= 4) return;
-      const style = doc.createElement('style');
-      style.textContent = '@media screen { html, body { box-sizing: border-box !important; } body { padding: 12mm !important; } }';
-      doc.head.appendChild(style);
-    } catch {
-      // 跨域预览无法注入，忽略
-    }
-  }, true);
-}
 
 const MainApp = () => {
   return (
@@ -74,22 +21,10 @@ const MainApp = () => {
       <AppContainer defaultTheme="light" disableToaster>
         <ErrorBoundary
           fallbackRender={({ error, resetErrorBoundary }) => (
-            <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-slate-50 px-6 text-center">
-              <div className="text-lg font-semibold text-slate-800">页面加载失败，可能是版本刚更新</div>
-              <div className="max-w-xl text-sm text-slate-500 break-all">
-                {(error as Error)?.message || '未知错误'}
-              </div>
-              <button
-                type="button"
-                className="rounded-lg bg-blue-600 px-5 py-2 text-sm font-medium text-white hover:bg-blue-700"
-                onClick={() => {
-                  reloadForNewVersion();
-                  resetErrorBoundary();
-                }}
-              >
-                重新加载
-              </button>
-            </div>
+            <ErrorRender
+              error={error as Error}
+              resetErrorBoundary={resetErrorBoundary}
+            />
           )}
         >
           <RoutesComponent />
@@ -100,5 +35,23 @@ const MainApp = () => {
   );
 };
 
-createRoot(document.getElementById('root')!).render(<MainApp />);
-(window as any).__APP_MOUNTED__ = true;
+const rootElement = document.getElementById('root')!;
+const appWindow = window as Window & {
+  __APP_MOUNTED__?: boolean;
+  __EMR_REACT_ROOT__?: ReturnType<typeof createRoot>;
+};
+
+// 同一入口偶尔会被浏览器按两个 URL（带/不带 ?v=）各执行一次；
+// 若每次都 createRoot，同一个 #root 会挂出两套完整页面（上下重复）。
+// 全局只建一个 React 根，第二次执行改为向已有根重新 render。
+if (!appWindow.__EMR_REACT_ROOT__) {
+  // index.html 里的「正在加载」占位不属于 React 树，挂载前必须清空，
+  // 否则 React 按索引回收子节点时会 removeChild 失败并重复渲染整页。
+  rootElement.innerHTML = '';
+  appWindow.__EMR_REACT_ROOT__ = createRoot(rootElement);
+}
+appWindow.__EMR_REACT_ROOT__.render(<MainApp />);
+
+// 标记应用已启动，避免 app-shell 的 10 秒未挂载兜底反复刷新当前路由
+appWindow.__APP_MOUNTED__ = true;
+

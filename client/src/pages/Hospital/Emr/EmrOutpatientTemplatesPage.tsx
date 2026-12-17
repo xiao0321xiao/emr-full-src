@@ -44,7 +44,7 @@ const typeVariant: Record<ClinicRecordTemplate['type'], 'default' | 'secondary' 
   '专家': 'outline',
 };
 
-const CATEGORIES = ['全部', '内科', '儿科', '妇产科', '外科', '骨科', '皮肤科', '眼科', '耳鼻喉科', '口腔科', '精神心理科', '急诊科', '中医科'];
+const CATEGORIES = ['全部', '内科', '儿科', '妇产科', '外科', '骨科', '皮肤科', '眼科', '耳鼻喉科', '口腔科', '精神病学科', '急诊科', '中医科'];
 
 export default function EmrOutpatientTemplatesPage() {
   const navigate = useNavigate();

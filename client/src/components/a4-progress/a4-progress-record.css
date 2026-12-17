@@ -107,36 +107,46 @@
   flex-direction: column;
   align-items: center;
   gap: 1.5mm;
-  border-bottom: 1.5px solid #2d3748;
+  border-bottom: none;
   page: auto;
 }
 
-/* 患者信息行（页眉底部，左右分布） */
+/* 患者信息：严格两行，第一行 6 项，第二行住院号/入院日期/出院日期 */
 .progress-header-patient {
   width: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  row-gap: 4px;
-  column-gap: 0.2em;
+  display: block;
   font-size: 9.5pt;
   color: #000;
   line-height: 1.5;
   margin-top: 0.5mm;
-  align-items: flex-start;
+}
+
+.progress-info-row {
+  display: grid;
+  width: 100%;
+  align-items: baseline;
+  column-gap: 6px;
+  margin-bottom: 2px;
+}
+
+.progress-info-row-primary {
+  grid-template-columns: 1.05fr 0.8fr 0.85fr 1.7fr 2fr 0.9fr;
+}
+
+.progress-info-row-secondary {
+  grid-template-columns: 1.8fr 2.3fr 2.3fr;
+  column-gap: 18px;
 }
 
 .progress-header-patient .info-field {
-  display: inline-flex;
+  display: flex;
   align-items: baseline;
-  flex-shrink: 0;
-  white-space: normal;
-  word-break: break-all;
+  min-width: 0;
+  white-space: nowrap;
 }
 
 .progress-header-patient .info-field-sep {
-  margin: 0 0.3em;
-  flex-shrink: 0;
-  white-space: nowrap;
+  display: none;
 }
 
 .progress-header-patient .info-label {
@@ -150,12 +160,15 @@
   color: #000;
   font-weight: 500;
   border-bottom: 1px solid #94a3b8;
-  min-width: 3em;
+  flex: 1 1 auto;
+  min-width: 0;
   padding: 0 2px;
   text-align: center;
   display: inline-block;
-  word-break: break-all;
-  white-space: normal;
+  word-break: keep-all;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
   line-height: 1.4;
 }
 
@@ -289,15 +302,7 @@
 .progress-signature-row {
   display: flex;
   align-items: flex-start;
-  justify-content: flex-start;
-  gap: 6px;
-  width: 100%;
-}
-
-.progress-signature-item {
-  width: 316px !important;
-  max-width: 100%;
-  box-sizing: border-box;
+  gap: 6mm;
 }
 
 /* 两位医生时各占一半宽度 */

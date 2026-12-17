@@ -311,24 +311,24 @@ export default function BedDictPage() {
       </div>
 
       {/* 编制概览卡片 */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3" data-ai-section-type="card-stat">
+      <div className="grid grid-cols-2 gap-3 xl:grid-cols-4" data-ai-section-type="card-stat">
         {depts.slice(0, 4).map((dept) => {
           const deptTotal = allBeds.filter((b) => b.deptId === dept.id).length;
           return (
             <Card key={dept.id} className="hover:shadow-md transition-shadow">
               <CardContent className="p-4">
-                <div className="flex items-start justify-between">
-                  <div>
-                    <div className="text-xs text-slate-500 flex items-center gap-1">
-                      <Building2 size={12} />
+                <div className="flex items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-1 whitespace-nowrap text-xs text-slate-500">
+                      <Building2 size={12} className="flex-shrink-0" />
                       {dept.name}
                     </div>
-                    <div className="text-xl font-bold text-slate-800 mt-1">
+                    <div className="mt-1 text-xl font-bold text-slate-800">
                       {deptTotal.toLocaleString()}
                     </div>
-                    <div className="text-[11px] text-slate-400 mt-0.5">张床位</div>
+                    <div className="mt-0.5 text-[11px] text-slate-400">张床位</div>
                   </div>
-                  <Badge variant="outline" className="bg-blue-50 text-blue-600 border-blue-200 text-xs">
+                  <Badge variant="outline" className="flex-shrink-0 whitespace-nowrap border-blue-200 bg-blue-50 text-xs text-blue-600">
                     实有 {deptTotal}
                   </Badge>
                 </div>

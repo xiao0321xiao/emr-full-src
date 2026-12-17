@@ -24,9 +24,16 @@ import { DatePicker } from '@client/src/components/ui/date-picker';
 import { openPrintWindow } from '@client/src/utils/print-window';
 import { enrichAuxExamScaleLines, stripAuxScaleAnnotations } from '@client/src/utils/clinic-print';
 import {
+  getPatientEmailByKey,
+  sendScaleOrderEmail,
+  upsertPatientEmail,
+} from '@client/src/api/email';
+import {
   buildScaleOrderHtml as buildScaleOrderHtmlShared,
+  buildScaleOrderMailHtml as buildScaleOrderMailHtmlShared,
   buildClinicSummary,
   buildDiagnosisText,
+  getScaleOrderAssessmentUrl,
 } from '@client/src/utils/scale-order-print';
   import {
    Stethoscope,
@@ -51,6 +58,7 @@ import {
     Stamp,
     ClipboardList,
     AlertTriangle,
+    Mail,
   } from 'lucide-react';
 import { medications, medicationCategories, type MedicationInfo } from '@client/src/data/medications';
 import {
@@ -207,7 +215,7 @@ import {
 import { getWardsByDepartment } from '@client/src/data/beds';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
 import { resolveShareUrl } from '@client/src/utils/share-url';
-import { QRCodeSVG } from 'qrcode.react';
+import { QRCodeCanvas, QRCodeSVG } from 'qrcode.react';
 import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
 import { getDiagnosisDisplayName, isCustomDiagnosisKey, resolveDiagnosisItemName } from '@client/src/utils/icd-diagnosis-map';
 import { numberToChinese } from '@client/src/utils/ward-name';
@@ -580,6 +588,8 @@ const ClinicConsultPage = () => {
   const { profile } = useDoctorProfile();
   // 当前病历主数据：从挂号信息初始化，包含主诉/诊断/处方等全部字段
   const [record, setRecord] = useState<ClinicRecord | null>(null);
+  // 编辑入口加载失败时留在当前页提示，避免被静默重定向到挂号页
+  const [loadError, setLoadError] = useState<string | null>(null);
   // 本单已关联的测评结果：用于把辅助检查里的量表行改写成【已查】+分数，和病历页打印口径一致
   const [printAssessResults, setPrintAssessResults] = useState<ClinicAssessmentResult[]>([]);
 
@@ -1115,17 +1125,12 @@ const ClinicConsultPage = () => {
   // 心理量表检查单预览弹窗
   const [scaleOrderOpen, setScaleOrderOpen] = useState(false);
   const [scaleOrderHtml, setScaleOrderHtml] = useState('');
-  const [scaleOrderHtmlUrl, setScaleOrderHtmlUrl] = useState<string | null>(null);
-  // 大白页 srcDoc 在 WebView/桌面壳中可能整页空白，用 Blob URL 加载更稳。
-  useEffect(() => {
-    if (!scaleOrderHtml) {
-      setScaleOrderHtmlUrl(null);
-      return;
-    }
-    const url = URL.createObjectURL(new Blob([scaleOrderHtml], { type: 'text/html;charset=utf-8' }));
-    setScaleOrderHtmlUrl(url);
-    return () => URL.revokeObjectURL(url);
-  }, [scaleOrderHtml]);
+  // 量表检查单发送邮箱
+  const [scaleMailOpen, setScaleMailOpen] = useState(false);
+  const [scaleMailTo, setScaleMailTo] = useState('');
+  const [scaleMailBusy, setScaleMailBusy] = useState(false);
+  const [scaleMailQrUrl, setScaleMailQrUrl] = useState('');
+  const scaleMailQrRef = useRef<HTMLCanvasElement | null>(null);
 
   const { hospitalName, hospitalEnName } = useHospitalName();
   const HOSPITAL_NAME = hospitalName;
@@ -1549,8 +1554,8 @@ const ClinicConsultPage = () => {
     return items;
   };
 
-  const buildScaleOrderHtml = async (): Promise<string> => {
-    if (!record) return '';
+  const buildScaleOrderOptions = async (): Promise<Parameters<typeof buildScaleOrderHtmlShared>[0] | null> => {
+    if (!record) return null;
     // 页面里的 record 可能是旧快照（诊断刚改过但还没刷新），打印前先拉一次最新病历
     let base = record;
     try {
@@ -1569,7 +1574,7 @@ const ClinicConsultPage = () => {
       }
     }
     const items = collectScaleOrderItems(orderResults);
-    return buildScaleOrderHtmlShared({
+    return {
       rows: items,
       patientName: base.patientName || '',
       gender: base.gender || '',
@@ -1583,7 +1588,12 @@ const ClinicConsultPage = () => {
       exam: stripAuxScaleAnnotations(base.auxiliaryExam || ''),
       doctorNames: (base.doctorName || '').split(/[,，、]/).filter((n: string) => n && n !== '未设置'),
       signatureFor: (name: string) => getSignatureByName(name, 'doctor'),
-    });
+    };
+  };
+
+  const buildScaleOrderHtml = async (): Promise<string> => {
+    const opts = await buildScaleOrderOptions();
+    return opts ? buildScaleOrderHtmlShared(opts) : '';
   };
 
   // 打印量表检查单
@@ -1623,6 +1633,84 @@ const ClinicConsultPage = () => {
     buildScaleOrderHtml()
       .then((html) => { if (html) doExport(html); })
       .catch((err: unknown) => { logger.error('导出量表检查单失败', err); toast.error('导出图片失败，请稍后重试'); });
+  };
+
+  // 打开「发送给患者邮箱」：先读取该患者已记忆的邮箱
+  const openScaleMailDialog = async (): Promise<void> => {
+    if (!record) return;
+    const key = record.outpatientNo || record.recordNo || record.id;
+    setScaleMailTo('');
+    setScaleMailQrUrl('');
+    setScaleMailOpen(true);
+    try {
+      const opts = await buildScaleOrderOptions();
+      if (opts) setScaleMailQrUrl(getScaleOrderAssessmentUrl(opts));
+    } catch {
+      /* 无待作答量表时不出二维码 */
+    }
+    try {
+      const saved = await getPatientEmailByKey(key);
+      if (saved) setScaleMailTo(saved);
+    } catch {
+      /* 未记忆邮箱时留空，由医生输入 */
+    }
+  };
+
+  const buildScaleOrderMailHtml = async (): Promise<string> => {
+    const opts = await buildScaleOrderOptions();
+    if (!opts) return '';
+    const assessmentUrl = getScaleOrderAssessmentUrl(opts);
+    let qrDataUrl = '';
+    try {
+      qrDataUrl = scaleMailQrRef.current?.toDataURL('image/png') || '';
+    } catch {
+      qrDataUrl = '';
+    }
+    return buildScaleOrderMailHtmlShared({
+      ...opts,
+      qrDataUrl,
+      assessmentUrl,
+      hospitalName,
+      hospitalEnName,
+    });
+  };
+  const handleSendScaleOrderMail = async (): Promise<void> => {
+    if (!record) return;
+    const to = scaleMailTo.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) {
+      toast.error('请输入正确的患者邮箱');
+      return;
+    }
+    setScaleMailBusy(true);
+    try {
+      const html = await buildScaleOrderMailHtml();
+      if (!html) {
+        toast.error('暂无可发送的量表检查单');
+        return;
+      }
+      const key = record.outpatientNo || record.recordNo || record.id;
+      const result = await sendScaleOrderEmail({
+        recipientEmail: to,
+        subject: `【${hospitalName || HOSPITAL_NAME}】您的检查单已开具（心理量表） - ${record.patientName || '患者'}`.trim(),
+        html,
+        patientKey: key,
+        patientName: record.patientName,
+        gender: record.gender,
+        age: String(record.age ?? ''),
+        phone: record.phone,
+      });
+      if (result.success) {
+        toast.success(`已发送至 ${to}`);
+        setScaleMailOpen(false);
+      } else {
+        toast.error(result.error || '发送失败，请检查邮箱服务配置');
+      }
+    } catch (err: unknown) {
+      logger.error('发送量表检查单邮件失败', err);
+      toast.error('发送失败，请稍后重试');
+    } finally {
+      setScaleMailBusy(false);
+    }
   };
 
   const openScaleOrderDialog = async (): Promise<void> => {
@@ -1835,6 +1923,7 @@ const ClinicConsultPage = () => {
     let cancelled = false;
 
     const init = async () => {
+      setLoadError(null);
       if (editId) {
         const existing = getRecordById(editId);
 
@@ -2064,7 +2153,28 @@ const ClinicConsultPage = () => {
       // 3. 没有可编辑记录，从待接诊信息创建新病历
       const pending = getPendingRegistration();
       if (!pending) {
-        if (!cancelled) navigate('/clinic');
+        // 兜底：列表页/病历页点「重新编辑」时写入的会话快照。
+        // 服务端详情接口临时不可用或本地缓存被清理时，仍能进入对应病历，
+        // 绝不能静默跳回挂号页让用户误以为点错入口。
+        if (editId) {
+          try {
+            const snapshotKey = `clinic:edit-snapshot:${editId}`;
+            const snapshotRaw = window.sessionStorage.getItem(snapshotKey);
+            if (snapshotRaw) {
+              const snapshot = JSON.parse(snapshotRaw) as ClinicRecord;
+              if (snapshot && snapshot.id) {
+                window.sessionStorage.removeItem(snapshotKey);
+                if (!cancelled) setRecord(snapshot);
+                return;
+              }
+            }
+          } catch {
+            /* 快照解析失败时继续走错误提示 */
+          }
+        }
+        if (!cancelled) {
+          setLoadError('未能加载该病历：记录可能已被删除，或服务端暂时不可用。请返回病历列表重试。');
+        }
         return;
       }
       if (!cancelled) {
@@ -3858,6 +3968,8 @@ const ClinicConsultPage = () => {
     const item: DiagnosisItem = {
       diseaseKey: entry.key,
       customName: entry.name,
+      // 名称随记录一起落库，换机器/换端也能显示真实名称，避免回退成"自定义诊断"
+      displayName: entry.name,
       customIcd10: entry.icd10Code,
     };
     // 把 ICD-11 编码也捎带存：利用 subtype 字段暂存 icd11 编码（避免扩展类型）
@@ -5485,7 +5597,18 @@ const ClinicConsultPage = () => {
       setCertHistoryLoading(true);
       listHospitalCertificatesByClinic(record.id)
         .then((res) => {
-          setCertHistory(res.items || []);
+          /* 双保险：即便后端忽略 clinicRecordId，也只保留本病历或同一患者的住院证，
+             避免把别人的住院证串进当前患者的历史列表 */
+          const items = (res.items || []).filter((c) => {
+            const cid = String((c as { clinicRecordId?: string; clinic_record_id?: string }).clinicRecordId
+              || (c as { clinicRecordId?: string; clinic_record_id?: string }).clinic_record_id
+              || '');
+            if (cid) return cid === String(record.id);
+            const samePatient = String(c.patientName || '').trim() === String(record.patientName || '').trim()
+              && String(c.patientGender || '').trim() === String(record.gender || '').trim();
+            return samePatient;
+          });
+          setCertHistory(items);
         })
         .catch((err) => {
           logger.warn('加载历史住院证失败', err);
@@ -5568,6 +5691,32 @@ const ClinicConsultPage = () => {
       const regNo = result.registrationNo || `ZZ${(result.id || '').slice(-8).toUpperCase()}`;
       const displayCert: typeof result = { ...result, registrationNo: regNo };
       toast.success(`住院证已开具成功\n登记号：${regNo}`);
+
+      // 将住院证写入 localStorage，供入院登记页面读取
+      try {
+        const STORAGE_KEY = 'his_admission_certificates';
+        const all = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+        const cert = {
+          id: result.id,
+          patientId: record.id,
+          patientName: result.patientName,
+          gender: result.patientGender || '',
+          age: result.patientAge ? Number(result.patientAge) : 0,
+          diagnosis: result.preliminaryDiagnosis || '',
+          targetDepartment: result.appointmentDepartment || '',
+          targetDeptId: appointmentDeptId || undefined,
+          admissionDate: result.outpatientDate || result.createdAt,
+          doctorName: result.prescribingDoctorName || '',
+          doctorId: result.prescribingDoctorId || undefined,
+          createdAt: result.createdAt,
+          status: 'pending' as const,
+          admissionReason: hospitalCertForm.preliminaryDiagnosis || '',
+        };
+        all.push(cert);
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+      } catch (e) {
+        logger.error('写入住院证本地存储失败', e);
+      }
 
       setLastHospitalCert(displayCert);
       setHospitalCertOpen(false);
@@ -5737,6 +5886,32 @@ const ClinicConsultPage = () => {
   };
 
   if (!record) {
+    if (loadError) {
+      return (
+        <div className="min-h-screen bg-[#fafbfc] flex flex-col items-center justify-center gap-4 px-6">
+          <p className="text-[#4a5568] text-sm leading-relaxed text-center max-w-lg">{loadError}</p>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                setLoadError(null);
+                window.location.reload();
+              }}
+              className="px-4 py-2 rounded bg-[#2b6cb0] text-white text-sm hover:bg-[#23527c]"
+            >
+              重试
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/clinic/my-records')}
+              className="px-4 py-2 rounded border border-[#cbd5e0] bg-white text-[#4a5568] text-sm hover:bg-[#f7fafc]"
+            >
+              返回病历列表
+            </button>
+          </div>
+        </div>
+      );
+    }
     return (
       <div className="min-h-screen bg-[#fafbfc] flex items-center justify-center">
         <p className="text-[#718096]">加载中...</p>
@@ -10827,13 +11002,20 @@ const ClinicConsultPage = () => {
                   <Download className="w-4 h-4" />
                   导出图片
                 </button>
+                <button
+                  onClick={() => void openScaleMailDialog()}
+                  className="px-3 py-1.5 text-sm bg-indigo-600 text-white rounded hover:bg-indigo-700 transition-colors flex items-center gap-1.5"
+                >
+                  <Mail className="w-4 h-4" />
+                  发送给患者邮箱
+                </button>
               </div>
             </div>
             <div className="overflow-auto bg-slate-100 py-4" style={{ maxHeight: 'calc(94vh - 210px)' }}>
               <div style={{ width: '794px', minWidth: '794px', margin: '0 auto', background: '#fff', boxShadow: '0 4px 24px rgba(0,0,0,0.12)' }}>
                 <iframe
                   title="心理量表检查单预览"
-                  src={scaleOrderHtmlUrl || undefined}
+                  srcDoc={scaleOrderHtml}
                   onLoad={(e) => {
                     const iframe = e.currentTarget;
                     try {
@@ -10845,6 +11027,75 @@ const ClinicConsultPage = () => {
                   style={{ width: '794px', height: '1123px', border: 'none', display: 'block' }}
                 />
               </div>
+            </div>
+            <div className="mt-3 flex items-center justify-end gap-3 border-t border-slate-200 pt-3">
+              <button
+                onClick={() => setScaleOrderOpen(false)}
+                className="px-5 py-2 text-sm border border-slate-300 text-slate-600 rounded hover:bg-slate-50 transition-colors"
+              >
+                关闭
+              </button>
+            </div>
+          </DialogContent>
+        </Dialog>
+        <Dialog open={scaleMailOpen} onOpenChange={setScaleMailOpen}>
+          <DialogContent className="max-w-md">
+            <div style={{ position: 'fixed', left: -10000, top: 0, width: 1, height: 1, overflow: 'hidden', opacity: 0, pointerEvents: 'none' }} aria-hidden="true">
+              {scaleMailQrUrl ? (
+                <QRCodeCanvas value={scaleMailQrUrl} size={320} level="M" includeMargin ref={scaleMailQrRef} />
+              ) : null}
+            </div>
+            <DialogHeader>
+              <DialogTitle className="flex items-center gap-2">
+                <Mail className="w-4 h-4 text-indigo-600" />
+                发送心理量表检查单
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-3 py-1">
+              <div className="text-sm text-slate-600">
+                将发送网页版检查单（医院表头、患者信息、测评网址和完整 A4 检查单）至患者邮箱。
+              </div>
+              <label className="block text-sm font-medium text-slate-700">患者邮箱</label>
+              <Input
+                type="email"
+                placeholder="请输入患者邮箱，例如 patient@example.com"
+                value={scaleMailTo}
+                onChange={(e: React.ChangeEvent<HTMLInputElement>) => setScaleMailTo(e.target.value)}
+                onBlur={() => {
+                  const to = scaleMailTo.trim();
+                  if (!record || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)) return;
+                  const key = record.outpatientNo || record.recordNo || record.id;
+                  void upsertPatientEmail({
+                    patientKey: key,
+                    email: to,
+                    name: record.patientName,
+                    gender: record.gender,
+                    age: String(record.age ?? ''),
+                    phone: record.phone,
+                  }).catch(() => { /* 记忆失败不打断输入 */ });
+                }}
+              />
+              <div className="text-xs text-slate-500">
+                该邮箱会自动记到患者档案；如需更改，可到「患者邮箱」页修改。
+              </div>
+            </div>
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setScaleMailOpen(false)}
+                disabled={scaleMailBusy}
+                className="rounded-md border border-slate-300 px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-60"
+              >
+                取消
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleSendScaleOrderMail()}
+                disabled={scaleMailBusy}
+                className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:opacity-60"
+              >
+                {scaleMailBusy ? '发送中…' : '发送'}
+              </button>
             </div>
           </DialogContent>
         </Dialog>

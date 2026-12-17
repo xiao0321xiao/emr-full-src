@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
-import { formatPatientLine, deriveWardFromDept, getPatientNoLabel } from '@client/src/utils/patient-info';
+import {formatPatientLine, deriveWardFromDept, getPatientNoLabel, normalizeDepartmentName } from '@client/src/utils/patient-info';
 import { toast } from 'sonner';
 import {
   FileText,
@@ -28,6 +28,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 import { useEmrPatient } from './EmrPatientContext';
+import { formatCnDateTimeFull } from '@client/src/utils/format-cn-datetime';
 import {
   EmrDocumentHeader,
   EmrA4Container,
@@ -64,7 +65,7 @@ const BLANK_ADMISSION_TEMPLATE = `【主诉】
 【诊疗计划】
 `;
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function EmrAdmissionNotePage() {
@@ -119,7 +120,7 @@ export default function EmrAdmissionNotePage() {
       }
 
       // localStorage 为空且是住院患者 → 从后端加载 admission 记录
-      if (!hasLocal && patient.id) {
+      if (!hasLocal && patient.inpatientNo && patient.patientType !== '门诊') {
         setLoadingBackend(true);
         try {
           const allNotes = await hisApi.listProgressNotes(patient.id);
@@ -129,13 +130,6 @@ export default function EmrAdmissionNotePage() {
             setSigningDoctor(admissionNote.doctorName || '乐可');
             setStatus('completed');
             setIsEditing(false);
-          } else if (!cancelled) {
-            // 后端还没有入院记录时，必须给出可填写的空白模板并直接进入编辑，
-            // 否则页面只剩表头和签名区，医生会以为“入院记录打不开”。
-            setContent(BLANK_ADMISSION_TEMPLATE);
-            setSigningDoctor('');
-            setStatus('draft');
-            setIsEditing(true);
           }
         } catch (err) {
           logger.warn('从后端加载入院记录失败', err);
@@ -149,7 +143,6 @@ export default function EmrAdmissionNotePage() {
           setContent(BLANK_ADMISSION_TEMPLATE);
           setSigningDoctor('');
           setStatus('draft');
-          setIsEditing(true);
         }
       }
     };
@@ -206,14 +199,14 @@ export default function EmrAdmissionNotePage() {
     const bedNo = patient?.bedNo || '';
     const patientNo = patient?.patientNo || '';
     const patientNoLabel = getPatientNoLabel(patientNo);
-    const admitDateStr = formatDateTime(patient?.admissionDate);
+    const admitDateStr = formatCnDateTimeFull(patient?.admissionDate);
 
     return `
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <title>入院记录</title>
 <style>
-  @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
+  @page { size: A4 portrait; margin: 20mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${EMR_HEADER_CSS}
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 12px; }
@@ -226,11 +219,11 @@ export default function EmrAdmissionNotePage() {
   .print-patient-bar .print-info-value { flex: none; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; margin-top: 0; padding-top: 0; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
-  .print-sign-block { width: 320px; margin-left: auto; margin-top: 18px; display: flex; flex-direction: column; gap: 6px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
-  .print-sign-row { display: flex; align-items: center; gap: 8px; min-height: 34px; }
-  .print-sign-label { width: 120px; min-width: 120px; max-width: 120px; flex: none; text-align: left; white-space: nowrap; color: #000; line-height: 30px; }
-  .print-sign-value { flex: 1; min-width: 0; padding: 0 4px 2px 4px; text-align: left; line-height: 30px; min-height: 34px; white-space: nowrap; display: flex; align-items: center; color: #000; overflow: hidden; }
-  .print-sign-value img { height: 30px; width: auto; max-width: 140px; object-fit: contain; vertical-align: bottom; display: inline-block; }
+  .print-sign-block { width: 298px; margin-left: auto; margin-top: 18px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
+  .print-sign-row { display: flex; align-items: flex-end; gap: 8px; }
+  .print-sign-label { width: 80px; flex: none; text-align: right; white-space: nowrap; color: #000; line-height: 22px; }
+  .print-sign-value { flex: 1; min-width: 0; padding: 0 4px 2px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; display: flex; align-items: flex-end; color: #000; overflow: hidden; }
+  .print-sign-value img { height: 38px; width: auto; object-fit: contain; vertical-align: bottom; display: inline-block; }
   .print-sign-row + .print-sign-row { margin-top: 10px; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -255,12 +248,12 @@ export default function EmrAdmissionNotePage() {
       { label: '姓名', value: patient?.name || '' },
       { label: '性别', value: patient?.gender || '' },
       { label: '年龄', value: formatAge(patient?.age) },
-      { label: '科别', value: patient?.department || '' },
+      { label: '科别', value: normalizeDepartmentName(patient?.department) },
       { label: '病区', value: ward || '' },
       { label: '床号', value: bedNo || '' },
       { label: patientNoLabel, value: patientNo || '' },
       { label: '入院日期', value: admitDateStr || '' },
-      { label: '出院日期', value: formatDate(patient?.dischargeDate) || '' },
+      { label: '出院日期', value: formatCnDateTimeFull(patient?.dischargeDate) || '' },
     ])}
   </div>
   <div class="print-body">
@@ -269,11 +262,11 @@ export default function EmrAdmissionNotePage() {
   <div class="print-sign-block">
     <div class="print-sign-row">
       <span class="print-sign-label">医师签名：</span>
-      <div class="print-sign-value">${signImgUrl ? `<img src="${signImgUrl}" alt="${escapePrintHtml(signingDoctor || '')}" />` : escapePrintHtml(signingDoctor || '')}</div>
+      <div class="print-sign-value">${signingDoctor || ''}${signImgUrl ? `<img src="${signImgUrl}" alt="医师签名" />` : ''}</div>
     </div>
     <div class="print-sign-row">
-      <span class="print-sign-label">日　　期：</span>
-      <div class="print-sign-value">${today.replace(/^(\d{4})-(\d{2})-(\d{2})$/, '$1年$2月$3日')}</div>
+      <span class="print-sign-label">日　　　期：</span>
+      <div class="print-sign-value">${today}</div>
     </div>
   </div>
 </body></html>
@@ -345,10 +338,10 @@ export default function EmrAdmissionNotePage() {
                   {patient?.name || '未选择'}
                   <span className="text-sm font-normal text-slate-500 ml-2">{patient?.gender || '-'} · {formatAge(patient?.age)}</span>
                 </div>
-                <div className="text-sm text-slate-500 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span className="whitespace-nowrap"><BedDouble className="w-3 h-3 inline mr-1" />{patient?.bedNo || '-'} 床</span>
-                  <span className="whitespace-nowrap"><Calendar className="w-3 h-3 inline mr-1" />入院：{formatDateTime(patient?.admissionDate) || '-'}</span>
-                  <span className="whitespace-nowrap">{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</span>
+                <div className="text-sm text-slate-500 flex items-center gap-3">
+                  <span><BedDouble className="w-3 h-3 inline mr-1" />{patient?.bedNo || '-'} 床</span>
+                  <span><Calendar className="w-3 h-3 inline mr-1" />入院：{formatCnDateTimeFull(patient?.admissionDate) || '-'}</span>
+                  <span>{getPatientNoLabel(patient?.patientNo || '')}：{patient?.patientNo || '-'}</span>
                   {loadingBackend && <span className="text-blue-500">（加载中...）</span>}
                 </div>
               </div>
@@ -447,5 +440,3 @@ export default function EmrAdmissionNotePage() {
     </div>
   );
 }
-
-

@@ -679,6 +679,7 @@ export function buildReportPrintHtml(
   scale: ScaleConfig,
   record: GetAssessmentResponse,
   doctorName: string,
+  aiOverride?: { diagnosis?: string; suggestion?: string; interpretation?: string },
 ): string {
   const scaleLegacyRecord = Boolean(scale.legacyRecord);
   const answersComplete = isAnswerSetComplete(scale, record.answers || []);
@@ -727,16 +728,17 @@ export function buildReportPrintHtml(
   const displayStandardScore: number | string = missingSavedScore ? '-' : standardScore;
   // Word 与页面报告统一使用重算后的等级/诊断，避免旧记录的 result_level 与当前计分口径不一致
   const resultLevel = recalculatedResult?.resultLevel || record.resultLevel || '-';
-  const resultDiagnosis = recalculatedResult?.resultDiagnosis || record.resultDiagnosis || '';
-  const resultSuggestion = isEpq
-    ? (record.resultSuggestion || recalculatedResult?.resultSuggestion || '')
-    : (recalculatedResult?.resultSuggestion || record.resultSuggestion || '');
+  const resultDiagnosis = (aiOverride?.diagnosis || '').trim() || recalculatedResult?.resultDiagnosis || record.resultDiagnosis || '';
+  const resultSuggestion = (aiOverride?.suggestion || '').trim()
+    || (isEpq
+      ? (record.resultSuggestion || recalculatedResult?.resultSuggestion || '')
+      : (recalculatedResult?.resultSuggestion || record.resultSuggestion || ''));
   const levelColor = resultLevel.includes('重度') || resultLevel.includes('阳性') || resultLevel.includes('严重')
     ? '#c53030'
     : resultLevel.includes('轻度') || resultLevel.includes('中度') || resultLevel.includes('临界')
     ? '#dd6b20'
     : '#38a169';
-  const resultInterpretation = buildResultInterpretation(
+  const resultInterpretation = (aiOverride?.interpretation || '').trim() || buildResultInterpretation(
     scale,
     totalScore,
     resultLevel,
@@ -876,6 +878,14 @@ export function buildReportPrintHtml(
       }).join('')
     : '';
 
+  const nameWidthPt = 220;
+  const cnNameChars: string[] = [];
+  for (const ch of '奶龙国奶蛙市第一人民医院') cnNameChars.push(`<span>${ch}</span>`);
+  const enNameChars: string[] = [];
+  for (const ch of "NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL") {
+    enNameChars.push(`<span>${ch === ' ' ? '&nbsp;' : ch}</span>`);
+  }
+
   return `
 <div class="rpt-page" style="font-family:'SimSun','宋体',serif;font-size:${isSds ? '12.5px' : '13.5px'};line-height:${isSds ? '1.5' : '1.65'};color:#1a202c;background:#fff;">
   <div style="text-align:right;font-size:13px;color:#4a5568;line-height:1.8;margin-bottom:6px;">
@@ -884,10 +894,12 @@ export function buildReportPrintHtml(
 
   <table border="0" align="center" style="border:none;border-collapse:collapse;margin:0 auto 6px auto;">
     <tr>
-      <td style="border:none;padding:0;vertical-align:middle;"><img src="${hospitalEmblem}" alt="医院院徽" width="53" height="53" style="width:53px;height:53px;border-radius:50%;object-fit:cover;display:block;" /></td>
-      <td style="border:none;padding:0 0 0 12px;vertical-align:middle;text-align:left;">
-        <div style="font-family:'SimHei','黑体','STHeiti',sans-serif;font-size:18pt;font-weight:700;line-height:1.2;letter-spacing:2px;color:#000;white-space:nowrap;">奶龙国第一人民医院</div>
-        <div style="font-family:'Palatino','Palatino Linotype',Georgia,'Times New Roman',serif;font-style:italic;font-size:9pt;color:#4a5568;line-height:1.2;margin-top:2px;letter-spacing:1.5px;white-space:nowrap;">NAILONGGUO FIRST PEOPLE'S HOSPITAL</div>
+      <td style="border:none;padding:0;vertical-align:middle;"><img src="${hospitalEmblem}" alt="医院院徽" width="60" height="60" style="width:60px;height:60px;border-radius:50%;object-fit:cover;display:block;" /></td>
+      <td style="border:none;padding:0 0 0 3px;vertical-align:middle;text-align:left;">
+        <div style="display:inline-block;width:${nameWidthPt}pt;">
+          <div style="display:flex;justify-content:space-between;width:${nameWidthPt}pt;font-family:'SimHei','黑体','STHeiti',sans-serif;font-size:20pt;font-weight:700;line-height:1.2;color:#000;white-space:nowrap;">${cnNameChars.join('')}</div>
+          <div style="display:flex;justify-content:space-between;width:${nameWidthPt}pt;font-family:'Palatino','Palatino Linotype',Georgia,'Times New Roman',serif;font-style:italic;font-size:9pt;color:#4a5568;line-height:1.35;margin-top:3px;white-space:nowrap;">${enNameChars.join('')}</div>
+        </div>
       </td>
     </tr>
   </table>
@@ -981,16 +993,6 @@ export function buildReportPrintHtml(
   </td></tr></table>
 
   <table border="0" style="width:100%;border:none;border-collapse:collapse;page-break-inside:avoid;"><tr><td style="border:none;padding:0;">
-  ${record.reliability ? `
-  <div style="margin-bottom:${isScl90 ? '2px' : '6px'};">
-    <div style="font-size:${isScl90 ? '14px' : '15px'};font-weight:700;color:#2b6cb0;margin-bottom:${isScl90 ? '3px' : '6px'};padding-left:8px;border-left:4px solid #2b6cb0;">作答可靠性评估</div>
-    <div style="font-size:${isScl90 ? '13px' : '14px'};line-height:${isScl90 ? '1.45' : '1.8'};">
-      <div>可靠性等级：<span style="font-weight:700;color:#38a169;">${record.reliability.level === 'high' ? '高' : record.reliability.level === 'medium' ? '中' : '低'}</span></div>
-      ${(record.reliability.details || '').includes('平均答题时间') ? '' : `<div>平均答题时间：${((record.reliability.avgTimePerQuestion || 0) / 1000).toFixed(1)} 秒/题</div>`}
-      <div style="margin-top:${isScl90 ? '1px' : '4px'};">${record.reliability.details || ''}</div>
-    </div>
-  </div>` : ''}
-
   <table border="0" style="width:100%;margin-top:${isScl90 ? '0' : '2px'};font-size:${isScl90 ? '13px' : '14px'};line-height:${isScl90 ? '1.35' : '1.6'};border:none;border-collapse:collapse;">
     <tr>
       <td style="width:12%;border:none;padding:0;text-align:left;white-space:nowrap;vertical-align:bottom;">${signLabels[0]}：</td>

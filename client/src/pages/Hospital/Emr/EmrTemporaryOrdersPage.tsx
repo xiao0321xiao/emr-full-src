@@ -70,7 +70,7 @@ const USAGE_OPTIONS = ['口服', '静脉滴注', '静脉注射', '肌肉注射',
 const CATEGORY_OPTIONS = ['药物治疗', '检查化验', '术前准备', '对症处理', '其他'];
 const REFUSE_TYPES = ['拒绝手术', '拒绝药物', '拒绝治疗', '拒绝检查'];
 
-const HOSPITAL_NAME = '奶龙国第一人民医院';
+const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
 
 export default function EmrTemporaryOrdersPage() {
@@ -495,7 +495,7 @@ export default function EmrTemporaryOrdersPage() {
             />
             <div>
              <div className="text-3xl font-bold text-slate-800 tracking-wide">
-                 奶龙国第一人民医院
+                 奶龙国奶蛙市第一人民医院
                </div>
                <div
                  className="text-xs text-slate-500 mt-0.5"

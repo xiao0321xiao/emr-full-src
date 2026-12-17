@@ -12,6 +12,16 @@
 
 import { DRUG_SPEC_LIST, type DrugSpecItem } from '@client/src/data/drugs';
 import type { AiOrderSuggestion } from './ai-orders';
+import { resolveOrderPrice } from './order-pricing';
+
+const AI_CATEGORY_TO_ORDER_TYPE: Record<string, string> = {
+  药物治疗: '药品',
+  护理常规: '护理',
+  饮食: '饮食',
+  检查化验: '检查',
+  手术相关: '手术',
+  其他: '其他',
+};
 
 interface Amount {
   /** 归一到基准单位后的数值 */
@@ -167,11 +177,16 @@ export function pickSpecByDose<T extends { strength: string }>(items: T[], dosag
 }
 
 export function normalizeAiDrugSuggestion(s: AiOrderSuggestion): AiOrderSuggestion {
-  if (s.category !== '药物治疗') return s;
+  const orderType = AI_CATEGORY_TO_ORDER_TYPE[s.category] || '其他';
+  const price = resolveOrderPrice(s.content, orderType, s.price);
+  if (s.category !== '药物治疗') {
+    return { ...s, price };
+  }
   const drug = findDrug(s.content);
   if (!drug) {
     return {
       ...s,
+      price,
       normalized: ['未在药品规格库匹配到该药，剂量需人工核对'],
     };
   }
@@ -251,7 +266,7 @@ export function normalizeAiDrugSuggestion(s: AiOrderSuggestion): AiOrderSuggesti
   const specification = String(picked.spec || '').trim() || undefined;
   const manufacturer = String(picked.manufacturer || '').trim() || undefined;
 
-  return { ...s, dosage, frequency, route, specification, manufacturer, normalized: notes.length ? notes : undefined };
+  return { ...s, dosage, frequency, route, specification, manufacturer, price, normalized: notes.length ? notes : undefined };
 }
 
 export function normalizeAiOrderSuggestions(list: AiOrderSuggestion[]): AiOrderSuggestion[] {

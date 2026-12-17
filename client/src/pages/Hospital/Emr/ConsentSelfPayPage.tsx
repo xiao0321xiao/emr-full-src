@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { formatAge } from '@shared/utils/age';
-import { getPatientNoLabel, resolvePatientDisplayNo } from '@client/src/utils/patient-info';
+import { getPatientNoLabel, resolvePatientDisplayNo, normalizeDepartmentName } from '@client/src/utils/patient-info';
 import { getPatientStayInfo } from '@client/src/utils/patient-stay-info';
 import { toast } from 'sonner';
 import {
@@ -38,6 +38,7 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { exportXiangyaImage } from '@client/src/utils/xiangya-print';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
+import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
 
 const FULL_WIDTH_SPACES = '\u3000\u3000\u3000\u3000\u3000';
@@ -107,6 +108,7 @@ export default function ConsentSelfPayPage() {
           localStorage.removeItem(STORAGE_KEY);
           return initialState;
         }
+        if (parsed.department) parsed.department = normalizeDepartmentName(parsed.department);
         return { ...initialState, ...parsed };
       }
     } catch {
@@ -136,7 +138,7 @@ export default function ConsentSelfPayPage() {
       patientName: patient?.name ?? '',
       patientGender: patient?.gender ?? '',
       patientAge: patient ? String(patient.age) : '',
-      department: patient?.department ?? '',
+      department: normalizeDepartmentName(patient?.department ?? ''),
       bedNo: patient?.bedNo ?? '',
       patientNo: resolvePatientDisplayNo(patient),
       items: [],
@@ -340,15 +342,15 @@ export default function ConsentSelfPayPage() {
           <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">出院日期：</span><span class="print-value">${dischargeDate}</span></div>
         </div>
       </div>
-      <div class="section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;font-weight:bold;font-size:16px;">自费项目明细</div>
+      <div class="section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;font-weight:bold;font-size:16px;">自费项目明细</div>
       <table class="print-table">
         <thead><tr><th>项目名称</th><th>规格</th><th>单价（元）</th><th>数量</th><th>金额（元）</th></tr></thead>
         <tbody>${itemsHtml || '<tr><td colspan="5" style="text-align:center;padding:8px;">暂无</td></tr>'}</tbody>
       </table>
       <div style="text-align:right;margin-bottom:16px;"><span class="info-label">合计金额：</span>${total.toFixed(2)} 元</div>
-      <div class="section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;font-weight:bold;font-size:16px;">告知内容</div>
+      <div class="section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;font-weight:bold;font-size:16px;">告知内容</div>
       <div class="print-input">${d.noticeContent || '根据患者病情诊治需要，以下项目属于医保支付范围外的自费项目，需由患者个人承担全部费用。'}</div>
-      <div class="section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;font-weight:bold;font-size:16px;">患者/家属意见</div>
+      <div class="section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;font-weight:bold;font-size:16px;">患者/家属意见</div>
       <div>${d.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿使用上述自费项目，费用自行承担。' : d.consentOpinion === 'disagree' ? '我已详细阅读并理解以上内容，不同意使用自费项目。' : ''}</div>
        <div class="print-signature-block">
           <div class="print-signature-col">
@@ -515,7 +517,15 @@ export default function ConsentSelfPayPage() {
 
         <Card className="overflow-hidden">
           <CardContent className="p-0">
-            <h1 className="text-2xl font-bold text-center text-slate-800 mb-6">
+            <div className="print:hidden pb-2">
+              <DocumentPrintHeader
+                hospitalName={hospitalName}
+                hospitalEnName={hospitalEnName}
+                title="自费项目知情同意书"
+                showDivider={false}
+              />
+            </div>
+            <h1 className="hidden print:block text-2xl font-bold text-center text-slate-800 mb-6">
               自费项目知情同意书
             </h1>
 
@@ -586,7 +596,7 @@ export default function ConsentSelfPayPage() {
 
             <div className="mb-5">
               <div className="flex items-center justify-between mb-2">
-                <label className="text-sm font-bold text-slate-700" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', borderBottom: '2px solid #000', paddingBottom: 4, marginBottom: 10 }}>自费项目清单</label>
+                <label className="text-sm font-bold text-slate-700" data-consent-title style={{ display: 'flex', alignItems: 'center', gap: 8, width: '100%', marginBottom: 10 }}>自费项目清单</label>
                 <Button
                   size="sm"
                   variant="outline"
@@ -889,4 +899,5 @@ export default function ConsentSelfPayPage() {
     </div>
   );
 }
+
 
