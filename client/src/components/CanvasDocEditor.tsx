@@ -60,7 +60,6 @@ import { CANVAS_FIELD_FIELDS, CANVAS_FIELD_BASE } from '@client/src/utils/doc-te
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatEmpNo } from '@client/src/utils/employee-no';
 import './CanvasDocEditor.css';
-import { logger } from '@lark-apaas/client-toolkit';
 import { DEFAULT_DOCTORS } from '../data';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { Image as UIImage } from '@client/src/components/ui/image';

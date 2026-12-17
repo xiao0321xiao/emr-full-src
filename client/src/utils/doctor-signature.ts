@@ -1,12 +1,11 @@
 /**
  * 医生签名资源管理
  * —— 所有签名均来自用户提供的 834 位签名表（SIGNATURE_MAP）
- * —— 乐可、乐平、黄昕柔使用单独上传的真迹原图（黄昕柔为手写签名，已扣白底转透明）
+ * —— 乐可、乐平使用单独上传的真迹原图；黄昕柔无真迹原图，走中文打印体兜底
  * —— 其余姓名统一走 SIGNATURE_MAP，查到即返回、查不到返回空
  */
 import lekeRealSig from '@client/src/assets/doctor-signatures/leke-real.png?inline';
 import lepingRealSig from '@client/src/assets/doctor-signatures/leping-real.png?inline';
-import huangxinrouRealSig from '@client/src/assets/doctor-signatures/huangxinrou-real.png?inline';
 import { SIGNATURE_MAP } from './signature-map.generated';
 import { getPrintedSignatureDataUrl } from './printed-signature';
 
@@ -16,7 +15,6 @@ export function getDoctorSignature(doctorName: string, _doctorId?: string): stri
 
   if (name === '乐可') return lekeRealSig;
   if (name === '乐平' || name === '乐坪') return lepingRealSig;
-  if (name === '黄昕柔') return huangxinrouRealSig;
 
   const mapped = SIGNATURE_MAP[name];
   if (mapped) return mapped;
