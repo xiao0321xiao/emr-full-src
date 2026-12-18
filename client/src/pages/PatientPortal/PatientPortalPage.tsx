@@ -3085,10 +3085,10 @@ export default function PatientPortalPage() {
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-10">
-          <PhoneHeader title="医生介绍" onBack={() => setView('doctor-intro')} />
-          <div className="bg-white px-4 py-5">
-            <div className="flex items-start gap-4">
-              <span className="relative flex h-[92px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-[#e8f1f2] text-[26px] font-semibold text-[#2aa896]">
+          <PhoneHeader title="医生主页" onBack={() => setView('doctor-intro')} greenLine={false} />
+          <div className="px-4 pb-5 pt-4 text-white" style={{ background: 'linear-gradient(150deg, #45cec0 0%, #33b8a7 100%)' }}>
+            <div className="flex items-center gap-4">
+              <span className="relative flex h-[92px] w-[70px] shrink-0 items-center justify-center overflow-hidden rounded-[4px] border-2 border-white bg-white text-[26px] font-semibold text-[#2aa896]">
                 <span>{introDoctor.name.slice(0, 1)}</span>
                 {introDoctor.avatar && (
                   <img
@@ -3099,44 +3099,39 @@ export default function PatientPortalPage() {
                   />
                 )}
               </span>
-              <div className="min-w-0 flex-1 pt-1">
-                <div className="text-[20px] font-semibold text-[#222]">{introDoctor.name}</div>
-                <div className="mt-1 text-[13px] text-[#555]">{introDoctor.title}</div>
-                <div className="mt-1.5 text-[12.5px] text-[#8a8f95]">{normalizeDeptName(introDoctor.department) || '临床科室'}</div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[22px] font-semibold leading-tight text-white">{introDoctor.name}</div>
+                <div className="mt-2 text-[14px] leading-[1.4] text-white">{portalDeptLabel(introDoctor.department) || '临床科室'}</div>
+                <div className="mt-1 text-[14px] leading-[1.4] text-white">{introDoctor.title}</div>
               </div>
             </div>
           </div>
-          <section className="mt-2 bg-white px-4 py-4">
-            <h2 className="flex items-center gap-2 text-[16px] font-bold text-[#1f2937]">
-              <span className="h-[7px] w-[7px] rounded-full bg-[#2aa896]" />擅长
-            </h2>
-            <p className="mt-3 text-[13.5px] leading-[1.9] text-[#444]">
+          <section className="bg-white px-4 pb-6 pt-4">
+            <h2 className="text-[16px] font-bold leading-[1.6] text-[#222]">擅长</h2>
+            <p className="mt-2.5 text-[13.5px] leading-[1.85] text-[#555]">
               {introDoctor.specialty || '精神心理疾病诊治、心理咨询与精神康复。'}
             </p>
-          </section>
-          <section className="mt-2 bg-white px-4 py-4">
-            <h2 className="flex items-center gap-2 text-[16px] font-bold text-[#1f2937]">
-              <span className="h-[7px] w-[7px] rounded-full bg-[#2aa896]" />出诊时间
-            </h2>
-            <div className="mt-3 space-y-2 text-[13.5px] text-[#444]">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-[#555]">周一至周五</span>
-                <span>08:00-12:00　14:00-17:30</span>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-[#555]">周六</span>
-                <span>08:00-12:00</span>
-              </div>
+            <div className="my-4 h-px w-full bg-[#ededed]" />
+            <h2 className="text-[16px] font-bold leading-[1.6] text-[#222]">详细介绍</h2>
+            <div className="mt-2.5 space-y-3 text-[13.5px] leading-[1.85] text-[#555]">
+              {(introDoctor.bio || '').split(/\n+/).filter(Boolean).length > 0
+                ? (introDoctor.bio as string).split(/\n+/).filter(Boolean).map((paragraph, index) => (
+                    <p key={index}>{paragraph}</p>
+                  ))
+                : (
+                  <p>
+                    {`${introDoctor.name}，${introDoctor.title}，长期从事${portalDeptLabel(introDoctor.department) || '临床'}临床诊疗与教学工作，擅长${introDoctor.specialty || '精神心理疾病的诊治、心理咨询与康复指导'}，注重规范化诊疗与个体化治疗方案相结合。`}
+                  </p>
+                )}
             </div>
-            <p className="mt-3 text-[11.5px] leading-relaxed text-[#999]">{introDoctor.clinicHours ? `${introDoctor.clinicHours}。` : ''}具体以医院当日排班为准，节假日门诊安排请留意医院公告。</p>
           </section>
-          <section className="mt-2 bg-white px-4 py-4">
-            <h2 className="flex items-center gap-2 text-[16px] font-bold text-[#1f2937]">
-              <span className="h-[7px] w-[7px] rounded-full bg-[#2aa896]" />医生简介
-            </h2>
-            <p className="mt-3 text-[13.5px] leading-[1.9] text-[#444]">
-              {introDoctor.bio || `${introDoctor.name}，${introDoctor.title}，长期从事${normalizeDeptName(introDoctor.department) || '临床'}工作，具有丰富的临床诊疗经验。`}
-            </p>
+          <section className="mt-2 bg-white px-4 pb-6 pt-4">
+            <h2 className="text-[16px] font-bold leading-[1.6] text-[#222]">出诊时间</h2>
+            <div className="mt-2.5 space-y-1.5 text-[13.5px] leading-[1.85] text-[#555]">
+              <p>周一至周五　08:00-12:00　14:00-17:30</p>
+              <p>周六　08:00-12:00</p>
+            </div>
+            <p className="mt-2 text-[12px] leading-[1.75] text-[#999]">{introDoctor.clinicHours ? `${introDoctor.clinicHours}。` : ''}具体以医院当日排班为准，节假日门诊安排请留意医院公告。</p>
           </section>
         </div>
         {toastNode}
