@@ -73,6 +73,8 @@ import icInsurance from '@client/src/assets/patient-portal/ic-insurance.png';
 import icPathology from '@client/src/assets/patient-portal/ic-pathology.png';
 import icPrescription from '@client/src/assets/patient-portal/ic-prescription.png';
 import { ADD_CARD_MASCOT_DATA_URI as addCardMascot } from '@client/src/assets/patient-portal/add-card-mascot-data';
+import labWatermark from '@client/src/assets/patient-portal/lab-watermark.png';
+import { printHtml } from '@client/src/utils/print-iframe';
 import { portalFieldLabel } from '@client/src/utils/portal-field-labels';
 
 const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
@@ -3818,12 +3820,12 @@ export default function PatientPortalPage() {
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
-          <PhoneHeader title="综合测评报告" onBack={() => setView('reports')} />
+          <PhoneHeader title="综合报告单" onBack={() => setView('reports')} />
           <div className="bg-[#fff6e9] px-4 py-3 text-[13.5px] font-medium leading-[1.7] text-[#f08a24]">
             此结果仅作参考，最终结果请参看纸质版报告
           </div>
           <div className="m-3 rounded-[4px] bg-white px-4 py-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
-            <div className="text-center text-[20px] font-semibold leading-[1.45] text-[#222]">综合测评报告（{group.length} 项）</div>
+            <div className="text-center text-[20px] font-semibold leading-[1.45] text-[#222]">综合报告单（{group.length} 项）</div>
             <div className="my-3 border-t border-dashed border-[#d9dde3]" />
             {groupRow('就诊人：', patient?.name || '', '性别：', groupGender)}
             {groupRow('年龄：', groupAge, '报告医生：', groupDoctor)}
@@ -3870,7 +3872,7 @@ export default function PatientPortalPage() {
         <div className="flex w-1/2 min-w-0"><span className="w-[68px] shrink-0 text-[#8b95a1]">{rightLabel}</span><span className="min-w-0 flex-1 break-words text-[#333]">{rightValue || '—'}</span></div>
       </div>
     );
-    const titleText = exam ? exam.examItem : assess ? assess.scaleName : '报告详情';
+    const titleText = exam ? exam.examItem : assess ? `${assess.scaleName}报告单` : '报告详情';
     const reportTimeText = exam
       ? (exam.resultTime ? String(exam.resultTime).slice(0, 19).replace('T', ' ') : '—')
       : (assess?.createdAt ? String(assess.createdAt).slice(0, 19).replace('T', ' ') : '—');
@@ -3892,29 +3894,106 @@ export default function PatientPortalPage() {
     const reportGender = exam ? (patient?.gender || '') : (assessPick(['gender']) || patient?.gender || '');
     const reportAge = exam ? (patient?.age ? String(patient.age) : '') : (assessPick(['age']) || (patient?.age ? String(patient.age) : ''));
     const resultText = exam ? plainText(exam.result) : '';
+    /* 检验报告：一行写完一个字段（标签不被折断），短字段两两并排，与院内纸质/微信端报告一致 */
+    const labRow = (label: string, value: string) => (
+      <div className="flex items-start text-[15px] leading-[1.95]">
+        <span className="w-[104px] shrink-0 whitespace-nowrap text-[#8b95a1]">{label}</span>
+        <span className="min-w-0 flex-1 break-words text-[#333]">{value || '—'}</span>
+      </div>
+    );
+    const labRowPair = (label1: string, value1: string, label2: string, value2: string) => (
+      <div className="flex items-start">
+        <div className="flex w-1/2 min-w-0 items-start text-[15px] leading-[1.95]">
+          <span className="w-[76px] shrink-0 whitespace-nowrap text-[#8b95a1]">{label1}</span>
+          <span className="min-w-0 flex-1 break-words text-[#333]">{value1 || '—'}</span>
+        </div>
+        <div className="flex w-1/2 min-w-0 items-start text-[15px] leading-[1.95]">
+          <span className="w-[84px] shrink-0 whitespace-nowrap text-[#8b95a1]">{label2}</span>
+          <span className="min-w-0 flex-1 break-words text-[#333]">{value2 || '—'}</span>
+        </div>
+      </div>
+    );
+    const labTimeRaw = exam ? String(exam.resultTime || '') : '';
+    const labDate = labTimeRaw ? labTimeRaw.slice(0, 10) : '—';
+    const labClock = labTimeRaw.length >= 19 ? labTimeRaw.slice(11, 19) : '—';
+    const labItems: { name: string; value: string; ref: string }[] = (() => {
+      const raw = exam ? String(exam.result || '') : '';
+      const rows: { name: string; value: string; ref: string }[] = [];
+      raw.split(/\r?\n/).forEach((line) => {
+        const text = line.trim();
+        if (!text) return;
+        const parts = text.split(/\t|\s{2,}|[|｜]/).map((part) => part.trim()).filter(Boolean);
+        if (parts.length >= 2) rows.push({ name: parts[0], value: parts[1], ref: parts.slice(2).join(' ') });
+      });
+      return rows;
+    })();
+    const labTitle = exam ? (exam.examItem || '检验报告') : (assess ? `${assess.scaleName}报告单` : '报告详情');
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
-          <PhoneHeader title={exam ? '检查报告' : '测评报告'} onBack={() => setView('reports')} />
+          <PhoneHeader title={exam ? '检验报告' : '测评报告'} onBack={() => setView('reports')} />
           <div className="bg-[#fff6e9] px-4 py-3 text-[13.5px] font-medium leading-[1.7] text-[#f08a24]">
             此结果仅作参考，最终结果请参看纸质版报告
           </div>
+          {exam ? (
+            <div className="m-3 overflow-hidden rounded-[4px] bg-white px-4 py-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+              <div className="text-center text-[20px] font-semibold leading-[1.45] text-[#222]">{labTitle}</div>
+              {dashed}
+              {labRowPair('就诊人：', exam.patientName || patient?.name || '', '性别：', reportGender)}
+              {labRowPair('年龄：', reportAge, '开方科室：', reportDeptFinal)}
+              {labRow('报告时间：', reportTimeText)}
+              {labRow('检查号：', reportNo)}
+              {labRow('检验项目名称：', exam.examItem)}
+              {labRow('标本类型名称：', exam.examCategory || '血清')}
+              {labRow('检验备注：', exam.clinicalIndication || '—')}
+              {labRow('报告日期：', labDate)}
+              {labRow('报告时间：', labClock)}
+              {labRow('审核者姓名：', exam.resultDoctor || '—')}
+              {labRow('报告备注：', '—')}
+              {labRow('报告号：', reportNo)}
+              {labRow('报告科室名称：', exam.departmentTo || exam.department || '医学检验科')}
+              {labRow('检验结果：', '—')}
+              {dashed}
+              <button
+                type="button"
+                onClick={() => setView('report-pdf')}
+                className="mt-1 h-[46px] w-full rounded-[4px] text-[16px] font-medium text-white"
+                style={{ background: '#33c7ae' }}
+              >
+                查看PDF报告
+              </button>
+              <div className="mt-3 flex items-center justify-between border-b border-[#eef0f3] pb-2 text-[14.5px] text-[#8b95a1]">
+                <span className="w-1/2">检查项目</span>
+                <span className="w-1/4 text-center">结果</span>
+                <span className="w-1/4 text-right">参考值</span>
+              </div>
+              {labItems.length > 0 ? (
+                labItems.map((item, index) => (
+                  <div key={`${item.name}-${index}`} className="flex items-start border-b border-[#f2f4f7] py-2.5 text-[15px] text-[#333]">
+                    <span className="w-1/2 break-words">{item.name}</span>
+                    <span className="w-1/4 text-center font-medium">{item.value || '—'}</span>
+                    <span className="w-1/4 break-words text-right text-[#666]">{item.ref || '—'}</span>
+                  </div>
+                ))
+              ) : (
+                <div className="py-4 text-center text-[13px] text-[#999]">
+                  {exam.status === 'resulted' ? '明细见PDF报告' : '报告尚未出具'}
+                </div>
+              )}
+              <div className="mt-3 text-center text-[12.5px]" style={{ color: '#2fc7b4' }}>
+                点击检查细项可查看历次对比
+              </div>
+            </div>
+          ) : (
           <div className="m-3 rounded-[4px] bg-white px-4 py-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
             <div className="text-center text-[20px] font-semibold leading-[1.45] text-[#222]">{titleText}</div>
             {dashed}
-            {fieldRow('就诊人：', exam ? (exam.patientName || patient?.name || '') : (patient?.name || ''), '性别：', reportGender)}
+            {fieldRow('就诊人：', patient?.name || '', '性别：', reportGender)}
             {fieldRow('年龄：', reportAge, '报告医生：', reportDoctorFinal)}
             {fieldRow('检查科室：', reportDeptFinal, '检查号：', reportNo)}
             {fieldRow('报告时间：', reportTimeText, '', '')}
             {dashed}
-            {exam ? (
-              <>
-                <div className="mt-1 text-[17px] font-semibold text-[#222]">诊断意见</div>
-                <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{resultText || (exam.status === 'resulted' ? '报告内容为空' : '报告尚未出具')}</div>
-                <div className="mt-4 text-[17px] font-semibold text-[#222]">检查结果</div>
-                <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{resultText || (exam.status === 'resulted' ? '报告内容为空' : '报告尚未出具')}</div>
-              </>
-            ) : assess ? (
+            {assess ? (
               <>
                 <div className="mt-1 text-[17px] font-semibold text-[#222]">测评结果</div>
                 <div className="mt-1 text-[14.5px] leading-[1.9] text-[#666]">总分 {assess.totalScore} 分{assess.resultLevel ? `，结果等级：${assess.resultLevel}` : ''}</div>
@@ -3926,6 +4005,119 @@ export default function PatientPortalPage() {
             ) : (
               <div className="py-10 text-center text-[13px] text-[#999]">未找到报告内容</div>
             )}
+          </div>
+          )}
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'report-pdf' && activeExamReport) {
+    const exam = activeExamReport;
+    const timeRaw = String(exam.resultTime || '');
+    const reportDate = timeRaw ? timeRaw.slice(0, 10) : '—';
+    const reportClock = timeRaw.length >= 19 ? timeRaw.slice(11, 19) : '—';
+    const items: { name: string; value: string; ref: string }[] = (() => {
+      const rows: { name: string; value: string; ref: string }[] = [];
+      String(exam.result || '').split(/\r?\n/).forEach((line) => {
+        const text = line.trim();
+        if (!text) return;
+        const parts = text.split(/\t|\s{2,}|[|｜]/).map((part) => part.trim()).filter(Boolean);
+        if (parts.length >= 2) rows.push({ name: parts[0], value: parts[1], ref: parts.slice(2).join(' ') });
+      });
+      return rows;
+    })();
+    const headRow = (label1: string, value1: string, label2: string, value2: string) => (
+      <div className="flex border-b border-[#dfe3e8] text-[12.5px] leading-[1.9]">
+        <div className="flex w-1/2 border-r border-[#dfe3e8] px-2"><span className="w-[64px] shrink-0 text-[#666]">{label1}</span><span className="min-w-0 flex-1 break-words text-[#222]">{value1 || '—'}</span></div>
+        <div className="flex w-1/2 px-2"><span className="w-[64px] shrink-0 text-[#666]">{label2}</span><span className="min-w-0 flex-1 break-words text-[#222]">{value2 || '—'}</span></div>
+      </div>
+    );
+    const printableHtml = `<!doctype html><html><head><meta charset="utf-8"><title>${exam.examItem || '检验报告单'}</title>
+<style>
+@page{size:A4;margin:14mm 12mm}
+body{font-family:"SimSun","Songti SC",serif;color:#111;margin:0;padding:0}
+.hd{text-align:center;border-bottom:2px solid #111;padding-bottom:6px}
+.hd .t{font-size:22px;font-weight:700;letter-spacing:2px}
+.hd .e{font-size:9.5px;color:#444;letter-spacing:2px;margin-top:2px}
+.h2{text-align:center;font-size:16px;font-weight:700;margin:10px 0 6px;letter-spacing:1px}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+th,td{border:1px solid #333;padding:4px 6px;line-height:1.7;text-align:left}
+th{background:#f3f4f6;font-weight:600}
+.meta td{border:none;padding:2px 0}
+.foot{margin-top:10px;font-size:11px;line-height:1.9}
+</style></head><body>
+<div class="hd"><div class="t">奶龙国奶蛙市第一人民医院</div><div class="e">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div></div>
+<div class="h2">临床药学研究室检测报告单</div>
+<table class="meta"><tr><td>报告单号：${exam.id || '—'}</td><td>报告日期：${reportDate}</td><td>报告时间：${reportClock}</td></tr></table>
+<table>
+<tr><td>病人类别：${'住院'}</td><td>姓名：${exam.patientName || patient?.name || ''}</td><td>性别：${patient?.gender || ''}</td><td>年龄：${patient?.age || ''}岁</td></tr>
+<tr><td>科室：${exam.department || exam.departmentTo || ''}</td><td>病区：</td><td>床号：</td><td>登记号：${exam.id || ''}</td></tr>
+<tr><td colspan="2">申请时间：${reportDate} ${reportClock}</td><td colspan="2">送检医生：${exam.orderingDoctor || ''}</td></tr>
+<tr><td colspan="4">申请项目：${exam.examItem || ''}</td></tr>
+<tr><td colspan="4">临床诊断：${exam.clinicalIndication || ''}</td></tr>
+</table>
+<table style="margin-top:8px"><thead><tr><th style="width:34%">检验项目</th><th style="width:14%">缩写</th><th style="width:18%">结果</th><th style="width:14%">单位</th><th style="width:20%">参考值</th></tr></thead><tbody>
+${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '—' }]).map((it) => `<tr><td>${it.name}</td><td></td><td><b>${it.value || '—'}</b></td><td></td><td>${it.ref || '—'}</td></tr>`).join('')}
+</tbody></table>
+<div class="foot">备注：此结果仅作参考，最终结果请参看纸质版报告。<br/>报告科室：${exam.departmentTo || '临床药学研究室'}　　审核者：${exam.resultDoctor || '—'}　　报告时间：${reportDate} ${reportClock}</div>
+</body></html>`;
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-24">
+          <div className="sticky top-0 z-10 flex items-center gap-2 bg-white px-2 py-3 shadow-sm">
+            <button type="button" onClick={() => setView('report-detail')} className="flex h-8 w-8 items-center justify-center text-[#333]" aria-label="返回">
+              <span style={{ fontSize: 22, lineHeight: 1 }}>‹</span>
+            </button>
+            <div className="flex-1 truncate text-[16px] font-medium text-[#333]">report.pdf</div>
+          </div>
+          <div className="relative m-3 overflow-hidden rounded-[4px] bg-white px-4 py-5 shadow-[0_1px_4px_rgba(0,0,0,0.08)]">
+            <img src={labWatermark} alt="" aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 w-[300px] -translate-x-1/2 -translate-y-1/2 select-none opacity-60" />
+            <div className="relative">
+              <div className="flex items-center justify-center gap-2 border-b-2 border-[#111] pb-2">
+                <img src={nailongEmblem} alt="院徽" className="h-10 w-10 object-contain" />
+                <div className="text-center">
+                  <div className="text-[17px] font-bold leading-tight tracking-[1px] text-[#111]">奶龙国奶蛙市第一人民医院</div>
+                  <div className="mt-[2px] text-[8px] tracking-[0.6px] text-[#6b7280]">NAILONGGUO NAIWA CITY FIRST PEOPLE&apos;S HOSPITAL</div>
+                </div>
+              </div>
+              <div className="mt-3 text-center text-[15px] font-bold text-[#111]">临床药学研究室检测报告单</div>
+              <div className="mt-2 border border-[#dfe3e8]">
+                {headRow('报告单号：', String(exam.id || '—'), '报告日期：', reportDate)}
+                {headRow('姓名：', exam.patientName || patient?.name || '', '性别：', patient?.gender || '')}
+                {headRow('年龄：', patient?.age ? `${patient.age}岁` : '', '科室：', exam.department || exam.departmentTo || '')}
+                {headRow('申请项目：', exam.examItem || '', '审核者：', exam.resultDoctor || '—')}
+                {headRow('报告时间：', `${reportDate} ${reportClock}`, '备注：', '此结果仅作参考')}
+              </div>
+              <div className="mt-3 border border-[#dfe3e8]">
+                <div className="flex border-b border-[#dfe3e8] bg-[#f3f4f6] text-[12.5px] font-medium text-[#333]">
+                  <span className="w-[38%] px-2 py-1.5">检验项目</span>
+                  <span className="w-[22%] px-2 py-1.5 text-center">结果</span>
+                  <span className="w-[40%] px-2 py-1.5 text-right">参考值</span>
+                </div>
+                {(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '—' }]).map((item, index) => (
+                  <div key={`${item.name}-${index}`} className="flex border-b border-[#eef0f3] py-1.5 text-[12.5px] text-[#222]">
+                    <span className="w-[38%] break-words px-2">{item.name}</span>
+                    <span className="w-[22%] break-words px-2 text-center font-medium">{item.value || '—'}</span>
+                    <span className="w-[40%] break-words px-2 text-right">{item.ref || '—'}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 text-[11.5px] leading-[1.8] text-[#666]">
+                备注：此结果仅作参考，最终结果请参看纸质版报告。
+              </div>
+            </div>
+          </div>
+          <div className="fixed bottom-0 left-1/2 w-full max-w-[460px] -translate-x-1/2 bg-white px-4 py-3 shadow-[0_-1px_6px_rgba(0,0,0,0.06)]">
+            <button
+              type="button"
+              onClick={() => printHtml(printableHtml, { title: exam.examItem || '检验报告' })}
+              className="h-[46px] w-full rounded-[4px] text-[16px] font-medium text-white"
+              style={{ background: '#33c7ae' }}
+            >
+              打印 / 保存为PDF
+            </button>
           </div>
         </div>
         {toastNode}
