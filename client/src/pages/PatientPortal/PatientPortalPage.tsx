@@ -71,6 +71,8 @@ import icPathology from '@client/src/assets/patient-portal/ic-pathology.png';
 import icPrescription from '@client/src/assets/patient-portal/ic-prescription.png';
 import addCardMascot from '@client/src/assets/patient-portal/add-card-mascot.png';
 import { portalFieldLabel } from '@client/src/utils/portal-field-labels';
+import { showConfirm } from '@lark-apaas/client-toolkit';
+import { Image } from '@client/src/components/ui/image';
 
 const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const TEAL = '#18b7ad';
@@ -661,7 +663,7 @@ function GradientIcon({
 }) {
   return (
     <span
-      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] text-white shadow-[0_8px_16px_-10px_rgba(16,74,92,0.75)]"
+      className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[13px] text-white shadow-[0_8px_16px_-10px_rgba(16_74_92_0.75)]"
       style={{ background: `linear-gradient(135deg, ${from}, ${to})` }}
     >
       {children}
@@ -1338,7 +1340,7 @@ export default function PatientPortalPage() {
   };
 
   const cancelRegistration = async (record: HisRegistrationRecord) => {
-    if (!window.confirm('确认取消本次预约挂号？挂号费将原路退回。')) return;
+    if (!await showConfirm('确认取消本次预约挂号？挂号费将原路退回。')) return;
     setCancelling(true);
     try {
       const updated = await api.refundRegistration(record.id);
@@ -1579,7 +1581,7 @@ export default function PatientPortalPage() {
 
   const homeHeader = (
     <div className="relative h-[168px] overflow-hidden bg-[#a8dcf1]">
-      <img src={hospitalHero} alt="" className="absolute left-0 top-0 h-[168px] w-full object-cover object-bottom" />
+      <Image src={hospitalHero} alt="" className="absolute left-0 top-0 h-[168px] w-full object-cover object-bottom" />
     </div>
   );
 
@@ -1598,7 +1600,7 @@ export default function PatientPortalPage() {
           </header>
           <div className="px-5 pt-8">
             <div className="flex flex-col items-center">
-              <img src={nailongEmblem} alt="院徽" className="h-[64px] w-[64px] object-contain" />
+              <Image src={nailongEmblem} alt="院徽" className="h-[64px] w-[64px] object-contain" />
               <h1 className="mt-3 text-center text-[20px] font-semibold text-[#222]">{HOSPITAL_NAME}</h1>
               <p className="mt-1 text-[12px] text-[#999]">患者挂号端 · 账号登录</p>
             </div>
@@ -1845,7 +1847,7 @@ export default function PatientPortalPage() {
         <div className="relative mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9]">
           {homeHeader}
           <main className="-mt-10 space-y-2.5 px-0 pb-24">
-            <section className="relative z-10 mx-3 h-[150px] overflow-hidden rounded-[12px] bg-white shadow-[0_10px_30px_-24px_rgba(15,42,74,0.55)]">
+            <section className="relative z-10 mx-3 h-[150px] overflow-hidden rounded-[12px] bg-white shadow-[0_10px_30px_-24px_rgba(15_42_74_0.55)]">
               <div className="flex h-full w-[54%] flex-col justify-center gap-2 px-3">
                 <button type="button" onClick={openBind} className="flex h-[46px] w-full items-center justify-center gap-2 rounded-[4px] border text-[16px] font-medium" style={{ borderColor: '#6fbfc9', color: '#128f82' }}>
                   <span className="text-[16px]">✎</span> 申领电子健康卡
@@ -1854,7 +1856,7 @@ export default function PatientPortalPage() {
                   <ShieldCheck size={16} /> 已有账号登录
                 </button>
               </div>
-              <img src={addCardMascot} alt="" className="absolute right-0 top-0 h-full w-[46%] object-cover" />
+              <Image src={addCardMascot} alt="" className="absolute right-0 top-0 h-full w-[46%] object-cover" />
             </section>
             <section className="grid grid-cols-4 gap-1 bg-white px-1 py-5">
               {[
@@ -1864,7 +1866,7 @@ export default function PatientPortalPage() {
                 { label: '互联网医院', image: icInternet, action: openBind },
               ].map((item) => (
                 <button key={item.label} type="button" onClick={item.action} className="flex flex-col items-center gap-2 py-1">
-                  <img src={item.image} alt="" className="h-[54px] w-[54px] object-contain" />
+                  <Image src={item.image} alt="" className="h-[54px] w-[54px] object-contain" />
                   <span className="text-[13px] leading-none text-[#333]">{item.label}</span>
                 </button>
               ))}
@@ -1887,7 +1889,7 @@ export default function PatientPortalPage() {
                   { label: '借病理切片会诊', image: icPathology, action: openBind },
                 ].map((item) => (
                   <button key={item.label} type="button" onClick={item.action} className="flex min-h-[78px] flex-col items-center gap-2">
-                    <img src={item.image} alt="" className="h-[52px] w-[52px] object-contain" />
+                    <Image src={item.image} alt="" className="h-[52px] w-[52px] object-contain" />
                     <span className="text-center text-[11px] leading-tight text-[#333]">{item.label}</span>
                   </button>
                 ))}
@@ -1920,14 +1922,14 @@ export default function PatientPortalPage() {
   if (view === 'home') {
     return (
       <div className="patient-portal min-h-screen bg-[#f1f5f7] text-slate-800">
-        <div className="relative mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] shadow-[0_0_60px_-24px_rgba(15,42,74,0.45)]">
+        <div className="relative mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] shadow-[0_0_60px_-24px_rgba(15_42_74_0.45)]">
           {homeHeader}
           <main className="relative z-10 -mt-5 space-y-2.5 px-0 pb-24 pt-0">
-            <section className="relative z-10 mx-3 overflow-hidden rounded-[12px] bg-white shadow-[0_10px_30px_-24px_rgba(15,42,74,0.55)]">
+            <section className="relative z-10 mx-3 overflow-hidden rounded-[12px] bg-white shadow-[0_10px_30px_-24px_rgba(15_42_74_0.55)]">
               <div className="relative z-10 px-4 pt-3 pr-[45%]">
                 <div className="flex items-center gap-1.5">
                   <span className="flex h-[20px] w-[20px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-white">
-                    <img src={nailongEmblem} alt="" className="h-[18px] w-[18px] object-contain" />
+                    <Image src={nailongEmblem} alt="" className="h-[18px] w-[18px] object-contain" />
                   </span>
                   <div className="min-w-0 leading-none">
                     <div className="truncate text-[10px] font-semibold text-[#1c5b9e]">{HOSPITAL_NAME}</div>
@@ -1997,7 +1999,7 @@ export default function PatientPortalPage() {
                 { label: '互联网医院', image: icInternet, action: () => openService('online-consult') },
               ].filter((item) => portalConfig.quickFunctions.includes(item.label)).map((item) => (
                 <button key={item.label} type="button" onClick={item.action} className="flex flex-col items-center gap-2 py-1">
-                  <img src={item.image} alt="" className="h-[54px] w-[54px] object-contain" />
+                  <Image src={item.image} alt="" className="h-[54px] w-[54px] object-contain" />
                   <span className="text-[13px] leading-none text-[#333]">{item.label}</span>
                 </button>
               ))}
@@ -2027,7 +2029,7 @@ export default function PatientPortalPage() {
                   <button key={item.label} type="button" onClick={item.action} className="flex min-h-[78px] flex-col items-center gap-2">
                     <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center">
                       {item.image ? (
-                        <img src={item.image} alt="" className={item.label === '住院信息' ? 'h-[46px] w-[46px] object-contain' : 'h-[52px] w-[52px] object-contain'} />
+                        <Image src={item.image} alt="" className={item.label === '住院信息' ? 'h-[46px] w-[46px] object-contain' : 'h-[52px] w-[52px] object-contain'} />
                       ) : (
                         <GradientIcon from={item.from || '#64ddbc'} to={item.to || '#17b89a'}>{item.icon}</GradientIcon>
                       )}
@@ -2040,7 +2042,7 @@ export default function PatientPortalPage() {
 
             <section className="mt-2 bg-white px-4 py-4">
               <button type="button" onClick={openPrescriptions} className="flex w-[25%] flex-col items-center gap-2 text-left">
-                <img src={icPrescription} alt="" className="h-[52px] w-[52px] object-contain" />
+                <Image src={icPrescription} alt="" className="h-[52px] w-[52px] object-contain" />
                 <span className="text-[11px] leading-tight text-[#333]">我的处方</span>
               </button>
             </section>
@@ -2206,7 +2208,7 @@ export default function PatientPortalPage() {
           </div>
           <div className="space-y-3 px-2.5 py-3 pb-8">
             {filteredTrials.map((trial) => (
-              <article key={trial.title} className="overflow-hidden rounded-[2px] bg-white shadow-[0_1px_2px_rgba(0,0,0,0.04)]">
+              <article key={trial.title} className="overflow-hidden rounded-[2px] bg-white shadow-[0_1px_2px_rgba(0_0_0_0.04)]">
                 <div className="bg-[#eef5f3] px-3 py-2.5 text-[14px] font-medium leading-[1.55] text-[#444]">{trial.title}</div>
                 <div className="relative px-3 pb-9 pt-2.5 text-[12px] leading-[1.75] text-[#666]">
                   <p className="pr-14">适应症：{trial.indication}</p>
@@ -2341,7 +2343,7 @@ export default function PatientPortalPage() {
                     >
                       <span className="relative flex h-[46px] w-[46px] shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[#2ea9e8] text-[15px] font-medium text-white">
                         <span>{doctor.name.slice(0, 1)}</span>
-                        {doctor.avatar && <img src={doctor.avatar} alt="" className="absolute inset-0 h-full w-full object-cover object-top" onError={(event) => { event.currentTarget.style.display = 'none'; }} />}
+                        {doctor.avatar && <Image src={doctor.avatar} alt="" className="absolute inset-0 h-full w-full object-cover object-top" onError={(event) => { event.currentTarget.style.display = 'none'; }} />}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[15px] text-[#333]">{doctor.name}</span>
@@ -2360,7 +2362,7 @@ export default function PatientPortalPage() {
                     >
                       <span className="relative flex h-[46px] w-[46px] shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[#2ea9e8] text-[15px] font-medium text-white">
                         <span>{doctor.name.slice(0, 1)}</span>
-                        {doctor.avatar && <img src={doctor.avatar} alt="" className="absolute inset-0 h-full w-full object-cover object-top" onError={(event) => { event.currentTarget.style.display = 'none'; }} />}
+                        {doctor.avatar && <Image src={doctor.avatar} alt="" className="absolute inset-0 h-full w-full object-cover object-top" onError={(event) => { event.currentTarget.style.display = 'none'; }} />}
                       </span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[15px] text-[#333]">{doctor.name}</span>
@@ -2422,7 +2424,7 @@ export default function PatientPortalPage() {
                       onClick={() => { setRegDept({ id: doctor.department || '精神科门诊', name: normalizeDeptName(doctor.department) || '精神科门诊' }); openDoctor(doctor); }}
                       className="flex w-full items-center gap-2.5 border-b border-[#f0f0f0] px-4 py-2 text-left active:bg-[#fafafa]"
                     >
-                      <span className="relative flex h-[34px] w-[34px] shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[#2ea9e8] text-[14px] font-medium text-white"><span>{doctor.name.slice(0, 1)}</span>{doctor.avatar && <img src={doctor.avatar} alt="" className="absolute inset-0 h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} />}</span>
+                      <span className="relative flex h-[34px] w-[34px] shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[#2ea9e8] text-[14px] font-medium text-white"><span>{doctor.name.slice(0, 1)}</span>{doctor.avatar && <Image src={doctor.avatar} alt="" className="absolute inset-0 h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} />}</span>
                       <span className="min-w-0 flex-1">
                         <span className="block truncate text-[14px] text-[#333]">{doctor.name}</span>
                         <span className="mt-0.5 block truncate text-[11.5px] text-[#999]">{normalizeDeptName(doctor.department) || '精神科门诊'}</span>
@@ -2569,7 +2571,7 @@ export default function PatientPortalPage() {
                     <span className="relative flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-gradient-to-br from-[#8fd7d0] to-[#48b8ad] text-[22px] font-semibold text-white">
                       <span>{doctor.name.slice(0, 1)}</span>
                       {doctor.avatar && (
-                        <img
+                        <Image
                           src={doctor.avatar}
                           alt={doctor.name}
                           className="absolute inset-0 h-full w-full object-cover"
@@ -2778,7 +2780,7 @@ export default function PatientPortalPage() {
               <span className="relative flex h-[92px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-[#e8f1f2] text-[26px] font-semibold text-[#2aa896]">
                 <span>{introDoctor.name.slice(0, 1)}</span>
                 {introDoctor.avatar && (
-                  <img
+                  <Image
                     src={introDoctor.avatar}
                     alt={introDoctor.name}
                     className="absolute inset-0 h-full w-full object-cover object-top"
@@ -2865,7 +2867,7 @@ export default function PatientPortalPage() {
                 <span className="relative flex h-[74px] w-[58px] shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-[#e8f1f2] text-[22px] font-semibold text-[#2aa896]">
                   <span>{doctor.name.slice(0, 1)}</span>
                   {doctor.avatar && (
-                    <img
+                    <Image
                       src={doctor.avatar}
                       alt={doctor.name}
                       className="absolute inset-0 h-full w-full object-cover object-top"
@@ -2901,7 +2903,7 @@ export default function PatientPortalPage() {
             <div className="flex items-start gap-3">
               <span className="relative flex h-[60px] w-[60px] shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-[#2ea9e8] text-[26px] font-medium text-white">
                 <span>{regDoctor.name.slice(0, 1)}</span>
-                {regDoctor.avatar && <img src={regDoctor.avatar} alt="" className="absolute inset-0 h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} />}
+                {regDoctor.avatar && <Image src={regDoctor.avatar} alt="" className="absolute inset-0 h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} />}
               </span>
               <div className="min-w-0 flex-1 pr-[104px]">
                 <div className="text-[17px] font-medium leading-[1.15] text-white">{regDoctor.name}</div>
@@ -3023,7 +3025,7 @@ export default function PatientPortalPage() {
               <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
                 <div className="mb-3 flex items-center gap-3">
                   <span className="flex h-[44px] w-[44px] shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-[#e8f1f2] text-[18px] font-semibold text-[#2aa896]">
-                    {regDoctor.avatar ? <img src={regDoctor.avatar} alt="" className="h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} /> : regDoctor.name.slice(0, 1)}
+                    {regDoctor.avatar ? <Image src={regDoctor.avatar} alt="" className="h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} /> : regDoctor.name.slice(0, 1)}
                   </span>
                   <div>
                     <div className="text-[15px] font-medium text-[#222]">{regDoctor.name} <span className="ml-1 text-[12px] font-normal text-[#777]">{regDoctor.title}</span></div>
@@ -3063,7 +3065,7 @@ export default function PatientPortalPage() {
               <div className="min-h-0 flex-1 overflow-y-auto px-5 pb-5">
                 <div className="flex items-start gap-4 pt-2">
                   <span className="flex h-[82px] w-[82px] shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[#eef7f5] text-[26px] font-semibold text-[#35c6b1]">
-                    {regDoctor.avatar ? <img src={regDoctor.avatar} alt="" className="h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} /> : regDoctor.name.slice(0, 1)}
+                    {regDoctor.avatar ? <Image src={regDoctor.avatar} alt="" className="h-full w-full object-cover" onError={(event) => { event.currentTarget.style.display = 'none'; }} /> : regDoctor.name.slice(0, 1)}
                   </span>
                   <div className="min-w-0 flex-1 pt-1 text-[17px] leading-[1.85] text-[#333]">
                     <div><span className="text-[#555]">医师：</span>{regDoctor.name}</div>
@@ -3084,12 +3086,12 @@ export default function PatientPortalPage() {
                 </div>
                 <div className="mt-1 text-[13px] text-[#999]">（{patient.name} 卡号:{patient.patientNo}）</div>
 
-                <div className="mt-3 flex items-center gap-4 overflow-x-auto pb-1">
+                <div className="mt-3 flex items-center gap-4 overflow-x-auto pb-1 pt-5">
                   {(boundPatients.length ? boundPatients : (patient ? [patient] : [])).map((item) => {
                     const active = patient?.patientNo === item.patientNo;
                     return (
                       <div key={item.patientNo} className="relative flex shrink-0 flex-col items-center">
-                        <span className="absolute -top-1 right-[-10px] z-10 rounded-full bg-[#f5a623] px-2 py-[2px] text-[10px] leading-none text-white">健康卡</span>
+                        <span className="absolute -top-2 right-[-10px] z-10 rounded-full bg-[#f5a623] px-2 py-[2px] text-[10px] leading-none text-white">健康卡</span>
                         <button
                           type="button"
                           onClick={() => setPatient(item)}
@@ -3101,7 +3103,7 @@ export default function PatientPortalPage() {
                       </div>
                     );
                   })}
-                  <button type="button" onClick={openBind} className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-full border border-[#49cbbb] text-[28px] font-light leading-none" style={{ color: TEAL }}>+</button>
+                  <button type="button" onClick={openAddPatient} className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-full border border-[#49cbbb] text-[28px] font-light leading-none" style={{ color: TEAL }}>+</button>
                 </div>
               </div>
               <div>
@@ -3418,7 +3420,7 @@ export default function PatientPortalPage() {
           <div className="bg-[#fff6e9] px-4 py-3 text-[13.5px] font-medium leading-[1.7] text-[#f08a24]">
             此结果仅作参考，最终结果请参看纸质版报告
           </div>
-          <div className="m-3 rounded-[4px] bg-white px-4 py-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+          <div className="m-3 rounded-[4px] bg-white px-4 py-5 shadow-[0_1px_3px_rgba(0_0_0_0.03)]">
             <div className="text-center text-[20px] font-semibold leading-[1.45] text-[#222]">{titleText}</div>
             {dashed}
             {fieldRow('就诊人：', exam ? (exam.patientName || patient?.name || '') : (patient?.name || ''), '性别：', patient?.gender || '')}
@@ -3836,7 +3838,7 @@ export default function PatientPortalPage() {
               >
                 <span className="relative flex h-[74px] w-[58px] shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-[#e8f1f2] text-[22px] font-semibold text-[#2aa896]">
                   <span>{doctor.name.slice(0, 1)}</span>
-                  {doctor.avatar && <img src={doctor.avatar} alt={doctor.name} className="absolute inset-0 h-full w-full object-cover object-top" onError={(event) => { event.currentTarget.style.display = 'none'; }} />}
+                  {doctor.avatar && <Image src={doctor.avatar} alt={doctor.name} className="absolute inset-0 h-full w-full object-cover object-top" onError={(event) => { event.currentTarget.style.display = 'none'; }} />}
                 </span>
                 <span className="min-w-0 flex-1 pt-0.5">
                   <span className="block text-[16px] font-medium leading-[1.5] text-[#222]">{doctor.name}</span>
@@ -3975,7 +3977,7 @@ export default function PatientPortalPage() {
               </div>
             ) : patientCertificates.length === 0 ? (
               <div className="rounded-2xl bg-white py-16 text-center">
-                <img src={icCert} alt="住院证信息" className="mx-auto h-16 w-16 object-contain opacity-80" />
+                <Image src={icCert} alt="住院证信息" className="mx-auto h-16 w-16 object-contain opacity-80" />
                 <div className="mt-3 text-[13px] text-slate-400">暂无电子住院证</div>
                 <div className="mt-1 text-[11px] text-slate-300">医生开具住院证后可在此查看</div>
               </div>
@@ -3986,11 +3988,11 @@ export default function PatientPortalPage() {
                     key={certificate.id}
                     type="button"
                     onClick={() => openCertificateCard(certificate)}
-                    className="w-full rounded-2xl bg-white p-4 text-left shadow-[0_8px_24px_-22px_rgba(15,42,74,0.5)] active:bg-slate-50"
+                    className="w-full rounded-2xl bg-white p-4 text-left shadow-[0_8px_24px_-22px_rgba(15_42_74_0.5)] active:bg-slate-50"
                   >
                     <div className="flex items-start justify-between gap-3">
                       <div className="flex items-center gap-3">
-                        <img src={icCert} alt="电子住院证" className="h-11 w-11 object-contain" />
+                        <Image src={icCert} alt="电子住院证" className="h-11 w-11 object-contain" />
                         <div>
                           <div className="text-[15px] font-semibold text-slate-900">电子住院证</div>
                           <div className="mt-1 text-[11px] text-slate-400">登记号 {certificate.registrationNo}</div>
@@ -4067,7 +4069,7 @@ export default function PatientPortalPage() {
             <button
               type="button"
               onClick={() => setCheckInOpen(true)}
-              className="h-12 w-full rounded-full text-[17px] font-medium text-white shadow-[0_10px_24px_-14px_rgba(16,130,123,0.9)]"
+              className="h-12 w-full rounded-full text-[17px] font-medium text-white shadow-[0_10px_24px_-14px_rgba(16_130_123_0.9)]"
               style={{ background: TEAL }}
             >
               入院登记
@@ -4184,12 +4186,12 @@ export default function PatientPortalPage() {
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-24">
           <div className="relative">
-            <img src={hospitalHero} alt="医院" className="h-[218px] w-full object-cover object-bottom" />
+            <Image src={hospitalHero} alt="医院" className="h-[218px] w-full object-cover object-bottom" />
           </div>
           <div className="relative -mt-9 px-3">
-            <section className="rounded-[16px] bg-white px-4 pb-5 pt-5 shadow-[0_6px_24px_-18px_rgba(15,42,74,0.45)]">
+            <section className="rounded-[16px] bg-white px-4 pb-5 pt-5 shadow-[0_6px_24px_-18px_rgba(15_42_74_0.45)]">
               <div className="flex items-start gap-3">
-                <img src={nailongEmblem} alt="院徽" className="h-[58px] w-[58px] shrink-0 object-contain" />
+                <Image src={nailongEmblem} alt="院徽" className="h-[58px] w-[58px] shrink-0 object-contain" />
                 <div className="min-w-0 pt-1">
                   <div className="text-[18px] font-bold leading-tight text-[#1f2937]">{HOSPITAL_NAME}</div>
                   <div className="mt-2 inline-flex h-[24px] items-center rounded-[3px] border border-[#39b9a6] px-2 text-[12px] text-[#2aa896]">三级甲等</div>
@@ -4211,7 +4213,7 @@ export default function PatientPortalPage() {
                   { label: '科室分布', icon: <MapPin size={23} />, color: '#f2994a', action: () => setView('dept-map') },
                 ].map((item) => (
                   <button key={item.label} type="button" onClick={item.action} className="flex flex-col items-center gap-2 text-[11.5px] text-[#4b5563]">
-                    <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-white shadow-[0_4px_16px_-6px_rgba(15,42,74,0.28)]" style={{ color: item.color }}>{item.icon}</span>
+                    <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-white shadow-[0_4px_16px_-6px_rgba(15_42_74_0.28)]" style={{ color: item.color }}>{item.icon}</span>
                     {item.label}
                   </button>
                 ))}
@@ -4256,7 +4258,7 @@ export default function PatientPortalPage() {
         </div>
         <div className="px-4 pt-4">
           <div className="flex items-center gap-3">
-            <img src={nailongEmblem} alt="院徽" className="h-[54px] w-[54px] shrink-0 rounded-full border border-[#e8eef2] bg-white object-contain p-[2px]" />
+            <Image src={nailongEmblem} alt="院徽" className="h-[54px] w-[54px] shrink-0 rounded-full border border-[#e8eef2] bg-white object-contain p-[2px]" />
             <div className="min-w-0">
               <div className="text-[18px] font-semibold text-[#1f2937]">{patient?.name || '暂未登录'}</div>
               <div className="mt-1 text-[12px] text-[#9aa4ae]">{patient ? `${patient.gender} · ${patient.age} · 登记号 ${patient.patientNo}` : '登录后才能更了解你~'}</div>

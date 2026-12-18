@@ -351,7 +351,7 @@ function generatePremiumProfile(dept: string, title: string, name: string, seedK
 const PUBLIC_BASE = import.meta.env.BASE_URL || '/';
 const DOCTOR_AVATAR_OVERRIDE: Record<string, string> = {
   乐可: PUBLIC_BASE + 'doctor-leke.jpg',
-  黄昱柔: PUBLIC_BASE + 'doctor-huangxinrou.webp',
+  黄昕柔: PUBLIC_BASE + 'doctor-huangxinrou.webp',
 };
 
 function resolveDoctorAvatar(name: string, url?: string): string | undefined {
