@@ -409,15 +409,6 @@ export const AssessmentPage: React.FC = () => {
     setPhase('quiz');
   }, []);
 
-  const handleComplete = useCallback(
-    (finalAnswers: number[], timestamps: number[]) => {
-      setAnswers(finalAnswers);
-      setAnswerTimestamps(timestamps);
-      void submitAssessment(finalAnswers, timestamps);
-    },
-    [],
-  );
-
   const submitAssessment = useCallback(
     async (finalAnswers: number[], timestamps: number[]) => {
       if (!scale) return;
@@ -505,7 +496,11 @@ export const AssessmentPage: React.FC = () => {
           }
           const firstRecordId = nextState.recordIds[0] ?? response.id;
           if (fromPatientPortal) {
-            navigate('/patient?view=reports');
+            /* 多量表全部答完：进「报告查询」，并直接把本批次的综合报告详情页打开
+               （ids 交给门户按 recordId 定位分组，避免只落到列表页让人再点一次） */
+            const idList = Array.from(new Set(nextState.recordIds.filter(Boolean)));
+            const query = idList.length > 1 ? `view=reports&ids=${encodeURIComponent(idList.join(','))}` : 'view=reports';
+            navigate(`/patient?${query}`);
             return;
           }
           const reportUrl = clinicRecordId
@@ -551,7 +546,18 @@ export const AssessmentPage: React.FC = () => {
         submittingRef.current = false;
       }
     },
-     [scale, navigate, clinicRecordId, clinicRecordNo, batchState, assessmentCode, isExternalCodeOnly],
+     [scale, navigate, clinicRecordId, clinicRecordNo, batchState, assessmentCode, isExternalCodeOnly, fromPatientPortal, portalPname, taskId],
+  );
+
+  /* 必须放在 submitAssessment 之后并用它作依赖：放在前面且空依赖会锁住首次渲染的闭包
+     （batchState=null、scale=第一个量表），导致多量表只答第一个就跳报告页。 */
+  const handleComplete = useCallback(
+    (finalAnswers: number[], timestamps: number[]) => {
+      setAnswers(finalAnswers);
+      setAnswerTimestamps(timestamps);
+      void submitAssessment(finalAnswers, timestamps);
+    },
+    [submitAssessment],
   );
 
   const staffExitUrl = staffMode && clinicRecordId ? `/clinic/record/${clinicRecordId}` : '/';

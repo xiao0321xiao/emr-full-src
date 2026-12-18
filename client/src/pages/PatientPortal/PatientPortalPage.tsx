@@ -869,6 +869,8 @@ export default function PatientPortalPage() {
   /* 同一份病历里一次开出多个量表时，合并成一份综合报告查看 */
   const [activeAssessmentGroup, setActiveAssessmentGroup] = useState<ClinicAssessmentResult[] | null>(null);
   const [reportsLoading, setReportsLoading] = useState(false);
+  /* 批量量表全部答完时会带回 ?view=reports&ids=a,b：加载完报告后直接展开这一批次的详情 */
+  const [pendingReportIds, setPendingReportIds] = useState<string[] | null>(null);
   const [reportQuery, setReportQuery] = useState('');
   const [boundReportIds, setBoundReportIds] = useState<string[]>([]);
   const [prescriptions, setPrescriptions] = useState<HisPrescription[]>([]);
@@ -1508,18 +1510,40 @@ export default function PatientPortalPage() {
     ]).finally(() => setReportsLoading(false));
   };
 
-  /** 量表作答完成后会带回 /patient?view=reports，这里识别并直接落到报告查询页 */
+  /** 量表作答完成后会带回 /patient?view=reports（批量作答还会带 ids），这里识别并直接落到报告查询页 */
   useEffect(() => {
     try {
-      const v = new URLSearchParams(window.location.search).get('view');
-      if (v !== 'reports') return;
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('view') !== 'reports') return;
       if (!patient?.name) return;
+      const ids = (params.get('ids') || '').split(',').map((s) => s.trim()).filter(Boolean);
+      setPendingReportIds(ids.length > 0 ? ids : null);
       openReports();
       window.history.replaceState(null, '', window.location.pathname);
     } catch {
       /* ignore */
     }
   }, [patient?.name]);
+
+  /** 报告列表加载完成后，按 ids 打开刚答完那一批（多个量表=综合报告详情，单个=该量表详情） */
+  useEffect(() => {
+    if (!pendingReportIds || pendingReportIds.length === 0) return;
+    if (reportsLoading) return;
+    const picked = pendingReportIds
+      .map((id) => assessmentReports.find((item) => String(item.id) === id))
+      .filter((item): item is ClinicAssessmentResult => Boolean(item));
+    setPendingReportIds(null);
+    if (picked.length === 0) return;
+    if (picked.length > 1) {
+      setActiveAssessmentGroup(picked);
+      setActiveAssessmentReport(null);
+    } else {
+      setActiveAssessmentReport(picked[0]);
+      setActiveAssessmentGroup(null);
+    }
+    setActiveExamReport(null);
+    setView('report-detail');
+  }, [pendingReportIds, reportsLoading, assessmentReports]);
 
   /** 按检查/申请单号查找并绑定报告 */
   const bindReportByNo = () => {
@@ -3492,8 +3516,19 @@ export default function PatientPortalPage() {
         const last = assessmentGroups[assessmentGroups.length - 1];
         const lastItem = last && last.length > 0 ? last[last.length - 1] : null;
         const lastTime = lastItem ? new Date(lastItem.createdAt || 0).getTime() : 0;
-        if (last && lastItem && Math.abs(time - lastTime) <= 30 * 60 * 1000) last.push(item);
-        else assessmentGroups.push([item]);
+        if (last && lastItem && Math.abs(time - lastTime) <= 30 * 60 * 1000) {
+          /* 同一量表 2 分钟内重复落库（提交按钮重复触发）只留最新一条，避免综合报告里出现两个同名量表 */
+          const dupIndex = last.findIndex(
+            (prev) =>
+              prev.scaleKey === item.scaleKey &&
+              Math.abs(time - new Date(prev.createdAt || 0).getTime()) <= 2 * 60 * 1000,
+          );
+          if (dupIndex >= 0) {
+            last.splice(dupIndex, 1, item);
+            return;
+          }
+          last.push(item);
+        } else assessmentGroups.push([item]);
       });
     assessmentGroups.reverse();
     return (

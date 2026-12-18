@@ -41,6 +41,7 @@ import { formatEmpNo } from '@client/src/utils/employee-no';
 import { toast } from 'sonner';
 import type { HisDepartment } from '@shared/api.interface';
 import { Image } from '@client/src/components/ui/image';
+import { logger } from '@lark-apaas/client-toolkit/logger';
 
 export default function DoctorManagementPage() {
   const { addDoctor } = useDoctors();
@@ -211,7 +212,7 @@ export default function DoctorManagementPage() {
         toast.success('医生信息已更新');
         setDialogOpen(false);
       } catch (e) {
-        console.error('[doctor-update] failed', e);
+        logger.error('[doctor-update] failed', String(e));
         toast.error('保存失败，请稍后重试');
       } finally {
         setSaving(false);
