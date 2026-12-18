@@ -19,6 +19,7 @@ import { DbHealthModule } from './modules/db-health/db-health.module';
 import { SharedModule } from './modules/shared/shared.module';
 import { AiModule } from './modules/ai/ai.module';
 import { PortalModule } from './modules/portal/portal.module';
+import { PatientPortalModule } from './modules/patient-portal/patient-portal.module';
 
 @Module({
   imports: [
@@ -51,6 +52,7 @@ import { PortalModule } from './modules/portal/portal.module';
     SharedModule,
     AiModule,
     PortalModule,
+    PatientPortalModule,
     // ====== @route-section: business-modules END ======
 
     // ⚠️ @route-order: last

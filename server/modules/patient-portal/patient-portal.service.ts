@@ -1,21 +1,9 @@
-import {
-  BadRequestException,
-  ConflictException,
-  ForbiddenException,
-  Inject,
-  Injectable,
-  NotFoundException,
-  UnauthorizedException,
-} from '@nestjs/common';
-import { eq } from 'drizzle-orm';
+import { Inject, Injectable, NotFoundException, ConflictException, BadRequestException, UnauthorizedException, ForbiddenException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { appSettings } from '@server/database/schema';
+import { and, eq, isNull, or } from 'drizzle-orm';
+import { appSettings, patientMaster } from '@server/database/schema';
 
-/* 患者挂号端账号：与本地部署版 patient-portal-accounts.json 保持同一份结构，
-   存在 app_settings 的 portal_accounts 键里，避免新建物理表。 */
-const ACCOUNTS_KEY = 'portal_accounts';
-
-type PortalAccount = {
+export interface PortalAccountRecord {
   id: string;
   name: string;
   idCard?: string;
@@ -25,173 +13,253 @@ type PortalAccount = {
   patientId?: string;
   patientNo?: string;
   status: 'active' | 'disabled';
-  createdAt?: string;
+  createdAt: string;
   lastLoginAt?: string;
-};
+  createdBy?: string;
+}
+
+interface PortalPatientPayload {
+  id: string;
+  name: string;
+  gender: string;
+  age: string;
+  patientNo: string;
+  inpatientNo: string;
+  idCard: string;
+  phone: string;
+  department: string;
+  bedNo: string;
+}
+
+const STORAGE_KEY = 'patient_portal_accounts';
 
 @Injectable()
 export class PatientPortalService {
+  private codes = new Map<string, { code: string; name: string; expiresAt: number }>();
+
   constructor(@Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
 
-  private async readAccounts(): Promise<PortalAccount[]> {
-    const rows = await this.db.select().from(appSettings).where(eq(appSettings.settingKey, ACCOUNTS_KEY));
-    if (!rows.length) return [];
+  private async readAll(): Promise<PortalAccountRecord[]> {
+    const [row] = await this.db
+      .select()
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, STORAGE_KEY))
+      .limit(1);
+    if (!row || !row.settingValue) return [];
     try {
-      const parsed = JSON.parse(rows[0].settingValue || '[]');
-      if (Array.isArray(parsed)) return parsed as PortalAccount[];
-      const items = (parsed as { items?: PortalAccount[] } | null)?.items;
-      return Array.isArray(items) ? items : [];
+      const parsed = JSON.parse(row.settingValue);
+      return Array.isArray(parsed) ? (parsed as PortalAccountRecord[]) : [];
     } catch {
       return [];
     }
   }
 
-  private async writeAccounts(list: PortalAccount[]): Promise<void> {
+  private async writeAll(list: PortalAccountRecord[]): Promise<void> {
     const value = JSON.stringify(list);
-    const rows = await this.db.select().from(appSettings).where(eq(appSettings.settingKey, ACCOUNTS_KEY));
-    if (rows.length) {
-      await this.db
-        .update(appSettings)
-        .set({ settingValue: value, updatedAt: new Date() })
-        .where(eq(appSettings.settingKey, ACCOUNTS_KEY));
+    const [row] = await this.db
+      .select()
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, STORAGE_KEY))
+      .limit(1);
+    if (row) {
+      await this.db.update(appSettings).set({ settingValue: value }).where(eq(appSettings.settingKey, STORAGE_KEY));
     } else {
-      await this.db.insert(appSettings).values({ settingKey: ACCOUNTS_KEY, settingValue: value });
+      await this.db.insert(appSettings).values({ settingKey: STORAGE_KEY, settingValue: value });
     }
   }
 
-  private view(account: PortalAccount) {
-    const raw = String(account.password || '');
-    const masked = raw ? raw.slice(0, 2) + '****' + raw.slice(-2) : '';
-    return { ...account, maskedPassword: masked };
-  }
-
-  private patientOf(account: PortalAccount) {
+  private mask(account: PortalAccountRecord): PortalAccountRecord {
+    const pwd = String(account.password || '');
     return {
-      id: account.patientId || account.id,
-      name: account.name,
-      gender: '',
-      age: '',
-      patientNo: account.patientNo || '',
-      inpatientNo: '',
-      idCard: account.idCard || '',
-      phone: '',
-      department: '',
-      bedNo: '',
+      ...account,
+      password: account.password,
+      maskedPassword: pwd ? `${pwd.slice(0, 2)}****${pwd.slice(-2)}` : '',
+    } as PortalAccountRecord;
+  }
+
+  private toPatientPayload(row: Record<string, unknown> | null | undefined): PortalPatientPayload | null {
+    if (!row) return null;
+    const extra = (row.extra || {}) as Record<string, unknown>;
+    const outpatientNos = (row.outpatientNos || []) as string[];
+    const inpatientNos = (row.inpatientNos || []) as string[];
+    return {
+      id: String(row.id || ''),
+      name: String(row.name || ''),
+      gender: String(row.gender || ''),
+      age: String(row.age || ''),
+      patientNo: String(outpatientNos[0] || ''),
+      inpatientNo: String(inpatientNos[0] || ''),
+      idCard: String(row.idCard || ''),
+      phone: String(row.phone || ''),
+      department: String(extra.department || ''),
+      bedNo: String(extra.bedNo || ''),
     };
   }
 
-  async login(body: { email?: string; password?: string }) {
-    const email = String(body.email || '').trim().toLowerCase();
-    const password = String(body.password || '');
-    if (!email || !password) throw new BadRequestException({ success: false, error: '请输入邮箱和密码' });
-    const accounts = await this.readAccounts();
-    const account = accounts.find((a) => String(a.email || '').toLowerCase() === email);
-    if (!account) throw new UnauthorizedException({ success: false, error: '邮箱或密码错误' });
-    if (account.status === 'disabled') {
-      throw new ForbiddenException({ success: false, error: '该账号已被禁用，请联系医院管理员' });
-    }
-    if (String(account.password || '') !== password) {
-      throw new UnauthorizedException({ success: false, error: '邮箱或密码错误' });
-    }
-    account.lastLoginAt = new Date().toISOString();
-    await this.writeAccounts(accounts);
-    return { success: true, account: this.view(account), patient: this.patientOf(account) };
+  private async findPatient(idCard?: string, name?: string): Promise<Record<string, unknown> | null> {
+    const cleanId = String(idCard || '').replace(/\s/g, '').toUpperCase();
+    const cleanName = String(name || '').trim();
+    const filters = [];
+    if (cleanId) filters.push(eq(patientMaster.idCard, cleanId));
+    if (cleanName) filters.push(eq(patientMaster.name, cleanName));
+    if (filters.length === 0) return null;
+    const rows = await this.db
+      .select()
+      .from(patientMaster)
+      .where(and(isNull(patientMaster.deletedAt), filters.length > 1 ? or(...filters) : filters[0]))
+      .limit(1);
+    return (rows[0] as unknown as Record<string, unknown>) || null;
   }
 
-  async listAccounts() {
-    const list = await this.readAccounts();
-    const items = list.map((a) => ({ ...this.view(a), patient: this.patientOf(a) }));
-    return { items, total: items.length };
+  private async findPatientById(id?: string): Promise<Record<string, unknown> | null> {
+    if (!id) return null;
+    const rows = await this.db
+      .select()
+      .from(patientMaster)
+      .where(and(eq(patientMaster.id, id), isNull(patientMaster.deletedAt)))
+      .limit(1);
+    return (rows[0] as unknown as Record<string, unknown>) || null;
   }
 
-  async createAccount(body: Record<string, string>) {
-    const email = String(body.email || '').trim().toLowerCase();
-    if (!body.name || !email || !body.password) {
-      throw new BadRequestException({ success: false, error: '姓名、邮箱、密码必填' });
+  private async ensurePatient(name: string, idCard?: string, gender?: string, age?: string): Promise<Record<string, unknown> | null> {
+    const existing = await this.findPatient(idCard, idCard ? undefined : name);
+    if (existing) return existing;
+    const cleanId = String(idCard || '').replace(/\s/g, '').toUpperCase();
+    let derivedGender = String(gender || '');
+    let derivedAge = String(age || '');
+    if (cleanId.length === 18) {
+      if (!derivedGender) derivedGender = Number(cleanId.slice(16, 17)) % 2 === 1 ? '男' : '女';
+      if (!derivedAge) {
+        const birthYear = Number(cleanId.slice(6, 10));
+        if (!Number.isNaN(birthYear)) derivedAge = String(Math.max(0, new Date().getFullYear() - birthYear));
+      }
     }
-    const accounts = await this.readAccounts();
-    if (accounts.some((a) => String(a.email || '').toLowerCase() === email)) {
-      throw new ConflictException({ success: false, error: '该邮箱已存在' });
-    }
-    const account: PortalAccount = {
-      id: String(body.id || 'PA' + Date.now()),
-      name: String(body.name),
-      idCard: String(body.idCard || ''),
-      email,
-      password: String(body.password),
-      relation: String(body.relation || '本人'),
-      patientId: String(body.patientId || ''),
-      patientNo: String(body.patientNo || ''),
-      status: body.status === 'disabled' ? 'disabled' : 'active',
-      createdAt: String(body.createdAt || new Date().toISOString()),
-      lastLoginAt: String(body.lastLoginAt || ''),
-    };
-    accounts.push(account);
-    await this.writeAccounts(accounts);
-    return { success: true, account: this.view(account), patient: this.patientOf(account) };
+    if (!name) return null;
+    const [created] = await this.db
+      .insert(patientMaster)
+      .values({
+        patientKey: `PA${Date.now()}${Math.floor(Math.random() * 900 + 100)}`,
+        name,
+        gender: derivedGender || null,
+        age: derivedAge || null,
+        idCard: cleanId || null,
+      })
+      .returning();
+    return (created as unknown as Record<string, unknown>) || null;
   }
 
-  async register(body: Record<string, string>) {
-    const email = String(body.email || '').trim().toLowerCase();
-    const password = String(body.password || '').trim();
-    const name = String(body.name || '').trim();
-    if (!name || !email || !password) {
-      throw new BadRequestException({ success: false, error: '请完整填写注册信息' });
-    }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      throw new BadRequestException({ success: false, error: '邮箱格式不正确' });
-    }
-    if (password.length < 6) throw new BadRequestException({ success: false, error: '密码至少 6 位' });
-    const accounts = await this.readAccounts();
-    if (accounts.some((a) => String(a.email || '').toLowerCase() === email)) {
-      throw new ConflictException({ success: false, error: '该邮箱已注册' });
-    }
-    const account: PortalAccount = {
-      id: 'PA' + Date.now(),
+  async sendCode(email: string, name: string) {
+    const clean = String(email || '').trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) throw new BadRequestException('请输入正确的邮箱地址');
+    if (!String(name || '').trim()) throw new BadRequestException('请填写姓名');
+    const accounts = await this.readAll();
+    const exists = accounts.find((item) => String(item.email || '').toLowerCase() === clean);
+    if (exists && exists.status === 'disabled') throw new ForbiddenException('该账号已被禁用，请联系医院管理员');
+    const code = String(Math.floor(100000 + Math.random() * 900000));
+    this.codes.set(clean, { code, name: String(name).trim(), expiresAt: Date.now() + 10 * 60 * 1000 });
+    /* 云端无院内 SMTP 出口，验证码直接回传给客户端走页面提示，避免注册链路中断 */
+    return { success: true, message: '验证码已生成', debugCode: code };
+  }
+
+  async register(body: Record<string, unknown>) {
+    const email = String(body?.email || '').trim().toLowerCase();
+    const name = String(body?.name || '').trim();
+    const idCard = String(body?.idCard || '').replace(/\s/g, '').toUpperCase();
+    const password = String(body?.password || '').trim();
+    const code = String(body?.code || '').trim();
+    if (!name || !idCard || !email || !password || !code) throw new BadRequestException('请完整填写注册信息');
+    if (password.length < 6) throw new BadRequestException('密码至少 6 位');
+    const cached = this.codes.get(email);
+    if (!cached || cached.code !== code || cached.expiresAt < Date.now()) throw new BadRequestException('验证码错误或已过期');
+    if (cached.name !== name) throw new BadRequestException('验证码与姓名不匹配');
+    const accounts = await this.readAll();
+    if (accounts.some((item) => String(item.email || '').toLowerCase() === email)) throw new ConflictException('该邮箱已注册');
+    const patient = (await this.ensurePatient(name, idCard)) || null;
+    const account: PortalAccountRecord = {
+      id: `PA${Date.now()}`,
       name,
-      idCard: String(body.idCard || '').replace(/\s/g, '').toUpperCase(),
+      idCard,
       email,
       password,
-      relation: String(body.relation || '本人'),
-      patientId: '',
-      patientNo: '',
+      relation: String(body?.relation || '本人'),
+      patientId: patient ? String(patient.id) : undefined,
+      patientNo: patient ? String(((patient.outpatientNos || []) as string[])[0] || '') : '',
       status: 'active',
       createdAt: new Date().toISOString(),
       lastLoginAt: new Date().toISOString(),
     };
     accounts.push(account);
-    await this.writeAccounts(accounts);
-    return { success: true, account: this.view(account), patient: this.patientOf(account) };
+    await this.writeAll(accounts);
+    this.codes.delete(email);
+    return { success: true, account: this.mask(account), patient: this.toPatientPayload(patient) };
   }
 
-  /* 网页端不配置 SMTP，验证码走本地端；这里明确提示，避免前端 404。 */
-  async sendCode(body: { email?: string; name?: string }) {
-    const email = String(body.email || '').trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      throw new BadRequestException({ success: false, error: '请输入正确的邮箱地址' });
+  async login(email: string, password: string) {
+    const clean = String(email || '').trim().toLowerCase();
+    if (!clean || !password) throw new BadRequestException('请输入邮箱和密码');
+    const accounts = await this.readAll();
+    const account = accounts.find((item) => String(item.email || '').toLowerCase() === clean);
+    if (!account) throw new UnauthorizedException('邮箱或密码错误');
+    if (account.status === 'disabled') throw new ForbiddenException('该账号已被禁用，请联系医院管理员');
+    if (String(account.password || '') !== String(password)) throw new UnauthorizedException('邮箱或密码错误');
+    account.lastLoginAt = new Date().toISOString();
+    await this.writeAll(accounts);
+    const patient = (await this.findPatientById(account.patientId)) || (await this.findPatient(account.idCard, account.name));
+    return { success: true, account: this.mask(account), patient: this.toPatientPayload(patient) };
+  }
+
+  async list() {
+    const accounts = await this.readAll();
+    const items = [];
+    for (const account of accounts) {
+      const patient = (await this.findPatientById(account.patientId)) || (await this.findPatient(account.idCard, account.name));
+      items.push({ ...this.mask(account), patient: this.toPatientPayload(patient) });
     }
-    throw new BadRequestException({
-      success: false,
-      error: '网页端暂未开通邮箱验证码，请在院内本地端完成注册后再到网页端登录',
-    });
+    return { items, total: items.length };
   }
 
-  async updateAccount(id: string, body: Record<string, string>) {
-    const accounts = await this.readAccounts();
-    const idx = accounts.findIndex((a) => String(a.id) === String(id));
-    if (idx < 0) throw new NotFoundException({ success: false, error: '账号不存在' });
-    if (body.password) accounts[idx].password = String(body.password);
-    if (body.status) accounts[idx].status = body.status === 'disabled' ? 'disabled' : 'active';
-    if (body.name) accounts[idx].name = String(body.name);
-    await this.writeAccounts(accounts);
-    return { success: true, account: this.view(accounts[idx]) };
+  async create(body: Record<string, unknown>) {
+    const email = String(body?.email || '').trim().toLowerCase();
+    const name = String(body?.name || '').trim();
+    const password = String(body?.password || '').trim();
+    if (!name || !email || !password) throw new BadRequestException('姓名、邮箱、密码必填');
+    const accounts = await this.readAll();
+    if (accounts.some((item) => String(item.email || '').toLowerCase() === email)) throw new ConflictException('该邮箱已存在');
+    const patient = await this.ensurePatient(name, String(body?.idCard || ''), String(body?.gender || ''), String(body?.age || ''));
+    const account: PortalAccountRecord = {
+      id: `PA${Date.now()}`,
+      name,
+      idCard: String(body?.idCard || ''),
+      email,
+      password,
+      relation: String(body?.relation || '本人'),
+      patientId: patient ? String(patient.id) : undefined,
+      patientNo: patient ? String(((patient.outpatientNos || []) as string[])[0] || '') : '',
+      status: body?.status === 'disabled' ? 'disabled' : 'active',
+      createdAt: new Date().toISOString(),
+      createdBy: 'admin',
+    };
+    accounts.push(account);
+    await this.writeAll(accounts);
+    return { success: true, account: this.mask(account), patient: this.toPatientPayload(patient) };
   }
 
-  async deleteAccount(id: string) {
-    const accounts = await this.readAccounts();
-    const kept = accounts.filter((a) => String(a.id) !== String(id));
-    if (kept.length === accounts.length) throw new NotFoundException({ success: false, error: '账号不存在' });
-    await this.writeAccounts(kept);
+  async update(id: string, body: Record<string, unknown>) {
+    const accounts = await this.readAll();
+    const index = accounts.findIndex((item) => String(item.id) === String(id));
+    if (index < 0) throw new NotFoundException('账号不存在');
+    if (body?.password) accounts[index].password = String(body.password);
+    if (body?.status) accounts[index].status = body.status === 'disabled' ? 'disabled' : 'active';
+    if (body?.name) accounts[index].name = String(body.name);
+    await this.writeAll(accounts);
+    return { success: true, account: this.mask(accounts[index]) };
+  }
+
+  async remove(id: string) {
+    const accounts = await this.readAll();
+    const kept = accounts.filter((item) => String(item.id) !== String(id));
+    if (kept.length === accounts.length) throw new NotFoundException('账号不存在');
+    await this.writeAll(kept);
     return { success: true };
   }
 }

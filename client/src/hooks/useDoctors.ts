@@ -348,10 +348,23 @@ function generatePremiumProfile(dept: string, title: string, name: string, seedK
   return { specialty, bio: templates[seed % templates.length] };
 }
 
-const PUBLIC_BASE = import.meta.env.BASE_URL || '/';
+/* 头像兜底：乐可、黄昕柔使用随包静态图。云端旧 CDN 链接（aka.doubaocdn.com）已 403 失效，
+   继续用会裂图并回退成姓氏色块，这里统一换成可随应用分发的本地资源。 */
+/* 云端部署在 /app/<appId>/ 子路径下，写成 "/doctor-xxx" 会跑到域名根目录导致 404 裂图，
+   这里按当前地址推导应用前缀，本地（根目录）与云端（子路径）都能取到。 */
+function withAppBase(file: string): string {
+  try {
+    const segs = window.location.pathname.split('/').filter(Boolean);
+    const prefix = segs[0] === 'app' && segs.length >= 2 ? `/${segs[0]}/${segs[1]}` : '';
+    return `${prefix}/${file}`;
+  } catch {
+    return `/${file}`;
+  }
+}
+
 const DOCTOR_AVATAR_OVERRIDE: Record<string, string> = {
-  乐可: PUBLIC_BASE + 'doctor-leke.jpg',
-  黄昕柔: PUBLIC_BASE + 'doctor-huangxinrou.webp',
+  乐可: withAppBase('doctor-leke.jpg'),
+  黄昕柔: withAppBase('doctor-huangxinrou.webp'),
 };
 
 function resolveDoctorAvatar(name: string, url?: string): string | undefined {

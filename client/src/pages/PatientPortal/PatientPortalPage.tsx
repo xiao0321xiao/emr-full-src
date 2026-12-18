@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   ArrowLeft,
@@ -421,6 +421,32 @@ interface PortalIconItem {
   action: () => void;
 }
 
+/* 英文院名按容器宽度整体横向缩放，与中文院名等宽，不允许从中间截断 */
+function FitEnglishName({ text, className }: { text: string; className?: string }) {
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const textRef = useRef<HTMLSpanElement | null>(null);
+  const [scale, setScale] = useState(1);
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current;
+    const node = textRef.current;
+    if (!wrap || !node) return;
+    const boxWidth = wrap.clientWidth;
+    const textWidth = node.scrollWidth || node.offsetWidth;
+    if (boxWidth > 0 && textWidth > 0) setScale(Math.min(1, boxWidth / textWidth));
+  }, [text]);
+  return (
+    <div ref={wrapRef} className={className} style={{ overflow: 'hidden' }}>
+      <span
+        ref={textRef}
+        className="inline-block whitespace-nowrap"
+        style={{ transform: `scaleX(${scale})`, transformOrigin: 'left center' }}
+      >
+        {text}
+      </span>
+    </div>
+  );
+}
+
 type PortalView =
   | 'home'
   | 'login'
@@ -786,6 +812,8 @@ export default function PatientPortalPage() {
     return 'home';
   });
   const [doctorBackView, setDoctorBackView] = useState<'doctors' | 'doctor-intro' | 'departments'>('doctors');
+  /* 缴费记录从哪个页面点进来，返回就回到那个页面（首页常驻入口 / 个人中心） */
+  const [paymentsBackView, setPaymentsBackView] = useState<PortalView>('profile');
   const [introDept, setIntroDept] = useState<PortalDepartment | null>(null);
   const [introDoctor, setIntroDoctor] = useState<Doctor | null>(null);
   const [deptMapBuilding, setDeptMapBuilding] = useState(DEPT_MAP_BUILDINGS[0].name);
@@ -809,6 +837,8 @@ export default function PatientPortalPage() {
   const [activeAssessmentReport, setActiveAssessmentReport] = useState<ClinicAssessmentResult | null>(null);
   const [assessmentReports, setAssessmentReports] = useState<ClinicAssessmentResult[]>([]);
   const [reportsLoading, setReportsLoading] = useState(false);
+  const [reportQuery, setReportQuery] = useState('');
+  const [boundReportIds, setBoundReportIds] = useState<string[]>([]);
   const [prescriptions, setPrescriptions] = useState<HisPrescription[]>([]);
   const [prescriptionsLoading, setPrescriptionsLoading] = useState(false);
   const [expandedPrescriptionId, setExpandedPrescriptionId] = useState<string | null>(null);
@@ -840,6 +870,8 @@ export default function PatientPortalPage() {
       return raw ? JSON.parse(raw) as PortalAccount : null;
     } catch { return null; }
   });
+  /* 记录本次会话里被手动删除的就诊人，避免同步逻辑把它又补回来 */
+  const removedPatientKeys = useRef<Set<string>>(new Set());
   const [boundPatients, setBoundPatients] = useState<PortalPatient[]>(() => {
     try {
       const raw = localStorage.getItem('portal_bound_patients');
@@ -962,6 +994,9 @@ export default function PatientPortalPage() {
 
   useEffect(() => {
     if (!patient) return;
+    const key = `${patient.id || ''}|${patient.patientNo || ''}`;
+    /* 刚被删除的就诊人不能被这条自动补录逻辑又塞回列表 */
+    if (removedPatientKeys.current.has(key)) return;
     setBoundPatients((prev) => {
       const exists = prev.some((item) => (item.id && item.id === patient.id) || (item.patientNo && item.patientNo === patient.patientNo));
       return exists ? prev : [...prev, patient];
@@ -1097,6 +1132,7 @@ export default function PatientPortalPage() {
 
   const confirmAddPatient = (next: PortalPatient) => {
     if (boundPatients.length >= 5) { setToast('每个账号最多可绑定五张就诊卡'); return; }
+    removedPatientKeys.current.delete(`${next.id || ''}|${next.patientNo || ''}`);
     setBoundPatients((prev) => (prev.some((item) => (item.id && item.id === next.id) || (item.patientNo && item.patientNo === next.patientNo)) ? prev : [...prev, next]));
     setPatient(next);
     setView('patients');
@@ -1104,14 +1140,28 @@ export default function PatientPortalPage() {
   };
 
   const removeBoundPatient = (target: PortalPatient) => {
+    const targetKey = `${target.id || ''}|${target.patientNo || ''}`;
+    removedPatientKeys.current.add(targetKey);
     const next = boundPatients.filter((item) => !((item.id && item.id === target.id) || (item.patientNo && item.patientNo === target.patientNo)));
     setBoundPatients(next);
-    const isCurrent = patient && ((patient.id && patient.id === target.id) || (patient.patientNo && patient.patientNo === target.patientNo));
+    setPatients((prev) => prev.filter((item) => !((item.id && item.id === target.id) || (item.patientNo && item.patientNo === target.patientNo))));
+    /* 删除必须立即落盘，否则重新打开又会被 localStorage 里的旧数据恢复回来 */
+    try { localStorage.setItem('portal_bound_patients', JSON.stringify(next)); } catch { /* ignore */ }
+    const isCurrent = !!patient && ((!!patient.id && patient.id === target.id) || (!!patient.patientNo && patient.patientNo === target.patientNo));
     if (isCurrent) {
       const fallback = next[0] || null;
-      setPatient(fallback);
-      setView(fallback ? 'patients' : 'home');
-      setToast(fallback ? `已删除就诊人，已切换到 ${fallback.name}` : '已删除就诊人，可重新登录或绑定新卡');
+      if (fallback) {
+        setPatient(fallback);
+        try { localStorage.setItem('portal_current_patient', JSON.stringify(fallback)); } catch { /* ignore */ }
+        setView('patients');
+        setToast(`已删除就诊人，已切换到 ${fallback.name}`);
+      } else {
+        /* 删掉最后一位就诊人：清掉当前身份，但账号保持登录状态，可继续添加就诊人 */
+        setPatient(null);
+        try { localStorage.removeItem('portal_current_patient'); } catch { /* ignore */ }
+        setToast('已删除就诊人，账号仍在线，可继续添加就诊人');
+        setView('patients');
+      }
       return;
     }
     setView('patients');
@@ -1408,6 +1458,11 @@ export default function PatientPortalPage() {
   const openReports = () => {
     setView('reports');
     setReportsLoading(true);
+    setReportQuery('');
+    try {
+      const raw = localStorage.getItem(`portal_bound_reports_${patient?.name || 'guest'}`);
+      setBoundReportIds(raw ? (JSON.parse(raw) as string[]) : []);
+    } catch { setBoundReportIds([]); }
     const assessmentTask = patient?.name
       ? searchAssessments({ userName: patient.name, page: 1, pageSize: 50 })
           .then((res) => setAssessmentReports(res.items || []))
@@ -1419,6 +1474,32 @@ export default function PatientPortalPage() {
         .catch(() => setExamReports([])),
       assessmentTask,
     ]).finally(() => setReportsLoading(false));
+  };
+
+  /** 按检查/申请单号查找并绑定报告 */
+  const bindReportByNo = () => {
+    const kw = reportQuery.trim().toUpperCase();
+    if (!kw) { setToast('请输入检查单 / 申请单号'); return; }
+    const pool = examReports || [];
+    const hit = pool.find((item) => {
+      const id = String(item.id || '').toUpperCase();
+      return id === kw || id.startsWith(kw) || (kw.length >= 4 && id.includes(kw));
+    });
+    if (!hit) {
+      setToast('未找到该申请单，请核对单号后重试');
+      return;
+    }
+    const hitId = String(hit.id);
+    const owner = String(hit.patientName || '');
+    if (owner && patient?.name && owner !== patient.name) {
+      setToast(`该申请单登记患者为「${owner}」，已绑定到当前账号，请核对是否为本人报告`);
+    } else {
+      setToast('绑定成功，报告已加入列表');
+    }
+    const next = Array.from(new Set([...boundReportIds, hitId]));
+    setBoundReportIds(next);
+    try { localStorage.setItem(`portal_bound_reports_${patient?.name || 'guest'}`, JSON.stringify(next)); } catch { /* ignore */ }
+    setReportQuery('');
   };
 
   const openPrescriptions = () => {
@@ -1450,7 +1531,8 @@ export default function PatientPortalPage() {
       .finally(() => setPaymentCenterLoading(false));
   };
 
-  const openPayments = () => {
+  const openPayments = (backTo: PortalView = 'profile') => {
+    setPaymentsBackView(backTo);
     setView('payments');
     setRecordsLoading(true);
     api.listRegistrations()
@@ -1935,13 +2017,11 @@ export default function PatientPortalPage() {
                   </span>
                   <div className="relative min-w-0 leading-none">
                     <div className="truncate text-[10px] font-semibold text-[#1c5b9e]">{HOSPITAL_NAME}</div>
-                    {/* 英文院名用绝对定位铺满中文名的宽度：逐字均分，两端与中文名对齐，
-                        不会因为英文比中文长而把整列撑宽 */}
-                    <div className="absolute inset-x-0 top-[13px] flex justify-between overflow-hidden text-[4.6px] font-medium leading-[1.2] text-[#3d7cb5]">
-                      {"NAILONGGUO NAWASHI FIRST PEOPLE'S HOSPITAL".split('').map((ch, i) => (
-                        <span key={i}>{ch === ' ' ? '\u00A0' : ch}</span>
-                      ))}
-                    </div>
+                    {/* 英文院名与中文名等宽：超出即整体横向压缩，不截断 */}
+                    <FitEnglishName
+                      text="NAILONGGUO NAWASHI FIRST PEOPLE'S HOSPITAL"
+                      className="absolute inset-x-0 top-[13px] text-[6.4px] font-medium leading-[1.2] text-[#3d7cb5]"
+                    />
                   </div>
                 </div>
                 <button type="button" onClick={openPicker} className="mt-2 block w-full text-left">
@@ -2015,7 +2095,7 @@ export default function PatientPortalPage() {
                 {([
                   { label: '添加就诊人', image: icAddPatient, action: openPicker },
                   { label: '挂号记录', image: icRecords, action: openRecords },
-                  { label: '缴费记录', image: icPayrecords, action: openPayments },
+                  { label: '缴费记录', image: icPayrecords, action: () => openPayments('home') },
                   { label: '临床试验专区', image: icClinical, action: () => { setClinicalIntroOpen(true); setView('clinical-trials'); } },
                   { label: '排班查询', image: icSchedule, action: openRegistration },
                   { label: '电子住院证', image: icCert, action: openCertificateList },
@@ -3331,11 +3411,35 @@ export default function PatientPortalPage() {
   }
 
   if (view === 'reports') {
-    const mine = patient ? examReports.filter((item) => item.patientName === patient.name) : examReports;
+    const ownReports = patient ? examReports.filter((item) => item.patientName === patient.name) : examReports;
+    const boundReports = examReports.filter(
+      (item) => boundReportIds.includes(String(item.id)) && !ownReports.some((own) => String(own.id) === String(item.id)),
+    );
+    const mine = [...boundReports, ...ownReports];
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
           <PhoneHeader title="报告查询" onBack={() => setView('home')} />
+          <div className="mb-2 bg-white px-4 py-3.5">
+            <div className="text-[14px] font-medium text-[#333]">找不到报告？用申请单号绑定</div>
+            <div className="mt-1 text-[12px] leading-[1.6] text-[#8b95a1]">输入检查单 / 申请单号后点击搜索，即可把结果报告绑定到当前账号</div>
+            <div className="mt-2.5 flex items-center gap-2">
+              <input
+                value={reportQuery}
+                onChange={(event) => setReportQuery(event.target.value)}
+                placeholder="请输入检查单 / 申请单号"
+                className="h-10 min-w-0 flex-1 rounded-[4px] border border-[#dcdfe6] bg-white px-3 text-[14px] text-[#333] outline-none focus:border-[#2fc7b4]"
+              />
+              <button
+                type="button"
+                onClick={bindReportByNo}
+                className="h-10 shrink-0 rounded-[4px] px-4 text-[14px] font-medium text-white"
+                style={{ background: '#2fc7b4' }}
+              >
+                搜索
+              </button>
+            </div>
+          </div>
           {reportsLoading ? (
             <div className="flex items-center justify-center gap-2 py-20 text-[13px] text-[#999]">
               <Loader2 size={16} className="animate-spin" /> 正在加载报告…
@@ -3415,7 +3519,21 @@ export default function PatientPortalPage() {
       : (assess?.createdAt ? String(assess.createdAt).slice(0, 19).replace('T', ' ') : '—');
     const reportDoctor = exam ? (exam.resultDoctor || exam.orderingDoctor || '—') : '—';
     const reportDept = exam ? (exam.department || exam.departmentTo || '—') : '—';
-    const reportNo = exam ? String(exam.id || '').slice(0, 12).toUpperCase() : (assess ? String(assess.id || '').slice(0, 12).toUpperCase() : '—');
+    /* 量表报告：科室/开单医生取记录自带字段，缺失时按精神心理测评的固定归口显示，不能留空 */
+    const assessRecord = assess as unknown as Record<string, unknown> | null;
+    const assessPick = (keys: string[]): string => {
+      if (!assessRecord) return '';
+      for (let i = 0; i < keys.length; i += 1) {
+        const value = assessRecord[keys[i]];
+        if (value !== undefined && value !== null && String(value).trim() !== '') return String(value).trim();
+      }
+      return '';
+    };
+    const reportDoctorFinal = exam ? reportDoctor : (assessPick(['doctorName', 'reportDoctor', 'prescribingDoctor', 'creatorName']) || '—');
+    const reportDeptFinal = exam ? reportDept : (assessPick(['department', 'deptName', 'departmentName']) || '精神病学科');
+    const reportNo = exam ? String(exam.id || '').slice(0, 12).toUpperCase() : (assessPick(['reportNo', 'examNo', 'requestNo']) || String(assess?.id || '').slice(0, 8).toUpperCase() || '—');
+    const reportGender = exam ? (patient?.gender || '') : (assessPick(['gender']) || patient?.gender || '');
+    const reportAge = exam ? (patient?.age ? String(patient.age) : '') : (assessPick(['age']) || (patient?.age ? String(patient.age) : ''));
     const resultText = exam ? plainText(exam.result) : '';
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
@@ -3427,9 +3545,9 @@ export default function PatientPortalPage() {
           <div className="m-3 rounded-[4px] bg-white px-4 py-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
             <div className="text-center text-[20px] font-semibold leading-[1.45] text-[#222]">{titleText}</div>
             {dashed}
-            {fieldRow('就诊人：', exam ? (exam.patientName || patient?.name || '') : (patient?.name || ''), '性别：', patient?.gender || '')}
-            {fieldRow('年龄：', patient?.age ? String(patient.age) : '', '报告医生：', reportDoctor)}
-            {fieldRow('检查科室：', reportDept, '检查号：', reportNo)}
+            {fieldRow('就诊人：', exam ? (exam.patientName || patient?.name || '') : (patient?.name || ''), '性别：', reportGender)}
+            {fieldRow('年龄：', reportAge, '报告医生：', reportDoctorFinal)}
+            {fieldRow('检查科室：', reportDeptFinal, '检查号：', reportNo)}
             {fieldRow('报告时间：', reportTimeText, '', '')}
             {dashed}
             {exam ? (
@@ -3782,7 +3900,7 @@ export default function PatientPortalPage() {
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-16">
-          <PhoneHeader title="门诊缴费记录" onBack={() => setView('profile')} />
+          <PhoneHeader title="门诊缴费记录" onBack={() => setView(paymentsBackView)} />
           <div className="mt-2 space-y-2">
             {recordsLoading ? (
               <div className="flex items-center justify-center gap-2 bg-white py-20 text-[13px] text-slate-400">
@@ -4284,7 +4402,7 @@ export default function PatientPortalPage() {
           <div className="mt-4">
             {[
               { label: '挂号记录', icon: <ClipboardList size={20} />, color: '#2bbf94', action: openRecords },
-              { label: '门诊缴费记录', icon: <Wallet size={20} />, color: '#3f8ef0', action: openPayments },
+              { label: '门诊缴费记录', icon: <Wallet size={20} />, color: '#3f8ef0', action: () => openPayments('profile') },
               { label: '我的报告', icon: <FileText size={20} />, color: '#35b9d8', action: openReports },
               { label: '我的收藏', icon: <Star size={20} />, color: '#2bbf94', action: () => setView('favorites') },
               { label: '消息列表', icon: <MessageCircle size={20} />, color: '#3f8ef0', action: () => setView('messages') },

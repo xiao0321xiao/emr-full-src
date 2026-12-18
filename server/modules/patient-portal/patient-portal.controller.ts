@@ -3,40 +3,40 @@ import { PatientPortalService } from './patient-portal.service';
 
 @Controller('api/patient-portal')
 export class PatientPortalController {
-  constructor(private readonly patientPortalService: PatientPortalService) {}
+  constructor(private readonly service: PatientPortalService) {}
 
-  @Post('auth/login')
-  login(@Body() body: { email?: string; password?: string }) {
-    return this.patientPortalService.login(body || {});
+  @Post('auth/send-code')
+  sendCode(@Body() body: Record<string, unknown>) {
+    return this.service.sendCode(String(body?.email || ''), String(body?.name || ''));
   }
 
   @Post('auth/register')
-  register(@Body() body: Record<string, string>) {
-    return this.patientPortalService.register(body || {});
+  register(@Body() body: Record<string, unknown>) {
+    return this.service.register(body || {});
   }
 
-  @Post('auth/send-code')
-  sendCode(@Body() body: { email?: string; name?: string }) {
-    return this.patientPortalService.sendCode(body || {});
+  @Post('auth/login')
+  login(@Body() body: Record<string, unknown>) {
+    return this.service.login(String(body?.email || ''), String(body?.password || ''));
   }
 
   @Get('accounts')
-  accounts() {
-    return this.patientPortalService.listAccounts();
+  list() {
+    return this.service.list();
   }
 
   @Post('accounts')
-  create(@Body() body: Record<string, string>) {
-    return this.patientPortalService.createAccount(body || {});
+  create(@Body() body: Record<string, unknown>) {
+    return this.service.create(body || {});
   }
 
   @Patch('accounts/:id')
-  update(@Param('id') id: string, @Body() body: Record<string, string>) {
-    return this.patientPortalService.updateAccount(id, body || {});
+  update(@Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.service.update(id, body || {});
   }
 
   @Delete('accounts/:id')
   remove(@Param('id') id: string) {
-    return this.patientPortalService.deleteAccount(id);
+    return this.service.remove(id);
   }
 }
