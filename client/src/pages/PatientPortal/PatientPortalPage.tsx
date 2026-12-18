@@ -1845,17 +1845,17 @@ export default function PatientPortalPage() {
         <div className="relative mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9]">
           {homeHeader}
           <main className="-mt-10 space-y-2.5 px-0 pb-24">
-            <section className="relative z-10 mx-3 h-[150px] overflow-hidden rounded-[12px] bg-white shadow-[0_10px_30px_-24px_rgba(15,42,74,0.55)]">
+            <section className="relative z-10 mx-3 overflow-hidden rounded-[12px] bg-white shadow-[0_10px_30px_-24px_rgba(15,42,74,0.55)]" style={{ height: 'clamp(100px, 26vw, 148px)' }}>
               <div className="flex h-full">
-                <div className="flex h-full min-w-0 flex-1 flex-col justify-center gap-2 pl-3 pr-2">
-                  <button type="button" onClick={openBind} className="flex h-[46px] w-full items-center justify-center gap-2 rounded-[4px] border text-[16px] font-medium" style={{ borderColor: '#6fbfc9', color: '#128f82' }}>
-                    <span className="text-[16px]">✎</span> 申领电子健康卡
+                <div className="flex h-full min-w-0 flex-1 flex-col justify-center gap-1.5 px-1.5">
+                  <button type="button" onClick={openBind} className="flex h-[42px] w-full items-center justify-center gap-1 whitespace-nowrap rounded-[4px] border text-[14px] font-medium" style={{ borderColor: '#6fbfc9', color: '#128f82' }}>
+                    <span className="text-[14px] leading-none">✎</span> 申领电子健康卡
                   </button>
-                  <button type="button" onClick={() => setView('login')} className="flex h-[42px] w-full items-center justify-center gap-1.5 rounded-[4px] text-[15px] font-medium text-white" style={{ background: '#2fc7b4' }}>
-                    <ShieldCheck size={16} /> 已有账号登录
+                  <button type="button" onClick={() => setView('login')} className="flex h-[38px] w-full items-center justify-center gap-1 whitespace-nowrap rounded-[4px] text-[13px] font-medium text-white" style={{ background: '#2fc7b4' }}>
+                    <ShieldCheck size={14} /> 已有账号登录
                   </button>
                 </div>
-                <div className="h-full shrink-0" style={{ aspectRatio: '720 / 460' }}>
+                <div className="h-full shrink-0" style={{ aspectRatio: '780 / 403' }}>
                   <img src={addCardMascot} alt="" className="block h-full w-full object-contain" />
                 </div>
               </div>
