@@ -6,7 +6,7 @@
 - **查看发布状态**：`lark-cli apps +release-get --app-id app_17g2wq2fxk3 --release-id <id>`
 - **版本列表**：`lark-cli apps +release-list --app-id app_17g2wq2fxk3`
 - 同一时间只能有一个发布任务（错误码 400002553）
-- 平台构建使用 rolldown（vite 8.x），import 解析比 dev server 更严格，路径错误会导致构建失败
+- 平台构建使用 rolldown（vite 8.x），import 解析比 dev server 更严格，路径错误或导入未导出的符号（MISSING_EXPORT）都会导致构建失败
 - 发布系统从远程 git 拉取代码，必须 push 到 origin/sprint/default 才会被构建
 
 ## 构建问题根因记录
@@ -24,6 +24,12 @@
 - 根因：`import { ExamItemSelect } from '@client/src/components/ExamItemSelect'` 路径缺少 `selectors/` 子目录
 - 修复：改为正确路径 `@client/src/components/selectors/ExamItemSelect`
 - 注意：dev server 可能不报错但生产构建会报错
+
+### 导入未导出符号 MISSING_EXPORT 导致构建失败
+
+- 现象：rolldown 报 `[MISSING_EXPORT] "hisUserToDoctor" is not exported by "client/src/hooks/useDoctors.ts"`，dev 正常、生产构建失败
+- 根因：`DoctorManagementPage.tsx` 导入了 `hisUserToDoctor`，但 useDoctors.ts 当时未 export 该函数（新增页面引用了尚未导出的 mapper）
+- 修复：在 useDoctors.ts 补 `export function hisUserToDoctor(...)`（commit 0b79a50）；排查先 grep 确认符号是否真的 export，再本地 `vite build --outDir tmp/x` 复验
 
 ### 沙箱内存不足导致 git add 失败
 

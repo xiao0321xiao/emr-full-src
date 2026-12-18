@@ -204,6 +204,42 @@ export default function BedsPage() {
           } as unknown as HisBed);
           existingKeys.add(`${ward}|${bedNo}`);
         }
+        // 每病区固定 100 张床位编制：后端只保存实际启用过的床位记录，
+        // 这里按病区相对编号 001-100 补齐，保证床位一览始终显示满 100 张。
+        if (selectedWard) {
+          const BEDS_PER_WARD = 100;
+          const byIndex = new Map<number, HisBed>();
+          const leftovers: HisBed[] = [];
+          for (const bed of bedRows) {
+            const matched = String(bed.bedNo || '').match(/\d+/);
+            const num = matched ? parseInt(matched[0], 10) : NaN;
+            const rel = Number.isFinite(num) ? ((num - 1) % BEDS_PER_WARD) + 1 : NaN;
+            if (Number.isFinite(rel) && !byIndex.has(rel)) {
+              byIndex.set(rel, bed);
+            } else {
+              leftovers.push(bed);
+            }
+          }
+          const full: HisBed[] = [];
+          for (let i = 1; i <= BEDS_PER_WARD; i += 1) {
+            const real = byIndex.get(i);
+            if (real) {
+              full.push(real);
+              continue;
+            }
+            full.push({
+              id: `__synthetic__${selectedWard}__${i}`,
+              bedNo: String(i).padStart(3, '0'),
+              ward: selectedWard,
+              roomNo: selectedWard,
+              deptId: queryDeptId,
+              status: 'empty',
+            } as unknown as HisBed);
+          }
+          full.push(...leftovers);
+          bedRows.length = 0;
+          bedRows.push(...full);
+        }
         setBeds(bedRows);
         setInpatients(inpatientRes.items);
       } catch (e: unknown) {
@@ -239,7 +275,8 @@ export default function BedsPage() {
   const wardOptions = useMemo(() => {
     if (!selectedDeptName) return [];
     if (selectedDeptName === '精神病学科') {
-      return ['精神病学科一病区', '精神病学科二病区', '临床心理一病区', '临床心理二病区', '临床心理三病区', '临床心理四病区'];
+      // 与科室表命名严格一致：只有阿拉伯数字与汉字数字混排这六种写法
+      return ['精神病学科1病区', '精神病学科二病区', '临床心理1病区', '临床心理二病区', '临床心理3病区', '临床心理四病区'];
     }
     return Array.from({ length: 5 }, (_, i) => generateWardName(selectedDeptName, i + 1));
   }, [selectedDeptName]);
@@ -255,7 +292,28 @@ export default function BedsPage() {
     });
   };
 
-  const handleAdmit = (bed: HisBed) => {
+  const handleAdmit = async (bed: HisBed) => {
+    // 编制床位（001-100 中尚未建档的）先落一条真实床位档案，避免拿虚拟 id 去入住
+    if (String(bed.id).startsWith('__synthetic__')) {
+      try {
+        const created = await api.his.createBed({
+          deptId: bed.deptId,
+          bedNo: String(bed.bedNo),
+          ward: bed.ward,
+          roomNo: bed.ward,
+          status: 'empty',
+        });
+        setAdmitBed(created);
+        setAdmitPatient(null);
+        setPatientSelectOpen(true);
+        setRefreshKey((k) => k + 1);
+        return;
+      } catch (e: unknown) {
+        logger.error('创建编制床位失败', e);
+        toast.error('该床位尚未建档，创建床位失败');
+        return;
+      }
+    }
     setAdmitBed(bed);
     setAdmitPatient(null);
     setPatientSelectOpen(true);
@@ -531,7 +589,7 @@ export default function BedsPage() {
                         <button
                           type="button"
                           className="w-full text-xs py-1.5 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
-                          onClick={() => handleAdmit(bed)}
+                          onClick={() => { void handleAdmit(bed); }}
                         >
                           办理入院
                         </button>
@@ -548,7 +606,7 @@ export default function BedsPage() {
                         <button
                           type="button"
                           className="w-full text-xs py-1.5 bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors"
-                          onClick={() => handleAdmit(bed)}
+                          onClick={() => { void handleAdmit(bed); }}
                         >
                           安排入院
                         </button>
