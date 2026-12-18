@@ -49,7 +49,7 @@ import { loadPortalConfig } from '@client/src/data/patient-portal-config';
 import type { Doctor } from '@client/src/data/doctors';
 import { searchAssessments } from '@client/src/api';
 import { useNavigate } from 'react-router-dom';
-import { SCALE_LIST_FOR_EXAM, scales as scaleLibrary, getScaleAssessor } from '@client/src/data/scales';
+import { SCALE_LIST_FOR_EXAM, SCALE_CATEGORIES, SCALE_ASSESSOR_LABEL, scales as scaleLibrary, getScaleAssessor } from '@client/src/data/scales';
 import type { HospitalCertificate, PatientSearchItem, HisExamRequest, HisPrescription, ClinicAssessmentResult } from '@shared/api.interface';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import inpatientInfoIcon from '@client/src/assets/patient-portal/inpatient-info.png';
@@ -821,14 +821,26 @@ export default function PatientPortalPage() {
   });
   const navigate = useNavigate();
   const [selfScaleSelected, setSelfScaleSelected] = useState<string[]>([]);
-  /* 自助量表检查：患者自评且题库完整的量表 */
-  const selfScaleList = useMemo(
-    () => SCALE_LIST_FOR_EXAM.filter((item) => {
-      const assessor = item.assessor ?? getScaleAssessor(item.name);
-      return assessor === 'self' && !item.noQuestions;
-    }),
-    [],
-  );
+  const [selfScaleCategory, setSelfScaleCategory] = useState<string>('all');
+  const [selfScaleKeyword, setSelfScaleKeyword] = useState('');
+  const selfScaleCatRef = useRef<HTMLDivElement | null>(null);
+  /* 分类条每次进入自助量表页都回到最左侧，避免浏览器恢复上次滚动位置后左边留白 */
+  useEffect(() => {
+    const el = selfScaleCatRef.current;
+    if (el) el.scrollLeft = 0;
+  }, [view]);
+  /* 自助量表检查：量表库全量条目（290+），分类标签 + 关键词检索定位；
+     无题本条目仍展示但不可勾选，避免进入空作答页。 */
+  const selfScaleList = useMemo(() => SCALE_LIST_FOR_EXAM.slice(), []);
+  const selfScaleFiltered = useMemo(() => {
+    const kw = selfScaleKeyword.trim().toLowerCase();
+    return selfScaleList.filter((item) => {
+      if (selfScaleCategory !== 'all' && item.category !== selfScaleCategory) return false;
+      if (!kw) return true;
+      const hay = [item.name, ...(item.aliases || [])].join(' ').toLowerCase();
+      return hay.includes(kw);
+    });
+  }, [selfScaleList, selfScaleCategory, selfScaleKeyword]);
   const [doctorBackView, setDoctorBackView] = useState<'doctors' | 'doctor-intro' | 'departments'>('doctors');
   /* 缴费记录从哪个页面点进来，返回就回到那个页面（首页常驻入口 / 个人中心） */
   const [paymentsBackView, setPaymentsBackView] = useState<PortalView>('profile');
@@ -1496,6 +1508,19 @@ export default function PatientPortalPage() {
     ]).finally(() => setReportsLoading(false));
   };
 
+  /** 量表作答完成后会带回 /patient?view=reports，这里识别并直接落到报告查询页 */
+  useEffect(() => {
+    try {
+      const v = new URLSearchParams(window.location.search).get('view');
+      if (v !== 'reports') return;
+      if (!patient?.name) return;
+      openReports();
+      window.history.replaceState(null, '', window.location.pathname);
+    } catch {
+      /* ignore */
+    }
+  }, [patient?.name]);
+
   /** 按检查/申请单号查找并绑定报告 */
   const bindReportByNo = () => {
     const kw = reportQuery.trim().toUpperCase();
@@ -2053,10 +2078,10 @@ export default function PatientPortalPage() {
             <section className="relative z-10 mx-3 overflow-hidden rounded-[12px] bg-white shadow-[0_10px_30px_-24px_rgba(15,42,74,0.55)]">
               <div className="relative z-10 px-4 pt-3 pr-[45%]">
                 <div className="flex items-center gap-1.5">
-                  <span className="flex h-[20px] w-[20px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-white">
-                    <img src={nailongEmblem} alt="" className="h-[18px] w-[18px] object-contain" />
+                  <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-white">
+                    <img src={nailongEmblem} alt="" className="h-[20px] w-[20px] object-contain" />
                   </span>
-                  <div className="relative min-w-0 leading-none">
+                  <div className="relative h-[22px] min-w-0 leading-none">
                     <div className="truncate text-[10px] font-semibold text-[#1c5b9e]">{HOSPITAL_NAME}</div>
                     {/* 英文院名与中文名等宽：超出即整体横向压缩，不截断 */}
                     <FitEnglishName
@@ -4541,26 +4566,76 @@ export default function PatientPortalPage() {
           <div className="bg-white px-4 py-3 text-[12.5px] leading-[1.7] text-[#8a949e]">
             可同时勾选多个量表，按提示逐一作答；全部完成后自动进入「报告查询」，多量表会合并为一份综合测评报告。
           </div>
+          <div className="px-3 pb-2 pt-2">
+            <div className="flex h-[38px] items-center gap-2 rounded-full border border-[#e6eaee] bg-white px-3">
+              <Search size={15} className="shrink-0 text-[#9aa4ae]" />
+              <input
+                value={selfScaleKeyword}
+                onChange={(e) => setSelfScaleKeyword(e.target.value)}
+                placeholder="搜索量表名称 / 缩写，如 SDS、焦虑"
+                className="h-full min-w-0 flex-1 bg-transparent text-[13.5px] text-[#333] outline-none placeholder:text-[#b3bcc4]"
+              />
+              {selfScaleKeyword && (
+                <button type="button" onClick={() => setSelfScaleKeyword('')} className="shrink-0 text-[#9aa4ae]">
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+            <div ref={selfScaleCatRef} className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-1">
+              {[{ key: 'all', name: '全部' }, ...SCALE_CATEGORIES].map((cat) => {
+                const active = selfScaleCategory === cat.key;
+                return (
+                  <button
+                    key={cat.key}
+                    type="button"
+                    onClick={() => setSelfScaleCategory(cat.key)}
+                    className={`shrink-0 whitespace-nowrap rounded-full px-3 py-[5px] text-[12.5px] ${
+                      active ? 'border border-[#2f6bff] bg-[#2f6bff] text-white' : 'border border-[#e6eaee] bg-white text-[#5c6773]'
+                    }`}
+                  >
+                    {cat.name}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-1 flex items-center justify-between text-[11.5px] text-[#9aa4ae]">
+              <span>共 {selfScaleList.length} 个量表 · 当前 {selfScaleFiltered.length} 个</span>
+              <span>已勾选 {selfScaleSelected.length} 项</span>
+            </div>
+          </div>
           <div className="mt-2 space-y-2 px-3">
-            {selfScaleList.map((item) => {
+            {selfScaleFiltered.map((item) => {
               const brief = scaleLibrary[item.key]?.briefIntro;
               const checked = selfScaleSelected.includes(item.key);
+              const locked = Boolean(item.noQuestions);
+              const assessor = item.assessor ?? getScaleAssessor(item.name);
               return (
                 <button
                   key={item.key}
                   type="button"
+                  disabled={locked}
                   onClick={() => toggleSelfScale(item.key)}
                   className={`flex w-full items-center gap-3 rounded-[8px] border px-4 py-3.5 text-left transition-colors ${
-                    checked ? 'border-[#1fac93] bg-[#f2fbf8]' : 'border-transparent bg-white'
-                  }`}
+                    checked ? 'border-[#2f6bff] bg-[#f2f7ff]' : 'border-[#e6eaee] bg-white'
+                  } ${locked ? 'opacity-55' : ''}`}
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block text-[15px] font-medium text-[#1f2937]">{item.name}</span>
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[15px] font-medium text-[#1f2937]">{item.name}</span>
+                      {assessor !== 'self' && (
+                        <span className="rounded-[2px] bg-[#eef4f8] px-1 py-[1px] text-[10px] text-[#5c7c93]">
+                          {SCALE_ASSESSOR_LABEL[assessor]}
+                        </span>
+                      )}
+                      {locked && (
+                        <span className="rounded-[2px] bg-[#f5f6f8] px-1 py-[1px] text-[10px] text-[#9aa4ae]">暂未开放</span>
+                      )}
+                    </span>
                     {brief && <span className="mt-1 block text-[12px] leading-[1.6] text-[#9aa4ae]">{brief}</span>}
                   </span>
                   <span
                     className={`flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-full border ${
-                      checked ? 'border-[#1fac93] bg-[#1fac93] text-white' : 'border-[#d5dbe1] bg-white text-transparent'
+                      checked ? 'border-[#2f6bff] bg-[#2f6bff] text-white' : 'border-[#d5dbe1] bg-white text-transparent'
                     }`}
                   >
                     <Check size={13} strokeWidth={3} />
@@ -4568,15 +4643,17 @@ export default function PatientPortalPage() {
                 </button>
               );
             })}
-            {selfScaleList.length === 0 && (
-              <div className="py-16 text-center text-[13px] text-[#9aa4ae]">暂无可自助作答的量表</div>
+            {selfScaleFiltered.length === 0 && (
+              <div className="py-16 text-center text-[13px] text-[#9aa4ae]">
+                {selfScaleList.length === 0 ? '暂无可自助作答的量表' : '没有匹配的量表，换个关键词或分类试试'}
+              </div>
             )}
           </div>
         </div>
         <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#eef1f3] bg-white px-4 py-3">
           <div className="mx-auto flex max-w-[460px] items-center gap-3">
             <span className="text-[12.5px] text-[#8a949e]">
-              已选 <b className="text-[#1fac93]">{selfScaleSelected.length}</b> 项
+              已选 <b className="text-[#2f6bff]">{selfScaleSelected.length}</b> 项
             </span>
             <button
               type="button"

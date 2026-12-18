@@ -486,8 +486,12 @@ export const AssessmentPage: React.FC = () => {
           if (hasNext && nextScale) {
             saveBatchState(nextState);
             setBatchState(nextState);
-            // 跳转到下一个量表，不带 batch 参数（进度已在 sessionStorage）
-            navigate(`/assessment/${nextScale}${fromPatientPortal ? `?from=portal${portalPname ? `&pname=${encodeURIComponent(portalPname)}` : ''}` : ''}`);
+            /* 跳转下一个量表时把整批量表带在 URL 上：即使浏览器清掉 sessionStorage
+               （换标签、隐私模式、手机内存回收），也能按 URL 恢复队列继续作答，
+               不会退回单量表模式直接跳到报告页。 */
+            const batchQS = `batch=${encodeURIComponent(nextState.scales.join(','))}`;
+            const portalQS = fromPatientPortal ? `&from=portal${portalPname ? `&pname=${encodeURIComponent(portalPname)}` : ''}` : '';
+            navigate(`/assessment/${nextScale}?${batchQS}${portalQS}`);
             return;
           }
 
