@@ -70,8 +70,9 @@ const fmtDate = (value?: string): string => {
 };
 
 const findScale = (key: string, name: string): ScaleLike | undefined => {
-  const list = scales as unknown as ScaleLike[];
-  return list.find((s) => s.key === key) || list.find((s) => s.name === name);
+  const raw = scales as unknown as Record<string, ScaleLike>;
+  const list = Array.isArray(scales) ? (scales as unknown as ScaleLike[]) : Object.values(raw);
+  return list.find((s) => s && s.key === key) || list.find((s) => s && s.name === name);
 };
 
 /** 单题得分：反向题按 4/3/2/1 计分，其余按 1/2/3/4 */
@@ -177,7 +178,7 @@ const buildSingleScale = (options: PortalReportOptions): string => {
     item.maritalStatus || '',
   ));
   rows.push(sectionTitle('测验结果'));
-  rows.push(`<table class="grid"><thead><tr><th style="width:34%">项目</th><th style="width:22%">总粗分</th><th style="width:22%">标准分</th><th style="width:22%">严重程度</th></tr></thead><tbody>`);
+  rows.push(`<table class="rtable"><thead><tr><th style="width:34%">项目</th><th style="width:22%">总粗分</th><th style="width:22%">标准分</th><th style="width:22%">严重程度</th></tr></thead><tbody>`);
   rows.push(`<tr><td>测评结果</td><td>${esc(raw)}</td><td>${esc(standard)}</td><td style="color:${levelColor};font-weight:700">${esc(levelName)}</td></tr>`);
   rows.push(`</tbody></table>`);
   if (interpretation) {
@@ -213,7 +214,7 @@ const buildSingleScale = (options: PortalReportOptions): string => {
   });
   if (factorRows.length) {
     rows.push(sectionTitle('维度分析'));
-    rows.push(`<table class="grid"><thead><tr><th style="width:10%">序号</th><th style="width:42%">因子名称</th><th style="width:16%">原始分</th><th style="width:16%">均分</th><th style="width:16%">严重程度</th></tr></thead><tbody>${factorRows.join('')}</tbody></table>`);
+    rows.push(`<table class="rtable"><thead><tr><th style="width:10%">序号</th><th style="width:42%">因子名称</th><th style="width:16%">原始分</th><th style="width:16%">均分</th><th style="width:16%">严重程度</th></tr></thead><tbody>${factorRows.join('')}</tbody></table>`);
   }
   rows.push(`<div class="sign">`);
   rows.push(`<div>评定者：${esc(options.signName || '乐可')}</div>`);
@@ -257,7 +258,7 @@ const buildCombined = (options: PortalReportOptions): string => {
     const interpretation = matched?.interpretation || item.resultSuggestion || '';
     const part: string[] = [];
     part.push(`<div class="scale-title">${index + 1}. ${esc(item.scaleName)}</div>`);
-    part.push(`<table class="grid"><thead><tr><th style="width:20%">标准分</th><th style="width:20%">总粗分</th><th style="width:25%">标准分范围</th><th style="width:35%">临床判断</th></tr></thead><tbody>`);
+    part.push(`<table class="rtable"><thead><tr><th style="width:20%">标准分</th><th style="width:20%">总粗分</th><th style="width:25%">标准分范围</th><th style="width:35%">临床判断</th></tr></thead><tbody>`);
     part.push(`<tr><td style="font-weight:700">${esc(standard)}</td><td>${esc(raw)}</td><td>${esc(rangeText)}</td><td style="color:${matched?.color || '#d92b3a'}">${esc(item.resultDiagnosis || matched?.diagnosis || levelName)}</td></tr>`);
     part.push(`</tbody></table>`);
     if (levels.length) {
@@ -322,9 +323,9 @@ export const buildAssessReportHtml = (options: PortalReportOptions): string => {
   .person{display:flex;flex-wrap:nowrap;justify-content:space-between;gap:6px;font-size:13px;color:#333;white-space:nowrap}
   .sec{font-size:15px;font-weight:700;margin:16px 0 8px}
   .sec.small{font-size:13.5px;margin:12px 0 6px}
-  table.grid{width:100%;border-collapse:collapse;table-layout:fixed}
-  table.grid th,table.grid td{border:1px solid #333;font-size:13px;padding:6px 4px;text-align:center;line-height:1.6;word-break:break-word}
-  table.grid th{background:#f4f5f7;font-weight:700}
+  table.rtable{width:100%;border-collapse:collapse;table-layout:fixed}
+  table.rtable th,table.rtable td{border:1px solid #333;font-size:13px;padding:6px 4px;text-align:center;line-height:1.6;word-break:break-word}
+  table.rtable th{background:#f4f5f7;font-weight:700}
   .quote{border-left:4px solid #d92b3a;background:#eef2f7;padding:10px 12px;font-size:13px;line-height:1.9;color:#333;text-indent:2em}
   .quote.dark{border-left-color:#111;text-indent:2em}
   .gauge{display:flex;justify-content:center;margin:6px 0 2px}
