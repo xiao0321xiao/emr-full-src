@@ -1784,17 +1784,18 @@ export default function PatientPortalPage() {
               <input value={bindPassword} onChange={(event) => { setBindPassword(event.target.value); setBindError(''); }} placeholder="请设置登录密码（至少6位）" type="password" className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]" />
             </label>
             <button type="button" onClick={() => setBindAgreed(!bindAgreed)} className="mt-5 flex w-full items-start gap-2 text-left">
-              <span className={`mt-1 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border ${bindAgreed ? 'border-transparent' : 'border-[#d5d5d5]'}`} style={{ background: bindAgreed ? TEAL : '#fff' }}>
+              <span className={`mt-1 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border ${bindAgreed ? 'border-transparent' : 'border-[#20c7b2]'}`} style={{ background: bindAgreed ? TEAL : '#fff' }}>
                 {bindAgreed && <CheckCircle2 size={15} className="text-white" />}
               </span>
               <span className="text-[13px] leading-[1.75] text-[#777]">
                 请您务必审慎阅读、充分理解“服务协议”和“隐私授权协议”各条款，包括但不限于：为了向您提供良好的就医服务，我们需要收集您的设备信息、个人信息、手机号码、身份证号码等。您可阅读<span className="text-[#20c7b2]">《服务协议》</span>和<span className="text-[#20c7b2]">《隐私授权协议》</span>了解详细信息。
               </span>
             </button>
+            {!bindAgreed && <div className="mt-2 text-[12px] text-[#20c7b2]">请点击左侧圆圈勾选同意协议后再提交</div>}
             {bindError && <div className="mt-3 rounded bg-red-50 px-3 py-2 text-[13px] text-red-500">{bindError}</div>}
             <button
               type="button"
-              disabled={!bindAgreed || bindSubmit}
+              disabled={bindSubmit}
               onClick={() => void submitBind()}
               className="mt-6 flex h-[56px] w-full items-center justify-center rounded-[3px] text-[21px] text-white disabled:opacity-50"
               style={{ background: '#38cbb5' }}
