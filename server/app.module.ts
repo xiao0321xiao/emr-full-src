@@ -11,6 +11,7 @@ import { AdminModule } from './modules/admin/admin.module';
 import { UsersModule } from './modules/users/users.module';
  import { MailModule } from './modules/mail/mail.module';
  import { AppSettingsModule } from './modules/app-settings/app-settings.module';
+import { PatientPortalModule } from './modules/patient-portal/patient-portal.module';
 import { ClinicModule } from './modules/clinic/clinic.module';
 import { HisModule } from './modules/his/his.module';
 import { EmrDocsModule } from './modules/emr-docs/emr-docs.module';
@@ -42,6 +43,7 @@ import { AiModule } from './modules/ai/ai.module';
      UsersModule,
      MailModule,
      AppSettingsModule,
+     PatientPortalModule,
      ClinicModule,
     HisModule,
     EmrDocsModule,
