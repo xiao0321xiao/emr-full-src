@@ -3,7 +3,6 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { Clock, Download, LogOut, ShieldCheck, UserRound } from 'lucide-react';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { superiorDoctorOf } from '@client/src/data/doctor-hierarchy';
-import { formatEmpNo } from '@client/src/utils/employee-no';
 import { normalizeDepartmentName } from '@client/src/utils/patient-info';
 
 const WEEKDAYS = ['星期日', '星期一', '星期二', '星期三', '星期四', '星期五', '星期六'];
@@ -79,7 +78,6 @@ export const GlobalAppBar: React.FC = () => {
   const levelText = [user.title, user.level].filter(Boolean).join(' · ');
   /* 上级医生：全员统一为乐可；乐可本人登录时不显示该栏 */
   const superiorName = superiorDoctorOf(user.realName, user.employeeNo);
-  const displayEmpNo = formatEmpNo(user.realName, user.employeeNo, (user.roles || []).includes('nurse') ? 'nurse' : 'doctor');
 
   const handleLogout = async (): Promise<void> => {
     try {
@@ -233,7 +231,6 @@ export const GlobalAppBar: React.FC = () => {
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600 }}>
             <UserRound size={13} />
             {user.realName}
-            {displayEmpNo ? <span style={{ fontWeight: 400, opacity: 0.85 }}>（工号 {displayEmpNo}）</span> : null}
           </span>
           {levelText ? <span style={{ opacity: 0.92 }}>{levelText}</span> : null}
           {superiorName ? (
