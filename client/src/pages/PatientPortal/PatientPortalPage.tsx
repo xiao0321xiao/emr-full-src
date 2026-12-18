@@ -3815,10 +3815,10 @@ export default function PatientPortalPage() {
     const groupSummary = group
       .map((item) => `${item.scaleName.replace(/（[^）]*）/g, '')} ${item.totalScore} 分${item.resultLevel ? `（${item.resultLevel}）` : ''}`)
       .join('；');
-    const groupRow = (label: string, value: string, label2: string, value2: string) => (
-      <div className="flex items-start gap-4 text-[15px] leading-[1.9]">
-        <div className="flex w-1/2 min-w-0"><span className="w-[68px] shrink-0 text-[#8b95a1]">{label}</span><span className="min-w-0 flex-1 break-words text-[#333]">{value || '—'}</span></div>
-        <div className="flex w-1/2 min-w-0"><span className="w-[68px] shrink-0 text-[#8b95a1]">{label2}</span><span className="min-w-0 flex-1 break-words text-[#333]">{value2 || '—'}</span></div>
+    const groupRow = (label: string, value: string) => (
+      <div className="flex items-start gap-3 text-[15px] leading-[1.9]">
+        <span className="w-[92px] shrink-0 whitespace-nowrap text-[#8b95a1]">{label}</span>
+        <span className="min-w-0 flex-1 break-words text-[#333]">{value || '—'}</span>
       </div>
     );
     return (
@@ -3831,10 +3831,13 @@ export default function PatientPortalPage() {
           <div className="m-3 rounded-[4px] bg-white px-4 py-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
             <div className="text-center text-[20px] font-semibold leading-[1.45] text-[#222]">综合报告单（{group.length} 项）</div>
             <div className="my-3 border-t border-dashed border-[#d9dde3]" />
-            {groupRow('就诊人：', patient?.name || '', '性别：', groupGender)}
-            {groupRow('年龄：', groupAge, '报告医生：', groupDoctor)}
-            {groupRow('检查科室：', groupDept, '综合检查号：', groupNo)}
-            {groupRow('报告时间：', groupTime, '', '')}
+            {groupRow('就诊人：', patient?.name || '')}
+            {groupRow('性别：', groupGender)}
+            {groupRow('年龄：', groupAge)}
+            {groupRow('报告医生：', groupDoctor)}
+            {groupRow('检查科室：', groupDept)}
+            {groupRow('综合检查号：', groupNo)}
+            {groupRow('报告时间：', groupTime)}
             <div className="my-3 border-t border-dashed border-[#d9dde3]" />
             <div className="mt-1 text-[17px] font-semibold text-[#222]">测评结果</div>
             <div className="mt-1 text-[14.5px] leading-[1.9] text-[#666]">{groupSummary}</div>
