@@ -22,7 +22,6 @@ import {
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import type { Doctor } from '@client/src/data/doctors';
 import { useSchedules } from './storage';
-import { Image } from '@client/src/components/ui/image';
 
 export default function DoctorsPage() {
   const { doctors, loading } = useDoctors();
@@ -216,7 +215,7 @@ export default function DoctorsPage() {
               <div className="bg-[#3fbfa9] px-5 pb-5 pt-6 text-white sm:px-7 sm:pb-6 sm:pt-7">
                 <div className="flex items-start gap-4">
                   {selectedDoctor.avatar ? (
-                    <Image
+                    <img
                       src={selectedDoctor.avatar}
                       alt={`${selectedDoctor.name}医生`}
                       className="h-[88px] w-[88px] flex-shrink-0 rounded-2xl border-[3px] border-white/35 object-cover sm:h-[116px] sm:w-[116px]"

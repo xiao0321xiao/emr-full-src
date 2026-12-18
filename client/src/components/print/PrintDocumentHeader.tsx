@@ -224,7 +224,7 @@ export function PrintDocumentHeader({
   return (
     <div ref={containerRef} className={className} style={{ position: 'relative', marginBottom: 12, width: '100%' }}>
       <div style={{ position: 'relative', width: '100%' }}>
-        <Image
+        <img
           src="/hospital-header.png"
           alt="医院院徽与院名"
           style={{

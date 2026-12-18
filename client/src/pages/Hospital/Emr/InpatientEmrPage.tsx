@@ -63,8 +63,7 @@ import {
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { DEFAULT_DOCTORS, type Doctor } from '@client/src/data/doctors';
 import { DiagnosisPicker } from '@client/src/components/DiagnosisPicker';
-import type { DiagnosisEntry } from '@client/src/data/diagnosis-loader';import { logger } from '@lark-apaas/client-toolkit/logger';
-
+import type { DiagnosisEntry } from '@client/src/data/diagnosis-loader';
 
 // 住院文书标签：仅保留底部蓝色指示线，去掉浏览器默认的整圈选中边框
 const inpatientTabClass =
@@ -648,7 +647,7 @@ export default function InpatientEmrPage({ settingsMode = false }: { settingsMod
       setDischargeDiagnosisInput(dischargeDiag);
       toast.success('住院设置已保存，住院病案首页会自动回填');
     } catch (err) {
-      logger.error('保存住院设置失败', String(err));
+      console.error('保存住院设置失败', err);
       toast.error('保存住院设置失败，请重试');
     } finally {
       setSettingsSaving(false);
@@ -684,7 +683,7 @@ export default function InpatientEmrPage({ settingsMode = false }: { settingsMod
       toast.success('医师设置已保存，住院病案首页会自动带出');
       setDoctorDialogOpen(false);
     } catch (err) {
-      logger.error('保存医师设置失败', String(err));
+      console.error('保存医师设置失败', err);
       toast.error('保存医师设置失败，请重试');
     } finally {
       setDoctorSaving(false);

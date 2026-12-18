@@ -1966,7 +1966,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
             margin: '2px 0 6px',
           }}
         >
-          <Image
+          <img
             src={hospitalEmblem}
             alt="院徽"
             style={{ width: 44, height: 44, objectFit: 'contain', flexShrink: 0 }}

@@ -3323,7 +3323,7 @@ function InlineDoctorSelect({
               {(() => {
                 const sig = getSignatureByAnyRole(value);
                 return sig ? (
-                  <Image
+                  <img
                     src={sig}
                     alt={`${value}签名`}
                     style={{
