@@ -1708,6 +1708,11 @@ const ReportContent: React.FC<ReportContentProps> = ({
     color: '#333',
   };
 
+  /* 报告单抬头：单量表直接用「量表名+报告单」，量表名已在抬头里，不再重复一行副标题 */
+  const cleanScaleName = scale.name.replace(/[（(](?:自评|他评)[）)]/g, '').trim();
+  const reportTitleText = `${cleanScaleName}报告单`;
+  const showScaleSubTitle = false;
+
   const sectionTitleStyle: React.CSSProperties = {
     fontSize: '15px',
     fontWeight: 'bold',
@@ -1972,22 +1977,34 @@ const ReportContent: React.FC<ReportContentProps> = ({
             alt="院徽"
             style={{ width: 44, height: 44, objectFit: 'contain', flexShrink: 0 }}
           />
-          <div style={{ textAlign: 'center', lineHeight: 1.15 }}>
-            <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 2, color: '#111827' }}>
+          <div style={{ textAlign: 'center', lineHeight: 1.15, display: 'inline-flex', flexDirection: 'column', alignItems: 'stretch' }}>
+            <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 2, color: '#111827', whiteSpace: 'nowrap' }}>
               奶龙国奶蛙市第一人民医院
             </div>
-            <div style={{ fontSize: 9.5, fontWeight: 500, letterSpacing: 0.6, color: '#6b7280', marginTop: 2 }}>
+            {/* 英文院名与中文院名等长：以中文行宽为准，两端对齐撑满整行 */}
+            <div
+              style={{
+                width: '100%',
+                marginTop: 2,
+                fontSize: 9.5,
+                fontWeight: 500,
+                letterSpacing: 0,
+                color: '#6b7280',
+                whiteSpace: 'nowrap',
+                textAlign: 'justify',
+                textAlignLast: 'justify',
+              }}
+            >
               NAILONGGUO NAIWA CITY FIRST PEOPLE&apos;S HOSPITAL
             </div>
           </div>
         </div>
 
-        {/* 2. 主标题 */}
-        <div style={mainTitleStyle}>心理测评报告单</div>
+        {/* 2. 主标题：单量表为「量表名+报告单」，综合汇总为「综合报告单」 */}
+        <div style={mainTitleStyle}>{reportTitleText}</div>
 
-        {/* 3. 量表名称 */}
-        {/* 「（自评）/（他评）」与检查单、病历、咨询记录、患者端统一去掉；评定方式由签名区表达 */}
-        <div style={subTitleStyle}>{scale.name.replace(/[（(](?:自评|他评)[）)]/g, '').trim()}</div>
+        {/* 3. 量表名称（主标题已含量表名时不再重复） */}
+        <div style={subTitleStyle}>{showScaleSubTitle ? scale.name.replace(/[（(](?:自评|他评)[）)]/g, '').trim() : ''}</div>
 
         {/* 4. 分隔线 + 测评日期（右上角） */}
         <div style={headerDividerStyle}>
