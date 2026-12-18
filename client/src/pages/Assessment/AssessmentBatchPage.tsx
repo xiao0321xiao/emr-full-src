@@ -11,7 +11,8 @@ import {
   Clock,
   AlertCircle,
 } from 'lucide-react';
-import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';import { Image } from '@client/src/components/ui/image';
+
 
 const AssessmentBatchPage: React.FC = () => {
   usePageLoadTimer('assessment-batch');
@@ -119,7 +120,7 @@ const AssessmentBatchPage: React.FC = () => {
       <div style={{ maxWidth: 640, margin: '0 auto', padding: '18px 14px 28px' }}>
         <div style={{ background: '#eef4ff', borderRadius: 14, overflow: 'hidden', boxShadow: '0 8px 24px rgba(30,64,175,0.10)' }}>
           <div style={{ background: 'linear-gradient(135deg,#172554 0%,#1d4ed8 100%)', padding: '10px 14px', display: 'flex', alignItems: 'center', gap: 10, overflow: 'hidden' }}>
-            <img src={nailongEmblem} alt="院徽" style={{ width: 36, height: 36, objectFit: 'contain', borderRadius: '50%', background: '#fff', flexShrink: 0 }} />
+            <Image src={nailongEmblem} alt="院徽" style={{ width: 36, height: 36, objectFit: 'contain', borderRadius: '50%', background: '#fff', flexShrink: 0 }} />
             <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', justifyContent: 'center' }}>
               <div style={{ fontSize: 13, fontWeight: 800, color: '#fff', letterSpacing: '6.4px', lineHeight: 1.3, display: 'inline-block', whiteSpace: 'nowrap' }}>奶龙国奶蛙市第一人民医院</div>
               <div style={{ fontSize: 6.2, fontWeight: 500, color: '#bfdbfe', letterSpacing: '2.5px', lineHeight: 1.2, display: 'inline-block', whiteSpace: 'nowrap', fontFamily: 'Georgia, serif', marginTop: 2 }}>NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>

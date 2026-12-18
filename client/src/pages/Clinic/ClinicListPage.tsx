@@ -43,7 +43,8 @@ import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/
 import { getDiagnosisDisplayName, normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
 import { useCustomDiagnoses, buildCustomNameLookup } from '@client/src/hooks/use-custom-diagnoses';
 import { formatAge } from '@client/src/utils/format-age';
-import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
+import { getDrugDisplayName } from '@client/src/utils/drug-name-map';import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
+
 
 const PAGE_SIZE = 50;
 const PAGE_SIZE_OPTIONS = [20, 50, 100];
@@ -752,7 +753,7 @@ const ClinicListPage = () => {
     <div className="min-h-screen bg-[#f0f7ff]">
       {/* 顶部标题区 */}
       <div
-        className="bg-[#1f3b63] text-white shadow-[0_1px_0_rgba(255,255,255,0.08)]"
+        className="bg-[#1f3b63] text-white shadow-[0_1px_0_rgba(255_255_255_0.08)]"
         style={{ fontFamily: '"SimSun", "宋体", serif' }}
       >
         <div className="max-w-[1280px] mx-auto px-4 md:px-6 py-4 md:py-5">
@@ -833,14 +834,14 @@ const ClinicListPage = () => {
                 : '登录后您的病历数据将安全保存在云端'}
             </p>
             {isAdminUser ? (
-              <a
-                href={adminRecordsHref}
+              <UniversalLink
+                to={adminRecordsHref}
                 className="mr-2 inline-flex items-center gap-1.5 px-5 py-2 bg-[#2f855a] text-white text-sm rounded-[2px] hover:bg-[#276749] transition-colors"
                 style={{ fontFamily: '"SimSun", "宋体", serif' }}
               >
                 <Shield className="w-4 h-4" />
                 进入管理端病历
-              </a>
+              </UniversalLink>
             ) : null}
             <button
               onClick={() => navigate('/user/login')}

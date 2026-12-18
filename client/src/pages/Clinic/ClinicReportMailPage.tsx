@@ -20,7 +20,8 @@ import { aiChat } from '@client/src/api/ai';
 import { stripThink, cleanDocMarkdown } from '@client/src/utils/ai-parse';
 import { scales } from '@/data/scales';
 import { NAILONG_EMBLEM_DATA_URL } from '@/utils/emblem-data-url';
-import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
+import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';import { logger } from '@lark-apaas/client-toolkit/logger';
+
 
 const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = 'NAILONG GUO FIRST PEOPLE\'S HOSPITAL';
@@ -266,7 +267,7 @@ const ClinicReportMailPage: React.FC = () => {
       const res = await searchAssessments({ page: 1, pageSize: 200 });
       setList(Array.isArray(res.items) ? res.items : []);
     } catch (err) {
-      console.error(err);
+      logger.error(err);
       toast.error('测评记录加载失败');
     } finally {
       setLoading(false);
@@ -552,7 +553,7 @@ const ClinicReportMailPage: React.FC = () => {
         const longImage = await renderReportLongImage(combinedHtml);
         if (longImage) pageImages = [longImage];
       } catch (err) {
-        console.warn('完整报告长图生成失败，回退 A4 分页图片', err);
+        logger.warn('完整报告长图生成失败，回退 A4 分页图片', String(err));
       }
       if (!pageImages.length) {
         const { exportHtmlAsA4Images } = await import('@client/src/utils/export-a4-image');
@@ -601,7 +602,7 @@ const ClinicReportMailPage: React.FC = () => {
       });
       return true;
     } catch (err) {
-      console.error(err);
+      logger.error(err);
       toast.dismiss('report-image');
       toast.error('AI 解读或发送失败：' + (err instanceof Error ? err.message : String(err)));
       return false;

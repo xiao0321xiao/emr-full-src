@@ -56,7 +56,8 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
-import { Input } from '@client/src/components/ui/input';
+import { Input } from '@client/src/components/ui/input';import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
+
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -1580,14 +1581,14 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                  返回模拟门诊挂号处
                </Link>
               {locationState?.fromPendingLink && (
-                <a
-                  href={`${window.location.pathname.split('/clinic/')[0]}/admin/clinic/pending-assessments`}
+                <UniversalLink
+                  to={`${window.location.pathname.split('/clinic/')[0]}/admin/clinic/pending-assessments`}
                   className="text-white/70 hover:text-white inline-flex items-center gap-1 whitespace-nowrap flex-shrink-0 transition-colors"
                   style={{ fontSize: 12 }}
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   待关联报告
-                </a>
+                </UniversalLink>
               )}
               <span style={{ width: 1, height: 24, background: 'rgba(255,255,255,.22)' }} />
               <div className="min-w-0">

@@ -41,6 +41,7 @@ import { escapePrintHtml, printDocument } from './utils/print-utils';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import hospitalSeal from '@client/src/assets/business-seal.gif';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { Image } from '@client/src/components/ui/image';
 
 const STORAGE_KEY = 'emr_discharge_diagnosis';
 const DEFAULT_HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
@@ -559,7 +560,7 @@ export default function EmrDischargeDiagnosisPage() {
         >
           <div style={{ textAlign: 'center' }}>
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px' }}>
-              <img
+              <Image
                 src={nailongEmblem}
                 alt="院徽"
                 style={{ width: '64px', height: '64px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
@@ -872,7 +873,7 @@ export default function EmrDischargeDiagnosisPage() {
           </table>
           {/* 印章挂到整张表格上定位（和打印版一致，按表宽 85.5% 落点），不再依赖单元格做相对定位 */}
           {sealOn && (
-            <img
+            <Image
               src={hospitalSeal}
               alt="业务专用章"
               className="pointer-events-none absolute opacity-90"
