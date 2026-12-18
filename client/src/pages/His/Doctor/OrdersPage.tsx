@@ -30,7 +30,7 @@ import { getAiHealth } from '@client/src/api/ai';
 import { generateOrderSuggestionText } from '@client/src/utils/ai-order-writer';
 import { parseAiOrderSuggestions, type AiOrderSuggestion } from '@client/src/utils/ai-orders';
 import { normalizeAiOrderSuggestions } from '@client/src/utils/ai-order-normalize';
-import { resolveOrderPrice } from '@client/src/utils/order-pricing';
+import { resolveOrderPrice, searchPresetOrderItems } from '@client/src/utils/order-pricing';
 import { Pill, Stethoscope, Heart, Sparkles, X, Syringe, AlertTriangle, CheckCircle2, Clock, DollarSign, Zap, ClipboardList, Printer, Eye, FileText, X as XIcon, Loader2 } from 'lucide-react';
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import { Textarea } from '@client/src/components/ui/textarea';
@@ -555,20 +555,63 @@ export default function OrdersPage() {
       const categoryConstraint = targetCategory
         ? `【类别硬性约束】本次医生明确要求只开具「${targetCategory}」类医嘱；严禁开具其他类别。每条医嘱类别必须标注为「${targetCategory}」。`
         : '依据患者病情综合开具各类医嘱。';
-      const text = await generateOrderSuggestionText({
-        patient: aiPatientContext(),
-        existingOrders: existing,
-        instruction: [
-          categoryConstraint,
-          doctorPrompt?.trim() ? `医生补充要求：${doctorPrompt.trim()}` : '',
-        ].filter(Boolean).join('\n'),
-      });
+      const clinicalHistory = [
+        selectedPatient.diagnosis ? `诊断：${selectedPatient.diagnosis}` : '',
+        selectedPatient.currentDeptName ? `科室：${selectedPatient.currentDeptName}` : '',
+        selectedPatient.admissionDate ? `入院日期：${selectedPatient.admissionDate}` : '',
+        existing ? `在院已开医嘱：${existing}` : '',
+      ].filter(Boolean).join('\n');
+      const instructionText = [
+        categoryConstraint,
+        doctorPrompt?.trim() ? `医生补充要求：${doctorPrompt.trim()}` : '',
+      ].filter(Boolean).join('\n');
+      const askAi = (mode: 'full' | 'compact'): Promise<string> => Promise.race([
+        generateOrderSuggestionText({
+          patient: aiPatientContext(),
+          existingOrders: existing,
+          clinicalHistory,
+          instruction: instructionText,
+          mode,
+        }),
+        new Promise<string>((_, reject) => {
+          setTimeout(() => reject(new Error('AI 生成超时（45秒），请稍后重试或改用项目库直接选择')), 45000);
+        }),
+      ]);
+      let text = await askAi('full');
       let suggestions = parseAiOrderSuggestions(text);
+      if (suggestions.length === 0) {
+        /* 本地大模型上下文吃紧时会返回空内容，换极简提示词再要一次 */
+        text = await askAi('compact');
+        suggestions = parseAiOrderSuggestions(text);
+      }
       if (targetCategory) {
         suggestions = suggestions.filter((s) => s.category === targetCategory);
       }
       // 药品剂量/频次按本地药品规格库校准，校准项在弹窗内逐条标注
       suggestions = normalizeAiOrderSuggestions(suggestions);
+      if (suggestions.length === 0) {
+        /* AI 仍无结果时用医院项目库兜底，至少让医生能直接勾选下单 */
+        const presetType = targetCategory === '检查化验' ? '检查'
+          : targetCategory === '药物治疗' ? '药品'
+            : targetCategory === '手术相关' ? '手术' : '';
+        const presetItems = presetType ? searchPresetOrderItems([], presetType, 8) : [];
+        if (presetItems.length > 0) {
+          suggestions = presetItems.map((item) => ({
+            category: targetCategory || '其他',
+            content: item.name,
+            dosage: item.dosage && item.dosage !== '-' ? item.dosage : undefined,
+            frequency: item.frequency && item.frequency !== '-' ? item.frequency : undefined,
+            route: item.route && item.route !== '-' ? item.route : undefined,
+            specification: item.specification !== '-' ? item.specification : undefined,
+            price: item.price,
+            selected: true,
+          }));
+          setAiSuggestions(suggestions);
+          setShowAiOrderDialog(true);
+          toast.info('AI 未返回可用医嘱，已列出医院项目库候选，请核对后勾选');
+          return;
+        }
+      }
       if (suggestions.length === 0) {
         toast.warning(targetCategory ? `AI 未生成符合「${targetCategory}」类别的医嘱，请补充具体项目后重试` : 'AI 未解析出可开具的医嘱，请补充病情后重试');
         return;

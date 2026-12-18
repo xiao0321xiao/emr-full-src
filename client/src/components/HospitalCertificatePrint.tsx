@@ -280,7 +280,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                   {data.prescribingDoctorName || ''}
                 </span>
                 {stamped && (
-                  <img
+                  <Image
                     src={stampImg}
                     alt="医院业务专用章"
                     style={{
