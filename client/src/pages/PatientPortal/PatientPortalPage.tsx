@@ -1846,15 +1846,19 @@ export default function PatientPortalPage() {
           {homeHeader}
           <main className="-mt-10 space-y-2.5 px-0 pb-24">
             <section className="relative z-10 mx-3 h-[150px] overflow-hidden rounded-[12px] bg-white shadow-[0_10px_30px_-24px_rgba(15,42,74,0.55)]">
-              <div className="flex h-full w-[54%] flex-col justify-center gap-2 px-3">
-                <button type="button" onClick={openBind} className="flex h-[46px] w-full items-center justify-center gap-2 rounded-[4px] border text-[16px] font-medium" style={{ borderColor: '#6fbfc9', color: '#128f82' }}>
-                  <span className="text-[16px]">✎</span> 申领电子健康卡
-                </button>
-                <button type="button" onClick={() => setView('login')} className="flex h-[42px] w-full items-center justify-center gap-1.5 rounded-[4px] text-[15px] font-medium text-white" style={{ background: '#2fc7b4' }}>
-                  <ShieldCheck size={16} /> 已有账号登录
-                </button>
+              <div className="flex h-full">
+                <div className="flex h-full min-w-0 flex-1 flex-col justify-center gap-2 pl-3 pr-2">
+                  <button type="button" onClick={openBind} className="flex h-[46px] w-full items-center justify-center gap-2 rounded-[4px] border text-[16px] font-medium" style={{ borderColor: '#6fbfc9', color: '#128f82' }}>
+                    <span className="text-[16px]">✎</span> 申领电子健康卡
+                  </button>
+                  <button type="button" onClick={() => setView('login')} className="flex h-[42px] w-full items-center justify-center gap-1.5 rounded-[4px] text-[15px] font-medium text-white" style={{ background: '#2fc7b4' }}>
+                    <ShieldCheck size={16} /> 已有账号登录
+                  </button>
+                </div>
+                <div className="h-full shrink-0" style={{ aspectRatio: '720 / 460' }}>
+                  <img src={addCardMascot} alt="" className="block h-full w-full object-contain" />
+                </div>
               </div>
-              <img src={addCardMascot} alt="" className="absolute right-0 top-0 h-full w-[46%] object-cover" />
             </section>
             <section className="grid grid-cols-4 gap-1 bg-white px-1 py-5">
               {[
