@@ -54,6 +54,7 @@ import type { HospitalCertificate, PatientSearchItem, HisExamRequest, HisPrescri
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import inpatientInfoIcon from '@client/src/assets/patient-portal/inpatient-info.png';
 import hospitalHero from '@client/src/assets/patient-portal/hospital-hero.jpg';
+import doctorBannerPattern from '@client/src/assets/patient-portal/doctor-banner-pattern.png';
 import icAppoint from '@client/src/assets/patient-portal/ic-appoint.png';
 import icPay from '@client/src/assets/patient-portal/ic-pay.png';
 import icReport from '@client/src/assets/patient-portal/ic-report.png';
@@ -3086,7 +3087,12 @@ export default function PatientPortalPage() {
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-10">
           <PhoneHeader title="医生主页" onBack={() => setView('doctor-intro')} greenLine={false} />
-          <div className="px-4 pb-5 pt-4 text-white" style={{ background: 'linear-gradient(150deg, #45cec0 0%, #33b8a7 100%)' }}>
+          <div className="relative overflow-hidden px-4 pb-5 pt-4 text-white" style={{ background: 'linear-gradient(150deg, #45cec0 0%, #33b8a7 100%)' }}>
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 right-0 w-[86px] bg-no-repeat opacity-90"
+              style={{ backgroundImage: `url(${doctorBannerPattern})`, backgroundSize: '100% 100%' }}
+            />
             <div className="flex items-center gap-4">
               <span className="relative flex h-[92px] w-[70px] shrink-0 items-center justify-center overflow-hidden rounded-[4px] border-2 border-white bg-white text-[26px] font-semibold text-[#2aa896]">
                 <span>{introDoctor.name.slice(0, 1)}</span>
@@ -3124,14 +3130,6 @@ export default function PatientPortalPage() {
                   </p>
                 )}
             </div>
-          </section>
-          <section className="mt-2 bg-white px-4 pb-6 pt-4">
-            <h2 className="text-[16px] font-bold leading-[1.6] text-[#222]">出诊时间</h2>
-            <div className="mt-2.5 space-y-1.5 text-[13.5px] leading-[1.85] text-[#555]">
-              <p>周一至周五　08:00-12:00　14:00-17:30</p>
-              <p>周六　08:00-12:00</p>
-            </div>
-            <p className="mt-2 text-[12px] leading-[1.75] text-[#999]">{introDoctor.clinicHours ? `${introDoctor.clinicHours}。` : ''}具体以医院当日排班为准，节假日门诊安排请留意医院公告。</p>
           </section>
         </div>
         {toastNode}
