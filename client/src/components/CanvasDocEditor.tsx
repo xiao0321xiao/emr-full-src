@@ -1,5 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { HOSPITAL_HEADER_SRC } from '@client/src/utils/hospital-assets';
+import {
+  HOSPITAL_HEADER_SRC,
+  EMBLEM_SRC,
+  DOC_RULE_SRC,
+  HOSPITAL_STAMP_SRC,
+  normalizeHospitalAssetUrls,
+} from '@client/src/utils/hospital-assets';
 import Editor, {
   ControlType,
   EditorMode,
@@ -121,29 +127,51 @@ const darkenInk = (list: any[]): boolean => {
    加载前统一按原图 689×85 的比例改成 520×64 并居中，旧文书也一并纠正 */
 const HEADER_IMAGE_WIDTH = 520;
 const HEADER_IMAGE_HEIGHT = 64;
+
+/* 表头以外还有院徽、标题下的分隔横线、公章，也都是院内图。它们同样会被存进文书正文，
+   老文书里写的是 /doc-rule.png 这类根路径，子路径部署下取不到，画布只能画一个虚线占位框
+   —— 这就是“横线全变成虚线”的来由。这里按文件名把老地址全部换成内联图。 */
+const ASSET_SOURCE_RULES: Array<{ pattern: RegExp; src: string }> = [
+  { pattern: /emblem/i, src: EMBLEM_SRC },
+  { pattern: /doc-rule/i, src: DOC_RULE_SRC },
+  { pattern: /hospital-stamp/i, src: HOSPITAL_STAMP_SRC },
+];
+
+const resolveAssetSource = (value: string): string | null => {
+  if (!value || value.startsWith('data:')) return null;
+  for (const rule of ASSET_SOURCE_RULES) {
+    if (rule.pattern.test(value)) return rule.src;
+  }
+  return null;
+};
+
 const normalizeHeaderImage = (list: any[]): boolean => {
   let changed = false;
   const walk = (rows: any) => {
     if (!Array.isArray(rows)) return;
     for (const el of rows) {
       if (!el || typeof el !== 'object') continue;
-      if (
-        el.type === 'image' &&
-        typeof el.value === 'string' &&
-        el.value.includes('hospital-header')
-      ) {
-        if (el.value !== HOSPITAL_HEADER_SRC) {
-          el.value = HOSPITAL_HEADER_SRC;
-          changed = true;
-        }
-        if (el.width !== HEADER_IMAGE_WIDTH || el.height !== HEADER_IMAGE_HEIGHT) {
-          el.width = HEADER_IMAGE_WIDTH;
-          el.height = HEADER_IMAGE_HEIGHT;
-          changed = true;
-        }
-        if (el.rowFlex !== 'center') {
-          el.rowFlex = 'center';
-          changed = true;
+      if (el.type === 'image' && typeof el.value === 'string') {
+        if (el.value.includes('hospital-header')) {
+          if (el.value !== HOSPITAL_HEADER_SRC) {
+            el.value = HOSPITAL_HEADER_SRC;
+            changed = true;
+          }
+          if (el.width !== HEADER_IMAGE_WIDTH || el.height !== HEADER_IMAGE_HEIGHT) {
+            el.width = HEADER_IMAGE_WIDTH;
+            el.height = HEADER_IMAGE_HEIGHT;
+            changed = true;
+          }
+          if (el.rowFlex !== 'center') {
+            el.rowFlex = 'center';
+            changed = true;
+          }
+        } else {
+          const src = resolveAssetSource(el.value);
+          if (src && src !== el.value) {
+            el.value = src;
+            changed = true;
+          }
         }
       }
       if (Array.isArray(el.value)) walk(el.value);
@@ -1341,7 +1369,7 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
       }
     }
     try {
-      instance.command.executeSetHTML({ main: stripCdeJson(htmlValue) });
+      instance.command.executeSetHTML({ main: stripCdeJson(normalizeHospitalAssetUrls(htmlValue)) });
       instance.command.executePageMode(PageMode.PAGING);
       /* 老记录/模板走 HTML 导入时，同样把接近黑的文字压成纯黑，浓度对齐 WPS */
       try {
