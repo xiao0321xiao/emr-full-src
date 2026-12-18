@@ -76,6 +76,65 @@ import { portalFieldLabel } from '@client/src/utils/portal-field-labels';
 
 const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const TEAL = '#18b7ad';
+const HOSPITAL_ADDRESS = '奶蛙市奶蛙大道一号';
+
+/* 精神心理专科固定条目：云端科室表里病区名带“精神病学科·”前缀、且没有单独的
+   精神病学科条目，只靠接口拉取会出现“找不到精神病学科”的情况，这里做兜底固定项。 */
+const PORTAL_PSY_DEPARTMENTS: PortalDepartment[] = [
+  {
+    id: 'portal-dept-psychiatry',
+    name: '精神病学科',
+    description:
+      '精神病学科是医院的重点学科与市级精神卫生中心依托科室，下设精神科一病区、精神科二病区及临床心理一至四病区，开放住院床位与日间病房，承担精神分裂症、双相情感障碍、抑郁障碍、焦虑障碍、强迫症、创伤后应激障碍、物质与行为成瘾、睡眠障碍等疾病的规范化诊疗，开展无抽搐电休克（MECT）、重复经颅磁刺激（rTMS）、生物反馈、团体与个体心理治疗等综合干预。',
+  },
+  {
+    id: 'portal-dept-psychiatry-w1',
+    name: '精神病学科一病区',
+    description:
+      '精神病学科一病区为封闭式管理病区，主要收治精神分裂症、双相情感障碍急性期、伴冲动攻击或自伤风险的重性精神障碍患者。病区实行三级医师查房与个案管理，常规开展药物治疗、MECT、rTMS、康复训练与家属健康教育，并建立出院随访与社区转介机制。',
+  },
+  {
+    id: 'portal-dept-psychiatry-w2',
+    name: '精神病学科二病区',
+    description:
+      '精神病学科二病区主要收治慢性精神分裂症、器质性精神障碍、老年期精神障碍及伴发躯体疾病的精神障碍患者。病区注重躯体共病管理与药物安全性监测，开展生活技能训练、社交技能训练与职业康复，帮助患者恢复社会功能。',
+  },
+  {
+    id: 'portal-dept-clpsych1',
+    name: '临床心理一病区',
+    description:
+      '临床心理一病区为开放式管理病区，收治抑郁障碍、焦虑障碍、强迫症、躯体形式障碍、进食障碍及青少年情绪行为问题患者。病区以药物治疗联合认知行为治疗、正念减压、家庭治疗为特色，实行开放式管理与家属共同参与的治疗模式。',
+  },
+  {
+    id: 'portal-dept-clpsych2',
+    name: '临床心理二病区',
+    description:
+      '临床心理二病区面向轻中度精神心理障碍患者，开展短程住院治疗与强化门诊治疗，提供个体心理治疗、团体心理治疗、艺术与音乐治疗、睡眠管理等服务，兼顾疗效与回归社会需求。',
+  },
+  {
+    id: 'portal-dept-clpsych3',
+    name: '临床心理三病区',
+    description:
+      '临床心理三病区以心身疾病与慢性疼痛、功能性胃肠病、更年期综合征等心身相关障碍的综合诊疗为特色，实行精神科医师与内科、中医科医师联合查房，开展生物反馈、放松训练与中医适宜技术。',
+  },
+  {
+    id: 'portal-dept-clpsych4',
+    name: '临床心理四病区',
+    description:
+      '临床心理四病区重点服务儿童青少年及学生群体，开展儿童青少年情绪障碍、注意缺陷多动障碍、网络成瘾、学习困难与亲子关系问题的评估与干预，设有家庭治疗室与青少年团体治疗室。',
+  },
+];
+
+const HOSPITAL_INTRO_PARAGRAPHS: string[] = [
+  '奶龙国奶蛙市第一人民医院始建于 1958 年，坐落于奶蛙市奶蛙大道一号，是奶龙国卫生健康委预算管理医院、奶蛙市精神卫生中心依托单位，也是奶蛙市精神心理疾病临床医学研究中心、住院医师规范化培训精神科专业基地。医院历经六十余年发展，已由建院初期的精神专科防治机构，成长为集医疗、教学、科研、预防、康复、健康管理与公共卫生服务于一体的三级甲等专科特色综合医院，承担全市及周边地区精神障碍防治、心理健康促进、危机干预与技术指导任务。',
+  '医院现开放床位 1200 余张，设有精神病学科、临床心理科、心身医学科、老年精神科、儿童青少年心理科、物质依赖科、睡眠医学科、神经内科、内科、中医科、康复医学科、医学检验科、医学影像科、心理测评中心等 40 余个临床与医技科室，其中精神病学科下设精神科一病区、精神科二病区以及临床心理一至四病区，形成覆盖急性期干预、亚急性期治疗、慢性期康复与社区随访的全病程服务体系。医院年门诊量 40 余万人次，年出院患者 1.6 万余人次。',
+  '在学科建设方面，医院精神病学科为奶龙国临床重点专科建设项目单位、奶蛙市医学重点学科，临床心理科为奶蛙市临床重点专科，心身医学科为市级特色专科。医院建有心理测评中心、神经电生理检查中心、精神药理实验室与临床心理研究实验室，配备 3.0T 磁共振、64 排螺旋 CT、数字脑电图、事件相关电位、重复经颅磁刺激仪、无抽搐电休克治疗系统、多导睡眠监测系统、生物反馈治疗系统等专科设备，可开展从临床评估、影像与电生理检查到物理治疗、心理治疗、康复训练的全链条服务。',
+  '医院坚持“以患者为中心”的服务理念，全面推行预约诊疗、日间病房、多学科联合诊疗（MDT）、临床路径管理与优质护理服务，开设心理援助热线与 24 小时危机干预绿色通道，建立市—县—乡三级精神卫生防治网络，长期承担全市严重精神障碍患者管理治疗、心理健康筛查、校园与企业心理服务、重大突发事件心理救援等公共卫生任务。',
+  '近年来，医院先后荣获奶龙国全国文明单位、全国卫生健康系统先进集体、全国改善医疗服务示范医院、全国优质护理服务先进病区、全国医院文化建设先进单位、国家三级公立医院绩效考核 A 级等国家级荣誉；荣获奶龙国省级文明单位、省级卫生健康系统先进集体、省级“五一劳动奖状”、省级科技进步奖二等奖与三等奖、省级临床重点专科建设单位、省级优质服务示范医院、省级平安医院示范单位、省级卫生健康行业党建工作示范点等省级荣誉；荣获奶蛙市市级文明单位、市级先进基层党组织、市级“五一劳动奖状”、市级模范职工之家、市级医德医风建设先进单位、市级卫生健康工作先进集体、市级青年文明号、市级敬老文明号、市级价格诚信单位、市级医保定点医疗机构考核优秀单位等市级荣誉，并连续多年获评奶蛙市卫生健康系统目标责任考核优秀单位。',
+  '医院高度重视教学科研与人才培养，与多所高等院校建立教学合作关系，承担精神医学、临床心理学、护理学等专业本科与研究生临床教学任务，每年培养进修医师、规范化培训医师与心理治疗师数百名。近五年承担国家级、省级、市级科研课题 80 余项，发表学术论文 500 余篇，主编、参编专著与教材 30 余部，获省级医学科技奖、市级科技进步奖多项，主办或承办全国性、区域性学术会议，推动区域精神卫生服务能力整体提升。',
+  '医院积极推进智慧医院建设，建成覆盖诊前、诊中、诊后的线上线下一体化服务平台，患者可通过手机完成预约挂号、门诊缴费、报告查询、自助量表检查、住院清单查询与在线咨询；院内实现电子病历、医嘱、检验检查、影像与药房系统互联互通，用信息化手段缩短就医流程、提升服务效率。',
+  '面向未来，医院将坚持“精医、厚德、敬业、创新”的院训精神，以建设奶龙国一流的精神心理专科医院为目标，持续强化学科内涵、优化服务流程、深化医教研协同，努力为奶蛙市及周边地区群众提供更加优质、便捷、有温度的精神卫生与心理健康服务。',
+];
 
 interface PortalPatient {
   id: string;
@@ -577,6 +636,11 @@ function maskPhone(value?: string): string {
 function normalizeDeptName(value?: string): string {
   const raw = (value || '').split('·').pop() || value || '';
   return raw.replace(/[一二三四五六七八九十]+病区$/u, '').replace(/病区$/u, '');
+}
+
+/** 患者端科室展示名：只去掉云端“精神病学科·”前缀，保留“一病区/二病区”层级 */
+function portalDeptLabel(value?: string): string {
+  return ((value || '').split('·').pop() || value || '').trim();
 }
 
 function formatDateLabel(value?: string): string {
@@ -1091,16 +1155,28 @@ export default function PatientPortalPage() {
     api.listDepartments('clinical')
       .then((rows) => {
         const clinical = rows as unknown as Array<{ id: string; name: string; description?: string }>;
-        const skip = /病区|手术室|麻醉科|ICU|门诊部|住院部|健康管理中心|体检中心/;
+        const skip = /手术室|麻醉科|ICU|门诊部|住院部|健康管理中心|体检中心/;
         const seen = new Set<string>();
         const normalized = clinical
           .filter((item) => Boolean(item.name) && !skip.test(item.name || ''))
-          .map((item) => ({ id: item.id, name: normalizeDeptName(item.name), description: item.description }))
+          .map((item) => ({ id: item.id, name: portalDeptLabel(item.name), description: item.description }))
           .filter((item) => {
             if (!item.name || seen.has(item.name)) return false;
             seen.add(item.name);
             return true;
           });
+        /* 精神心理专科固定条目兜底：接口里没有（云端科室名带前缀、或病区名被过滤）也要显示 */
+        PORTAL_PSY_DEPARTMENTS.forEach((seed) => {
+          if (seen.has(seed.name)) return;
+          seen.add(seed.name);
+          normalized.push(seed);
+        });
+        /* 精神心理类科室始终排在最前，其余按名称排序 */
+        normalized.sort((a, b) => {
+          const rank = (name: string) => (/^精神病学科/.test(name) ? 0 : /精神|心理|心身/.test(name) ? 1 : 2);
+          const diff = rank(a.name) - rank(b.name);
+          return diff !== 0 ? diff : a.name.localeCompare(b.name, 'zh-CN');
+        });
         setDepartments(normalized);
       })
       .catch(() => setDepartments([]));
@@ -2827,7 +2903,7 @@ export default function PatientPortalPage() {
   if (view === 'dept-intro') {
     const doctorDeptNames = new Set(allDoctors.map((doctor) => normalizeDeptName(doctor.department)).filter(Boolean));
     const introList = departments
-      .filter((dept) => deptListMode !== 'doctor' || doctorDeptNames.has(dept.name))
+      .filter((dept) => deptListMode !== 'doctor' || doctorDeptNames.has(normalizeDeptName(dept.name)))
       .sort((a, b) => {
       const rank = (name: string) => (/精神/.test(name) ? 0 : /心理|心身/.test(name) ? 1 : 2);
       const diff = rank(a.name) - rank(b.name);
@@ -2892,7 +2968,7 @@ export default function PatientPortalPage() {
           <div className="border-b border-[#ececec] px-5 py-3.5">
             <div className="flex gap-4 py-1 text-[13.5px] leading-[1.7]">
               <span className="w-[68px] shrink-0 text-[#8a8f95]">科室地址</span>
-              <span className="min-w-0 flex-1 text-[#333]">奶蛙市健康路 1 号（{location}）</span>
+              <span className="min-w-0 flex-1 text-[#333]">{HOSPITAL_ADDRESS}（{location}）</span>
             </div>
             <div className="mt-1 flex gap-4 py-1 text-[13.5px] leading-[1.7]">
               <span className="w-[68px] shrink-0 text-[#8a8f95]">科室电话</span>
@@ -4549,7 +4625,7 @@ export default function PatientPortalPage() {
               </div>
               <div className="mt-6 space-y-3.5 text-[14px] text-[#374151]">
                 <div className="flex items-center gap-3"><Phone size={17} className="shrink-0 text-[#2aa896]" /> 0735-0000000</div>
-                <div className="flex items-center gap-3"><MapPin size={17} className="shrink-0 text-[#2aa896]" /> 奶蛙市健康路 1 号（精神卫生中心院区）</div>
+                <div className="flex items-center gap-3"><MapPin size={17} className="shrink-0 text-[#2aa896]" /> {HOSPITAL_ADDRESS}（精神卫生中心院区）</div>
               </div>
               <div className="my-5 h-px bg-[#ececec]" />
               <h2 className="flex items-center gap-2 text-[17px] font-bold text-[#1f2937]">
@@ -4572,9 +4648,11 @@ export default function PatientPortalPage() {
               <h2 className="flex items-center gap-2 text-[17px] font-bold text-[#1f2937]">
                 <span className="h-[7px] w-[7px] rounded-full bg-[#2aa896]" />本院介绍
               </h2>
-              <p className="mt-3 text-[13px] leading-[1.9] text-[#4b5563]">
-                奶龙国奶蛙市第一人民医院始建于 1958 年，是奶龙国卫生健康委预算管理医院，也是奶蛙市精神卫生中心依托单位。医院集医疗、教学、科研、预防、康复于一体，以精神心理专科为特色，开设精神科、临床心理科、心身医学科等亚专科门诊，承担全市精神障碍防治、心理健康促进与危机干预任务，是区域内三级甲等专科特色综合医院。
-              </p>
+              <div className="mt-3 space-y-2.5 text-[13px] leading-[1.9] text-[#4b5563]">
+                {HOSPITAL_INTRO_PARAGRAPHS.map((paragraph, index) => (
+                  <p key={index}>{paragraph}</p>
+                ))}
+              </div>
             </section>
           </div>
         </div>
