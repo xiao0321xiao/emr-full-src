@@ -46,7 +46,6 @@ import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { formatCnDateTimeFull } from '@client/src/utils/format-cn-datetime';
-import { showConfirm } from '@lark-apaas/client-toolkit';
 
 
 interface CourseNote {
@@ -238,8 +237,8 @@ export default function EmrFirstCoursePage() {
   };
 
   /* 单条删除：首次病程记录可逐条删除 */
-  const handleDeleteNote = async (note: CourseNote) => {
-    if (!await showConfirm(`确定删除这条首次病程记录（${formatCnDateTimeFull(note.date)}）吗？删除后不可恢复。`)) return;
+  const handleDeleteNote = (note: CourseNote) => {
+    if (!window.confirm(`确定删除这条首次病程记录（${formatCnDateTimeFull(note.date)}）吗？删除后不可恢复。`)) return;
     setNotes((prev) => prev.filter((n) => n.id !== note.id));
     if (!note.id.startsWith('FC-') && patient?.inpatientNo) {
       hisApi.deleteProgressNote(note.id).catch((err) => {
@@ -388,7 +387,7 @@ export default function EmrFirstCoursePage() {
   return (
     <div className="space-y-4">
       {/* 顶部操作栏 */}
-      <div className="flex items-center justify-between gap-4 print:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-4 print:hidden">
         <div className="flex items-center gap-3 flex-1 min-w-0">
           <div className="w-10 h-10 rounded-lg bg-blue-600 flex items-center justify-center shrink-0">
             <Stethoscope className="w-5 h-5 text-white" />

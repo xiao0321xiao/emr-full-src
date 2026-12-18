@@ -2482,7 +2482,7 @@ export default function DocFormPage() {
           }
         }
       `}</style>
-      <div className="flex items-center justify-between print:hidden">
+      <div className="flex flex-wrap items-center justify-between gap-y-2 print:hidden">
         <div className="flex items-center gap-3">
           <Button
             variant="ghost"
@@ -2498,7 +2498,7 @@ export default function DocFormPage() {
           </div>
 
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={() => openAiPrompt()} disabled={aiLoading || !aiAvailable} className="gap-1">
             {aiLoading ? <Loader2 size={14} className="animate-spin" /> : <Sparkles size={14} />}
             {aiLoading ? '生成中...' : 'AI 一键生成'}
@@ -3323,7 +3323,7 @@ function InlineDoctorSelect({
               {(() => {
                 const sig = getSignatureByAnyRole(value);
                 return sig ? (
-                  <Image
+                  <img
                     src={sig}
                     alt={`${value}签名`}
                     style={{

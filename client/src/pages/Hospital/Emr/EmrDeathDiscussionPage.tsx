@@ -501,8 +501,8 @@ img { max-width: 100%; }
         records.map((record) => (
           <Card key={record.id} className="overflow-hidden">
             <CardHeader className="pb-2 bg-slate-50">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-y-2 gap-x-3">
+                <div className="flex flex-wrap items-center gap-2">
                   <CardTitle className="text-base flex items-center gap-2">
                     <Calendar className="w-4 h-4 text-slate-600" />
                     {record.date}
