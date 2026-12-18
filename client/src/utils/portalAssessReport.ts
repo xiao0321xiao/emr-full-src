@@ -134,6 +134,14 @@ const headerBlock = (title: string, subTitle: string, dateText: string): string 
   return rows.join('');
 };
 
+const ageLabel = (value: unknown): string => {
+  const text = String(value ?? '').trim();
+  if (!text) return '';
+  const num = text.replace(/[^\d.]/g, '');
+  if (!num) return text;
+  return `${Number(num) % 1 === 0 ? parseInt(num, 10) : num}岁`;
+};
+
 const personRow = (name: string, gender: string, age: string, education: string, marital: string): string => {
   const cells: string[] = [];
   cells.push(`<span>姓名：<b>${esc(name)}</b></span>`);
@@ -166,7 +174,7 @@ const buildSingleScale = (options: PortalReportOptions): string => {
   const interpretation = matched?.interpretation || item.resultSuggestion || '';
   const diagnosis = item.resultDiagnosis || matched?.diagnosis || '';
   const rows: string[] = [];
-  rows.push(`<div class="sheet">`);
+  rows.push(`<div class="sheet" id="sheet">`);
   rows.push(`<div class="no">编号：QEDT4H-${esc(String(item.id || '').replace(/-/g, '').slice(0, 12).toUpperCase())}</div>`);
   const cleanName = String(item.scaleName || '').replace(/[（(](?:自评|他评)[）)]/g, '').trim();
   rows.push(headerBlock('心理测评报告单', cleanName, fmtDate(item.createdAt)));
@@ -174,7 +182,7 @@ const buildSingleScale = (options: PortalReportOptions): string => {
   rows.push(personRow(
     options.patientName || item.userName || '',
     options.patientGender || item.gender || '',
-    `${options.patientAge || item.age || ''}${(options.patientAge || item.age) ? '岁' : ''}`,
+    ageLabel(options.patientAge || item.age),
     item.education || '',
     item.maritalStatus || '',
   ));
@@ -229,14 +237,14 @@ const buildSingleScale = (options: PortalReportOptions): string => {
 const buildCombined = (options: PortalReportOptions): string => {
   const first = options.items[0];
   const rows: string[] = [];
-  rows.push(`<div class="sheet">`);
+  rows.push(`<div class="sheet" id="sheet">`);
   rows.push(`<div class="no">编号：QEDT4H-${esc(String(first.id || '').replace(/-/g, '').slice(0, 12).toUpperCase())}</div>`);
   const body: string[] = [];
   body.push(headerBlock('心理测评结果报告单', '', ''));
   body.push(`<div class="rule"></div>`);
   body.push(`<div class="sec">【个人信息】</div>`);
   body.push(`<div class="info">`);
-  body.push(`<div class="info-row"><span>姓　　名：<b>${esc(options.patientName || first.userName || '')}</b></span><span>性　　别：<b>${esc(options.patientGender || first.gender || '')}</b></span><span>年　　龄：<b>${esc(options.patientAge || first.age || '')}</b></span></div>`);
+  body.push(`<div class="info-row"><span>姓　　名：<b>${esc(options.patientName || first.userName || '')}</b></span><span>性　　别：<b>${esc(options.patientGender || first.gender || '')}</b></span><span>年　　龄：<b>${esc(ageLabel(options.patientAge || first.age))}</b></span></div>`);
   body.push(`<div class="info-row"><span>测评日期：<b>${esc(fmtDate(first.createdAt))}</b></span><span>测试地点：<b>线上测试</b></span><span>报告医师：<b>${esc(options.signName || '乐可')}</b></span></div>`);
   body.push(`</div>`);
   body.push(`<div class="sec">【测评结果】</div>`);
@@ -309,8 +317,9 @@ export const buildAssessReportHtml = (options: PortalReportOptions): string => {
   const body = isCombined ? buildCombined(options) : buildSingleScale(options);
   const css = `
   *{box-sizing:border-box}
-  body{margin:0;background:#fff;font-family:"Microsoft YaHei","PingFang SC","SimSun",serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .sheet{width:100%;max-width:794px;margin:0 auto;padding:26px 30px 34px;background:#fff;overflow-x:hidden}
+  html,body{margin:0;padding:0;background:#fff}
+  body{font-family:"Microsoft YaHei","PingFang SC","SimSun",serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact;overflow-x:hidden}
+  .sheet{width:794px;padding:26px 30px 34px;background:#fff;transform-origin:top left}
   .no{text-align:right;font-size:12px;color:#444;margin-bottom:4px}
   .hd{display:flex;align-items:center;justify-content:center;gap:12px}
   .emblem{width:60px;height:60px;object-fit:contain;flex:0 0 auto}
@@ -321,8 +330,7 @@ export const buildAssessReportHtml = (options: PortalReportOptions): string => {
   .subtitle{text-align:center;font-size:15px;font-weight:700;margin-top:8px;color:#222}
   .date{text-align:right;font-size:12.5px;color:#333;margin-top:6px}
   .rule{border-top:2px solid #111;margin:10px 0 12px}
-  .person{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;font-size:13px;color:#333}
-  .person span{white-space:nowrap}
+  .person{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#333;white-space:nowrap}
   .sec{font-size:15px;font-weight:700;margin:16px 0 8px}
   .sec.small{font-size:13.5px;margin:12px 0 6px}
   table.rtable{width:100%;border-collapse:collapse;table-layout:fixed}
@@ -340,24 +348,20 @@ export const buildAssessReportHtml = (options: PortalReportOptions): string => {
   .bars{display:flex;flex-direction:column;gap:6px;margin:6px 0}
   .bar-row{display:flex;align-items:center;gap:8px;font-size:12px}
   .bar-name{width:120px;text-align:right;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .bar-name.wide{width:150px}
+  .bar-name.wide{width:196px;font-size:11.5px}
   .bar-track{flex:1;height:12px;background:#eef0f3;border-radius:2px;overflow:hidden}
   .bar-track i{display:block;height:100%;background:#d92b3a}
-  .bar-value{width:96px;color:#333}
+  .bar-value{width:124px;color:#333;font-size:11.5px;white-space:nowrap;text-align:right}
   .info{font-size:13px;line-height:2.1;color:#333}
-  .info-row{display:flex;flex-wrap:wrap;gap:0 18px}
+  .info-row{display:flex;justify-content:space-between;gap:14px}
   .info-row span{white-space:nowrap}
   .sign{margin-top:26px;text-align:right;font-size:13px;line-height:2.1;color:#111}
-  @media screen and (max-width:520px){
-    .sheet{padding:16px 14px 22px}
-    .cn{font-size:17px;letter-spacing:1px}
-    .en{font-size:7.5px}
-    .emblem{width:44px;height:44px}
-    .maintitle{font-size:19px;letter-spacing:3px}
-    .person,.info,.quote,.text,.sign{font-size:12.5px}
-    table.rtable th,table.rtable td{font-size:12px}
+  @media print{
+    @page{size:A4;margin:10mm}
+    html,body{overflow:visible}
+    .sheet{width:auto;max-width:none;padding:0;transform:none!important;margin:0!important}
   }
-  @media print{@page{size:A4;margin:10mm} .sheet{max-width:none;padding:0}}
   `;
-  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(isCombined ? '心理测评结果报告单' : '心理测评报告单')}</title><style>${css}</style></head><body>${body}</body></html>`;
+  const fitScript = `<script>(function(){var s=document.getElementById('sheet');if(!s)return;function fit(){var w=document.documentElement.clientWidth;var k=Math.min(1,w/794);s.style.transform='scale('+k+')';s.style.marginLeft=Math.max(0,(w-794*k)/2)+'px';s.style.marginBottom=(-(1-k)*s.offsetHeight)+'px';}fit();window.addEventListener('resize',fit);})();</script>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=794"><title>${esc(isCombined ? '心理测评结果报告单' : '心理测评报告单')}</title><style>${css}</style></head><body>${body}${fitScript}</body></html>`;
 };
