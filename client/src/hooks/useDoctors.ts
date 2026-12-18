@@ -348,9 +348,10 @@ function generatePremiumProfile(dept: string, title: string, name: string, seedK
   return { specialty, bio: templates[seed % templates.length] };
 }
 
+const PUBLIC_BASE = import.meta.env.BASE_URL || '/';
 const DOCTOR_AVATAR_OVERRIDE: Record<string, string> = {
-  乐可: '/doctor-leke.jpg',
-  黄昱柔: '/doctor-huangxinrou.webp',
+  乐可: PUBLIC_BASE + 'doctor-leke.jpg',
+  黄昱柔: PUBLIC_BASE + 'doctor-huangxinrou.webp',
 };
 
 function resolveDoctorAvatar(name: string, url?: string): string | undefined {
@@ -362,7 +363,7 @@ function resolveDoctorAvatar(name: string, url?: string): string | undefined {
   return raw;
 }
 
-function hisUserToDoctor(user: HisUser): Doctor {
+export function hisUserToDoctor(user: HisUser): Doctor {
   const dept = user.department || '未分配';
   const depts = user.department ? [user.department] : ['未分配'];
   const deptIds = user.departmentId ? [user.departmentId] : undefined;
