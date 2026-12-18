@@ -14,6 +14,7 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { generateWardName } from '@client/src/utils/ward-name';
+import { mergeWithExtraDepts } from '@client/src/data/departments-extra';
 import { Button } from '@client/src/components/ui/button';
 import { toast } from 'sonner';
 import type { Patient } from '@client/src/data/patients';
@@ -94,6 +95,10 @@ export default function BedsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  /* 科室下拉的选项可能来自内置科室表（EXTRA_DEPARTMENTS），其 id 不一定在
+     后端返回的 departments 里；只用 departments 反查会让病区下拉整块消失。 */
+  const deptPool = useMemo(() => mergeWithExtraDepts(departments), [departments]);
+
   useEffect(() => {
     if (!selectedDeptId) return;
     try {
@@ -143,7 +148,8 @@ export default function BedsPage() {
       setBeds([]);
       return;
     }
-    const selectedDept = departments.find((d) => d.id === selectedDeptId);
+    const selectedDept = deptPool.find((d) => d.id === selectedDeptId)
+      || departments.find((d) => d.id === selectedDeptId);
     const isPsychiatry = String(selectedDept?.name || '').trim() === '精神病学科';
     // 精神病学科的床位统一挂在父科室下，科室只选父科室，具体病区由第二个下拉筛选
     const queryDeptId = isPsychiatry ? 'f3c0a6d2-8e4b-4f6a-9c1d-2b7e5a8c0d31' : selectedDeptId;
@@ -206,7 +212,7 @@ export default function BedsPage() {
       }
     };
     void load();
-  }, [selectedDeptId, selectedWard, refreshKey, departments]);
+  }, [selectedDeptId, selectedWard, refreshKey, departments, deptPool]);
 
   const filteredBeds = useMemo(() => {
     if (statusFilter === 'all') return beds;
@@ -225,7 +231,11 @@ export default function BedsPage() {
     return groups;
   }, [filteredBeds]);
 
-  const selectedDeptName = departments.find((d) => d.id === selectedDeptId)?.name || '';
+  const selectedDeptName = (
+    deptPool.find((d) => d.id === selectedDeptId)?.name
+    || departments.find((d) => d.id === selectedDeptId)?.name
+    || ''
+  ).trim();
   const wardOptions = useMemo(() => {
     if (!selectedDeptName) return [];
     if (selectedDeptName === '精神病学科') {
