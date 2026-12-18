@@ -477,7 +477,7 @@ export default function EmrDiscussionPage() {
       {records.map((record) => (
         <Card key={record.id} className="overflow-hidden">
           <CardHeader className="py-3 px-4 bg-amber-50/50 border-b border-slate-200">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-y-2 gap-x-3">
               <div>
                 <CardTitle className="text-base">{record.topic}</CardTitle>
                 <div className="flex items-center gap-4 text-sm text-slate-500 mt-1">
@@ -580,7 +580,7 @@ export default function EmrDiscussionPage() {
           <div className="relative w-full max-w-[840px]">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-white text-lg font-medium">A4 文档预览</h3>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button variant="outline" size="sm" onClick={handlePrint}>
                   <Printer className="w-4 h-4 mr-1" />
                   打印

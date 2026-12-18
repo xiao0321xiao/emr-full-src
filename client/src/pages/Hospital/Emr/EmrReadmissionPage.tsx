@@ -498,7 +498,7 @@ export default function EmrReadmissionPage() {
       {/* 顶部信息栏 */}
       <Card className="print:hidden">
         <CardHeader className="py-3 px-4 border-b border-slate-200">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-y-2 gap-x-3">
             <div className="flex items-center gap-4">
               <div className="w-12 h-12 rounded-full bg-blue-100 flex items-center justify-center">
                 <User className="w-6 h-6 text-blue-600" />
