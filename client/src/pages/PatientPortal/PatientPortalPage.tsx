@@ -1801,6 +1801,14 @@ export default function PatientPortalPage() {
             >
               {bindSubmit ? <Loader2 size={20} className="animate-spin" /> : '立即绑定'}
             </button>
+            <button
+              type="button"
+              onClick={() => setView('login')}
+              className="mt-3 flex h-[52px] w-full items-center justify-center rounded-[3px] border text-[16px]"
+              style={{ borderColor: '#38cbb5', color: '#1f9e8c' }}
+            >
+              已有账号，直接登录
+            </button>
           </div>
         </div>
         {toastNode}
@@ -1944,7 +1952,8 @@ export default function PatientPortalPage() {
     );
   }
 
-  if (!patient) {
+  /* 未登录也可以看自助量表清单（作答页本身不需要账号），所以 self-scales 不拦在未登录分支里 */
+  if (!patient && view !== 'self-scales') {
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
         <div className="relative mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9]">
