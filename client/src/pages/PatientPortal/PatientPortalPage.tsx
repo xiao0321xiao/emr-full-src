@@ -3090,7 +3090,7 @@ export default function PatientPortalPage() {
           <div className="relative overflow-hidden px-4 pb-5 pt-4 text-white" style={{ background: 'linear-gradient(150deg, #45cec0 0%, #33b8a7 100%)' }}>
             <span
               aria-hidden
-              className="pointer-events-none absolute inset-y-0 right-0 w-[86px] bg-no-repeat opacity-90"
+              className="pointer-events-none absolute inset-y-0 right-0 w-[64px] bg-no-repeat"
               style={{ backgroundImage: `url(${doctorBannerPattern})`, backgroundSize: '100% 100%' }}
             />
             <div className="flex items-center gap-4">
