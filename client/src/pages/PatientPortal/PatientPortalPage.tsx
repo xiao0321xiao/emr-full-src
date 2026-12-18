@@ -1953,7 +1953,7 @@ export default function PatientPortalPage() {
   }
 
   /* 未登录也可以看自助量表清单（作答页本身不需要账号），所以 self-scales 不拦在未登录分支里 */
-  if (!patient && view !== 'self-scales') {
+  if (!patient) {
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
         <div className="relative mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9]">
@@ -1997,7 +1997,7 @@ export default function PatientPortalPage() {
                   { label: '临床试验专区', image: icClinical, action: openBind },
                   { label: '排班查询', image: icSchedule, action: openBind },
                   { label: '电子住院证', image: icCert, action: openBind },
-                  { label: '自助量表检查', image: null, icon: <ClipboardList size={22} />, from: '#6fe0c2', to: '#1fac93', action: () => setView('self-scales') },
+                  { label: '自助量表检查', image: null, icon: <ClipboardList size={22} />, from: '#6fe0c2', to: '#1fac93', action: openBind },
                   { label: '健康体检', image: icCheckup, action: openBind },
                   { label: '在线咨询', image: icConsult, action: openBind },
                   { label: '医技预约', image: icTech, action: openBind },
@@ -2007,7 +2007,7 @@ export default function PatientPortalPage() {
                   { label: '病历复印', image: null, icon: <FileText size={22} />, from: '#ffd57a', to: '#efa21b', action: openBind },
                   { label: '住院陪护', image: null, icon: <HeartPulse size={22} />, from: '#f9a6b6', to: '#ea5c74', action: openBind },
                   { label: '门诊预交金退款', image: null, icon: <Wallet size={22} />, from: '#ffd57a', to: '#efa21b', action: openBind },
-                  { label: '停车导航', image: null, icon: <MapPin size={22} />, from: '#8eb7ff', to: '#5c8cf0', action: () => setView('hospital') },
+                  { label: '停车导航', image: null, icon: <MapPin size={22} />, from: '#8eb7ff', to: '#5c8cf0', action: openBind },
                 ] as PortalIconItem[]).map((item) => (
                   <button key={item.label} type="button" onClick={item.action} className="flex min-h-[78px] flex-col items-center gap-2">
                     <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center">
