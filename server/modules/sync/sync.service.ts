@@ -108,6 +108,11 @@ const CATEGORIES: Record<string, CategoryConfig> = {
         ? sql`SELECT * FROM clinic_records WHERE _updated_at > ${sinceIso} ORDER BY _created_at`
         : sql`SELECT * FROM clinic_records ORDER BY _created_at`,
   },
+  inpatients: {
+    tableLabel: 'his_inpatients',
+    importTableName: 'his_inpatients',
+    buildQuery: () => sql`SELECT * FROM his_inpatients`,
+  },
   emr_templates: {
     tableLabel: 'doc_records',
     importTableName: 'doc_records',
