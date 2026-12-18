@@ -3,6 +3,7 @@
  * 避免运行期异常导致“渲染加载失败”，同时保证与院内 PDF 报告单 1:1 的版式。
  */
 import { scales } from '@client/src/data/scales';
+import { EMBLEM_SRC } from '@client/src/utils/hospital-assets';
 
 export interface PortalReportItem {
   id?: string;
@@ -124,7 +125,7 @@ const gaugeSvg = (score: number, level: string, color: string): string => {
 const headerBlock = (title: string, subTitle: string, dateText: string): string => {
   const rows: string[] = [];
   rows.push(`<div class="hd">`);
-  rows.push(`<img class="emblem" src="/hospital-emblem.png" alt="" onerror="this.style.display='none'"/>`);
+  rows.push(`<img class="emblem" src="${EMBLEM_SRC}" alt="院徽"/>`);
   rows.push(`<div class="hd-text"><div class="cn">${esc(HOSPITAL_CN)}</div><div class="en">${esc(HOSPITAL_EN)}</div></div>`);
   rows.push(`</div>`);
   rows.push(`<div class="maintitle">${esc(title)}</div>`);
@@ -309,10 +310,10 @@ export const buildAssessReportHtml = (options: PortalReportOptions): string => {
   const css = `
   *{box-sizing:border-box}
   body{margin:0;background:#fff;font-family:"Microsoft YaHei","PingFang SC","SimSun",serif;color:#111;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .sheet{width:100%;max-width:794px;margin:0 auto;padding:26px 30px 34px;background:#fff}
+  .sheet{width:100%;max-width:794px;margin:0 auto;padding:26px 30px 34px;background:#fff;overflow-x:hidden}
   .no{text-align:right;font-size:12px;color:#444;margin-bottom:4px}
-  .hd{display:flex;align-items:center;justify-content:center;gap:8px}
-  .emblem{width:46px;height:46px;object-fit:contain}
+  .hd{display:flex;align-items:center;justify-content:center;gap:12px}
+  .emblem{width:60px;height:60px;object-fit:contain;flex:0 0 auto}
   .hd-text{display:inline-flex;flex-direction:column;align-items:stretch}
   .cn{font-size:21px;font-weight:700;letter-spacing:2px;white-space:nowrap}
   .en{font-size:9.5px;color:#6b7280;white-space:nowrap;text-align:justify;text-align-last:justify;margin-top:2px}
@@ -320,7 +321,8 @@ export const buildAssessReportHtml = (options: PortalReportOptions): string => {
   .subtitle{text-align:center;font-size:15px;font-weight:700;margin-top:8px;color:#222}
   .date{text-align:right;font-size:12.5px;color:#333;margin-top:6px}
   .rule{border-top:2px solid #111;margin:10px 0 12px}
-  .person{display:flex;flex-wrap:nowrap;justify-content:space-between;gap:6px;font-size:13px;color:#333;white-space:nowrap}
+  .person{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;font-size:13px;color:#333}
+  .person span{white-space:nowrap}
   .sec{font-size:15px;font-weight:700;margin:16px 0 8px}
   .sec.small{font-size:13.5px;margin:12px 0 6px}
   table.rtable{width:100%;border-collapse:collapse;table-layout:fixed}
@@ -343,10 +345,19 @@ export const buildAssessReportHtml = (options: PortalReportOptions): string => {
   .bar-track i{display:block;height:100%;background:#d92b3a}
   .bar-value{width:96px;color:#333}
   .info{font-size:13px;line-height:2.1;color:#333}
-  .info-row{display:flex;gap:18px;white-space:nowrap}
-  .info-row span{flex:1}
+  .info-row{display:flex;flex-wrap:wrap;gap:0 18px}
+  .info-row span{white-space:nowrap}
   .sign{margin-top:26px;text-align:right;font-size:13px;line-height:2.1;color:#111}
+  @media screen and (max-width:520px){
+    .sheet{padding:16px 14px 22px}
+    .cn{font-size:17px;letter-spacing:1px}
+    .en{font-size:7.5px}
+    .emblem{width:44px;height:44px}
+    .maintitle{font-size:19px;letter-spacing:3px}
+    .person,.info,.quote,.text,.sign{font-size:12.5px}
+    table.rtable th,table.rtable td{font-size:12px}
+  }
   @media print{@page{size:A4;margin:10mm} .sheet{max-width:none;padding:0}}
   `;
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(isCombined ? '心理测评结果报告单' : '心理测评报告单')}</title><style>${css}</style></head><body>${body}</body></html>`;
+  return `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(isCombined ? '心理测评结果报告单' : '心理测评报告单')}</title><style>${css}</style></head><body>${body}</body></html>`;
 };
