@@ -5,6 +5,5 @@ import { PatientPortalService } from './patient-portal.service';
 @Module({
   controllers: [PatientPortalController],
   providers: [PatientPortalService],
-  exports: [PatientPortalService],
 })
 export class PatientPortalModule {}
