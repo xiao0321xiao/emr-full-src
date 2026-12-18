@@ -58,6 +58,33 @@ const PRINT_HEADER_ALIGN_FIX_CSS = `
 }
 `;
 
+/** 安卓 APK 注入的原生打印桥（EmrAndroid.printHtml(html, title)） */
+type EmrAndroidBridge = {
+  printHtml?: (html: string, title: string) => void;
+  printPage?: () => void;
+};
+
+/** 取原生打印桥；没有则返回 null（桌面/云端浏览器走 iframe 打印） */
+export function getAndroidPrintBridge(): EmrAndroidBridge | null {
+  const bridge = (window as unknown as { EmrAndroid?: EmrAndroidBridge }).EmrAndroid;
+  return bridge && typeof bridge.printHtml === 'function' ? bridge : null;
+}
+
+/**
+ * 用原生桥打印指定 HTML（安卓 WebView 里 iframe.print 无效，必须走桥）
+ * @returns 是否已交给原生打印
+ */
+export function printHtmlViaBridge(fullHtml: string, title = '打印'): boolean {
+  const bridge = getAndroidPrintBridge();
+  if (!bridge) return false;
+  try {
+    bridge.printHtml(fullHtml, title);
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
 export interface PrintOptions {
   title?: string;
   /** A4 纵向还是横向，默认 portrait */
@@ -84,17 +111,6 @@ export function printHtml(html: string, options: PrintOptions = {}): void {
     extraCss = '',
     removeInputBorders = true,
   } = options;
-
-  const iframe = document.createElement('iframe');
-  iframe.style.position = 'fixed';
-  iframe.style.left = '-9999px';
-  iframe.style.top = '0';
-  iframe.style.width = '210mm';
-  iframe.style.height = '297mm';
-  iframe.style.zIndex = '0';
-  iframe.style.opacity = '1';
-  iframe.style.pointerEvents = 'none';
-  document.body.appendChild(iframe);
 
   const size = orientation === 'landscape' ? 'A4 landscape' : 'A4 portrait';
 
@@ -143,6 +159,20 @@ ${PRINT_HEADER_ALIGN_FIX_CSS}
 ${html}
 </body>
 </html>`;
+
+  // 安卓 WebView / APK：iframe.print() 静默失效，交给原生打印桥（系统打印服务）
+  if (printHtmlViaBridge(fullHtml, title)) return;
+
+  const iframe = document.createElement('iframe');
+  iframe.style.position = 'fixed';
+  iframe.style.left = '-9999px';
+  iframe.style.top = '0';
+  iframe.style.width = '210mm';
+  iframe.style.height = '297mm';
+  iframe.style.zIndex = '0';
+  iframe.style.opacity = '1';
+  iframe.style.pointerEvents = 'none';
+  document.body.appendChild(iframe);
 
   const doc = iframe.contentDocument;
   if (!doc) {
@@ -331,6 +361,8 @@ ${PRINT_HEADER_ALIGN_FIX_CSS}
 ${clone.outerHTML}
 </body>
 </html>`;
+
+  if (printHtmlViaBridge(fullHtml, title)) return;
 
   const iframe = document.createElement('iframe');
   iframe.style.position = 'fixed';
