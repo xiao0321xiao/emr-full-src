@@ -348,6 +348,20 @@ function generatePremiumProfile(dept: string, title: string, name: string, seedK
   return { specialty, bio: templates[seed % templates.length] };
 }
 
+const DOCTOR_AVATAR_OVERRIDE: Record<string, string> = {
+  乐可: '/doctor-leke.jpg',
+  黄昱柔: '/doctor-huangxinrou.webp',
+};
+
+function resolveDoctorAvatar(name: string, url?: string): string | undefined {
+  const fixed = DOCTOR_AVATAR_OVERRIDE[name];
+  if (fixed) return fixed;
+  const raw = String(url || '').trim();
+  if (!raw) return undefined;
+  if (/aka\.doubaocdn\.com/i.test(raw)) return undefined;
+  return raw;
+}
+
 function hisUserToDoctor(user: HisUser): Doctor {
   const dept = user.department || '未分配';
   const depts = user.department ? [user.department] : ['未分配'];
@@ -375,7 +389,7 @@ function hisUserToDoctor(user: HisUser): Doctor {
     level: user.level,
     specialty,
     bio,
-    avatar: user.avatarUrl || undefined,
+    avatar: resolveDoctorAvatar(user.realName, user.avatarUrl),
     clinicHours,
     hasSignature: true,
     signatureData: resolveSignatureSource(user.signatureUrl, user.realName),
