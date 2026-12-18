@@ -81,7 +81,7 @@ export default function LoginPage() {
       {/* 左上角品牌：中文院名 + HIS 系统 */}
       <header className="relative z-10 flex items-center justify-between px-8 py-6 sm:px-12">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-white shadow-[0_10px_28px_-16px_rgba(15_42_74_0.45)] ring-1 ring-slate-200">
+          <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-white shadow-[0_10px_28px_-16px_rgba(15,42,74,0.45)] ring-1 ring-slate-200">
             <Image src={nailongEmblem} alt="医院院徽" className="h-10 w-10 rounded-full object-cover" />
           </div>
           <div className="min-w-0">
@@ -103,7 +103,7 @@ export default function LoginPage() {
       {/* 登录卡片 */}
       <main className="relative z-10 flex flex-1 items-center justify-center px-5 py-8">
         <div className="w-full max-w-[430px]">
-          <div className="rounded-[26px] border border-slate-200/80 bg-white/95 p-7 shadow-[0_30px_80px_-52px_rgba(15_42_74_0.55)] backdrop-blur sm:p-9">
+          <div className="rounded-[26px] border border-slate-200/80 bg-white/95 p-7 shadow-[0_30px_80px_-52px_rgba(15,42,74,0.55)] backdrop-blur sm:p-9">
             <div className="mb-8">
               <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 ring-1 ring-blue-100">
                 <Image src={nailongEmblem} alt="医院院徽" className="h-11 w-11 rounded-full object-cover" />
@@ -164,7 +164,7 @@ export default function LoginPage() {
               <Button
                 type="submit"
                 disabled={loading}
-                className="mt-2 h-12 w-full rounded-xl bg-[#0f5e63] text-[14px] font-semibold text-white shadow-[0_14px_28px_-18px_rgba(15_94_99_0.9)] transition hover:bg-[#0b4c50]"
+                className="mt-2 h-12 w-full rounded-xl bg-[#0f5e63] text-[14px] font-semibold text-white shadow-[0_14px_28px_-18px_rgba(15,94,99,0.9)] transition hover:bg-[#0b4c50]"
               >
                 {loading ? '登录中...' : '登 录'}
                 <ChevronRight className="ml-1 h-4 w-4" />

@@ -78,7 +78,7 @@ export function DocumentPrintHeader({
 
   return (
     <div className={containerCls} style={{ width: '100%' }}>
-      <Image
+      <img
         src="/hospital-header.png"
         alt={`${hospitalName}院徽与院名`}
         style={{

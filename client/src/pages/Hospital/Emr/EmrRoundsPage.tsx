@@ -55,9 +55,7 @@ import {
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
-import { formatCnDateTimeFull, formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';import { showConfirm } from '@lark-apaas/client-toolkit';
-import { Image } from '@client/src/components/ui/image';
-
+import { formatCnDateTimeFull, formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
 
 
 interface RoundsRecord {
@@ -164,7 +162,7 @@ function RoundsSignatureBlock({ doctors, dateValue }: { doctors: string[]; dateV
                   {idx > 0 && <span style={{ margin: '0 2px', color: '#000' }}>/</span>}
                   <span>{name}</span>
                   {img && (
-                    <Image
+                    <img
                       src={img}
                       alt={`${name}签名`}
                       style={{ height: 32, width: 'auto', maxWidth: 92, objectFit: 'contain', background: 'transparent' }}
@@ -484,8 +482,8 @@ export default function EmrRoundsPage() {
   };
 
   /* 单条删除：查房记录可逐条删除 */
-  const handleDeleteRecord = async (record: RoundsRecord) => {
-    if (!await showConfirm(`确定删除这条${record.level}查房记录（${formatDateTime(record.date)}）吗？删除后不可恢复。`)) return;
+  const handleDeleteRecord = (record: RoundsRecord) => {
+    if (!window.confirm(`确定删除这条${record.level}查房记录（${formatDateTime(record.date)}）吗？删除后不可恢复。`)) return;
     setRecords((prev) => prev.filter((r) => r.id !== record.id));
     if (!record.id.startsWith('R-') && patient?.inpatientNo) {
       hisApi.deleteProgressNote(record.id).catch((err) => {

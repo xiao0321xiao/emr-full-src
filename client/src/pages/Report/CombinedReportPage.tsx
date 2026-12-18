@@ -19,7 +19,6 @@ import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import { calculateScore } from '@client/src/utils/scoring';
 import { buildBackfilledReliability } from '@client/src/utils/reliability-backfill';
 import hospitalEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { Image as UIImage } from '@client/src/components/ui/image';
 
 const PAGE_PADDING_MM = 20;
 
@@ -1567,7 +1566,7 @@ const CombinedReportPage: React.FC = () => {
                 minHeight: '64px',
               }}
             >
-              <UIImage
+              <img
                 src={hospitalEmblem}
                 alt="院徽"
                 style={{
@@ -2462,7 +2461,7 @@ const CombinedReportPage: React.FC = () => {
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                   {testerName || '未签'}
                   {signatureUrl && (
-                    <UIImage
+                    <img
                       src={signatureUrl}
                       alt="主试人签名"
                       style={{
@@ -2484,7 +2483,7 @@ const CombinedReportPage: React.FC = () => {
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                     {reviewerName}
                     {reviewerSignatureUrl && (
-                      <UIImage
+                      <img
                         src={reviewerSignatureUrl}
                         alt="复核人签名"
                         style={{

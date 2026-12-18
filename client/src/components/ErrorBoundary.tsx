@@ -59,7 +59,7 @@ export class ErrorBoundary extends React.Component<
       };
       window.localStorage.setItem('emr_last_render_error', JSON.stringify(payload));
       // eslint-disable-next-line no-console
-      logger.error('[页面渲染错误]', String(payload));
+      console.error('[页面渲染错误]', payload);
     } catch {
       /* 存储不可用时忽略 */
     }

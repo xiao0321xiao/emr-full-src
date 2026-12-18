@@ -273,8 +273,7 @@ const fillConsentInfo = (html: string, p: Record<string, any>, opts?: { noDoctor
 /* 用户整册版式的文书：把患者信息填进表格单元格，并把医师签名线写成当前医师 */
 import { saveDocRecord, getDocRecord } from '@client/src/utils/doc-storage';
 import CanvasDocEditor, { fillPatientInSnapshot } from '@client/src/components/CanvasDocEditor';
-import { useEmrPatientSafe } from './EmrPatientContext';import { showConfirm } from '@lark-apaas/client-toolkit';
-
+import { useEmrPatientSafe } from './EmrPatientContext';
 
 /** 实际住院天数：入院到出院（在院按今天），至少 1 天 */
 function hospitalDaysText(admission?: string, discharge?: string): string {
@@ -1107,7 +1106,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
     setNativeHtml(html);
       toast.success(`已打开：${rec.templateName}`);
     } catch (err) {
-      logger.error('打开已存文书失败', String(err));
+      console.error('打开已存文书失败', err);
       toast.error('打开失败，请重试');
     }
   };
@@ -1193,7 +1192,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
       setLastSavedAt(timeText);
       toast.success('文书已保存到当前患者名下');
     } catch (err) {
-      logger.error('保存文书失败', String(err));
+      console.error('保存文书失败', err);
       toast.error('保存失败，请重试');
     }
   };
@@ -1385,7 +1384,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
       setAiMessages(nextAll);
       persistAiHistory(nextAll);
     } catch (err) {
-      logger.error('AI 对话失败', String(err));
+      console.error('AI 对话失败', err);
       toast.error(err instanceof Error ? err.message : 'AI 生成失败，请检查本地模型是否启动');
     } finally {
       setAiLoading(false);
@@ -1613,14 +1612,14 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
       return;
     }
     const ids = Array.from(selectedRecordIds);
-    if (!await showConfirm(`确定删除已勾选的 ${ids.length} 份历史文书？删除后不可恢复。`)) return;
+    if (!window.confirm(`确定删除已勾选的 ${ids.length} 份历史文书？删除后不可恢复。`)) return;
     try {
       await Promise.all(ids.map((id) => deleteDocRecord(id)));
       setSavedDocs((prev) => prev.filter((d) => !ids.includes(d.id)));
       setSelectedRecordIds(new Set());
       toast.success(`已删除 ${ids.length} 份历史文书`);
     } catch (err) {
-      logger.error('删除历史文书失败', String(err));
+      console.error('删除历史文书失败', err);
       toast.error('删除失败，请重试');
     }
   };
@@ -2214,7 +2213,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
                                 title="删除这份文书"
                                 onClick={async (e) => {
                                   e.stopPropagation();
-                                  if (!await showConfirm(`确定删除「${rec.templateName}」这份文书？删除后不可恢复。`)) return;
+                                  if (!window.confirm(`确定删除「${rec.templateName}」这份文书？删除后不可恢复。`)) return;
                                   try {
                                     await deleteDocRecord(rec.id);
                                     setSavedDocs((prev) => prev.filter((d) => d.id !== rec.id));
@@ -2230,7 +2229,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
                                     }
                                     toast.success('已删除这份历史文书');
                                   } catch (err) {
-                                    logger.error('删除历史文书失败', String(err));
+                                    console.error('删除历史文书失败', err);
                                     toast.error('删除失败，请重试');
                                   }
                                 }}
