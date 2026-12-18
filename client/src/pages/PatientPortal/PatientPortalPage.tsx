@@ -1744,9 +1744,6 @@ export default function PatientPortalPage() {
           <div className="bg-[#fff6e8] px-5 py-4 text-[14px] leading-[1.75] text-[#e08b25]">
             请确保您填写的信息与医院登记的信息一致以便完成绑定，就诊卡号为您诊疗卡上的号码，若初次就医或没有就诊卡，请选择无，我们为您新建卡。
           </div>
-          <div className="flex justify-end px-5 pt-3 text-[13px]">
-            <button type="button" onClick={() => setView('login')} style={{ color: TEAL }}>已有账号？邮箱密码登录</button>
-          </div>
           <div className="px-5 pb-10 pt-1">
             <label className="flex h-[62px] items-center border-b border-[#ececec]">
               <span className="w-[92px] shrink-0 text-[17px]">关系</span>
