@@ -1208,19 +1208,38 @@ export default function PatientPortalPage() {
             seen.add(item.name);
             return true;
           });
+        /* 同一病区存在多种写法（精神科二病区 / 精神病学科二病区 / 精神病学科·精神科二病区）时合并为一条 */
+        const merged: Array<{ id: string; name: string; description?: string }> = [];
+        const indexByKey = new Map<string, number>();
+        normalized.forEach((item) => {
+          const key = portalWardKey(item.name);
+          const at = indexByKey.get(key);
+          if (at === undefined) {
+            indexByKey.set(key, merged.length);
+            merged.push(item);
+            return;
+          }
+          const prev = merged[at];
+          const preferNew =
+            (!/^精神病学科/.test(prev.name) && /^精神病学科/.test(item.name)) ||
+            String(item.description || '').length > String(prev.description || '').length;
+          if (preferNew) merged[at] = item;
+        });
+        const base = merged;
         /* 精神心理专科固定条目兜底：接口里没有（云端科室名带前缀、或病区名被过滤）也要显示 */
         PORTAL_PSY_DEPARTMENTS.forEach((seed) => {
-          if (seen.has(seed.name)) return;
-          seen.add(seed.name);
-          normalized.push(seed);
+          if (indexByKey.has(portalWardKey(seed.name))) return;
+          indexByKey.set(portalWardKey(seed.name), base.length);
+          base.push(seed);
         });
+        const deduped = base;
         /* 精神心理类科室始终排在最前，其余按名称排序 */
-        normalized.sort((a, b) => {
+        deduped.sort((a, b) => {
           const rank = (name: string) => (/^精神病学科/.test(name) ? 0 : /精神|心理|心身/.test(name) ? 1 : 2);
           const diff = rank(a.name) - rank(b.name);
           return diff !== 0 ? diff : a.name.localeCompare(b.name, 'zh-CN');
         });
-        setDepartments(normalized);
+        setDepartments(deduped);
       })
       .catch(() => setDepartments([...PORTAL_PSY_DEPARTMENTS]));
   }, []);
