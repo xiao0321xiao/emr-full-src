@@ -7,10 +7,11 @@ import {
   updatePortalAccount,
 } from '@client/src/api/patientPortal';
 import type { PortalAccount } from '@client/src/api/patientPortal';
+import { login as hisLogin } from '@client/src/api/his';
 
 const emptyForm = { name: '', email: '', password: '', idCard: '', relation: '本人' };
 
-export default function PortalAccountsPage() {
+export default function PortalAccountsPage({ embedded = false }: { embedded?: boolean }) {
   const [items, setItems] = useState<PortalAccount[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -20,6 +21,42 @@ export default function PortalAccountsPage() {
   const [saving, setSaving] = useState(false);
   const [resetTarget, setResetTarget] = useState<PortalAccount | null>(null);
   const [resetPassword, setResetPassword] = useState('');
+  /* 二次登录：进入患者账号敏感区前必须再次校验工号密码 */
+  const [unlocked, setUnlocked] = useState(false);
+  const [gateAccount, setGateAccount] = useState('');
+  const [gatePassword, setGatePassword] = useState('');
+  const [gateError, setGateError] = useState('');
+  const [gateLoading, setGateLoading] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('his_user');
+      const user = raw ? JSON.parse(raw) : null;
+      const account = user?.account || user?.employeeNo || user?.username || user?.phone || '';
+      if (account) setGateAccount(String(account));
+    } catch { /* ignore */ }
+  }, []);
+
+  const verifyGate = async () => {
+    const account = gateAccount.trim();
+    const password = gatePassword.trim();
+    if (!account || !password) {
+      setGateError('请输入工号与密码');
+      return;
+    }
+    setGateLoading(true);
+    setGateError('');
+    try {
+      await hisLogin({ username: account, password });
+      setUnlocked(true);
+      setGatePassword('');
+      void load();
+    } catch {
+      setGateError('工号或密码不正确，请重新输入');
+    } finally {
+      setGateLoading(false);
+    }
+  };
 
   const load = async () => {
     setLoading(true);
@@ -35,8 +72,9 @@ export default function PortalAccountsPage() {
   };
 
   useEffect(() => {
-    void load();
-  }, []);
+    if (unlocked) void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unlocked]);
 
   const filtered = useMemo(() => {
     const text = keyword.trim().toLowerCase();
@@ -106,13 +144,61 @@ export default function PortalAccountsPage() {
     }
   };
 
+  if (!unlocked) {
+    return (
+      <div className="flex min-h-[420px] items-center justify-center">
+        <div className="w-full max-w-[420px] rounded-xl border border-slate-200 bg-white p-6 shadow-sm">
+          <div className="flex items-center gap-2 text-[17px] font-semibold text-slate-800">
+            <KeyRound size={18} className="text-teal-600" /> 二次登录校验
+          </div>
+          <p className="mt-2 text-[13px] leading-[1.7] text-slate-500">
+            患者账号包含明文密码，属于敏感数据。请再次输入当前登录医生的工号与密码完成校验后查看。
+          </p>
+          <div className="mt-5 space-y-3">
+            <label className="block text-[13px] text-slate-600">
+              工号
+              <input
+                value={gateAccount}
+                onChange={(event) => setGateAccount(event.target.value)}
+                placeholder="请输入工号"
+                className="mt-1 h-10 w-full rounded border border-slate-300 px-3 text-[14px] outline-none focus:border-teal-500"
+              />
+            </label>
+            <label className="block text-[13px] text-slate-600">
+              密码
+              <input
+                type="password"
+                value={gatePassword}
+                onChange={(event) => setGatePassword(event.target.value)}
+                onKeyDown={(event) => { if (event.key === 'Enter') void verifyGate(); }}
+                placeholder="请输入密码"
+                className="mt-1 h-10 w-full rounded border border-slate-300 px-3 text-[14px] outline-none focus:border-teal-500"
+              />
+            </label>
+            {gateError && <div className="text-[13px] text-rose-600">{gateError}</div>}
+            <button
+              type="button"
+              onClick={() => void verifyGate()}
+              disabled={gateLoading}
+              className="flex h-10 w-full items-center justify-center gap-2 rounded bg-teal-600 text-[14px] font-medium text-white hover:bg-teal-700 disabled:opacity-60"
+            >
+              {gateLoading ? <Loader2 size={16} className="animate-spin" /> : <KeyRound size={16} />} 验证并进入
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-3">
-        <div>
-          <h1 className="text-xl font-semibold text-slate-800">挂号端账号管理</h1>
-          <p className="mt-1 text-sm text-slate-500">统一管理患者挂号端注册账号，可新增、禁用、删除并查看患者设置的密码。</p>
-        </div>
+        {!embedded && (
+          <div>
+            <h1 className="text-xl font-semibold text-slate-800">挂号端账号管理</h1>
+            <p className="mt-1 text-sm text-slate-500">统一管理患者挂号端注册账号，可新增、禁用、删除并查看患者设置的密码。</p>
+          </div>
+        )}
         <div className="ml-auto flex items-center gap-2">
           <div className="flex h-9 items-center gap-2 rounded border border-slate-300 bg-white px-3">
             <Search size={16} className="text-slate-400" />

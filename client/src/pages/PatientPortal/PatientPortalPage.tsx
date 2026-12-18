@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   ArrowLeft,
@@ -7,6 +7,7 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronUp,
   ChevronRight,
   CircleCheck,
   ClipboardList,
@@ -68,7 +69,8 @@ import icInvoice from '@client/src/assets/patient-portal/ic-invoice.png';
 import icInsurance from '@client/src/assets/patient-portal/ic-insurance.png';
 import icPathology from '@client/src/assets/patient-portal/ic-pathology.png';
 import icPrescription from '@client/src/assets/patient-portal/ic-prescription.png';
-import addCardMascot from '@client/src/assets/patient-portal/add-card-mascot.png';
+import { ADD_CARD_MASCOT_DATA_URI as addCardMascot } from '@client/src/assets/patient-portal/add-card-mascot-data';
+import { portalFieldLabel } from '@client/src/utils/portal-field-labels';
 
 const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const TEAL = '#18b7ad';
@@ -419,6 +421,32 @@ interface PortalIconItem {
   action: () => void;
 }
 
+/* 英文院名按容器宽度整体横向缩放，与中文院名等宽，不允许从中间截断 */
+function FitEnglishName({ text, className }: { text: string; className?: string }) {
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const textRef = useRef<HTMLSpanElement | null>(null);
+  const [scale, setScale] = useState(1);
+  useLayoutEffect(() => {
+    const wrap = wrapRef.current;
+    const node = textRef.current;
+    if (!wrap || !node) return;
+    const boxWidth = wrap.clientWidth;
+    const textWidth = node.scrollWidth || node.offsetWidth;
+    if (boxWidth > 0 && textWidth > 0) setScale(Math.min(1, boxWidth / textWidth));
+  }, [text]);
+  return (
+    <div ref={wrapRef} className={className} style={{ overflow: 'hidden' }}>
+      <span
+        ref={textRef}
+        className="inline-block whitespace-nowrap"
+        style={{ transform: `scaleX(${scale})`, transformOrigin: 'left center' }}
+      >
+        {text}
+      </span>
+    </div>
+  );
+}
+
 type PortalView =
   | 'home'
   | 'login'
@@ -459,7 +487,25 @@ type PortalView =
 interface SlotItem {
   label: string;
   remaining: number;
+  /** 当前就诊人已挂过该时段：只允许挂一次，退号后自动释放 */
+  bookedByMe?: boolean;
 }
+
+/* 门诊号源口径：上午 4 个时段、下午 4 个时段，每个时段放号 6 个。
+   医生列表的「剩余号源」与挂号详情页的时段剩余必须用同一份数据计算，避免内外不一致。 */
+const PORTAL_SLOT_MORNING = [
+  '上午 08:30-09:00',
+  '上午 09:00-09:30',
+  '上午 09:30-10:00',
+  '上午 10:00-10:30',
+];
+const PORTAL_SLOT_AFTERNOON = [
+  '下午 14:00-14:30',
+  '下午 14:30-15:00',
+  '下午 15:00-15:30',
+  '下午 15:30-16:00',
+];
+const PORTAL_SLOT_CAPACITY = 6;
 
 function toPortalPatient(item: PatientSearchItem): PortalPatient {
   const raw = item as PatientSearchItem & {
@@ -757,8 +803,17 @@ function SwitchPatientSheet({
   );
 }
 export default function PatientPortalPage() {
-  const [view, setView] = useState<PortalView>('home');
-  const [doctorBackView, setDoctorBackView] = useState<'doctors' | 'doctor-intro'>('doctors');
+  /* 刷新后停留在原来的页面，而不是被打回首页 */
+  const [view, setView] = useState<PortalView>(() => {
+    try {
+      const saved = window.sessionStorage.getItem('portal_last_view');
+      if (saved && saved !== 'login') return saved as PortalView;
+    } catch {}
+    return 'home';
+  });
+  const [doctorBackView, setDoctorBackView] = useState<'doctors' | 'doctor-intro' | 'departments'>('doctors');
+  /* 缴费记录从哪个页面点进来，返回就回到那个页面（首页常驻入口 / 个人中心） */
+  const [paymentsBackView, setPaymentsBackView] = useState<PortalView>('profile');
   const [introDept, setIntroDept] = useState<PortalDepartment | null>(null);
   const [introDoctor, setIntroDoctor] = useState<Doctor | null>(null);
   const [deptMapBuilding, setDeptMapBuilding] = useState(DEPT_MAP_BUILDINGS[0].name);
@@ -782,6 +837,8 @@ export default function PatientPortalPage() {
   const [activeAssessmentReport, setActiveAssessmentReport] = useState<ClinicAssessmentResult | null>(null);
   const [assessmentReports, setAssessmentReports] = useState<ClinicAssessmentResult[]>([]);
   const [reportsLoading, setReportsLoading] = useState(false);
+  const [reportQuery, setReportQuery] = useState('');
+  const [boundReportIds, setBoundReportIds] = useState<string[]>([]);
   const [prescriptions, setPrescriptions] = useState<HisPrescription[]>([]);
   const [prescriptionsLoading, setPrescriptionsLoading] = useState(false);
   const [expandedPrescriptionId, setExpandedPrescriptionId] = useState<string | null>(null);
@@ -813,6 +870,8 @@ export default function PatientPortalPage() {
       return raw ? JSON.parse(raw) as PortalAccount : null;
     } catch { return null; }
   });
+  /* 记录本次会话里被手动删除的就诊人，避免同步逻辑把它又补回来 */
+  const removedPatientKeys = useRef<Set<string>>(new Set());
   const [boundPatients, setBoundPatients] = useState<PortalPatient[]>(() => {
     try {
       const raw = localStorage.getItem('portal_bound_patients');
@@ -840,7 +899,7 @@ export default function PatientPortalPage() {
   const [loginError, setLoginError] = useState('');
   const [loginSubmitting, setLoginSubmitting] = useState(false);
   const [patients, setPatients] = useState<PortalPatient[]>([]);
-  const [deptSideMode, setDeptSideMode] = useState<'dept' | 'history'>('dept');
+  const [deptSideMode, setDeptSideMode] = useState<'dept' | 'history'>('history');
   const [favoriteDoctorIds, setFavoriteDoctorIds] = useState<string[]>(() => {
     try {
       const raw = localStorage.getItem('portal_favorite_doctors');
@@ -856,7 +915,13 @@ export default function PatientPortalPage() {
   const [expandedClinic, setExpandedClinic] = useState<string | null>('焦虑抑郁专科门诊');
   const [regDept, setRegDept] = useState<PortalDepartment | null>(null);
   const [regDoctor, setRegDoctor] = useState<Doctor | null>(null);
-  const [selectedDate, setSelectedDate] = useState(dateKey(todayAtMidnight()));
+  const [selectedDate, setSelectedDate] = useState(() => {
+    try {
+      const saved = window.sessionStorage.getItem('portal_reg_date');
+      if (saved && /^\d{4}-\d{2}-\d{2}$/.test(saved)) return saved;
+    } catch {}
+    return dateKey(todayAtMidnight());
+  });
   const [scheduleOpen, setScheduleOpen] = useState(false);
   const [dateStripOpen, setDateStripOpen] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState('上午 08:30-09:00');
@@ -874,7 +939,6 @@ export default function PatientPortalPage() {
   const [certificatesLoading, setCertificatesLoading] = useState(false);
   const [activeCertificate, setActiveCertificate] = useState<HospitalCertificate | null>(null);
   const [activeRecord, setActiveRecord] = useState<HisRegistrationRecord | null>(null);
-  const [successRecord, setSuccessRecord] = useState<HisRegistrationRecord | null>(null);
   const [checkInOpen, setCheckInOpen] = useState(false);
   const [noticeStage, setNoticeStage] = useState<0 | 1 | 2>(0);
   const [freeTestChecked, setFreeTestChecked] = useState(false);
@@ -887,12 +951,52 @@ export default function PatientPortalPage() {
   const { doctors, loading: doctorsLoading } = useDoctors(regDept?.name || '');
   const { doctors: allDoctors, loading: allDoctorsLoading } = useDoctors();
 
+  /* 记住停留位置：刷新后回到同一页、同一科室、同一日期、同一医生 */
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem('portal_last_view', view === 'login' ? 'home' : view);
+      window.sessionStorage.setItem('portal_reg_date', selectedDate);
+      if (regDept) window.sessionStorage.setItem('portal_reg_dept_id', regDept.id);
+      if (regDoctor) window.sessionStorage.setItem('portal_reg_doctor_id', regDoctor.id);
+    } catch {}
+  }, [view, selectedDate, regDept, regDoctor]);
+
+  /* 每次进入科室列表，左侧默认落在「历史挂号」 */
+  useEffect(() => {
+    if (view === 'departments') setDeptSideMode('history');
+  }, [view]);
+
+  useEffect(() => {
+    if (regDept || departments.length === 0) return;
+    let foundId = '';
+    try {
+      foundId = window.sessionStorage.getItem('portal_reg_dept_id') || '';
+      if (!foundId) return;
+      const found = departments.find((dept) => dept.id === foundId);
+      if (found) setRegDept(found);
+      else if (view === 'doctors') setView('home');
+    } catch {}
+  }, [departments, regDept, view]);
+
+  useEffect(() => {
+    if (regDoctor || allDoctors.length === 0) return;
+    try {
+      const id = window.sessionStorage.getItem('portal_reg_doctor_id');
+      if (!id) return;
+      const found = allDoctors.find((doctor) => doctor.id === id);
+      if (found) setRegDoctor(found);
+    } catch {}
+  }, [allDoctors, regDoctor]);
+
   useEffect(() => {
     if (patient) localStorage.setItem('portal_current_patient', JSON.stringify(patient));
   }, [patient]);
 
   useEffect(() => {
     if (!patient) return;
+    const key = `${patient.id || ''}|${patient.patientNo || ''}`;
+    /* 刚被删除的就诊人不能被这条自动补录逻辑又塞回列表 */
+    if (removedPatientKeys.current.has(key)) return;
     setBoundPatients((prev) => {
       const exists = prev.some((item) => (item.id && item.id === patient.id) || (item.patientNo && item.patientNo === patient.patientNo));
       return exists ? prev : [...prev, patient];
@@ -1028,6 +1132,7 @@ export default function PatientPortalPage() {
 
   const confirmAddPatient = (next: PortalPatient) => {
     if (boundPatients.length >= 5) { setToast('每个账号最多可绑定五张就诊卡'); return; }
+    removedPatientKeys.current.delete(`${next.id || ''}|${next.patientNo || ''}`);
     setBoundPatients((prev) => (prev.some((item) => (item.id && item.id === next.id) || (item.patientNo && item.patientNo === next.patientNo)) ? prev : [...prev, next]));
     setPatient(next);
     setView('patients');
@@ -1035,14 +1140,28 @@ export default function PatientPortalPage() {
   };
 
   const removeBoundPatient = (target: PortalPatient) => {
+    const targetKey = `${target.id || ''}|${target.patientNo || ''}`;
+    removedPatientKeys.current.add(targetKey);
     const next = boundPatients.filter((item) => !((item.id && item.id === target.id) || (item.patientNo && item.patientNo === target.patientNo)));
     setBoundPatients(next);
-    const isCurrent = patient && ((patient.id && patient.id === target.id) || (patient.patientNo && patient.patientNo === target.patientNo));
+    setPatients((prev) => prev.filter((item) => !((item.id && item.id === target.id) || (item.patientNo && item.patientNo === target.patientNo))));
+    /* 删除必须立即落盘，否则重新打开又会被 localStorage 里的旧数据恢复回来 */
+    try { localStorage.setItem('portal_bound_patients', JSON.stringify(next)); } catch { /* ignore */ }
+    const isCurrent = !!patient && ((!!patient.id && patient.id === target.id) || (!!patient.patientNo && patient.patientNo === target.patientNo));
     if (isCurrent) {
       const fallback = next[0] || null;
-      setPatient(fallback);
-      setView(fallback ? 'patients' : 'home');
-      setToast(fallback ? `已删除就诊人，已切换到 ${fallback.name}` : '已删除就诊人，可重新登录或绑定新卡');
+      if (fallback) {
+        setPatient(fallback);
+        try { localStorage.setItem('portal_current_patient', JSON.stringify(fallback)); } catch { /* ignore */ }
+        setView('patients');
+        setToast(`已删除就诊人，已切换到 ${fallback.name}`);
+      } else {
+        /* 删掉最后一位就诊人：清掉当前身份，但账号保持登录状态，可继续添加就诊人 */
+        setPatient(null);
+        try { localStorage.removeItem('portal_current_patient'); } catch { /* ignore */ }
+        setToast('已删除就诊人，账号仍在线，可继续添加就诊人');
+        setView('patients');
+      }
       return;
     }
     setView('patients');
@@ -1204,13 +1323,15 @@ export default function PatientPortalPage() {
     setView('departments');
   };
 
-  const openDoctor = (doctor: Doctor, from: 'doctors' | 'doctor-intro' = 'doctors') => {
+  const openDoctor = (doctor: Doctor, from: 'doctors' | 'doctor-intro' | 'departments' = 'doctors') => {
     if (from === 'doctor-intro') {
       setIntroDoctor(doctor);
       setView('doctor-intro-detail');
       return;
     }
     setDoctorBackView(from);
+    setDoctorTab('booking');
+    setRegDept((prev) => (prev && prev.name ? prev : { id: doctor.department || normalizeDeptName(doctor.department) || '精神科门诊', name: normalizeDeptName(doctor.department) || '精神科门诊' }));
     setRegDoctor(doctor);
     setSelectedDate(dateKey(todayAtMidnight()));
     setSelectedSlot('上午 08:30-09:00');
@@ -1227,6 +1348,18 @@ export default function PatientPortalPage() {
     }
     setSubmitting(true);
     try {
+      // 同一就诊人同一时段只允许挂一次号（退号后自动释放名额）
+      const duplicated = doctorRegs.some((item) => (
+        String(item.doctor || '') === String(regDoctor.name || '')
+        && String(item.appointmentDate || '') === `${selectedDate} ${selectedSlot}`
+        && String(item.patientName || '') === String(patient.name || '')
+        && !/退|取消/.test(String(item.status || ''))
+      ));
+      if (duplicated) {
+        setToast('您已挂过该时段的号，每个时段只能预约一次；如需改约请先在挂号记录里退号');
+        setBookingOpen(false);
+        return;
+      }
       const fee = registrationFee(regDoctor);
       const record = await api.createRegistration({
         patientName: patient.name,
@@ -1242,7 +1375,6 @@ export default function PatientPortalPage() {
         visitNo: '',
         room: '',
       });
-      setSuccessRecord(record);
       setPaymentRecord(record);
       api.listRegistrations().then((rows) => setDoctorRegs(rows || [])).catch(() => { /* ignore */ });
       setBookingOpen(false);
@@ -1326,6 +1458,11 @@ export default function PatientPortalPage() {
   const openReports = () => {
     setView('reports');
     setReportsLoading(true);
+    setReportQuery('');
+    try {
+      const raw = localStorage.getItem(`portal_bound_reports_${patient?.name || 'guest'}`);
+      setBoundReportIds(raw ? (JSON.parse(raw) as string[]) : []);
+    } catch { setBoundReportIds([]); }
     const assessmentTask = patient?.name
       ? searchAssessments({ userName: patient.name, page: 1, pageSize: 50 })
           .then((res) => setAssessmentReports(res.items || []))
@@ -1337,6 +1474,32 @@ export default function PatientPortalPage() {
         .catch(() => setExamReports([])),
       assessmentTask,
     ]).finally(() => setReportsLoading(false));
+  };
+
+  /** 按检查/申请单号查找并绑定报告 */
+  const bindReportByNo = () => {
+    const kw = reportQuery.trim().toUpperCase();
+    if (!kw) { setToast('请输入检查单 / 申请单号'); return; }
+    const pool = examReports || [];
+    const hit = pool.find((item) => {
+      const id = String(item.id || '').toUpperCase();
+      return id === kw || id.startsWith(kw) || (kw.length >= 4 && id.includes(kw));
+    });
+    if (!hit) {
+      setToast('未找到该申请单，请核对单号后重试');
+      return;
+    }
+    const hitId = String(hit.id);
+    const owner = String(hit.patientName || '');
+    if (owner && patient?.name && owner !== patient.name) {
+      setToast(`该申请单登记患者为「${owner}」，已绑定到当前账号，请核对是否为本人报告`);
+    } else {
+      setToast('绑定成功，报告已加入列表');
+    }
+    const next = Array.from(new Set([...boundReportIds, hitId]));
+    setBoundReportIds(next);
+    try { localStorage.setItem(`portal_bound_reports_${patient?.name || 'guest'}`, JSON.stringify(next)); } catch { /* ignore */ }
+    setReportQuery('');
   };
 
   const openPrescriptions = () => {
@@ -1368,7 +1531,8 @@ export default function PatientPortalPage() {
       .finally(() => setPaymentCenterLoading(false));
   };
 
-  const openPayments = () => {
+  const openPayments = (backTo: PortalView = 'profile') => {
+    setPaymentsBackView(backTo);
     setView('payments');
     setRecordsLoading(true);
     api.listRegistrations()
@@ -1427,28 +1591,42 @@ export default function PatientPortalPage() {
 
   const days = useMemo(() => nextDays(7), []);
   const slots = useMemo<SlotItem[]>(() => {
-    const base = [
-      '上午 08:30-09:00',
-      '上午 09:00-09:30',
-      '上午 09:30-10:00',
-      '上午 10:00-10:30',
-      '下午 14:00-14:30',
-      '下午 14:30-15:00',
-      '下午 15:00-15:30',
-      '下午 15:30-16:00',
-    ];
+    const base = [...PORTAL_SLOT_MORNING, ...PORTAL_SLOT_AFTERNOON];
     const doctorName = regDoctor?.name || '';
     // 每名医生每个时段放号 6 个；已挂号/已就诊占用名额，已退号释放名额
-    const capacity = 6;
+    const capacity = PORTAL_SLOT_CAPACITY;
+    const myName = patient?.name || '';
     return base.map((label) => {
-      const used = doctorRegs.filter((item) => (
+      const active = doctorRegs.filter((item) => (
         String(item.doctor || '') === doctorName
         && String(item.appointmentDate || '') === `${selectedDate} ${label}`
         && !/退|取消/.test(String(item.status || ''))
-      )).length;
-      return { label, remaining: Math.max(capacity - used, 0) };
+      ));
+      // 同一个就诊人在同一时段只能挂一次号；退号后该时段自动释放
+      const bookedByMe = Boolean(myName) && active.some((item) => String(item.patientName || '') === myName);
+      return { label, remaining: Math.max(capacity - active.length, 0), bookedByMe };
     });
-  }, [doctorRegs, regDoctor?.name, selectedDate]);
+  }, [doctorRegs, regDoctor?.name, selectedDate, patient?.name]);
+
+  /* 医生列表卡片的上午/下午剩余号源：与详情页同一份排班记录、同一放号数 */
+  const remainingByPeriod = (doctorName: string, labels: string[]): number => labels.reduce((sum, label) => {
+    const used = doctorRegs.filter((item) => (
+      String(item.doctor || '') === String(doctorName || '')
+      && String(item.appointmentDate || '') === `${selectedDate} ${label}`
+      && !/退|取消/.test(String(item.status || ''))
+    )).length;
+    return sum + Math.max(PORTAL_SLOT_CAPACITY - used, 0);
+  }, 0);
+
+  /* 进入医生列表就在客户端拉取排班占用，保证卡片剩余号源不是假数据 */
+  useEffect(() => {
+    if (view !== 'doctors') return;
+    let cancelled = false;
+    api.listRegistrations()
+      .then((rows) => { if (!cancelled) setDoctorRegs(rows || []); })
+      .catch(() => { if (!cancelled) setDoctorRegs([]); });
+    return () => { cancelled = true; };
+  }, [view, selectedDate]);
 
   const filteredDepartments = useMemo(() => {
     const kw = departmentKeyword.trim();
@@ -1749,16 +1927,20 @@ export default function PatientPortalPage() {
         <div className="relative mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9]">
           {homeHeader}
           <main className="-mt-10 space-y-2.5 px-0 pb-24">
-            <section className="relative z-10 mx-3 h-[150px] overflow-hidden rounded-[12px] bg-white shadow-[0_10px_30px_-24px_rgba(15,42,74,0.55)]">
-              <div className="flex h-full w-[54%] flex-col justify-center gap-2 px-3">
-                <button type="button" onClick={openBind} className="flex h-[46px] w-full items-center justify-center gap-2 rounded-[4px] border text-[16px] font-medium" style={{ borderColor: '#6fbfc9', color: '#128f82' }}>
-                  <span className="text-[16px]">✎</span> 申领电子健康卡
-                </button>
-                <button type="button" onClick={() => setView('login')} className="flex h-[42px] w-full items-center justify-center gap-1.5 rounded-[4px] text-[15px] font-medium text-white" style={{ background: '#2fc7b4' }}>
-                  <ShieldCheck size={16} /> 已有账号登录
-                </button>
+            <section className="relative z-10 mx-3 overflow-hidden rounded-[12px] bg-white shadow-[0_10px_30px_-24px_rgba(15,42,74,0.55)]" style={{ height: 'clamp(100px, 26vw, 148px)' }}>
+              <div className="flex h-full">
+                <div className="flex h-full min-w-0 flex-1 flex-col justify-center gap-1.5 px-1.5">
+                  <button type="button" onClick={openBind} className="flex h-[42px] w-full items-center justify-center gap-1 whitespace-nowrap rounded-[4px] border text-[14px] font-medium" style={{ borderColor: '#6fbfc9', color: '#128f82' }}>
+                    <span className="text-[14px] leading-none">✎</span> 申领电子健康卡
+                  </button>
+                  <button type="button" onClick={() => setView('login')} className="flex h-[38px] w-full items-center justify-center gap-1 whitespace-nowrap rounded-[4px] text-[13px] font-medium text-white" style={{ background: '#2fc7b4' }}>
+                    <ShieldCheck size={14} /> 已有账号登录
+                  </button>
+                </div>
+                <div className="h-full shrink-0" style={{ aspectRatio: '780 / 403' }}>
+                  <img src={addCardMascot} alt="" className="block h-full w-full object-contain" />
+                </div>
               </div>
-              <img src={addCardMascot} alt="" className="absolute right-0 top-0 h-full w-[46%] object-cover" />
             </section>
             <section className="grid grid-cols-4 gap-1 bg-white px-1 py-5">
               {[
@@ -1833,13 +2015,13 @@ export default function PatientPortalPage() {
                   <span className="flex h-[20px] w-[20px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-white">
                     <img src={nailongEmblem} alt="" className="h-[18px] w-[18px] object-contain" />
                   </span>
-                  <div className="min-w-0 leading-none">
+                  <div className="relative min-w-0 leading-none">
                     <div className="truncate text-[10px] font-semibold text-[#1c5b9e]">{HOSPITAL_NAME}</div>
-                    <div className="mt-[3px] flex w-full justify-between text-[4.6px] font-medium leading-[1.2] text-[#3d7cb5]">
-                      {"NAILONGGUO NAWASHI FIRST PEOPLE'S HOSPITAL".split('').map((ch, i) => (
-                        <span key={i}>{ch === ' ' ? '\u00A0' : ch}</span>
-                      ))}
-                    </div>
+                    {/* 英文院名与中文名等宽：超出即整体横向压缩，不截断 */}
+                    <FitEnglishName
+                      text="NAILONGGUO NAWASHI FIRST PEOPLE'S HOSPITAL"
+                      className="absolute inset-x-0 top-[13px] text-[6.4px] font-medium leading-[1.2] text-[#3d7cb5]"
+                    />
                   </div>
                 </div>
                 <button type="button" onClick={openPicker} className="mt-2 block w-full text-left">
@@ -1913,7 +2095,7 @@ export default function PatientPortalPage() {
                 {([
                   { label: '添加就诊人', image: icAddPatient, action: openPicker },
                   { label: '挂号记录', image: icRecords, action: openRecords },
-                  { label: '缴费记录', image: icPayrecords, action: openPayments },
+                  { label: '缴费记录', image: icPayrecords, action: () => openPayments('home') },
                   { label: '临床试验专区', image: icClinical, action: () => { setClinicalIntroOpen(true); setView('clinical-trials'); } },
                   { label: '排班查询', image: icSchedule, action: openRegistration },
                   { label: '电子住院证', image: icCert, action: openCertificateList },
@@ -2240,7 +2422,7 @@ export default function PatientPortalPage() {
                     <button
                       key={`history-${doctor.id}`}
                       type="button"
-                      onClick={() => openDoctor(doctor, 'doctor-intro')}
+                      onClick={() => openDoctor(doctor, 'departments')}
                       className="flex w-full items-center gap-2.5 border-b border-[#f0f0f0] px-4 py-2 text-left active:bg-[#fafafa]"
                     >
                       <span className="relative flex h-[46px] w-[46px] shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[#2ea9e8] text-[15px] font-medium text-white">
@@ -2259,7 +2441,7 @@ export default function PatientPortalPage() {
                     <button
                       key={`favorite-${doctor.id}`}
                       type="button"
-                      onClick={() => openDoctor(doctor, 'doctor-intro')}
+                      onClick={() => openDoctor(doctor, 'departments')}
                       className="flex w-full items-center gap-2.5 border-b border-[#f0f0f0] px-4 py-2 text-left active:bg-[#fafafa]"
                     >
                       <span className="relative flex h-[46px] w-[46px] shrink-0 items-center justify-center overflow-hidden rounded-[2px] bg-[#2ea9e8] text-[15px] font-medium text-white">
@@ -2387,31 +2569,68 @@ export default function PatientPortalPage() {
   }
 
   if (view === 'doctors') {
+    /* 号源状态：按医生真实排班占用来判定，不再写死「有/无」 */
+    const dayHasQuota = (day: Date): boolean => {
+      const key = dateKey(day);
+      return doctors.some((doctor) => {
+        const used = doctorRegs.filter((item) => (
+          String(item.doctor || '') === String(doctor.name || '')
+          && String(item.appointmentDate || '').startsWith(key)
+          && !/退|取消/.test(String(item.status || ''))
+        )).length;
+        return PORTAL_SLOT_CAPACITY * (PORTAL_SLOT_MORNING.length + PORTAL_SLOT_AFTERNOON.length) - used > 0;
+      });
+    };
+    const visibleDays = dateStripOpen ? days : days.slice(0, 6);
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
+        <style>{`
+@keyframes portal-marquee { 0% { transform: translateX(100%); } 100% { transform: translateX(-100%); } }
+.portal-marquee { display: inline-block; white-space: nowrap; animation: portal-marquee 12s linear infinite; will-change: transform; }
+`}</style>
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-20">
           <PhoneHeader title={regDept?.name ? `${regDept.name}门诊`.replace(/门诊门诊/g, '门诊') : '选择医生'} onBack={() => setView('departments')} />
-          <div className="flex h-[38px] items-center justify-center gap-1.5 border-b border-slate-100 bg-white text-[12px]" style={{ color: '#3cbfb3' }}>
-            <CircleCheck size={14} /> 请通过医院正规渠道挂号！<span className="text-[#3cbfb3] underline">《预约须知》</span>
+          <div className="flex h-[30px] items-center overflow-hidden border-b border-[#efefef] bg-white text-[14px]" style={{ color: '#e08a1e' }}>
+            <span className="portal-marquee">请通过医院正规渠道挂号！</span>
           </div>
-          <div className="bg-white px-3 pb-2 pt-3">
-            <div className="flex items-start gap-3">
-              <div className="flex w-10 shrink-0 flex-col items-center pt-1 text-[11px] text-[#666]">
-                <span>{days[0]?.getMonth() + 1}月</span>
-              </div>
-              <div className="flex flex-1 gap-1 overflow-x-auto [scrollbar-width:none]">
-                {days.map((day) => {
+          <div className="bg-white px-1 pb-1.5 pt-2">
+            <div className="flex items-start gap-1">
+              <div className={dateStripOpen ? 'grid flex-1 grid-cols-4 gap-y-1' : 'flex flex-1 items-start justify-between'}>
+                {visibleDays.map((day) => {
                   const key = dateKey(day);
                   const active = key === selectedDate;
+                  const has = dayHasQuota(day);
                   return (
-                    <button key={key} type="button" onClick={() => setSelectedDate(key)} className="flex min-w-[43px] flex-col items-center rounded-md py-1" style={{ background: active ? TEAL : 'transparent', color: active ? '#fff' : '#333' }}>
-                      <span className="text-[10px] opacity-80">{weekdayLabel(day).replace('周', '')}</span>
-                      <span className="mt-0.5 text-[13px] font-medium">{day.getDate()}</span>
+                    <button key={key} type="button" onClick={() => setSelectedDate(key)} className="flex w-[52px] flex-col items-center pt-0.5">
+                      <span className="text-[12.5px] leading-[18px] text-[#7a7a7a]">{weekdayLabel(day)}</span>
+                      {active ? (
+                        <span className="mt-[2px] flex h-[40px] w-[40px] flex-col items-center justify-center rounded-full leading-none" style={{ background: '#3ecfc4' }}>
+                          <span className="text-[16px] font-medium leading-[17px] text-white">{day.getDate()}</span>
+                          <span className="mt-[2px] text-[9px] leading-[10px] text-white">{has ? '有' : '无'}</span>
+                        </span>
+                      ) : (
+                        <span className="mt-[2px] flex h-[40px] flex-col items-center justify-center leading-none">
+                          <span className="text-[17px] leading-[18px]" style={{ color: has ? '#3ecfc4' : '#c4c4c4' }}>{day.getDate()}</span>
+                          <span className="mt-[3px] text-[10.5px] leading-[11px]" style={{ color: has ? '#8fd5cd' : '#c4c4c4' }}>{has ? '有' : '无'}</span>
+                        </span>
+                      )}
                     </button>
                   );
                 })}
               </div>
+              {!dateStripOpen && (
+                <button type="button" onClick={() => setDateStripOpen(true)} className="mt-[30px] flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full" style={{ background: '#9fe0d8' }}>
+                  <ChevronDown size={13} className="text-white" />
+                </button>
+              )}
             </div>
+            {dateStripOpen && (
+              <div className="mt-1 flex justify-center">
+                <button type="button" onClick={() => setDateStripOpen(false)} className="flex h-[20px] w-[28px] items-center justify-center rounded-full" style={{ background: '#9fe0d8' }}>
+                  <ChevronUp size={12} className="text-white" />
+                </button>
+              </div>
+            )}
           </div>
           <div className="mt-2 bg-white">
             {doctorsLoading ? (
@@ -2421,17 +2640,19 @@ export default function PatientPortalPage() {
             ) : doctors.length === 0 ? (
               <div className="py-16 text-center text-[13px] text-slate-400">该科室暂未排班</div>
             ) : (
-              doctors.map((doctor, index) => {
-                const morning = Math.max(0, 6 - index);
-                const afternoon = index % 3 === 0 ? 4 : index % 3 === 1 ? 2 : 0;
+              doctors.map((doctor) => {
+                const morning = remainingByPeriod(doctor.name, PORTAL_SLOT_MORNING);
+                const afternoon = remainingByPeriod(doctor.name, PORTAL_SLOT_AFTERNOON);
+                const fee = registrationFee(doctor);
+                const fullDay = morning === 0 && afternoon === 0;
                 return (
                   <button
                     key={doctor.id}
                     type="button"
                     onClick={() => openDoctor(doctor)}
-                    className="flex w-full items-start gap-3 border-b border-slate-100 px-4 py-4 text-left active:bg-slate-50"
+                    className="relative flex w-full items-start gap-3 border-b border-[#f0f0f0] px-3 py-3 text-left active:bg-slate-50"
                   >
-                    <span className="relative flex h-[50px] w-[50px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-gradient-to-br from-[#8fd7d0] to-[#48b8ad] text-[17px] font-semibold text-white">
+                    <span className="relative flex h-[72px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-gradient-to-br from-[#8fd7d0] to-[#48b8ad] text-[22px] font-semibold text-white">
                       <span>{doctor.name.slice(0, 1)}</span>
                       {doctor.avatar && (
                         <img
@@ -2442,21 +2663,39 @@ export default function PatientPortalPage() {
                         />
                       )}
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-[16px] font-medium text-[#222]">{doctor.name}</span>
-                        <span className="text-[12px] text-[#555]">{doctor.title}</span>
-                        {doctor.isDirector && <span className="rounded bg-[#fff3dd] px-1.5 py-0.5 text-[9px] text-[#b8812b]">科主任</span>}
-                         <span className="rounded bg-[#eef6ff] px-1.5 py-0.5 text-[9px] text-[#4b85c5]">医保</span>
-                      </span>
-                      <span className="mt-1.5 block line-clamp-2 text-[11px] leading-relaxed text-[#777]">
+                    <span className={`min-w-0 flex-1 ${fullDay ? 'pr-[152px]' : 'pr-[118px]'}`}>
+                      <span className="block text-[20px] leading-[25px] text-[#333]">{doctor.name}</span>
+                      <span className="mt-[2px] block text-[15px] leading-[19px] text-[#8c8c8c]">{doctor.title}</span>
+                      <span className="mt-[2px] block truncate text-[13px] leading-[18px] text-[#b8b8b8]">
                         {doctor.specialty || '精神心理疾病诊治、心理咨询、精神康复'}
                       </span>
-                      <span className="mt-2 flex items-center gap-2">
-                        <span className="rounded-[2px] bg-[#ff8a00] px-2 py-1 text-[10px] text-white">上午剩余 {morning}</span>
-                        {afternoon > 0 ? <span className="rounded-[2px] bg-[#ffb23e] px-2 py-1 text-[10px] text-white">下午剩余 {afternoon}</span> : <span className="rounded-[2px] bg-slate-200 px-2 py-1 text-[10px] text-white">下午约满</span>}
-                      </span>
                     </span>
+                    {fullDay ? (
+                      <span className="absolute right-3 top-[44px] flex items-center gap-2">
+                        <span className="rounded-[3px] px-2 py-[3px] text-[13px] leading-none text-[#999]" style={{ background: '#ededed' }}>已满诊</span>
+                        <span
+                          role="button"
+                          tabIndex={0}
+                          onClick={(event) => { event.stopPropagation(); setToast('已提交排队申请，有号源释放将优先通知您'); }}
+                          className="rounded-[3px] px-2 py-[3px] text-[13px] leading-none text-white"
+                          style={{ background: '#3ecfc4' }}
+                        >申请排队</span>
+                      </span>
+                    ) : (
+                      <span className="absolute right-3 top-3 flex items-center gap-2">
+                        <span className="flex flex-col items-end leading-[19px]">
+                          {morning > 0 ? (
+                            <span className="text-[13.5px] text-[#666]">上午剩:<span className="text-[16px] font-medium" style={{ color: '#f5a623' }}>{morning}</span></span>
+                          ) : (
+                            <span className="text-[13.5px] text-[#bbb]">上午约满</span>
+                          )}
+                          {afternoon > 0 && (
+                            <span className="mt-[3px] text-[13.5px] text-[#666]">下午剩:<span className="text-[16px] font-medium" style={{ color: '#f5a623' }}>{afternoon}</span></span>
+                          )}
+                        </span>
+                        <span className="flex h-[22px] min-w-[40px] items-center justify-center rounded-[4px] px-[6px] text-[13px] leading-none text-white" style={{ background: '#f5a623' }}>¥{fee}</span>
+                      </span>
+                    )}
                   </button>
                 );
               })
@@ -2738,8 +2977,8 @@ export default function PatientPortalPage() {
 
   if (view === 'doctor' && regDoctor) {
     const fee = registrationFee(regDoctor);
-    const selectedWeekday = weekdayLabel(new Date(`${selectedDate}T00:00:00`));
     const introText = (regDoctor.bio || '').trim();
+    const periodSlots = slots.filter((slot) => slot.remaining > 0 && !slot.bookedByMe);
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-10">
@@ -2791,48 +3030,47 @@ export default function PatientPortalPage() {
 
           {doctorTab === 'booking' ? (
             <section className="bg-white">
-              <div className="flex h-[42px] items-center justify-between border-b border-[#ededed] px-4">
-                <span className="text-[13px] text-[#333]">{formatDateLabel(selectedDate)} {selectedWeekday}</span>
-                <button type="button" onClick={() => setDateStripOpen((open) => !open)} className="flex items-center gap-1 text-[13px] text-[#999]">更多日期 <ChevronDown size={14} className={dateStripOpen ? 'rotate-180 transition-transform' : 'transition-transform'} /></button>
+              <div className="flex items-center gap-1 border-b border-[#ededed] px-2 py-2">
+                {days.map((day) => {
+                  const key = dateKey(day);
+                  const active = key === selectedDate;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setSelectedDate(key)}
+                      className="flex flex-1 flex-col items-center rounded-md py-1.5"
+                      style={{ background: active ? TEAL : 'transparent', color: active ? '#fff' : '#333' }}
+                    >
+                      <span className="text-[10px] opacity-80">{weekdayLabel(day).replace('周', '')}</span>
+                      <span className="mt-0.5 text-[13px] font-medium">{day.getDate()}</span>
+                    </button>
+                  );
+                })}
               </div>
-              {dateStripOpen && (
-                <div className="flex gap-1.5 overflow-x-auto border-b border-[#ededed] px-3 py-2 [scrollbar-width:none]">
-                  {days.map((day) => {
-                    const key = dateKey(day);
-                    const active = key === selectedDate;
-                    return (
-                      <button
-                        key={key}
-                        type="button"
-                        onClick={() => { setSelectedDate(key); setDateStripOpen(false); }}
-                        className="flex min-w-[43px] shrink-0 flex-col items-center rounded-md py-1"
-                        style={{ background: active ? TEAL : '#f5f7f9', color: active ? '#fff' : '#333' }}
-                      >
-                        <span className="text-[10px] opacity-80">{weekdayLabel(day).replace('周', '')}</span>
-                        <span className="mt-0.5 text-[13px] font-medium">{day.getDate()}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-              {slots.map((slot) => {
+              {periodSlots.length > 0 ? periodSlots.map((slot) => {
                 const [period, range] = slot.label.split(' ');
                 const [start, end] = (range || '').split('-');
                 const text = `${period}${start}:00~${end}:00`;
-                const disabled = slot.remaining === 0;
                 return (
                   <button
                     key={slot.label}
                     type="button"
-                    disabled={disabled}
                     onClick={() => { setSelectedSlot(slot.label); setBookingOpen(true); }}
-                    className="flex h-[37px] w-full items-center justify-between border-b border-[#ededed] px-4 text-left active:bg-[#fafafa] disabled:opacity-40"
+                    className="flex h-[42px] w-full items-center justify-between border-b border-[#ededed] px-4 text-left active:bg-[#fafafa]"
                   >
                     <span className="text-[14px] text-[#222]">{text}</span>
-                    <span className="flex items-center gap-2 text-[14px] text-[#f0a24a]">{disabled ? <span className="text-[#bbb]">已约满</span> : <>¥ {fee.toFixed(2)}</>} <ChevronRight size={14} className="text-[#c9c9c9]" /></span>
+                    <span className="flex items-center gap-2 text-[14px] text-[#f0a24a]">
+                      ¥ {fee.toFixed(2)} <ChevronRight size={14} className="text-[#c9c9c9]" />
+                    </span>
                   </button>
                 );
-              })}
+              }) : (
+                <div className="flex h-[120px] flex-col items-center justify-center gap-2 text-[13px] text-[#999]">
+                  <span>当日号源已约满</span>
+                  <span className="text-[12px] text-[#bbb]">请切换到其他日期，或到院现场排队</span>
+                </div>
+              )}
             </section>
           ) : (
             <section className="bg-white px-4 pb-16">
@@ -2904,7 +3142,7 @@ export default function PatientPortalPage() {
         )}
         {bookingOpen && (
           <div className="fixed inset-0 z-[65] flex items-end justify-center bg-black/45" onClick={() => setBookingOpen(false)}>
-            <section className="flex max-h-[88vh] w-full max-w-[460px] flex-col rounded-t-[14px] bg-white" onClick={(event) => event.stopPropagation()}>
+            <section className="flex max-h-[88vh] w-full max-w-[460px] flex-col bg-white" onClick={(event) => event.stopPropagation()}>
               <div className="flex justify-end px-4 pb-1 pt-4">
                 <button type="button" onClick={() => setBookingOpen(false)} className="text-[16px] text-[#333]">返回上一页</button>
               </div>
@@ -2917,12 +3155,12 @@ export default function PatientPortalPage() {
                     <div><span className="text-[#555]">医师：</span>{regDoctor.name}</div>
                     <div><span className="text-[#555]">科室：</span>{normalizeDeptName(regDept?.name || regDoctor.department) || '精神科门诊'}</div>
                     <div><span className="text-[#555]">费用：</span><span className="text-[#f0a33a]">{fee}.00</span></div>
-                    <div><span className="text-[#555]">时段：</span>{formatDateLabel(selectedDate)} {weekdayLabel(new Date(`${selectedDate}T00:00:00`))} {selectedSlot}</div>
+                    <div><span className="text-[#555]">时段：</span>{formatDateLabel(selectedDate)} {weekdayLabel(new Date(`${selectedDate}T00:00:00`)).replace('周', '星期')} {(() => { const [period, range] = selectedSlot.split(' '); const [start, end] = (range || '').split('-'); return `${period} ${start}:00~${end}:00`; })()}</div>
                   </div>
                 </div>
 
                 <div className="mt-5 text-[13.5px] leading-[1.62] text-[#e64340]">
-                  <p>温馨提示：根据湘医保发[2025]58号文件，从2026年1月1日起诊查费(特需和国际专家门诊诊查费除外)，未满七岁儿童在相应价格基础上加收30%。</p>
+                  <p>温馨提示：根据奶医保发[2026]1号文件，从2026年1月1日起诊查费(特需和国际专家门诊诊查费除外)，未满七岁儿童在相应价格基础上加收30%。</p>
                   <p className="mt-3">20:00到20:10挂号高峰期，锁号成功后请延迟3到5分钟付款，提高挂号成功率。</p>
                 </div>
 
@@ -2932,52 +3170,38 @@ export default function PatientPortalPage() {
                 </div>
                 <div className="mt-1 text-[13px] text-[#999]">（{patient.name} 卡号:{patient.patientNo}）</div>
 
-                <div className="mt-4 flex items-center gap-4">
-                  <div className="relative flex flex-col items-center">
-                    <span className="absolute -top-1 z-10 rounded-[3px] bg-[#f5a623] px-2 py-[2px] text-[9px] leading-none text-white">健康卡</span>
-                    <span className="mt-2 flex h-[68px] w-[68px] items-center justify-center rounded-full text-[16px] font-medium text-white" style={{ background: TEAL }}>
-                      {patient.name.slice(-2)}
-                    </span>
-                  </div>
-                  <button type="button" onClick={openBind} className="mt-2 flex h-[68px] w-[68px] items-center justify-center rounded-full border border-[#49cbbb] text-[31px] font-light leading-none" style={{ color: TEAL }}>+</button>
+                <div className="mt-3 flex items-center gap-4 overflow-x-auto pb-1 pt-5">
+                  {(boundPatients.length ? boundPatients : (patient ? [patient] : [])).map((item) => {
+                    const active = patient?.patientNo === item.patientNo;
+                    return (
+                      <div key={item.patientNo} className="relative flex shrink-0 flex-col items-center">
+                        <span className="absolute -top-1 right-[-10px] z-10 rounded-full bg-[#f5a623] px-2 py-[2px] text-[10px] leading-none text-white">健康卡</span>
+                        <button
+                          type="button"
+                          onClick={() => setPatient(item)}
+                          className="flex h-[58px] w-[58px] items-center justify-center rounded-full text-[15px] font-medium"
+                          style={active ? { background: TEAL, color: '#fff' } : { background: '#fff', border: '1px solid #49cbbb', color: TEAL }}
+                        >
+                          {item.name.slice(-2)}
+                        </button>
+                      </div>
+                    );
+                  })}
+                  <button type="button" onClick={openAddPatient} className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-full border border-[#49cbbb] text-[28px] font-light leading-none" style={{ color: TEAL }}>+</button>
                 </div>
               </div>
-              <div className="border-t border-slate-100 px-4 py-3 pb-[max(12px,env(safe-area-inset-bottom))]">
+              <div>
                 <button
                   type="button"
                   disabled={submitting}
                   onClick={() => void submitRegistration()}
-                  className="flex h-[52px] w-full items-center justify-center rounded-[3px] text-[19px] font-medium text-white disabled:opacity-60"
+                  className="flex h-[56px] w-full items-center justify-center text-[19px] font-medium text-white disabled:opacity-60"
                   style={{ background: '#38cbb5' }}
                 >
                   {submitting ? <Loader2 size={20} className="animate-spin" /> : '确认挂号'}
                 </button>
               </div>
             </section>
-          </div>
-        )}
-        {successRecord && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-5">
-            <div className="w-full max-w-[360px] overflow-hidden rounded-2xl bg-white">
-              <div className="flex flex-col items-center px-5 pb-4 pt-6 text-center">
-                <span className="flex h-14 w-14 items-center justify-center rounded-full bg-teal-50 text-teal-600">
-                  <CheckCircle2 size={30} />
-                </span>
-                <h3 className="mt-3 text-[18px] font-semibold text-slate-900">预约挂号成功</h3>
-                <p className="mt-1 text-[12px] text-slate-500">请按预约时间提前 15 分钟到院签到</p>
-                <div className="mt-4 w-full rounded-xl bg-slate-50 px-3 py-3 text-left text-[12px] text-slate-600">
-                  <div className="flex justify-between py-1"><span>挂号单号</span><span className="font-mono text-slate-800">{successRecord.regNo}</span></div>
-                  <div className="flex justify-between py-1"><span>科室</span><span className="text-slate-800">{successRecord.department}</span></div>
-                  <div className="flex justify-between py-1"><span>医生</span><span className="text-slate-800">{successRecord.doctor}</span></div>
-                  <div className="flex justify-between py-1"><span>预约时间</span><span className="text-slate-800">{successRecord.appointmentDate}</span></div>
-                  <div className="flex justify-between py-1"><span>挂号费</span><span className="font-semibold text-amber-600">¥{formatMoney(successRecord.fee)}</span></div>
-                </div>
-              </div>
-              <div className="grid grid-cols-2 border-t border-slate-100">
-                <button type="button" onClick={() => { setSuccessRecord(null); openRecords(); }} className="py-3.5 text-[13px] text-slate-600">查看挂号记录</button>
-                <button type="button" onClick={() => { setSuccessRecord(null); setView('home'); }} className="border-l border-slate-100 py-3.5 text-[13px] font-semibold text-teal-600">返回首页</button>
-              </div>
-            </div>
           </div>
         )}
       </div>
@@ -3031,9 +3255,11 @@ export default function PatientPortalPage() {
                 setPaying(true);
                 window.setTimeout(() => {
                   setPaying(false);
-                  setSuccessRecord(paymentRecord);
+                  const done = paymentRecord;
                   setPaymentRecord(null);
-                  setView('doctor');
+                  setActiveRecord(done);
+                  setView('record-detail');
+                  setToast('挂号成功');
                 }, 900);
               }}
               className="flex h-[54px] w-full items-center justify-center rounded-[4px] text-[19px] font-medium text-white disabled:opacity-70"
@@ -3167,7 +3393,7 @@ export default function PatientPortalPage() {
                     <span className="text-[12px]" style={{ color: '#2aa896' }}>{item.status}</span>
                   </div>
                   <div className="mt-1 text-[12.5px] leading-[1.8] text-[#999]">
-                    {Object.entries(item.values).filter(([, value]) => value).map(([key, value]) => `${def.fields.find((field) => field.name === key)?.label || key}：${value}`).join('；')}
+                    {Object.entries(item.values).filter(([, value]) => value).map(([key, value]) => `${def.fields.find((field) => field.name === key)?.label || portalFieldLabel(key)}：${value}`).join('；')}
                   </div>
                   {item.reply ? (
                     <div className="mt-2 rounded-[4px] bg-[#f2fbf9] px-3 py-2 text-[12.5px] leading-[1.8] text-[#2a8f80]">
@@ -3185,11 +3411,35 @@ export default function PatientPortalPage() {
   }
 
   if (view === 'reports') {
-    const mine = patient ? examReports.filter((item) => item.patientName === patient.name) : examReports;
+    const ownReports = patient ? examReports.filter((item) => item.patientName === patient.name) : examReports;
+    const boundReports = examReports.filter(
+      (item) => boundReportIds.includes(String(item.id)) && !ownReports.some((own) => String(own.id) === String(item.id)),
+    );
+    const mine = [...boundReports, ...ownReports];
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
           <PhoneHeader title="报告查询" onBack={() => setView('home')} />
+          <div className="mb-2 bg-white px-4 py-3.5">
+            <div className="text-[14px] font-medium text-[#333]">找不到报告？用申请单号绑定</div>
+            <div className="mt-1 text-[12px] leading-[1.6] text-[#8b95a1]">输入检查单 / 申请单号后点击搜索，即可把结果报告绑定到当前账号</div>
+            <div className="mt-2.5 flex items-center gap-2">
+              <input
+                value={reportQuery}
+                onChange={(event) => setReportQuery(event.target.value)}
+                placeholder="请输入检查单 / 申请单号"
+                className="h-10 min-w-0 flex-1 rounded-[4px] border border-[#dcdfe6] bg-white px-3 text-[14px] text-[#333] outline-none focus:border-[#2fc7b4]"
+              />
+              <button
+                type="button"
+                onClick={bindReportByNo}
+                className="h-10 shrink-0 rounded-[4px] px-4 text-[14px] font-medium text-white"
+                style={{ background: '#2fc7b4' }}
+              >
+                搜索
+              </button>
+            </div>
+          </div>
           {reportsLoading ? (
             <div className="flex items-center justify-center gap-2 py-20 text-[13px] text-[#999]">
               <Loader2 size={16} className="animate-spin" /> 正在加载报告…
@@ -3269,7 +3519,21 @@ export default function PatientPortalPage() {
       : (assess?.createdAt ? String(assess.createdAt).slice(0, 19).replace('T', ' ') : '—');
     const reportDoctor = exam ? (exam.resultDoctor || exam.orderingDoctor || '—') : '—';
     const reportDept = exam ? (exam.department || exam.departmentTo || '—') : '—';
-    const reportNo = exam ? String(exam.id || '').slice(0, 12).toUpperCase() : (assess ? String(assess.id || '').slice(0, 12).toUpperCase() : '—');
+    /* 量表报告：科室/开单医生取记录自带字段，缺失时按精神心理测评的固定归口显示，不能留空 */
+    const assessRecord = assess as unknown as Record<string, unknown> | null;
+    const assessPick = (keys: string[]): string => {
+      if (!assessRecord) return '';
+      for (let i = 0; i < keys.length; i += 1) {
+        const value = assessRecord[keys[i]];
+        if (value !== undefined && value !== null && String(value).trim() !== '') return String(value).trim();
+      }
+      return '';
+    };
+    const reportDoctorFinal = exam ? reportDoctor : (assessPick(['doctorName', 'reportDoctor', 'prescribingDoctor', 'creatorName']) || '—');
+    const reportDeptFinal = exam ? reportDept : (assessPick(['department', 'deptName', 'departmentName']) || '精神病学科');
+    const reportNo = exam ? String(exam.id || '').slice(0, 12).toUpperCase() : (assessPick(['reportNo', 'examNo', 'requestNo']) || String(assess?.id || '').slice(0, 8).toUpperCase() || '—');
+    const reportGender = exam ? (patient?.gender || '') : (assessPick(['gender']) || patient?.gender || '');
+    const reportAge = exam ? (patient?.age ? String(patient.age) : '') : (assessPick(['age']) || (patient?.age ? String(patient.age) : ''));
     const resultText = exam ? plainText(exam.result) : '';
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
@@ -3281,9 +3545,9 @@ export default function PatientPortalPage() {
           <div className="m-3 rounded-[4px] bg-white px-4 py-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
             <div className="text-center text-[20px] font-semibold leading-[1.45] text-[#222]">{titleText}</div>
             {dashed}
-            {fieldRow('就诊人：', exam ? (exam.patientName || patient?.name || '') : (patient?.name || ''), '性别：', patient?.gender || '')}
-            {fieldRow('年龄：', patient?.age ? String(patient.age) : '', '报告医生：', reportDoctor)}
-            {fieldRow('检查科室：', reportDept, '检查号：', reportNo)}
+            {fieldRow('就诊人：', exam ? (exam.patientName || patient?.name || '') : (patient?.name || ''), '性别：', reportGender)}
+            {fieldRow('年龄：', reportAge, '报告医生：', reportDoctorFinal)}
+            {fieldRow('检查科室：', reportDeptFinal, '检查号：', reportNo)}
             {fieldRow('报告时间：', reportTimeText, '', '')}
             {dashed}
             {exam ? (
@@ -3636,7 +3900,7 @@ export default function PatientPortalPage() {
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-16">
-          <PhoneHeader title="门诊缴费记录" onBack={() => setView('profile')} />
+          <PhoneHeader title="门诊缴费记录" onBack={() => setView(paymentsBackView)} />
           <div className="mt-2 space-y-2">
             {recordsLoading ? (
               <div className="flex items-center justify-center gap-2 bg-white py-20 text-[13px] text-slate-400">
@@ -3740,7 +4004,7 @@ export default function PatientPortalPage() {
       ['医院名称', HOSPITAL_NAME],
       ['就诊科室', normalizeDeptName(record.department) || record.department],
       ['医生姓名', record.doctor],
-      ['医生职称', record.doctorTitle || '副主任医师(双通道医师)'],
+      ['医生职称', record.doctorTitle || (allDoctors.find((item) => item.name === record.doctor)?.title) || '医师'],
     ];
     const payRows: Array<[string, string]> = [
       ['交易金额', `¥ ${formatMoney(record.fee)}`],
@@ -3761,7 +4025,7 @@ export default function PatientPortalPage() {
               <span className="w-9" />
             </div>
             <div className="mt-5 flex items-center gap-2 text-[26px]">
-              {cancelled ? <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white"><span className="h-[2px] w-3.5 bg-white" /></span> : <CheckCircle2 size={30} />}
+              {cancelled ? <span className="flex h-7 w-7 items-center justify-center rounded-full border-2 border-white"><span className="h-[2px] w-3.5 bg-white" /></span> : <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-full bg-white"><Check size={20} strokeWidth={3} className="text-[#3ecfc4]" /></span>}
               {cancelled ? '预约挂号取消成功' : '预约成功'}
             </div>
             {!cancelled && (
@@ -4138,7 +4402,7 @@ export default function PatientPortalPage() {
           <div className="mt-4">
             {[
               { label: '挂号记录', icon: <ClipboardList size={20} />, color: '#2bbf94', action: openRecords },
-              { label: '门诊缴费记录', icon: <Wallet size={20} />, color: '#3f8ef0', action: openPayments },
+              { label: '门诊缴费记录', icon: <Wallet size={20} />, color: '#3f8ef0', action: () => openPayments('profile') },
               { label: '我的报告', icon: <FileText size={20} />, color: '#35b9d8', action: openReports },
               { label: '我的收藏', icon: <Star size={20} />, color: '#2bbf94', action: () => setView('favorites') },
               { label: '消息列表', icon: <MessageCircle size={20} />, color: '#3f8ef0', action: () => setView('messages') },
