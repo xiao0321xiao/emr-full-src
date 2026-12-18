@@ -1083,6 +1083,13 @@ export default function EmrOrdersPage() {
       }
       for (const item of searchPresetOrderItems(keys.length ? keys : ['舍曲林'], '药品', 4)) push(item, '药物治疗');
     }
+    /* 兜底：AI 与关键词都没命中时也要给出可勾选的候选，避免点「AI 开医嘱」后弹一句“未解析出”就没下文 */
+    if (out.length === 0) {
+      for (const item of searchPresetOrderItems(['护理', '饮食'], '护理', 3)) push(item, '护理常规');
+      for (const item of searchPresetOrderItems(['抑郁自评', '焦虑自评', '症状自评'], '量表', 3)) push(item, '检查化验');
+      const drugKeys = ['舍曲林', '艾司西酞普兰'];
+      for (const item of searchPresetOrderItems(drugKeys, '药品', 2)) push(item, '药物治疗');
+    }
     return out;
   };
 
@@ -1093,15 +1100,13 @@ export default function EmrOrdersPage() {
     }
     if (aiLoading) return;
     setAiLoading(true);
-    /* 先把医院项目库能匹配到的候选立刻摆出来，医生不必等大模型；AI 回来后合并去重 */
+    toast.loading('AI 正在结合病历分析医嘱…', { id: 'ai-order-loading' });
+    /* 先算好医院项目库候选，但不再抢先弹窗——否则医生看到的是“秒出”的固定项目，
+       会误以为是内置模板。等大模型真的返回后再合并；模型失败才用这批候选兜底。 */
     const searchText = [String(doctorPrompt || ''), selectedPatient?.diagnosis || ''].filter(Boolean).join(' ');
     let immediate: AiOrderSuggestion[] = [];
     try {
       immediate = buildLocalOrderFallback(searchText, detectTargetCategories(searchText));
-      if (immediate.length > 0) {
-        setAiSuggestions(immediate);
-        setShowAiOrderDialog(true);
-      }
     } catch (localErr) {
       logger.warn('本地候选医嘱生成失败', localErr);
     }
@@ -1112,22 +1117,30 @@ export default function EmrOrdersPage() {
         ? `【类别要求】本次医生要求开具以下类别：${targetCategories.join('、')}；这些类别都要覆盖，不要漏掉其中任何一类，也不要开与要求无关的类别。`
         : '依据患者病情综合开具各类医嘱。';
       const clinicalHistory = await loadOrderClinicalContext(selectedPatient);
+      const instructionText = [
+        categoryConstraint,
+        doctorPrompt?.trim() ? `医生补充要求：${doctorPrompt.trim()}` : '',
+      ].filter(Boolean).join('\n');
       /* 大模型偶发卡住会让按钮一直转圈、后续点击无反应：加超时兜底，超时后释放按钮 */
-      const text = await Promise.race([
+      const askAi = (mode: 'full' | 'compact'): Promise<string> => Promise.race([
         generateOrderSuggestionText({
           patient: selectedPatient,
           existingOrders: existing,
           clinicalHistory,
-          instruction: [
-            categoryConstraint,
-            doctorPrompt?.trim() ? `医生补充要求：${doctorPrompt.trim()}` : '',
-          ].filter(Boolean).join('\n'),
+          instruction: instructionText,
+          mode,
         }),
         new Promise<string>((_, reject) => {
           setTimeout(() => reject(new Error('AI 生成超时（45秒），请稍后重试或改用项目库直接选择')), 45000);
         }),
       ]);
-      const parsed = parseAiOrderSuggestions(text);
+      let text = await askAi('full');
+      let parsed = parseAiOrderSuggestions(text);
+      if (parsed.length === 0) {
+        /* 本地大模型上下文吃紧/不按协议输出时会返回空内容，换极简提示词再要一次 */
+        text = await askAi('compact');
+        parsed = parseAiOrderSuggestions(text);
+      }
       let suggestionPool = targetCategories.length === 0
         ? parsed
         : parsed.filter((s) => targetCategories.includes(s.category));
@@ -1186,6 +1199,7 @@ export default function EmrOrdersPage() {
       }
       toast.error(`AI 生成医嘱建议失败：${reason}`);
     } finally {
+      toast.dismiss('ai-order-loading');
       setAiLoading(false);
     }
   };

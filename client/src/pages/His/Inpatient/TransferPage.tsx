@@ -99,6 +99,14 @@ export default function TransferPage() {
     }
     const byRawId = departments.find((d) => d.id === ip.currentDeptId);
     if (byRawId) return byRawId.id;
+    /* 云端科室名带「精神病学科·」前缀时按包含匹配，避免目标科室下拉空着 */
+    const byContains = departments.find((d) => {
+      const name = String(d.name || '');
+      return parentName && (name.includes(parentName) || parentName.includes(name));
+    });
+    if (byContains) return byContains.id;
+    const psyFallback = departments.find((d) => String(d.name || '').includes('精神病学科'));
+    if (psyFallback) return psyFallback.id;
     return '';
   };
 
@@ -143,7 +151,17 @@ export default function TransferPage() {
           status: 'empty',
           pageSize: 500,
         });
-        const beds: HisBed[] = res.items;
+        let beds: HisBed[] = res.items;
+        /* 云端科室内的床位命名与病区名不一定对齐（如“精神心理科一病区”对上“精神病学科一病区”），
+           带病区过滤为空时退回只按科室取空床，避免医生看到“该病区无床位” */
+        if (beds.length === 0 && toWard) {
+          const fallback = await api.his.listBeds({
+            deptId: toDeptId,
+            status: 'empty',
+            pageSize: 500,
+          });
+          beds = fallback.items;
+        }
         setTargetBeds(beds);
         if (!beds.find((b) => b.id === toBedId)) {
           setToBedId('');

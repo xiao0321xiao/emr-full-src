@@ -571,7 +571,7 @@ export default function HisLayout() {
 
   return (
     <div className="flex h-screen bg-slate-100 overflow-hidden">
-      <aside className="w-60 flex flex-col flex-shrink-0 border-r border-slate-200 bg-white text-slate-800 shadow-[8px_0_30px_-24px_rgba(15,42,74,0.45)] print:hidden hidden md:flex">
+      <aside className="w-60 flex flex-col flex-shrink-0 border-r border-slate-200 bg-white text-slate-800 shadow-[8px_0_30px_-24px_rgba(15_42_74_0.45)] print:hidden hidden md:flex">
         <div className="flex h-16 flex-shrink-0 items-center border-b border-slate-100 px-4">
           <Image src={nailongEmblem} alt="医院院徽" className="h-10 w-10 flex-shrink-0 rounded-full object-cover ring-2 ring-blue-50" />
           <div className="ml-3 min-w-0">
