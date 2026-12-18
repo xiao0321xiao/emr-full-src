@@ -1450,21 +1450,17 @@ export class MailService implements OnModuleInit {
       return false;
     }
 
-    const subject = '重置密码验证码';
+    const subject = '奶龙国奶蛙市第一人民医院 · 一次性代码（验证码）';
     const html = `
-      <div style="font-family: Arial, sans-serif; max-width: 500px; margin: 0 auto;">
-        <h2 style="color: #2b6cb0;">重置密码验证码</h2>
-        <p>您好，</p>
-        <p>您正在进行密码重置操作，验证码如下：</p>
-        <div style="background: #ebf8ff; padding: 16px; border-radius: 8px; text-align: center; font-size: 28px; font-weight: bold; letter-spacing: 8px; color: #2b6cb0;">
+      <div style="font-family: Arial, 'Microsoft YaHei', sans-serif; max-width: 560px; margin: 0 auto; color: #222; font-size: 14px; line-height: 1.9;">
+        <p>你好!</p>
+        <p>我们已收到你要求获得奶龙国奶蛙市第一人民医院帐户所用的一次性代码(验证码)的申请。</p>
+        <p>你的一次性代码(验证码)为: </p>
+        <div style="font-size: 26px; font-weight: bold; letter-spacing: 6px; color: #1a1a1a; padding: 4px 0 10px;">
           ${code}
         </div>
-        <p style="color: #718096; font-size: 14px;">
-          验证码 5 分钟内有效，请勿泄露给他人。如非本人操作，请忽略此邮件。
-        </p>
-        <p style="color: #a0aec0; font-size: 12px; margin-top: 24px;">
-          — 心理测评
-        </p>
+        <p>仅在官方网站或应用上输入此代码(验证码)。不要与任何人共享。我们绝不会在官方平台之外索要它。</p>
+        <p>谢谢，<br />奶龙国奶蛙市第一人民医院帐户团队</p>
       </div>
     `;
 
