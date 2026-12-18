@@ -643,6 +643,19 @@ function portalDeptLabel(value?: string): string {
   return ((value || '').split('·').pop() || value || '').trim();
 }
 
+/** 判断医师是否归属目标科室；“精神病学科”是病区汇总条目，医师实际挂在各病区下 */
+function doctorInPortalDept(
+  doctor: { department?: string; departments?: string[] },
+  deptName: string,
+): boolean {
+  const names = doctor.departments && doctor.departments.length > 0 ? doctor.departments : [doctor.department];
+  return names.some((name) => {
+    const normalized = normalizeDeptName(name);
+    if (deptName === '精神病学科') return /精神|心理|心身/.test(`${name || ''}${normalized || ''}`);
+    return normalized === deptName;
+  });
+}
+
 function formatDateLabel(value?: string): string {
   if (!value) return '—';
   const date = new Date(value);
@@ -1194,7 +1207,7 @@ export default function PatientPortalPage() {
         });
         setDepartments(normalized);
       })
-      .catch(() => setDepartments([]));
+      .catch(() => setDepartments([...PORTAL_PSY_DEPARTMENTS]));
   }, []);
 
   useEffect(() => {
@@ -2918,7 +2931,12 @@ export default function PatientPortalPage() {
   if (view === 'dept-intro') {
     const doctorDeptNames = new Set(allDoctors.map((doctor) => normalizeDeptName(doctor.department)).filter(Boolean));
     const introList = departments
-      .filter((dept) => deptListMode !== 'doctor' || doctorDeptNames.has(normalizeDeptName(dept.name)))
+      .filter((dept) => {
+        if (deptListMode !== 'doctor') return true;
+        /* 精神病学科是汇总条目，医师挂在各病区下，必须常驻显示 */
+        if (dept.name === '精神病学科') return true;
+        return doctorDeptNames.has(normalizeDeptName(dept.name));
+      })
       .sort((a, b) => {
       const rank = (name: string) => (/精神/.test(name) ? 0 : /心理|心身/.test(name) ? 1 : 2);
       const diff = rank(a.name) - rank(b.name);
@@ -2958,10 +2976,7 @@ export default function PatientPortalPage() {
 
   if (view === 'dept-info' && introDept) {
     const deptName = introDept.name;
-    const deptDoctorsCount = allDoctors.filter((doctor) => {
-      const names = doctor.departments && doctor.departments.length > 0 ? doctor.departments : [doctor.department];
-      return names.some((name) => normalizeDeptName(name) === deptName);
-    }).length;
+    const deptDoctorsCount = allDoctors.filter((doctor) => doctorInPortalDept(doctor, deptName)).length;
     const clinics = clinicTreeForDepartment(deptName).flatMap((clinic) => [clinic.name, ...(clinic.children || [])]);
     const location = DEPT_MAP_BUILDINGS
       .map((building) => {
@@ -3117,10 +3132,7 @@ export default function PatientPortalPage() {
 
   if (view === 'doctor-intro') {
     const introDoctors = doctorFilterDept
-      ? allDoctors.filter((doctor) => {
-        const names = doctor.departments && doctor.departments.length > 0 ? doctor.departments : [doctor.department];
-        return names.some((name) => normalizeDeptName(name) === doctorFilterDept);
-      })
+      ? allDoctors.filter((doctor) => doctorInPortalDept(doctor, doctorFilterDept))
       : allDoctors;
     return (
       <div className="patient-portal min-h-screen bg-white text-slate-800">
