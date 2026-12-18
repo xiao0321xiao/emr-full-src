@@ -11,7 +11,7 @@ const PORTAL_SMTP_SECURE = String(process.env.SMTP_SECURE || 'true') !== 'false'
 const PORTAL_SMTP_USER = process.env.SMTP_USER || 'nailongguodyrmyy@163.com';
 const PORTAL_SMTP_PASS = process.env.SMTP_PASS || 'SSutqM8yhC8c7Umz';
 const PORTAL_SMTP_FROM = process.env.SMTP_FROM || PORTAL_SMTP_USER;
-const PORTAL_SMTP_FROM_NAME = process.env.SMTP_FROM_NAME || '奶龙国奶蛙市第一人民医院';
+const PORTAL_SMTP_FROM_NAME = '奶龙国奶蛙市第一人民医院';
 
 export interface PortalAccountRecord {
   id: string;
@@ -259,12 +259,16 @@ export class PatientPortalService {
         from: `"${PORTAL_SMTP_FROM_NAME}" <${PORTAL_SMTP_FROM}>`,
         to: clean,
         subject: `${PORTAL_SMTP_FROM_NAME} · 就诊人绑定验证码`,
-        text: `${displayName}，您好：
+        text: `${displayName}，你好!
 
-您正在绑定${PORTAL_SMTP_FROM_NAME}患者挂号端账号，验证码为 ${code}，10 分钟内有效。
-如非本人操作，请忽略本邮件。
+我们已收到你要求获得${PORTAL_SMTP_FROM_NAME}帐户所用的一次性代码(验证码)的申请。
 
-${PORTAL_SMTP_FROM_NAME}`,
+你的一次性代码(验证码)为: ${code}
+
+仅在官方网站或应用上输入此代码(验证码)。不要与任何人共享。我们绝不会在官方平台之外索要它。
+
+谢谢，
+${PORTAL_SMTP_FROM_NAME}帐户团队`,
       });
     } catch (error) {
       await this.clearCode(clean);
