@@ -246,8 +246,10 @@ const ReportContent: React.FC<ReportContentProps> = ({
       : 0;
   const safeId: string = record.id || 'unknown';
   const safeCreatedAt: string = record.createdAt || new Date().toISOString();
-  const testerSignName = (testerNameProp ?? signDoctorName ?? '').trim();
-  const reviewerSignName = (reviewerNameProp ?? signDoctorName ?? '').trim();
+  /* 签名默认值：可编辑状态下未指定签名人时，评定者（测试人）与心理咨询师（复核人）默认都落到乐可医师 */
+  const DEFAULT_SIGN_DOCTOR = '乐可';
+  const testerSignName = ((testerNameProp ?? signDoctorName ?? '').trim()) || (editable ? DEFAULT_SIGN_DOCTOR : '');
+  const reviewerSignName = ((reviewerNameProp ?? signDoctorName ?? '').trim()) || (editable ? DEFAULT_SIGN_DOCTOR : '');
   const assessor: ScaleAssessor = scale.assessor ?? getScaleAssessor(scale.name);
   const footerLabels = useMemo(() => {
     switch (assessor) {
@@ -1710,8 +1712,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
   /* 报告单抬头：单量表直接用「量表名+报告单」，量表名已在抬头里，不再重复一行副标题 */
   const cleanScaleName = scale.name.replace(/[（(](?:自评|他评)[）)]/g, '').trim();
-  const reportTitleText = `${cleanScaleName}报告单`;
-  const showScaleSubTitle = false;
+  const reportTitleText = '心理测评报告单';
+  const showScaleSubTitle = true;
 
   const sectionTitleStyle: React.CSSProperties = {
     fontSize: '15px',

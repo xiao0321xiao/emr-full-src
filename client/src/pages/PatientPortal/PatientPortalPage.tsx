@@ -74,6 +74,7 @@ import icPathology from '@client/src/assets/patient-portal/ic-pathology.png';
 import icPrescription from '@client/src/assets/patient-portal/ic-prescription.png';
 import { ADD_CARD_MASCOT_DATA_URI as addCardMascot } from '@client/src/assets/patient-portal/add-card-mascot-data';
 import labWatermark from '@client/src/assets/patient-portal/lab-watermark.png';
+import ReportContent from '@client/src/components/ReportContent';
 import { printHtml } from '@client/src/utils/print-iframe';
 import { portalFieldLabel } from '@client/src/utils/portal-field-labels';
 
@@ -539,6 +540,8 @@ type PortalView =
   | 'clinical-trial-detail'
   | 'reports'
   | 'report-detail'
+  | 'report-pdf'
+  | 'report-pdf-assess'
   | 'prescriptions'
   | 'service-form'
   | 'payment-center'
@@ -3854,6 +3857,16 @@ export default function PatientPortalPage() {
             <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">
               {Array.from(new Set(group.map((item) => item.resultSuggestion || '—'))).join('\n')}
             </div>
+            <div className="mt-5 border-t border-dashed border-[#d9dde3] pt-4">
+              <button
+                type="button"
+                onClick={() => setView('report-pdf-assess')}
+                className="flex w-full items-center justify-center rounded-[6px] py-3 text-[15px] font-medium text-white"
+                style={{ background: '#33c7ae' }}
+              >
+                查看PDF报告
+              </button>
+            </div>
           </div>
         </div>
         {toastNode}
@@ -4001,12 +4014,161 @@ export default function PatientPortalPage() {
                 <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{assess.resultDiagnosis || '—'}</div>
                 <div className="mt-4 text-[17px] font-semibold text-[#222]">建议</div>
                 <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{assess.resultSuggestion || '—'}</div>
+                <div className="mt-5 border-t border-dashed border-[#d9dde3] pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setView('report-pdf-assess')}
+                    className="flex w-full items-center justify-center rounded-[6px] py-3 text-[15px] font-medium text-white"
+                    style={{ background: '#33c7ae' }}
+                  >
+                    查看PDF报告
+                  </button>
+                </div>
               </>
             ) : (
               <div className="py-10 text-center text-[13px] text-[#999]">未找到报告内容</div>
             )}
           </div>
           )}
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (
+    view === 'report-pdf-assess'
+    && (activeAssessmentReport || (activeAssessmentGroup && activeAssessmentGroup.length > 0))
+  ) {
+    const single = activeAssessmentReport;
+    const pdfGroup = single
+      ? [single]
+      : [...(activeAssessmentGroup || [])].sort(
+        (a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime(),
+      );
+    const isGroupPdf = pdfGroup.length > 1;
+    const headItem = pdfGroup[0];
+    const headRecord = headItem as unknown as Record<string, unknown>;
+    const pdfPick = (keys: string[]): string => {
+      for (let i = 0; i < keys.length; i += 1) {
+        const value = headRecord[keys[i]];
+        if (value !== undefined && value !== null && String(value).trim() !== '') return String(value).trim();
+      }
+      return '';
+    };
+    const pdfPatientName = pdfPick(['userName']) || patient?.name || '';
+    const pdfGender = pdfPick(['gender']) || patient?.gender || '';
+    const pdfAge = pdfPick(['age']) || (patient?.age ? String(patient.age) : '');
+    const pdfDate = headItem.createdAt ? String(headItem.createdAt).slice(0, 10) : '';
+    const pdfDoctor = pdfPick(['doctorName', 'reportDoctor', 'prescribingDoctor', 'creatorName']) || '乐可';
+    const pdfTestPlace = pdfPick(['testPlace', 'place', 'source']) || '线上测试';
+    const pdfNo = `QEDT4H-${String(headItem.id || '').replace(/-/g, '').slice(0, 12).toUpperCase()}`;
+    const pdfTitle = isGroupPdf ? '心理测评结果报告单' : `${headItem.scaleName.replace(/[（(](?:自评|他评)[）)]/g, '').trim()}报告单`;
+    const recordOf = (item: ClinicAssessmentResult) => (item as unknown as Parameters<typeof ReportContent>[0]['record']);
+    const scaleOf = (item: ClinicAssessmentResult) => scaleLibrary.find((s) => s.key === item.scaleKey) || scaleLibrary.find((s) => s.name === item.scaleName);
+    const handlePrint = () => {
+      const node = document.getElementById('assess-report-sheet');
+      if (!node) return;
+      const html = `<!doctype html><html><head><meta charset="utf-8"><title>${pdfTitle}</title>
+<style>@page{size:A4;margin:12mm}html,body{margin:0;padding:0;background:#fff}body{font-family:"SimSun","Songti SC",serif;color:#111;padding:0}img{max-width:100%}</style></head><body>${node.innerHTML}</body></html>`;
+      printHtml(html, { title: pdfTitle });
+    };
+    const infoRow = (label: string, value: string, label2: string, value2: string) => (
+      <div className="flex items-start text-[13.5px] leading-[2]">
+        <div className="flex w-1/2 min-w-0"><span className="w-[76px] shrink-0 tracking-[2px] text-[#555]">{label}</span><span className="min-w-0 flex-1 break-words text-[#111]">{value || '—'}</span></div>
+        <div className="flex w-1/2 min-w-0"><span className="w-[76px] shrink-0 tracking-[2px] text-[#555]">{label2}</span><span className="min-w-0 flex-1 break-words text-[#111]">{value2 || '—'}</span></div>
+      </div>
+    );
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[860px] bg-[#f5f6f8] pb-24">
+          <div className="sticky top-0 z-10 flex items-center gap-2 bg-white px-2 py-3 shadow-sm">
+            <button type="button" onClick={() => setView('report-detail')} className="flex h-8 w-8 items-center justify-center text-[#333]" aria-label="返回">
+              <span style={{ fontSize: 22, lineHeight: 1 }}>‹</span>
+            </button>
+            <div className="flex-1 truncate text-[16px] font-medium text-[#333]">{isGroupPdf ? '综合报告.pdf' : 'report.pdf'}</div>
+            <button type="button" onClick={handlePrint} className="rounded-[4px] px-3 py-1.5 text-[13px] font-medium text-white" style={{ background: '#128f82' }}>
+              打印 / 保存为PDF
+            </button>
+          </div>
+          <div id="assess-report-sheet" className="mx-auto my-3 w-full bg-white px-6 py-7 shadow-[0_1px_4px_rgba(0,0,0,0.08)]">
+            {isGroupPdf ? (
+              <>
+                <div className="text-right text-[12px] text-[#444]">编号：{pdfNo}</div>
+                <div className="mt-1 flex items-center justify-center gap-2">
+                  <img src={nailongEmblem} alt="院徽" className="h-10 w-10 object-contain" />
+                  <div className="text-center" style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'stretch' }}>
+                    <div className="text-[20px] font-bold leading-tight tracking-[2px] text-[#111]" style={{ whiteSpace: 'nowrap' }}>奶龙国奶蛙市第一人民医院</div>
+                    <div style={{ marginTop: 2, fontSize: 9.5, color: '#6b7280', whiteSpace: 'nowrap', textAlign: 'justify', textAlignLast: 'justify' }}>
+                      NAILONGGUO NAIWA CITY FIRST PEOPLE&apos;S HOSPITAL
+                    </div>
+                  </div>
+                </div>
+                <div className="mt-4 text-center text-[22px] font-bold tracking-[3px] text-[#111]">心理测评结果报告单</div>
+                <div className="mt-5 border-t-2 border-[#333] pt-3">
+                  <div className="text-[15px] font-bold text-[#111]">【个人信息】</div>
+                  <div className="mt-1">
+                    {infoRow('姓　　名：', pdfPatientName, '性　　别：', pdfGender)}
+                    {infoRow('年　　龄：', pdfAge, '报告医师：', pdfDoctor)}
+                    {infoRow('测评日期：', pdfDate, '测试地点：', pdfTestPlace)}
+                  </div>
+                </div>
+                <div className="my-4 border-t border-[#333]" />
+                <div className="text-[15px] font-bold text-[#111]">【测评结果】</div>
+                {pdfGroup.map((item, index) => {
+                  const scaleCfg = scaleOf(item);
+                  return (
+                    <div key={item.id} className="mt-3">
+                      <div className="text-[15px] font-bold text-[#111]">{index + 1}. {item.scaleName}</div>
+                      {scaleCfg ? (
+                        <ReportContent
+                          scaleKey={item.scaleKey}
+                          scale={scaleCfg}
+                          record={recordOf(item)}
+                          showReliability={false}
+                          hideHeader
+                          hideFooter
+                          containerId={`portal-assess-${item.id}`}
+                          testerName="乐可"
+                          reviewerName="乐可"
+                        />
+                      ) : (
+                        <div className="mt-1 text-[13.5px] leading-[1.9] text-[#444]">
+                          <div>总分：{item.totalScore} 分</div>
+                          <div>结果：{item.resultLevel || item.resultDiagnosis || '—'}</div>
+                          <div>解读：{item.resultSuggestion || '—'}</div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+                <div className="mt-8 flex flex-col items-end gap-1 text-[13.5px] text-[#111]">
+                  <div>主试人：乐可</div>
+                  <div>报告日期：{pdfDate}</div>
+                </div>
+              </>
+            ) : (
+              (() => {
+                const only = pdfGroup[0];
+                const scaleCfg = scaleOf(only);
+                if (!scaleCfg) {
+                  return <div className="py-10 text-center text-[13px] text-[#999]">该量表暂不支持报告单渲染</div>;
+                }
+                return (
+                  <ReportContent
+                    scaleKey={only.scaleKey}
+                    scale={scaleCfg}
+                    record={recordOf(only)}
+                    showReliability={false}
+                    editable={false}
+                    testerName="乐可"
+                    reviewerName="乐可"
+                    containerId="portal-assess-single"
+                  />
+                );
+              })()
+            )}
+          </div>
         </div>
         {toastNode}
       </div>
