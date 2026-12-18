@@ -643,6 +643,21 @@ function portalDeptLabel(value?: string): string {
   return ((value || '').split('·').pop() || value || '').trim();
 }
 
+/** 病区级比对键：只去掉“精神病学科·”前缀与“病区”字样，保留“一/二/三/四”层级，
+    避免 normalizeDeptName 把“精神病学科二病区”削成“精神病学科”导致各病区共用同一批医师 */
+const PORTAL_WARD_ALIAS: Record<string, string> = {
+  '精神科一': '精神病学科一',
+  '精神科二': '精神病学科二',
+  '精神科三': '精神病学科三',
+  '精神科四': '精神病学科四',
+};
+
+function portalWardKey(value?: string): string {
+  const label = portalDeptLabel(value).replace(/\s+/g, '');
+  const stripped = label.replace(/病区$/g, '');
+  return PORTAL_WARD_ALIAS[stripped] || stripped;
+}
+
 /** 判断医师是否归属目标科室；“精神病学科”是病区汇总条目，医师实际挂在各病区下 */
 function doctorInPortalDept(
   doctor: { department?: string; departments?: string[] },
@@ -650,9 +665,8 @@ function doctorInPortalDept(
 ): boolean {
   const names = doctor.departments && doctor.departments.length > 0 ? doctor.departments : [doctor.department];
   return names.some((name) => {
-    const normalized = normalizeDeptName(name);
-    if (deptName === '精神病学科') return /精神|心理|心身/.test(`${name || ''}${normalized || ''}`);
-    return normalized === deptName;
+    if (deptName === '精神病学科') return /精神|心理|心身/.test(String(name || ''));
+    return portalWardKey(name) === portalWardKey(deptName);
   });
 }
 
@@ -2929,13 +2943,13 @@ export default function PatientPortalPage() {
   }
 
   if (view === 'dept-intro') {
-    const doctorDeptNames = new Set(allDoctors.map((doctor) => normalizeDeptName(doctor.department)).filter(Boolean));
+    const doctorDeptNames = new Set(allDoctors.map((doctor) => portalWardKey(doctor.department)).filter(Boolean));
     const introList = departments
       .filter((dept) => {
         if (deptListMode !== 'doctor') return true;
         /* 精神病学科是汇总条目，医师挂在各病区下，必须常驻显示 */
         if (dept.name === '精神病学科') return true;
-        return doctorDeptNames.has(normalizeDeptName(dept.name));
+        return doctorDeptNames.has(portalWardKey(dept.name));
       })
       .sort((a, b) => {
       const rank = (name: string) => (/精神/.test(name) ? 0 : /心理|心身/.test(name) ? 1 : 2);
