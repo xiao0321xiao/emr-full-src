@@ -19,7 +19,6 @@ import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import { calculateScore } from '@client/src/utils/scoring';
 import { buildBackfilledReliability } from '@client/src/utils/reliability-backfill';
 import hospitalEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { Image as UIImage } from '@client/src/components/ui/image';
 
 const PAGE_PADDING_MM = 20;
 
@@ -782,7 +781,9 @@ const CombinedReportPage: React.FC = () => {
   };
 
   // ===== 报告三个开关：AI 综合分析 / 逐项 AI 解读 / 综合可靠性评估 =====
-  const [showAiAnalysis, setShowAiAnalysis] = useState(true);
+  // AI 综合分析整块已下线（不接 AI 服务），保留变量避免牵动其它逻辑
+  const showAiAnalysis = false;
+  const setShowAiAnalysis = (_v: boolean) => {};
   const [showAiInterpret, setShowAiInterpret] = useState(true);
   const [showReliability, setShowReliability] = useState(true);
 
@@ -1047,13 +1048,12 @@ const CombinedReportPage: React.FC = () => {
     return { count: items.length, score, level };
   }, [displayRecords]);
 
-  // 医生开具的综合报告：首次打开且无缓存时自动生成一次，医师员无需手动点击；失败可点按钮重试
+  // 医生开具的综合报告：首次打开时自动生成逐项解读（AI 综合分析已整块下线，不再自动触发）
   const autoAiTriedRef = useRef(false);  useEffect(() => {
     if (autoAiTriedRef.current) return;
     if (loading || !displayRecords.length) return;
     if (from !== 'clinic' || !clinicRecordId) return;
     autoAiTriedRef.current = true;
-    if (!aiText) void generateAiAnalysis();
     void generateScaleInterpretations();
     // 仅在首屏数据就绪时触发一次，generateAiAnalysis / generateScaleInterpretations 内部已处理并发与错误
   }, [loading, from, clinicRecordId, displayRecords.length, aiText]);
@@ -1378,15 +1378,6 @@ const CombinedReportPage: React.FC = () => {
               导出Word
             </button>
             <button
-              onClick={generateAiAnalysis}
-              disabled={aiGenerating}
-              title="调用本地/云端 AI 对已选量表做综合分析，结果写入报告并随打印、导出保留"
-              className="flex items-center gap-1 px-3 py-1.5 text-[13px] border border-blue-300 text-blue-700 bg-blue-50 rounded-lg hover:bg-blue-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-            >
-              {aiGenerating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
-              {aiGenerating ? 'AI 分析中…' : aiText ? '重新生成 AI 分析' : 'AI 综合分析'}
-            </button>
-            <button
               onClick={() => void generateScaleInterpretations(true)}
               disabled={aiScaleGenerating}
               title="为每个量表单独生成 AI 结果解读，替换固定分级文案"
@@ -1427,7 +1418,6 @@ const CombinedReportPage: React.FC = () => {
         <div className="max-w-[960px] mx-auto mt-2 flex flex-wrap items-center gap-2 text-[12px] text-gray-500 print-hide">
           <span className="text-gray-400">报告内容：</span>
           {[
-            { label: 'AI 综合分析', on: showAiAnalysis, set: setShowAiAnalysis },
             { label: '逐项 AI 解读', on: showAiInterpret, set: setShowAiInterpret },
           ].map((item) => (
             <button
@@ -1567,7 +1557,7 @@ const CombinedReportPage: React.FC = () => {
                 minHeight: '64px',
               }}
             >
-              <UIImage
+              <img
                 src={hospitalEmblem}
                 alt="院徽"
                 style={{
@@ -2334,30 +2324,7 @@ const CombinedReportPage: React.FC = () => {
           {/* AI 综合分析：医师端生成，正文与图表一并进入打印/导出（受开关控制） */}
           {displayRecords.length > 0 && (
             <div style={{ marginTop: '24px', borderTop: '1px solid #e2e8f0', paddingTop: '14px' }}>
-              {showAiAnalysis && (
-              <>
-              <div style={{ fontWeight: 'bold', fontSize: '15px', color: '#1a202c', marginBottom: '8px' }}>
-                AI 综合分析
-              </div>
-              {aiText ? (
-                <div
-                  style={{
-                    fontSize: '13.5px',
-                    lineHeight: 1.95,
-                    color: '#2d3748',
-                    textAlign: 'justify',
-                    whiteSpace: 'pre-wrap',
-                  }}
-                >
-                  {aiText}
-                </div>
-              ) : (
-                <div style={{ fontSize: '12.5px', color: '#a0aec0' }}>
-                  尚未生成 AI 综合分析，可点击顶部「AI 综合分析」生成。
-                </div>
-              )}
-              </>
-              )}
+              {/* AI 综合分析板块已按需求整块删除（不接 AI 服务） */}
 
               {/* 各量表得分概览 */}
               {scoreBars.length > 0 && (
@@ -2462,7 +2429,7 @@ const CombinedReportPage: React.FC = () => {
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                   {testerName || '未签'}
                   {signatureUrl && (
-                    <UIImage
+                    <img
                       src={signatureUrl}
                       alt="主试人签名"
                       style={{
@@ -2484,7 +2451,7 @@ const CombinedReportPage: React.FC = () => {
                   <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
                     {reviewerName}
                     {reviewerSignatureUrl && (
-                      <UIImage
+                      <img
                         src={reviewerSignatureUrl}
                         alt="复核人签名"
                         style={{
