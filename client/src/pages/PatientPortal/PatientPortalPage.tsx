@@ -907,6 +907,21 @@ export default function PatientPortalPage() {
     const el = selfScaleCatRef.current;
     if (el) el.scrollLeft = 0;
   }, [view]);
+  /* 切换页面时统一回到顶部：避免沿用上一页的滚动位置，导致进入自助量表检查时首屏不在最上面 */
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const scrollTopNow = () => {
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+      const portal = document.querySelector('.patient-portal') as HTMLElement | null;
+      if (portal) portal.scrollTop = 0;
+    };
+    scrollTopNow();
+    // 视图内容高度变化后浏览器可能再次修正滚动位置，下一帧再兜底一次
+    const raf = window.requestAnimationFrame(scrollTopNow);
+    return () => window.cancelAnimationFrame(raf);
+  }, [view]);
   /* 自助量表检查：量表库全量条目（290+），分类标签 + 关键词检索定位；
      无题本条目仍展示但不可勾选，避免进入空作答页。 */
   const selfScaleList = useMemo(() => SCALE_LIST_FOR_EXAM.slice(), []);
@@ -4737,6 +4752,8 @@ export default function PatientPortalPage() {
               const brief = scaleLibrary[item.key]?.briefIntro;
               const checked = selfScaleSelected.includes(item.key);
               const locked = Boolean(item.noQuestions);
+              /* 长篇版权人格量表（CPI/MCMI-IV/PAI）无公版替代，标注为「需到院评估」而非「暂未开放」 */
+              const referralOnly = locked && ['cpi', 'mcmi-4', 'pai'].includes(item.key);
               const assessor = item.assessor ?? getScaleAssessor(item.name);
               return (
                 <button
@@ -4757,7 +4774,9 @@ export default function PatientPortalPage() {
                         </span>
                       )}
                       {locked && (
-                        <span className="rounded-[2px] bg-[#f5f6f8] px-1 py-[1px] text-[10px] text-[#9aa4ae]">暂未开放</span>
+                        <span className="rounded-[2px] bg-[#f5f6f8] px-1 py-[1px] text-[10px] text-[#9aa4ae]">
+                          {referralOnly ? '需到院评估' : '暂未开放'}
+                        </span>
                       )}
                     </span>
                     {brief && <span className="mt-1 block text-[12px] leading-[1.6] text-[#9aa4ae]">{brief}</span>}
