@@ -30,15 +30,17 @@ function applyTheme(mode: ThemeMode): boolean {
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [mode, setModeState] = useState<ThemeMode>(() => {
-    if (typeof window === 'undefined') return 'system';
+    if (typeof window === 'undefined') return 'light';
     const saved = localStorage.getItem(STORAGE_KEY) as ThemeMode | null;
-    return saved || 'system';
+    /* 平板 WebView 的系统主题常为深色，默认跟随系统会让整站变黑；
+       医院系统统一浅色，只有用户显式选过深色才用深色。 */
+    return saved || 'light';
   });
 
   const [isDark, setIsDark] = useState<boolean>(() => {
     if (typeof window === 'undefined') return false;
     const saved = localStorage.getItem(STORAGE_KEY) as ThemeMode | null;
-    const m = saved || 'system';
+    const m = saved || 'light';
     return m === 'dark' || (m === 'system' && getSystemDark());
   });
 

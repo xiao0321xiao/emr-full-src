@@ -88,15 +88,18 @@ export default function TransferPage() {
 
 
   // 当前在院记录可能带有已停用的旧科室 ID，优先按规范化科室名解析到现行父科室（精神病学科）
+  /* 目标科室必须落在科室台账里真实存在的 id 上，否则下拉框会显示成“请选择科室”。
+     云端把病区也建成科室（如“精神病学科·临床心理一病区”），床位挂在病区科室名下，
+     因此优先按住院记录的原始科室名精确命中病区科室，其次才回退到父科室/包含匹配。 */
   const resolveTargetDeptId = (ip: HisInpatient): string => {
-    const parentName = normalizeDepartmentName(ip.currentDeptName || ip.admittingDeptName || '');
-    const exactParent = departments.find((d) => d.name === parentName);
-    if (exactParent) return exactParent.id;
-    if (parentName === '精神病学科') {
-      const psychParent = departments.find((d) => d.code === 'PSYCH' || d.name === '精神病学科');
-      if (psychParent) return psychParent.id;
-      return 'f3c0a6d2-8e4b-4f6a-9c1d-2b7e5a8c0d31';
+    const rawName = String(ip.currentDeptName || ip.admittingDeptName || '').trim();
+    if (rawName) {
+      const exactRaw = departments.find((d) => String(d.name || '').trim() === rawName);
+      if (exactRaw) return exactRaw.id;
     }
+    const parentName = normalizeDepartmentName(rawName);
+    const exactParent = departments.find((d) => String(d.name || '').trim() === parentName);
+    if (exactParent) return exactParent.id;
     const byRawId = departments.find((d) => d.id === ip.currentDeptId);
     if (byRawId) return byRawId.id;
     /* 云端科室名带「精神病学科·」前缀时按包含匹配，避免目标科室下拉空着 */
@@ -135,9 +138,17 @@ export default function TransferPage() {
     setSuccessMsg('');
   };
 
+  /* 科室台账是异步加载的：患者可能先于台账被选中，导致目标科室解析为空。
+     台账到位后补一次解析，保证“目标科室”自动带上。 */
+  useEffect(() => {
+    if (!selectedInpatient || departments.length === 0) return;
+    setToDeptId((prev) => (prev ? prev : resolveTargetDeptId(selectedInpatient)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [departments, selectedInpatient]);
+
   // Load target beds when target dept or ward changes
   useEffect(() => {
-    if (!toDeptId) {
+    if (!toDeptId && !toWard) {
       setTargetBeds([]);
       setToBedId('');
       return;
@@ -145,22 +156,29 @@ export default function TransferPage() {
     const load = async () => {
       try {
         setBedsLoading(true);
-        const res = await api.his.listBeds({
-          deptId: toDeptId,
-          ward: toWard || undefined,
-          status: 'empty',
-          pageSize: 500,
-        });
-        let beds: HisBed[] = res.items;
-        /* 云端科室内的床位命名与病区名不一定对齐（如“精神心理科一病区”对上“精神病学科一病区”），
-           带病区过滤为空时退回只按科室取空床，避免医生看到“该病区无床位” */
-        if (beds.length === 0 && toWard) {
-          const fallback = await api.his.listBeds({
-            deptId: toDeptId,
-            status: 'empty',
-            pageSize: 500,
-          });
-          beds = fallback.items;
+        const query = async (params: { deptId?: string; ward?: string }): Promise<HisBed[]> => {
+          if (!params.deptId && !params.ward) return [];
+          try {
+            const res = await api.his.listBeds({
+              ...params,
+              status: 'empty',
+              pageSize: 500,
+            });
+            return res.items;
+          } catch (err) {
+            logger.warn('床位查询失败，尝试其他条件', err);
+            return [];
+          }
+        };
+        /* 云端科室/病区命名与床位归属不一定一一对应（父科室建床、病房科室建床都可能），
+           依次尝试：科室+病区 → 仅科室 → 仅病区，取第一个有结果的，避免“没有床位”。 */
+        let beds = await query({ deptId: toDeptId || undefined, ward: toWard || undefined });
+        if (beds.length === 0 && toDeptId) beds = await query({ deptId: toDeptId });
+        if (beds.length === 0 && toWard) beds = await query({ ward: toWard });
+        if (beds.length === 0) {
+          /* 病区名带「精神病学科·」前缀与床位病区名不一致时，用去掉前缀的病区名再试一次 */
+          const shortWard = toWard.includes('·') ? toWard.split('·').pop() : '';
+          if (shortWard) beds = await query({ ward: shortWard });
         }
         setTargetBeds(beds);
         if (!beds.find((b) => b.id === toBedId)) {
