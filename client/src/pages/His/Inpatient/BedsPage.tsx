@@ -275,8 +275,8 @@ export default function BedsPage() {
   const wardOptions = useMemo(() => {
     if (!selectedDeptName) return [];
     if (selectedDeptName === '精神病学科') {
-      // 与科室表命名严格一致：只有阿拉伯数字与汉字数字混排这六种写法
-      return ['精神病学科1病区', '精神病学科二病区', '临床心理1病区', '临床心理二病区', '临床心理3病区', '临床心理四病区'];
+      // 与科室表命名严格一致：统一使用中文数字，不混用阿拉伯数字
+      return ['精神病学科一病区', '精神病学科二病区', '临床心理一病区', '临床心理二病区', '临床心理三病区', '临床心理四病区'];
     }
     return Array.from({ length: 5 }, (_, i) => generateWardName(selectedDeptName, i + 1));
   }, [selectedDeptName]);
