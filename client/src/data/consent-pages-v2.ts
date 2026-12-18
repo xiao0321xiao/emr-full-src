@@ -1,13 +1,15 @@
 /* 按新版扫描件逐页重制的单页文书。表头分型：HDR_LOGO（院徽+院名+英文+信息栏+横线）
    / HDR_TEXT（纯文字抬头）。手写内容与公章一律不转录，签名区留白贴页底。 */
 
+import { EMBLEM_SRC } from '@client/src/utils/hospital-assets';
+
 const H = 1;
 
 export const P_PROTECTIVE = `
 <div style="font-family:'SimSun','Songti SC',serif;color:#000;font-size:15px;line-height:1.9;padding:0 6px;">
 
   <div style="display:flex;justify-content:center;align-items:center;gap:14px;margin-bottom:8px;">
-    <img src="/emblem.png" style="width:64px;height:64px;display:block;" />
+    <img src="${EMBLEM_SRC}" style="width:64px;height:64px;display:block;" />
     <div style="text-align:center;">
       <div style="font-size:22px;font-weight:bold;letter-spacing:4px;line-height:1.3;">奶龙国奶蛙市第一人民医院</div>
       <div style="font-size:11px;letter-spacing:0.3px;margin-top:2px;">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>
@@ -150,7 +152,7 @@ export const P_REFUSE = `
 <div style="font-family:'SimSun','Songti SC',serif;color:#000;font-size:15px;line-height:1.95;padding:0 6px;">
 
   <div style="display:flex;justify-content:center;align-items:center;gap:14px;margin-bottom:6px;">
-    <img src="/emblem.png" style="width:64px;height:64px;display:block;" />
+    <img src="${EMBLEM_SRC}" style="width:64px;height:64px;display:block;" />
     <div style="text-align:center;">
       <div style="font-size:22px;font-weight:bold;letter-spacing:4px;line-height:1.3;">奶龙国奶蛙市第一人民医院</div>
       <div style="font-size:11px;letter-spacing:0.3px;margin-top:2px;">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>
@@ -315,7 +317,7 @@ export const P_APPLY = `
 export const P_RTMS = `
 <div style="font-family:'SimSun','Songti SC',serif;color:#000;font-size:14px;line-height:1.85;padding:0 6px;">
   <div style="display:flex;justify-content:center;align-items:center;gap:14px;margin-bottom:4px;">
-    <img src="/emblem.png" style="width:60px;height:60px;display:block;" />
+    <img src="${EMBLEM_SRC}" style="width:60px;height:60px;display:block;" />
     <div style="text-align:center;">
       <div style="font-size:22px;font-weight:bold;letter-spacing:4px;line-height:1.3;">奶龙国奶蛙市第一人民医院</div>
       <div style="font-size:11px;letter-spacing:0.3px;margin-top:2px;">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>
@@ -404,7 +406,7 @@ export const P_SUICIDE = `
 export const P_OUTTEST = `
 <div style="font-family:'SimSun','Songti SC',serif;color:#000;font-size:15px;line-height:1.95;padding:0 6px;">
   <div style="display:flex;justify-content:center;align-items:center;gap:14px;margin-bottom:4px;">
-    <img src="/emblem.png" style="width:60px;height:60px;display:block;" />
+    <img src="${EMBLEM_SRC}" style="width:60px;height:60px;display:block;" />
     <div style="text-align:center;">
       <div style="font-size:22px;font-weight:bold;letter-spacing:4px;line-height:1.3;">奶龙国奶蛙市第一人民医院</div>
       <div style="font-size:11px;letter-spacing:0.3px;margin-top:2px;">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>

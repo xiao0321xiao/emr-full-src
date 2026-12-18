@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { HOSPITAL_HEADER_SRC } from '@client/src/utils/hospital-assets';
 import Editor, {
   ControlType,
   EditorMode,
@@ -60,9 +61,6 @@ import { CANVAS_FIELD_FIELDS, CANVAS_FIELD_BASE } from '@client/src/utils/doc-te
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatEmpNo } from '@client/src/utils/employee-no';
 import './CanvasDocEditor.css';
-import { DEFAULT_DOCTORS } from '../data';
-import { logger } from '@lark-apaas/client-toolkit/logger';
-import { Image as UIImage } from '@client/src/components/ui/image';
 
 /* 画布像素密度：内核按 window.devicePixelRatio 决定每页画布的物理像素。100% 缩放的显示器上只有 1x，
    汉字细笔画会被画布吃掉一半，屏幕和打印都比 WPS 淡、也糊。这里统一按至少 2x 出图：
@@ -134,8 +132,8 @@ const normalizeHeaderImage = (list: any[]): boolean => {
         typeof el.value === 'string' &&
         el.value.includes('hospital-header')
       ) {
-        if (el.value !== '/hospital-header.png') {
-          el.value = '/hospital-header.png';
+        if (el.value !== HOSPITAL_HEADER_SRC) {
+          el.value = HOSPITAL_HEADER_SRC;
           changed = true;
         }
         if (el.width !== HEADER_IMAGE_WIDTH || el.height !== HEADER_IMAGE_HEIGHT) {
@@ -1332,7 +1330,7 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
         if (htmlValue.includes('hospital-stamp')) floatHospitalStamp(instance);
         ok = true;
       } catch (err) {
-        logger.error('按内核原生数据还原文书失败，退回 HTML 导入', String(err));
+        console.error('按内核原生数据还原文书失败，退回 HTML 导入', err);
       }
       if (ok) {
         void instance.command.getWordCount().then(setWordCount).catch(() => undefined);
@@ -1457,7 +1455,7 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
         window.setTimeout(() => syncPrintPages(containerRef.current), delay),
       );
     } catch (err) {
-      logger.error('canvas-editor 装载文书失败', String(err));
+      console.error('canvas-editor 装载文书失败', err);
     }
   }, [value, ready]);
 
@@ -1617,7 +1615,7 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
               frame.contentWindow?.focus();
               frame.contentWindow?.print();
             } catch (e) {
-              logger.warn('iframe 打印失败，回退主文档打印', String(e));
+              console.warn('iframe 打印失败，回退主文档打印', e);
               window.print();
             }
             window.setTimeout(() => frame.remove(), 30000);
@@ -3017,7 +3015,7 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
             <div style={{ flex: 1, overflow: 'auto', padding: 16, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 16 }}>
               {previewImages.map((src, idx) => (
                 <div key={idx} style={{ background: '#fff', boxShadow: '0 4px 14px rgba(15,23,42,0.12)', width: 560 }}>
-                  <UIImage src={src} alt={`第${idx + 1}页`} style={{ display: 'block', width: '100%' }} />
+                  <img src={src} alt={`第${idx + 1}页`} style={{ display: 'block', width: '100%' }} />
                 </div>
               ))}
             </div>

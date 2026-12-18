@@ -2,6 +2,7 @@ import { useRef, useState, useLayoutEffect, useMemo } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { HOSPITAL_HEADER_SRC } from '@client/src/utils/hospital-assets';
 
 export interface PrintHeaderProps {
   /** 是否显示院徽，默认 true */
@@ -225,7 +226,7 @@ export function PrintDocumentHeader({
     <div ref={containerRef} className={className} style={{ position: 'relative', marginBottom: 12, width: '100%' }}>
       <div style={{ position: 'relative', width: '100%' }}>
         <img
-          src="/hospital-header.png"
+          src={HOSPITAL_HEADER_SRC}
           alt="医院院徽与院名"
           style={{
             display: 'block',

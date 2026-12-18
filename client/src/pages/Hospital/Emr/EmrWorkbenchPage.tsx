@@ -34,7 +34,17 @@ import {
 import { saveVersion, getActiveHtml, getVersionState, activateVersion, deleteVersion, type DocTemplateVersionState } from '@client/src/utils/doc-template-versions';
 import { CONSENT_OVERRIDES } from '@client/src/data/consent-overrides';
 import BOOK_SPLIT_JSON from '@client/src/data/consent-book-split.json';
-const BOOK_SPLIT_OVERRIDES = BOOK_SPLIT_JSON as unknown as Record<string, string>;
+import { normalizeHospitalAssetUrls } from '@client/src/utils/hospital-assets';
+/* 整册 JSON 里的表头图还是 /hospital-header.png 这类根路径，子路径部署下必 404，
+   读入时统一换成本地打包后的地址 */
+const BOOK_SPLIT_OVERRIDES: Record<string, string> = (() => {
+  const source = BOOK_SPLIT_JSON as unknown as Record<string, string>;
+  const resolved: Record<string, string> = {};
+  for (const key of Object.keys(source)) {
+    resolved[key] = normalizeHospitalAssetUrls(source[key]);
+  }
+  return resolved;
+})();
 /* 置顶文书（用户自己排版的 14 份同意书）ID 列表：这批文书的医师签名处一律留空，不自动回填当前医师 */
 const PIN_TEMPLATE_IDS = [1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1010, 1011, 1012, 1013, 1014, 1015, 1016];
 /* 置顶文书下的二级文件夹：这 16 份本院自排的同意书统一收进这个文件夹 */

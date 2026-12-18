@@ -3,6 +3,11 @@ import { DEFAULT_HOSPITAL_NAME, DEFAULT_HOSPITAL_EN } from '@client/src/utils/pr
 import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import { getDepartmentDisplayName } from '@client/src/utils/department-map';
 import { normalizeDepartmentName, resolveWard } from '@client/src/utils/patient-info';
+/* 院徽、院名横幅、横线统一走打包资源：应用部署在子路径下，写死 /xxx.png 会被解析到
+   域名根而 404（这正是线上所有文书表头破图的原因）。 */
+import HOSPITAL_HEADER_SRC from '@client/src/assets/hospital/hospital-header.png';
+import EMBLEM_SRC from '@client/src/assets/hospital/emblem.png';
+import DOC_RULE_SRC from '@client/src/assets/hospital/doc-rule.png';
 
 export interface PatientInfo {
   name?: string;
@@ -459,7 +464,7 @@ function renderHeader(template: DocTemplate): string {
   return (
     `<div class="doc-header">` +
     `<div class="doc-header-top">` +
-    `<div class="doc-header-emblem" contenteditable="false"><img src="/emblem.png" alt="院徽" width="52" height="52" style="width:52px;height:52px;object-fit:contain;display:block;" /></div>` +
+    `<div class="doc-header-emblem" contenteditable="false"><img src="${EMBLEM_SRC}" alt="院徽" width="52" height="52" style="width:52px;height:52px;object-fit:contain;display:block;" /></div>` +
     `<div class="doc-header-titles">` +
     `<div class="doc-hospital-name" contenteditable="false">${escapeHtml(DEFAULT_HOSPITAL_NAME)}</div>` +
     `<div class="doc-hospital-en" contenteditable="false">${escapeHtml(DEFAULT_HOSPITAL_EN)}</div>` +
@@ -628,10 +633,10 @@ function canvasHeader(title: string): string {
      标题居中，标题下一条整栏黑横线。 */
   return (
     `<div style="margin:0;padding:0;text-align:center;line-height:1;">` +
-    `<img src="/hospital-header.png" style="display:inline-block;width:calc(100% - 120px);max-width:540px;height:auto;aspect-ratio:689/85;object-fit:contain;vertical-align:top;" />` +
+    `<img src="${HOSPITAL_HEADER_SRC}" style="display:inline-block;width:calc(100% - 120px);max-width:540px;height:auto;aspect-ratio:689/85;object-fit:contain;vertical-align:top;" />` +
     `</div>` +
     `<p style="margin:8px 0 3px;font-size:19px;font-weight:bold;line-height:1.5;text-align:center;">${escapeHtml(title)}</p>` +
-    `<p style="margin:0 0 4px;text-align:center;line-height:1;"><img src="/doc-rule.png" width="680" height="2" style="width:680px;height:2px;" /></p>`
+    `<p style="margin:0 0 4px;text-align:center;line-height:1;"><img src="${DOC_RULE_SRC}" width="680" height="2" style="width:680px;height:2px;" /></p>`
   );
 }
 
