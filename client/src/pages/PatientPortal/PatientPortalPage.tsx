@@ -1236,7 +1236,7 @@ export default function PatientPortalPage() {
       const result = await sendRegisterCode({ email: bindEmail.trim(), name: bindName.trim() });
       if (!result.success) throw new Error(result.error || '验证码发送失败');
       setBindCountdown(60);
-      setToast(result.debugCode ? `邮件发送失败，测试验证码 ${result.debugCode}` : '验证码已发送至邮箱');
+      setToast(result.message || '验证码已发送至邮箱，请查收');
     } catch (error) {
       setBindError(portalErrorMessage(error, '验证码发送失败，请稍后重试'));
     } finally {

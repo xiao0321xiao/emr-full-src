@@ -1,7 +1,17 @@
-import { Inject, Injectable, NotFoundException, ConflictException, BadRequestException, UnauthorizedException, ForbiddenException } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException, ConflictException, BadRequestException, UnauthorizedException, ForbiddenException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, eq, isNull, or } from 'drizzle-orm';
+import * as nodemailer from 'nodemailer';
 import { appSettings, patientMaster } from '@server/database/schema';
+
+/* 院内统一发信账号，环境变量优先 */
+const PORTAL_SMTP_HOST = process.env.SMTP_HOST || 'smtp.163.com';
+const PORTAL_SMTP_PORT = Number(process.env.SMTP_PORT || 465);
+const PORTAL_SMTP_SECURE = String(process.env.SMTP_SECURE || 'true') !== 'false';
+const PORTAL_SMTP_USER = process.env.SMTP_USER || 'nailongguodyrmyy@163.com';
+const PORTAL_SMTP_PASS = process.env.SMTP_PASS || 'SSutqM8yhC8c7Umz';
+const PORTAL_SMTP_FROM = process.env.SMTP_FROM || PORTAL_SMTP_USER;
+const PORTAL_SMTP_FROM_NAME = process.env.SMTP_FROM_NAME || '奶龙国奶蛙市第一人民医院';
 
 export interface PortalAccountRecord {
   id: string;
@@ -35,9 +45,26 @@ const STORAGE_KEY = 'patient_portal_accounts';
 
 @Injectable()
 export class PatientPortalService {
+  private readonly logger = new Logger(PatientPortalService.name);
   private codes = new Map<string, { code: string; name: string; expiresAt: number }>();
+  private mailer: nodemailer.Transporter | null = null;
 
   constructor(@Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
+
+  private getMailer(): nodemailer.Transporter {
+    if (!this.mailer) {
+      this.mailer = nodemailer.createTransport({
+        host: PORTAL_SMTP_HOST,
+        port: PORTAL_SMTP_PORT,
+        secure: PORTAL_SMTP_SECURE,
+        auth: { user: PORTAL_SMTP_USER, pass: PORTAL_SMTP_PASS },
+        connectionTimeout: 15000,
+        greetingTimeout: 15000,
+        socketTimeout: 20000,
+      });
+    }
+    return this.mailer;
+  }
 
   private async readAll(): Promise<PortalAccountRecord[]> {
     const [row] = await this.db
@@ -157,8 +184,25 @@ export class PatientPortalService {
     if (exists && exists.status === 'disabled') throw new ForbiddenException('该账号已被禁用，请联系医院管理员');
     const code = String(Math.floor(100000 + Math.random() * 900000));
     this.codes.set(clean, { code, name: String(name).trim(), expiresAt: Date.now() + 10 * 60 * 1000 });
-    /* 云端无院内 SMTP 出口，验证码直接回传给客户端走页面提示，避免注册链路中断 */
-    return { success: true, message: '验证码已生成', debugCode: code };
+    const displayName = String(name).trim();
+    try {
+      await this.getMailer().sendMail({
+        from: `"${PORTAL_SMTP_FROM_NAME}" <${PORTAL_SMTP_FROM}>`,
+        to: clean,
+        subject: `${PORTAL_SMTP_FROM_NAME} · 就诊人绑定验证码`,
+        text: `${displayName}，您好：
+
+您正在绑定${PORTAL_SMTP_FROM_NAME}患者挂号端账号，验证码为 ${code}，10 分钟内有效。
+如非本人操作，请忽略本邮件。
+
+${PORTAL_SMTP_FROM_NAME}`,
+      });
+    } catch (error) {
+      this.codes.delete(clean);
+      this.logger.error(`验证码邮件发送失败 to=${clean}: ${(error as Error)?.message || error}`);
+      throw new BadRequestException('验证码邮件发送失败，请稍后重试，或联系医院挂号窗口处理');
+    }
+    return { success: true, message: `验证码已发送至 ${clean}，请到邮箱查收（含垃圾邮件箱）` };
   }
 
   async register(body: Record<string, unknown>) {
