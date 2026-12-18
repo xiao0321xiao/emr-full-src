@@ -510,6 +510,20 @@ const PORTAL_SLOT_AFTERNOON = [
 ];
 const PORTAL_SLOT_CAPACITY = 6;
 
+/* 同一量表在 2 分钟内重复落库只留最新一条（提交重复触发造成的历史脏数据也一并折叠） */
+function dedupeAssessments(items: ClinicAssessmentResult[]): ClinicAssessmentResult[] {
+  const kept: Array<{ key: string; time: number }> = [];
+  return [...items]
+    .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
+    .filter((item) => {
+      const time = new Date(item.createdAt || 0).getTime();
+      const dup = kept.some((prev) => prev.key === item.scaleKey && Math.abs(prev.time - time) <= 2 * 60 * 1000);
+      if (dup) return false;
+      kept.push({ key: item.scaleKey, time });
+      return true;
+    });
+}
+
 function toPortalPatient(item: PatientSearchItem): PortalPatient {
   const raw = item as PatientSearchItem & {
     inpatientNos?: string[];
@@ -1499,7 +1513,7 @@ export default function PatientPortalPage() {
     } catch { setBoundReportIds([]); }
     const assessmentTask = patient?.name
       ? searchAssessments({ userName: patient.name, page: 1, pageSize: 50 })
-          .then((res) => setAssessmentReports(res.items || []))
+          .then((res) => setAssessmentReports(dedupeAssessments(res.items || [])))
           .catch(() => setAssessmentReports([]))
       : Promise.resolve(setAssessmentReports([]));
     Promise.all([
@@ -1529,9 +1543,11 @@ export default function PatientPortalPage() {
   useEffect(() => {
     if (!pendingReportIds || pendingReportIds.length === 0) return;
     if (reportsLoading) return;
-    const picked = pendingReportIds
-      .map((id) => assessmentReports.find((item) => String(item.id) === id))
-      .filter((item): item is ClinicAssessmentResult => Boolean(item));
+    const picked = dedupeAssessments(
+      pendingReportIds
+        .map((id) => assessmentReports.find((item) => String(item.id) === id))
+        .filter((item): item is ClinicAssessmentResult => Boolean(item)),
+    );
     setPendingReportIds(null);
     if (picked.length === 0) return;
     if (picked.length > 1) {
