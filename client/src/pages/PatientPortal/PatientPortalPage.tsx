@@ -48,6 +48,8 @@ import { invalidateDoctorsCache, useDoctors } from '@client/src/hooks/useDoctors
 import { loadPortalConfig } from '@client/src/data/patient-portal-config';
 import type { Doctor } from '@client/src/data/doctors';
 import { searchAssessments } from '@client/src/api';
+import { useNavigate } from 'react-router-dom';
+import { SCALE_LIST_FOR_EXAM, scales as scaleLibrary, getScaleAssessor } from '@client/src/data/scales';
 import type { HospitalCertificate, PatientSearchItem, HisExamRequest, HisPrescription, ClinicAssessmentResult } from '@shared/api.interface';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import inpatientInfoIcon from '@client/src/assets/patient-portal/inpatient-info.png';
@@ -482,6 +484,7 @@ type PortalView =
   | 'long-term'
   | 'messages'
   | 'agreement'
+  | 'self-scales'
   | 'profile';
 
 interface SlotItem {
@@ -806,11 +809,25 @@ export default function PatientPortalPage() {
   /* 刷新后停留在原来的页面，而不是被打回首页 */
   const [view, setView] = useState<PortalView>(() => {
     try {
+      const queryView = new URLSearchParams(window.location.search).get('view');
+      if (queryView === 'reports') return 'reports';
+      if (queryView === 'self-scales') return 'self-scales';
+    } catch {}
+    try {
       const saved = window.sessionStorage.getItem('portal_last_view');
       if (saved && saved !== 'login') return saved as PortalView;
     } catch {}
     return 'home';
   });
+  const navigate = useNavigate();
+  /* 自助量表检查：患者自评且题库完整的量表 */
+  const selfScaleList = useMemo(
+    () => SCALE_LIST_FOR_EXAM.filter((item) => {
+      const assessor = item.assessor ?? getScaleAssessor(item.name);
+      return assessor === 'self' && !item.noQuestions;
+    }),
+    [],
+  );
   const [doctorBackView, setDoctorBackView] = useState<'doctors' | 'doctor-intro' | 'departments'>('doctors');
   /* 缴费记录从哪个页面点进来，返回就回到那个页面（首页常驻入口 / 个人中心） */
   const [paymentsBackView, setPaymentsBackView] = useState<PortalView>('profile');
@@ -1261,8 +1278,8 @@ export default function PatientPortalPage() {
   };
 
   const submitBind = async () => {
-    if (!bindName.trim() || !bindIdCard.trim() || !bindEmail.trim() || !bindCode.trim() || !bindPassword.trim()) {
-      setBindError('请完整填写关系、姓名、身份证、邮箱、验证码和密码');
+    if (!bindName.trim() || !bindEmail.trim() || !bindCode.trim() || !bindPassword.trim()) {
+      setBindError('请完整填写关系、姓名、邮箱、验证码和密码（身份证号可不填）');
       return;
     }
     if (!bindAgreed) { setBindError('请先阅读并同意服务协议与隐私授权协议'); return; }
@@ -1740,10 +1757,13 @@ export default function PatientPortalPage() {
               <span className="w-[92px] shrink-0 text-[17px]">姓名</span>
               <input value={bindName} onChange={(event) => { setBindName(event.target.value); setBindError(''); }} placeholder="请输入姓名" className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]" />
             </label>
-            <label className="flex h-[62px] items-center border-b border-[#ececec]">
-              <span className="w-[92px] shrink-0 text-[17px]">身份证</span>
-              <input value={bindIdCard} onChange={(event) => { setBindIdCard(event.target.value); setBindError(''); }} placeholder="请输入身份证号" className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]" />
-            </label>
+            <div className="border-b border-[#ececec]">
+              <label className="flex h-[62px] items-center">
+                <span className="w-[92px] shrink-0 text-[17px]">身份证</span>
+                <input value={bindIdCard} onChange={(event) => { setBindIdCard(event.target.value); setBindError(''); }} placeholder="可不填" className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]" />
+              </label>
+              <div className="pb-3 text-[13px] text-[#9aa4ae]">身份证号可以不填，不填也能完成申领（儿童、暂无身份证的患者可直接留空）</div>
+            </div>
             <div className="border-b border-[#ececec]">
               <label className="flex h-[62px] items-center">
                 <span className="w-[92px] shrink-0 text-[17px]">邮箱</span>
@@ -2101,6 +2121,7 @@ export default function PatientPortalPage() {
                   { label: '临床试验专区', image: icClinical, action: () => { setClinicalIntroOpen(true); setView('clinical-trials'); } },
                   { label: '排班查询', image: icSchedule, action: openRegistration },
                   { label: '电子住院证', image: icCert, action: openCertificateList },
+                  { label: '自助量表检查', icon: <ClipboardList size={22} />, from: '#6fe0c2', to: '#1fac93', action: () => setView('self-scales') },
                   { label: '健康体检', image: icCheckup, action: () => openService('checkup') },
                   { label: '在线咨询', image: icConsult, action: () => openService('online-consult') },
                   { label: '医技预约', image: icTech, action: () => openService('tech-appointment') },
@@ -4470,6 +4491,42 @@ export default function PatientPortalPage() {
             </button>
           </div>
         </nav>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'self-scales') {
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-[#333]">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-10">
+          <PhoneHeader title="自助量表检查" onBack={() => setView('home')} />
+          <div className="bg-white px-4 py-3 text-[12.5px] leading-[1.7] text-[#8a949e]">
+            选择要做的心理量表，按提示作答；提交后自动进入「报告查询」查看本次测评结果。
+          </div>
+          <div className="mt-2 space-y-2 px-3">
+            {selfScaleList.map((item) => {
+              const brief = scaleLibrary[item.key]?.briefIntro;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => navigate(`/assessment/${item.key}?from=portal`)}
+                  className="flex w-full items-center gap-3 rounded-[8px] bg-white px-4 py-3.5 text-left active:bg-slate-50"
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-[15px] font-medium text-[#1f2937]">{item.name}</span>
+                    {brief && <span className="mt-1 block text-[12px] leading-[1.6] text-[#9aa4ae]">{brief}</span>}
+                  </span>
+                  <ChevronRight size={17} className="shrink-0 text-[#b7bec6]" />
+                </button>
+              );
+            })}
+            {selfScaleList.length === 0 && (
+              <div className="py-16 text-center text-[13px] text-[#9aa4ae]">暂无可自助作答的量表</div>
+            )}
+          </div>
+        </div>
         {toastNode}
       </div>
     );

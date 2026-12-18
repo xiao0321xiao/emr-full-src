@@ -167,7 +167,7 @@ export class PatientPortalService {
     const idCard = String(body?.idCard || '').replace(/\s/g, '').toUpperCase();
     const password = String(body?.password || '').trim();
     const code = String(body?.code || '').trim();
-    if (!name || !idCard || !email || !password || !code) throw new BadRequestException('请完整填写注册信息');
+    if (!name || !email || !password || !code) throw new BadRequestException('请完整填写注册信息（身份证号可不填）');
     if (password.length < 6) throw new BadRequestException('密码至少 6 位');
     const cached = this.codes.get(email);
     if (!cached || cached.code !== code || cached.expiresAt < Date.now()) throw new BadRequestException('验证码错误或已过期');

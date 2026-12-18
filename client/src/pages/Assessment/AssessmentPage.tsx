@@ -42,6 +42,8 @@ export const AssessmentPage: React.FC = () => {
   const taskPatientGender = searchParams.get('gender')?.trim() ?? '';
   const taskPatientAge = searchParams.get('age')?.trim() ?? '';
   const clinicRecordNoParam = searchParams.get('clinicRecordNo')?.trim() ?? '';
+  /* 从患者端「自助量表检查」进入：答完自动回到患者端报告查询 */
+  const fromPatientPortal = searchParams.get('from') === 'portal';
   const staffMode = searchParams.get('staff') === '1' && Boolean(clinicRecordId);
   // 专属测评码（患者自助、无病历）答完仍只显示完成页，不展示报告；
   // 门诊病历里的评定（clinicRecordId）提交后必须进入报告页，否则“提交并生成报告”会停在完成页。
@@ -497,6 +499,10 @@ export const AssessmentPage: React.FC = () => {
             return;
           }
           const firstRecordId = nextState.recordIds[0] ?? response.id;
+          if (fromPatientPortal) {
+            navigate('/patient?view=reports');
+            return;
+          }
           const reportUrl = clinicRecordId
             ? `/report/${firstRecordId}?from=clinic&clinicRecordId=${encodeURIComponent(clinicRecordId)}&batchDone=1`
             : `/report/${firstRecordId}?from=assistant&batchDone=1`;
@@ -511,6 +517,10 @@ export const AssessmentPage: React.FC = () => {
         }
 
         // 单量表模式：跳转到报告页
+        if (fromPatientPortal) {
+          navigate('/patient?view=reports');
+          return;
+        }
         const reportUrl = clinicRecordId
           ? `/report/${response.id}?from=clinic&clinicRecordId=${encodeURIComponent(clinicRecordId)}`
           : `/report/${response.id}?from=assistant`;
