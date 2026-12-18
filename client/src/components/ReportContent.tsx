@@ -6,12 +6,13 @@ import type { GetAssessmentResponse } from '@shared/api.interface';
 import { getScaleAssessor, type ScaleConfig, type ScaleAssessor, type ScaleFactor, type ScoreLevel } from '@client/src/data/scales';
 import { calculateScore, findLevel, isAnswerSetComplete } from '@client/src/utils/scoring';
 import { generateReportNo } from '@client/src/utils/reportExport';
-/* 院徽走 public 固定路径：每次重新构建都会清空 assets 目录，
-   用模块导入的哈希文件在老页面/缓存的旧 chunk 里会 404 变成裂图。 */
-const hospitalEmblem = '/emblem.png';
+/* 院徽必须走打包资源：应用部署在子路径 /app/app_17g2wq2fxk3/ 下，
+   写成 '/emblem.png' 会解析到域名根而 404，报告页院徽直接是裂图。 */
+const hospitalEmblem = EMBLEM_SRC;
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { formatAge } from '@client/src/utils/format-age';
 import { Image } from '@client/src/components/ui/image';
+import { EMBLEM_SRC } from '@client/src/utils/hospital-assets';
 import DoctorSignature from './DoctorSignature';
 
 export interface ReportContentProps {
