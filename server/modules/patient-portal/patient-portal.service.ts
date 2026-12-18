@@ -97,9 +97,10 @@ export class PatientPortalService {
 
   private mask(account: PortalAccountRecord): PortalAccountRecord {
     const pwd = String(account.password || '');
+    /* 列表接口不得回传明文密码，只给掩码 */
     return {
       ...account,
-      password: account.password,
+      password: '',
       maskedPassword: pwd ? `${pwd.slice(0, 2)}****${pwd.slice(-2)}` : '',
     } as PortalAccountRecord;
   }
