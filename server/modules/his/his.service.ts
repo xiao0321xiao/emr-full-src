@@ -992,6 +992,53 @@ export class HisService implements OnModuleInit {
 
       const deptName = deptRow.name;
 
+      /* 病区本身就是一条科室记录时（如“精神病学科·临床心理一病区”），
+         每个病区固定 100 张床，床号 001-100，病区名只保留病区部分。 */
+      if (/病区$/.test(String(deptName).trim())) {
+        const wardName = String(deptName).includes('·')
+          ? String(deptName).split('·').pop()!.trim()
+          : String(deptName).trim();
+        const existing = await this.db
+          .select({ id: hisBeds.id, bedNo: hisBeds.bedNo, ward: hisBeds.ward, status: hisBeds.status })
+          .from(hisBeds)
+          .where(eq(hisBeds.deptId, deptId));
+        const good = existing.filter((b) => String(b.ward || '') === wardName);
+        if (good.length >= 100) return;
+        /* 清掉旧的空床（保留已占用的，避免把住院患者床位删掉） */
+        const staleIds = existing
+          .filter((b) => String(b.ward || '') !== wardName && b.status === 'empty')
+          .map((b) => b.id);
+        if (staleIds.length > 0) {
+          await this.db.delete(hisBeds).where(inArray(hisBeds.id, staleIds));
+        }
+        const used = new Set(good.map((b) => b.bedNo));
+        const wardBeds: typeof hisBeds.$inferInsert[] = [];
+        for (let i = 1; i <= 100; i++) {
+          const bedNo = String(i).padStart(3, '0');
+          if (used.has(bedNo)) continue;
+          wardBeds.push({
+            deptId,
+            bedNo,
+            ward: wardName,
+            roomNo: String(Math.floor((i - 1) / 4) + 1).padStart(2, '0'),
+            bedType: 'general' as const,
+            status: 'empty' as const,
+          });
+        }
+        for (let i = 0; i < wardBeds.length; i += 100) {
+          try {
+            await this.db
+              .insert(hisBeds)
+              .values(wardBeds.slice(i, i + 100))
+              .onConflictDoNothing({ target: [hisBeds.deptId, hisBeds.bedNo] });
+          } catch {
+            // 单批失败继续下一批
+          }
+        }
+        this.logger.log(`HIS 病区 ${wardName} 床位补齐完成（100 张制）`);
+        return;
+      }
+
       // 检查现有床位格式：如果 ward 是旧格式（无科室名前缀）或 bedNo 含中文，先迁移
       const oldBeds = await this.db
         .select({ id: hisBeds.id, bedNo: hisBeds.bedNo, ward: hisBeds.ward, status: hisBeds.status })
@@ -1168,15 +1215,9 @@ export class HisService implements OnModuleInit {
       }
     }
 
-    // 科室有床位查询时，先自动补齐床位（空科室首次访问时生成 500 张）
+    // 科室有床位查询时，先自动补齐床位（病区科室按 100 张/病区，普通科室按 5 病区 × 100 张）
     if (safeDeptId) {
-      const [{ cnt }] = await this.db
-        .select({ cnt: count() })
-        .from(hisBeds)
-        .where(eq(hisBeds.deptId, safeDeptId));
-      if (Number(cnt) < 500) {
-        await this.ensureBedsForDepartment(safeDeptId);
-      }
+      await this.ensureBedsForDepartment(safeDeptId);
     }
 
     const conditions = [];
