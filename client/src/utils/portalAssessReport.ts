@@ -353,8 +353,10 @@ export const buildAssessReportHtml = (options: PortalReportOptions): string => {
   .bar-track i{display:block;height:100%;background:#d92b3a}
   .bar-value{width:124px;color:#333;font-size:11.5px;white-space:nowrap;text-align:right}
   .info{font-size:13px;line-height:2.1;color:#333}
-  .info-row{display:flex;justify-content:space-between;gap:14px}
-  .info-row span{white-space:nowrap}
+  .info-row{display:grid;grid-template-columns:352px 1fr 1fr;align-items:baseline}
+  .info-row span{white-space:nowrap;min-width:0}
+  .info-row span:nth-child(2){justify-self:start}
+  .info-row span:nth-child(3){justify-self:end;text-align:right}
   .sign{margin-top:26px;text-align:right;font-size:13px;line-height:2.1;color:#111}
   @media print{
     @page{size:A4;margin:10mm}
