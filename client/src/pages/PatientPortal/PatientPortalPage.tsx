@@ -3883,10 +3883,10 @@ export default function PatientPortalPage() {
     const assess = activeAssessmentReport;
     const plainText = (value?: string | null) => String(value || '').replace(/\\r/g, '').replace(/\\n/g, '\n');
     const dashed = <div className="my-3 border-t border-dashed border-[#d9dde3]" />;
-    const fieldRow = (leftLabel: string, leftValue: string, rightLabel: string, rightValue: string) => (
-      <div className="flex items-start gap-4 text-[15px] leading-[1.9]">
-        <div className="flex w-1/2 min-w-0"><span className="shrink-0 whitespace-nowrap text-[#8b95a1]">{leftLabel}</span><span className="min-w-0 flex-1 break-words text-[#333]">{leftValue || '—'}</span></div>
-        <div className="flex w-1/2 min-w-0"><span className="shrink-0 whitespace-nowrap text-[#8b95a1]">{rightLabel}</span><span className="min-w-0 flex-1 break-words text-[#333]">{rightValue || '—'}</span></div>
+    const fieldRow = (label: string, value: string) => (
+      <div className="flex items-start gap-3 text-[15px] leading-[1.9]">
+        <span className="w-[92px] shrink-0 whitespace-nowrap text-[#8b95a1]">{label}</span>
+        <span className="min-w-0 flex-1 break-words text-[#333]">{value || '—'}</span>
       </div>
     );
     const titleText = exam ? exam.examItem : assess ? `${assess.scaleName}报告单` : '报告详情';
@@ -4010,10 +4010,13 @@ export default function PatientPortalPage() {
               {titleText}
             </div>
             {dashed}
-            {fieldRow('就诊人：', patient?.name || '', '性别：', reportGender)}
-            {fieldRow('年龄：', reportAge, '报告医生：', reportDoctorFinal)}
-            {fieldRow('检查科室：', reportDeptFinal, '检查号：', reportNo)}
-            {fieldRow('报告时间：', reportTimeText, '', '')}
+            {fieldRow('就诊人：', patient?.name || '')}
+            {fieldRow('性别：', reportGender)}
+            {fieldRow('年龄：', reportAge)}
+            {fieldRow('报告医生：', reportDoctorFinal)}
+            {fieldRow('检查科室：', reportDeptFinal)}
+            {fieldRow('检查号：', reportNo)}
+            {fieldRow('报告时间：', reportTimeText)}
             {dashed}
             {assess ? (
               <>
