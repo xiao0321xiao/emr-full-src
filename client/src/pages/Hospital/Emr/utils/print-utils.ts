@@ -1,4 +1,4 @@
-import { printHtml } from '@client/src/utils/print-iframe';
+import { printHtml, printHtmlViaBridge } from '@client/src/utils/print-iframe';
 import { getSignatureByName, getSigningPeople, splitSigningNames } from '@client/src/utils/signature-utils';
 
 export function printDocument(bodyHtml: string, title = '打印'): void {
@@ -20,6 +20,9 @@ img { max-width: 100%; }
 }
 
 export function printFullHtml(fullHtml: string, title = '打印'): void {
+  // 安卓 WebView：原生打印桥优先，iframe.print() 在 WebView 里静默失效
+  if (printHtmlViaBridge(fullHtml, title)) return;
+
   const iframe = document.createElement('iframe');
   iframe.style.position = 'fixed';
   iframe.style.left = '-9999px';
