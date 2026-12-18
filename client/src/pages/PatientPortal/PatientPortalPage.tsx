@@ -3090,7 +3090,7 @@ export default function PatientPortalPage() {
           <div className="relative overflow-hidden px-4 pb-5 pt-4 text-white" style={{ background: 'linear-gradient(150deg, #45cec0 0%, #33b8a7 100%)' }}>
             <span
               aria-hidden
-              className="pointer-events-none absolute inset-y-0 right-0 w-[64px] bg-no-repeat"
+              className="pointer-events-none absolute inset-y-0 right-0 w-[118px] bg-no-repeat"
               style={{ backgroundImage: `url(${doctorBannerPattern})`, backgroundSize: '100% 100%' }}
             />
             <div className="flex items-center gap-4">
@@ -4886,15 +4886,6 @@ export default function PatientPortalPage() {
                 <ChevronRight size={17} className="text-[#b7bec6]" />
               </button>
             ))}
-          </div>
-          {patient ? (
-            <button type="button" onClick={logoutPortal} className="mt-4 h-[46px] w-full rounded-[3px] bg-white text-[16px] text-[#e15b5b]">退出登录</button>
-          ) : (
-            <button type="button" onClick={() => setView('login')} className="mt-4 h-[46px] w-full rounded-[3px] text-[16px] text-white" style={{ background: '#2fc7b4' }}>登录账号</button>
-          )}
-          <div className="mt-4 flex flex-col items-center gap-1 text-[10px] text-[#a5adb6]">
-            <span>{HOSPITAL_NAME} · 患者服务端</span>
-            <span>技术支持：医院信息中心</span>
           </div>
         </div>
         <nav className="fixed bottom-0 left-1/2 z-30 w-full max-w-[460px] -translate-x-1/2 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
