@@ -90,9 +90,10 @@ export const AssessmentPage: React.FC = () => {
     return name === scale.name ? scale : { ...scale, name };
   }, [scale, staffMode]);
 
+  const portalPname = (searchParams.get('pname') || '').trim();
   const [phase, setPhase] = useState<AssessmentPhase>('info');
   const [userInfo, setUserInfo] = useState<UserInfo>({
-    userName: '',
+    userName: portalPname,
     gender: '',
     age: '',
     department: '',
@@ -486,7 +487,7 @@ export const AssessmentPage: React.FC = () => {
             saveBatchState(nextState);
             setBatchState(nextState);
             // 跳转到下一个量表，不带 batch 参数（进度已在 sessionStorage）
-            navigate(`/assessment/${nextScale}${fromPatientPortal ? '?from=portal' : ''}`);
+            navigate(`/assessment/${nextScale}${fromPatientPortal ? `?from=portal${portalPname ? `&pname=${encodeURIComponent(portalPname)}` : ''}` : ''}`);
             return;
           }
 
