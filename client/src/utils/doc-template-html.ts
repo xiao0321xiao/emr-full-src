@@ -3,11 +3,14 @@ import { DEFAULT_HOSPITAL_NAME, DEFAULT_HOSPITAL_EN } from '@client/src/utils/pr
 import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import { getDepartmentDisplayName } from '@client/src/utils/department-map';
 import { normalizeDepartmentName, resolveWard } from '@client/src/utils/patient-info';
-/* 院徽、院名横幅、横线统一走打包资源：应用部署在子路径下，写死 /xxx.png 会被解析到
-   域名根而 404（这正是线上所有文书表头破图的原因）。 */
-import HOSPITAL_HEADER_SRC from '@client/src/assets/hospital/hospital-header.png';
-import EMBLEM_SRC from '@client/src/assets/hospital/emblem.png';
-import DOC_RULE_SRC from '@client/src/assets/hospital/doc-rule.png';
+/* 院徽、院名横幅、横线统一走内联图：应用部署在子路径下，写死 /xxx.png 会被解析到
+   域名根而 404（这正是线上所有文书表头破图的原因）；打包成 CDN 地址后，
+   canvas 画布里又因跨域取不到图，只能画虚线占位框。 */
+import {
+  HOSPITAL_HEADER_SRC,
+  EMBLEM_SRC,
+  DOC_RULE_SRC,
+} from '@client/src/utils/hospital-assets';
 
 export interface PatientInfo {
   name?: string;
