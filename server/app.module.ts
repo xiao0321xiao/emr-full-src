@@ -11,7 +11,6 @@ import { AdminModule } from './modules/admin/admin.module';
 import { UsersModule } from './modules/users/users.module';
  import { MailModule } from './modules/mail/mail.module';
  import { AppSettingsModule } from './modules/app-settings/app-settings.module';
-import { PatientPortalModule } from './modules/patient-portal/patient-portal.module';
 import { ClinicModule } from './modules/clinic/clinic.module';
 import { HisModule } from './modules/his/his.module';
 import { EmrDocsModule } from './modules/emr-docs/emr-docs.module';
@@ -19,6 +18,7 @@ import { SyncModule } from './modules/sync/sync.module';
 import { DbHealthModule } from './modules/db-health/db-health.module';
 import { SharedModule } from './modules/shared/shared.module';
 import { AiModule } from './modules/ai/ai.module';
+import { PortalModule } from './modules/portal/portal.module';
 
 @Module({
   imports: [
@@ -43,7 +43,6 @@ import { AiModule } from './modules/ai/ai.module';
      UsersModule,
      MailModule,
      AppSettingsModule,
-     PatientPortalModule,
      ClinicModule,
     HisModule,
     EmrDocsModule,
@@ -51,6 +50,7 @@ import { AiModule } from './modules/ai/ai.module';
     DbHealthModule,
     SharedModule,
     AiModule,
+    PortalModule,
     // ====== @route-section: business-modules END ======
 
     // ⚠️ @route-order: last

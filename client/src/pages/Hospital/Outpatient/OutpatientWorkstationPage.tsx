@@ -119,12 +119,12 @@ export default function OutpatientWorkstationPage() {
               <button
                 key={item.key}
                 onClick={() => setTab(item.key)}
-                className={`flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-[13px] transition ${
+                className={`flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left text-[13px] transition ${
                   tab === item.key ? 'bg-blue-50 font-semibold text-blue-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
                 }`}
               >
-                <span className={tab === item.key ? 'text-blue-600' : 'text-slate-400'}>{item.icon}</span>
-                <span>{item.label}</span>
+                <span className="shrink-0">{item.icon}</span>
+                <span className="truncate whitespace-nowrap">{item.label}</span>
               </button>
             ))}
           </nav>
@@ -169,7 +169,7 @@ export default function OutpatientWorkstationPage() {
                       <button
                         key={item}
                         onClick={() => setFilter(item)}
-                        className="rounded-md px-3 py-1.5 text-[13.5px] transition-colors"
+                        className="h-8 min-w-[68px] rounded-md px-3 text-center text-[13.5px] leading-none transition-colors"
                         style={filter === item ? { backgroundColor: '#0d9488', color: '#fff' } : { color: '#4a5568' }}
                       >
                         {item}
