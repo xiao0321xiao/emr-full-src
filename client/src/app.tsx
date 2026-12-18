@@ -608,8 +608,8 @@ const RoutesComponent = () => {
     </div>
   );
 
-  /* 免责声明仅在心理测评作答页弹出 */
-  const showDisclaimer = /^\/assessment(\/|$)/.test(location.pathname)
+  /* 免责声明只在“进入心理测评列表页”时弹一次；作答/填信息页不再弹 */
+  const showDisclaimer = /^\/assessment-home$/.test(location.pathname)
     || /^\/assessment-batch\//.test(location.pathname);
 
   return (

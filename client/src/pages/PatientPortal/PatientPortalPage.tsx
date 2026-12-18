@@ -417,7 +417,7 @@ interface PortalServiceRequest {
 interface PortalIconItem {
   label: string;
   icon?: ReactNode;
-  image?: string;
+  image?: string | null;
   from?: string;
   to?: string;
   action: () => void;
@@ -1981,22 +1981,33 @@ export default function PatientPortalPage() {
             <section className="bg-white px-4 pb-5 pt-5">
               <h2 className="mb-4 text-[20px] font-bold leading-none text-[#111]">常用功能</h2>
               <div className="grid grid-cols-4 gap-x-1 gap-y-5">
-                {[
+                {([
                   { label: '添加就诊人', image: icAddPatient, action: openAddPatient },
                   { label: '挂号记录', image: icRecords, action: openBind },
                   { label: '缴费记录', image: icPayrecords, action: openBind },
                   { label: '临床试验专区', image: icClinical, action: openBind },
                   { label: '排班查询', image: icSchedule, action: openBind },
                   { label: '电子住院证', image: icCert, action: openBind },
+                  { label: '自助量表检查', image: null, icon: <ClipboardList size={22} />, from: '#6fe0c2', to: '#1fac93', action: () => setView('self-scales') },
                   { label: '健康体检', image: icCheckup, action: openBind },
                   { label: '在线咨询', image: icConsult, action: openBind },
                   { label: '医技预约', image: icTech, action: openBind },
                   { label: '电子发票', image: icInvoice, action: openBind },
                   { label: '电子医保凭证', image: icInsurance, action: openBind },
                   { label: '借病理切片会诊', image: icPathology, action: openBind },
-                ].map((item) => (
+                  { label: '病历复印', image: null, icon: <FileText size={22} />, from: '#ffd57a', to: '#efa21b', action: openBind },
+                  { label: '住院陪护', image: null, icon: <HeartPulse size={22} />, from: '#f9a6b6', to: '#ea5c74', action: openBind },
+                  { label: '门诊预交金退款', image: null, icon: <Wallet size={22} />, from: '#ffd57a', to: '#efa21b', action: openBind },
+                  { label: '停车导航', image: null, icon: <MapPin size={22} />, from: '#8eb7ff', to: '#5c8cf0', action: () => setView('hospital') },
+                ] as PortalIconItem[]).map((item) => (
                   <button key={item.label} type="button" onClick={item.action} className="flex min-h-[78px] flex-col items-center gap-2">
-                    <img src={item.image} alt="" className="h-[52px] w-[52px] object-contain" />
+                    <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center">
+                      {item.image ? (
+                        <img src={item.image} alt="" className="h-[52px] w-[52px] object-contain" />
+                      ) : (
+                        <GradientIcon from={item.from || '#64ddbc'} to={item.to || '#17b89a'}>{item.icon}</GradientIcon>
+                      )}
+                    </span>
                     <span className="text-center text-[11px] leading-tight text-[#333]">{item.label}</span>
                   </button>
                 ))}
@@ -3477,6 +3488,11 @@ export default function PatientPortalPage() {
               </button>
             </div>
           </div>
+          {!patient && (
+            <div className="mx-0 mb-2 bg-[#fff8e6] px-4 py-2.5 text-[12.5px] leading-[1.7] text-[#a86a00]">
+              当前未登录：只能查看已用申请单号绑定的报告。登录后可自动看到本人全部测评与检查报告。
+            </div>
+          )}
           {reportsLoading ? (
             <div className="flex items-center justify-center gap-2 py-20 text-[13px] text-[#999]">
               <Loader2 size={16} className="animate-spin" /> 正在加载报告…
@@ -4501,14 +4517,15 @@ export default function PatientPortalPage() {
     const toggleSelfScale = (key: string) => {
       setSelfScaleSelected((prev) => (prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]));
     };
+    const patientQuery = patient?.name ? `&pname=${encodeURIComponent(patient.name)}` : '';
     const startSelfScales = () => {
       const picked = selfScaleList.filter((item) => selfScaleSelected.includes(item.key)).map((item) => item.key);
       if (picked.length === 0) return;
       if (picked.length === 1) {
-        navigate(`/assessment/${picked[0]}?from=portal`);
+        navigate(`/assessment/${picked[0]}?from=portal${patientQuery}`);
         return;
       }
-      navigate(`/assessment/${picked[0]}?batch=${encodeURIComponent(picked.join(','))}&from=portal`);
+      navigate(`/assessment/${picked[0]}?batch=${encodeURIComponent(picked.join(','))}&from=portal${patientQuery}`);
     };
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-[#333]">
