@@ -820,6 +820,7 @@ export default function PatientPortalPage() {
     return 'home';
   });
   const navigate = useNavigate();
+  const [selfScaleSelected, setSelfScaleSelected] = useState<string[]>([]);
   /* 自助量表检查：患者自评且题库完整的量表 */
   const selfScaleList = useMemo(
     () => SCALE_LIST_FOR_EXAM.filter((item) => {
@@ -3573,7 +3574,7 @@ export default function PatientPortalPage() {
     };
     const groupGender = pickFrom(firstRecord, ['gender']) || patient?.gender || '';
     const groupAge = pickFrom(firstRecord, ['age']) || (patient?.age ? String(patient.age) : '');
-    const groupDoctor = pickFrom(firstRecord, ['doctorName', 'reportDoctor', 'prescribingDoctor', 'creatorName']) || '—';
+    const groupDoctor = pickFrom(firstRecord, ['doctorName', 'reportDoctor', 'prescribingDoctor', 'creatorName']) || '乐可';
     const groupDept = pickFrom(firstRecord, ['department', 'deptName', 'departmentName']) || '精神病学科';
     const groupNo = `ZH${String(first.id || '').replace(/-/g, '').slice(0, 10).toUpperCase()}`;
     const groupTime = lastItem?.createdAt ? String(lastItem.createdAt).slice(0, 19).replace('T', ' ') : '—';
@@ -3657,7 +3658,7 @@ export default function PatientPortalPage() {
       }
       return '';
     };
-    const reportDoctorFinal = exam ? reportDoctor : (assessPick(['doctorName', 'reportDoctor', 'prescribingDoctor', 'creatorName']) || '—');
+    const reportDoctorFinal = exam ? reportDoctor : (assessPick(['doctorName', 'reportDoctor', 'prescribingDoctor', 'creatorName']) || '乐可');
     const reportDeptFinal = exam ? reportDept : (assessPick(['department', 'deptName', 'departmentName']) || '精神病学科');
     const reportNo = exam ? String(exam.id || '').slice(0, 12).toUpperCase() : (assessPick(['reportNo', 'examNo', 'requestNo']) || String(assess?.id || '').slice(0, 8).toUpperCase() || '—');
     const reportGender = exam ? (patient?.gender || '') : (assessPick(['gender']) || patient?.gender || '');
@@ -4497,34 +4498,72 @@ export default function PatientPortalPage() {
   }
 
   if (view === 'self-scales') {
+    const toggleSelfScale = (key: string) => {
+      setSelfScaleSelected((prev) => (prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]));
+    };
+    const startSelfScales = () => {
+      const picked = selfScaleList.filter((item) => selfScaleSelected.includes(item.key)).map((item) => item.key);
+      if (picked.length === 0) return;
+      if (picked.length === 1) {
+        navigate(`/assessment/${picked[0]}?from=portal`);
+        return;
+      }
+      navigate(`/assessment/${picked[0]}?batch=${encodeURIComponent(picked.join(','))}&from=portal`);
+    };
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-[#333]">
-        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-10">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-24">
           <PhoneHeader title="自助量表检查" onBack={() => setView('home')} />
           <div className="bg-white px-4 py-3 text-[12.5px] leading-[1.7] text-[#8a949e]">
-            选择要做的心理量表，按提示作答；提交后自动进入「报告查询」查看本次测评结果。
+            可同时勾选多个量表，按提示逐一作答；全部完成后自动进入「报告查询」，多量表会合并为一份综合测评报告。
           </div>
           <div className="mt-2 space-y-2 px-3">
             {selfScaleList.map((item) => {
               const brief = scaleLibrary[item.key]?.briefIntro;
+              const checked = selfScaleSelected.includes(item.key);
               return (
                 <button
                   key={item.key}
                   type="button"
-                  onClick={() => navigate(`/assessment/${item.key}?from=portal`)}
-                  className="flex w-full items-center gap-3 rounded-[8px] bg-white px-4 py-3.5 text-left active:bg-slate-50"
+                  onClick={() => toggleSelfScale(item.key)}
+                  className={`flex w-full items-center gap-3 rounded-[8px] border px-4 py-3.5 text-left transition-colors ${
+                    checked ? 'border-[#1fac93] bg-[#f2fbf8]' : 'border-transparent bg-white'
+                  }`}
                 >
                   <span className="min-w-0 flex-1">
                     <span className="block text-[15px] font-medium text-[#1f2937]">{item.name}</span>
                     {brief && <span className="mt-1 block text-[12px] leading-[1.6] text-[#9aa4ae]">{brief}</span>}
                   </span>
-                  <ChevronRight size={17} className="shrink-0 text-[#b7bec6]" />
+                  <span
+                    className={`flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-full border ${
+                      checked ? 'border-[#1fac93] bg-[#1fac93] text-white' : 'border-[#d5dbe1] bg-white text-transparent'
+                    }`}
+                  >
+                    <Check size={13} strokeWidth={3} />
+                  </span>
                 </button>
               );
             })}
             {selfScaleList.length === 0 && (
               <div className="py-16 text-center text-[13px] text-[#9aa4ae]">暂无可自助作答的量表</div>
             )}
+          </div>
+        </div>
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#eef1f3] bg-white px-4 py-3">
+          <div className="mx-auto flex max-w-[460px] items-center gap-3">
+            <span className="text-[12.5px] text-[#8a949e]">
+              已选 <b className="text-[#1fac93]">{selfScaleSelected.length}</b> 项
+            </span>
+            <button
+              type="button"
+              disabled={selfScaleSelected.length === 0}
+              onClick={startSelfScales}
+              className={`ml-auto h-[40px] rounded-full px-6 text-[14px] font-medium text-white ${
+                selfScaleSelected.length === 0 ? 'bg-[#c8d3db]' : 'bg-[#1fac93]'
+              }`}
+            >
+              开始测评
+            </button>
           </div>
         </div>
         {toastNode}

@@ -486,7 +486,7 @@ export const AssessmentPage: React.FC = () => {
             saveBatchState(nextState);
             setBatchState(nextState);
             // 跳转到下一个量表，不带 batch 参数（进度已在 sessionStorage）
-            navigate(`/assessment/${nextScale}`);
+            navigate(`/assessment/${nextScale}${fromPatientPortal ? '?from=portal' : ''}`);
             return;
           }
 
