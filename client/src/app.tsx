@@ -106,6 +106,7 @@ const DocumentRecordsPage = React.lazy(() => import('./pages/His/RecordHome/Docu
 const ClinicWorkstationPage = React.lazy(() => import('./pages/His/Outpatient/ClinicWorkstationPage'));
 const ClinicRecordsPage = React.lazy(() => import('./pages/His/Outpatient/ClinicRecordsPage'));
 const ClinicQcPage = React.lazy(() => import('./pages/His/QualityControl/ClinicQcPage'));
+const ModuleLoginGate = React.lazy(() => import('./components/ModuleLoginGate'));
 const DoctorManagementPage = React.lazy(() => import('./pages/His/DoctorManagementPage'));
 const NurseManagementPage = React.lazy(() => import('./pages/His/NurseManagementPage'));
 const TechnicianManagementPage = React.lazy(() => import('./pages/His/TechnicianManagementPage'));
@@ -700,7 +701,7 @@ const RoutesComponent = () => {
           <Route path="qc/clinic-records" element={<ClinicQcPage />} />
           <Route path="record-home" element={<RecordHomePage />} />
           <Route path="documents" element={<DocumentRecordsPage />} />
-          <Route path="doctors" element={<DoctorManagementPage />} />
+          <Route path="doctors" element={<ModuleLoginGate moduleKey="doctor-admin" title="医生档案"><DoctorManagementPage /></ModuleLoginGate>} />
           <Route path="nurses" element={<NurseManagementPage />} />
           <Route path="technicians" element={<TechnicianManagementPage />} />
           <Route path="patients" element={<PatientManagementPage />} />
@@ -1164,7 +1165,7 @@ const RoutesComponent = () => {
             <Route path="patients" element={<AppointmentPatientsPage />} />
             <Route path="no-show" element={<AppointmentNoShowPage />} />
             <Route path="portal-config" element={<PortalConfigPage />} />
-            <Route path="portal-accounts" element={<PortalAccountsPage />} />
+            <Route path="portal-accounts" element={<ModuleLoginGate moduleKey="portal-accounts" title="挂号端账号管理"><PortalAccountsPage /></ModuleLoginGate>} />
           </Route>
           <Route path="medical-affairs" element={<MedicalAffairsLayout />}>
             <Route index element={<Navigate to="docs" replace />} />
