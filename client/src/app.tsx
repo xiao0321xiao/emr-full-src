@@ -607,9 +607,13 @@ const RoutesComponent = () => {
     </div>
   );
 
+  /* 免责声明仅在心理测评作答页弹出 */
+  const showDisclaimer = /^\/assessment(\/|$)/.test(location.pathname)
+    || /^\/assessment-batch\//.test(location.pathname);
+
   return (
     <ThemeProvider>
-      <DisclaimerModal />
+      {showDisclaimer && <DisclaimerModal />}
     <HisAuthProvider>
       <SiteGuard>
         <GlobalAppBar />
