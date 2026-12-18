@@ -42,7 +42,7 @@ import {
 } from 'lucide-react';
 import * as api from '@client/src/api/his';
 import type { HisRegistrationRecord } from '@client/src/api/his';
-import { loginPortalAccount, registerPortalAccount, sendRegisterCode, listPortalServiceRequests, createPortalServiceRequest } from '@client/src/api/patientPortal';
+import { loginPortalAccount, registerPortalAccount, sendRegisterCode, listPortalServiceRequests, createPortalServiceRequest, portalErrorMessage } from '@client/src/api/patientPortal';
 import type { PortalAccount } from '@client/src/api/patientPortal';
 import { invalidateDoctorsCache, useDoctors } from '@client/src/hooks/useDoctors';
 import { loadPortalConfig } from '@client/src/data/patient-portal-config';
@@ -836,6 +836,8 @@ export default function PatientPortalPage() {
   const [activeExamReport, setActiveExamReport] = useState<HisExamRequest | null>(null);
   const [activeAssessmentReport, setActiveAssessmentReport] = useState<ClinicAssessmentResult | null>(null);
   const [assessmentReports, setAssessmentReports] = useState<ClinicAssessmentResult[]>([]);
+  /* 同一份病历里一次开出多个量表时，合并成一份综合报告查看 */
+  const [activeAssessmentGroup, setActiveAssessmentGroup] = useState<ClinicAssessmentResult[] | null>(null);
   const [reportsLoading, setReportsLoading] = useState(false);
   const [reportQuery, setReportQuery] = useState('');
   const [boundReportIds, setBoundReportIds] = useState<string[]>([]);
@@ -1218,7 +1220,7 @@ export default function PatientPortalPage() {
       setBindCountdown(60);
       setToast(result.debugCode ? `邮件发送失败，测试验证码 ${result.debugCode}` : '验证码已发送至邮箱');
     } catch (error) {
-      setBindError(error instanceof Error ? error.message : '验证码发送失败');
+      setBindError(portalErrorMessage(error, '验证码发送失败，请稍后重试'));
     } finally {
       setBindSending(false);
     }
@@ -1252,7 +1254,7 @@ export default function PatientPortalPage() {
       setView('home');
       setToast('登录成功');
     } catch (error) {
-      setLoginError(error instanceof Error ? error.message : '登录失败，请检查邮箱和密码');
+      setLoginError(portalErrorMessage(error, '登录失败，请检查邮箱和密码'));
     } finally {
       setLoginSubmitting(false);
     }
@@ -1295,7 +1297,7 @@ export default function PatientPortalPage() {
       setView('patients');
       setToast('电子健康卡绑定成功');
     } catch (error) {
-      setBindError(error instanceof Error ? error.message : '注册失败，请稍后重试');
+      setBindError(portalErrorMessage(error, '注册失败，请稍后重试'));
     } finally {
       setBindSubmit(false);
     }
@@ -1380,7 +1382,7 @@ export default function PatientPortalPage() {
       setBookingOpen(false);
       setView('payment');
     } catch (error) {
-      const message = error instanceof Error ? error.message : '挂号失败，请稍后重试';
+      const message = portalErrorMessage(error, '挂号失败，请稍后重试');
       setToast(message || '挂号失败，请稍后重试');
     } finally {
       setSubmitting(false);
@@ -3416,6 +3418,19 @@ export default function PatientPortalPage() {
       (item) => boundReportIds.includes(String(item.id)) && !ownReports.some((own) => String(own.id) === String(item.id)),
     );
     const mine = [...boundReports, ...ownReports];
+    /* 同一次就诊（30 分钟内连续开出）的多个量表合并为一份综合报告 */
+    const assessmentGroups: ClinicAssessmentResult[][] = [];
+    [...assessmentReports]
+      .sort((a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime())
+      .forEach((item) => {
+        const time = new Date(item.createdAt || 0).getTime();
+        const last = assessmentGroups[assessmentGroups.length - 1];
+        const lastItem = last && last.length > 0 ? last[last.length - 1] : null;
+        const lastTime = lastItem ? new Date(lastItem.createdAt || 0).getTime() : 0;
+        if (last && lastItem && Math.abs(time - lastTime) <= 30 * 60 * 1000) last.push(item);
+        else assessmentGroups.push([item]);
+      });
+    assessmentGroups.reverse();
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
@@ -3454,20 +3469,38 @@ export default function PatientPortalPage() {
               {assessmentReports.length > 0 && (
                 <>
                   <div className="px-4 pt-1 text-[12.5px] text-[#8b95a1]">测评报告</div>
-                  {assessmentReports.map((report) => {
-                    const createdText = report.createdAt ? String(report.createdAt).slice(0, 16).replace('T', ' ') : '';
+                  {assessmentGroups.map((group) => {
+                    const first = group[0];
+                    const createdText = first.createdAt ? String(first.createdAt).slice(0, 16).replace('T', ' ') : '';
+                    const isGroup = group.length > 1;
+                    const groupScales = group.map((item) => item.scaleName).join('\n');
                     return (
                       <button
-                        key={report.id}
+                        key={isGroup ? `group-${first.id}` : first.id}
                         type="button"
-                        onClick={() => { setActiveAssessmentReport(report); setActiveExamReport(null); setView('report-detail'); }}
+                        onClick={() => {
+                          setActiveAssessmentGroup(isGroup ? group : null);
+                          setActiveAssessmentReport(isGroup ? null : first);
+                          setActiveExamReport(null);
+                          setView('report-detail');
+                        }}
                         className="flex w-full items-start justify-between gap-3 bg-white px-4 py-3.5 text-left"
                       >
                         <div className="min-w-0">
-                          <div className="text-[15px] leading-[1.5] text-[#333]">{report.scaleName}</div>
-                          <div className="mt-1 text-[12px] text-[#999]">{createdText || '—'}{report.resultLevel ? ` · ${report.resultLevel}` : ''}</div>
+                          {isGroup ? (
+                            <>
+                              <div className="text-[15px] leading-[1.5] text-[#333]">综合测评报告<span className="ml-1 text-[12.5px]" style={{ color: '#2aa896' }}>（{group.length} 项量表）</span></div>
+                              <div className="mt-1 whitespace-pre-line text-[12px] leading-[1.6] text-[#999]">{groupScales}</div>
+                              <div className="mt-1 text-[12px] text-[#999]">{createdText || '—'}</div>
+                            </>
+                          ) : (
+                            <>
+                              <div className="text-[15px] leading-[1.5] text-[#333]">{first.scaleName}</div>
+                              <div className="mt-1 text-[12px] text-[#999]">{createdText || '—'}{first.resultLevel ? ` · ${first.resultLevel}` : ''}</div>
+                            </>
+                          )}
                         </div>
-                        <span className="shrink-0 rounded-full bg-[#e8f8f4] px-2 py-[2px] text-[11.5px] text-[#2aa896]">{report.totalScore} 分</span>
+                        <span className="shrink-0 rounded-full bg-[#e8f8f4] px-2 py-[2px] text-[11.5px] text-[#2aa896]">{isGroup ? `${group.length} 项` : `${first.totalScore} 分`}</span>
                         <ChevronRight size={16} className="mt-1 shrink-0 text-slate-300" />
                       </button>
                     );
@@ -3480,6 +3513,7 @@ export default function PatientPortalPage() {
                 const openDetail = () => {
                   setActiveExamReport(report);
                   setActiveAssessmentReport(null);
+                  setActiveAssessmentGroup(null);
                   setView('report-detail');
                 };
                 return (
@@ -3496,6 +3530,79 @@ export default function PatientPortalPage() {
               })}
             </div>
           )}
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'report-detail' && activeAssessmentGroup && activeAssessmentGroup.length > 1) {
+    const group = [...activeAssessmentGroup].sort(
+      (a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime(),
+    );
+    const first = group[0];
+    const lastItem = group[group.length - 1];
+    const firstRecord = first as unknown as Record<string, unknown>;
+    const pickFrom = (record: Record<string, unknown>, keys: string[]): string => {
+      for (let i = 0; i < keys.length; i += 1) {
+        const value = record[keys[i]];
+        if (value !== undefined && value !== null && String(value).trim() !== '') return String(value).trim();
+      }
+      return '';
+    };
+    const groupGender = pickFrom(firstRecord, ['gender']) || patient?.gender || '';
+    const groupAge = pickFrom(firstRecord, ['age']) || (patient?.age ? String(patient.age) : '');
+    const groupDoctor = pickFrom(firstRecord, ['doctorName', 'reportDoctor', 'prescribingDoctor', 'creatorName']) || '—';
+    const groupDept = pickFrom(firstRecord, ['department', 'deptName', 'departmentName']) || '精神病学科';
+    const groupNo = `ZH${String(first.id || '').replace(/-/g, '').slice(0, 10).toUpperCase()}`;
+    const groupTime = lastItem?.createdAt ? String(lastItem.createdAt).slice(0, 19).replace('T', ' ') : '—';
+    const groupSummary = group
+      .map((item) => `${item.scaleName.replace(/（[^）]*）/g, '')} ${item.totalScore} 分${item.resultLevel ? `（${item.resultLevel}）` : ''}`)
+      .join('；');
+    const groupRow = (label: string, value: string, label2: string, value2: string) => (
+      <div className="flex items-start gap-4 text-[15px] leading-[1.9]">
+        <div className="flex w-1/2 min-w-0"><span className="w-[68px] shrink-0 text-[#8b95a1]">{label}</span><span className="min-w-0 flex-1 break-words text-[#333]">{value || '—'}</span></div>
+        <div className="flex w-1/2 min-w-0"><span className="w-[68px] shrink-0 text-[#8b95a1]">{label2}</span><span className="min-w-0 flex-1 break-words text-[#333]">{value2 || '—'}</span></div>
+      </div>
+    );
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
+          <PhoneHeader title="综合测评报告" onBack={() => setView('reports')} />
+          <div className="bg-[#fff6e9] px-4 py-3 text-[13.5px] font-medium leading-[1.7] text-[#f08a24]">
+            此结果仅作参考，最终结果请参看纸质版报告
+          </div>
+          <div className="m-3 rounded-[4px] bg-white px-4 py-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+            <div className="text-center text-[20px] font-semibold leading-[1.45] text-[#222]">综合测评报告（{group.length} 项）</div>
+            <div className="my-3 border-t border-dashed border-[#d9dde3]" />
+            {groupRow('就诊人：', patient?.name || '', '性别：', groupGender)}
+            {groupRow('年龄：', groupAge, '报告医生：', groupDoctor)}
+            {groupRow('检查科室：', groupDept, '综合检查号：', groupNo)}
+            {groupRow('报告时间：', groupTime, '', '')}
+            <div className="my-3 border-t border-dashed border-[#d9dde3]" />
+            <div className="mt-1 text-[17px] font-semibold text-[#222]">测评结果</div>
+            <div className="mt-1 text-[14.5px] leading-[1.9] text-[#666]">{groupSummary}</div>
+            <div className="mt-3 space-y-2">
+              {group.map((item) => (
+                <div key={item.id} className="rounded-[4px] bg-[#f8fafb] px-3 py-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 text-[14px] leading-[1.6] text-[#333]">{item.scaleName}</div>
+                    <div className="shrink-0 text-[13.5px] font-semibold" style={{ color: '#2aa896' }}>
+                      {item.totalScore} 分{item.resultLevel ? ` · ${item.resultLevel}` : ''}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 text-[17px] font-semibold text-[#222]">诊断意见</div>
+            <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">
+              {group.map((item) => `${item.scaleName.replace(/（[^）]*）/g, '')}：${item.resultDiagnosis || '—'}`).join('\n')}
+            </div>
+            <div className="mt-4 text-[17px] font-semibold text-[#222]">建议</div>
+            <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">
+              {Array.from(new Set(group.map((item) => item.resultSuggestion || '—'))).join('\n')}
+            </div>
+          </div>
         </div>
         {toastNode}
       </div>

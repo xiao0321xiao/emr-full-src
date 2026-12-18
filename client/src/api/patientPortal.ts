@@ -30,6 +30,25 @@ export interface PortalAccount {
   patient?: PortalAccountPatient | null;
 }
 
+/** 把接口异常翻译成中文提示，避免把 axios 的英文原文抛给患者 */
+export function portalErrorMessage(error: unknown, fallback: string): string {
+  const err = error as {
+    response?: { status?: number; data?: { error?: { message?: string } } };
+    message?: string;
+  } | null;
+  const status = err?.response?.status;
+  const serverMsg = err?.response?.data?.error?.message;
+  const hasChinese = (text?: string) => !!text && /[\u4e00-\u9fa5]/.test(text);
+  if (status === 401) return hasChinese(serverMsg) ? String(serverMsg) : '邮箱或密码不正确，请重新输入';
+  if (status === 404) return hasChinese(serverMsg) ? String(serverMsg) : '账号不存在，请先申领电子健康卡';
+  if (status === 403) return hasChinese(serverMsg) ? String(serverMsg) : '该账号已被停用，请联系门诊服务台';
+  if (status === 400 || status === 422) return hasChinese(serverMsg) ? String(serverMsg) : '填写的信息有误，请检查后重试';
+  if (typeof status === 'number' && status >= 500) return '服务暂时不可用，请稍后重试';
+  const raw = String(err?.message || '');
+  if (/Network Error|timeout|Failed to fetch|ERR_NETWORK/i.test(raw)) return '网络连接失败，请检查网络后重试';
+  return hasChinese(serverMsg) ? String(serverMsg) : fallback;
+}
+
 export async function sendRegisterCode(payload: { email: string; name: string }): Promise<{ success: boolean; message?: string; error?: string; debugCode?: string }> {
   const res = await http.post('/api/patient-portal/auth/send-code', payload);
   return res.data;

@@ -5,6 +5,7 @@ import {
   deletePortalAccount,
   listPortalAccounts,
   updatePortalAccount,
+  portalErrorMessage,
 } from '@client/src/api/patientPortal';
 import type { PortalAccount } from '@client/src/api/patientPortal';
 import { login as hisLogin } from '@client/src/api/his';
@@ -65,7 +66,7 @@ export default function PortalAccountsPage({ embedded = false }: { embedded?: bo
       const data = await listPortalAccounts();
       setItems(Array.isArray(data?.items) ? data.items : []);
     } catch (err) {
-      setError(err instanceof Error ? err.message : '读取患者账号失败');
+      setError(portalErrorMessage(err, '读取患者账号失败，请稍后重试'));
     } finally {
       setLoading(false);
     }
@@ -104,7 +105,7 @@ export default function PortalAccountsPage({ embedded = false }: { embedded?: bo
       setFormOpen(false);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '新增账号失败');
+      setError(portalErrorMessage(err, '新增账号失败，请稍后重试'));
     } finally {
       setSaving(false);
     }
@@ -115,7 +116,7 @@ export default function PortalAccountsPage({ embedded = false }: { embedded?: bo
       await updatePortalAccount(account.id, { status: account.status === 'active' ? 'disabled' : 'active' });
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '修改账号状态失败');
+      setError(portalErrorMessage(err, '修改账号状态失败，请稍后重试'));
     }
   };
 
@@ -125,7 +126,7 @@ export default function PortalAccountsPage({ embedded = false }: { embedded?: bo
       await deletePortalAccount(account.id);
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '删除账号失败');
+      setError(portalErrorMessage(err, '删除账号失败，请稍后重试'));
     }
   };
 
@@ -140,7 +141,7 @@ export default function PortalAccountsPage({ embedded = false }: { embedded?: bo
       setResetPassword('');
       await load();
     } catch (err) {
-      setError(err instanceof Error ? err.message : '重置密码失败');
+      setError(portalErrorMessage(err, '重置密码失败，请稍后重试'));
     }
   };
 
