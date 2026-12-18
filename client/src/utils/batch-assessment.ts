@@ -103,20 +103,36 @@ export function restoreBatchState(
 
   // URL 有 batch 参数
   if (urlScales.length > 1) {
+    const idx = urlScales.indexOf(currentScaleKey);
+    const sameQueue =
+      !!saved &&
+      saved.scales.length === urlScales.length &&
+      saved.scales.every((s, i) => s === urlScales[i]);
+
     // sessionStorage 中有匹配的队列且当前量表一致 → 恢复进度（刷新场景）
     if (
+      sameQueue &&
       saved &&
-      saved.scales.length === urlScales.length &&
-      saved.scales.every((s, i) => s === urlScales[i]) &&
       saved.currentIndex < saved.scales.length &&
       saved.scales[saved.currentIndex] === currentScaleKey
     ) {
       return saved;
     }
-    // 否则以 URL 为准初始化
+    // 队列一致但下标对不上 → 以当前量表在队列中的位置为准，保留已完成的 recordIds
+    if (sameQueue && saved && idx >= 0) {
+      const state: BatchState = {
+        scales: urlScales,
+        currentIndex: idx,
+        recordIds: Array.isArray(saved.recordIds) ? saved.recordIds.slice(0, idx) : [],
+      };
+      saveBatchState(state);
+      return state;
+    }
+    // 否则以 URL 为准初始化；若 URL 指向的不是第一个量表（例如刷新在第二题），
+    // 下标按当前量表定位，避免答完第二个又被拉回第一个
     const state: BatchState = {
       scales: urlScales,
-      currentIndex: 0,
+      currentIndex: idx >= 0 ? idx : 0,
       recordIds: [],
     };
     saveBatchState(state);
