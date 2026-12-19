@@ -672,9 +672,24 @@ function doctorInPortalDept(
 ): boolean {
   const names = doctor.departments && doctor.departments.length > 0 ? doctor.departments : [doctor.department];
   return names.some((name) => {
-    if (deptName === '精神病学科') return /精神|心理|心身/.test(String(name || ''));
+    if (deptName === '精神病学科') return /精神|心理|心身|psych/i.test(String(name || ''));
     return portalWardKey(name) === portalWardKey(deptName);
   });
+}
+
+/** 精神科亚专科条目统一归并到「精神病学科」，患者端只保留一个入口 */
+const PSYCH_MERGE_DEPT_NAMES = [
+  '精神分裂症科',
+  '精神康复科',
+  '精神围产期科',
+  '精神心理科',
+  '精神药理学',
+  '心理咨询科',
+];
+
+function mergePortalDeptName(name?: string): string {
+  const clean = String(name || '').trim();
+  return PSYCH_MERGE_DEPT_NAMES.includes(clean) ? '精神病学科' : clean;
 }
 
 function formatDateLabel(value?: string): string {
@@ -2603,7 +2618,10 @@ export default function PatientPortalPage() {
     const keyword = departmentKeyword.trim();
     const groupedDepartments = new Map<string, PortalDepartment>();
     departments.forEach((dept) => {
-      const name = /临床心理|精神科/.test(dept.name) ? '精神病学科' : dept.name;
+      /* 精神科各亚专科与各病区统一归并到「精神病学科」一个入口 */
+      const name = /临床心理|精神病学科|^精神科/.test(dept.name)
+        ? '精神病学科'
+        : mergePortalDeptName(dept.name);
       if (!groupedDepartments.has(name)) groupedDepartments.set(name, { ...dept, name });
     });
     const allDepartments = Array.from(groupedDepartments.values());
@@ -2970,7 +2988,22 @@ export default function PatientPortalPage() {
 
   if (view === 'dept-intro') {
     const doctorDeptNames = new Set(allDoctors.map((doctor) => portalWardKey(doctor.department)).filter(Boolean));
-    const introList = departments
+    /* 精神科亚专科（精神分裂症科/精神康复科/精神围产期科/精神心理科/精神药理学/心理咨询科）
+       都归属精神病学科，入口统一合并为「精神病学科」一条 */
+    const mergedDepartments: PortalDepartment[] = [];
+    const mergedKeys = new Set<string>();
+    const orderedDepartments = [
+      ...departments.filter((dept) => dept.name.trim() === '精神病学科'),
+      ...departments.filter((dept) => dept.name.trim() !== '精神病学科'),
+    ];
+    for (const dept of orderedDepartments) {
+      const displayName = mergePortalDeptName(dept.name);
+      const key = portalWardKey(displayName);
+      if (!key || mergedKeys.has(key)) continue;
+      mergedKeys.add(key);
+      mergedDepartments.push(displayName === dept.name ? dept : { ...dept, name: displayName });
+    }
+    const introList = mergedDepartments
       .filter((dept) => {
         if (deptListMode !== 'doctor') return true;
         /* 精神病学科是汇总条目，医师挂在各病区下，必须常驻显示 */

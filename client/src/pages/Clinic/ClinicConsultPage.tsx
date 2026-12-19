@@ -447,10 +447,15 @@ const aiComputeQuantity = (
   const dayNum = Number(String(days || '').replace(/[^\d.]/g, ''));
   if (!dayNum || dayNum <= 0) return undefined;
   const spec = String(specLabel || '');
-  // 规格里「28片 / 20粒 / 10袋」为每盒数量；「10mg*28片」同样取 28
+  // 规格里「28片 / 20粒 / 10袋」为每盒数量；「10mg*28片」同样取 28；
+  // 也兼容「50mg*7」「50mg×7」这类只写乘号后数量的写法
+  let perPack = 0;
   const pack = spec.match(/(\d+)\s*(片|粒|袋|支|贴|枚)/);
-  if (!pack) return undefined;
-  const perPack = Number(pack[1]);
+  if (pack) perPack = Number(pack[1]) || 0;
+  if (!perPack) {
+    const timesPack = spec.match(/[*×xX]\s*(\d+)/);
+    if (timesPack) perPack = Number(timesPack[1]) || 0;
+  }
   if (!perPack) return undefined;
   const freq = String(frequency || '');
   const dose = String(dosage || '');
@@ -461,15 +466,23 @@ const aiComputeQuantity = (
   else if (/每\s*12\s*小时/.test(freq)) perDay = 2;
   else if (/每\s*8\s*小时/.test(freq)) perDay = 3;
   else if (/每\s*6\s*小时/.test(freq)) perDay = 4;
-  else if (/每晚|睡前|每日一次|qd/i.test(freq)) perDay = 1;
+  else if (/每晚|睡前|每日一次|\bq\.?n\b/i.test(freq)) perDay = 1;
+  else if (/\bqid\b|\bq6h\b/i.test(freq)) perDay = 4;
+  else if (/\btid\b|\bq8h\b/i.test(freq)) perDay = 3;
+  else if (/\bbid\b|\bq12h\b/i.test(freq)) perDay = 2;
+  else if (/\bqd\b|\bq\.d\./i.test(freq)) perDay = 1;
   else if (/prn|必要时|按需/i.test(freq)) perDay = 0.5;
   else if (/每周/.test(freq)) perDay = 1 / 7;
   // 单次服几片/粒：剂量写成「2片」「1.5粒」时按片数算；
   // 写成 mg/g 时用规格里的单体制剂含量换算（如 200mg ÷ 25mg/片 = 8 片）
   let perDose = 1;
   const doseUnit = dose.match(/(\d+(?:\.\d+)?)\s*(片|粒|袋|支|贴|枚)/);
+  const doseTimes = dose.match(/[*×xX]\s*(\d+(?:\.\d+)?)\s*$/);
   if (doseUnit) {
     perDose = Number(doseUnit[1]) || 1;
+  } else if (doseTimes) {
+    /* 「50mg×2」表示每次 2 片 */
+    perDose = Number(doseTimes[1]) || 1;
   } else {
     const toMg = (v: number, u: string) => {
       const unit = u.toLowerCase();
@@ -8663,6 +8676,30 @@ const ClinicConsultPage = () => {
                           <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs" aria-hidden="true">▾</span>
                         </div>
                       </div>
+                      {(() => {
+                        /* 折算不出来的原因摆在数量下面，避免填完看不出为什么还是 1 */
+                        const unit = customDrugUnit || '盒';
+                        if (unit === '片' || unit === 'ml') return null;
+                        if (!String(customDrugDuration || '').replace(/[^\d.]/g, '')) return null;
+                        const autoQty = aiComputeQuantity(
+                          customDrugDuration,
+                          customDrugFrequency,
+                          customDrugSpec,
+                          customDrugDosage,
+                        );
+                        if (autoQty) return null;
+                        const text = String(customDrugSpec || '').trim()
+                          ? '规格里要有每盒数量（如 50mg*20片）才能折算盒数'
+                          : '填了规格才能自动折算盒数，例如「50mg*20片」';
+                        return (
+                          <p
+                            className="text-[11px] leading-[1.4] mt-1"
+                            style={{ color: '#c0392b', fontFamily: '"SimSun", "宋体", serif' }}
+                          >
+                            {text}
+                          </p>
+                        );
+                      })()}
                     </div>
                   </div>
                   <button
