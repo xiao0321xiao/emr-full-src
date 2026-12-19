@@ -169,17 +169,11 @@ const buildDrugBlock = (drug: PrescriptionDrug, index: number): { html: string; 
     ? `${drug.quantity}${drug.unit || ''}${drug.specCount ? `[${drug.specCount}]` : ''}`
     : '';
   const brandSpec: string[] = [];
+  // 沿用样张顺序：先方括号里的商品名/厂家，再方括号里的规格。
+  // 自定义药没有商品名，就用医生填的厂家顶在第一位，格式与库内药一致
   if (drug.brandName) brandSpec.push(`[${drug.brandName}]`);
+  else if (drug.manufacturer) brandSpec.push(`[${String(drug.manufacturer).trim()}]`);
   if (drug.spec) brandSpec.push(`[${drug.spec}]`);
-  // 厂家：库内药的规格里多半已带商品名（如「200mg*20片（思瑞康）」），重复就不再印；
-  // 自定义药没有商品名，必须把医生自己填的厂家印出来，否则处方上看不到是哪家
-  if (drug.manufacturer) {
-    const mf = String(drug.manufacturer).trim();
-    const hay = `${drug.brandName || ''}${drug.spec || ''}`;
-    const tokens = mf.split(/[\s·•・,，、/]+/).filter((t) => t.length >= 2);
-    const alreadyShown = tokens.length ? tokens.some((t) => hay.includes(t)) : hay.includes(mf);
-    if (!alreadyShown) brandSpec.push(`（${mf}）`);
-  }
 
   const formText = toChineseForm(drug.form);
   const usageParts: string[] = [];
@@ -275,15 +269,11 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   // 诊断允许换行：覆盖 td 的 nowrap/hidden，长诊断自动折行，不再溢出被裁
   html.push('table.rx-grid td.dx { vertical-align: top; padding-top: 2.2mm; padding-bottom: 2.2mm; font-size: 14pt; white-space: normal; word-break: break-word; overflow: visible; line-height: 1.35; }');
   // R 区：弹性填满，保证页脚贴底
-  // R 区外框不依赖 border：border 会被内部缩放层（transform 生成独立合成层）盖住，
-  // 导致屏幕/打印/导出图片右侧竖线断开或粗细不一；改为铺真实边线条元素，三端渲染都稳定
-  html.push('.rx-body { position: relative; flex: 1 1 auto; min-height: 120mm; overflow: hidden; }');
-  // 边线用 1px 实心块而不是 border：width:0 + border-left 时右侧线会落到容器外 1px，
-  // 被 .rx-body 的 overflow:hidden 裁掉，屏幕/导出图片就整条消失
-  html.push('.rx-edge { position: absolute; top: 0; bottom: 0; width: 1px; background: #000; z-index: 9; pointer-events: none; }');
-  html.push('.rx-edge.l { left: 0; }');
-  // 右侧线占容器最右 1px，与页脚右框线（189.5mm 边界）落在同一像素上，上下不错开
-  html.push('.rx-edge.r { right: 0; }');
+  // 左右竖线直接用 border：与上方患者信息表、下方页脚表同宽（189.5mm）、同为 1px border，
+  // 浏览器会吸附到同一像素列，粗细与上下框线一致；用额外汇线元素会差 1~3px 且亚像素发虚
+  html.push(
+    '.rx-body { position: relative; flex: 1 1 auto; min-height: 120mm; overflow: hidden; box-sizing: border-box; border-left: 1px solid #000; border-right: 1px solid #000; }',
+  );
   html.push('.rx-body .rx-mark { position: absolute; left: 4.4mm; top: 2.3mm; width: 8.75mm; height: 7.58mm; }');
   // R：独占一行，药品从下一行开始（与样张一致）
   // 药味超出单页可用高度时整体等比缩小（含字号与行距），保证打印机只剩一页且内容不被截断
@@ -364,7 +354,6 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
 
   // R 用药区
   html.push('<div class="rx-body">');
-  html.push('<div class="rx-edge l"></div><div class="rx-edge r"></div>');
   html.push('<img class="rx-mark" src="' + RX_MARK_IMAGE + '" alt="" />');
   html.push(`<div class="rx-list">${drugBlocks.join('')}</div>`);
   html.push('</div>');
