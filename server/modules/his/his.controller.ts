@@ -2914,6 +2914,15 @@ export class HisController {
     return this.hisService.refundRegistration(id);
   }
 
+  /* 预约平台/挂号台在后台改状态：取消就诊、取消挂号、恢复待就诊 … */
+  @Patch('registrations/:id/status')
+  async updateRegistrationStatus(
+    @Param('id') id: string,
+    @Body() dto: { status?: string },
+  ): Promise<Record<string, unknown>> {
+    return this.hisService.updateRegistrationStatus(id, String(dto?.status || ''));
+  }
+
   @Delete('registrations/:id')
   async deleteRegistration(@Param('id') id: string): Promise<{ success: boolean }> {
     return this.hisService.deleteRegistration(id);
