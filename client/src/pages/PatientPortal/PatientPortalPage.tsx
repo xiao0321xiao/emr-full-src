@@ -167,7 +167,11 @@ interface PortalClinic {
 }
 
 const PSY_CLINIC_TREE: PortalClinic[] = [
-  { name: '精神科门诊' },
+  {
+    name: '精神科门诊',
+    /* 儿童青少年、老年精神科统一合并到精神病学科（精神科门诊）下，不再单列一级门诊 */
+    children: ['儿童情绪障碍门诊', '青少年心理门诊', '学习困难门诊', '老年认知障碍门诊', '老年情绪障碍门诊'],
+  },
   {
     name: '焦虑抑郁专科门诊',
     children: ['焦虑抑郁专科门诊', '焦虑抑郁中西医联合门诊', '围产期心理健康门诊', '强迫症门诊', '国际医疗部心理咨询/治疗门诊'],
@@ -191,14 +195,6 @@ const PSY_CLINIC_TREE: PortalClinic[] = [
   {
     name: '物质依赖门诊',
     children: ['酒精依赖门诊', '行为成瘾门诊'],
-  },
-  {
-    name: '儿童青少年心理门诊',
-    children: ['儿童情绪障碍门诊', '青少年心理门诊', '学习困难门诊'],
-  },
-  {
-    name: '老年精神科门诊',
-    children: ['老年认知障碍门诊', '老年情绪障碍门诊'],
   },
   {
     name: '心理咨询门诊',
@@ -1111,6 +1107,7 @@ export default function PatientPortalPage() {
   const [paying, setPaying] = useState(false);
   const [toast, setToast] = useState('');
   const [records, setRecords] = useState<HisRegistrationRecord[]>([]);
+  const [historyDoctorNames, setHistoryDoctorNames] = useState<string[]>([]);
   const [recordsLoading, setRecordsLoading] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [certificates, setCertificates] = useState<HospitalCertificate[]>([]);
@@ -1529,6 +1526,15 @@ export default function PatientPortalPage() {
     setExpandedClinic('焦虑抑郁专科门诊');
     setNoticeStage(1);
     setFreeTestChecked(false);
+    /* 只默认放主诊医生（乐可），患者挂过谁的号才把那位医生加进可选列表 */
+    api.listRegistrations()
+      .then((rows) => {
+        const names = (rows || [])
+          .map((item) => String(item.doctor || '').trim())
+          .filter(Boolean);
+        setHistoryDoctorNames(Array.from(new Set(names)));
+      })
+      .catch(() => setHistoryDoctorNames([]));
     setView('departments');
   };
 
@@ -2622,7 +2628,10 @@ export default function PatientPortalPage() {
   }
 
   if (view === 'departments') {
-    const visitedDoctors = doctors.slice(0, 8);
+    /* 默认只显示主诊医生（乐可）；患者挂过谁的号，才把那位医生加进来 */
+    const visitedDoctors = doctors.filter(
+      (doctor) => doctor.name === '乐可' || historyDoctorNames.includes(String(doctor.name || '').trim()),
+    );
     const keyword = departmentKeyword.trim();
     const groupedDepartments = new Map<string, PortalDepartment>();
     departments.forEach((dept) => {
@@ -2704,7 +2713,7 @@ export default function PatientPortalPage() {
               {deptSideMode === 'history' && (
                 <div>
                   <div className="px-4 pt-4 text-[13px]" style={{ color: '#35c6b1' }}>挂过的医生</div>
-                  {(visitedDoctors.length ? visitedDoctors : doctors.slice(0, 8)).filter(doctorVisible).map((doctor) => (
+                  {visitedDoctors.filter(doctorVisible).map((doctor) => (
                     <button
                       key={`history-${doctor.id}`}
                       type="button"

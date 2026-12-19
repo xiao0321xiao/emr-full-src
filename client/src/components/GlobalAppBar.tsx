@@ -17,13 +17,54 @@ export const GlobalAppBar: React.FC = () => {
   const navigate = useNavigate();
   const location = useLocation();
   const [now, setNow] = useState<Date>(() => new Date());
-  const [appVersion, setAppVersion] = useState<string>('2.3.0');
+  const [appVersion, setAppVersion] = useState<string>('2.2.3');
   const [hasUpdate, setHasUpdate] = useState<boolean>(false);
+  const [updateCheckState, setUpdateCheckState] = useState<'checking' | 'latest' | 'error' | 'needtoken' | 'disabled'>('checking');
+  const [updateCheckError, setUpdateCheckError] = useState<string>('');
+  const [checkingAgain, setCheckingAgain] = useState<boolean>(false);
   const [updateInfo, setUpdateInfo] = useState<{ latest: string; notes: string; url: string; mandatory: boolean } | null>(null);
   const [updateOpen, setUpdateOpen] = useState<boolean>(false);
   const [updatePhase, setUpdatePhase] = useState<'idle' | 'downloading' | 'ready' | 'error'>('idle');
   const [updatePercent, setUpdatePercent] = useState<number>(0);
   const [updateMessage, setUpdateMessage] = useState<string>('');
+
+  const [shellAvailable, setShellAvailable] = useState<boolean | null>(null);
+
+  /* 检查更新：区分「确实是最新」与「检查失败」，失败时不能谎报已是最新 */
+  const checkUpdate = React.useCallback(async () => {
+    try {
+      const r = await fetch('/__shell/update/check', { cache: 'no-store' });
+      if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      const j = await r.json();
+      if (j?.disabled) { setUpdateCheckState('disabled'); setHasUpdate(false); return; }
+      const has = Boolean(j?.update || j?.hasUpdate);
+      setHasUpdate(has);
+      if (has) {
+        setUpdateInfo({
+          latest: String(j?.latest || ''),
+          notes: String(j?.notes || ''),
+          url: String(j?.url || ''),
+          mandatory: j?.mandatory !== false,
+        });
+        setUpdateCheckState('latest');
+        setUpdateCheckError('');
+        setUpdateOpen(true);
+        return;
+      }
+      if (j?.error || j?.needToken) {
+        setUpdateCheckState(j?.needToken ? 'needtoken' : 'error');
+        setUpdateCheckError(String(j?.error || '未配置更新令牌'));
+        return;
+      }
+      setUpdateCheckState('latest');
+      setUpdateCheckError('');
+    } catch (e) {
+      setUpdateCheckState('error');
+      setUpdateCheckError(e instanceof Error ? e.message : String(e));
+    } finally {
+      setCheckingAgain(false);
+    }
+  }, []);
 
   useEffect(() => {
     let cancelled = false;
@@ -32,31 +73,23 @@ export const GlobalAppBar: React.FC = () => {
         const r = await fetch('/__shell/version', { cache: 'no-store' });
         if (r.ok) {
           const j = await r.json();
-          if (!cancelled && j?.version) setAppVersion(String(j.version));
-        }
-      } catch { /* 网页端没有该接口，忽略 */ }
-      try {
-        const r = await fetch('/__shell/update/check', { cache: 'no-store' });
-        if (r.ok) {
-          const j = await r.json();
-          if (!cancelled) {
-            const has = Boolean(j?.update || j?.hasUpdate);
-            setHasUpdate(has);
-            if (has) {
-              setUpdateInfo({
-                latest: String(j?.latest || ''),
-                notes: String(j?.notes || ''),
-                url: String(j?.url || ''),
-                mandatory: j?.mandatory !== false,
-              });
-              setUpdateOpen(true);
-            }
+          if (!cancelled && j?.version) {
+            setAppVersion(String(j.version));
+            setShellAvailable(true);
+          } else if (!cancelled) {
+            setShellAvailable(false);
           }
+        } else if (!cancelled) {
+          setShellAvailable(false);
         }
-      } catch { /* ignore */ }
+      } catch { /* 网页端没有该接口，忽略 */
+        if (!cancelled) setShellAvailable(false);
+      }
+      if (cancelled) return;
+      await checkUpdate();
     })();
     return () => { cancelled = true; };
-  }, []);
+  }, [checkUpdate]);
 
   useEffect(() => {
     const timer = window.setInterval(() => setNow(new Date()), 1000);
@@ -277,10 +310,42 @@ export const GlobalAppBar: React.FC = () => {
               <Download size={11} />
               有新版本 {updateInfo?.latest ? `v${updateInfo.latest}` : ''}
             </button>
-          ) : (
+          ) : shellAvailable === false ? null : updateCheckState === 'latest' ? (
             <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 11, color: 'rgba(255,255,255,.78)' }}>
               <Download size={11} />
               已是最新
+            </span>
+          ) : updateCheckState === 'disabled' ? (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 11, color: 'rgba(255,255,255,.6)' }}>
+              <Download size={11} />
+              自动更新已停用
+            </span>
+          ) : updateCheckState === 'error' ? (
+            <button
+              type="button"
+              onClick={() => { if (checkingAgain) return; setCheckingAgain(true); setUpdateCheckState('checking'); void checkUpdate(); }}
+              title={`检查更新失败${updateCheckError ? '：' + updateCheckError : ''}，点击重试`}
+              style={{
+                display: 'inline-flex', alignItems: 'center', gap: 4,
+                fontSize: 11, padding: '1px 8px', borderRadius: 9, cursor: 'pointer',
+                color: '#ffe4c2', background: 'rgba(255,255,255,.14)', border: '1px solid rgba(255,214,170,.65)',
+              }}
+            >
+              <Download size={11} />
+              检查更新失败，点击重试
+            </button>
+          ) : updateCheckState === 'needtoken' ? (
+            <span
+              title={updateCheckError || '需要在客户端配置 GitHub 只读令牌才能检查更新'}
+              style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 11, color: '#ffe4c2' }}
+            >
+              <Download size={11} />
+              未配置更新令牌
+            </span>
+          ) : (
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, fontSize: 11, color: 'rgba(255,255,255,.6)' }}>
+              <Download size={11} />
+              检查更新中…
             </span>
           )}
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontVariantNumeric: 'tabular-nums' }}>

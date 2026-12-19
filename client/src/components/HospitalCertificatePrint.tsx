@@ -84,10 +84,10 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               color: '#000',
               letterSpacing: '2px',
               lineHeight: 1.3,
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              paddingRight: 120,
-              paddingLeft: 120,
+              textAlign: 'center',
+              whiteSpace: 'nowrap',
+              paddingRight: 0,
+              paddingLeft: 0,
             }}
           >
             奶龙国奶蛙市第一人民医院
@@ -101,10 +101,10 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               color: '#000',
               letterSpacing: '1.5px',
               lineHeight: 1.4,
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              paddingRight: 120,
-              paddingLeft: '122px',
+              textAlign: 'center',
+              whiteSpace: 'nowrap',
+              paddingRight: 0,
+              paddingLeft: 0,
               marginTop: 4,
             }}
           >

@@ -1325,7 +1325,7 @@ export default function AdmissionPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
   img { max-width: 100%; }
 
-  /* 表头：无院徽，中文居中大字，英文等宽 */
+  /* 表头：无院徽，中文名与英文名各占一行、都不许折行 */
   .hc-header {
     display: flex;
     flex-direction: column;
@@ -1334,30 +1334,31 @@ export default function AdmissionPage() {
   }
   .hc-cn-name {
     font-family: SimHei, "微软雅黑", "黑体", sans-serif;
-    font-size: 32px;
+    font-size: 30px;
     font-weight: bold;
     color: #000;
-    letter-spacing: 4px;
+    letter-spacing: 3px;
     line-height: 1.25;
     text-align: center;
     white-space: nowrap;
-    /* 中文 10 字 × 32px + 9 × 4px 字距 ≈ 356px */
-    width: 356px;
+    word-break: keep-all;
+    width: max-content;
+    max-width: 100%;
   }
   .hc-en-name {
     font-family: 'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
-    font-size: 15px;
+    font-size: 13.5px;
     font-weight: 500;
     font-style: italic;
     color: #000;
-    line-height: 1.3;
+    line-height: 1.4;
     margin-top: 3px;
-    /* 两端对齐实现与中文等宽 */
-    text-align: justify;
-    text-align-last: justify;
-    width: 356px;
-    height: 21px;
+    letter-spacing: 0.8px;
+    text-align: center;
     white-space: nowrap;
+    word-break: keep-all;
+    width: max-content;
+    max-width: 100%;
   }
 
   /* 标题行 */
