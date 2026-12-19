@@ -532,6 +532,23 @@ export class HisService implements OnModuleInit {
     if (added > 0) {
       this.logger.log(`HIS app_users 表已新增 ${added} 个扩展列`);
     }
+
+    // 医生「擅长」是长文本（一份完整擅长介绍常达数百字），specialty 原本是 VARCHAR(200)，
+    // 超长时 PostgreSQL 直接拒绝写入，前端只能看到“保存失败”。这里幂等扩到 TEXT。
+    try {
+      const spResult = await this.db.execute(sql`
+        SELECT data_type FROM information_schema.columns
+        WHERE table_name = 'app_users' AND column_name = 'specialty' AND table_schema = 'public'
+      `);
+      const spRows = (spResult as unknown as { rows: { data_type?: string }[] }).rows ?? [];
+      const spType = spRows[0]?.data_type;
+      if (spType && spType !== 'text') {
+        await this.db.execute(sql`ALTER TABLE app_users ALTER COLUMN specialty TYPE TEXT`);
+        this.logger.log('HIS app_users.specialty 已扩容为 TEXT');
+      }
+    } catch (err) {
+      this.logger.warn('specialty 扩容跳过: ' + (err as Error).message);
+    }
   }
 
   // 确保 clinic_records 表有质控相关列（幂等，列已存在时跳过）
