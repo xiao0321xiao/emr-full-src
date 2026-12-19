@@ -123,6 +123,109 @@ const DRUG_KEY_TO_GENERIC_NAME: Record<string, string> = {
   'st-johns-wort': '圣约翰草',
 };
 
+/**
+ * 处方笺用的「通用名全称」：含酸根/盐基与剂型后缀，与药房发药名称一致。
+ * 只在处方笺、纸质单据上使用；界面检索仍用短名。
+ */
+const DRUG_KEY_TO_FULL_NAME: Record<string, string> = {
+  'sodium-valproate': '丙戊酸钠片',
+  'magnesium-valproate': '丙戊酸镁缓释片',
+  'sodium-valproate-extended': '丙戊酸钠缓释片',
+  olanzapine: '奥氮平片',
+  risperidone: '利培酮片',
+  'risperidone-tablet': '利培酮片',
+  quetiapine: '富马酸喹硫平片',
+  aripiprazole: '阿立哌唑片',
+  paliperidone: '帕利哌酮缓释片',
+  clozapine: '氯氮平片',
+  ziprasidone: '盐酸齐拉西酮胶囊',
+  lurasidone: '盐酸鲁拉西酮片',
+  blonanserin: '布南色林片',
+  brexpiprazole: '布瑞哌唑片',
+  cariprazine: '盐酸卡利拉嗪胶囊',
+  haloperidol: '氟哌啶醇片',
+  chlorpromazine: '盐酸氯丙嗪片',
+  perphenazine: '奋乃静片',
+  sulpiride: '舒必利片',
+  'lithium-carbonate': '碳酸锂片',
+  carbamazepine: '卡马西平片',
+  oxcarbazepine: '奥卡西平片',
+  lamotrigine: '拉莫三嗪片',
+  topiramate: '托吡酯片',
+  gabapentin: '加巴喷丁胶囊',
+  fluoxetine: '盐酸氟西汀胶囊',
+  sertraline: '盐酸舍曲林片',
+  'sertraline-hydrochloride': '盐酸舍曲林片',
+  paroxetine: '盐酸帕罗西汀片',
+  fluvoxamine: '马来酸氟伏沙明片',
+  citalopram: '氢溴酸西酞普兰片',
+  escitalopram: '草酸艾司西酞普兰片',
+  venlafaxine: '盐酸文拉法辛缓释胶囊',
+  duloxetine: '盐酸度洛西汀肠溶胶囊',
+  mirtazapine: '米氮平片',
+  trazodone: '盐酸曲唑酮片',
+  bupropion: '盐酸安非他酮缓释片',
+  amitriptyline: '盐酸阿米替林片',
+  clomipramine: '盐酸氯米帕明片',
+  diazepam: '地西泮片',
+  alprazolam: '阿普唑仑片',
+  lorazepam: '劳拉西泮片',
+  clonazepam: '氯硝西泮片',
+  estazolam: '艾司唑仑片',
+  zolpidem: '酒石酸唑吡坦片',
+  zopiclone: '佐匹克隆片',
+  eszopiclone: '右佐匹克隆片',
+  buspirone: '盐酸丁螺环酮片',
+  hydroxyzine: '盐酸羟嗪片',
+  propranolol: '盐酸普萘洛尔片',
+  benzhexol: '苯海索片',
+  omeprazole: '奥美拉唑肠溶胶囊',
+  esomeprazole: '艾司奥美拉唑镁肠溶片',
+  pantoprazole: '泮托拉唑钠肠溶片',
+  lansoprazole: '兰索拉唑肠溶片',
+  rabeprazole: '雷贝拉唑钠肠溶片',
+  mosapride: '枸橼酸莫沙必利片',
+  itopride: '盐酸伊托必利片',
+  domperidone: '多潘立酮片',
+  metformin: '盐酸二甲双胍片',
+  atorvastatin: '阿托伐他汀钙片',
+  rosuvastatin: '瑞舒伐他汀钙片',
+  simvastatin: '辛伐他汀片',
+  amlodipine: '苯磺酸氨氯地平片',
+  nifedipine: '硝苯地平控释片',
+  metoprolol: '酒石酸美托洛尔片',
+  aspirin: '阿司匹林肠溶片',
+  clopidogrel: '硫酸氢氯吡格雷片',
+  warfarin: '华法林钠片',
+  levothyroxine: '左甲状腺素钠片',
+  prednisolone: '泼尼松龙片',
+  dexamethasone: '地塞米松片',
+  ibuprofen: '布洛芬缓释胶囊',
+  diclofenac: '双氯芬酸钠缓释片',
+  celecoxib: '塞来昔布胶囊',
+  pregabalin: '普瑞巴林胶囊',
+  memantine: '盐酸美金刚片',
+  donepezil: '盐酸多奈哌齐片',
+  rivastigmine: '卡巴拉汀胶囊',
+  galantamine: '氢溴酸加兰他敏片',
+  atomoxetine: '盐酸托莫西汀胶囊',
+  methylphenidate: '盐酸哌甲酯片',
+  modafinil: '莫达非尼片',
+  melatonin: '褪黑素片',
+  'folic-acid': '叶酸片',
+  'vitamin-b1': '维生素B1片',
+  'vitamin-b6': '维生素B6片',
+  'vitamin-b12': '维生素B12片',
+  'vitamin-c': '维生素C片',
+  'vitamin-e': '维生素E软胶囊',
+  mupirocin: '莫匹罗星软膏',
+  lactulose: '乳果糖口服溶液',
+  diosmin: '地奥司明片',
+  'potassium-permanganate': '高锰酸钾片',
+  'testosterone-undecanoate': '十一酸睾酮软胶囊',
+  'mayinglong-hemorrhoid': '马应龙麝香痔疮膏',
+};
+
 export function getCustomClinicDrugName(
   drugKey: string,
 ): string | undefined {
@@ -205,6 +308,22 @@ export function getDrugDisplayName(
 
   // 5. 兜底：返回 drugName 或原 key
   return drugName || drugKey || '';
+}
+
+/**
+ * 处方笺用全称：优先「含盐基 + 剂型」的通用名（草酸艾司西酞普兰片），
+ * 没有收录时回落短名（艾司西酞普兰）。
+ */
+export function getDrugFullName(drugKey: string, drugName?: string): string {
+  const rawKey = (drugKey || '').trim().toLowerCase();
+  if (rawKey && !/[\u4e00-\u9fa5]/.test(rawKey)) {
+    if (DRUG_KEY_TO_FULL_NAME[rawKey]) return DRUG_KEY_TO_FULL_NAME[rawKey];
+    const withoutCustom = rawKey.replace(/^custom-(drug-)?/, '');
+    if (DRUG_KEY_TO_FULL_NAME[withoutCustom]) return DRUG_KEY_TO_FULL_NAME[withoutCustom];
+    const spaceKey = rawKey.replace(/-/g, ' ');
+    if (DRUG_KEY_TO_FULL_NAME[spaceKey]) return DRUG_KEY_TO_FULL_NAME[spaceKey];
+  }
+  return getDrugDisplayName(drugKey, drugName);
 }
 
 export default getDrugDisplayName;
