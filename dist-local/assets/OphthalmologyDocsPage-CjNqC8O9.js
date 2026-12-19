@@ -1,0 +1,1 @@
+import{ms as o}from"./vendor-CtJxKnDf.js";import{t}from"./CategoryDocList-C8F2sbLQ.js";var s=o();function e(){return(0,s.jsx)(t,{title:"眼科医学文书",docIds:[191],basePath:"/hospital/ophthalmology/docs",showCategoryTabs:!1})}export{e as default};

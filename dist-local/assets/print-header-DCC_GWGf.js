@@ -1,0 +1,1 @@
+import{r as A,t as a}from"./DocumentPrintHeader-KgINilVW.js";var S="奶龙国奶蛙市第一人民医院",l="NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL",H=a,_=a;function m(r){const{emblemUrl:t,hospitalName:E=S,hospitalEn:e=l,title:i,showDivider:s=!0}=r;return A({emblemUrl:t,hospitalName:E,hospitalEnName:e,title:i,showDivider:s})}export{m as a,H as i,S as n,_ as r,l as t};

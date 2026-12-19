@@ -1,1 +1,0 @@
-import{ms as o}from"./vendor-CtJxKnDf.js";import{t}from"./CategoryDocList-D1--tgky.js";var s=o();function e(){return(0,s.jsx)(t,{title:"病理科文书",docIds:[144,145,146,147],basePath:"/hospital/pacs/pathology-docs",showCategoryTabs:!1})}export{e as default};

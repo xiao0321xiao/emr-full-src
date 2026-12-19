@@ -438,6 +438,7 @@ export default function DoctorManagementPage() {
                         )}
                       </TableCell>
                       <TableCell className="text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1">
                         <Button variant="ghost" size="sm" onClick={() => openEdit(doctor)}>
                           <Edit2 className="w-3.5 h-3.5 mr-1" />
                           编辑
@@ -460,6 +461,7 @@ export default function DoctorManagementPage() {
                            <Trash2 className="w-3.5 h-3.5 mr-1" />
                            删除
                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}

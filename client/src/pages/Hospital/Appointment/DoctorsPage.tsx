@@ -12,6 +12,7 @@ import {
   ChevronDown,
   ChevronUp,
   MapPin,
+  Pencil,
 } from 'lucide-react';
 import { Badge } from '@client/src/components/ui/badge';
 import { Input } from '@client/src/components/ui/input';
@@ -19,18 +20,55 @@ import {
   Dialog,
   DialogContent,
 } from '@client/src/components/ui/dialog';
-import { useDoctors } from '@client/src/hooks/useDoctors';
+import { useDoctors, invalidateDoctorsCache } from '@client/src/hooks/useDoctors';
+import { updateUser } from '@client/src/api/his';
+import { toast } from 'sonner';
 import type { Doctor } from '@client/src/data/doctors';
 import { useSchedules } from './storage';
 
 export default function DoctorsPage() {
-  const { doctors, loading } = useDoctors();
+  const { doctors, loading, refresh } = useDoctors();
   const { schedules } = useSchedules();
   const [keyword, setKeyword] = useState('');
   const [selectedDoctor, setSelectedDoctor] = useState<Doctor | null>(null);
   const [profileTab, setProfileTab] = useState<'register' | 'intro'>('intro');
   const [bioExpanded, setBioExpanded] = useState(false);
   const [activeDept, setActiveDept] = useState('全部');
+  /* 出诊医生档案内联编辑：擅长、介绍 */
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [editSpecialty, setEditSpecialty] = useState('');
+  const [editBio, setEditBio] = useState('');
+  const [savingProfile, setSavingProfile] = useState(false);
+
+  const startEditProfile = () => {
+    setEditSpecialty(selectedDoctor?.specialty || '');
+    setEditBio(selectedDoctor?.bio || '');
+    setEditingProfile(true);
+  };
+
+  const saveProfile = async () => {
+    if (!selectedDoctor) return;
+    setSavingProfile(true);
+    try {
+      await updateUser(selectedDoctor.id, {
+        specialty: editSpecialty.trim(),
+        introduction: editBio.trim(),
+      } as never);
+      invalidateDoctorsCache();
+      await refresh();
+      setSelectedDoctor({
+        ...selectedDoctor,
+        specialty: editSpecialty.trim(),
+        bio: editBio.trim(),
+      });
+      setEditingProfile(false);
+      toast.success('擅长与介绍已保存');
+    } catch {
+      toast.error('保存失败，请稍后重试');
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   // 按科室分组
   const deptGroups = useMemo(() => {
@@ -289,33 +327,86 @@ export default function DoctorsPage() {
 
               {profileTab === 'intro' ? (
                 <div className="px-5 pb-6 sm:px-7 sm:pb-7">
-                  <section className="pt-5">
+                  <div className="pt-4 flex items-center justify-end gap-2">
+                    {editingProfile ? (
+                      <>
+                        <button
+                          type="button"
+                          disabled={savingProfile}
+                          onClick={() => setEditingProfile(false)}
+                          className="rounded-md border border-[#dfe5e9] px-3 py-1 text-[13px] text-[#5d6a74] hover:bg-[#f5f8f9] disabled:opacity-50"
+                        >
+                          取消
+                        </button>
+                        <button
+                          type="button"
+                          disabled={savingProfile}
+                          onClick={() => void saveProfile()}
+                          className="rounded-md bg-[#3fbfa9] px-3 py-1 text-[13px] font-medium text-white hover:bg-[#35ab97] disabled:opacity-50"
+                        >
+                          {savingProfile ? '保存中…' : '保存'}
+                        </button>
+                      </>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={startEditProfile}
+                        className="inline-flex items-center gap-1 rounded-md border border-[#dfe5e9] px-3 py-1 text-[13px] text-[#2f9e8e] hover:bg-[#f2faf8]"
+                      >
+                        <Pencil size={13} /> 编辑擅长与介绍
+                      </button>
+                    )}
+                  </div>
+
+                  <section className="pt-3">
                     <h4 className="text-[16px] font-bold text-[#222b33] sm:text-[18px]">擅长</h4>
-                    <p className="mt-2 text-[13px] leading-7 text-[#4d5963] sm:text-[14px] sm:leading-8">
-                      {selectedDoctor.specialty || '常见病与多发病诊治'}
-                    </p>
+                    {editingProfile ? (
+                      <textarea
+                        value={editSpecialty}
+                        onChange={(e) => setEditSpecialty(e.target.value)}
+                        rows={2}
+                        className="mt-2 w-full rounded-md border border-[#dfe5e9] px-3 py-2 text-[13px] leading-6 text-[#33404a] outline-none focus:border-[#3fbfa9]"
+                        placeholder="如：双相情感障碍、精神分裂症"
+                      />
+                    ) : (
+                      <p className="mt-2 text-[13px] leading-7 text-[#4d5963] sm:text-[14px] sm:leading-8">
+                        {selectedDoctor.specialty || '常见病与多发病诊治'}
+                      </p>
+                    )}
                   </section>
 
                   <div className="my-4 h-px bg-[#e8ecef]" />
 
                   <section>
                     <h4 className="text-[16px] font-bold text-[#222b33] sm:text-[18px]">介绍</h4>
-                    <p className="mt-2 text-justify text-[13px] leading-7 text-[#4d5963] sm:text-[14px] sm:leading-8">
-                      {bioExpanded ? profileBio : profileBioPreview}
-                    </p>
-                    {profileBio.length > 330 && (
-                      <button
-                        type="button"
-                        onClick={() => setBioExpanded((v) => !v)}
-                        className="mt-2 inline-flex items-center gap-1 text-[13px] font-medium text-[#2f9e8e] hover:text-[#268578]"
-                      >
-                        {bioExpanded ? '收起全文' : '展开全文'}
-                        {bioExpanded ? (
-                          <ChevronUp className="h-4 w-4" />
-                        ) : (
-                          <ChevronDown className="h-4 w-4" />
+                    {editingProfile ? (
+                      <textarea
+                        value={editBio}
+                        onChange={(e) => setEditBio(e.target.value)}
+                        rows={8}
+                        className="mt-2 w-full rounded-md border border-[#dfe5e9] px-3 py-2 text-[13px] leading-6 text-[#33404a] outline-none focus:border-[#3fbfa9]"
+                        placeholder="医生简介、学术任职、论文与获奖等"
+                      />
+                    ) : (
+                      <>
+                        <p className="mt-2 text-justify text-[13px] leading-7 text-[#4d5963] sm:text-[14px] sm:leading-8">
+                          {bioExpanded ? profileBio : profileBioPreview}
+                        </p>
+                        {profileBio.length > 330 && (
+                          <button
+                            type="button"
+                            onClick={() => setBioExpanded((v) => !v)}
+                            className="mt-2 inline-flex items-center gap-1 text-[13px] font-medium text-[#2f9e8e] hover:text-[#268578]"
+                          >
+                            {bioExpanded ? '收起全文' : '展开全文'}
+                            {bioExpanded ? (
+                              <ChevronUp className="h-4 w-4" />
+                            ) : (
+                              <ChevronDown className="h-4 w-4" />
+                            )}
+                          </button>
                         )}
-                      </button>
+                      </>
                     )}
                   </section>
 

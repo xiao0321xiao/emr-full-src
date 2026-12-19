@@ -1,1 +1,0 @@
-import{ms as t}from"./vendor-CtJxKnDf.js";import{t as e}from"./CategoryDocList-D1--tgky.js";var r=t();function s(){return(0,r.jsx)(e,{title:"门急诊文书",categories:["门急诊病历"],basePath:"/hospital/emr/outpatient-docs",showCategoryTabs:!1})}export{s as default};
