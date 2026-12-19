@@ -26,6 +26,42 @@ let icd11LoadingPromise: Promise<IcdEntry[]> | null = null;
 let icd11LoadError: Error | null = null;
 let cachedAll: IcdEntry[] | null = null;
 
+/* ---- 搜索性能优化 ----
+ * 门诊「选择诊断」每敲一个字都会走一遍全库（ICD-10 1 万 + ICD-11 3.5 万）匹配，
+ * 原实现对每条记录现算 toLowerCase()，一次输入就是近十万次字符串分配，输入明显卡顿。
+ * 这里做两件事：① 每条记录的小写形式算一次就缓存；② 相同关键词的结果整体缓存。
+ */
+interface IcdLowerEntry {
+  code: string;
+  name: string;
+  py: string;
+}
+const lowerCache = new WeakMap<IcdEntry, IcdLowerEntry>();
+
+function lowerOf(entry: IcdEntry): IcdLowerEntry {
+  let cached = lowerCache.get(entry);
+  if (!cached) {
+    cached = {
+      code: entry.code.toLowerCase(),
+      name: entry.name.toLowerCase(),
+      py: entry.py ? entry.py.toLowerCase() : '',
+    };
+    lowerCache.set(entry, cached);
+  }
+  return cached;
+}
+
+const SEARCH_CACHE_MAX = 200;
+const searchResultCache = new Map<string, IcdEntry[]>();
+
+/* 合并后的检索数组（ICD-10 + ICD-11），库未变时复用 */
+let combinedCache: { a: IcdEntry[]; b: IcdEntry[]; list: IcdEntry[] } | null = null;
+
+function clearSearchResultCache(): void {
+  searchResultCache.clear();
+  combinedCache = null;
+}
+
 function getBaseUrl(): string {
   const baseEl = document.querySelector('base');
   if (baseEl && baseEl.href) {
@@ -74,6 +110,8 @@ export function loadIcd10(): Promise<IcdEntry[]> {
           key: `icd10:${code}`,
         }));
       cachedIcd10 = [...baseEntries, ...extraEntries];
+      clearSearchResultCache();
+      cachedAll = null;
       icd10LoadingPromise = null;
       return cachedIcd10;
     })
@@ -403,13 +441,20 @@ const searchAliases: Record<string, string[]> = {
 };
 
 // 根据别名扩展搜索关键词（将别名映射到对应编码的名称）
+let aliasEntryCache: Array<{ lower: string; codes: string[] }> | null = null;
 function expandKeywordByAlias(keyword: string): string[] {
   const lower = keyword.trim().toLowerCase();
   if (!lower) return [];
+  if (!aliasEntryCache) {
+    aliasEntryCache = Object.entries(searchAliases).map(([alias, codes]) => ({
+      lower: alias.toLowerCase(),
+      codes,
+    }));
+  }
   const expanded: string[] = [];
-  for (const [alias, codes] of Object.entries(searchAliases)) {
-    if (alias.toLowerCase().includes(lower) || lower.includes(alias.toLowerCase())) {
-      expanded.push(...codes);
+  for (const item of aliasEntryCache) {
+    if (item.lower.includes(lower) || lower.includes(item.lower)) {
+      expanded.push(...item.codes);
     }
   }
   return expanded;
@@ -461,6 +506,7 @@ export function loadIcd11(): Promise<IcdEntry[]> {
       cachedIcd11 = Array.from(baseMap.values());
       icd11LoadingPromise = null;
       cachedAll = null;
+      clearSearchResultCache();
       return cachedIcd11;
     })
     .catch((err) => {
@@ -519,10 +565,14 @@ export function searchIcd(keyword: string, options: SearchOptions = {}): IcdEntr
 
   const kw = keyword.trim().toLowerCase();
   const isPureLetters = /^[a-zA-Z]+$/.test(kw);
-  
+
+  const cacheKey = `${version}|${limit}|${kw}`;
+  const cachedResult = searchResultCache.get(cacheKey);
+  if (cachedResult) return cachedResult;
+
   let icd10Entries: IcdEntry[] = [];
   let icd11Entries: IcdEntry[] = [];
-  
+
   if (version === 'ICD-10' || version === 'all') {
     if (cachedIcd10) {
       icd10Entries = cachedIcd10;
@@ -533,8 +583,17 @@ export function searchIcd(keyword: string, options: SearchOptions = {}): IcdEntr
   if (version === 'ICD-11' || version === 'all') {
     icd11Entries = transformIcd11();
   }
-  
-  const entries = [...icd10Entries, ...icd11Entries];
+
+  /* 合并数组按引用缓存：库没变就不重建 4.6 万元的数组 */
+  let entries: IcdEntry[];
+  if (combinedCache && combinedCache.a === icd10Entries && combinedCache.b === icd11Entries) {
+    entries = combinedCache.list;
+  } else {
+    entries = icd10Entries.length === 0
+      ? icd11Entries
+      : (icd11Entries.length === 0 ? icd10Entries : [...icd10Entries, ...icd11Entries]);
+    combinedCache = { a: icd10Entries, b: icd11Entries, list: entries };
+  }
   if (entries.length === 0) return [];
 
   // 别名扩展匹配
@@ -552,8 +611,9 @@ export function searchIcd(keyword: string, options: SearchOptions = {}): IcdEntr
 
   for (let i = 0; i < entries.length; i++) {
     const entry = entries[i];
-    const codeLower = entry.code.toLowerCase();
-    const nameLower = entry.name.toLowerCase();
+    const lower = lowerOf(entry);
+    const codeLower = lower.code;
+    const nameLower = lower.name;
     let score = 0;
 
     // 编码精确匹配（最高优先级）
@@ -570,12 +630,12 @@ export function searchIcd(keyword: string, options: SearchOptions = {}): IcdEntr
       score = idx === 0 ? 400 : 300 - idx * 0.5;
     }
     // 拼音首字母匹配（纯字母关键词时）
-    else if (isPureLetters && entry.py && entry.py.startsWith(kwLower)) {
-      score = 250 - entry.py.length * 0.1;
+    else if (isPureLetters && lower.py && lower.py.startsWith(kwLower)) {
+      score = 250 - lower.py.length * 0.1;
     }
     // 拼音包含匹配（纯字母关键词时）
-    else if (isPureLetters && entry.py && entry.py.includes(kwLower)) {
-      score = 180 - entry.py.length * 0.1;
+    else if (isPureLetters && lower.py && lower.py.includes(kwLower)) {
+      score = 180 - lower.py.length * 0.1;
     }
     // 编码包含匹配（比名称模糊优先级高，因为编码精确）
     else if (codeLower.includes(kwLower)) {
@@ -603,7 +663,16 @@ export function searchIcd(keyword: string, options: SearchOptions = {}): IcdEntr
   }
 
   results.sort((a, b) => b.score - a.score);
-  return results.slice(0, limit).map((r) => r.entry);
+  const top = results.slice(0, limit).map((r) => r.entry);
+  /* 只缓存非空结果，避免 ICD 尚在加载时把「无结果」写进缓存 */
+  if (top.length > 0) {
+    if (searchResultCache.size >= SEARCH_CACHE_MAX) {
+      const firstKey = searchResultCache.keys().next().value;
+      if (firstKey !== undefined) searchResultCache.delete(firstKey);
+    }
+    searchResultCache.set(cacheKey, top);
+  }
+  return top;
 }
 
 export interface GroupedIcdEntry {
