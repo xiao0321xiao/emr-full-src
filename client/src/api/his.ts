@@ -1337,7 +1337,7 @@ export interface HisRegistrationRecord {
   age: number;
   department: string;
   doctor: string;
-  regType: '普通号' | '专家号' | '急诊号';
+  regType: '普通号' | '副主任号' | '专家号' | '急诊号';
   fee: number;
   status: '已挂号' | '已就诊' | '已退号';
   triageStatus?: 'waiting' | 'calling' | 'examining' | 'done' | 'missed';

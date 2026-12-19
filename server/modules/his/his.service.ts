@@ -4397,7 +4397,10 @@ export class HisService implements OnModuleInit {
       age: Number(dto.age ?? 0) || 0,
       department: String(dto.department ?? ''),
       doctor: String(dto.doctor ?? ''),
-      regType: dto.regType === '专家号' || dto.regType === '急诊号' ? dto.regType : '普通号',
+      regType:
+        dto.regType === '专家号' || dto.regType === '急诊号' || dto.regType === '副主任号'
+          ? dto.regType
+          : '普通号',
       fee: Number(dto.fee ?? 0) || 0,
       status: '已挂号',
       regTime: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,

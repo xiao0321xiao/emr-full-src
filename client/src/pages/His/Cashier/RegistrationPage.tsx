@@ -48,7 +48,7 @@ import {
   refundRegistration,
 } from '@client/src/api/his';
 
-type RegType = '普通号' | '专家号' | '急诊号';
+type RegType = '普通号' | '副主任号' | '专家号' | '急诊号';
 type RegStatus = '已挂号' | '已就诊' | '已退号';
 
 interface RegistrationRecord {
@@ -72,6 +72,7 @@ interface RegistrationRecord {
 
 const REG_TYPE_FEES: Record<RegType, number> = {
   '普通号': 15,
+  '副主任号': 16,
   '专家号': 50,
   '急诊号': 30,
 };
@@ -377,7 +378,7 @@ export default function RegistrationPage() {
                       <TableCell>{r.department}</TableCell>
                       <TableCell>{r.doctor}</TableCell>
                       <TableCell>
-                        <Badge className={r.regType === '专家号' ? 'bg-amber-100 text-amber-700' : r.regType === '急诊号' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'}>
+                        <Badge className={r.regType === '专家号' ? 'bg-amber-100 text-amber-700' : r.regType === '副主任号' ? 'bg-cyan-100 text-cyan-700' : r.regType === '急诊号' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'}>
                           {r.regType}
                         </Badge>
                       </TableCell>
@@ -523,6 +524,7 @@ export default function RegistrationPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="普通号">普通号 ¥15</SelectItem>
+                  <SelectItem value="副主任号">副主任号 ¥16</SelectItem>
                   <SelectItem value="专家号">专家号 ¥50</SelectItem>
                   <SelectItem value="急诊号">急诊号 ¥30</SelectItem>
                 </SelectContent>
