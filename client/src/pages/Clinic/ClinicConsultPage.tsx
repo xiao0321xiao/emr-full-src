@@ -151,6 +151,7 @@ import { useDoctors } from '@client/src/hooks/useDoctors';
 import { updateUser, listBeds } from '@client/src/api/his';
 import type { HisBed } from '@shared/api.interface';
 import { USAGE_OPTIONS, DRUG_LIST } from '@client/src/data/drug-database';
+import type { DrugItem } from '@client/src/data/drug-database';
 import { EXTRA_DEPARTMENTS, getDeptIconName } from '@client/src/data/departments-extra';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DeptIcon } from '@client/src/components/ui/dept-icon';
@@ -936,6 +937,28 @@ const ClinicConsultPage = () => {
   const [customDrugDuration, setCustomDrugDuration] = useState('');
   const [customDrugQuantity, setCustomDrugQuantity] = useState('1');
   const [customDrugUnit, setCustomDrugUnit] = useState('盒');
+  /** 药名→药库条目索引：自定义药输入药名时自动带出规格/厂家，避免处方上只印药名、没有规格 */
+  const drugNameIndex = useMemo(() => {
+    const idx = new Map<string, DrugItem>();
+    for (const d of DRUG_LIST) {
+      if (d.genericName && !idx.has(d.genericName)) idx.set(d.genericName, d);
+      if (d.brandName && !idx.has(d.brandName)) idx.set(d.brandName, d);
+      const bare = d.genericName.replace(
+        /(分散片|缓释片|控释片|咀嚼片|肠溶片|薄膜衣片|片|胶囊|软胶囊|颗粒|口服液|糖浆|滴剂|喷雾剂|贴剂|栓|乳膏|凝胶|注射液|注射剂)$/,
+        '',
+      );
+      if (bare && bare !== d.genericName && !idx.has(bare)) idx.set(bare, d);
+    }
+    return idx;
+  }, []);
+  const fillCustomDrugFromLibrary = (name: string) => {
+    const key = name.trim();
+    if (key.length < 2) return;
+    const hit = drugNameIndex.get(key);
+    if (!hit) return;
+    if (!customDrugSpec.trim()) setCustomDrugSpec(hit.spec || '');
+    if (!customDrugManufacturer.trim()) setCustomDrugManufacturer(hit.manufacturer || '');
+  };
   /** 诊疗意见里自定义治疗/处理，写入 treatmentPlan，打印时随方案一起输出 */
   const [customTreatmentName, setCustomTreatmentName] = useState('');
   // 患者扩展信息默认收起，减少首屏表单密度
@@ -8513,8 +8536,11 @@ const ClinicConsultPage = () => {
                       <input
                         type="text"
                         value={customDrugName}
-                        onChange={(e) => setCustomDrugName(e.target.value)}
-                        placeholder="药品名称"
+                        onChange={(e) => {
+                          setCustomDrugName(e.target.value);
+                          fillCustomDrugFromLibrary(e.target.value);
+                        }}
+                        placeholder="药品名称（可在药库自动带出规格/厂家）"
                         className={inputClass}
                         style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                       />
