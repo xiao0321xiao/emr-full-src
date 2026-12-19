@@ -1,1 +1,0 @@
-import{ms as r}from"./vendor-CtJxKnDf.js";import{t}from"./CategoryDocList-ksw0K9FU.js";var s=r();function o(){return(0,s.jsx)(t,{title:"行政管理文书",categories:["行政管理"],basePath:"/hospital/hrp/admin-docs",showCategoryTabs:!1})}export{o as default};

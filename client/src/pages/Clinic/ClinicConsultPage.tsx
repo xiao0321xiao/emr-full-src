@@ -435,20 +435,38 @@ const parseAiDose = (raw?: string): { amount?: string; unit?: string } => {
   return n ? { amount: n[1] } : {};
 };
 
-// 由疗程+频次+规格估算领用数量（仅片/粒/袋/支等可数剂型，拿不准就返回 undefined）
-const aiComputeQuantity = (days: string | undefined, frequency: string | undefined, specLabel?: string): string | undefined => {  const dayNum = Number(String(days || '').replace(/[^\d.]/g, ''));
+// 由疗程+频次+单次剂量+规格估算领用盒数（仅片/粒/袋/支等可数剂型，拿不准就返回 undefined）
+const aiComputeQuantity = (
+  days: string | undefined,
+  frequency: string | undefined,
+  specLabel?: string,
+  dosage?: string,
+): string | undefined => {
+  const dayNum = Number(String(days || '').replace(/[^\d.]/g, ''));
   if (!dayNum || dayNum <= 0) return undefined;
-  const pack = String(specLabel || '').match(/(\d+)\s*(片|粒|袋|支|贴|枚)/);
+  const spec = String(specLabel || '');
+  // 规格里「28片 / 20粒 / 10袋」为每盒数量；「10mg*28片」同样取 28
+  const pack = spec.match(/(\d+)\s*(片|粒|袋|支|贴|枚)/);
   if (!pack) return undefined;
   const perPack = Number(pack[1]);
   if (!perPack) return undefined;
+  const freq = String(frequency || '');
+  const dose = String(dosage || '');
+  // 每日给药次数
   let perDay = 1;
-  const t = String(frequency || '').match(/每日\s*([1-4])\s*次/);
+  const t = freq.match(/每日\s*([1-4])\s*次/);
   if (t) perDay = Number(t[1]);
-  else if (/每\s*12\s*小时/.test(String(frequency))) perDay = 2;
-  else if (/每\s*8\s*小时/.test(String(frequency))) perDay = 3;
-  else if (/每\s*6\s*小时/.test(String(frequency))) perDay = 4;
-  const packs = Math.ceil((dayNum * perDay) / perPack);
+  else if (/每\s*12\s*小时/.test(freq)) perDay = 2;
+  else if (/每\s*8\s*小时/.test(freq)) perDay = 3;
+  else if (/每\s*6\s*小时/.test(freq)) perDay = 4;
+  else if (/每晚|睡前|每日一次|qd/i.test(freq)) perDay = 1;
+  else if (/每周/.test(freq)) perDay = 1 / 7;
+  // 单次服几片/粒：剂量写成「2片」「1.5粒」时按片数算；写成 mg 时按 1 片计
+  let perDose = 1;
+  const doseUnit = dose.match(/(\d+(?:\.\d+)?)\s*(片|粒|袋|支|贴|枚)/);
+  if (doseUnit) perDose = Number(doseUnit[1]) || 1;
+  const needUnits = dayNum * perDay * perDose;
+  const packs = Math.ceil(needUnits / perPack);
   return packs > 0 ? String(packs) : undefined;
 };
 
@@ -2346,9 +2364,9 @@ const ClinicConsultPage = () => {
   // 各病历字段的定向撰写口径：避免 AI 把某字段写成其他章节或测评评估说明
   const FIELD_GUIDE: Record<string, string> = {
     chiefComplaint:
-      '本字段为「主诉」：用一两句简明写出患者本次就诊最主要的症状或问题及其持续时间，不展开病史经过。',
+      '本字段为「主诉」：用一两句简明写出患者本次就诊最主要的症状或问题及其持续时间（20 字左右），不展开病史经过，不写诊治经过与伴随症状。',
     presentIllness:
-      '本字段为「现病史」：按起病时间、诱因、主要症状及演变、伴随症状、既往诊治经过、发病以来一般情况的顺序叙述。',
+      '本字段为「现病史」：必须把主诉展开成规范病程叙述，严禁照抄或同义改写主诉原句。按顺序写：①起病时间与起病形式（急性/亚急性/隐匿起病）；②诱因；③主要症状的具体表现（频次、强度、持续时间、昼夜变化）及演变过程；④伴随症状（睡眠、饮食、体重、情绪、兴趣、精力、注意力、行为、躯体不适等）；⑤严重程度及对社会功能（学习、工作、人际）的影响；⑥院外诊治经过（就诊机构、检查、用药名称与剂量、疗效与不良反应）；⑦发病以来一般情况。不少于 150 字，时间线清楚，与主诉不得出现完全相同的句子。',
     pastHistory:
       '本字段为「既往史」：只记录患者本次明确提供的既往躯体疾病、手术外伤、药物/食物过敏、传染病史及烟酒嗜好。未提供相关信息时写“未提供”，不得默认写“否认”，不得编造任何既往病史。',
     personalHistory:
@@ -2389,6 +2407,7 @@ const ClinicConsultPage = () => {
   const aiPanelSystem =
     '你是精神科门诊病历书写助理。只围绕当前指定的那一个字段撰写病历正文，不要分节，不要输出“会诊意见、病情摘要、会诊目的、会诊所见、建议与处理意见”等其他章节或字段标题；用规范、简洁的病历书面语，信息不足处留简短占位，不得编造具体检查数值、既往病史或诊断；叙事只用“患者”指代，不要写出姓名、性别、年龄、床号、科室、编号或诊断全称。生成依据仅限本轮对话内容与系统提供的历史病历；患者未主动提及的检查项目（如心理量表检查）、用药、诊断或检查结论，一律不得自行添加。' +
     '排版用纯文本分行：不要使用 Markdown（#、**、`、表格），每行开头不要加“-”“*”“•”“·”等列表符号，需要分条时用“1. 2. 3.”或“目标：/措施：”这类中文小标题另起一行。' +
+    '严禁把上下文里已有的“主诉”原句整句搬进当前字段：写现病史时须扩写为起病—演变—伴随症状—诊治经过—目前状况的完整病程（不少于 150 字），写其他字段时也不得重复主诉或现病史原句；医师只给了一句主诉时，要按精神科病历书写规范补全病程结构，只补结构不编造具体检查数值。' +
     (fieldGuide ? `\n${fieldGuide}` : '') +
     `\n当前只撰写「${aiPanel.label}」这一字段，不要涉及其他字段内容。`;
 
@@ -2458,6 +2477,15 @@ const ClinicConsultPage = () => {
       if (historyFieldKeys.includes(aiPanel.target.key)) {
         masked = normalizeUncollectedHistory(masked);
       }
+      // 现病史照抄主诉的拦截提示：只提示不拦截，避免把医师已写内容吞掉
+      if (aiPanel.target.key === 'presentIllness') {
+        const squeeze = (v: string) => v.replace(/[。；;、，,\s]/g, '');
+        const chief = squeeze(String(record.chiefComplaint || ''));
+        const cur = squeeze(masked);
+        if (chief && cur && (cur === chief || (cur.includes(chief) && cur.length < chief.length + 25))) {
+          toast.warning('AI 返回的现病史几乎照抄主诉，已保留内容，请补充起病—演变—诊治经过');
+        }
+      }
       updateField(aiPanel.target.key, masked);
     }
   };
@@ -2477,7 +2505,7 @@ const ClinicConsultPage = () => {
         } as never,
         draft,
         fieldLabel: label,
-        instruction: `请只撰写「${label}」这一字段的门诊病历内容，不要撰写主诉/现病史/既往史等其他字段，不要输出章节标题或会诊意见式结构。`,
+        instruction: `请只撰写「${label}」这一字段的门诊病历内容，不要撰写主诉/现病史/既往史等其他字段，不要输出章节标题或会诊意见式结构。${field === 'presentIllness' ? '现病史必须扩写为起病时间与形式、诱因、症状表现与演变、伴随症状、严重程度与功能影响、院外诊治经过、发病以来一般情况的完整病程，不少于150字，严禁照抄主诉原句。' : ''}`,
       });
       if (text && text.trim()) {
         updateField(field, text);
@@ -4516,8 +4544,12 @@ const ClinicConsultPage = () => {
     const days = String(draft.days || '').replace(/[^\d.]/g, '');
     if (days) item.durationDays = days;
     const aiQty = String(draft.quantity || '').replace(/[^\d]/g, '');
-    const qty = aiQty || aiComputeQuantity(days, item.frequency, item.specLabel);
-    if (qty) item.quantity = qty;
+    // 盒数按「疗程天数 × 每日次数 × 单次片数 ÷ 每盒片数」向上取整，医师可在处方行手改
+    const qty = aiComputeQuantity(days, item.frequency, item.specLabel, item.dosage) || aiQty;
+    if (qty) {
+      item.quantity = qty;
+      if (!item.quantityUnit) item.quantityUnit = '盒';
+    }
     // 用后即清，避免同药在后续门诊被旧草稿误套
     delete aiDrugDoseRef.current[item.drugKey];
     if (item.drugName) delete aiDrugDoseRef.current[item.drugName];
@@ -4744,6 +4776,18 @@ const ClinicConsultPage = () => {
           item.manufacturer = found.manufacturers[0] || '';
           item.dosageAmount = found.strength;
           break;
+        }
+      }
+    }
+
+    // 疗程/频次/单次剂量变动时，按规格自动换算应开几盒（医师仍可手动改盒数）
+    if (field === 'durationDays' || field === 'frequency' || field === 'dosage') {
+      const unit = String(item.quantityUnit || '盒');
+      if (unit !== '片' && unit !== 'ml') {
+        const autoQty = aiComputeQuantity(item.durationDays, item.frequency, item.specLabel, item.dosage);
+        if (autoQty) {
+          item.quantity = autoQty;
+          if (!item.quantityUnit) item.quantityUnit = '盒';
         }
       }
     }
@@ -11140,14 +11184,14 @@ const ClinicConsultPage = () => {
         <AiFloatingPanel
           open={drugAiPanelOpen}
           title="AI · 处方推荐"
-          system={`你是精神科处方医师。根据患者病情与对话，仅从本地药物库挑选相关处方药物，数量按病情需要决定（1 个可以，5 个以上也可以），不得为压缩条数而删减必要药物，禁止编造库外药品。只输出 JSON：{"drugs":[{"name":"药物通用名或商品名","dose":"单次剂量含单位，如 50mg","frequency":"频次，如 每日1次 / 每日2次 / 每晚1次 / 必要时","usage":"用法，如 口服","days":14}]}；剂量取该药成人常规起始或常用剂量，需与该药规格匹配；不要输出选药理由、病历复述、患者身份信息或任何 JSON 以外文字；最终用法用量须由接诊医师核对。`}
+          system={`你是精神科处方医师。根据患者病情与对话，仅从本地药物库挑选相关处方药物，数量按病情需要决定（1 个可以，5 个以上也可以），不得为压缩条数而删减必要药物，禁止编造库外药品。只输出 JSON：{"drugs":[{"name":"药物通用名或商品名","dose":"单次剂量含单位，如 50mg 或 1片","frequency":"频次，如 每日1次 / 每日2次 / 每晚1次 / 必要时","usage":"用法，如 口服","days":14}]}；剂量取该药成人常规起始或常用剂量，必须与该药规格匹配；days 为本次处方疗程天数，必须给出（如 14、28、30），不得留空或写“长期”；开药盒数由系统按「疗程天数 × 每日次数 × 单次片数 ÷ 每盒片数」向上取整自动计算，你不要输出盒数；不要输出选药理由、病历复述、患者身份信息或任何 JSON 以外文字；最终用法用量须由接诊医师核对。`}
           context={aiPanelContext()}
           onInsert={handleDrugAiInsert}
           onClose={() => setDrugAiPanelOpen(false)}
           storageKey="clinic-drug-ai-panel"
           insertLabel="勾选插入药品"
           replyLabels={{ drugs: '药物', medications: '药物', 药物: '药物' }}
-          emptyPrompt={`请根据病情从本地药物库挑选相关药物（数量按需要，可为 5 个以上），每种都给单次剂量、频次、用法、疗程，直接输出 JSON：{"drugs":[{"name":"药名","dose":"50mg","frequency":"每日1次","usage":"口服","days":14}]}，不要复述病历。`}
+          emptyPrompt={`请根据病情从本地药物库挑选相关药物（数量按需要，可为 5 个以上），每种都给单次剂量、频次、用法和疗程天数（days 必填，如 14/28/30），直接输出 JSON：{"drugs":[{"name":"药名","dose":"50mg","frequency":"每日1次","usage":"口服","days":14}]}；盒数由系统按疗程自动换算，不必输出盒数；不要复述病历。`}
         />
 
         <AiFloatingPanel
@@ -11226,9 +11270,9 @@ const ClinicConsultPage = () => {
           open={historyGroupAiPanelOpen}
           title="AI · 主诉/现病史/既往史/个人史/家族史整块填写"
           system={`你是精神科门诊病历书写助理。根据对话与历史病历，一次性撰写主诉、现病史、既往史、个人史、家族史五部分，只输出一个 JSON 对象，字段名固定：
-{"chiefComplaint":"主诉：一两句写出本次就诊最主要症状或问题及持续时间。","presentIllness":"现病史：起病时间、诱因、主要症状及演变、伴随症状、既往诊治经过、发病以来一般情况。","pastHistory":"既往史：只写患者明确提供的既往躯体疾病、手术外伤、药物/食物过敏、传染病史、烟酒嗜好；未提供写“未提供”，不得默认写“否认”。","personalHistory":"个人史：只写患者明确提供的生活作息、学习/工作、人际交往、性格特征、烟酒嗜好及月经史；未提供写“未提供”。","familyHistory":"家族史：只写患者明确提供的直系亲属精神疾病、重大躯体疾病或遗传病史；未提供写“未提供”，不得默认写“否认”。"}
-要求：不得用“否认”“无”等默认结论代替未采集到的信息；不得编造具体病史、检查数值或诊断；叙事只用“患者”指代，不要出现姓名、性别、年龄、科室、编号或诊断全称；除 JSON 外不要输出任何说明文字、markdown 标题或表格；最终内容须由接诊医师核对确认。`}
-          emptyPrompt={`请根据当前病历上下文，只输出一个 JSON 对象，字段 chiefComplaint/presentIllness/pastHistory/personalHistory/familyHistory；未提供的信息写“未提供”，不得默认写“否认”；不要输出建议段落、量表推荐、诊疗建议或任何 JSON 外文字。`}
+{"chiefComplaint":"主诉：一两句写出本次就诊最主要症状或问题及持续时间，控制在 20 字左右，不展开经过。","presentIllness":"现病史：把主诉展开成规范病程叙述——起病时间与形式（急性/隐匿起病）、诱因、主要症状的具体表现与演变过程、伴随症状（睡眠、饮食、情绪、行为、认知、躯体不适等）、严重程度与对社会功能/学习工作的影响、院外诊治经过（就诊医院、用药及疗效）、发病以来一般情况；不得把主诉原句照搬或只做同义改写，须扩写为 150–300 字的完整经过，时间线清楚。","pastHistory":"既往史：只写患者明确提供的既往躯体疾病、手术外伤、药物/食物过敏、传染病史、烟酒嗜好；未提供写“未提供”，不得默认写“否认”。","personalHistory":"个人史：只写患者明确提供的生活作息、学习/工作、人际交往、性格特征、烟酒嗜好及月经史；未提供写“未提供”。","familyHistory":"家族史：只写患者明确提供的直系亲属精神疾病、重大躯体疾病或遗传病史；未提供写“未提供”，不得默认写“否认”。"}
+硬性要求：①主诉只写“症状＋时长”，现病史必须写成完整病程，禁止把主诉原文整句复制到现病史，两者不得出现完全相同的一句话；②现病史按时间顺序叙述，先起病、再演变、再诊治经过、最后目前状况；③不得用“否认”“无”等默认结论代替未采集到的信息；④不得编造具体病史、检查数值或诊断；⑤叙事只用“患者”指代，不要出现姓名、性别、年龄、科室、编号或诊断全称；⑥除 JSON 外不要输出任何说明文字、markdown 标题或表格；最终内容须由接诊医师核对确认。`}
+          emptyPrompt={`请根据当前病历上下文，只输出一个 JSON 对象，字段 chiefComplaint/presentIllness/pastHistory/personalHistory/familyHistory；主诉只写症状和时长，现病史必须扩写成起病—演变—伴随症状—诊治经过—目前状况的完整病程（150–300 字），严禁照搬主诉原句；未提供的信息写“未提供”，不得默认写“否认”；不要输出建议段落、量表推荐、诊疗建议或任何 JSON 外文字。`}
           context={aiPanelContext()}
           onInsert={handleHistoryGroupInsert}
           onClose={() => setHistoryGroupAiPanelOpen(false)}

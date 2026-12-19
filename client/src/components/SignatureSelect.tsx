@@ -24,8 +24,14 @@ function withPinnedSignDoctors(list: SignaturePerson[]): SignaturePerson[] {
   for (const name of PINNED_SIGN_DOCTORS) {
     if (existing.has(name)) continue;
     const d = DEFAULT_DOCTORS.find((x: Doctor) => x.name === name);
-    if (!d) continue;
-    extras.push({ id: d.id, name: d.name, title: d.title, department: d.department, role: 'doctor' });
+    /* 即使账号库里查无此人，也必须出现在列表里，保证签名可点选 */
+    extras.push({
+      id: d ? d.id : `pinned-${name}`,
+      name,
+      title: d ? d.title : '医师',
+      department: d ? d.department : '精神心理科',
+      role: 'doctor',
+    });
     existing.add(name);
   }
   const all = extras.length > 0 ? [...list, ...extras] : list;

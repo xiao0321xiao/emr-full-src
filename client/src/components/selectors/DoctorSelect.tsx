@@ -37,6 +37,9 @@ const TITLE_RANK: Record<string, number> = {
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+/** 选择医生时固定置顶的人员及顺序（乐可 → 黄昕柔 → 小乖） */
+export const PINNED_DOCTOR_ORDER = ['乐可', '黄昕柔', '小乖'];
+
 export function DoctorSelect({
   value,
   onChange,
@@ -101,6 +104,8 @@ export function DoctorSelect({
     // 非搜索状态下，按科室筛选（"全部科室" 不过滤）
     if (!hasSearch && deptFilter && deptFilter !== '全部科室') {
       baseDoctors = baseDoctors.filter((d: Doctor) => {
+        // 置顶人员始终保留（不论当前筛选哪个科室）
+        if (PINNED_DOCTOR_ORDER.includes(d.name)) return true;
         if (d.isAllDepartments) return true;
         const depts = d.departments && d.departments.length > 0 ? d.departments : [d.department];
         return depts.includes(deptFilter);
@@ -111,8 +116,16 @@ export function DoctorSelect({
     const priorityDept = (deptFilter && deptFilter !== '全部科室')
       ? deptFilter
       : preferredDept;
-    /* 排序：科主任（乐可，1 号医生）永远置顶 → 本科室优先 → 职称高到低 → 姓名 */
+    /* 排序：置顶名单（乐可 → 黄昕柔 → 小乖）按固定顺序永远在最前 → 科主任/全科室 → 本科室优先 → 职称高到低 → 姓名 */
+    const pinnedRank = (name: string, empNo?: string) => {
+      let idx = PINNED_DOCTOR_ORDER.indexOf(name);
+      if (idx === -1 && String(empNo || '') === 'X0001') idx = 2; // 小乖工号兜底
+      return idx === -1 ? PINNED_DOCTOR_ORDER.length : idx;
+    };
     baseDoctors.sort((a: Doctor, b: Doctor) => {
+      const pa = pinnedRank(a.name, a.empNo);
+      const pb = pinnedRank(b.name, b.empNo);
+      if (pa !== pb) return pa - pb;
       const aDir = a.isDirector || a.isAllDepartments ? 0 : 1;
       const bDir = b.isDirector || b.isAllDepartments ? 0 : 1;
       if (aDir !== bDir) return aDir - bDir;
