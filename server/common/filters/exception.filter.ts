@@ -106,10 +106,22 @@ export class GlobalExceptionFilter implements ExceptionFilter {
       httpStatus = exception.getStatus() as HttpStatus;
       const exceptionResponse = exception.getResponse();
 
+      // 参数校验（class-validator）抛出的是 { message: string[] | string, error, statusCode }
+      // 直接取 exception.message 会退化成 "Bad Request Exception"，前端看不到真实原因
+      let resolvedMessage: string = typeof exceptionResponse === 'string' ? exceptionResponse : exception.message;
+      if (exceptionResponse && typeof exceptionResponse === 'object') {
+        const rawMsg = (exceptionResponse as { message?: unknown }).message;
+        if (Array.isArray(rawMsg) && rawMsg.length > 0) {
+          resolvedMessage = rawMsg.map((m) => String(m)).join('；');
+        } else if (typeof rawMsg === 'string' && rawMsg.trim()) {
+          resolvedMessage = rawMsg;
+        }
+      }
+
       errorResponse = {
         error: {
           code: HTTP_STATUS_TO_RESPONSE_CODE_MAP[httpStatus],
-          message: typeof exceptionResponse === 'string' ? exceptionResponse : exception.message,
+          message: resolvedMessage,
           details: typeof exceptionResponse === 'object' ? JSON.stringify(exceptionResponse) : undefined,
           timestamp: Date.now(),
         },

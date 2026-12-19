@@ -586,12 +586,10 @@ class CreateHospitalCertificateDto implements CreateHospitalCertificateRequest {
 
   @IsString()
   @IsOptional()
-  @MaxLength(50)
   prescribingDoctorName?: string;
 
   @IsString()
   @IsOptional()
-  @MaxLength(500)
   doctorSignature?: string;
 }
 
@@ -686,12 +684,10 @@ class UpdateHospitalCertificateDto implements UpdateHospitalCertificateRequest {
 
   @IsString()
   @IsOptional()
-  @MaxLength(50)
   prescribingDoctorName?: string;
 
   @IsString()
   @IsOptional()
-  @MaxLength(500)
   doctorSignature?: string;
 }
 
