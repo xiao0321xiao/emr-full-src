@@ -1271,8 +1271,10 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
   };
 
   // ===== 门诊处方笺：查看 / 打印 / 导出图片（三态同一份 HTML） =====
-  /** 处方笺页脚默认药师签署人（样张：审核\调配人、核对\发药人 同为黄昕柔） */
-  const RX_PHARMACY_SIGNER = '黄昕柔';
+  /** 处方笺页脚默认药师签署人（按样张：审核\调配人、核对\发药人 同为黄昕柔） */
+const RX_PHARMACY_SIGNER = '黄昕柔';
+/** 核对\发药人默认签署人（奶蛙手写真迹） */
+const RX_CHECK_SIGNER = '奶蛙';
 
   const buildRxDrugList = (rec: SharedClinicRecord | null): PrescriptionDrug[] => {
     if (!rec) return [];
@@ -1315,6 +1317,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
         route: String(item.route ?? '').trim() || usage,
         dosageAmount: String(item.dosageAmount ?? item.dosage ?? '').trim(),
         frequency: toChineseFrequency(String(item.frequency ?? '').trim()),
+        // 样张每味药下方都有「注：过敏者禁用」，病历未填备注时按样张兜底
         note: String(item.remark ?? item.note ?? '').trim() || '过敏者禁用',
       });
     });
@@ -1349,10 +1352,11 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
       totalPrice: buildRxTotal(drugs),
       doctorName,
       doctorSignature: signatureMap[doctorName] || getDoctorSignature(doctorName),
+      // 样张口径：审核\调配人 默认黄昕柔，核对\发药人 默认奶蛙
       dispenserName: RX_PHARMACY_SIGNER,
       dispenserSignature: signatureMap[RX_PHARMACY_SIGNER] || getDoctorSignature(RX_PHARMACY_SIGNER),
-      checkerName: RX_PHARMACY_SIGNER,
-      checkerSignature: signatureMap[RX_PHARMACY_SIGNER] || getDoctorSignature(RX_PHARMACY_SIGNER),
+      checkerName: RX_CHECK_SIGNER,
+      checkerSignature: signatureMap[RX_CHECK_SIGNER] || getDoctorSignature(RX_CHECK_SIGNER),
       prescriptionNo: (String(rec.outpatientNo || rec.recordNo || rec.id || '').replace(/\D/g, '') || Date.now().toString()).slice(-13).padStart(13, '0'),
     });
   };

@@ -224,12 +224,12 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   const dispenserSig = signatureImage(
     opts.dispenserSignature,
     opts.dispenserName || opts.doctorName,
-    'position:absolute;right:3mm;top:0.6mm;height:8mm;width:auto;max-width:18mm;object-fit:contain;',
+    'height:7.6mm;width:auto;max-width:20mm;object-fit:contain;vertical-align:-1.4mm;margin-left:1.2mm;',
   ) || (opts.dispenserName ? `<span class="sign-name">${escapeHtml(opts.dispenserName)}</span>` : '');
   const checkerSig = signatureImage(
     opts.checkerSignature,
     opts.checkerName || opts.doctorName,
-    'position:absolute;right:3mm;top:0.6mm;height:8mm;width:auto;max-width:18mm;object-fit:contain;',
+    'height:7.6mm;width:auto;max-width:20mm;object-fit:contain;vertical-align:-1.4mm;margin-left:1.2mm;',
   ) || (opts.checkerName ? `<span class="sign-name">${escapeHtml(opts.checkerName)}</span>` : '');
 
   const html: string[] = [];
