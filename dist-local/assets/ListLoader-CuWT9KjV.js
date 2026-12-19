@@ -1,1 +1,0 @@
-import{ms as r}from"./vendor-CtJxKnDf.js";import{At as t}from"./index-DBOsGfVZ.js";var e=r(),i=({text:s="加载中..."})=>(0,e.jsxs)("div",{className:"py-12 flex flex-col items-center gap-2",children:[(0,e.jsx)(t,{className:"w-6 h-6 text-blue-500"}),(0,e.jsx)("span",{className:"text-sm text-slate-400",children:s})]});export{i as t};

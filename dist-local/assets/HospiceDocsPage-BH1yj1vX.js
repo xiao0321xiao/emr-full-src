@@ -1,0 +1,1 @@
+import{ms as s}from"./vendor-CtJxKnDf.js";import{t as o}from"./CategoryDocList-ksw0K9FU.js";var t=s();function a(){return(0,t.jsx)(o,{title:"安宁疗护文书",docIds:[218,219],basePath:"/hospital/hospice/docs",showCategoryTabs:!1})}export{a as default};

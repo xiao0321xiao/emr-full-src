@@ -1,1 +1,0 @@
-import{ms as r}from"./vendor-CtJxKnDf.js";import{t as s}from"./CategoryDocList-DoTRwbDA.js";var t=r();function o(){return(0,t.jsx)(s,{title:"财务医保文书",categories:["财务医保"],basePath:"/hospital/insurance/docs",showCategoryTabs:!1})}export{o as default};

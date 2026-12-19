@@ -194,6 +194,10 @@ const buildDrugBlock = (drug: PrescriptionDrug, index: number): string => {
   return `<div class="rx-item" style="height:${height}mm">${lines.join('')}</div>`;
 };
 
+// 「R：」字样直接取自湘雅二院样张截图，保证字形与原版 1:1
+const RX_MARK_IMAGE =
+  'data:image/png;base64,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';
+
 export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): string {
   const hospitalName = (opts.hospitalName || '').trim() || '奶龙国奶蛙市第一人民医院';
   const prescriptionNo = (opts.prescriptionNo || '').trim() || buildPrescriptionNo();
@@ -240,20 +244,20 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   html.push('.sheet { position: relative; width: 189.5mm; height: 284mm; margin: 0 auto; display: flex; flex-direction: column; font-size: 14pt; }');
   // 抬头（绝对定位，保证行位固定）
   html.push('.rx-head { position: relative; height: 33mm; flex: 0 0 33mm; }');
-  html.push('.rx-head .hosp { position: absolute; top: 0; left: 0; right: 0; text-align: center; font-family: "SimHei", "黑体", sans-serif; font-size: 21pt; font-weight: 900; -webkit-text-stroke: 0.4px currentColor; line-height: 1.15; white-space: nowrap; letter-spacing: 1px; }');
-  html.push('.rx-head .doc-title { position: absolute; top: 11.6mm; left: 0; right: 0; text-align: center; font-family: "SimHei", "黑体", sans-serif; font-size: 20pt; font-weight: 900; -webkit-text-stroke: 0.4px currentColor; line-height: 1; letter-spacing: 1.2mm; white-space: nowrap; }');
-  html.push('.rx-head .tag { position: absolute; top: 15.4mm; right: 16.2mm; font-family: "SimHei", "黑体", sans-serif; font-size: 13pt; font-weight: 900; -webkit-text-stroke: 0.4px currentColor; line-height: 1; white-space: nowrap; }');
+  html.push('.rx-head .hosp { position: absolute; top: 0; left: 0; right: 0; text-align: center; font-family: "SimSun", "宋体", serif; font-size: 21pt; font-weight: normal; line-height: 1.15; white-space: nowrap; letter-spacing: 1px; }');
+  html.push('.rx-head .doc-title { position: absolute; top: 11.6mm; left: 0; right: 0; text-align: center; font-family: "SimSun", "宋体", serif; font-size: 20pt; font-weight: normal; line-height: 1; letter-spacing: 1.2mm; white-space: nowrap; }');
+  html.push('.rx-head .tag { position: absolute; top: 15.4mm; right: 16.2mm; font-family: "SimSun", "宋体", serif; font-size: 13pt; font-weight: bold; line-height: 1; white-space: nowrap; }');
   html.push('.rx-head .rx-no { position: absolute; top: 24.8mm; left: 8.6mm; font-size: 11pt; line-height: 1; white-space: nowrap; }');
   // 四行字段网格：列宽按样张像素换算
   html.push('table.rx-grid { width: 189.5mm; border-collapse: collapse; table-layout: fixed; flex: 0 0 auto; }');
   html.push('table.rx-grid td { border: 1px solid #000; padding: 0 2mm; vertical-align: middle; white-space: nowrap; overflow: hidden; font-size: 14pt; line-height: 1.2; }');
   html.push('table.rx-grid td.lbl { text-align: center; }');
-  html.push('table.rx-grid td.val-name { font-family: "SimHei", "黑体", sans-serif; font-size: 20pt; font-weight: 900; -webkit-text-stroke: 0.4px currentColor; letter-spacing: 1px; }');
+  html.push('table.rx-grid td.val-name { font-family: "SimHei", "黑体", sans-serif; font-size: 20pt; font-weight: bold; letter-spacing: 1px; }');
   html.push('table.rx-grid td.val-mid { text-align: center; }');
   html.push('table.rx-grid td.dx { vertical-align: top; padding-top: 2.2mm; font-size: 14pt; }');
   // R 区：弹性填满，保证页脚贴底
   html.push('.rx-body { position: relative; flex: 1 1 auto; min-height: 120mm; border: 1px solid #000; border-top: 0; overflow: hidden; }');
-  html.push('.rx-body .rx-mark { position: absolute; left: 5.1mm; top: 2.4mm; font-family: "SimHei", "黑体", sans-serif; font-size: 16pt; font-weight: 900; -webkit-text-stroke: 0.4px currentColor; line-height: 1; letter-spacing: 1px; }');
+  html.push('.rx-body .rx-mark { position: absolute; left: 4.4mm; top: 2.3mm; width: 8.75mm; height: 7.58mm; }');
   // R：独占一行，药品从下一行开始（与样张一致）
   html.push('.rx-list { position: absolute; left: 0; right: 0; top: 9.6mm; }');
   html.push('.rx-item { position: relative; margin-bottom: 1.6mm; }');
@@ -328,7 +332,7 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
 
   // R 用药区
   html.push('<div class="rx-body">');
-  html.push('<div class="rx-mark">R：</div>');
+  html.push('<img class="rx-mark" src="' + RX_MARK_IMAGE + '" alt="" />');
   html.push(`<div class="rx-list">${drugBlocks.join('')}</div>`);
   html.push('</div>');
 

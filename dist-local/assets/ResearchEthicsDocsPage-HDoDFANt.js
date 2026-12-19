@@ -1,0 +1,1 @@
+import{ms as s}from"./vendor-CtJxKnDf.js";import{t}from"./CategoryDocList-ksw0K9FU.js";var e=s();function o(){return(0,e.jsx)(t,{title:"科研伦理文书",docIds:[213,214,215],basePath:"/hospital/research-ethics/docs",showCategoryTabs:!1})}export{o as default};
