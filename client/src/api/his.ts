@@ -1370,6 +1370,20 @@ export async function refundRegistration(id: string): Promise<HisRegistrationRec
   return res.data;
 }
 
+/** 后台改挂号/预约状态：已挂号（待就诊）、已就诊、已退号、已取消 */
+export async function updateRegistrationStatus(
+  id: string,
+  status: '已挂号' | '已就诊' | '已退号' | '已取消',
+): Promise<HisRegistrationRecord> {
+  const res = await axiosForBackend.patch(`/api/his/registrations/${id}/status`, { status });
+  return res.data;
+}
+
+export async function deleteRegistration(id: string): Promise<{ success: boolean }> {
+  const res = await axiosForBackend.delete(`/api/his/registrations/${id}`);
+  return res.data;
+}
+
 export async function updateRegistrationTriageStatus(
   id: string,
   status: NonNullable<HisRegistrationRecord['triageStatus']>,

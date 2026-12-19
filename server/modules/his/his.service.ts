@@ -3256,6 +3256,8 @@ export class HisService implements OnModuleInit {
     if (dto.email !== undefined) patch.email = dto.email;
     if (dto.password) patch.passwordHash = hashPassword(dto.password);
     if ((dto as any).introduction !== undefined) patch.introduction = (dto as any).introduction;
+    /* 擅长/介绍属于医生档案的核心可编辑字段，之前漏写导致“保存成功但没变” */
+    if ((dto as any).specialty !== undefined) patch.specialty = (dto as any).specialty;
 
     let updatedRow = existing;
     if (Object.keys(patch).length > 0) {
@@ -4399,6 +4401,12 @@ export class HisService implements OnModuleInit {
       fee: Number(dto.fee ?? 0) || 0,
       status: '已挂号',
       regTime: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`,
+      /* 线上预约必须把预约标记与预约时段落库，否则预约平台看不到“预约挂号”来源与就诊时段 */
+      isAppointment: dto.isAppointment === true || dto.isAppointment === 'true',
+      appointmentDate: dto.appointmentDate ? String(dto.appointmentDate) : undefined,
+      visitNo: dto.visitNo ? String(dto.visitNo) : undefined,
+      room: dto.room ? String(dto.room) : undefined,
+      triageStatus: dto.triageStatus ? String(dto.triageStatus) : undefined,
       outpatientNo: dto.outpatientNo ? String(dto.outpatientNo) : undefined,
       inpatientNo: dto.inpatientNo ? String(dto.inpatientNo) : undefined,
       ward: dto.ward ? String(dto.ward) : undefined,
@@ -4436,6 +4444,35 @@ export class HisService implements OnModuleInit {
       module: 'registration',
       targetId: id,
       detail: `退号 ${String(record.regNo ?? '')} ${String(record.patientName ?? '')}`,
+    });
+    return record;
+  }
+
+  /**
+   * 后台调整挂号/预约状态：已挂号（恢复待就诊）、已就诊、已退号、已取消
+   * 预约平台「取消就诊 / 取消挂号 / 退号」走这里，避免只能删记录丢账
+   */
+  async updateRegistrationStatus(id: string, status: string): Promise<Record<string, unknown>> {
+    const allowed = ['已挂号', '已就诊', '已退号', '已取消'];
+    if (!allowed.includes(status)) throw new BadRequestException('不支持的挂号状态');
+    const rows = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, this.registrationKey(id)))
+      .limit(1);
+    if (rows.length === 0) throw new NotFoundException('挂号记录不存在');
+    const record = JSON.parse(rows[0].settingValue) as Record<string, unknown>;
+    record.status = status;
+    record.statusUpdatedAt = new Date().toISOString();
+    await this.db
+      .update(appSettings)
+      .set({ settingValue: JSON.stringify(record) })
+      .where(eq(appSettings.settingKey, this.registrationKey(id)));
+    this.addAuditLog({
+      action: 'update_registration_status',
+      module: 'registration',
+      targetId: id,
+      detail: `挂号状态改为 ${status}：${String(record.regNo ?? '')} ${String(record.patientName ?? '')}`,
     });
     return record;
   }

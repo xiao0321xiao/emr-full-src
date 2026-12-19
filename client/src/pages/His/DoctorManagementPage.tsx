@@ -41,7 +41,6 @@ import { formatEmpNo } from '@client/src/utils/employee-no';
 import { toast } from 'sonner';
 import type { HisDepartment } from '@shared/api.interface';
 import { Image } from '@client/src/components/ui/image';
-import { logger } from '@lark-apaas/client-toolkit/logger';
 
 export default function DoctorManagementPage() {
   const { addDoctor } = useDoctors();
@@ -212,7 +211,7 @@ export default function DoctorManagementPage() {
         toast.success('医生信息已更新');
         setDialogOpen(false);
       } catch (e) {
-        logger.error('[doctor-update] failed', String(e));
+        console.error('[doctor-update] failed', e);
         toast.error('保存失败，请稍后重试');
       } finally {
         setSaving(false);
@@ -439,6 +438,7 @@ export default function DoctorManagementPage() {
                         )}
                       </TableCell>
                       <TableCell className="text-right whitespace-nowrap">
+                        <div className="flex items-center justify-end gap-1">
                         <Button variant="ghost" size="sm" onClick={() => openEdit(doctor)}>
                           <Edit2 className="w-3.5 h-3.5 mr-1" />
                           编辑
@@ -461,6 +461,7 @@ export default function DoctorManagementPage() {
                            <Trash2 className="w-3.5 h-3.5 mr-1" />
                            删除
                          </Button>
+                        </div>
                       </TableCell>
                     </TableRow>
                   ))}
