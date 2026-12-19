@@ -536,16 +536,11 @@ export class HisService implements OnModuleInit {
     // 医生「擅长」是长文本（一份完整擅长介绍常达数百字），specialty 原本是 VARCHAR(200)，
     // 超长时 PostgreSQL 直接拒绝写入，前端只能看到“保存失败”。这里幂等扩到 TEXT。
     try {
-      const spResult = await this.db.execute(sql`
-        SELECT data_type FROM information_schema.columns
-        WHERE table_name = 'app_users' AND column_name = 'specialty' AND table_schema = 'public'
-      `);
-      const spRows = (spResult as unknown as { rows: { data_type?: string }[] }).rows ?? [];
-      const spType = spRows[0]?.data_type;
-      if (spType && spType !== 'text') {
-        await this.db.execute(sql`ALTER TABLE app_users ALTER COLUMN specialty TYPE TEXT`);
-        this.logger.log('HIS app_users.specialty 已扩容为 TEXT');
-      }
+      /* 不依赖 information_schema 探测结果（不同驱动返回结构不一致，探测为空时会静默跳过，
+         specialty 便一直停在 VARCHAR(200)）。这里无条件执行一次 DDL：已是 TEXT 时是合法空操作。 */
+      await this.db.execute(sql`ALTER TABLE app_users ALTER COLUMN specialty TYPE TEXT`);
+      await this.db.execute(sql`ALTER TABLE app_users ALTER COLUMN introduction TYPE TEXT`);
+      this.logger.log('HIS app_users.specialty/introduction 已确保为 TEXT');
     } catch (err) {
       this.logger.warn('specialty 扩容跳过: ' + (err as Error).message);
     }
