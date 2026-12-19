@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
+import { REG_TYPE_FEES as REG_TYPE_FEES_CFG } from '@client/src/config/his-charges';
 import { formatAge } from '@shared/utils/age';
 import {
   UserPlus,
@@ -70,11 +71,9 @@ interface RegistrationRecord {
   admissionDate?: string;
 }
 
-const REG_TYPE_FEES: Record<RegType, number> = {
-  '普通号': 15,
-  '专家号': 50,
-  '急诊号': 30,
-};
+/* 诊查费（挂号费已并入诊查费）：郴医保发〔2020〕23号 主任医师诊查费 24 元，
+   普通门诊 8 元，急诊诊查费＝普通门诊诊查费 + 2 元，见 config/his-charges.ts */
+const REG_TYPE_FEES: Record<RegType, number> = REG_TYPE_FEES_CFG;
 
 const departmentsDefault: { id: string; name: string }[] = [];
 const doctorsDefault: { id: string; realName: string; department?: string }[] = [];

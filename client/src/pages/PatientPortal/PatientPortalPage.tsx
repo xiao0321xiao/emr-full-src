@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { CLINIC_EXAM_FEE } from '@client/src/config/his-charges';
 import type { ReactNode } from 'react';
 import {
   ArrowLeft,
@@ -717,16 +718,15 @@ function dateKey(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
 }
 
+/* 诊查费（挂号费并入诊查费）：郴州口径——主任医师 24、副主任医师 16、主治及以下 8，见 config/his-charges.ts */
 function registrationFee(doctor: Doctor): number {
-  if (/主任/.test(doctor.title || '')) return 50;
-  if (/副主任/.test(doctor.title || '')) return 30;
-  if (/主治/.test(doctor.title || '')) return 20;
-  if (/住院/.test(doctor.title || '')) return 10;
-  return 20;
+  if (/主任/.test(doctor.title || '')) return CLINIC_EXAM_FEE.chief;
+  if (/副主任/.test(doctor.title || '')) return CLINIC_EXAM_FEE.associateChief;
+  return CLINIC_EXAM_FEE.general;
 }
 
 function feeType(fee: number): HisRegistrationRecord['regType'] {
-  return fee >= 50 ? '专家号' : '普通号';
+  return fee >= CLINIC_EXAM_FEE.associateChief ? '专家号' : '普通号';
 }
 
 function HealthCard({ patient }: { patient: PortalPatient }) {
