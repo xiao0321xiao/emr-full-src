@@ -505,6 +505,21 @@ export class HisService implements OnModuleInit {
 
   // 检测并补充 app_users 表的扩展列（role / department_id / title / level / signature_url / is_active）
   private async ensureUserSchema(): Promise<void> {
+    /* 先做列类型扩容，且单独 try：后面 ADD COLUMN 探测一旦抛错，也不能连带跳过它。
+       医生「擅长」是长文本，specialty 原本 VARCHAR(200)，超长时 PostgreSQL 直接拒绝，
+       前端只看到“保存失败”。这里无条件 ALTER，已是 TEXT 时是合法空操作。 */
+    try {
+      await this.db.execute(sql`ALTER TABLE app_users ALTER COLUMN specialty TYPE TEXT`);
+      this.logger.log('HIS app_users.specialty 已确保为 TEXT');
+    } catch (err) {
+      this.logger.warn('specialty 扩容跳过: ' + (err as Error).message);
+    }
+    try {
+      await this.db.execute(sql`ALTER TABLE app_users ALTER COLUMN introduction TYPE TEXT`);
+    } catch (err) {
+      this.logger.warn('introduction 扩容跳过: ' + (err as Error).message);
+    }
+
     const columnsToAdd: { name: string; definition: string }[] = [
       { name: 'role', definition: 'TEXT[] DEFAULT \'{user}\'' },
       { name: 'department_id', definition: 'UUID' },
@@ -519,7 +534,9 @@ export class HisService implements OnModuleInit {
       SELECT column_name FROM information_schema.columns
       WHERE table_name = 'app_users' AND table_schema = 'public'
     `);
-    const colRows = (colResult as unknown as { rows: { column_name: string }[] }).rows ?? [];
+    const colRows = (Array.isArray(colResult)
+      ? (colResult as unknown as { column_name: string }[])
+      : ((colResult as unknown as { rows?: { column_name: string }[] }).rows ?? []));
     const existingCols = new Set(colRows.map((r: { column_name: string }) => r.column_name));
 
     let added = 0;
@@ -531,18 +548,6 @@ export class HisService implements OnModuleInit {
     }
     if (added > 0) {
       this.logger.log(`HIS app_users 表已新增 ${added} 个扩展列`);
-    }
-
-    // 医生「擅长」是长文本（一份完整擅长介绍常达数百字），specialty 原本是 VARCHAR(200)，
-    // 超长时 PostgreSQL 直接拒绝写入，前端只能看到“保存失败”。这里幂等扩到 TEXT。
-    try {
-      /* 不依赖 information_schema 探测结果（不同驱动返回结构不一致，探测为空时会静默跳过，
-         specialty 便一直停在 VARCHAR(200)）。这里无条件执行一次 DDL：已是 TEXT 时是合法空操作。 */
-      await this.db.execute(sql`ALTER TABLE app_users ALTER COLUMN specialty TYPE TEXT`);
-      await this.db.execute(sql`ALTER TABLE app_users ALTER COLUMN introduction TYPE TEXT`);
-      this.logger.log('HIS app_users.specialty/introduction 已确保为 TEXT');
-    } catch (err) {
-      this.logger.warn('specialty 扩容跳过: ' + (err as Error).message);
     }
   }
 
