@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { CLINIC_EXAM_FEE } from '@client/src/config/his-charges';
+import { CLINIC_EXAM_FEE, doctorFeeOf } from '@client/src/config/his-charges';
 import type { ReactNode } from 'react';
 import {
   ArrowLeft,
@@ -720,9 +720,8 @@ function dateKey(date: Date): string {
 
 /* 诊查费（挂号费并入诊查费）：郴州口径——主任医师 24、副主任医师 16、主治及以下 8，见 config/his-charges.ts */
 function registrationFee(doctor: Doctor): number {
-  if (/主任/.test(doctor.title || '')) return CLINIC_EXAM_FEE.chief;
-  if (/副主任/.test(doctor.title || '')) return CLINIC_EXAM_FEE.associateChief;
-  return CLINIC_EXAM_FEE.general;
+  const personal = doctorFeeOf(doctor.name, undefined, doctor.title);
+  return personal;
 }
 
 function feeType(fee: number): HisRegistrationRecord['regType'] {

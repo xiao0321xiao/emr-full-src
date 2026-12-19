@@ -1,1 +1,0 @@
-import{ms as o}from"./vendor-CtJxKnDf.js";import{t as s}from"./CategoryDocList-Cvc3gtvz.js";var t=o();function e(){return(0,t.jsx)(s,{title:"精神心理文书",docIds:[198,199],basePath:"/hospital/psychology/docs",showCategoryTabs:!1})}export{e as default};

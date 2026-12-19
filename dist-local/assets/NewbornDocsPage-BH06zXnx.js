@@ -1,0 +1,1 @@
+import{ms as o}from"./vendor-CtJxKnDf.js";import{t as r}from"./CategoryDocList-Cj7skAoL.js";var t=o();function a(){return(0,t.jsx)(r,{title:"新生儿/儿保文书",docIds:[184,185,186,187,188],basePath:"/hospital/newborn/docs",showCategoryTabs:!1})}export{a as default};

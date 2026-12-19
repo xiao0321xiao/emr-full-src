@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect } from 'react';
-import { REG_TYPE_FEES as REG_TYPE_FEES_CFG } from '@client/src/config/his-charges';
+import { REG_TYPE_FEES as REG_TYPE_FEES_CFG, doctorFeeOf } from '@client/src/config/his-charges';
 import { formatAge } from '@shared/utils/age';
 import {
   UserPlus,
@@ -76,7 +76,7 @@ interface RegistrationRecord {
 const REG_TYPE_FEES: Record<RegType, number> = REG_TYPE_FEES_CFG;
 
 const departmentsDefault: { id: string; name: string }[] = [];
-const doctorsDefault: { id: string; realName: string; department?: string }[] = [];
+const doctorsDefault: { id: string; realName: string; department?: string; title?: string }[] = [];
 
 const statusMap: Record<RegStatus, { label: string; className: string }> = {
   '已挂号': { label: '已挂号', className: 'bg-blue-100 text-blue-700' },
@@ -87,7 +87,7 @@ const statusMap: Record<RegStatus, { label: string; className: string }> = {
 export default function RegistrationPage() {
   const [records, setRecords] = useState<RegistrationRecord[]>([]);
   const [departments, setDepartments] = useState<{ id: string; name: string }[]>(departmentsDefault);
-  const [doctors, setDoctors] = useState<{ id: string; realName: string; department?: string }[]>(doctorsDefault);
+  const [doctors, setDoctors] = useState<{ id: string; realName: string; department?: string; title?: string }[]>(doctorsDefault);
   const [searchText, setSearchText] = useState('');
   const [deptFilter, setDeptFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
@@ -113,7 +113,7 @@ export default function RegistrationPage() {
           setDoctors(
             (data?.items ?? [])
               .filter((item) => item.isActive !== false)
-              .map((item) => ({ id: item.id, realName: item.realName, department: item.department })),
+              .map((item) => ({ id: item.id, realName: item.realName, department: item.department, title: item.title })),
           );
         }
       })
@@ -152,6 +152,16 @@ export default function RegistrationPage() {
     });
   }, [records, searchText, deptFilter, statusFilter]);
 
+  const selectedDoctorTitle = useMemo(
+    () => doctors.find((d) => d.realName === formDoctor)?.title || '',
+    [doctors, formDoctor],
+  );
+  /* 医生个人诊查费优先（如乐可 1000 元），未单独定价的按号别收费 */
+  const formFee = useMemo(
+    () => doctorFeeOf(formDoctor, formRegType, selectedDoctorTitle),
+    [formDoctor, formRegType, selectedDoctorTitle],
+  );
+
   const todayCount = records.filter((r) => r.status === '已挂号').length;
   const totalFee = records.reduce((sum, r) => sum + r.fee, 0);
 
@@ -184,7 +194,7 @@ export default function RegistrationPage() {
       return;
     }
 
-    const fee = REG_TYPE_FEES[formRegType];
+    const fee = formFee;
     try {
       const created = await createRegistration({
         patientName: formName.trim(),
@@ -521,9 +531,9 @@ export default function RegistrationPage() {
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="普通号">普通号 ¥15</SelectItem>
-                  <SelectItem value="专家号">专家号 ¥50</SelectItem>
-                  <SelectItem value="急诊号">急诊号 ¥30</SelectItem>
+                  <SelectItem value="普通号">普通号 ¥{REG_TYPE_FEES['普通号']}</SelectItem>
+                  <SelectItem value="专家号">专家号 ¥{REG_TYPE_FEES['专家号']}</SelectItem>
+                  <SelectItem value="急诊号">急诊号 ¥{REG_TYPE_FEES['急诊号']}</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -548,14 +558,16 @@ export default function RegistrationPage() {
                 </SelectTrigger>
                 <SelectContent>
                   {visibleDoctors.map((d) => (
-                    <SelectItem key={d.id} value={d.realName}>{d.realName}</SelectItem>
+                    <SelectItem key={d.id} value={d.realName}>
+                      {d.realName}（¥{doctorFeeOf(d.realName, formRegType, d.title)}）
+                    </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
             </div>
             <div className="col-span-2 p-3 bg-slate-50 rounded-lg flex items-center justify-between">
               <span className="text-sm text-slate-600">挂号费用</span>
-              <span className="text-lg font-bold text-blue-600">¥{REG_TYPE_FEES[formRegType].toFixed(2)}</span>
+              <span className="text-lg font-bold text-blue-600">¥{formFee.toFixed(2)}</span>
             </div>
           </div>
           <DialogFooter>

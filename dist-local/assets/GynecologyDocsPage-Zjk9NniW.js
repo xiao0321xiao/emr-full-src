@@ -1,1 +1,0 @@
-import{ms as o}from"./vendor-CtJxKnDf.js";import{t}from"./CategoryDocList-Cvc3gtvz.js";var s=o();function a(){return(0,s.jsx)(t,{title:"妇产科文书",docIds:[264],basePath:"/hospital/gynecology/docs",showCategoryTabs:!1})}export{a as default};

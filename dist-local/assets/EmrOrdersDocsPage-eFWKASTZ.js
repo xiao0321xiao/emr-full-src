@@ -1,0 +1,1 @@
+import{ms as r}from"./vendor-CtJxKnDf.js";import{t as e}from"./CategoryDocList-Cj7skAoL.js";var s=r();function a(){return(0,s.jsx)(e,{title:"医嘱处方文书",categories:["医嘱处方"],basePath:"/hospital/emr/orders-docs",showCategoryTabs:!1})}export{a as default};

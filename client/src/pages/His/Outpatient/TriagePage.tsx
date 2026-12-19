@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef } from 'react';
-import { REG_TYPE_FEES as REG_TYPE_FEES_CFG } from '@client/src/config/his-charges';
+import { REG_TYPE_FEES as REG_TYPE_FEES_CFG, doctorFeeOf } from '@client/src/config/his-charges';
 import { formatAge } from '@shared/utils/age';
 import {
   UserPlus,
@@ -202,7 +202,7 @@ export default function TriagePage() {
         department: selectedDept.name,
         doctor: selectedDoctor.name,
         regType,
-        fee: REG_TYPE_FEES[regType],
+        fee: doctorFeeOf(selectedDoctor.name, regType, selectedDoctor.title),
         room: `${selectedDept.name.slice(0, 2)}诊室`,
         isAppointment,
         appointmentDate: isAppointment ? appointmentDate || today : undefined,

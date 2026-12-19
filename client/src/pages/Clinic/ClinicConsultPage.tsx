@@ -460,11 +460,32 @@ const aiComputeQuantity = (
   else if (/每\s*8\s*小时/.test(freq)) perDay = 3;
   else if (/每\s*6\s*小时/.test(freq)) perDay = 4;
   else if (/每晚|睡前|每日一次|qd/i.test(freq)) perDay = 1;
+  else if (/prn|必要时|按需/i.test(freq)) perDay = 0.5;
   else if (/每周/.test(freq)) perDay = 1 / 7;
-  // 单次服几片/粒：剂量写成「2片」「1.5粒」时按片数算；写成 mg 时按 1 片计
+  // 单次服几片/粒：剂量写成「2片」「1.5粒」时按片数算；
+  // 写成 mg/g 时用规格里的单体制剂含量换算（如 200mg ÷ 25mg/片 = 8 片）
   let perDose = 1;
   const doseUnit = dose.match(/(\d+(?:\.\d+)?)\s*(片|粒|袋|支|贴|枚)/);
-  if (doseUnit) perDose = Number(doseUnit[1]) || 1;
+  if (doseUnit) {
+    perDose = Number(doseUnit[1]) || 1;
+  } else {
+    const toMg = (v: number, u: string) => {
+      const unit = u.toLowerCase();
+      if (unit === 'g') return v * 1000;
+      if (unit === 'μg' || unit === 'ug') return v / 1000;
+      return v;
+    };
+    const doseMass = dose.match(/(\d+(?:\.\d+)?)\s*(mg|g|μg|ug)\b/i);
+    const specMass = spec.match(/(\d+(?:\.\d+)?)\s*(mg|g|μg|ug)\b/i);
+    if (doseMass && specMass) {
+      const doseMg = toMg(Number(doseMass[1]), doseMass[2]);
+      const strengthMg = toMg(Number(specMass[1]), specMass[2]);
+      if (doseMg > 0 && strengthMg > 0) {
+        const tablets = doseMg / strengthMg;
+        if (tablets >= 0.5 && tablets <= 40) perDose = tablets;
+      }
+    }
+  }
   const needUnits = dayNum * perDay * perDose;
   const packs = Math.ceil(needUnits / perPack);
   return packs > 0 ? String(packs) : undefined;
@@ -3019,6 +3040,10 @@ const ClinicConsultPage = () => {
       /* 非 JSON 时走整段文本兜底 */
     }
     if (tokens.length === 0 && !parsedJson) tokens = extractDiagTokens(cleaned);
+    /* AI 回复里带了具体药品（如“富马酸喹硫平片 200mg qn”）时，药品行不能当治疗项目落项：
+       药品抽出去走「药品候选」开处方，剩余项目才进治疗计划。 */
+    const looksLikeDrug = (raw: string) =>
+      matchDrugKeys(raw).length > 0 || /\d+(?:\.\d+)?\s*(?:mg|g|ml|μg|ug|片|粒|支)\b/i.test(raw);
     const norm = (s: string) =>
       String(s || '')
         .toLowerCase()
@@ -3040,6 +3065,7 @@ const ClinicConsultPage = () => {
     }
     const customNames: string[] = [];
     for (const raw of tokens) {
+      if (looksLikeDrug(String(raw || ''))) continue;
       const name = String(raw || '')
         .replace(/^[\s\d.\-*•)）]+/, '')
         .replace(/^(?:治疗计划|处理方案|治疗方案)\s*[:：]\s*/, '')
@@ -3067,6 +3093,11 @@ const ClinicConsultPage = () => {
       })),
     ];
     if (items.length === 0) {
+      /* 回复内容全是药品：直接进药品候选（规格/厂家/剂量自动带出），不再要求勾治疗项目 */
+      if (matchDrugKeys(cleaned).length > 0) {
+        handleDrugAiInsert(cleaned);
+        return;
+      }
       toast.info('AI 回复未解析到可加入的治疗项目');
       return;
     }
@@ -11271,6 +11302,7 @@ const ClinicConsultPage = () => {
           open={treatmentAiPanelOpen}
           title="AI · 治疗计划推荐"
           system={`你是精神科门诊医师。根据患者病情与对话给出治疗计划，数量按病情需要决定（1 个可以，5 个以上也可以），不要为压缩条数而删减必要项目。优先使用下列固定治疗项目清单中的原文名称；清单未覆盖但确有必要的项目，用规范的中文治疗名称补充（如“康复训练”“危机干预”“家庭教育”），不得编造药品或手术名称。
+【重要】如果医师在对话里已经写明了具体药品和用法（例如“富马酸喹硫平片 200mg po qn”），必须原样把这些药名+剂量写进 treatments（如“富马酸喹硫平片 200mg 睡前口服”），严禁替换成“抗精神病药”“情绪稳定剂”这类药品类别名称，也不要把医师写好的药减掉。
 只输出 JSON：{"treatments":["项目名称", ...]}；不要输出推荐理由、病历复述、患者身份信息或任何 JSON 以外文字；最终治疗计划须由接诊医师核对确认。
 固定治疗项目清单：${TREATMENT_PLAN_OPTIONS.filter((opt) => opt.key !== 'psychological-assessment').map((opt) => opt.name).join('、')}`}
           context={aiPanelContext()}
@@ -11279,7 +11311,7 @@ const ClinicConsultPage = () => {
           storageKey="clinic-treatment-ai-panel"
           insertLabel="勾选加入治疗计划"
           replyLabels={{ treatments: '治疗计划' }}
-          emptyPrompt={`请根据病情从固定治疗项目清单中挑选相关项目（数量按需要，可为 5 个以上），直接输出 JSON：{"treatments":["项目名"]}，不要复述病历。`}
+          emptyPrompt={`请根据病情从固定治疗项目清单中挑选相关项目（数量按需要，可为 5 个以上），直接输出 JSON：{"treatments":["项目名"]}，不要复述病历；若已给出具体药品与剂量，请把药名和剂量原样写入，不要改成药品类别。`}
           emptyHint="描述病情后发送；AI 只从固定治疗项目清单推荐，勾选后加入治疗计划，不会把推荐文字写进病历。"
         />
 

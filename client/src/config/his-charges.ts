@@ -56,3 +56,31 @@ export function regFeeOf(regType: string | undefined): number {
   const key = (regType || '').trim() as RegTypeKey;
   return REG_TYPE_FEES[key] ?? REG_TYPE_FEES['普通号'];
 }
+
+/**
+ * 医生个人诊查费（专家点名/特需价）。
+ *
+ * 挂号按医生定价：这里列出的医生不按职称统一价，而按本人标准收费；
+ * 未列出的医生仍按号别（普通/专家/急诊）或职称取价。
+ * 改价只改这张表，收费处、分诊台、患者端三处同时生效。
+ */
+export const DOCTOR_CONSULT_FEE: Record<string, number> = {
+  /* 乐可：主任医师、精神科学科带头人，挂号按特需专家价 1000 元 */
+  乐可: 1000,
+};
+
+/** 取某位医生的诊查费：医生个人价 > 号别价（急诊在个人价基础上加急诊加价） */
+export function doctorFeeOf(doctorName: string | undefined, regType?: string, title?: string): number {
+  const name = String(doctorName || '').trim();
+  const personal = name ? DOCTOR_CONSULT_FEE[name] : undefined;
+  const isEmergency = String(regType || '').trim() === '急诊号';
+  if (typeof personal === 'number' && personal > 0) {
+    return isEmergency ? personal + EMERGENCY_SURCHARGE : personal;
+  }
+  if (regType) return regFeeOf(regType);
+  const t = String(title || '');
+  if (t.includes('知名专家') || t.includes('特需')) return CLINIC_EXAM_FEE.famous;
+  if (t.includes('主任') && !t.includes('副主任')) return CLINIC_EXAM_FEE.chief;
+  if (t.includes('副主任')) return CLINIC_EXAM_FEE.associateChief;
+  return CLINIC_EXAM_FEE.general;
+}

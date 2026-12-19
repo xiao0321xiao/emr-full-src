@@ -1,0 +1,1 @@
+import{ms as e}from"./vendor-CtJxKnDf.js";import{t as r}from"./ExamModulePage-D9jSHVVV.js";var t=e();function m(){return(0,t.jsx)(r,{requestType:"radiology",departmentName:"放射科"})}export{m as default};

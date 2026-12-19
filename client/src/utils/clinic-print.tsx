@@ -915,9 +915,16 @@ export function buildPrintHtml(
         if ((item as { examPurpose?: string }).examPurpose) subFields.push(`目的：${(item as { examPurpose?: string }).examPurpose}`);
         if ((item as { clinicalDiagnosis?: string }).clinicalDiagnosis) subFields.push(`诊断：${(item as { clinicalDiagnosis?: string }).clinicalDiagnosis}`);
         const subInfo = subFields.length > 0 ? `（${subFields.join('；')}）` : '';
+        /* 项目名里已带科室名（如“精神病学科专科检查”），前面不再重复科室前缀 */
+        const catText = String(item.category || '').trim();
+        let nameText = String(item.name || '').trim();
+        if (catText && nameText.startsWith(catText)) {
+          nameText = nameText.slice(catText.length).replace(/^[：:\s·\-]+/, '');
+        }
+        const headText = [catText, nameText].filter(Boolean).join('：');
         return `
         <div class="neuro-item">
-          <div>${item.category ? `${item.category}：` : ''}${item.name}：${item.result || '待查'}${subInfo}</div>
+          <div>${headText}：${item.result || '待查'}${subInfo}</div>
         </div>`;
       })
       .join('')
