@@ -85,6 +85,24 @@ const ClinicRecordPage = () => {
   const location = useLocation();
   const locationState = location.state as { serverSaved?: boolean; localId?: string; isEdit?: boolean; stamped?: boolean; fromPendingLink?: boolean } | null;
   const [record, setRecord] = useState<ClinicRecord | null>(null);
+  /* 记录页外壳高度按实际顶栏高度动态计算，避免窗口变矮时右侧卡片被截断 */
+  const shellRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const fit = () => {
+      const el = shellRef.current;
+      if (!el) return;
+      const top = el.getBoundingClientRect().top;
+      const avail = Math.max(320, window.innerHeight - top - 14);
+      el.style.setProperty('--record-shell-h', `${avail}px`);
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    const timer = window.setTimeout(fit, 260);
+    return () => {
+      window.removeEventListener('resize', fit);
+      window.clearTimeout(timer);
+    };
+  }, []);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [signatureVisible, setSignatureVisible] = useState<Record<string, boolean>>({});
@@ -1838,15 +1856,22 @@ const RX_CHECK_SIGNER = '奶蛙';
         </div>
       </div>
 
-      <div className="clinic-record-shell" style={{ maxWidth: 1230, margin: '0 auto', padding: '18px 20px 18px' }}>
+      <div className="clinic-record-shell" ref={shellRef} style={{ maxWidth: 1230, margin: '0 auto', padding: '18px 20px 18px' }}>
         <style>{`
-          .clinic-record-shell { display: grid; grid-template-columns: minmax(0, 1fr) 286px; gap: 18px; align-items: stretch; height: calc(100vh - 60px); box-sizing: border-box; overflow: hidden; }
-          .clinic-record-main { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding-right: 2px; }
-          .clinic-record-side { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 0 2px 18px; }
-          /* 隐藏滚动条但保留滚动能力 */
-          .clinic-record-main, .clinic-record-side { scrollbar-width: none; -ms-overflow-style: none; }
-          .clinic-record-main::-webkit-scrollbar, .clinic-record-side::-webkit-scrollbar { width: 0; height: 0; display: none; }
-          @media (max-width: 1239px) {
+          .clinic-record-shell { display: grid; grid-template-columns: minmax(0, 1fr) 286px; gap: 18px; align-items: stretch; height: var(--record-shell-h, calc(100vh - 96px)); box-sizing: border-box; overflow: hidden; }
+          .clinic-record-main { overflow: auto; overscroll-behavior: contain; min-height: 0; padding-right: 2px; }
+          .clinic-record-side { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 0 4px 18px 2px; }
+          /* 右栏卡片保持自身完整高度，窗口变矮时靠右栏自己滚动，绝不被压扁截断 */
+          .clinic-record-side > * { flex: 0 0 auto; width: 100%; }
+          .clinic-record-side { flex-shrink: 0; }
+          /* 主栏保持隐藏滚动条；右栏保留细滚动条，窗口变矮时能看出右侧还能往下翻 */
+          .clinic-record-main { scrollbar-width: none; -ms-overflow-style: none; }
+          .clinic-record-main::-webkit-scrollbar { width: 0; height: 0; display: none; }
+          .clinic-record-side { scrollbar-width: thin; scrollbar-color: #c3d6ea transparent; }
+          .clinic-record-side::-webkit-scrollbar { width: 6px; }
+          .clinic-record-side::-webkit-scrollbar-thumb { background: #c3d6ea; border-radius: 3px; }
+          .clinic-record-side::-webkit-scrollbar-track { background: transparent; }
+          @media (max-width: 1023px) {
             .clinic-record-shell { grid-template-columns: minmax(0, 1fr); height: auto; overflow: visible; }
             .clinic-record-main { overflow: visible; }
             .clinic-record-side { order: -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(236px, 1fr)); gap: 14px; overflow: visible; padding: 0 0 18px; }
