@@ -1312,7 +1312,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
         route: String(item.route ?? '').trim() || usage,
         dosageAmount: String(item.dosageAmount ?? item.dosage ?? '').trim(),
         frequency: toChineseFrequency(String(item.frequency ?? '').trim()),
-        note: String(item.remark ?? '').trim(),
+        note: String(item.remark ?? item.note ?? '').trim() || '过敏者禁用',
       });
     });
     return drugs;

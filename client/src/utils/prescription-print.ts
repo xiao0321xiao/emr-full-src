@@ -240,21 +240,21 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   html.push('.sheet { position: relative; width: 189.5mm; height: 284mm; margin: 0 auto; display: flex; flex-direction: column; font-size: 14pt; }');
   // 抬头（绝对定位，保证行位固定）
   html.push('.rx-head { position: relative; height: 33mm; flex: 0 0 33mm; }');
-  html.push('.rx-head .hosp { position: absolute; top: 0; left: 0; right: 0; text-align: center; font-family: "SimHei", "黑体", sans-serif; font-size: 21pt; font-weight: bold; line-height: 1.15; white-space: nowrap; letter-spacing: 1px; }');
-  html.push('.rx-head .doc-title { position: absolute; top: 11.6mm; left: 0; right: 0; text-align: center; font-family: "SimHei", "黑体", sans-serif; font-size: 20pt; font-weight: bold; line-height: 1; letter-spacing: 1.2mm; white-space: nowrap; }');
-  html.push('.rx-head .tag { position: absolute; top: 15.4mm; right: 16.2mm; font-family: "SimHei", "黑体", sans-serif; font-size: 13pt; font-weight: bold; line-height: 1; white-space: nowrap; }');
+  html.push('.rx-head .hosp { position: absolute; top: 0; left: 0; right: 0; text-align: center; font-family: "SimHei", "黑体", sans-serif; font-size: 21pt; font-weight: 900; -webkit-text-stroke: 0.4px currentColor; line-height: 1.15; white-space: nowrap; letter-spacing: 1px; }');
+  html.push('.rx-head .doc-title { position: absolute; top: 11.6mm; left: 0; right: 0; text-align: center; font-family: "SimHei", "黑体", sans-serif; font-size: 20pt; font-weight: 900; -webkit-text-stroke: 0.4px currentColor; line-height: 1; letter-spacing: 1.2mm; white-space: nowrap; }');
+  html.push('.rx-head .tag { position: absolute; top: 15.4mm; right: 16.2mm; font-family: "SimHei", "黑体", sans-serif; font-size: 13pt; font-weight: 900; -webkit-text-stroke: 0.4px currentColor; line-height: 1; white-space: nowrap; }');
   html.push('.rx-head .rx-no { position: absolute; top: 24.8mm; left: 8.6mm; font-size: 11pt; line-height: 1; white-space: nowrap; }');
   // 四行字段网格：列宽按样张像素换算
   html.push('table.rx-grid { width: 189.5mm; border-collapse: collapse; table-layout: fixed; flex: 0 0 auto; }');
   html.push('table.rx-grid td { border: 1px solid #000; padding: 0 2mm; vertical-align: middle; white-space: nowrap; overflow: hidden; font-size: 14pt; line-height: 1.2; }');
   html.push('table.rx-grid td.lbl { text-align: center; }');
-  html.push('table.rx-grid td.val-name { font-family: "SimHei", "黑体", sans-serif; font-size: 20pt; font-weight: bold; letter-spacing: 1px; }');
+  html.push('table.rx-grid td.val-name { font-family: "SimHei", "黑体", sans-serif; font-size: 20pt; font-weight: 900; -webkit-text-stroke: 0.4px currentColor; letter-spacing: 1px; }');
   html.push('table.rx-grid td.val-mid { text-align: center; }');
   html.push('table.rx-grid td.dx { vertical-align: top; padding-top: 2.2mm; font-size: 14pt; }');
   // R 区：弹性填满，保证页脚贴底
   html.push('.rx-body { position: relative; flex: 1 1 auto; min-height: 120mm; border: 1px solid #000; border-top: 0; overflow: hidden; }');
-  html.push('.rx-body .rx-mark { position: absolute; left: 5.1mm; top: 2.4mm; font-family: "SimHei", "黑体", sans-serif; font-size: 16pt; font-weight: bold; line-height: 1; letter-spacing: 1px; }');
-  html.push('.rx-list { position: absolute; left: 0; right: 0; top: 2.4mm; }');
+  html.push('.rx-body .rx-mark { position: absolute; left: 5.1mm; top: 2.4mm; font-family: "SimHei", "黑体", sans-serif; font-size: 16pt; font-weight: 900; -webkit-text-stroke: 0.4px currentColor; line-height: 1; letter-spacing: 1px; }');
+  html.push('.rx-list { position: absolute; left: 0; right: 0; top: 9.6mm; }');
   html.push('.rx-item { position: relative; margin-bottom: 1.6mm; }');
   html.push('.rx-item > div { position: absolute; left: 0; right: 0; height: 7mm; line-height: 7mm; font-size: 13.5pt; }');
   html.push('.rx-l1 { top: 0; }');
