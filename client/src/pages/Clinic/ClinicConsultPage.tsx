@@ -1118,6 +1118,29 @@ const ClinicConsultPage = () => {
       setWardOptions([]);
       return;
     }
+    // 精神病学科：病区固定为下设 6 个，禁止混入内科/外科等其它科室病区
+    if (/精神|心理/.test(departmentName)) {
+      const fixedWards = getWardsByDepartment('精神病学科');
+      const stat = new Map<string, { total: number; available: number }>();
+      try {
+        const res = await listBeds({ page: 1, pageSize: 1000 });
+        for (const bed of res.items || []) {
+          const ward = String(bed.ward || '').trim();
+          if (!fixedWards.includes(ward)) continue;
+          const cur = stat.get(ward) ?? { total: 0, available: 0 };
+          cur.total += 1;
+          if (bed.status === 'empty') cur.available += 1;
+          stat.set(ward, cur);
+        }
+      } catch (err) {
+        logger.warn('加载精神科病区床位统计失败', err);
+      }
+      setWardOptions(fixedWards.map((name) => {
+        const s = stat.get(name) ?? { total: 0, available: 0 };
+        return { id: name, name, totalBeds: s.total, availableBeds: s.available };
+      }));
+      return;
+    }
     let bedItems: Array<{ ward?: string; status?: string }> = [];
     try {
       const res = await listBeds({ page: 1, pageSize: 500, deptId: departmentName });
@@ -5814,14 +5837,14 @@ const ClinicConsultPage = () => {
       contactPerson: '',
       contactPersonPhone: '',
       preliminaryDiagnosis: diagnosisText || record.chiefComplaint || '',
-      appointmentDepartment: record.department || '',
+      appointmentDepartment: String(record.department || '').split('·').filter(Boolean).pop() || '',
       appointmentWard: '',
       appointmentBed: '',
       outpatientDate: record.visitDate ? record.visitDate.split(' ')[0] : new Date().toISOString().split('T')[0],
       condition: 'normal',
       isDaycare: false,
       depositAmount: '2000',
-      applyDepartment: record.department || '',
+      applyDepartment: String(record.department || '').split('·').filter(Boolean).pop() || '',
       prescribingDoctorName: primaryDoctorName,
       prescribingDoctorId: matchedDoctor?.id || '',
     });
@@ -5902,6 +5925,8 @@ const ClinicConsultPage = () => {
       return;
     }
     setHospitalCertSubmitting(true);
+    // 科室/病区名若带层级分隔符（如“精神病学科·…·临床心理二病区”），只保留末级名称入库
+    const pickLeaf = (v?: string): string => String(v || '').split('·').filter(Boolean).pop() || '';
     try {
       const primaryDoctor = hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '';
       const sigUrl = getDoctorSignature(primaryDoctor);
@@ -5914,8 +5939,8 @@ const ClinicConsultPage = () => {
         contactPerson: hospitalCertForm.contactPerson || undefined,
         contactPersonPhone: hospitalCertForm.contactPersonPhone || undefined,
         preliminaryDiagnosis: hospitalCertForm.preliminaryDiagnosis || undefined,
-        appointmentDepartment: hospitalCertForm.appointmentDepartment || undefined,
-         appointmentWard: hospitalCertForm.appointmentWard || undefined,
+        appointmentDepartment: pickLeaf(hospitalCertForm.appointmentDepartment) || undefined,
+         appointmentWard: pickLeaf(hospitalCertForm.appointmentWard) || undefined,
         appointmentBed: hospitalCertForm.appointmentBed || undefined,
         outpatientDate: hospitalCertForm.outpatientDate || undefined,
         condition: hospitalCertForm.condition,

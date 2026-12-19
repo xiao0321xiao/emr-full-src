@@ -79,10 +79,10 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           <div
             style={{
               fontFamily: 'SimHei, "黑体", sans-serif',
-              fontSize: 36,
+              fontSize: 28,
               fontWeight: 'bold',
               color: '#000',
-              letterSpacing: '2px',
+              letterSpacing: '1px',
               lineHeight: 1.3,
               textAlign: 'center',
               whiteSpace: 'nowrap',
@@ -96,10 +96,10 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           <div
             style={{
               fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
-              fontSize: 14,
+              fontSize: 11,
               fontWeight: 'normal',
               color: '#000',
-              letterSpacing: '1.5px',
+              letterSpacing: '1px',
               lineHeight: 1.4,
               textAlign: 'center',
               whiteSpace: 'nowrap',

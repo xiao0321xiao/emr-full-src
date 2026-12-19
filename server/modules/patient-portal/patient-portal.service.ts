@@ -329,7 +329,8 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
     if (accounts.some((item) => String(item.email || '').toLowerCase() === email)) throw new ConflictException('该邮箱已注册');
     const patient = (await this.ensurePatient(name, idCard)) || null;
     /* 注册不自动发就诊卡号：只认患者主档里已有的 LEKE 卡号，没有就留空 */
-    const patientNo = await this.ensureLekeCardNo(patient, accounts, false);
+    /* 注册即发就诊卡号（LEKE 规格），保证每个账号都能绑定/挂号 */
+    const patientNo = await this.ensureLekeCardNo(patient, accounts, true);
     const account: PortalAccountRecord = {
       id: `PA${Date.now()}`,
       name,
@@ -372,7 +373,8 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
       /* 卡号规格统一：旧门诊号(MZ…)换成 LEKE；空号只在主档本来就有 LEKE 时补齐，不新发 */
       const current = String(account.patientNo || '');
       if (!/^LEKE/i.test(current)) {
-        const leke = await this.ensureLekeCardNo(patient, accounts, Boolean(current));
+        /* 每个账号必须有就诊卡号：旧门诊号(MZ…)换成 LEKE，空号直接发一张 */
+        const leke = await this.ensureLekeCardNo(patient, accounts, true);
         if (leke && leke !== current) {
           account.patientNo = leke;
           migrated = true;
@@ -395,7 +397,8 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
     if (accounts.some((item) => String(item.email || '').toLowerCase() === email)) throw new ConflictException('该邮箱已存在');
     const patient = await this.ensurePatient(name, String(body?.idCard || ''), String(body?.gender || ''), String(body?.age || ''));
     /* 后台新增账号同样不新发卡号，只沿用患者已有的 LEKE 卡号 */
-    const patientNo = await this.ensureLekeCardNo(patient, accounts, false);
+    /* 注册即发就诊卡号（LEKE 规格），保证每个账号都能绑定/挂号 */
+    const patientNo = await this.ensureLekeCardNo(patient, accounts, true);
     const account: PortalAccountRecord = {
       id: `PA${Date.now()}`,
       name,
@@ -421,6 +424,45 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
     if (body?.password) accounts[index].password = String(body.password);
     if (body?.status) accounts[index].status = body.status === 'disabled' ? 'disabled' : 'active';
     if (body?.name) accounts[index].name = String(body.name);
+    /* 后台可手工设置/修改就诊卡号：必须 LEKE + 8 位日期 + 4 位序号，且不能被别的账号占用 */
+    if (body?.patientNo !== undefined) {
+      const cardNo = String(body.patientNo || '').replace(/\s/g, '').toUpperCase();
+      if (!/^LEKE\d{12}$/.test(cardNo)) {
+        throw new BadRequestException('就诊卡号格式应为 LEKE + 8 位日期 + 4 位序号，例如 LEKE202612190001');
+      }
+      if (accounts.some((item, i) => i !== index && String(item.patientNo || '').toUpperCase() === cardNo)) {
+        throw new ConflictException('该就诊卡号已被其他账号占用');
+      }
+      accounts[index].patientNo = cardNo;
+      const patient = (await this.findPatientById(accounts[index].patientId))
+        || (await this.findPatient(accounts[index].idCard, accounts[index].name));
+      if (patient) {
+        const nos: string[] = Array.isArray(patient.outpatientNos) ? (patient.outpatientNos as string[]) : [];
+        const rest = nos.filter((no) => String(no || '').toUpperCase() !== cardNo);
+        await this.db
+          .update(patientMaster)
+          .set({ outpatientNos: [cardNo, ...rest] })
+          .where(eq(patientMaster.id, String(patient.id)));
+      }
+    }
+    /* 后台可手工设置性别/年龄：账号与绑定的门诊患者主档同步 */
+    const genderInput = body?.gender === undefined ? undefined : String(body.gender || '').trim();
+    const ageInput = body?.age === undefined ? undefined : String(body.age ?? '').replace(/[^\d]/g, '');
+    if (genderInput !== undefined) accounts[index].gender = genderInput;
+    if (ageInput !== undefined) accounts[index].age = ageInput;
+    if (genderInput !== undefined || ageInput !== undefined) {
+      const patient = (await this.findPatientById(accounts[index].patientId))
+        || (await this.findPatient(accounts[index].idCard, accounts[index].name));
+      if (patient) {
+        const patch: Record<string, unknown> = {};
+        if (genderInput !== undefined) patch.gender = genderInput;
+        if (ageInput !== undefined && ageInput !== '') patch.age = Number(ageInput);
+        await this.db
+          .update(patientMaster)
+          .set(patch)
+          .where(eq(patientMaster.id, String(patient.id)));
+      }
+    }
     await this.writeAll(accounts);
     return { success: true, account: this.mask(accounts[index]) };
   }
