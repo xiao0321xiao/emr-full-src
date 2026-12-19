@@ -1,0 +1,1 @@
+import{ms as t}from"./vendor-CtJxKnDf.js";import{t as e}from"./CategoryDocList-CDespkpV.js";var s=t();function a(){return(0,s.jsx)(e,{title:"设备后勤文书",docIds:[231,232,233,234,235,236,237,238,239,240],basePath:"/hospital/equipment/docs",showCategoryTabs:!1})}export{a as default};

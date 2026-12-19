@@ -513,6 +513,42 @@ function scaleRoleTag(scale: ScaleForExam): string {
   return SCALE_ROLE_TAG[assessor] ?? '';
 }
 
+/**
+ * 专科检查名称/结果归一：历史数据与 AI 生成内容会把科室名、「专科检查」重复写进正文，
+ * 渲染与打印时统一剥掉，避免出现「精神病学科：精神病学科专科检查：意识清醒……」的重复前缀。
+ */
+function normalizeSpecialtyExamEntry(item: { category?: string; name?: string; result?: string }): {
+  label: string;
+  result: string;
+} {
+  const dept = String(item.category || '').trim();
+  const stripLead = (text: string) => {
+    let out = String(text || '').trim();
+    for (let i = 0; i < 4; i += 1) {
+      const before = out;
+      out = out.replace(/^[；;、,，.。:：\s]+/, '');
+      if (dept && out.startsWith(dept)) {
+        out = out.slice(dept.length);
+        continue;
+      }
+      if (out.startsWith('专科检查')) {
+        out = out.replace(/^专科检查/, '');
+        continue;
+      }
+      if (out.startsWith('专科查体')) {
+        out = out.replace(/^专科查体/, '');
+        continue;
+      }
+      if (out === before) break;
+    }
+    return out.replace(/^[；;、,，.。:：\s]+/, '').trim();
+  };
+  let label = stripLead(String(item.name || ''));
+  if (!label) label = '专科检查';
+  const result = stripLead(String(item.result || ''));
+  return { label, result };
+}
+
 const normScaleText = (s: string) =>
   String(s || '').toLowerCase().replace(/[\s\-_/（）().、:：]/g, '');
 
@@ -740,6 +776,8 @@ const ClinicConsultPage = () => {
   const aiDrugDoseRef = useRef<Record<string, AiDrugDoseDraft>>({});
   // AI 原文药名（如“碘解磷定”）：本地库无记录时随处方一起保存，避免病历/打印回退成英文 key
   const aiDrugLabelRef = useRef<Record<string, string>>({});
+  // 治疗计划 AI 回复里若同时写了具体用药（含剂量），治疗项目写入后自动接着走「药品候选」开处方
+  const pendingTreatmentDrugRef = useRef<string | null>(null);
   const [auxExamOther, setAuxExamOther] = useState('');
   // 自定义检查项名称映射（必须在回显 useEffect 之前声明）
   const [customExamNames, setCustomExamNames] = useState<Record<string, string>>({});
@@ -1300,15 +1338,18 @@ const ClinicConsultPage = () => {
     const auxSpecialtyList = record.auxiliaryExamSpecialtyExams ?? [];
     const oldSpecialtyList = physExam?.customSpecialtyExams ?? [];
     [...auxSpecialtyList, ...oldSpecialtyList].forEach((item) => {
-      if (!item || !item.name || seenSpecialtyNames.has(item.name)) return;
-      seenSpecialtyNames.add(item.name);
+      if (!item) return;
+      /* 历史数据与 AI 生成会把科室名、「专科检查」重复写进名称/正文，先归一再去重 */
+      const normalized = normalizeSpecialtyExamEntry(item);
+      if (!normalized.label || seenSpecialtyNames.has(normalized.label)) return;
+      seenSpecialtyNames.add(normalized.label);
       const subParts: string[] = [];
       if (item.examSite) subParts.push(`部位：${escapeHtml(item.examSite)}`);
       if (item.examPurpose) subParts.push(`目的：${escapeHtml(item.examPurpose)}`);
       if (item.clinicalDiagnosis) subParts.push(`诊断：${escapeHtml(item.clinicalDiagnosis)}`);
       const subInfo = subParts.length > 0 ? `（${subParts.join('；')}）` : '';
       const categoryLabel = item.category ? `${escapeHtml(item.category)}：` : '';
-      specialtyRows.push(`<div>${categoryLabel}${escapeHtml(item.name)}：${escapeHtml(item.result || '待查')}${subInfo}</div>`);
+      specialtyRows.push(`<div>${categoryLabel}${escapeHtml(normalized.label)}：${escapeHtml(normalized.result || '待查')}${subInfo}</div>`);
     });
 
     const hasPhysicalExamContent = generalText || neuroRows.length > 0 || specialtyRows.length > 0;
@@ -2965,8 +3006,7 @@ const ClinicConsultPage = () => {
   };
 
   // 治疗计划 AI 对话：只允许命中固定治疗项目清单，先弹候选勾选再写入
-  const handleTreatmentAiInsert = (text: string) => {
-    const cleaned = stripThink(text).replace(/```json|```/g, '').trim();
+  const handleTreatmentAiInsert = (text: string) => {    const cleaned = stripThink(text).replace(/```json|```/g, '').trim();
     let tokens: string[] = [];
     let parsedJson = false;
     try {
@@ -3030,6 +3070,9 @@ const ClinicConsultPage = () => {
       toast.info('AI 回复未解析到可加入的治疗项目');
       return;
     }
+    /* 治疗计划里若写了具体药品（如“富马酸喹硫平片 200mg po qn”），写入治疗项目后自动接着弹出药品候选，
+       规格与厂家由本地药品库按剂量带出，避免医师再手动逐个选厂家 */
+    pendingTreatmentDrugRef.current = matchDrugKeys(cleaned).length > 0 ? cleaned : null;
     openAiCandidates('treatment', 'AI 推荐治疗计划（勾选后加入）', items);
   };
 
@@ -3204,6 +3247,11 @@ const ClinicConsultPage = () => {
     }
     toast.success(`已加入 ${picked.length} 项`);
     setAiCandidates(null);
+    if (pendingTreatmentDrugRef.current) {
+      const drugText = pendingTreatmentDrugRef.current;
+      pendingTreatmentDrugRef.current = null;
+      setTimeout(() => handleDrugAiInsert(drugText), 350);
+    }
   };
 
   // 辅助检查 AI 对话面板：把回复解析为检验/检查项目，先弹本地库候选供勾选
@@ -3747,7 +3795,7 @@ const ClinicConsultPage = () => {
       const newItem = {
         id: `aux-se-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
         category: auxSpecialtyDepartment.trim(),
-        name: `${auxSpecialtyDepartment.trim()}专科检查`,
+        name: '专科检查',
         result: '',
         examSite: '',
         examPurpose: '',
@@ -6646,7 +6694,7 @@ const ClinicConsultPage = () => {
                      >
                        <div className="flex items-center justify-between gap-2">
                          <span className="text-xs text-[#3182ce] font-medium" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-                           {item.name}
+                           {normalizeSpecialtyExamEntry(item).label}
                          </span>
                          <button
                            type="button"
@@ -6659,7 +6707,7 @@ const ClinicConsultPage = () => {
                        </div>
                        <textarea
                          rows={1}
-                         value={item.result}
+                         value={normalizeSpecialtyExamEntry(item).result}
                          onChange={(e) => updateAuxSpecialtyExam(item.id, { result: e.target.value })}
                          placeholder="请输入专科检查内容/结果"
                          className={`${textareaClass} text-xs`}

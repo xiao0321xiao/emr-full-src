@@ -1,1 +1,0 @@
-import{ms as t}from"./vendor-CtJxKnDf.js";import{t as s}from"./CategoryDocList-C8F2sbLQ.js";var a=t();function r(){return(0,a.jsx)(s,{title:"口腔医学文书",docIds:[189,190],basePath:"/hospital/dental/docs",showCategoryTabs:!1})}export{r as default};

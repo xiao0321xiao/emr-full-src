@@ -121,23 +121,34 @@ export default function RecordsPage() {
   const [selected, setSelected] = useState<RecordRow | null>(null);
 
   /* 直接读后端挂号/预约记录：患者端线上预约与院内挂号同源，不再读本地存储导致“预约看不到” */
-  const loadRows = useCallback(async () => {
-    setLoading(true);
+  const loadRows = useCallback(async (silent = false) => {
+    if (!silent) setLoading(true);
     try {
       const items = await listRegistrations();
       const list = buildRows(Array.isArray(items) ? items : []);
       list.sort((a, b) => String(b.regTime).localeCompare(String(a.regTime)));
       setRows(list);
     } catch {
-      toast.error('加载预约记录失败');
+      if (!silent) toast.error('加载预约记录失败');
       setRows([]);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
   }, []);
 
+  /* 页面停留期间自动刷新：患者端刚退号/取消挂号时，这里要立刻变成“已退号”，
+     不用退出页面再点进来才看到 */
   useEffect(() => {
     void loadRows();
+    const timer = window.setInterval(() => { void loadRows(true); }, 10000);
+    const onFocus = () => { void loadRows(true); };
+    window.addEventListener('focus', onFocus);
+    document.addEventListener('visibilitychange', onFocus);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+      document.removeEventListener('visibilitychange', onFocus);
+    };
   }, [loadRows]);
 
   const deptList = useMemo(() => {

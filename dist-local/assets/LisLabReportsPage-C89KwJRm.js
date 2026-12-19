@@ -1,0 +1,1 @@
+import{ms as t}from"./vendor-CtJxKnDf.js";import{t as r}from"./CategoryDocList-CDespkpV.js";var s=t();function o(){return(0,s.jsx)(r,{title:"检验检查报告",categories:["检验检查报告"],basePath:"/hospital/lis/lab-reports",showCategoryTabs:!1})}export{o as default};
