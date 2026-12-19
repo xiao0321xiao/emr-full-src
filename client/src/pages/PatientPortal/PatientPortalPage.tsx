@@ -2322,10 +2322,16 @@ export default function PatientPortalPage() {
                 切换就诊人
               </button>
               <button type="button" onClick={() => setView('patient-detail')} className="relative z-10 mt-[6px] w-full text-left">
-                <Barcode value={patient.patientNo || patient.idCard || '700006487836'} height={62} />
-                <div className="pb-2 pt-0.5 text-center font-mono text-[15px] tracking-[0.04em] text-[#222]">
-                  {patient.patientNo || patient.idCard || '700006487836'}
-                </div>
+                {patient.patientNo ? (
+                  <>
+                    <Barcode value={patient.patientNo} height={62} />
+                    <div className="pb-2 pt-0.5 text-center font-mono text-[15px] tracking-[0.04em] text-[#222]">
+                      {patient.patientNo}
+                    </div>
+                  </>
+                ) : (
+                  <div className="py-9 text-center text-[13px] text-slate-400">暂无就诊卡号</div>
+                )}
               </button>
             </section>
             <section className="mx-3 overflow-hidden rounded-[10px] bg-white">
@@ -2638,9 +2644,18 @@ export default function PatientPortalPage() {
         || clinic.name.includes(keyword)
         || (clinic.children || []).some((child) => child.includes(keyword)))
       : [];
-    const openClinicDoctors = () => {
+    const openClinicDoctors = (childClinic?: string) => {
       if (!currentDept) return;
-      setRegDept(currentDept);
+      /* 从二级门诊点进来时，抬头必须是这个二级门诊（如“焦虑抑郁专科门诊”），不能退回一级科室 */
+      const pickedName = (childClinic || '').trim();
+      if (pickedName) {
+        setRegDept({
+          id: pickedName,
+          name: pickedName.endsWith('门诊') ? pickedName : `${pickedName}门诊`,
+        });
+      } else {
+        setRegDept(currentDept);
+      }
       setRegDoctor(null);
       setView('doctors');
     };
@@ -2757,7 +2772,7 @@ export default function PatientPortalPage() {
                       <button
                         key={child}
                         type="button"
-                        onClick={openClinicDoctors}
+                        onClick={() => openClinicDoctors(child)}
                         className="flex min-h-[44px] w-full items-center gap-2 border-b border-[#f0f0f0] py-2 pl-5 pr-4 text-left text-[14.5px] active:bg-[#fafafa]"
                         style={{ color: '#35c6b1' }}
                       >

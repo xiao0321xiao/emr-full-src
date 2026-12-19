@@ -217,6 +217,41 @@ export class PatientPortalService {
     return (rows[0] as unknown as Record<string, unknown>) || null;
   }
 
+  /**
+   * 就诊卡号统一为 LEKE + 年月日 + 4 位序号。
+   * allowCreate=false 时只认患者主档里已有的 LEKE 号，不新发卡（注册/新增账号沿用“没有就为空”）。
+   * allowCreate=true 用于把历史门诊号（MZ…）统一改成 LEKE 规格。
+   */
+  private async ensureLekeCardNo(
+    patient: Record<string, unknown> | null | undefined,
+    accounts: PortalAccountRecord[],
+    allowCreate = false,
+  ): Promise<string> {
+    if (!patient) return '';
+    const nos: string[] = Array.isArray(patient.outpatientNos) ? (patient.outpatientNos as string[]) : [];
+    const own = [...nos, String(patient.patientNo || '')];
+    for (const n of own) {
+      if (/^LEKE/i.test(String(n || ''))) return String(n);
+    }
+    if (!allowCreate) return '';
+    const used = new Set<string>();
+    own.forEach((n) => { const v = String(n || '').trim(); if (v) used.add(v); });
+    accounts.forEach((a) => { const v = String(a?.patientNo || '').trim(); if (v) used.add(v); });
+    const now = new Date();
+    const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+    let no = '';
+    for (let i = 0; i < 200; i += 1) {
+      const cand = `LEKE${ymd}${Math.floor(1000 + Math.random() * 9000)}`;
+      if (!used.has(cand)) { no = cand; break; }
+    }
+    if (!no) no = `LEKE${ymd}${String(Date.now()).slice(-4)}`;
+    await this.db
+      .update(patientMaster)
+      .set({ outpatientNos: [no, ...nos] })
+      .where(eq(patientMaster.id, String(patient.id)));
+    return no;
+  }
+
   private async ensurePatient(name: string, idCard?: string, gender?: string, age?: string): Promise<Record<string, unknown> | null> {
     const existing = await this.findPatient(idCard, idCard ? undefined : name);
     if (existing) return existing;
@@ -293,6 +328,8 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
     const accounts = await this.readAll();
     if (accounts.some((item) => String(item.email || '').toLowerCase() === email)) throw new ConflictException('该邮箱已注册');
     const patient = (await this.ensurePatient(name, idCard)) || null;
+    /* 注册不自动发就诊卡号：只认患者主档里已有的 LEKE 卡号，没有就留空 */
+    const patientNo = await this.ensureLekeCardNo(patient, accounts, false);
     const account: PortalAccountRecord = {
       id: `PA${Date.now()}`,
       name,
@@ -301,7 +338,7 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
       password,
       relation: String(body?.relation || '本人'),
       patientId: patient ? String(patient.id) : undefined,
-      patientNo: patient ? String(((patient.outpatientNos || []) as string[])[0] || '') : '',
+      patientNo,
       status: 'active',
       createdAt: new Date().toISOString(),
       lastLoginAt: new Date().toISOString(),
@@ -329,10 +366,23 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
   async list() {
     const accounts = await this.readAll();
     const items = [];
+    let migrated = false;
     for (const account of accounts) {
       const patient = (await this.findPatientById(account.patientId)) || (await this.findPatient(account.idCard, account.name));
-      items.push({ ...this.mask(account), patient: this.toPatientPayload(patient) });
+      /* 卡号规格统一：旧门诊号(MZ…)换成 LEKE；空号只在主档本来就有 LEKE 时补齐，不新发 */
+      const current = String(account.patientNo || '');
+      if (!/^LEKE/i.test(current)) {
+        const leke = await this.ensureLekeCardNo(patient, accounts, Boolean(current));
+        if (leke && leke !== current) {
+          account.patientNo = leke;
+          migrated = true;
+        }
+      }
+      const patientPayload = this.toPatientPayload(patient);
+      if (patientPayload && !patientPayload.patientNo && account.patientNo) patientPayload.patientNo = account.patientNo;
+      items.push({ ...this.mask(account), patient: patientPayload });
     }
+    if (migrated) await this.writeAll(accounts);
     return { items, total: items.length };
   }
 
@@ -344,6 +394,8 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
     const accounts = await this.readAll();
     if (accounts.some((item) => String(item.email || '').toLowerCase() === email)) throw new ConflictException('该邮箱已存在');
     const patient = await this.ensurePatient(name, String(body?.idCard || ''), String(body?.gender || ''), String(body?.age || ''));
+    /* 后台新增账号同样不新发卡号，只沿用患者已有的 LEKE 卡号 */
+    const patientNo = await this.ensureLekeCardNo(patient, accounts, false);
     const account: PortalAccountRecord = {
       id: `PA${Date.now()}`,
       name,
@@ -352,7 +404,7 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
       password,
       relation: String(body?.relation || '本人'),
       patientId: patient ? String(patient.id) : undefined,
-      patientNo: patient ? String(((patient.outpatientNos || []) as string[])[0] || '') : '',
+      patientNo,
       status: body?.status === 'disabled' ? 'disabled' : 'active',
       createdAt: new Date().toISOString(),
       createdBy: 'admin',
