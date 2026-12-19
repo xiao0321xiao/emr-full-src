@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback, useDeferredValue } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
@@ -671,6 +671,43 @@ const normalizeScaleReply = (raw: string): string => {
   if (keys.length === 0) return raw; // 无库内命中时保留原始叙述，不破坏正常文本
   const lines = keys.map((k, i) => `${i + 1}. ${SCALE_LABEL_BY_KEY.get(k)}`);
   return `推荐量表：\n${lines.join('\n')}`;
+};
+
+/* 诊断搜索输入框：本地即时回显用户输入，只把输入结果防抖回写给外层。
+   外层是上万行的门诊页，每敲一个字都 setState 会整页重渲染，这是"选诊断很卡"的主因之一。 */
+const DiagnosisSearchInput = ({
+  value,
+  onCommit,
+  placeholder,
+  className,
+  style,
+}: {
+  value: string;
+  onCommit: (v: string) => void;
+  placeholder?: string;
+  className?: string;
+  style?: React.CSSProperties;
+}) => {
+  const [text, setText] = useState(value);
+  // 外部清空/回填时同步本地显示
+  useEffect(() => {
+    setText((prev) => (prev === value ? prev : value));
+  }, [value]);
+  useEffect(() => {
+    if (text === value) return;
+    const timer = setTimeout(() => onCommit(text), 150);
+    return () => clearTimeout(timer);
+  }, [text, value, onCommit]);
+  return (
+    <input
+      type="text"
+      value={text}
+      onChange={(e) => setText(e.target.value)}
+      placeholder={placeholder}
+      className={className}
+      style={style}
+    />
+  );
 };
 
 const ClinicConsultPage = () => {
@@ -3974,6 +4011,21 @@ const ClinicConsultPage = () => {
     [],
   );
 
+  /* 诊断搜索的小写索引：原来每敲一个字都要把每条诊断的 name/icd10/icd11/别名现算 toLowerCase，
+     几千条目叠加 ICD 全库检索会让输入框明显卡顿；这里预先算好一次。 */
+  const allSearchableIndex = useMemo(
+    () => allSearchableDiagnoses.map((d) => ({
+      nameLower: d.name.toLowerCase(),
+      icd10Lower: d.icd10 ? d.icd10.toLowerCase() : '',
+      icd11Lower: d.icd11 ? d.icd11.toLowerCase() : '',
+      aliasLower: (d.aliases ?? []).map((a: string) => a.toLowerCase()),
+    })),
+    [allSearchableDiagnoses],
+  );
+
+  /* 输入框用即时值，检索用延迟值：敲字不卡，列表稍后跟上 */
+  const deferredDiagnosisQuery = useDeferredValue(diagnosisQuery);
+
   // 全科按科室浏览分类
   const generalDepartments = useMemo(
     () => getDiagnosisDepartmentsForBrowse(),
@@ -3982,8 +4034,8 @@ const ClinicConsultPage = () => {
 
   // 搜索疾病（精神科诊断组合 + 全科疾病 + ICD-10/ICD-11 编码库）
   const diseaseResults = useMemo(() => {
-    if (!diagnosisQuery.trim()) return [];
-    const q = diagnosisQuery.toLowerCase();
+    const q = deferredDiagnosisQuery.trim().toLowerCase();
+    if (!q) return [];
      const targetDiags = diagnosisTarget === 'preliminary'
        ? (record?.preliminaryDiagnoses ?? [])
        : (record?.diagnoses ?? []);
@@ -4010,15 +4062,16 @@ const ClinicConsultPage = () => {
     };
     const results: ResultItem[] = [];
     let comboCount = 0;
-    for (const d of allSearchableDiagnoses) {
+    for (let i = 0; i < allSearchableDiagnoses.length; i++) {
       if (comboCount >= 8) break;
+      const d = allSearchableDiagnoses[i];
+      const lower = allSearchableIndex[i];
+      if (!lower) continue;
       const selected = selectedKeys.has(d.key);
-      const nameMatch = d.name.toLowerCase().includes(q);
-      const icd10Match = d.icd10?.toLowerCase().includes(q) ?? false;
-      const icd11Match = d.icd11?.toLowerCase().includes(q) ?? false;
-      const aliasMatch =
-        d.aliases?.some((a: string) => a.toLowerCase().includes(q)) ??
-        false;
+      const nameMatch = lower.nameLower.includes(q);
+      const icd10Match = lower.icd10Lower.includes(q);
+      const icd11Match = lower.icd11Lower.includes(q);
+      const aliasMatch = lower.aliasLower.some((a: string) => a.includes(q));
       // 精神科组合额外字段搜索
       let extraMatch = false;
       if (d.source === 'combo') {
@@ -4048,7 +4101,7 @@ const ClinicConsultPage = () => {
     // ICD 编码库搜索（按诊断名分组，同时携带ICD-10和ICD-11双码，总结果上限 30）
     const icdLimit = Math.max(0, 30 - results.length);
     if (icdLimit > 0) {
-      const icdHits = searchIcdGrouped(diagnosisQuery.trim(), { limit: icdLimit + 10, version: 'all' });
+      const icdHits = searchIcdGrouped(deferredDiagnosisQuery.trim(), { limit: icdLimit + 10, version: 'all' });
       for (const entry of icdHits) {
         if (results.length >= 30) break;
         // 避免与已有结果重复（按名称和编码近似判断）
@@ -4073,7 +4126,7 @@ const ClinicConsultPage = () => {
       }
     }
      // 自定义诊断（排在官方数据之后）
-     const keyword = diagnosisQuery.trim().toLowerCase();
+     const keyword = q;
      const customHits = keyword
        ? (customDiagnosisList?.filter((d) => d.name.toLowerCase().includes(keyword)) ?? [])
        : (customDiagnosisList ?? []);
@@ -4090,7 +4143,7 @@ const ClinicConsultPage = () => {
        });
      }
      return results;
-   }, [diagnosisQuery, record?.diagnoses, record?.preliminaryDiagnoses, diagnosisTarget, allSearchableDiagnoses, customDiagnosisList]);
+   }, [deferredDiagnosisQuery, record?.diagnoses, record?.preliminaryDiagnoses, diagnosisTarget, allSearchableDiagnoses, allSearchableIndex, customDiagnosisList]);
 
   const hasComboOptions = (combo: DiagnosisCombo | undefined): boolean => {
     if (!combo) return false;
@@ -7700,10 +7753,9 @@ const ClinicConsultPage = () => {
                 </button>
               </DialogHeader>
               <div className="flex-1 overflow-y-auto px-5 py-3 space-y-3">
-                <input
-                  type="text"
+                <DiagnosisSearchInput
                   value={diagnosisQuery}
-                  onChange={(e) => setDiagnosisQuery(e.target.value)}
+                  onCommit={setDiagnosisQuery}
                   placeholder="搜索疾病名称、ICD编码、别名..."
                   className={inputClass}
                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
