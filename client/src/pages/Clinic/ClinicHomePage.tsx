@@ -12,6 +12,14 @@ import {
 } from '@client/src/data/departments-extra';
 import { searchPatients, addPatient } from '@client/src/store/patientStore';
 import type { Patient } from '@client/src/store/patientStore';
+import { listPortalAccounts } from '@client/src/api/patientPortal';
+
+/** 患者端自建账号行：沿用 Patient 形状，额外带就诊卡号与账号标记 */
+type PortalPatientRow = Patient & {
+  patientNo?: string;
+  __portal?: boolean;
+  portalAccountId?: string;
+};
 
 const ClinicHomePage = () => {
   const navigate = useNavigate();
@@ -41,8 +49,10 @@ const ClinicHomePage = () => {
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [patientHighlightIdx, setPatientHighlightIdx] = useState(-1);
   const [patientSearchLoading, setPatientSearchLoading] = useState(false);
-  /* 患者列表分类：全部 / 住院 / 门诊（按患者类型过滤，默认全部） */
-  const [patientTab, setPatientTab] = useState<'all' | 'inpatient' | 'outpatient'>('all');
+  /* 患者列表分类：全部 / 住院 / 门诊 / 患者端自建账号（按患者类型过滤，默认全部） */
+  const [patientTab, setPatientTab] = useState<'all' | 'inpatient' | 'outpatient' | 'portal'>('all');
+  /* 患者端自建账号（含 LEKE 开头就诊卡号），供开住院证时直接选人 */
+  const [portalRows, setPortalRows] = useState<PortalPatientRow[]>([]);
   const patientInputRef = useRef<HTMLInputElement>(null);
   const patientDropdownRef = useRef<HTMLDivElement>(null);
   const patientSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -137,7 +147,16 @@ const ClinicHomePage = () => {
       try {
         setPatientSearchLoading(true);
         const results = await searchPatients(kw);
-        setPatientResults(results.slice(0, 6));
+        // 患者端自建账号（姓名或 LEKE 卡号）一并参与搜索，排在最前，方便直接选人开住院证
+        const kwLower = kw.toLowerCase();
+        const portalHit = portalRows.filter(
+          (r) =>
+            (r.name || '').toLowerCase().includes(kwLower) ||
+            (r.patientNo || '').toLowerCase().includes(kwLower),
+        );
+        const portalNames = new Set(portalHit.map((r) => r.name));
+        const merged = [...portalHit, ...results.filter((r) => !portalNames.has(r.name))];
+        setPatientResults(merged.slice(0, 8));
         setShowPatientDropdown(true);
         setPatientHighlightIdx(-1);
       } catch (err) {
@@ -152,6 +171,7 @@ const ClinicHomePage = () => {
 
   /** 无关键字时把患者库（门诊+住院）全部列出来，供挂号处直接点选 */
   const loadAllPatients = async () => {
+    void loadPortalAccounts();
     try {
       setPatientSearchLoading(true);
       const results = await searchPatients('');
@@ -165,6 +185,35 @@ const ClinicHomePage = () => {
     }
   };
 
+  /** 拉取患者端自行注册的账号：带 LEKE 开头就诊卡号，可查看、可搜索、可直接选人开单 */
+  const loadPortalAccounts = async () => {
+    try {
+      const res = await listPortalAccounts();
+      const rows = (res?.items || []).map((a) => {
+        const p = a.patient;
+        const row: PortalPatientRow = {
+          id: `portal:${a.id}`,
+          name: p?.name || a.name || '未命名',
+          gender: p?.gender || '',
+          age: p?.age ? String(p.age) : '',
+          phone: p?.phone || '',
+          idCard: p?.idCard || '',
+          address: '',
+          department: p?.department || '患者端自建',
+          patientType: 'outpatient',
+          patientNo: a.patientNo || p?.patientNo || '',
+          __portal: true,
+          portalAccountId: a.id,
+        };
+        return row;
+      });
+      setPortalRows(rows);
+    } catch (err) {
+      logger.error('加载患者端自建账号失败', err);
+      setPortalRows([]);
+    }
+  };
+
   /** 住院/门诊判定：patientType 为空的历史数据，按“有住院号/床号/入院日期”算住院，其余算门诊 */
   const isInpatient = (p: Patient) =>
     /住院|inpatient/i.test(String(p.patientType || '')) ||
@@ -172,13 +221,30 @@ const ClinicHomePage = () => {
     Boolean((p as Patient & { bedNo?: string }).bedNo) ||
     Boolean((p as Patient & { admissionDate?: string }).admissionDate);
 
-  /** 按“全部 / 住院 / 门诊”过滤当前结果（只看类型，不改检索结果） */
-  const tabPatients = useMemo(() => {
-    if (patientTab === 'all') return patientResults;
-    return patientResults.filter((p) =>
-      patientTab === 'inpatient' ? isInpatient(p) : !isInpatient(p),
+  /** 合并：患者库结果 + 患者端自建账号（同名同卡号只留一条） */
+  const mergedPatients = useMemo<Patient[]>(() => {
+    const merged: Patient[] = [...patientResults];
+    const seen = new Set(
+      merged.map((p) => `${(p as PortalPatientRow).patientNo || ''}|${p.name}`),
     );
-  }, [patientResults, patientTab]);
+    portalRows.forEach((row) => {
+      const key = `${row.patientNo || ''}|${row.name}`;
+      if (seen.has(key)) return;
+      seen.add(key);
+      merged.push(row);
+    });
+    return merged;
+  }, [patientResults, portalRows]);
+
+  /** 按“全部 / 住院 / 门诊 / 患者端自建账号”过滤当前结果（只看类型，不改检索结果） */
+  const tabPatients = useMemo(() => {
+    if (patientTab === 'portal') return portalRows;
+    if (patientTab === 'all') return mergedPatients;
+    return mergedPatients.filter((p) => {
+      if ((p as PortalPatientRow).__portal) return false;
+      return patientTab === 'inpatient' ? isInpatient(p) : !isInpatient(p);
+    });
+  }, [mergedPatients, portalRows, patientTab]);
 
   const selectPatient = (patient: Patient) => {
     setSelectedPatient(patient);
@@ -190,6 +256,7 @@ const ClinicHomePage = () => {
       phone: patient.phone,
       idCard: patient.idCard,
       address: patient.address,
+      patientNo: (patient as PortalPatientRow).patientNo || prev.patientNo || '',
     }));
     setPatientSearchQuery(patient.name);
     setShowPatientDropdown(false);
@@ -432,16 +499,21 @@ const ClinicHomePage = () => {
                         {/* 分类：全部 / 住院 / 门诊 */}
                         <div className="flex items-center gap-1 px-2 pt-2 pb-1 bg-white">
                           {([
-                            { k: 'all', label: '全部', n: patientResults.length },
+                            { k: 'all', label: '全部', n: mergedPatients.length },
                             {
                               k: 'inpatient',
                               label: '住院',
-                              n: patientResults.filter(isInpatient).length,
+                              n: mergedPatients.filter(isInpatient).length,
                             },
                             {
                               k: 'outpatient',
                               label: '门诊',
-                              n: patientResults.filter((p) => !isInpatient(p)).length,
+                              n: mergedPatients.filter((p) => !isInpatient(p) && !(p as PortalPatientRow).__portal).length,
+                            },
+                            {
+                              k: 'portal',
+                              label: '患者端自建账号',
+                              n: portalRows.length,
                             },
                           ] as const).map((tab) => (
                             <button
@@ -466,11 +538,12 @@ const ClinicHomePage = () => {
                           ))}
                         </div>
                         {/* 表头：挂号处按表格选患者 */}
-                        <div className="grid grid-cols-[1.1fr_0.55fr_0.55fr_1fr] gap-2 px-3 py-1.5 bg-[#ebf8ff] text-xs font-medium text-[#2c5282] border-b border-[#bee3f8]">
+                        <div className="grid grid-cols-[1.05fr_0.5fr_0.45fr_0.85fr_1.05fr] gap-2 px-3 py-1.5 bg-[#ebf8ff] text-xs font-medium text-[#2c5282] border-b border-[#bee3f8]">
                           <span>姓名</span>
                           <span>性别</span>
                           <span>年龄</span>
                           <span>科室</span>
+                          <span>就诊卡号</span>
                         </div>
                       <ul className="max-h-80 overflow-y-auto">
                         {tabPatients.length === 0 && (
@@ -490,16 +563,24 @@ const ClinicHomePage = () => {
                                   : 'hover:bg-[#f7fafc]'
                               }`}
                             >
-                              <div className="grid grid-cols-[1.1fr_0.55fr_0.55fr_1fr] gap-2 items-center">
+                              <div className="grid grid-cols-[1.05fr_0.5fr_0.45fr_0.85fr_1.05fr] gap-2 items-center">
                                 <span
                                   className="font-medium text-[#2d3748] text-sm truncate"
                                   style={{ fontFamily: '"SimSun", "宋体", serif' }}
                                 >
                                   {patient.name}
+                                  {(patient as PortalPatientRow).__portal && (
+                                    <span className="ml-1 text-[10px] text-[#c05621] border border-[#fbd38d] bg-[#fffaf0] rounded-[2px] px-1 align-middle whitespace-nowrap">
+                                      自建
+                                    </span>
+                                  )}
                                 </span>
                                 <span className="text-xs text-[#4a5568]">{patient.gender || '-'}</span>
                                 <span className="text-xs text-[#4a5568]">{patient.age ? `${patient.age}岁` : '-'}</span>
                                 <span className="text-xs text-[#3182ce] font-medium truncate">{patient.department || '-'}</span>
+                                <span className="text-xs text-[#4a5568] font-mono truncate">
+                                  {(patient as PortalPatientRow).patientNo || '-'}
+                                </span>
                               </div>
                               <div className="text-xs text-[#718096] mt-0.5 truncate">
                                 {truncateDiagnosis(patient.diagnosis) || '暂无诊断记录'}
