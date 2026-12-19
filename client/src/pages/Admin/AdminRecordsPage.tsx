@@ -76,6 +76,7 @@ const AdminRecordsPage: React.FC = () => {
 
   // 通用状态
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [batchDeleteConfirm, setBatchDeleteConfirm] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
 
@@ -206,6 +207,38 @@ const AdminRecordsPage: React.FC = () => {
       setError(axiosErr.response?.data?.error?.message || '删除失败，请稍后重试');
     } finally {
       setDeleting(false);
+    }
+  };
+
+  const handleBatchDelete = async () => {
+    if (selectedRecordIds.length === 0) return;
+    setDeleting(true);
+    const ids = [...selectedRecordIds];
+    const failed: string[] = [];
+    for (const id of ids) {
+      try {
+        await admin.deleteAssessment(id);
+      } catch (err: unknown) {
+        logger.error('批量删除记录失败', err);
+        failed.push(id);
+      }
+    }
+    setSelectedRecordIds(failed);
+    setBatchDeleteConfirm(false);
+    setDeleting(false);
+    const remain = ids.length - failed.length;
+    if (failed.length > 0) {
+      setError(`已删除 ${remain} 条，${failed.length} 条删除失败，请重试`);
+    }
+    const lastPage = recordsPage;
+    const remainingOnPage = records.length - remain;
+    if (remainingOnPage <= 0 && lastPage > 1) {
+      setRecordsPage(lastPage - 1);
+    }
+    if (viewMode === 'all') {
+      fetchAllRecords();
+    } else {
+      fetchUserRecords();
     }
   };
 
@@ -475,6 +508,18 @@ const AdminRecordsPage: React.FC = () => {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => {
+                        if (selectedRecordIds.length === 0) return;
+                        setBatchDeleteConfirm(true);
+                      }}
+                      disabled={selectedRecordIds.length === 0}
+                      className="flex items-center gap-1 px-3 py-1.5 text-[13px] text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors hover:opacity-90"
+                      style={{ backgroundColor: '#c53030' }}
+                    >
+                      <Trash2 className="w-4 h-4" />
+                      批量删除
+                    </button>
+                    <button
+                      onClick={() => {
                         if (selectedRecordIds.length < 2) {
                           return;
                         }
@@ -654,6 +699,62 @@ const AdminRecordsPage: React.FC = () => {
               </button>
               <button
                 onClick={() => handleDelete(deleteConfirm)}
+                disabled={deleting}
+                className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-white rounded-lg disabled:opacity-50 transition-all hover:opacity-90"
+                style={{ backgroundColor: '#c53030' }}
+              >
+                {deleting ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    删除中...
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-4 h-4" />
+                    确认删除
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* 批量删除确认弹窗 */}
+      {batchDeleteConfirm && (
+        <div
+          className="fixed inset-0 flex items-center justify-center z-50"
+          style={{ backgroundColor: 'rgba(0,0,0,0.5)' }}
+          onClick={() => !deleting && setBatchDeleteConfirm(false)}
+        >
+          <div
+            className="bg-white rounded-lg p-6 mx-4 w-full"
+            style={{ maxWidth: '420px', boxShadow: '0 4px 12px rgba(0,0,0,0.15)' }}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3 mb-5">
+              <div
+                className="w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0"
+                style={{ backgroundColor: '#fef2f2' }}
+              >
+                <AlertTriangle className="w-5 h-5" style={{ color: '#c53030' }} />
+              </div>
+              <div>
+                <h3 className="text-lg font-bold text-gray-800 mb-1">确认批量删除</h3>
+                <p className="text-[14px] text-gray-600">
+                  确定要删除选中的 {selectedRecordIds.length} 条测评记录吗？删除后无法恢复。
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-3">
+              <button
+                onClick={() => setBatchDeleteConfirm(false)}
+                disabled={deleting}
+                className="px-4 py-2 text-[14px] text-gray-600 border border-gray-300 rounded-lg hover:bg-gray-50 disabled:opacity-50 transition-all"
+              >
+                取消
+              </button>
+              <button
+                onClick={handleBatchDelete}
                 disabled={deleting}
                 className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-white rounded-lg disabled:opacity-50 transition-all hover:opacity-90"
                 style={{ backgroundColor: '#c53030' }}
