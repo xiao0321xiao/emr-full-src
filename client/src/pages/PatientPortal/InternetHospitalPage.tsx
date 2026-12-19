@@ -7,7 +7,7 @@
  * 图文复诊、视频诊复用同一条链路，只是入口文案与提示不同。
  * 提交记录落到本机 localStorage，刷新后「我的问诊」仍能看到。
  */
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ChevronRight,
@@ -28,14 +28,25 @@ import {
 } from 'lucide-react';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 /* 首页图标全部取自患者端录屏截图裁切（720px 原图 1:1 裁出），保证图案与录屏一致 */
-import ihBanner from '@client/src/assets/patient-portal/ih/banner.jpg';
+import ihBanner from '@client/src/assets/patient-portal/ih/banner_manual.jpg';
 import ihPsychBanner from '@client/src/assets/patient-portal/ih/banner_psych.jpg';
 import ihQr from '@client/src/assets/patient-portal/ih/qr_icon.jpg';
-import ihIcKf from '@client/src/assets/patient-portal/ih/ic_kf.jpg';
-import ihIcFz from '@client/src/assets/patient-portal/ih/ic_fz.jpg';
-import ihIcZj from '@client/src/assets/patient-portal/ih/ic_zj.jpg';
-import ihIcZd from '@client/src/assets/patient-portal/ih/ic_zd.jpg';
-import ihIcJf from '@client/src/assets/patient-portal/ih/ic_jf.jpg';
+import ihIcKf from '@client/src/assets/patient-portal/ih/ih2_q_kf.png';
+import ihIcFz from '@client/src/assets/patient-portal/ih/ih2_q_fz.png';
+import ihIcZj from '@client/src/assets/patient-portal/ih/ih2_q_zj.png';
+import ihIcZd from '@client/src/assets/patient-portal/ih/ih2_q_zd.png';
+import ihIcJf from '@client/src/assets/patient-portal/ih/ih2_q_jf.png';
+import ihGZjtd from '@client/src/assets/patient-portal/ih/ih2_g_zjtd.png';
+import ihGZyzyj from '@client/src/assets/patient-portal/ih/ih2_g_zyzj.png';
+import ihGZzkd from '@client/src/assets/patient-portal/ih/ih2_g_zzkd.png';
+import ihGBgcx from '@client/src/assets/patient-portal/ih/ih2_g_bgcx.png';
+import ihGWdcf from '@client/src/assets/patient-portal/ih/ih2_g_wdcf.png';
+import ihGJf from '@client/src/assets/patient-portal/ih/ih2_g_jf.png';
+import ihGTjzx from '@client/src/assets/patient-portal/ih/ih2_g_tjzx.png';
+import ihGGjyl from '@client/src/assets/patient-portal/ih/ih2_g_gjyl.png';
+import ihGZxf from '@client/src/assets/patient-portal/ih/ih2_g_zxf.png';
+import ihGYyzx from '@client/src/assets/patient-portal/ih/ih2_g_yyzx.png';
+import ihGMbgl from '@client/src/assets/patient-portal/ih/ih2_g_mbgl.png';
 import ihWZheng from '@client/src/assets/patient-portal/ih/w_zheng.jpg';
 import ihWRuyuan from '@client/src/assets/patient-portal/ih/w_ruyuan.jpg';
 import ihWChongzhi from '@client/src/assets/patient-portal/ih/w_chongzhi.jpg';
@@ -168,7 +179,7 @@ function resolveIhCardNo(patient: IhPatient | null): string {
   return `MZ${String(hash).padStart(10, '0')}`;
 }
 
-export default function InternetHospitalPage({ patient, onBack, onOpenReports, initialService }: InternetHospitalProps) {
+export default function InternetHospitalPage({ patient, onBack, onOpenReports, onOpenPrescriptions, initialService }: InternetHospitalProps) {
   const { doctors: rawDoctors } = useDoctors();
   const [view, setView] = useState<IhView>(() =>
     initialService === 'consult' || initialService === 'followup' || initialService === 'video' ? 'dept' : 'home',
@@ -191,6 +202,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, i
   const [homeIntroOpen, setHomeIntroOpen] = useState(false);
   const [deptTab, setDeptTab] = useState<'expert' | 'dept' | 'doctor'>('dept');
   const [introDay, setIntroDay] = useState(0);
+  /* 须知页底部勾选框：未勾选不允许进入病情描述 */
+  const [noticeAccepted, setNoticeAccepted] = useState(false);
 
   const doctors = rawDoctors as unknown as IhDoctor[];
 
@@ -324,14 +337,18 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, i
       { key: 'jf', label: '缴费', img: ihIcJf, onClick: () => showToast('缴费请在患者端首页「门诊缴费」办理') },
     ];
     const clinicEntries: Array<{ key: string; label: string; img: string; onClick: () => void }> = [
-      { key: 'zjtd', label: '专家团队', img: ihIcFz, onClick: () => openService('consult') },
+      { key: 'zjtd', label: '专家团队', img: ihGZjtd, onClick: () => openService('consult') },
       { key: 'kf', label: '图文咨询', img: ihIcKf, onClick: () => openService('consult') },
-      { key: 'zj', label: '医院制剂', img: ihIcZj, onClick: () => showToast('医院制剂暂未开放线上开具，请到院自取') },
-      { key: 'zd', label: '自助开单', img: ihIcZd, onClick: () => openService('self-order') },
-      { key: 'bg', label: '报告查询', img: ihBDzpj, onClick: () => openService('reports') },
-      { key: 'cf', label: '我的处方', img: ihWChuyuan, onClick: () => (onOpenPrescriptions ? onOpenPrescriptions() : showToast('暂无处方信息')) },
-      { key: 'hl', label: '护理服务', img: ihBGxly, onClick: () => openService('nursing') },
-      { key: 'jnjf', label: '自助缴费', img: ihIcJf, onClick: () => showToast('缴费请在患者端首页「门诊缴费」办理') },
+      { key: 'zj', label: '医院制剂', img: ihGZyzyj, onClick: () => showToast('医院制剂暂未开放线上开具，请到院自取') },
+      { key: 'zd', label: '自助开单', img: ihGZzkd, onClick: () => openService('self-order') },
+      { key: 'bg', label: '报告查询', img: ihGBgcx, onClick: () => openService('reports') },
+      { key: 'cf', label: '我的处方', img: ihGWdcf, onClick: () => (onOpenPrescriptions ? onOpenPrescriptions() : showToast('暂无处方信息')) },
+      { key: 'hl', label: '护理服务', img: ihGTjzx, onClick: () => openService('nursing') },
+      { key: 'jnjf', label: '自助缴费', img: ihGJf, onClick: () => showToast('缴费请在患者端首页「门诊缴费」办理') },
+      { key: 'gjy', label: '国际医疗', img: ihGGjyl, onClick: () => openService('consult') },
+      { key: 'zxf', label: '在线续方', img: ihGZxf, onClick: () => showToast('在线续方：请在同科室复诊时由医生开具') },
+      { key: 'yyzx', label: '用药咨询', img: ihGYyzx, onClick: () => openService('consult') },
+      { key: 'mbgl', label: '慢病管理', img: ihGMbgl, onClick: () => openService('consult') },
     ];
     const inpatientEntries: Array<{ key: string; label: string; img: string }> = [
       { key: 'zheng', label: '住院证信息', img: ihWZheng },
@@ -349,13 +366,13 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, i
       { key: 'tcc', label: '停车缴费', img: ihBTcc },
     ];
     const activeGrid = homeTab === 'clinic' ? clinicEntries : homeTab === 'inpatient' ? inpatientEntries : convenienceEntries;
-    const tileCls = 'flex flex-col items-center gap-[6px] py-[6px]';
-    const tileImg = 'h-[38px] w-[38px] object-contain';
-    const tileText = 'max-w-[76px] text-center text-[11.5px] leading-[1.35] text-[#333]';
+    const tileCls = 'flex w-full flex-col items-center gap-[5px] py-[5px]';
+    const tileImg = 'h-[36px] w-[36px] object-contain';
+    const tileText = 'max-w-[68px] text-center text-[11px] leading-[1.3] text-[#333]';
 
     return (
-      <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
-        <div className="mx-auto min-h-screen bg-[#f5f7f9] pb-[70px]" style={{ maxWidth: 460, margin: "0 auto" }}>
+      <div className="patient-portal min-h-screen overflow-x-hidden bg-[#f5f7f9] text-slate-800">
+        <div className="mx-auto min-h-screen overflow-x-hidden bg-[#f5f7f9] pb-[70px]" style={{ maxWidth: 460, margin: "0 auto" }}>
           {/* 头部：医院标识 + 搜索（对齐录屏首屏） */}
           <div>
             <div className="px-2 pb-3 pt-2" style={{ background: 'linear-gradient(165deg,#4fd2c6 0%,#31bfb4 45%,#1faea3 100%)' }}>
@@ -396,12 +413,12 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, i
           </div>
 
           {/* 快捷入口：5 宫格 */}
-          <section className="mx-[10px] mt-[10px] rounded-[8px] bg-white px-1 pb-1 pt-3">
-            <div className="grid grid-cols-5">
+          <section className="mx-[10px] mt-[10px] rounded-[8px] bg-white px-2 pb-1 pt-3">
+            <div className="grid w-full grid-cols-5 justify-items-center">
               {quickEntries.map((item) => (
-                <button key={item.key} type="button" onClick={item.onClick} className="flex flex-col items-center gap-[7px] pb-2">
-                  <img src={item.img} alt="" className="h-[40px] w-[40px] object-contain" />
-                  <span className="text-[12px] leading-none text-[#333]">{item.label}</span>
+                <button key={item.key} type="button" onClick={item.onClick} className="flex w-full flex-col items-center gap-[6px] pb-2">
+                  <img src={item.img} alt="" className="h-[36px] w-[36px] object-contain" />
+                  <span className="text-[11.5px] leading-none text-[#333]">{item.label}</span>
                 </button>
               ))}
             </div>
@@ -451,7 +468,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, i
                 </button>
               ))}
             </div>
-            <div className="mt-1 grid grid-cols-4 gap-y-1 px-1">
+            <div className="mt-1 grid w-full grid-cols-4 gap-y-2 px-1">
               {homeTab === 'clinic'
                 ? clinicEntries.map((item) => (
                     <button key={item.key} type="button" onClick={item.onClick} className={tileCls}>
@@ -814,7 +831,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, i
               <div className="flex-1 text-center" style={{ fontSize: 17 }}>{deptName}</div>
               <div style={{ width: 36 }} />
             </div>
-            <div className="flex items-center justify-center" style={{ height: 64 }}>
+            <div className="flex items-start justify-center" style={{ height: 56, paddingTop: 2 }}>
               <span className="text-white" style={{ fontSize: 12, letterSpacing: 3, opacity: 0.9 }}>科室介绍 · 在线复诊</span>
             </div>
           </div>
@@ -920,38 +937,57 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, i
   /* ---------------- 知情同意（对齐录屏：互联网医院就诊风险告知书） ---------------- */
   if (view === 'notice') {
     return (
-      <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
-        <div className="mx-auto min-h-screen bg-white pb-24" style={{ maxWidth: 460, margin: '0 auto' }}>
-          <div className="flex items-center px-2 text-white" style={{ height: 46, background: `linear-gradient(180deg, ${TEAL} 0%, ${TEAL_DARK} 100%)` }}>
-            <button type="button" onClick={() => setView(activeDoctor ? 'doctor' : 'dept')} className="flex items-center justify-center" style={{ width: 36, height: 36 }}>
+      <div className="patient-portal min-h-screen bg-white text-slate-800">
+        <div className="mx-auto min-h-screen bg-white pb-[130px]" style={{ maxWidth: 460, margin: '0 auto' }}>
+          <div className="flex items-center px-2" style={{ height: 44 }}>
+            <button type="button" onClick={() => setView(activeDoctor ? 'doctor' : 'dept')} className="flex items-center justify-center text-[#333]" style={{ width: 36, height: 36 }}>
               <ArrowLeft size={20} />
             </button>
-            <div className="flex-1 text-center" style={{ fontSize: 17 }}>互联网医院就诊须知</div>
-            <div style={{ width: 36 }} />
           </div>
-          <div className="px-4 pt-3">
-            <div style={{ fontSize: 15, fontWeight: 600, color: '#1f2937' }}>患者知情同意告知书</div>
-            <p className="mt-2" style={{ fontSize: 12.5, lineHeight: 1.95, color: '#5b6472' }}>
-              为保障互联网医院线上诊疗安全，请您在提交咨询前仔细阅读以下条款：
-            </p>
-            <div className="mt-2" style={{ fontSize: 12.5, lineHeight: 1.95, color: '#d0453f' }}>
-              <p>1. 互联网医院仅面向常见病、慢性病复诊患者提供诊疗服务，初诊、急危重症请立即到院急诊。</p>
-              <p className="mt-1.5">2. 医生根据您提供的病情资料作出诊疗意见，资料不完整或不准确可能影响判断，请如实描述并上传检查报告。</p>
-              <p className="mt-1.5">3. 线上不得开具麻醉药品、精神药品、医疗用毒性药品及其他特殊管理药品。</p>
-              <p className="mt-1.5">4. 线上开具的处方须经药师审核，审核通过后可在院内药房取药或选择配送。</p>
-              <p className="mt-1.5">5. 咨询过程中如出现病情加重、意识改变、自伤自杀风险等情况，请立即到院或拨打 120。</p>
-              <p className="mt-1.5">6. 图文咨询为非实时服务，医生一般在 24 小时内回复，请耐心等待。</p>
-            </div>
-            <div className="mt-3 rounded-[8px]" style={{ background: '#f7fbfb', padding: '10px 12px', fontSize: 12, lineHeight: 1.9, color: '#5b6472' }}>
-              本院为奶龙国奶蛙市第一人民医院，线上诊疗服务由本院执业医师提供，咨询记录将保存于您的就诊档案。
+          <div className="px-5 pt-1">
+            <h1 className="text-center" style={{ fontSize: 21, lineHeight: 1.5, fontWeight: 600, color: '#1a1a1a' }}>
+              互联网医院图文复诊
+              <br />
+              须知及风险告知书
+            </h1>
+            <div className="mt-5" style={{ fontSize: 14, lineHeight: 2, color: '#333' }}>
+              <p>为保障您的就诊安全与合法权益，请您在使用互联网医院图文复诊服务前，认真阅读以下内容：</p>
+              <p className="mt-3" style={{ fontWeight: 600 }}>一、服务对象</p>
+              <p>1. 互联网医院仅面向在我院同一科室有过就诊记录的常见病、慢性病复诊患者提供服务；初诊患者请到院就诊。</p>
+              <p>2. 急危重症、病情不稳定、需现场查体的患者不属于线上诊疗范围，请立即到院或拨打 120。</p>
+              <p className="mt-3" style={{ fontWeight: 600 }}>二、服务内容</p>
+              <p>1. 医师根据您提交的病情描述与检查资料作出诊疗意见，可开具处方、检验检查申请。</p>
+              <p>2. 线上处方须经药师审核后生效，可在院内药房取药或选择配送。</p>
+              <p className="mt-3" style={{ fontWeight: 600 }}>三、风险告知</p>
+              <p style={{ color: '#d0453f' }}>1. 线上诊疗无法进行体格检查，可能影响医师对病情的判断，存在漏诊、误诊风险。</p>
+              <p style={{ color: '#d0453f' }}>2. 图文咨询为非实时服务，医师一般在 24 小时内回复，病情变化时请勿依赖线上等待。</p>
+              <p style={{ color: '#d0453f' }}>3. 线上不得开具麻醉药品、精神药品、医疗用毒性药品等特殊管理药品。</p>
+              <p style={{ color: '#d0453f' }}>4. 如出现意识改变、自伤自杀风险、剧烈胸痛、呼吸困难等情况，请立即到院急诊或拨打 120。</p>
+              <p className="mt-3" style={{ fontWeight: 600 }}>四、隐私保护</p>
+              <p>您提交的病历资料仅用于本次诊疗，医院按相关规定保管，不向第三方披露。</p>
             </div>
           </div>
-          <div className="fixed bottom-0 left-1/2 z-30 w-full -translate-x-1/2 border-t border-[#eef1f4] bg-white px-4 py-3" style={{ maxWidth: 460 }}>
+          <div className="fixed bottom-0 left-1/2 z-30 w-full -translate-x-1/2 border-t border-[#eef1f4] bg-white px-5 pb-4 pt-3" style={{ maxWidth: 460 }}>
+            <button type="button" onClick={() => setNoticeAccepted(!noticeAccepted)} className="flex w-full items-center justify-center gap-2">
+              <span
+                className="flex items-center justify-center"
+                style={{ width: 16, height: 16, borderRadius: 3, border: noticeAccepted ? 'none' : '1px solid #c2cad4', background: noticeAccepted ? TEAL : '#fff' }}
+              >
+                {noticeAccepted && <span style={{ color: '#fff', fontSize: 11, lineHeight: 1 }}>✓</span>}
+              </span>
+              <span style={{ fontSize: 12.5, color: '#5b6472' }}>互联网医院就诊风险告知书</span>
+            </button>
             <button
               type="button"
-              onClick={() => setView('form')}
-              className="w-full text-white"
-              style={{ height: 44, borderRadius: 22, background: TEAL, fontSize: 15 }}
+              onClick={() => {
+                if (!noticeAccepted) {
+                  showToast('请先勾选并阅读《互联网医院就诊风险告知书》');
+                  return;
+                }
+                setView('form');
+              }}
+              className="mt-3 w-full text-white"
+              style={{ height: 46, borderRadius: 23, background: noticeAccepted ? TEAL : '#9fd8d3', fontSize: 15.5 }}
             >
               我已阅读并同意
             </button>
@@ -1302,6 +1338,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, i
         service={service}
         patient={patient}
         onBack={() => setView('notice')}
+        onToast={showToast}
         onSubmit={submitConsult}
       />
     );
@@ -1375,10 +1412,11 @@ interface ConsultFormProps {
   service: IhService;
   patient: IhPatient | null;
   onBack: () => void;
+  onToast?: (text: string) => void;
   onSubmit: (payload: { symptom: string; onset: string; past: string; family: string; allergy: string }) => void;
 }
 
-function ConsultForm({ dept, doctorName, service, patient, onBack, onSubmit }: ConsultFormProps) {
+function ConsultForm({ dept, doctorName, service, patient, onBack, onToast, onSubmit }: ConsultFormProps) {
   const [symptom, setSymptom] = useState('');
   const [onset, setOnset] = useState('');
   const [duration, setDuration] = useState('');
@@ -1387,7 +1425,19 @@ function ConsultForm({ dept, doctorName, service, patient, onBack, onSubmit }: C
   const [allergy, setAllergy] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [error, setError] = useState('');
+  const [expanded, setExpanded] = useState<string | null>(null);
+  const formRef = useRef<HTMLDivElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
+
+  /* 点击展开某一行输入框，点其他区域自动收起（对齐录屏交互） */
+  useEffect(() => {
+    if (!expanded) return undefined;
+    const handleDown = (event: MouseEvent) => {
+      if (formRef.current && !formRef.current.contains(event.target as Node)) setExpanded(null);
+    };
+    document.addEventListener('mousedown', handleDown);
+    return () => document.removeEventListener('mousedown', handleDown);
+  }, [expanded]);
 
   const handleFiles = (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -1495,7 +1545,7 @@ function ConsultForm({ dept, doctorName, service, patient, onBack, onSubmit }: C
                 {patient?.gender ? <span className="ml-1" style={{ fontSize: 12, color: '#8a94a6' }}>{patient.gender}</span> : null}
                 {patient?.age ? <span className="ml-1" style={{ fontSize: 12, color: '#8a94a6' }}>{patient.age}岁</span> : null}
               </span>
-              <button type="button" onClick={() => showToast('请在患者端首页「切换就诊人」')} style={{ fontSize: 12, color: TEAL }}>
+              <button type="button" onClick={() => onToast?.('请在患者端首页「切换就诊人」')} style={{ fontSize: 12, color: TEAL }}>
                 切换就诊人
               </button>
             </div>
@@ -1521,19 +1571,40 @@ function ConsultForm({ dept, doctorName, service, patient, onBack, onSubmit }: C
             <div className="mt-[6px] text-right" style={{ fontSize: 11, color: '#b6bec9' }}>{symptom.length}/500</div>
           </div>
 
-          <div className="mt-2 rounded-[8px] bg-white px-3 py-2">
-            {fields.map((field) => (
-              <div key={field.label} className="flex items-center border-b border-[#f4f6f8] py-2 last:border-b-0">
-                <span className="shrink-0" style={{ width: 76, fontSize: 13, color: '#1f2937' }}>{field.label}</span>
-                <input
-                  value={field.value}
-                  onChange={(event) => field.set(event.target.value)}
-                  placeholder={field.placeholder}
-                  className="h-[30px] flex-1 bg-transparent outline-none placeholder:text-[#bec6d1]"
-                  style={{ fontSize: 12.5 }}
-                />
-              </div>
-            ))}
+          <div ref={formRef} className="mt-2 rounded-[8px] bg-white px-3 py-1">
+            {fields.map((field) => {
+              const open = expanded === field.label;
+              return (
+                <div key={field.label} className="border-b border-[#f4f6f8] last:border-b-0">
+                  <button
+                    type="button"
+                    onClick={() => setExpanded(open ? null : field.label)}
+                    className="flex w-full items-center py-[11px] text-left"
+                  >
+                    <span className="shrink-0" style={{ width: 76, fontSize: 13, color: '#1f2937' }}>{field.label}</span>
+                    <span className="min-w-0 flex-1 truncate" style={{ fontSize: 12.5, color: field.value ? '#1f2937' : '#bec6d1' }}>
+                      {field.value || '请填写'}
+                    </span>
+                    <ChevronRight
+                      size={14}
+                      style={{ color: '#c2cad4', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }}
+                    />
+                  </button>
+                  {open && (
+                    <div className="pb-3">
+                      <input
+                        autoFocus
+                        value={field.value}
+                        onChange={(event) => field.set(event.target.value)}
+                        placeholder={field.placeholder}
+                        className="h-[36px] w-full rounded-[6px] px-3 outline-none placeholder:text-[#bec6d1]"
+                        style={{ background: '#f6f8fa', fontSize: 12.5, border: '1px solid #e6eaee' }}
+                      />
+                    </div>
+                  )}
+                </div>
+              );
+            })}
           </div>
 
           <div className="mt-2 rounded-[8px] px-3 py-2" style={{ background: '#f7fbfb', fontSize: 11.5, lineHeight: 1.85, color: '#7a8699' }}>
