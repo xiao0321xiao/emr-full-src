@@ -377,16 +377,33 @@ function resolveDoctorAvatar(name: string, url?: string): string | undefined {
   return raw;
 }
 
+/* 住院科室 UUID → 科室名兜底：app_users.department 字段历史上为空（只落了 department_id），
+   为空时按 ID 还原科室，避免医生在挂号/科室筛选里显示成「未分配」而查不到。 */
+const DEPT_ID_NAME_FALLBACK: Record<string, string> = {
+  'f3c0a6d2-8e4b-4f6a-9c1d-2b7e5a8c0d31': '精神病学科',
+  '2c8c904a-3c41-4dab-be8a-154df4bb4e7e': '精神病学科·精神科一病区',
+  '5acbc9a3-b3b0-4a24-b011-8c4825eb0d47': '精神病学科·精神科二病区',
+  '78909288-1fc6-4945-b163-de4dd9cabaab': '精神病学科·临床心理一病区',
+  '4bae7a90-d5e4-4c1b-8a2b-73a445cb0b75': '精神病学科·临床心理二病区',
+  '305fa373-40ee-4a02-8aba-a50731bd9bcd': '精神病学科·临床心理三病区',
+  '5dceab06-b0a6-4cd1-983c-afebb21459c2': '精神病学科·临床心理四病区',
+};
+
 export function hisUserToDoctor(user: HisUser): Doctor {
-  const dept = user.department || '未分配';
-  const depts = user.department ? [user.department] : ['未分配'];
+  const dept = (user.department || '').trim()
+    || DEPT_ID_NAME_FALLBACK[String(user.departmentId || '')]
+    || '未分配';
+  const depts = [dept];
   const deptIds = user.departmentId ? [user.departmentId] : undefined;
   const title = user.title || '医师';
   const generated = generateDoctorInfo(dept, title, user.realName);
   const introText = (user.introduction || '').replace(/奶龙国第一人民医院/g, '奶龙国奶蛙市第一人民医院');
   const keepOriginal = PREMIUM_PROFILE_EXCLUDED.has(user.realName);
   const premium = keepOriginal ? null : generatePremiumProfile(dept, title, user.realName, user.employeeNo || user.id);
-  const specialty = premium ? premium.specialty : generated.specialty;
+  /* 后台资料里填了「擅长」就以后台为准（乐可/黄昕柔/小乖的最新资料都在库里），
+     没填才用按科室生成的兜底文案 */
+  const rawSpecialty = String(user.specialty || '').trim();
+  const specialty = rawSpecialty || (premium ? premium.specialty : generated.specialty);
   const clinicHours = generated.clinicHours;
   const bio = premium ? premium.bio : (introText || generateDoctorBio(dept, title, user.realName, specialty));
   // 乐可：全科室医生，所有科室科主任

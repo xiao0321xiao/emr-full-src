@@ -5925,7 +5925,6 @@ const ClinicConsultPage = () => {
     const pickLeaf = (v?: string): string => String(v || '').split('·').filter(Boolean).pop() || '';
     try {
       const primaryDoctor = hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '';
-      const sigUrl = getDoctorSignature(primaryDoctor);
       const result = await createHospitalCertificate({
         clinicRecordId: editId || undefined,
         patientName: hospitalCertForm.patientName,
@@ -5945,7 +5944,10 @@ const ClinicConsultPage = () => {
         applyDepartment: hospitalCertForm.applyDepartment || undefined,
         prescribingDoctorName: primaryDoctor || undefined,
         prescribingDoctorId: hospitalCertForm.prescribingDoctorId || undefined,
-        doctorSignature: sigUrl || undefined,
+        /* 不随请求体提交电子签名：乐可真迹约 180KB，base64 后 240KB+，
+           会把请求撑到网关上限而返回 Bad Request（用户看到的“开具住院证失败”）。
+           签名不影响开证，预览/打印/导出图片/导出 Word 时按开证医师姓名从本地签名库取。 */
+        doctorSignature: undefined,
       });
       // 后端未返回登记号时，用记录 id 后 8 位派生兜底（与入院登记页口径一致），保证住院证登记号不空
       const regNo = result.registrationNo || `ZZ${(result.id || '').slice(-8).toUpperCase()}`;

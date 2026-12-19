@@ -1,8 +1,8 @@
 import React from 'react';
 import type { HospitalCertificate } from '@shared/api.interface';
-import { Image } from '@client/src/components/ui/image';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import stampImg from '@client/src/assets/hospital-stamp.png';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { CERT_STAMP_SIZE_MM, resolveCertificateRegNo } from '@client/src/utils/certificate-constants';
 
 interface HospitalCertificatePrintProps {
@@ -59,6 +59,14 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
   const regNo = resolveCertificateRegNo(data);
   const FONT_SIZE = 22;
   const LINE_HEIGHT = 1.8;
+  /* 签名图源：后端入库的签名（多为空，超长 base64 不入库）→ 本地签名库按开证医师姓名取真迹；
+     两处都没有时才退回楷体姓名文字，避免出现「只有名字没有签名」的空白观感 */
+  const signatureSrc = (() => {
+    const saved = String(data.doctorSignature || '').trim();
+    if (saved) return saved;
+    const name = String(data.prescribingDoctorName || '').trim();
+    return name ? getDoctorSignature(name) : '';
+  })();
 
   const outerStyle: React.CSSProperties = {
     width: '100%',
@@ -280,7 +288,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                   {data.prescribingDoctorName || ''}
                 </span>
                 {stamped && (
-                  <Image
+                  <img
                     src={stampImg}
                     alt="医院业务专用章"
                     style={{
@@ -336,14 +344,15 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                 >
                   医生签字：
                 </span>
-                {data.doctorSignature ? (
-                  <Image
-                    src={data.doctorSignature}
-                    alt="医生签名"
+                {signatureSrc ? (
+                  <img
+                    src={signatureSrc}
+                    alt={`${data.prescribingDoctorName || '医生'}签名`}
                     style={{
-                      maxHeight: '30px',
-                      height: '30px',
+                      maxHeight: '40px',
+                      height: '40px',
                       width: 'auto',
+                      maxWidth: '180px',
                       objectFit: 'contain',
                       backgroundColor: 'transparent',
                       display: 'block',

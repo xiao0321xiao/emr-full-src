@@ -3,6 +3,7 @@ import stampImg from '@client/src/assets/hospital-stamp.png';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { CERT_STAMP_SIZE_MM, resolveCertificateRegNo } from '@client/src/utils/certificate-constants';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
 // docx 库按需加载（首次导出住院证 Word 时才引入，约 300KB+）
 interface DocxModule {
@@ -428,9 +429,12 @@ export async function exportHospitalCertificateToDocx(
 
   // ========== 医生签字区（表格实现：一条横线 + 签名在横线上方） ==========
   let signatureContent: unknown;
-  if (data.doctorSignature) {
+  /* 库里不存 base64 签名（太大），导出 Word 时按开证医师姓名从本地签名库取真迹 */
+  const sigSource = data.doctorSignature
+    || getDoctorSignature(String(data.prescribingDoctorName || ''));
+  if (sigSource) {
     try {
-      const sig = await loadImageBase64(data.doctorSignature);
+      const sig = await loadImageBase64(sigSource);
       const maxHeight = 40;
       const scale = maxHeight / sig.height;
       const finalWidth = Math.round(sig.width * scale);
