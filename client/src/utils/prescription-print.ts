@@ -171,6 +171,15 @@ const buildDrugBlock = (drug: PrescriptionDrug, index: number): { html: string; 
   const brandSpec: string[] = [];
   if (drug.brandName) brandSpec.push(`[${drug.brandName}]`);
   if (drug.spec) brandSpec.push(`[${drug.spec}]`);
+  // 厂家：库内药的规格里多半已带商品名（如「200mg*20片（思瑞康）」），重复就不再印；
+  // 自定义药没有商品名，必须把医生自己填的厂家印出来，否则处方上看不到是哪家
+  if (drug.manufacturer) {
+    const mf = String(drug.manufacturer).trim();
+    const hay = `${drug.brandName || ''}${drug.spec || ''}`;
+    const tokens = mf.split(/[\s·•・,，、/]+/).filter((t) => t.length >= 2);
+    const alreadyShown = tokens.length ? tokens.some((t) => hay.includes(t)) : hay.includes(mf);
+    if (!alreadyShown) brandSpec.push(`（${mf}）`);
+  }
 
   const formText = toChineseForm(drug.form);
   const usageParts: string[] = [];
@@ -269,10 +278,12 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   // R 区外框不依赖 border：border 会被内部缩放层（transform 生成独立合成层）盖住，
   // 导致屏幕/打印/导出图片右侧竖线断开或粗细不一；改为铺真实边线条元素，三端渲染都稳定
   html.push('.rx-body { position: relative; flex: 1 1 auto; min-height: 120mm; overflow: hidden; }');
-  html.push('.rx-edge { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid #000; z-index: 9; pointer-events: none; }');
+  // 边线用 1px 实心块而不是 border：width:0 + border-left 时右侧线会落到容器外 1px，
+  // 被 .rx-body 的 overflow:hidden 裁掉，屏幕/导出图片就整条消失
+  html.push('.rx-edge { position: absolute; top: 0; bottom: 0; width: 1px; background: #000; z-index: 9; pointer-events: none; }');
   html.push('.rx-edge.l { left: 0; }');
-  // 右侧线与表格右边框（border-collapse 下居中于 189.5mm 边界）对齐，避免上下两段错开 1px 出现「断线」台阶
-  html.push('.rx-edge.r { right: -1px; }');
+  // 右侧线占容器最右 1px，与页脚右框线（189.5mm 边界）落在同一像素上，上下不错开
+  html.push('.rx-edge.r { right: 0; }');
   html.push('.rx-body .rx-mark { position: absolute; left: 4.4mm; top: 2.3mm; width: 8.75mm; height: 7.58mm; }');
   // R：独占一行，药品从下一行开始（与样张一致）
   // 药味超出单页可用高度时整体等比缩小（含字号与行距），保证打印机只剩一页且内容不被截断
@@ -301,7 +312,7 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   html.push('.rx-l4 .n2 { left: 24.9mm; }');
   html.push('.rx-empty { padding: 4mm 0 0 12.4mm; color: #000; }');
   // 页脚：三列 45.2 / 66.9 / 77.3mm，两行 19.3 / 17.4mm
-  html.push('table.rx-foot { width: calc(189.5mm + 1px); border-collapse: collapse; table-layout: fixed; flex: 0 0 auto; }');
+  html.push('table.rx-foot { width: 189.5mm; border-collapse: collapse; table-layout: fixed; flex: 0 0 auto; }');
   html.push('table.rx-foot td { border: 1px solid #000; padding: 0; vertical-align: top; font-size: 14pt; line-height: 1.2; }');
   html.push('table.rx-foot td.c-doc { width: 45.2mm; height: 19.3mm; position: relative; padding: 1.8mm 2mm; }');
   html.push('table.rx-foot td.c-price { width: 66.9mm; padding: 1.8mm 2mm; white-space: nowrap; }');

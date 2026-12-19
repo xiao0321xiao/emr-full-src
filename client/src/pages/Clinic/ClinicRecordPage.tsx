@@ -60,8 +60,29 @@ import {
   DialogFooter,
 } from '@client/src/components/ui/dialog';
 import { Input } from '@client/src/components/ui/input';
+import { DRUG_LIST } from '@client/src/data/drug-database';
+import type { DrugItem } from '@client/src/data/drug-database';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** 药库索引：门诊记录里的自定义药常常没填规格/厂家，出处方笺时按药名回查药库补齐 */
+let rxDrugLibIndex: Map<string, DrugItem> | null = null;
+const getRxDrugLibIndex = (): Map<string, DrugItem> => {
+  if (!rxDrugLibIndex) {
+    const idx = new Map<string, DrugItem>();
+    for (const d of DRUG_LIST) {
+      if (d.genericName && !idx.has(d.genericName)) idx.set(d.genericName, d);
+      const bare = d.genericName.replace(
+        /(分散片|缓释片|控释片|咀嚼片|肠溶片|薄膜衣片|片|胶囊|软胶囊|颗粒|口服液|糖浆|滴剂|喷雾剂|贴剂|栓|乳膏|凝胶)$/,
+        '',
+      );
+      if (bare && bare !== d.genericName && !idx.has(bare)) idx.set(bare, d);
+    }
+    rxDrugLibIndex = idx;
+  }
+  return rxDrugLibIndex;
+};
+
 
 
 
@@ -1305,7 +1326,18 @@ const RX_CHECK_SIGNER = '奶蛙';
       // 处方笺要印全称：草酸艾司西酞普兰片（不是「艾司西酞普兰」）
       const name = getDrugFullName(String(item.drugKey ?? ''), rawName) || rawName;
       const formCn = toChineseForm(String(item.form ?? '').trim());
-      const spec = String(item.specLabel ?? item.specification ?? item.spec ?? '').trim();
+      let spec = String(item.specLabel ?? item.specification ?? item.spec ?? '').trim();
+      let manufacturer = String(item.manufacturer ?? '').trim();
+      // 自定义药多半只填了药名：按药名回查药库补齐规格与厂家，
+      // 否则处方笺上这一味只有药名、规格行整行空白
+      if (!spec || !manufacturer) {
+        const libIndex = getRxDrugLibIndex();
+        const lib = libIndex.get(name) || libIndex.get(rawName);
+        if (lib) {
+          if (!spec) spec = lib.spec || '';
+          if (!manufacturer) manufacturer = lib.manufacturer || '';
+        }
+      }
       const quantityNumber = Number(item.quantity ?? 0);
       const countMatch = spec.match(/\*\s*(\d+(?:\.\d+)?)/);
       // 「1盒[28片]」里的内装量：规格 10mg*28片、剂型「片剂」→ 28片
@@ -1314,7 +1346,6 @@ const RX_CHECK_SIGNER = '奶蛙';
         : '';
       const usage = String(item.usage ?? '').trim();
       // 商品名：优先取显式字段，其次从「灵北 来士普」这类「厂家 商品名」拆末段
-      const manufacturer = String(item.manufacturer ?? '').trim();
       let brandName = String(item.brandName ?? '').trim();
       if (!brandName && manufacturer) {
         const segments = manufacturer.split(/\s+/).filter(Boolean);
