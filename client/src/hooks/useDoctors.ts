@@ -225,7 +225,7 @@ function generateDoctorInfo(department: string, title: string, name: string): Do
 
 // ========== 患者端医生“擅长 / 介绍”统一升级 ==========
 // 乐可、黄昕柔保留后台原有资料，其余医生生成各自不同的高端专家简介。
-const PREMIUM_PROFILE_EXCLUDED = new Set(['乐可', '黄昕柔']);
+const PREMIUM_PROFILE_EXCLUDED = new Set(['乐可', '黄昕柔', '小乖']);
 
 const PSY_DEPTS = /(精神|心理|心身|睡眠|儿少)/;
 const PSY_DISORDERS = [
@@ -365,6 +365,7 @@ function withAppBase(file: string): string {
 const DOCTOR_AVATAR_OVERRIDE: Record<string, string> = {
   乐可: withAppBase('doctor-leke.jpg'),
   黄昕柔: withAppBase('doctor-huangxinrou.webp'),
+  小乖: withAppBase('doctor-xiaoguai.webp'),
 };
 
 function resolveDoctorAvatar(name: string, url?: string): string | undefined {
@@ -495,7 +496,7 @@ export function useDoctors(department?: string) {
       const synSet = new Set(synonyms);
       /* 精神病学科是汇总科室：医师实际挂在各病区/亚专科（精神病学科一病区、临床心理二病区、精神康复科…），
          精确同义词匹配会只剩科主任一人，这里按精神科体系兜底 */
-      const isPsychDept = /精神|心理|心身/.test(department);
+      const isPsychDept = /精神|心理|心身|焦虑|抑郁|双相|睡眠|失眠|强迫|孤独症|自闭|抽动|成瘾|依赖|儿少|围产/.test(department);
       list = doctors.filter((d: Doctor) => {
         if (d.isAllDepartments) return true;
         const deptList = d.departments && d.departments.length > 0

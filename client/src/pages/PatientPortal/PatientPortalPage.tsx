@@ -167,7 +167,11 @@ interface PortalClinic {
 }
 
 const PSY_CLINIC_TREE: PortalClinic[] = [
-  { name: '精神科门诊' },
+  {
+    name: '精神科门诊',
+    /* 儿童青少年、老年精神科统一合并到精神病学科（精神科门诊）下，不再单列一级门诊 */
+    children: ['儿童情绪障碍门诊', '青少年心理门诊', '学习困难门诊', '老年认知障碍门诊', '老年情绪障碍门诊'],
+  },
   {
     name: '焦虑抑郁专科门诊',
     children: ['焦虑抑郁专科门诊', '焦虑抑郁中西医联合门诊', '围产期心理健康门诊', '强迫症门诊', '国际医疗部心理咨询/治疗门诊'],
@@ -191,14 +195,6 @@ const PSY_CLINIC_TREE: PortalClinic[] = [
   {
     name: '物质依赖门诊',
     children: ['酒精依赖门诊', '行为成瘾门诊'],
-  },
-  {
-    name: '儿童青少年心理门诊',
-    children: ['儿童情绪障碍门诊', '青少年心理门诊', '学习困难门诊'],
-  },
-  {
-    name: '老年精神科门诊',
-    children: ['老年认知障碍门诊', '老年情绪障碍门诊'],
   },
   {
     name: '心理咨询门诊',
@@ -1111,6 +1107,7 @@ export default function PatientPortalPage() {
   const [paying, setPaying] = useState(false);
   const [toast, setToast] = useState('');
   const [records, setRecords] = useState<HisRegistrationRecord[]>([]);
+  const [historyDoctorNames, setHistoryDoctorNames] = useState<string[]>([]);
   const [recordsLoading, setRecordsLoading] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [certificates, setCertificates] = useState<HospitalCertificate[]>([]);
@@ -1529,6 +1526,15 @@ export default function PatientPortalPage() {
     setExpandedClinic('焦虑抑郁专科门诊');
     setNoticeStage(1);
     setFreeTestChecked(false);
+    /* 只默认放主诊医生（乐可），患者挂过谁的号才把那位医生加进可选列表 */
+    api.listRegistrations()
+      .then((rows) => {
+        const names = (rows || [])
+          .map((item) => String(item.doctor || '').trim())
+          .filter(Boolean);
+        setHistoryDoctorNames(Array.from(new Set(names)));
+      })
+      .catch(() => setHistoryDoctorNames([]));
     setView('departments');
   };
 
@@ -2322,10 +2328,16 @@ export default function PatientPortalPage() {
                 切换就诊人
               </button>
               <button type="button" onClick={() => setView('patient-detail')} className="relative z-10 mt-[6px] w-full text-left">
-                <Barcode value={patient.patientNo || patient.idCard || '700006487836'} height={62} />
-                <div className="pb-2 pt-0.5 text-center font-mono text-[15px] tracking-[0.04em] text-[#222]">
-                  {patient.patientNo || patient.idCard || '700006487836'}
-                </div>
+                {patient.patientNo ? (
+                  <>
+                    <Barcode value={patient.patientNo} height={62} />
+                    <div className="pb-2 pt-0.5 text-center font-mono text-[15px] tracking-[0.04em] text-[#222]">
+                      {patient.patientNo}
+                    </div>
+                  </>
+                ) : (
+                  <div className="py-9 text-center text-[13px] text-slate-400">暂无就诊卡号</div>
+                )}
               </button>
             </section>
             <section className="mx-3 overflow-hidden rounded-[10px] bg-white">
@@ -2616,12 +2628,15 @@ export default function PatientPortalPage() {
   }
 
   if (view === 'departments') {
-    const visitedDoctors = doctors.slice(0, 8);
+    /* 默认只显示主诊医生（乐可）；患者挂过谁的号，才把那位医生加进来 */
+    const visitedDoctors = doctors.filter(
+      (doctor) => doctor.name === '乐可' || historyDoctorNames.includes(String(doctor.name || '').trim()),
+    );
     const keyword = departmentKeyword.trim();
     const groupedDepartments = new Map<string, PortalDepartment>();
     departments.forEach((dept) => {
-      /* 精神科各亚专科与各病区统一归并到「精神病学科」一个入口 */
-      const name = /临床心理|精神病学科|^精神科/.test(dept.name)
+      /* 精神科各亚专科与各病区统一归并到「精神病学科」一个入口（含儿童精神科、老年精神科） */
+      const name = /临床心理|精神病学科|^精神科|儿童精神科|老年精神科/.test(dept.name)
         ? '精神病学科'
         : mergePortalDeptName(dept.name);
       if (!groupedDepartments.has(name)) groupedDepartments.set(name, { ...dept, name });
@@ -2638,9 +2653,18 @@ export default function PatientPortalPage() {
         || clinic.name.includes(keyword)
         || (clinic.children || []).some((child) => child.includes(keyword)))
       : [];
-    const openClinicDoctors = () => {
+    const openClinicDoctors = (childClinic?: string) => {
       if (!currentDept) return;
-      setRegDept(currentDept);
+      /* 从二级门诊点进来时，抬头必须是这个二级门诊（如“焦虑抑郁专科门诊”），不能退回一级科室 */
+      const pickedName = (childClinic || '').trim();
+      if (pickedName) {
+        setRegDept({
+          id: pickedName,
+          name: pickedName.endsWith('门诊') ? pickedName : `${pickedName}门诊`,
+        });
+      } else {
+        setRegDept(currentDept);
+      }
       setRegDoctor(null);
       setView('doctors');
     };
@@ -2689,7 +2713,7 @@ export default function PatientPortalPage() {
               {deptSideMode === 'history' && (
                 <div>
                   <div className="px-4 pt-4 text-[13px]" style={{ color: '#35c6b1' }}>挂过的医生</div>
-                  {(visitedDoctors.length ? visitedDoctors : doctors.slice(0, 8)).filter(doctorVisible).map((doctor) => (
+                  {visitedDoctors.filter(doctorVisible).map((doctor) => (
                     <button
                       key={`history-${doctor.id}`}
                       type="button"
@@ -2757,7 +2781,7 @@ export default function PatientPortalPage() {
                       <button
                         key={child}
                         type="button"
-                        onClick={openClinicDoctors}
+                        onClick={() => openClinicDoctors(child)}
                         className="flex min-h-[44px] w-full items-center gap-2 border-b border-[#f0f0f0] py-2 pl-5 pr-4 text-left text-[14.5px] active:bg-[#fafafa]"
                         style={{ color: '#35c6b1' }}
                       >
