@@ -1312,7 +1312,8 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
         route: String(item.route ?? '').trim() || usage,
         dosageAmount: String(item.dosageAmount ?? item.dosage ?? '').trim(),
         frequency: toChineseFrequency(String(item.frequency ?? '').trim()),
-        note: String(item.remark ?? '').trim(),
+        // 样张每味药下方都有「注：过敏者禁用」，病历未填备注时按样张兜底
+        note: String(item.remark ?? item.note ?? '').trim() || '过敏者禁用',
       });
     });
     return drugs;
