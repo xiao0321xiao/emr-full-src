@@ -75,7 +75,7 @@ import {
   getSignatureDataUrl,
 } from '@client/src/utils/doctor-signature';
 import { openPrintWindow } from '@client/src/utils/print-window';
-import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.png';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import {
   getAllRecords as getLocalClinicRecords,

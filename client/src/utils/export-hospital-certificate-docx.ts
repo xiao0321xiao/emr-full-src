@@ -1,5 +1,5 @@
 import type { HospitalCertificate } from '@shared/api.interface';
-import stampImg from '@client/src/assets/hospital-stamp.gif';
+import stampImg from '@client/src/assets/hospital-stamp.png';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { CERT_STAMP_SIZE_MM, resolveCertificateRegNo } from '@client/src/utils/certificate-constants';

@@ -10,7 +10,7 @@ import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
 import { getCurrentDoctorName } from '@client/src/utils/current-doctor';
-import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.png';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';

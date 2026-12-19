@@ -2,7 +2,7 @@ import React from 'react';
 import type { HospitalCertificate } from '@shared/api.interface';
 import { Image } from '@client/src/components/ui/image';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
-import stampImg from '@client/src/assets/hospital-stamp.gif';
+import stampImg from '@client/src/assets/hospital-stamp.png';
 import { CERT_STAMP_SIZE_MM, resolveCertificateRegNo } from '@client/src/utils/certificate-constants';
 
 interface HospitalCertificatePrintProps {

@@ -60,7 +60,7 @@ import { ConsentPatientInfoBar } from './components/ConsentPatientInfoBar';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.png';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import {
   xiangyaWrapHtml,

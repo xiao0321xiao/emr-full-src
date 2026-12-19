@@ -16,7 +16,7 @@ import type { Doctor } from '@client/src/data/doctors';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.png';
 import { Image } from '@client/src/components/ui/image';
 import { Button } from '@client/src/components/ui/button';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';

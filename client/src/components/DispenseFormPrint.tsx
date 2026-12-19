@@ -1,6 +1,6 @@
 import React from 'react';
 import { Image } from '@client/src/components/ui/image';
-import stampImg from '@client/src/assets/hospital-stamp.gif';
+import stampImg from '@client/src/assets/hospital-stamp.png';
 import { PrintDocumentHeader } from '@client/src/components/print/PrintDocumentHeader';
 
 export interface DispenseFormDrugItem {
