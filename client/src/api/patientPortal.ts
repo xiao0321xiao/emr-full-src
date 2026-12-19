@@ -88,7 +88,7 @@ export async function createPortalAccount(payload: {
   return res.data;
 }
 
-export async function updatePortalAccount(id: string, payload: { password?: string; status?: 'active' | 'disabled'; name?: string }): Promise<{ success: boolean; account: PortalAccount }> {
+export async function updatePortalAccount(id: string, payload: { password?: string; status?: 'active' | 'disabled'; name?: string; patientNo?: string }): Promise<{ success: boolean; account: PortalAccount }> {
   const res = await http.patch(`/api/patient-portal/accounts/${id}`, payload);
   return res.data;
 }
