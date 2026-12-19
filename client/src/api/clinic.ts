@@ -210,7 +210,7 @@ export async function listHospitalCertificatesByClinic(
   clinicRecordId: string,
 ): Promise<import('@shared/api.interface').HospitalCertificateListResponse> {
   const res = await axiosForBackend.get('/api/his/hospital-certificates', {
-    params: { clinicRecordId, page: 1, pageSize: 50 },
+    params: { clinicRecordId, page: 1, pageSize: 200 },
   });
   return res.data;
 }

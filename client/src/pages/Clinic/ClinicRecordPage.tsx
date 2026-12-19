@@ -17,7 +17,9 @@ import { useCustomDiagnoses } from '@client/src/hooks/use-custom-diagnoses';
 import type { ClinicAssessmentResult } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
-import { getClinicRecord, updateClinicRecord } from '@client/src/api/clinic';
+import { getClinicRecord, updateClinicRecord, listHospitalCertificatesByClinic, createHospitalCertificate } from '@client/src/api/clinic';
+import { listHospitalCertificates } from '@client/src/api/his';
+import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
 import { createAssessment, getAssessment, getAssessmentsByClinicRecordId, searchAssessments, deleteClinicAssessmentForRedo, listUnlinkedAssessments, linkAssessmentToClinicRecord, unlinkAssessmentFromClinicRecord } from '@client/src/api';
 import { getDoctorSignature, hasDoctorSignature, getSignatureDataUrl, preloadSignatures } from '@client/src/utils/doctor-signature';
 import { buildPrintHtml as buildClinicPrintHtml, preloadSignatureDataUrls, stripAuxScaleAnnotations } from '@client/src/utils/clinic-print';
@@ -106,6 +108,24 @@ const ClinicRecordPage = () => {
   const location = useLocation();
   const locationState = location.state as { serverSaved?: boolean; localId?: string; isEdit?: boolean; stamped?: boolean; fromPendingLink?: boolean } | null;
   const [record, setRecord] = useState<ClinicRecord | null>(null);
+  /* 住院证：详情页直接开证 + 查看本病历开过的全部住院证（不限份数） */
+  const [certDialogOpen, setCertDialogOpen] = useState(false);
+  const [certListOpen, setCertListOpen] = useState(false);
+  const [certListLoading, setCertListLoading] = useState(false);
+  const [certList, setCertList] = useState<import('@shared/api.interface').HospitalCertificate[]>([]);
+  const [certViewing, setCertViewing] = useState<import('@shared/api.interface').HospitalCertificate | null>(null);
+  const [certSubmitting, setCertSubmitting] = useState(false);
+  const [certForm, setCertForm] = useState({
+    patientName: '',
+    patientGender: '',
+    patientAge: '',
+    contactPhone: '',
+    appointmentDepartment: '',
+    appointmentWard: '',
+    preliminaryDiagnosis: '',
+    prescribingDoctorName: '',
+    depositAmount: '2000',
+  });
   /* 记录页外壳高度按实际顶栏高度动态计算，避免窗口变矮时右侧卡片被截断 */
   const shellRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -1104,8 +1124,121 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
     navigate(`/clinic/consult/${record.id}${query}`);
   };
 
-  const buildPrintHtml = (): string => {
-    if (!record) return '<!DOCTYPE html><html><body></body></html>';
+  /* ===== 住院证：在本页直接开具 & 查看本病历的全部住院证 ===== */
+  const openCertDialog = (): void => {
+    if (!record) return;
+    const diagnosisText = (record.diagnoses || [])
+      .map((d) => String(d?.displayName || d?.customName || '').trim())
+      .filter(Boolean)
+      .join('；');
+    /* 病历里的 department 可能是内部编码（psycho-psychology），展示与开证都必须用中文科室名 */
+    const deptLabel = getClinicDepartmentDisplay(record.department, record.departments) || record.department || '';
+    const deptLeaf = String(deptLabel || '').split('·').filter(Boolean).pop() || '';
+    setCertForm({
+      patientName: record.patientName || '',
+      patientGender: record.gender || '',
+      patientAge: String(record.age ?? ''),
+      contactPhone: record.phone || '',
+      appointmentDepartment: deptLeaf,
+      appointmentWard: '',
+      preliminaryDiagnosis: diagnosisText,
+      prescribingDoctorName: getCurrentDoctorName() || record.doctorName || '',
+      depositAmount: '2000',
+    });
+    setCertDialogOpen(true);
+  };
+
+  const submitCert = async (): Promise<void> => {
+    if (!record || certSubmitting) return;
+    const required: Array<[keyof typeof certForm, string]> = [
+      ['patientName', '患者姓名'],
+      ['patientGender', '性别'],
+      ['patientAge', '年龄'],
+      ['appointmentDepartment', '预约科室'],
+      ['appointmentWard', '预约病区'],
+      ['preliminaryDiagnosis', '初步诊断'],
+      ['prescribingDoctorName', '开证医师'],
+    ];
+    const missing = required.filter(([key]) => !String(certForm[key] || '').trim()).map(([, label]) => label);
+    if (missing.length) {
+      toast.error(`请填写：${missing.join('、')}`);
+      return;
+    }
+    setCertSubmitting(true);
+    const leaf = (v?: string): string => String(v || '').split('·').filter(Boolean).pop() || '';
+    try {
+      const result = await createHospitalCertificate({
+        clinicRecordId: record.id,
+        patientName: certForm.patientName,
+        patientGender: certForm.patientGender || undefined,
+        patientAge: certForm.patientAge || undefined,
+        contactPhone: certForm.contactPhone || undefined,
+        preliminaryDiagnosis: certForm.preliminaryDiagnosis || undefined,
+        appointmentDepartment: leaf(certForm.appointmentDepartment) || undefined,
+        appointmentWard: leaf(certForm.appointmentWard) || undefined,
+        outpatientDate: (record.visitDate || '').split(' ')[0] || new Date().toISOString().split('T')[0],
+        condition: 'normal',
+        isDaycare: false,
+        depositAmount: Number(certForm.depositAmount) || 0,
+        applyDepartment: leaf(certForm.appointmentDepartment) || undefined,
+        prescribingDoctorName: certForm.prescribingDoctorName || undefined,
+      });
+      const regNo = result.registrationNo || `ZZ${String(result.id || '').slice(-8).toUpperCase()}`;
+      toast.success(`住院证已开具\n登记号：${regNo}`);
+      setCertDialogOpen(false);
+      setCertViewing({ ...result, registrationNo: regNo });
+      void loadCertList();
+    } catch (err) {
+      logger.error('开具住院证失败', err);
+      const msg = (err as { response?: { data?: { error?: { message?: string } } } })?.response?.data?.error?.message;
+      toast.error(msg ? `开具住院证失败：${msg}` : '开具住院证失败，请重试');
+    } finally {
+      setCertSubmitting(false);
+    }
+  };
+
+  const loadCertList = async (): Promise<void> => {
+    if (!record?.id) return;
+    setCertListLoading(true);
+    try {
+      const res = await listHospitalCertificatesByClinic(record.id);
+      const rows = res.items || [];
+      /* 老数据可能没落 clinicRecordId：按同姓名补进来，保证医生能看到自己开过的证 */
+      const nameKey = String(record.patientName || '').replace(/\s+/g, '');
+      let filtered = rows.filter((row) => {
+        const cid = String((row as { clinicRecordId?: string }).clinicRecordId || '');
+        if (cid) return cid === String(record.id);
+        return String(row.patientName || '').replace(/\s+/g, '') === nameKey;
+      });
+      if (filtered.length === 0 && nameKey) {
+        try {
+          const fallback = await listHospitalCertificates({ page: 1, pageSize: 200, patientName: record.patientName });
+          filtered = (fallback.items || []).filter((row) => {
+            const cid = String((row as { clinicRecordId?: string }).clinicRecordId || '');
+            if (cid && cid !== String(record.id)) return false;
+            return String(row.patientName || '').replace(/\s+/g, '') === nameKey;
+          });
+        } catch {
+          /* 兜底查询失败不阻断主流程 */
+        }
+      }
+      const sorted = [...filtered].sort((a, b) => String(b.createdAt || '').localeCompare(String(a.createdAt || '')));
+      setCertList(sorted);
+      if (sorted.length > 0) setCertViewing(sorted[0]);
+    } catch (err) {
+      logger.warn('加载本病历住院证失败', err);
+      setCertList([]);
+    } finally {
+      setCertListLoading(false);
+    }
+  };
+
+  const openCertList = (): void => {
+    setCertListOpen(true);
+    void loadCertList();
+  };
+
+  const buildPrintHtml = (): string => {    if (!record) return '<!DOCTYPE html><html><body></body></html>';
     const emblemDataUrl = NAILONG_EMBLEM_DATA_URL;
     return buildClinicPrintHtml(
       record as unknown as SharedClinicRecord,
@@ -2529,12 +2662,22 @@ const RX_CHECK_SIGNER = '奶蛙';
             </div>
             <button
               type="button"
-              onClick={() => openEditPage('?cert=1')}
+              onClick={openCertDialog}
               className="flex items-center justify-center gap-1 w-full"
               style={{ marginTop: 7, height: 29, borderRadius: 5, border: '1px solid #f6c988', background: '#fffaf0', color: '#b7791f', fontSize: 11, cursor: 'pointer' }}
             >
               <FileText className="w-3.5 h-3.5" />
               开住院证
+            </button>
+            <button
+              type="button"
+              onClick={openCertList}
+              className="flex items-center justify-center gap-1 w-full"
+              style={{ marginTop: 7, height: 29, borderRadius: 5, border: '1px solid #bee3f8', background: '#f7fbff', color: '#2b6cb0', fontSize: 11, cursor: 'pointer' }}
+            >
+              <Search className="w-3.5 h-3.5" />
+              查看该病历住院证
+              {certList.length > 0 ? `（${certList.length}）` : ''}
             </button>
           </div>
 
@@ -3079,6 +3222,114 @@ const RX_CHECK_SIGNER = '奶蛙';
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      {/* 住院证：本页直接开具 */}
+      {certDialogOpen && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4" onClick={() => { if (!certSubmitting) setCertDialogOpen(false); }}>
+          <div className="w-full max-w-[720px] overflow-hidden rounded-lg bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-slate-200 bg-[#f7fbff] px-5 py-3">
+              <div className="text-[15px] font-semibold text-[#1f4e79]">开具住院证</div>
+              <button type="button" className="text-slate-400 hover:text-slate-600" onClick={() => setCertDialogOpen(false)}>✕</button>
+            </div>
+            <div className="max-h-[70vh] overflow-y-auto px-5 py-4">
+              <div className="mb-3 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-[12px] text-slate-600">
+                关联病历：{record?.patientName || ''}（{record?.department || ''}）· 病历创建 {(record?.visitDate || '').slice(0, 10) || '—'}
+              </div>
+              <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-[13px]">
+                {([
+                  ['patientName', '患者姓名', 'text'],
+                  ['patientGender', '性别', 'text'],
+                  ['patientAge', '年龄', 'text'],
+                  ['contactPhone', '联系电话', 'text'],
+                  ['appointmentDepartment', '预约科室', 'text'],
+                  ['appointmentWard', '预约病区', 'text'],
+                  ['prescribingDoctorName', '开证医师', 'text'],
+                  ['depositAmount', '预交押金（元）', 'number'],
+                ] as Array<[keyof typeof certForm, string, string]>).map(([key, label, type]) => (
+                  <label key={key} className="block">
+                    <span className="mb-1 block text-slate-600">{label}</span>
+                    <input
+                      type={type}
+                      value={certForm[key]}
+                      onChange={(e) => setCertForm((prev) => ({ ...prev, [key]: e.target.value }))}
+                      className="w-full rounded border border-slate-300 px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none"
+                    />
+                  </label>
+                ))}
+                <label className="col-span-2 block">
+                  <span className="mb-1 block text-slate-600">初步诊断</span>
+                  <textarea
+                    rows={2}
+                    value={certForm.preliminaryDiagnosis}
+                    onChange={(e) => setCertForm((prev) => ({ ...prev, preliminaryDiagnosis: e.target.value }))}
+                    className="w-full rounded border border-slate-300 px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none"
+                  />
+                </label>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2 border-t border-slate-200 bg-slate-50 px-5 py-3">
+              <button type="button" onClick={() => setCertDialogOpen(false)} disabled={certSubmitting} className="rounded border border-slate-300 px-4 py-2 text-[13px] text-slate-700 hover:bg-white disabled:opacity-60">取消</button>
+              <button type="button" onClick={() => void submitCert()} disabled={certSubmitting} className="rounded bg-[#2b6cb0] px-4 py-2 text-[13px] text-white hover:bg-[#235a94] disabled:opacity-60">{certSubmitting ? '开具中…' : '确认开证'}</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* 住院证：查看本病历开过的全部住院证 */}
+      {certListOpen && (
+        <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4" onClick={() => setCertListOpen(false)}>
+          <div className="w-full max-w-[900px] overflow-hidden rounded-lg bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
+            <div className="flex items-center justify-between border-b border-slate-200 bg-[#f7fbff] px-5 py-3">
+              <div className="text-[15px] font-semibold text-[#1f4e79]">
+                本病历住院证（共 {certList.length} 份）
+                {certList.length > 0 && certViewing ? ` · 当前第 ${certList.findIndex((c) => c.id === certViewing.id) + 1} 份` : ''}
+              </div>
+              <button type="button" className="text-slate-400 hover:text-slate-600" onClick={() => setCertListOpen(false)}>✕</button>
+            </div>
+            <div className="flex max-h-[76vh] min-h-[360px]">
+              <div className="w-[230px] shrink-0 overflow-y-auto border-r border-slate-200 bg-slate-50">
+                {certListLoading ? (
+                  <div className="p-4 text-center text-[12px] text-slate-500">加载中…</div>
+                ) : certList.length === 0 ? (
+                  <div className="p-4 text-center text-[12px] text-slate-500">本病历还没有开过住院证</div>
+                ) : (
+                  certList.map((cert, idx) => {
+                    const active = certViewing?.id === cert.id;
+                    return (
+                      <button
+                        key={cert.id || idx}
+                        type="button"
+                        onClick={() => setCertViewing(cert)}
+                        className={`w-full border-b border-slate-200 px-3 py-2 text-left text-[12px] ${active ? 'bg-white' : 'hover:bg-white/70'}`}
+                      >
+                        <div className="font-medium text-slate-800">第 {idx + 1} 份 · {cert.registrationNo || '—'}</div>
+                        <div className="mt-0.5 text-slate-500">{(cert.createdAt || '').replace('T', ' ').slice(0, 16) || '—'}</div>
+                        <div className="mt-0.5 text-slate-500">{cert.appointmentDepartment || ''}{cert.appointmentWard ? ` / ${cert.appointmentWard}` : ''}</div>
+                      </button>
+                    );
+                  })
+                )}
+              </div>
+              <div className="flex-1 overflow-auto bg-[#f3f4f6] p-4">
+                {certViewing ? (
+                  <div className="mx-auto w-full max-w-[720px] bg-white shadow">
+                    <HospitalCertificatePrint data={certViewing} embedded stamped />
+                  </div>
+                ) : (
+                  <div className="flex h-full items-center justify-center text-[13px] text-slate-500">选择左侧任一份住院证查看</div>
+                )}
+              </div>
+            </div>
+            <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-2.5">
+              <span className="text-[12px] text-slate-500">一份病历可开多份住院证，此处全部列出，均可查看。</span>
+              <div className="flex gap-2">
+                <button type="button" onClick={() => { setCertListOpen(false); openCertDialog(); }} className="rounded border border-[#f6c988] bg-[#fffaf0] px-3 py-1.5 text-[12px] text-[#b7791f]">再开一份</button>
+                <button type="button" onClick={() => setCertListOpen(false)} className="rounded border border-slate-300 bg-white px-3 py-1.5 text-[12px] text-slate-700">关闭</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </ErrorBoundary>
   );
 };
