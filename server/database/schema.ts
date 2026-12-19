@@ -1635,7 +1635,7 @@ export const appUsers = pgTable("app_users", {
   signatureUrl: varchar("signature_url", { length: 500 }),
   isActive: boolean("is_active").default(true),
   empNo: varchar("emp_no", { length: 20 }).unique(),
-  specialty: varchar("specialty", { length: 200 }),
+  specialty: text("specialty"),
   introduction: text("introduction"),
   // System field: Creation time (auto-filled, do not modify)
   createdAt: customTimestamptz("_created_at", { precision: 3 }).notNull().default(sql`CURRENT_TIMESTAMP`),
