@@ -3816,8 +3816,14 @@ export default function PatientPortalPage() {
       .map((item) => `${item.scaleName.replace(/（[^）]*）/g, '')} ${item.totalScore} 分${item.resultLevel ? `（${item.resultLevel}）` : ''}`)
       .join('；');
     const groupRow = (label: string, value: string) => (
-      <div className="flex items-start gap-3 text-[15px] leading-[1.9]">
-        <span className="w-[92px] shrink-0 whitespace-nowrap text-[#8b95a1]">{label}</span>
+      <div className="flex items-start gap-1 text-[15px] leading-[1.9]">
+        <span
+          className="shrink-0 whitespace-nowrap text-[#8b95a1]"
+          style={{ width: '5em', display: 'inline-block', textAlign: 'justify', textAlignLast: 'justify' }}
+        >
+          {label.replace(/[：:]\s*$/, '')}
+        </span>
+        <span className="shrink-0 text-[#8b95a1]">：</span>
         <span className="min-w-0 flex-1 break-words text-[#333]">{value || '—'}</span>
       </div>
     );
@@ -3883,9 +3889,21 @@ export default function PatientPortalPage() {
     const assess = activeAssessmentReport;
     const plainText = (value?: string | null) => String(value || '').replace(/\\r/g, '').replace(/\\n/g, '\n');
     const dashed = <div className="my-3 border-t border-dashed border-[#d9dde3]" />;
+    /* 字段名固定小方框 + 分散对齐（以最长标题为基准），各行冒号与内容左端严格对齐 */
+    const justifyLabel = (label: string, chars: number) => (
+      <>
+        <span
+          className="shrink-0 whitespace-nowrap text-[#8b95a1]"
+          style={{ width: `${chars}em`, display: 'inline-block', textAlign: 'justify', textAlignLast: 'justify' }}
+        >
+          {label.replace(/[：:]\s*$/, '')}
+        </span>
+        <span className="shrink-0 text-[#8b95a1]">：</span>
+      </>
+    );
     const fieldRow = (label: string, value: string) => (
-      <div className="flex items-start gap-3 text-[15px] leading-[1.9]">
-        <span className="w-[92px] shrink-0 whitespace-nowrap text-[#8b95a1]">{label}</span>
+      <div className="flex items-start gap-1 text-[15px] leading-[1.9]">
+        {justifyLabel(label, 4)}
         <span className="min-w-0 flex-1 break-words text-[#333]">{value || '—'}</span>
       </div>
     );
@@ -3913,19 +3931,19 @@ export default function PatientPortalPage() {
     const resultText = exam ? plainText(exam.result) : '';
     /* 检验报告：一行写完一个字段（标签不被折断），短字段两两并排，与院内纸质/微信端报告一致 */
     const labRow = (label: string, value: string) => (
-      <div className="flex items-start text-[15px] leading-[1.95]">
-        <span className="w-[104px] shrink-0 whitespace-nowrap text-[#8b95a1]">{label}</span>
+      <div className="flex items-start gap-1 text-[15px] leading-[1.95]">
+        {justifyLabel(label, 6)}
         <span className="min-w-0 flex-1 break-words text-[#333]">{value || '—'}</span>
       </div>
     );
     const labRowPair = (label1: string, value1: string, label2: string, value2: string) => (
       <div className="flex items-start">
-        <div className="flex w-1/2 min-w-0 items-start text-[15px] leading-[1.95]">
-          <span className="w-[76px] shrink-0 whitespace-nowrap text-[#8b95a1]">{label1}</span>
+        <div className="flex w-1/2 min-w-0 items-start gap-1 text-[15px] leading-[1.95]">
+          {justifyLabel(label1, 4)}
           <span className="min-w-0 flex-1 break-words text-[#333]">{value1 || '—'}</span>
         </div>
-        <div className="flex w-1/2 min-w-0 items-start text-[15px] leading-[1.95]">
-          <span className="w-[84px] shrink-0 whitespace-nowrap text-[#8b95a1]">{label2}</span>
+        <div className="flex w-1/2 min-w-0 items-start gap-1 text-[15px] leading-[1.95]">
+          {justifyLabel(label2, 4)}
           <span className="min-w-0 flex-1 break-words text-[#333]">{value2 || '—'}</span>
         </div>
       </div>

@@ -34,6 +34,9 @@ import { useDoctors } from '@client/src/hooks/useDoctors';
 import { ErrorBoundary } from '@client/src/components/ErrorBoundary';
 import { openPrintWindow } from '@client/src/utils/print-window';
 import { exportHtmlAsA4Images } from '@client/src/utils/export-a4-image';
+import { buildPrescriptionSheetHtml, toChineseForm, toChineseFrequency, type PrescriptionDrug } from '@client/src/utils/prescription-print';
+import { getDrugFullName } from '@client/src/utils/drug-name-map';
+import { resolveOrderPrice } from '@client/src/utils/order-pricing';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { getClinicDepartmentDisplay } from '@client/src/data/departments-extra';
 import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
@@ -56,8 +59,7 @@ import {
   DialogDescription,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
-import { Input } from '@client/src/components/ui/input';import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
-
+import { Input } from '@client/src/components/ui/input';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -100,6 +102,9 @@ const ClinicRecordPage = () => {
   const [scaleMailQrUrl, setScaleMailQrUrl] = useState('');
   const scaleMailQrRef = useRef<HTMLCanvasElement | null>(null);
   const [scaleExporting, setScaleExporting] = useState(false);
+  // 处方笺预览（查看页入口）：查看 / 打印 / 导出图片三态共用同一份 HTML
+  const [rxPreview, setRxPreview] = useState<string | null>(null);
+  const [rxExporting, setRxExporting] = useState(false);
   const [scaleSavingKey, setScaleSavingKey] = useState<string | null>(null);
   // AI 复核面板：逐题重算得分/总分/分级并与报告比对
   const [reviewPanel, setReviewPanel] = useState<{ open: boolean; loading: boolean; title: string; body: string } | null>(null);
@@ -1265,6 +1270,141 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
     }
   };
 
+  // ===== 门诊处方笺：查看 / 打印 / 导出图片（三态同一份 HTML） =====
+  const buildRxDrugList = (rec: SharedClinicRecord | null): PrescriptionDrug[] => {
+    if (!rec) return [];
+    const raw = (rec as unknown as { prescriptions?: unknown }).prescriptions;
+    const list = Array.isArray(raw) ? (raw as Record<string, unknown>[]) : [];
+    const drugs: PrescriptionDrug[] = [];
+    list.forEach((item) => {
+      const rawName = String(item.drugName ?? item.customName ?? item.name ?? '').trim();
+      if (!rawName) return;
+      // 处方笺要印全称：草酸艾司西酞普兰片（不是「艾司西酞普兰」）
+      const name = getDrugFullName(String(item.drugKey ?? ''), rawName) || rawName;
+      const formCn = toChineseForm(String(item.form ?? '').trim());
+      const spec = String(item.specLabel ?? item.specification ?? item.spec ?? '').trim();
+      const quantityNumber = Number(item.quantity ?? 0);
+      const countMatch = spec.match(/\*\s*(\d+(?:\.\d+)?)/);
+      // 「1盒[28片]」里的内装量：规格 10mg*28片、剂型「片剂」→ 28片
+      const specCount = countMatch && /(片|胶囊|粒|袋|支|丸)/.test(formCn)
+        ? `${countMatch[1]}${(formCn.match(/(片|胶囊|粒|袋|支|丸)/) || ['片'])[0]}`
+        : '';
+      const usage = String(item.usage ?? '').trim();
+      // 商品名：优先取显式字段，其次从「灵北 来士普」这类「厂家 商品名」拆末段
+      const manufacturer = String(item.manufacturer ?? '').trim();
+      let brandName = String(item.brandName ?? '').trim();
+      if (!brandName && manufacturer) {
+        const segments = manufacturer.split(/\s+/).filter(Boolean);
+        const tail = segments.length > 1 ? segments[segments.length - 1] : '';
+        if (tail && /[\u4e00-\u9fa5]/.test(tail) && tail.length <= 6 && !/制药|药业|集团|公司|厂/.test(tail)) {
+          brandName = tail;
+        }
+      }
+      drugs.push({
+        name,
+        form: formCn,
+        spec,
+        brandName,
+        manufacturer,
+        quantity: Number.isFinite(quantityNumber) && quantityNumber > 0 ? String(quantityNumber) : '',
+        unit: String(item.quantityUnit ?? '').trim() || '盒',
+        specCount,
+        route: String(item.route ?? '').trim() || usage,
+        dosageAmount: String(item.dosageAmount ?? item.dosage ?? '').trim(),
+        frequency: toChineseFrequency(String(item.frequency ?? '').trim()),
+        note: String(item.remark ?? '').trim(),
+      });
+    });
+    return drugs;
+  };
+
+  const buildRxTotal = (doctorDrugs: PrescriptionDrug[]): number | null => {
+    if (doctorDrugs.length === 0) return null;
+    let total = 0;
+    doctorDrugs.forEach((drug) => {
+      const qty = Number(drug.quantity || 1) || 1;
+      total += resolveOrderPrice(drug.name, '药品') * qty;
+    });
+    return total > 0 ? Math.round(total * 100) / 100 : null;
+  };
+
+  const buildPrescriptionHtmlForRecord = (rec: SharedClinicRecord | null = record): string => {
+    if (!rec) return '<!DOCTYPE html><html><body></body></html>';
+    const drugs = buildRxDrugList(rec);
+    const doctorNames = String(rec.doctorName || '').split(/[,，、]/).filter((n) => n && n !== '未设置');
+    const doctorName = doctorNames[0] || '乐可';
+    return buildPrescriptionSheetHtml({
+      hospitalName,
+      hospitalEnName,
+      patientName: rec.patientName || '',
+      gender: rec.gender || '',
+      age: rec.age || '',
+      department: getClinicDepartmentDisplay(rec.department, rec.departments),
+      regNo: rec.outpatientNo || rec.recordNo || '',
+      diagnosis: buildDiagnosisText(rec.diagnoses) || buildDiagnosisText(rec.preliminaryImpressions),
+      drugs,
+      totalPrice: buildRxTotal(drugs),
+      doctorName,
+      doctorSignature: signatureMap[doctorName] || getDoctorSignature(doctorName),
+      prescriptionNo: (String(rec.outpatientNo || rec.recordNo || rec.id || '').replace(/\D/g, '') || Date.now().toString()).slice(-13).padStart(13, '0'),
+    });
+  };
+
+  const handlePreviewPrescription = async (): Promise<void> => {
+    try {
+      const fresh = await fetchFreshRecord();
+      if (fresh) setRecord(fresh);
+      setRxPreview(buildPrescriptionHtmlForRecord(fresh));
+    } catch (e: unknown) {
+      logger.error('处方笺预览生成失败', e);
+      toast.error(`处方笺加载失败：${e instanceof Error ? e.message : String(e)}`);
+    }
+  };
+
+  const handlePrintPrescription = async (): Promise<void> => {
+    if (!record) return;
+    const fresh = await fetchFreshRecord();
+    if (fresh) setRecord(fresh);
+    openPrintWindow(buildPrescriptionHtmlForRecord(fresh), `门诊处方笺 - ${(fresh || record).patientName || ''}`);
+  };
+
+  const handleExportPrescriptionImage = async (): Promise<void> => {
+    if (!record) return;
+    setRxExporting(true);
+    try {
+      const fresh = await fetchFreshRecord();
+      await exportHtmlAsA4Images(buildPrescriptionHtmlForRecord(fresh), {
+        fileName: `门诊处方笺_${(fresh || record).patientName || '患者'}`,
+        mergeToLongImage: true,
+        saveToDirectory: true,
+        onNodeReady: async (node: HTMLElement) => {
+          const sigImgs = node.querySelectorAll<HTMLImageElement>('img[alt$="签名"]');
+          const sigNames: string[] = [];
+          sigImgs.forEach((img: HTMLImageElement) => {
+            const name = img.alt.match(/^(.+?)\s+签名$/)?.[1];
+            if (name) sigNames.push(name);
+          });
+          if (sigNames.length > 0) {
+            await preloadSignatures(sigNames);
+            sigImgs.forEach((img: HTMLImageElement) => {
+              const name = img.alt.match(/^(.+?)\s+签名$/)?.[1];
+              if (name) {
+                const dataUrl = getSignatureDataUrl(name);
+                if (dataUrl) img.src = dataUrl;
+              }
+            });
+          }
+        },
+      });
+      toast.success('处方笺已导出');
+    } catch (e: unknown) {
+      logger.error('导出处方笺失败', e);
+      toast.error('导出处方笺失败，请稍后重试');
+    } finally {
+      setRxExporting(false);
+    }
+  };
+
   const buildScaleOrderMailHtml = async (): Promise<string> => {
     if (!record) return '';
     const fresh = await fetchFreshRecord().catch(() => null);
@@ -1581,14 +1721,14 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
                  返回模拟门诊挂号处
                </Link>
               {locationState?.fromPendingLink && (
-                <UniversalLink
-                  to={`${window.location.pathname.split('/clinic/')[0]}/admin/clinic/pending-assessments`}
+                <a
+                  href={`${window.location.pathname.split('/clinic/')[0]}/admin/clinic/pending-assessments`}
                   className="text-white/70 hover:text-white inline-flex items-center gap-1 whitespace-nowrap flex-shrink-0 transition-colors"
                   style={{ fontSize: 12 }}
                 >
                   <ArrowLeft className="w-3.5 h-3.5" />
                   待关联报告
-                </UniversalLink>
+                </a>
               )}
               <span style={{ width: 1, height: 24, background: 'rgba(255,255,255,.22)' }} />
               <div className="min-w-0">
@@ -1687,17 +1827,26 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
         </div>
       </div>
 
-      <div className="clinic-record-shell" style={{ maxWidth: 1230, margin: '0 auto', padding: '18px 20px 46px' }}>
+      <div className="clinic-record-shell" style={{ maxWidth: 1230, margin: '0 auto', padding: '18px 20px 18px' }}>
         <style>{`
-          .clinic-record-shell { display: grid; grid-template-columns: minmax(0, 1fr) 286px; gap: 18px; align-items: start; }
-          .clinic-record-side { position: sticky; top: 76px; display: flex; flex-direction: column; gap: 14px; }
-          @media (max-width: 1179px) {
-            .clinic-record-shell { grid-template-columns: 1fr; }
-            .clinic-record-side { position: static; order: -1; display: block; column-count: 2; column-gap: 14px; }
-            .clinic-record-side > * { break-inside: avoid; margin-bottom: 14px; }
+          .clinic-record-shell { display: grid; grid-template-columns: minmax(0, 1fr) 286px; gap: 18px; align-items: stretch; height: calc(100vh - 60px); box-sizing: border-box; overflow: hidden; }
+          .clinic-record-main { overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding-right: 2px; }
+          .clinic-record-side { display: flex; flex-direction: column; gap: 14px; overflow-y: auto; overscroll-behavior: contain; min-height: 0; padding: 0 2px 18px; }
+          /* 隐藏滚动条但保留滚动能力 */
+          .clinic-record-main, .clinic-record-side { scrollbar-width: none; -ms-overflow-style: none; }
+          .clinic-record-main::-webkit-scrollbar, .clinic-record-side::-webkit-scrollbar { width: 0; height: 0; display: none; }
+          @media (max-width: 1239px) {
+            .clinic-record-shell { grid-template-columns: minmax(0, 1fr); height: auto; overflow: visible; }
+            .clinic-record-main { overflow: visible; }
+            .clinic-record-side { order: -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(236px, 1fr)); gap: 14px; overflow: visible; padding: 0 0 18px; }
+            .clinic-record-side > * { break-inside: avoid; }
           }
           @media (max-width: 640px) {
-            .clinic-record-side { column-count: 1; }
+            .clinic-record-side { grid-template-columns: minmax(0, 1fr); }
+          }
+          @media print {
+            .clinic-record-shell { display: block; height: auto; overflow: visible; }
+            .clinic-record-main, .clinic-record-side { overflow: visible; height: auto; padding: 0; }
           }
         `}</style>
         <div className="clinic-record-main min-w-0">
@@ -2402,6 +2551,76 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
 
           <div style={{ background: '#fff', border: '1px solid #bee3f8', borderRadius: 10, overflow: 'hidden', boxShadow: '0 4px 16px rgba(31,78,121,.06)' }}>
             <div className="flex items-center justify-between" style={{ padding: '10px 14px', borderBottom: '1px solid #e2eef9', background: '#f7fbff' }}>
+              <span style={{ fontSize: 12, fontWeight: 600, color: '#1f4e79' }}>处方笺</span>
+              <span style={{ fontSize: 10, color: '#a0aec0' }}>
+                {recordPrescriptionCount === 0 ? (
+                  <span style={{ color: '#b7791f' }}>未开处方</span>
+                ) : (
+                  `${recordPrescriptionCount} 种 · 门诊处方笺`
+                )}
+              </span>
+            </div>
+            <div style={{ padding: 12 }}>
+              {recordPrescriptionCount === 0 ? (
+                <div>
+                  <div
+                    className="flex items-center justify-center text-center"
+                    style={{ padding: '14px 10px', borderRadius: 5, border: '1px dashed #cbd5e0', background: '#fafbfc', color: '#718096', fontSize: 11, lineHeight: 1.7 }}
+                  >
+                    本病历尚未开具处方
+                    <br />
+                    到「编辑病历 → 用药」加好药品后可生成处方笺
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => openEditPage()}
+                    className="flex items-center justify-center gap-1.5 w-full"
+                    style={{ height: 30, marginTop: 7, borderRadius: 5, border: '1px solid #bee3f8', background: '#f7fbff', color: '#2b6cb0', fontSize: 11, cursor: 'pointer' }}
+                  >
+                    <Edit3 className="w-3.5 h-3.5" />
+                    去开处方
+                  </button>
+                </div>
+              ) : (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => void handlePreviewPrescription()}
+                    className="flex items-center justify-center gap-1.5 w-full"
+                    style={{ height: 32, borderRadius: 5, border: 0, color: '#fff', background: 'linear-gradient(135deg,#1f4e79,#2b6cb0)', fontSize: 12, fontWeight: 600, cursor: 'pointer', boxShadow: '0 2px 6px rgba(31,78,121,.18)' }}
+                    title="查看门诊处方笺（与打印件同一版式）"
+                  >
+                    <FileText className="w-3.5 h-3.5" />
+                    查看处方笺
+                  </button>
+                  <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 7, marginTop: 7 }}>
+                    <button
+                      type="button"
+                      onClick={() => void handlePrintPrescription()}
+                      className="flex items-center justify-center gap-1"
+                      style={{ height: 29, borderRadius: 5, border: '1px solid #bee3f8', background: '#f7fbff', color: '#2b6cb0', fontSize: 11, cursor: 'pointer' }}
+                    >
+                      <Printer className="w-3.5 h-3.5" />
+                      打印
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleExportPrescriptionImage()}
+                      disabled={rxExporting}
+                      className="flex items-center justify-center gap-1"
+                      style={{ height: 29, borderRadius: 5, border: '1px solid #e2e8f0', background: '#fff', color: '#4a5568', fontSize: 11, cursor: rxExporting ? 'default' : 'pointer', opacity: rxExporting ? 0.6 : 1 }}
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      {rxExporting ? '导出中' : '导出图片'}
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+          </div>
+
+          <div style={{ background: '#fff', border: '1px solid #bee3f8', borderRadius: 10, overflow: 'hidden', boxShadow: '0 4px 16px rgba(31,78,121,.06)' }}>
+            <div className="flex items-center justify-between" style={{ padding: '10px 14px', borderBottom: '1px solid #e2eef9', background: '#f7fbff' }}>
               <span style={{ fontSize: 12, fontWeight: 600, color: '#1f4e79' }}>文书信息</span>
               <span className="inline-flex items-center gap-1" style={{ fontSize: 10, color: '#2f855a' }}>
                 <span style={{ width: 5, height: 5, borderRadius: '50%', background: '#38a169' }} />
@@ -2618,6 +2837,63 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
             >
               <Mail className="w-4 h-4" />
               发送给患者邮箱
+            </button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={Boolean(rxPreview)} onOpenChange={(open) => { if (!open) setRxPreview(null); }}>
+        <DialogContent
+          className="gap-3 p-4"
+          style={{ width: 'min(852px, 94vw)', maxWidth: '94vw', maxHeight: '94vh' }}
+        >
+          <DialogHeader>
+            <DialogTitle>门诊处方笺</DialogTitle>
+            <DialogDescription>
+              与打印件同一版式：抬头条形码、处方编号、患者与取药信息、R 用药、医师与药师签章、药师提示。
+            </DialogDescription>
+          </DialogHeader>
+          {rxPreview && (
+            <div className="overflow-auto bg-slate-100 py-2" style={{ maxHeight: 'calc(94vh - 200px)' }}>
+              <div style={{ width: '794px', minWidth: '794px', margin: '0 auto', background: '#fff', boxShadow: '0 4px 24px rgba(0,0,0,.12)' }}>
+                <iframe
+                  title="门诊处方笺预览"
+                  srcDoc={rxPreview}
+                  onLoad={(e) => {
+                    const iframe = e.currentTarget;
+                    try {
+                      const doc = iframe.contentDocument || iframe.contentWindow?.document;
+                      // 保持 A4 竖版比例：短处方也铺满一页（794×1123），内容超页再按实际高度撑高
+                      if (doc?.body) iframe.style.height = `${Math.max(1123, doc.body.scrollHeight)}px`;
+                    } catch (_err) { /* same-origin srcDoc */ }
+                  }}
+                  style={{ width: '794px', height: '1123px', border: 'none', display: 'block' }}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <button
+              type="button"
+              onClick={() => setRxPreview(null)}
+              className="px-4 py-2 text-sm border border-gray-300 text-gray-700 rounded-md hover:bg-gray-50"
+            >
+              关闭
+            </button>
+            <button
+              type="button"
+              onClick={() => void handlePrintPrescription()}
+              className="px-4 py-2 text-sm border border-[#3182ce] text-[#2b6cb0] rounded-md hover:bg-[#ebf8ff]"
+            >
+              打印
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleExportPrescriptionImage()}
+              disabled={rxExporting}
+              className="px-4 py-2 text-sm bg-[#3182ce] text-white rounded-md hover:bg-[#2c5282] disabled:opacity-60"
+            >
+              {rxExporting ? '导出中…' : '导出图片'}
             </button>
           </DialogFooter>
         </DialogContent>
