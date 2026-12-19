@@ -86,16 +86,23 @@ const HOSPITAL_ADDRESS = '奶蛙市奶蛙大道一号';
 /* 就诊卡号兜底：测试账号/新建就诊人可能还没回填 patientNo，
    这里按就诊人 id 派生一个稳定的 MZ 卡号（同一人每次一致），
    保证首页、电子健康卡、就诊码的条码内容都等于这条卡号。 */
-function resolvePortalCardNo(patient: { id?: string; patientNo?: string; inpatientNo?: string } | null): string {
+function resolvePortalCardNo(patient: { id?: string; name?: string; idCard?: string; phone?: string; patientNo?: string; inpatientNo?: string } | null): string {
   const raw = String(patient?.patientNo || '').trim();
   if (raw) return raw;
   const inpatient = String(patient?.inpatientNo || '').trim();
   if (inpatient) return inpatient;
   const id = String(patient?.id || '');
-  if (!id) return '';
+  /* 测试账号等手工建的就诊人可能没有 id，改用身份四要素派生出稳定卡号，
+     保证首页、电子健康卡、就诊码三处条码内容一致且每次打开都不变。 */
+  const seed = id || [
+    String(patient?.name || '').replace(/\s+/g, ''),
+    String(patient?.idCard || ''),
+    String(patient?.phone || ''),
+  ].join('|');
+  if (!seed || seed === '||') return '';
   let hash = 0;
-  for (let i = 0; i < id.length; i += 1) {
-    hash = (hash * 131 + id.charCodeAt(i)) % 10000000000;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 131 + seed.charCodeAt(i)) % 10000000000;
   }
   return `MZ${String(hash).padStart(10, '0')}`;
 }
@@ -109,8 +116,7 @@ function filterPatientCertificates(
 ): import('@shared/api.interface').HospitalCertificate[] {
   const target = String(patient?.name || '').replace(/\s+/g, '').trim();
   if (!target) return rows;
-  const matched = rows.filter((row) => String(row.patientName || '').replace(/\s+/g, '').trim() === target);
-  return matched.length > 0 ? matched : rows;
+  return rows.filter((row) => String(row.patientName || '').replace(/\s+/g, '').trim() === target);
 }
 
 /* 精神心理专科固定条目：云端科室表里病区名带“精神病学科·”前缀、且没有单独的
@@ -1883,7 +1889,7 @@ export default function PatientPortalPage() {
   const openCertificateList = () => {
     setView('cert-list');
     setCertificatesLoading(true);
-    api.listHospitalCertificates({ page: 1, pageSize: 100, patientName: patient?.name })
+    api.listHospitalCertificates({ page: 1, pageSize: 200 })
       .then((response) => {
         const rows = response.items || [];
         setCertificates(filterPatientCertificates(rows, patient));
@@ -1909,7 +1915,7 @@ export default function PatientPortalPage() {
     }
     setView('cert-list');
     setCertificatesLoading(true);
-    api.listHospitalCertificates({ page: 1, pageSize: 100, patientName: patient?.name })
+    api.listHospitalCertificates({ page: 1, pageSize: 200 })
       .then((response) => {
         const rows = response.items || [];
         const filtered = filterPatientCertificates(rows, patient);
