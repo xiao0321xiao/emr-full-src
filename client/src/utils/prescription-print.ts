@@ -266,10 +266,13 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   // 诊断允许换行：覆盖 td 的 nowrap/hidden，长诊断自动折行，不再溢出被裁
   html.push('table.rx-grid td.dx { vertical-align: top; padding-top: 2.2mm; padding-bottom: 2.2mm; font-size: 14pt; white-space: normal; word-break: break-word; overflow: visible; line-height: 1.35; }');
   // R 区：弹性填满，保证页脚贴底
-  html.push('.rx-body { position: relative; flex: 1 1 auto; min-height: 120mm; border: 1px solid #000; border-top: 0; overflow: hidden; }');
-  // R 区边框补线：药品块整体缩放会生成独立合成层，父级 border 可能被覆盖出现「右边线断开」，
-  // 这里用伪元素在最上层重画一次外框（左/右/下），保证竖线从上到下连续
-  html.push('.rx-body::after { content: ""; position: absolute; inset: 0; border: 1px solid #000; border-top: 0; pointer-events: none; z-index: 5; }');
+  // R 区外框不依赖 border：border 会被内部缩放层（transform 生成独立合成层）盖住，
+  // 导致屏幕/打印/导出图片右侧竖线断开或粗细不一；改为铺真实边线条元素，三端渲染都稳定
+  html.push('.rx-body { position: relative; flex: 1 1 auto; min-height: 120mm; overflow: hidden; }');
+  html.push('.rx-edge { position: absolute; top: 0; bottom: 0; width: 0; border-left: 1px solid #000; z-index: 9; pointer-events: none; }');
+  html.push('.rx-edge.l { left: 0; }');
+  // 右侧线与表格右边框（border-collapse 下居中于 189.5mm 边界）对齐，避免上下两段错开 1px 出现「断线」台阶
+  html.push('.rx-edge.r { right: -1px; }');
   html.push('.rx-body .rx-mark { position: absolute; left: 4.4mm; top: 2.3mm; width: 8.75mm; height: 7.58mm; }');
   // R：独占一行，药品从下一行开始（与样张一致）
   // 药味超出单页可用高度时整体等比缩小（含字号与行距），保证打印机只剩一页且内容不被截断
@@ -298,7 +301,7 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   html.push('.rx-l4 .n2 { left: 24.9mm; }');
   html.push('.rx-empty { padding: 4mm 0 0 12.4mm; color: #000; }');
   // 页脚：三列 45.2 / 66.9 / 77.3mm，两行 19.3 / 17.4mm
-  html.push('table.rx-foot { width: 189.5mm; border-collapse: collapse; table-layout: fixed; flex: 0 0 auto; }');
+  html.push('table.rx-foot { width: calc(189.5mm + 1px); border-collapse: collapse; table-layout: fixed; flex: 0 0 auto; }');
   html.push('table.rx-foot td { border: 1px solid #000; padding: 0; vertical-align: top; font-size: 14pt; line-height: 1.2; }');
   html.push('table.rx-foot td.c-doc { width: 45.2mm; height: 19.3mm; position: relative; padding: 1.8mm 2mm; }');
   html.push('table.rx-foot td.c-price { width: 66.9mm; padding: 1.8mm 2mm; white-space: nowrap; }');
@@ -350,6 +353,7 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
 
   // R 用药区
   html.push('<div class="rx-body">');
+  html.push('<div class="rx-edge l"></div><div class="rx-edge r"></div>');
   html.push('<img class="rx-mark" src="' + RX_MARK_IMAGE + '" alt="" />');
   html.push(`<div class="rx-list">${drugBlocks.join('')}</div>`);
   html.push('</div>');

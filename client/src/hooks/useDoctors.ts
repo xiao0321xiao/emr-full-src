@@ -493,12 +493,19 @@ export function useDoctors(department?: string) {
     } else {
       const synonyms = getDeptSynonyms(department);
       const synSet = new Set(synonyms);
+      /* 精神病学科是汇总科室：医师实际挂在各病区/亚专科（精神病学科一病区、临床心理二病区、精神康复科…），
+         精确同义词匹配会只剩科主任一人，这里按精神科体系兜底 */
+      const isPsychDept = /精神|心理|心身/.test(department);
       list = doctors.filter((d: Doctor) => {
         if (d.isAllDepartments) return true;
         const deptList = d.departments && d.departments.length > 0
           ? d.departments
           : [d.department];
-        return deptList.some((deptName: string) => synSet.has(deptName));
+        if (deptList.some((deptName: string) => synSet.has(deptName))) return true;
+        if (isPsychDept) {
+          return deptList.some((deptName: string) => /精神|心理|心身|psych/i.test(String(deptName || '')));
+        }
+        return false;
       });
     }
     /* 固定置顶顺序：乐可第一、黄昕柔第二、小乖第三，其余按职称排序 */
