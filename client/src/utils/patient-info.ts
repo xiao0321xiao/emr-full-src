@@ -96,8 +96,8 @@ export function deriveWardFromDept(dept: string): string {
  */
 export function normalizeDepartmentName(dept: string | undefined): string {
   const clean = String(dept || '').trim().replace(/(?:[一二三四五六七八九十百]+病区|病区|[一二三四五六七八九十百]+)$/g, '').trim();
-  // 精神病学科合并后的六个病区，科别统一只显示“精神病学科”
-  if (/^(精神病学科|临床心理|精神科|精神心理科)$/.test(clean)) return '精神病学科';
+  // 精神病学科合并后的六个病区，科别统一只显示“精神病学科”；儿童/老年精神科一并合并
+  if (/^(精神病学科|临床心理|精神科|精神心理科|儿童精神科|老年精神科|儿童青少年心理科|老年精神心理科)$/.test(clean)) return '精神病学科';
   if (clean.includes('·')) return clean.split('·')[0].trim();
   return clean;
 }

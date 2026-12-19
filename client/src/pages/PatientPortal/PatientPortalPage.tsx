@@ -2635,8 +2635,8 @@ export default function PatientPortalPage() {
     const keyword = departmentKeyword.trim();
     const groupedDepartments = new Map<string, PortalDepartment>();
     departments.forEach((dept) => {
-      /* 精神科各亚专科与各病区统一归并到「精神病学科」一个入口 */
-      const name = /临床心理|精神病学科|^精神科/.test(dept.name)
+      /* 精神科各亚专科与各病区统一归并到「精神病学科」一个入口（含儿童精神科、老年精神科） */
+      const name = /临床心理|精神病学科|^精神科|儿童精神科|老年精神科/.test(dept.name)
         ? '精神病学科'
         : mergePortalDeptName(dept.name);
       if (!groupedDepartments.has(name)) groupedDepartments.set(name, { ...dept, name });
