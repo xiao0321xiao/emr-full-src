@@ -5946,7 +5946,11 @@ export class HisService implements OnModuleInit {
           applyDepartment: dto.applyDepartment || undefined,
           prescribingDoctorId: safeUuid(dto.prescribingDoctorId),
           prescribingDoctorName: dto.prescribingDoctorName || undefined,
-          doctorSignature: dto.doctorSignature || undefined,
+          // 前端传的是 base64 真迹图（几万字符），列宽有限：超长一律不入库，
+          // 打印/查看时前端按医生姓名本地取签名，不依赖该列，避免 22001 导致开证失败
+          doctorSignature: (dto.doctorSignature && dto.doctorSignature.length <= 500)
+            ? dto.doctorSignature
+            : undefined,
           clinicRecordId: certClinicRecordId,
         };
 
@@ -6219,7 +6223,11 @@ export class HisService implements OnModuleInit {
     if (dto.applyDepartment !== undefined) patch.applyDepartment = dto.applyDepartment;
     if (dto.prescribingDoctorId !== undefined) patch.prescribingDoctorId = safeUuid(dto.prescribingDoctorId);
     if (dto.prescribingDoctorName !== undefined) patch.prescribingDoctorName = dto.prescribingDoctorName;
-    if (dto.doctorSignature !== undefined) patch.doctorSignature = dto.doctorSignature;
+    if (dto.doctorSignature !== undefined) {
+      patch.doctorSignature = dto.doctorSignature && dto.doctorSignature.length <= 500
+        ? dto.doctorSignature
+        : null;
+    }
 
     if (Object.keys(patch).length === 0) {
       throw new BadRequestException('未提供可更新字段');
