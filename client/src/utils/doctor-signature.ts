@@ -7,6 +7,7 @@
 import lekeRealSig from '@client/src/assets/doctor-signatures/leke-real.png?inline';
 import lepingRealSig from '@client/src/assets/doctor-signatures/leping-real.png?inline';
 import huangxinrouRealSig from '@client/src/assets/doctor-signatures/huangxinrou-real.png?inline';
+import naiwaRealSig from '@client/src/assets/doctor-signatures/naiwa-real.png?inline';
 import { SIGNATURE_MAP } from './signature-map.generated';
 import { getPrintedSignatureDataUrl } from './printed-signature';
 
@@ -17,6 +18,7 @@ export function getDoctorSignature(doctorName: string, _doctorId?: string): stri
   if (name === '乐可') return lekeRealSig;
   if (name === '乐平' || name === '乐坪') return lepingRealSig;
   if (name === '黄昕柔') return huangxinrouRealSig;
+  if (name === '奶蛙') return naiwaRealSig;
 
   const mapped = SIGNATURE_MAP[name];
   if (mapped) return mapped;
