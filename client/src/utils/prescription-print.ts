@@ -203,7 +203,7 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   const prescriptionNo = (opts.prescriptionNo || '').trim() || buildPrescriptionNo();
   const typeTag = (opts.typeTag || '【普通】').trim();
   const printTime = (opts.printTime || '').trim() || formatNow();
-  const takePlace = (opts.takePlace || '门诊西药房').trim();
+  const takePlace = (opts.takePlace || '精卫楼药房').trim();
   const drugs = Array.isArray(opts.drugs) ? opts.drugs : [];
   const priceText =
     typeof opts.totalPrice === 'number' && Number.isFinite(opts.totalPrice) && opts.totalPrice > 0
