@@ -1136,9 +1136,15 @@ export default function PatientPortalPage() {
     } catch {}
   }, [view, selectedDate, regDept, regDoctor]);
 
-  /* 每次进入科室列表，左侧默认落在「历史挂号」 */
+  /* 只有从首页进入科室列表时，左侧才默认落在「历史挂号」；
+     从医生列表返回科室列表时保留刚才选中的科室，不再跳回历史挂号 */
+  const prevPortalViewRef = useRef<string>('');
   useEffect(() => {
-    if (view === 'departments') setDeptSideMode('history');
+    const prev = prevPortalViewRef.current;
+    if (view === 'departments' && (prev === '' || prev === 'home')) {
+      setDeptSideMode('history');
+    }
+    prevPortalViewRef.current = view;
   }, [view]);
 
   useEffect(() => {
