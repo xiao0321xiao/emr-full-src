@@ -1259,6 +1259,8 @@ export interface RegistrationForm {
   department: string;
   departments: string[];
   chiefComplaint: string;
+  /** 就诊卡号：患者端自建账号为 LEKE 开头，开住院证/绑定时用于对齐门户账号 */
+  patientNo?: string;
 }
 
 export const DEPARTMENTS = [
