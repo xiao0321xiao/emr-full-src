@@ -1,1 +1,0 @@
-import{ms as e}from"./vendor-CtJxKnDf.js";import{t as r}from"./CategoryDocList-Bbyo8yWz.js";var s=e();function a(){return(0,s.jsx)(r,{title:"病案信息文书",categories:["信息病案"],basePath:"/hospital/medical-records/docs",showCategoryTabs:!1})}export{a as default};

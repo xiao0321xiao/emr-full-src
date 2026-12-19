@@ -140,7 +140,7 @@ export default function RecordsPage() {
      不用退出页面再点进来才看到 */
   useEffect(() => {
     void loadRows();
-    const timer = window.setInterval(() => { void loadRows(true); }, 10000);
+    const timer = window.setInterval(() => { void loadRows(true); }, 5000);
     const onFocus = () => { void loadRows(true); };
     window.addEventListener('focus', onFocus);
     document.addEventListener('visibilitychange', onFocus);

@@ -1,1 +1,0 @@
-import{ms as t}from"./vendor-CtJxKnDf.js";import{t as s}from"./CategoryDocList-Bbyo8yWz.js";var a=t();function e(){return(0,a.jsx)(s,{title:"增强介入文书",docIds:[152,153,154,155],basePath:"/hospital/pacs/contrast-docs",showCategoryTabs:!1})}export{e as default};
