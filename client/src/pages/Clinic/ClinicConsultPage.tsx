@@ -1121,24 +1121,20 @@ const ClinicConsultPage = () => {
     // 精神病学科：病区固定为下设 6 个，禁止混入内科/外科等其它科室病区
     if (/精神|心理/.test(departmentName)) {
       const fixedWards = getWardsByDepartment('精神病学科');
-      const stat = new Map<string, { total: number; available: number }>();
-      try {
-        const res = await listBeds({ page: 1, pageSize: 1000 });
-        for (const bed of res.items || []) {
-          const ward = String(bed.ward || '').trim();
-          if (!fixedWards.includes(ward)) continue;
-          const cur = stat.get(ward) ?? { total: 0, available: 0 };
-          cur.total += 1;
-          if (bed.status === 'empty') cur.available += 1;
-          stat.set(ward, cur);
+      // 每个病区分别取总数与空床数（不能拉全量再本地统计：全院床位上万条会被分页截断，可用数会假性少于 100）
+      const stats = await Promise.all(fixedWards.map(async (name) => {
+        try {
+          const [all, empty] = await Promise.all([
+            listBeds({ page: 1, pageSize: 1, ward: name }),
+            listBeds({ page: 1, pageSize: 1, ward: name, status: 'empty' }),
+          ]);
+          return { name, total: Number(all.total || 0), available: Number(empty.total || 0) };
+        } catch (err) {
+          logger.warn(`病区床位统计失败：${name}`, err);
+          return { name, total: 0, available: 0 };
         }
-      } catch (err) {
-        logger.warn('加载精神科病区床位统计失败', err);
-      }
-      setWardOptions(fixedWards.map((name) => {
-        const s = stat.get(name) ?? { total: 0, available: 0 };
-        return { id: name, name, totalBeds: s.total, availableBeds: s.available };
       }));
+      setWardOptions(stats.map((s) => ({ id: s.name, name: s.name, totalBeds: s.total, availableBeds: s.available })));
       return;
     }
     let bedItems: Array<{ ward?: string; status?: string }> = [];
