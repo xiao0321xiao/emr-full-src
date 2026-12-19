@@ -1,1 +1,0 @@
-import{ms as t}from"./vendor-CtJxKnDf.js";import{t as r}from"./CategoryDocList-CDespkpV.js";var a=t();function o(){return(0,a.jsx)(r,{title:"影像检查报告",categories:["检验检查报告"],basePath:"/hospital/pacs/imaging-reports",showCategoryTabs:!1})}export{o as default};

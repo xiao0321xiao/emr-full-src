@@ -438,15 +438,15 @@ export default function DoctorManagementPage() {
                         )}
                       </TableCell>
                       <TableCell className="text-right whitespace-nowrap">
-                        <div className="flex items-center justify-end gap-1">
-                        <Button variant="ghost" size="sm" onClick={() => openEdit(doctor)}>
+                        <div className="flex h-8 items-center justify-end gap-1">
+                        <Button variant="ghost" size="sm" className="h-8 min-h-0 items-center py-0 leading-none align-middle" onClick={() => openEdit(doctor)}>
                           <Edit2 className="w-3.5 h-3.5 mr-1" />
                           编辑
                         </Button>
                          <Button
                            size="sm"
                            variant="ghost"
-                           className={doctor.isActive ? 'text-amber-600 hover:text-amber-700 hover:bg-amber-50' : 'text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50'}
+                           className={`h-8 min-h-0 items-center py-0 leading-none align-middle ${doctor.isActive ? 'text-amber-600 hover:text-amber-700 hover:bg-amber-50' : 'text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50'}`}
                            onClick={() => void toggleActive(doctor.id, doctor.name, !doctor.isActive)}
                          >
                            {doctor.isActive ? '停用' : '启用'}
@@ -454,7 +454,7 @@ export default function DoctorManagementPage() {
                          <Button
                            size="sm"
                            variant="ghost"
-                           className="text-red-500 hover:text-red-600 hover:bg-red-50"
+                           className="h-8 min-h-0 items-center py-0 leading-none align-middle text-red-500 hover:text-red-600 hover:bg-red-50"
                            onClick={() => confirmDelete(doctor.id, doctor.name)}
                            aria-label={`删除医生 ${doctor.name}`}
                          >

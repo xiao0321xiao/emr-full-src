@@ -1,1 +1,0 @@
-import{ms as r}from"./vendor-CtJxKnDf.js";import{t as s}from"./CategoryDocList-CDespkpV.js";var t=r();function o(){return(0,t.jsx)(s,{title:"日间医疗文书",docIds:[220],basePath:"/hospital/day-surgery/docs",showCategoryTabs:!1})}export{o as default};
