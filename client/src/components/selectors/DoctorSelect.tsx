@@ -35,6 +35,8 @@ const TITLE_RANK: Record<string, number> = {
   住院医师: 2,
 };
 
+const PINNED_DOCTOR_ORDER = ['乐可', '黄昕柔', '小乖'];
+
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export function DoctorSelect({
@@ -101,6 +103,7 @@ export function DoctorSelect({
     // 非搜索状态下，按科室筛选（"全部科室" 不过滤）
     if (!hasSearch && deptFilter && deptFilter !== '全部科室') {
       baseDoctors = baseDoctors.filter((d: Doctor) => {
+        if (PINNED_DOCTOR_ORDER.includes(d.name)) return true;
         if (d.isAllDepartments) return true;
         const depts = d.departments && d.departments.length > 0 ? d.departments : [d.department];
         return depts.includes(deptFilter);
@@ -112,7 +115,15 @@ export function DoctorSelect({
       ? deptFilter
       : preferredDept;
     /* 排序：科主任（乐可，1 号医生）永远置顶 → 本科室优先 → 职称高到低 → 姓名 */
+    const pinnedRank = (name: string, empNo?: string) => {
+      let idx = PINNED_DOCTOR_ORDER.indexOf(name);
+      if (idx === -1 && String(empNo || '') === 'X0001') idx = 2;
+      return idx === -1 ? PINNED_DOCTOR_ORDER.length : idx;
+    };
     baseDoctors.sort((a: Doctor, b: Doctor) => {
+      const pinA = pinnedRank(a.name, a.empNo);
+      const pinB = pinnedRank(b.name, b.empNo);
+      if (pinA !== pinB) return pinA - pinB;
       const aDir = a.isDirector || a.isAllDepartments ? 0 : 1;
       const bDir = b.isDirector || b.isAllDepartments ? 0 : 1;
       if (aDir !== bDir) return aDir - bDir;

@@ -1271,6 +1271,9 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
   };
 
   // ===== 门诊处方笺：查看 / 打印 / 导出图片（三态同一份 HTML） =====
+  /** 处方笺页脚默认药师签署人（样张：审核\调配人、核对\发药人 同为黄昕柔） */
+  const RX_PHARMACY_SIGNER = '黄昕柔';
+
   const buildRxDrugList = (rec: SharedClinicRecord | null): PrescriptionDrug[] => {
     if (!rec) return [];
     const raw = (rec as unknown as { prescriptions?: unknown }).prescriptions;
@@ -1346,6 +1349,10 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
       totalPrice: buildRxTotal(drugs),
       doctorName,
       doctorSignature: signatureMap[doctorName] || getDoctorSignature(doctorName),
+      dispenserName: RX_PHARMACY_SIGNER,
+      dispenserSignature: signatureMap[RX_PHARMACY_SIGNER] || getDoctorSignature(RX_PHARMACY_SIGNER),
+      checkerName: RX_PHARMACY_SIGNER,
+      checkerSignature: signatureMap[RX_PHARMACY_SIGNER] || getDoctorSignature(RX_PHARMACY_SIGNER),
       prescriptionNo: (String(rec.outpatientNo || rec.recordNo || rec.id || '').replace(/\D/g, '') || Date.now().toString()).slice(-13).padStart(13, '0'),
     });
   };
