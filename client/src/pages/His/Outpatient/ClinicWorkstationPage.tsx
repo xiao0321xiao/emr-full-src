@@ -659,7 +659,7 @@ export default function ClinicWorkstationPage() {
   const [addPatient, setAddPatient] = useState<import('@client/src/data/patients').Patient | null>(null);
   const [addPatientDiagnosis, setAddPatientDiagnosis] = useState('');
   const [addPatientPhone, setAddPatientPhone] = useState('');
-  const [addRegType, setAddRegType] = useState<'普通' | '专家' | '急诊'>('普通');
+  const [addRegType, setAddRegType] = useState<'普通' | '副主任' | '专家' | '急诊'>('普通');
   const [addPatientDept, setAddPatientDept] = useState('');
   const [addPatientDoctor, setAddPatientDoctor] = useState<string>('');
   const [addPatientSubmitting, setAddPatientSubmitting] = useState(false);
@@ -1827,8 +1827,8 @@ export default function ClinicWorkstationPage() {
         age,
         department: dept,
         doctor: addPatientDoctor || currentDoctorName,
-        regType: addRegType === '专家' ? '专家号' : addRegType === '急诊' ? '急诊号' : '普通号',
-        fee: addRegType === '专家' ? 50 : addRegType === '急诊' ? 30 : 15,
+        regType: addRegType === '专家' ? '专家号' : addRegType === '副主任' ? '副主任号' : addRegType === '急诊' ? '急诊号' : '普通号',
+        fee: addRegType === '专家' ? 50 : addRegType === '副主任' ? 16 : addRegType === '急诊' ? 30 : 15,
       });
       (newPt as any).registrationId = registration.id;
     } catch (regErr: unknown) {
@@ -3848,12 +3848,13 @@ export default function ClinicWorkstationPage() {
               <div className="grid grid-cols-2 gap-3">
                 <div className="space-y-1.5">
                   <Label className="text-sm font-medium text-slate-700">挂号类型</Label>
-                  <Select value={addRegType} onValueChange={(v) => setAddRegType(v as '普通' | '专家' | '急诊')}>
+                  <Select value={addRegType} onValueChange={(v) => setAddRegType(v as '普通' | '副主任' | '专家' | '急诊')}>
                     <SelectTrigger>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
                       <SelectItem value="普通">普通号</SelectItem>
+                      <SelectItem value="副主任">副主任号</SelectItem>
                       <SelectItem value="专家">专家号</SelectItem>
                       <SelectItem value="急诊">急诊号</SelectItem>
                     </SelectContent>

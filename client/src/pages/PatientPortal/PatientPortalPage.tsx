@@ -741,7 +741,9 @@ function registrationFee(doctor: Doctor): number {
 }
 
 function feeType(fee: number): HisRegistrationRecord['regType'] {
-  return fee >= 50 ? '专家号' : '普通号';
+  if (fee >= 20) return '专家号';
+  if (fee >= 12) return '副主任号';
+  return '普通号';
 }
 
 function HealthCard({ patient }: { patient: PortalPatient }) {

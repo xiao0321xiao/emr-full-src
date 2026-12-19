@@ -46,7 +46,7 @@ import {
   type HisRegistrationRecord,
 } from '@client/src/api/his';
 
-type RegistrationType = '普通号' | '专家号' | '急诊号';
+type RegistrationType = '普通号' | '副主任号' | '专家号' | '急诊号';
 type TriageStatus = 'waiting' | 'calling' | 'examining' | 'done' | 'missed';
 
 interface RegistrationRecord {
@@ -72,6 +72,7 @@ interface RegistrationRecord {
 
 const REG_TYPE_FEES: Record<RegistrationType, number> = {
   '普通号': 15,
+  '副主任号': 16,
   '专家号': 50,
   '急诊号': 30,
 };
@@ -604,6 +605,7 @@ export default function TriagePage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="普通号">普通号</SelectItem>
+                    <SelectItem value="副主任号">副主任号</SelectItem>
                     <SelectItem value="专家号">专家号</SelectItem>
                     <SelectItem value="急诊号">急诊号</SelectItem>
                   </SelectContent>
@@ -695,6 +697,7 @@ export default function TriagePage() {
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="普通号">普通号</SelectItem>
+                    <SelectItem value="副主任号">副主任号</SelectItem>
                     <SelectItem value="专家号">专家号</SelectItem>
                     <SelectItem value="急诊号">急诊号</SelectItem>
                   </SelectContent>
