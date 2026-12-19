@@ -124,7 +124,7 @@ import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLi
 // 蓝色圆形奶龙院徽
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 // 医院业务专用章（红色圆形）
-import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.png';
 import { Image } from '@client/src/components/ui/image';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { numberToChinese } from '@client/src/utils/ward-name';

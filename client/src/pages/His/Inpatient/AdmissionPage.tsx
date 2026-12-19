@@ -64,7 +64,7 @@ import { stripIcdCodeFromText, normalizeDiagnosisList } from '@client/src/utils/
 import { formatAge } from '@shared/utils/age';
 import { generateWardName } from '@client/src/utils/ward-name';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
-import stampImg from '@client/src/assets/hospital-stamp.gif';
+import stampImg from '@client/src/assets/hospital-stamp.png';
 import { Image } from '@client/src/components/ui/image';
 import { openPrintWindow } from '@client/src/utils/print-window';
 import type { HisAdmissionRequest, HisInpatient, HospitalCertificate } from '@shared/api.interface';

@@ -72,7 +72,7 @@ import { type Patient } from '@client/src/data/patients';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.png';
 import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 import { escapePrintHtml } from './utils/print-utils';
 import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';

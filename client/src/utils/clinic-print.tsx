@@ -24,7 +24,7 @@ import type { CustomDiagnosis } from '@shared/api.interface';
 import { buildCustomNameLookup } from '@client/src/hooks/use-custom-diagnoses';
 import { getDepartmentDisplayName } from './department-map';
 import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
-import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.png';
 import {
   buildDocumentHeaderHtml,
   DOCUMENT_HEADER_CSS,
