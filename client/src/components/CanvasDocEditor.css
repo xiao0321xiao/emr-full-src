@@ -269,9 +269,10 @@
   border-radius: 1px;
 }
 
-/* 医院表头图片：始终按原图比例显示，禁止被拉伸变扁 */
-.cde-editor-canvas img[src*="hospital-header.png"],
-.canvas-editor img[src*="hospital-header.png"] {
+/* 医院表头图片：始终按原图比例显示，禁止被拉伸变扁。
+   打包后文件名带 hash（hospital-header-DwC7QExx.png），这里只匹配前缀部分 */
+.cde-editor-canvas img[src*="hospital-header"],
+.canvas-editor img[src*="hospital-header"] {
   width: calc(100% - 120px) !important;
   height: auto !important;
   max-width: 540px;

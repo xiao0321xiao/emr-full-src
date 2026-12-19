@@ -61,10 +61,14 @@ import { normalizeAiOrderSuggestions } from '@client/src/utils/ai-order-normaliz
 import {
   listPresetOrderItems,
   findPresetOrderItem,
+  searchPresetOrderItems,
   presetItemLabel,
   resolveOrderPrice,
+  orderAccruedAmount,
+  orderAmountDetail,
   formatMoney,
 } from '@client/src/utils/order-pricing';
+import { drugPieceInfo } from '@client/src/utils/drug-dosage';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument } from './utils/print-utils';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
@@ -74,6 +78,12 @@ import { listOrders, createOrder, stopOrder, deleteOrder } from '@client/src/api
 import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import { useEmrPatientSafe } from '@client/src/pages/Hospital/Emr/EmrPatientContext';
 import type { HisOrder, CreateHisOrderRequest } from '@shared/api.interface';
+
+/** 给药途径集合：护理、治疗类医嘱没有给药途径，历史数据被兜底存成「口服」，展示时要剔除 */
+const DRUG_ROUTE_SET = new Set([
+  '口服', '静脉滴注', '静脉注射', '肌内注射', '皮下注射', '舌下含服', '外用',
+  '雾化吸入', '直肠给药', '鼻饲', '静脉泵入', '微量泵入', '含服', '滴眼', '滴鼻',
+]);
 
 interface OrderItem {
   id: string;
@@ -365,6 +375,9 @@ export default function EmrOrdersPage() {
   const [orderFormBusy, setOrderFormBusy] = useState(false);
   const [orderFormPickType, setOrderFormPickType] = useState('药品');
   const [orderFormPickSearch, setOrderFormPickSearch] = useState('');
+  /* 项目库多选：一次勾多条一起开，不必一条条录 */
+  const [orderFormPicked, setOrderFormPicked] = useState<string[]>([]);
+  const [orderBatchBusy, setOrderBatchBusy] = useState(false);
   const [orderForm, setOrderForm] = useState({
     type: '药品',
     name: '',
@@ -396,12 +409,21 @@ export default function EmrOrdersPage() {
   const visibleOrders = orderCategory === 'all'
     ? tabOrders
     : tabOrders.filter((o: OrderItem) => o.type === CATEGORY_KEY_TO_LABEL[orderCategory]);
+  /* 长期每日医嘱按已执行天数累计，合计金额与病案首页口径保持一致 */
+  const orderFee = (o: OrderItem) => orderAccruedAmount({
+    orderType: o.orderType,
+    status: o.status,
+    frequency: o.frequency,
+    price: o.price,
+    startTime: o.startTime,
+    stopTime: o.stopTime,
+  });
   const visibleTotal = visibleOrders
     .filter((o) => o.status !== 'cancelled')
-    .reduce((sum, o) => sum + (Number(o.price) || 0), 0);
+    .reduce((sum, o) => sum + orderFee(o), 0);
   const allOrdersTotal = allOrders
     .filter((o) => o.status !== 'cancelled')
-    .reduce((sum, o) => sum + (Number(o.price) || 0), 0);
+    .reduce((sum, o) => sum + orderFee(o), 0);
   /* 「全部医嘱」视图下新增/落库默认归入长期医嘱 */
   const actingIsLongTerm = activeTab !== 'temp';
 
@@ -662,7 +684,7 @@ export default function EmrOrdersPage() {
       price: String(item.price),
       usageMode: 'simple',
       timePoint: '',
-      usage: clean(item.route) || '口服',
+      usage: item.type === '药品' ? (clean(item.route) || '口服') : clean(item.route),
       courseDays: '',
       quantity: '1',
       quantityUnit: clean(item.unit) || '盒',
@@ -690,7 +712,7 @@ export default function EmrOrdersPage() {
       price: '',
       usageMode: 'simple',
       timePoint: '',
-      usage: '口服',
+      usage: categoryLabel(orderCategory) === '药品' ? '口服' : '',
       courseDays: '',
       quantity: '1',
       quantityUnit: '盒',
@@ -703,6 +725,7 @@ export default function EmrOrdersPage() {
     });
     setOrderFormPickType(categoryLabel(orderCategory));
     setOrderFormPickSearch('');
+    setOrderFormPicked([]);
     setOrderFormOpen(true);
   };
 
@@ -731,7 +754,7 @@ export default function EmrOrdersPage() {
       price: target.price ? String(target.price) : '',
       usageMode: 'simple',
       timePoint: '',
-      usage: clean(target.route) || '口服',
+      usage: target.type === '药品' ? (clean(target.route) || '口服') : clean(target.route),
       courseDays: '',
       quantity: '1',
       quantityUnit: '盒',
@@ -861,6 +884,87 @@ export default function EmrOrdersPage() {
     setOrderFormOpen(false);
   };
 
+  /* 项目库多选批量开具：一次把勾选的多条医嘱一起落库 */
+  const submitPickedPresets = async () => {
+    if (!selectedPatient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    const picked = formPresetItems.filter((item) => orderFormPicked.includes(item.key));
+    if (picked.length === 0) {
+      toast.error('请先勾选要开具的项目');
+      return;
+    }
+    const orderType: 'long_term' | 'temporary' = actingIsLongTerm ? 'long_term' : 'temporary';
+    const dash = (v: string) => (v && v !== '-' ? v : '-');
+    setOrderBatchBusy(true);
+    const createdList: OrderItem[] = [];
+    try {
+      for (const item of picked) {
+        const priceValue = Number(item.price) || 0;
+        const dosage = item.dosage && item.dosage !== '-' ? item.dosage : undefined;
+        const freq = item.frequency && item.frequency !== '-' ? item.frequency : undefined;
+        const route = item.route && item.route !== '-' ? item.route : undefined;
+        let createdId = '';
+        try {
+          const created = await createOrder({
+            inpatientId: patientMasterId,
+            orderType,
+            orderCategory: categoryToBackend(item.type),
+            content: item.name,
+            dosage,
+            frequency: freq,
+            route: item.type === '药品' ? (route || '口服') : route,
+            price: priceValue,
+            doctorName: currentDoctorName,
+          });
+          createdId = created?.id || '';
+        } catch (err) {
+          logger.warn('批量开医嘱单条失败，转本地草稿', err);
+        }
+        createdList.push({
+          id: createdId || `manual-${Date.now()}-${createdList.length}`,
+          orderType,
+          type: item.type,
+          name: item.name,
+          specification: dash(item.specification),
+          dosage: dash(dosage || ''),
+          frequency: dash(freq || ''),
+          route: dash(item.type === '药品' ? (route || '口服') : (route || '')),
+          price: priceValue,
+          startTime: nowMinuteText(),
+          status: 'pending',
+          doctor: currentDoctorName,
+        });
+      }
+      if (createdList.length > 0) {
+        if (actingIsLongTerm) {
+          const next = [...longTermOrders, ...createdList];
+          setLongTermOrders(next);
+          persistWorkbenchDrafts(patientMasterId, next, tempOrders);
+        } else {
+          const next = [...tempOrders, ...createdList];
+          setTempOrders(next);
+          persistWorkbenchDrafts(patientMasterId, longTermOrders, next);
+        }
+        toast.success(`已开具 ${createdList.length} 条医嘱`);
+        setOrderFormPicked([]);
+        setOrderFormOpen(false);
+      }
+    } finally {
+      setOrderBatchBusy(false);
+    }
+  };
+
+  /* 统一的「开具」入口：勾选了项目库项目就批量开，否则按右侧表单开单条 */
+  const handleSubmitOrders = async () => {
+    if (orderFormPicked.length > 0) {
+      await submitPickedPresets();
+      return;
+    }
+    await submitOrderFromForm();
+  };
+
   /* ---------- AI 开医嘱 ---------- */
   const AI_CATEGORY_TO_TYPE: Record<string, string> = {
     '药物治疗': '药品',
@@ -923,6 +1027,72 @@ export default function EmrOrdersPage() {
     return blocks.join('\n').slice(0, 16000);
   };
 
+  /* 症状/诊断关键词 → 医院项目库检索词，用于 AI 不可用时的本地保底开单 */
+  const LOCAL_SCALE_HINTS: Array<{ match: RegExp; keys: string[] }> = [
+    { match: /双相|躁狂|情绪高涨|情感高涨|心境/, keys: ['杨氏躁狂', '心境障碍', '汉密尔顿抑郁', '抑郁自评', '焦虑自评', '症状自评', '睡眠'] },
+    { match: /抑郁|情绪低落|心境低落/, keys: ['抑郁自评', '汉密尔顿抑郁', '患者健康问卷', '症状自评'] },
+    { match: /焦虑|紧张|恐惧/, keys: ['焦虑自评', '汉密尔顿焦虑', '广泛性焦虑'] },
+    { match: /睡眠|失眠/, keys: ['匹兹堡睡眠', '失眠严重'] },
+    { match: /自杀|自伤/, keys: ['自杀', '贝克绝望'] },
+    { match: /幻觉|妄想|精神病性|精神分裂/, keys: ['阳性症状', '阴性症状', '简明精神病'] },
+    { match: /认知|记忆|痴呆|智能/, keys: ['简易智能', '蒙特利尔', '认知'] },
+    { match: /人格/, keys: ['人格'] },
+    { match: /强迫/, keys: ['强迫'] },
+    { match: /创伤|应激/, keys: ['创伤', '应激'] },
+    { match: /解离/, keys: ['解离'] },
+  ];
+  const LOCAL_DRUG_HINTS: Array<{ match: RegExp; keys: string[] }> = [
+    { match: /双相|躁狂|心境/, keys: ['丙戊酸钠', '碳酸锂', '喹硫平', '拉莫三嗪'] },
+    { match: /抑郁/, keys: ['舍曲林', '艾司西酞普兰', '文拉法辛'] },
+    { match: /焦虑|失眠|睡眠/, keys: ['劳拉西泮', '唑吡坦', '丁螺环酮'] },
+    { match: /幻觉|妄想|精神病性|精神分裂/, keys: ['奥氮平', '利培酮', '阿立哌唑'] },
+    { match: /强迫/, keys: ['氟伏沙明', '舍曲林', '氯米帕明'] },
+  ];
+
+  /** AI 无结果时的本地保底：直接从医院项目库按症状关键词取量表、检查和药品 */
+  const buildLocalOrderFallback = (prompt: string, categories: string[]): AiOrderSuggestion[] => {
+    const text = String(prompt || '');
+    const wantsScale = /量表|测评|心理测查|心理检查|量表检查/.test(text) || categories.includes('检查化验');
+    const wantsDrug = /药|用药|口服|治疗/.test(text) || categories.includes('药物治疗');
+    const out: AiOrderSuggestion[] = [];
+    const push = (item: ReturnType<typeof listPresetOrderItems>[number], category: string) => {
+      if (out.some((o) => o.content === item.name)) return;
+      out.push({
+        category,
+        content: item.name,
+        dosage: item.dosage && item.dosage !== '-' ? item.dosage : undefined,
+        frequency: item.frequency && item.frequency !== '-' ? item.frequency : undefined,
+        route: item.route && item.route !== '-' ? item.route : undefined,
+        specification: item.specification !== '-' ? item.specification : undefined,
+        price: item.price,
+        selected: true,
+      });
+    };
+    if (wantsScale) {
+      const keys: string[] = [];
+      for (const hint of LOCAL_SCALE_HINTS) {
+        if (hint.match.test(text)) keys.push(...hint.keys);
+      }
+      if (keys.length === 0) keys.push('症状自评', '抑郁自评', '焦虑自评');
+      for (const item of searchPresetOrderItems(keys, '量表', 8)) push(item, '检查化验');
+    }
+    if (wantsDrug) {
+      const keys: string[] = [];
+      for (const hint of LOCAL_DRUG_HINTS) {
+        if (hint.match.test(text)) keys.push(...hint.keys);
+      }
+      for (const item of searchPresetOrderItems(keys.length ? keys : ['舍曲林'], '药品', 4)) push(item, '药物治疗');
+    }
+    /* 兜底：AI 与关键词都没命中时也要给出可勾选的候选，避免点「AI 开医嘱」后弹一句“未解析出”就没下文 */
+    if (out.length === 0) {
+      for (const item of searchPresetOrderItems(['护理', '饮食'], '护理', 3)) push(item, '护理常规');
+      for (const item of searchPresetOrderItems(['抑郁自评', '焦虑自评', '症状自评'], '量表', 3)) push(item, '检查化验');
+      const drugKeys = ['舍曲林', '艾司西酞普兰'];
+      for (const item of searchPresetOrderItems(drugKeys, '药品', 2)) push(item, '药物治疗');
+    }
+    return out;
+  };
+
   const handleAiSuggest = async (doctorPrompt?: string): Promise<void> => {
     if (!selectedPatient) {
       toast.error('请先选择患者');
@@ -930,6 +1100,16 @@ export default function EmrOrdersPage() {
     }
     if (aiLoading) return;
     setAiLoading(true);
+    toast.loading('AI 正在结合病历分析医嘱…', { id: 'ai-order-loading' });
+    /* 先算好医院项目库候选，但不再抢先弹窗——否则医生看到的是“秒出”的固定项目，
+       会误以为是内置模板。等大模型真的返回后再合并；模型失败才用这批候选兜底。 */
+    const searchText = [String(doctorPrompt || ''), selectedPatient?.diagnosis || ''].filter(Boolean).join(' ');
+    let immediate: AiOrderSuggestion[] = [];
+    try {
+      immediate = buildLocalOrderFallback(searchText, detectTargetCategories(searchText));
+    } catch (localErr) {
+      logger.warn('本地候选医嘱生成失败', localErr);
+    }
     try {
       const existing = allOrders.map((o) => o.name).filter(Boolean).join('；');
       const targetCategories = detectTargetCategories(doctorPrompt);
@@ -937,29 +1117,37 @@ export default function EmrOrdersPage() {
         ? `【类别要求】本次医生要求开具以下类别：${targetCategories.join('、')}；这些类别都要覆盖，不要漏掉其中任何一类，也不要开与要求无关的类别。`
         : '依据患者病情综合开具各类医嘱。';
       const clinicalHistory = await loadOrderClinicalContext(selectedPatient);
+      const instructionText = [
+        categoryConstraint,
+        doctorPrompt?.trim() ? `医生补充要求：${doctorPrompt.trim()}` : '',
+      ].filter(Boolean).join('\n');
       /* 大模型偶发卡住会让按钮一直转圈、后续点击无反应：加超时兜底，超时后释放按钮 */
-      const text = await Promise.race([
+      const askAi = (mode: 'full' | 'compact'): Promise<string> => Promise.race([
         generateOrderSuggestionText({
           patient: selectedPatient,
           existingOrders: existing,
           clinicalHistory,
-          instruction: [
-            categoryConstraint,
-            doctorPrompt?.trim() ? `医生补充要求：${doctorPrompt.trim()}` : '',
-          ].filter(Boolean).join('\n'),
+          instruction: instructionText,
+          mode,
         }),
         new Promise<string>((_, reject) => {
-          setTimeout(() => reject(new Error('AI 生成超时（90秒），请稍后重试或改用项目库直接选择')), 90000);
+          setTimeout(() => reject(new Error('AI 生成超时（45秒），请稍后重试或改用项目库直接选择')), 45000);
         }),
       ]);
-      let suggestions = parseAiOrderSuggestions(text);
-      if (targetCategories.length > 0) {
-        suggestions = suggestions.filter((s) => targetCategories.includes(s.category));
+      let text = await askAi('full');
+      let parsed = parseAiOrderSuggestions(text);
+      if (parsed.length === 0) {
+        /* 本地大模型上下文吃紧/不按协议输出时会返回空内容，换极简提示词再要一次 */
+        text = await askAi('compact');
+        parsed = parseAiOrderSuggestions(text);
       }
+      let suggestionPool = targetCategories.length === 0
+        ? parsed
+        : parsed.filter((s) => targetCategories.includes(s.category));
       // 药品剂量/频次按本地药品规格库校准，校准项在弹窗内逐条标注
-      suggestions = normalizeAiOrderSuggestions(suggestions);
+      suggestionPool = normalizeAiOrderSuggestions(suggestionPool);
       /* 逐条回落到医院自己的项目库：量表/手术/检查/药品统一取库内标准名称、规格和价格 */
-      suggestions = suggestions.map((s) => {
+      suggestionPool = suggestionPool.map((s) => {
         const type = AI_CATEGORY_TO_TYPE[s.category] || '其他';
         const preset = findPresetOrderItem(s.content, type) || findPresetOrderItem(s.content);
         if (!preset) return s;
@@ -973,22 +1161,45 @@ export default function EmrOrdersPage() {
           price: preset.price,
         };
       });
-      if (suggestions.length === 0) {
+      /* AI 结果与本地项目库候选合并（AI 优先），医生总能勾到东西 */
+      const merged = [...suggestionPool];
+      for (const item of immediate) {
+        if (!merged.some((s) => s.content === item.content)) merged.push(item);
+      }
+      if (merged.length === 0) {
         toast.warning(targetCategories.length > 0
           ? `AI 未生成符合「${targetCategories.join('、')}」的医嘱，请把项目名称写具体后重试`
           : 'AI 未解析出可开具的医嘱，请补充病情后重试');
         return;
       }
-      setAiSuggestions(suggestions);
+      setAiSuggestions(merged);
       setShowAiOrderDialog(true);
+      if (suggestionPool.length === 0) {
+        toast.info('AI 未返回可用医嘱，已展示医院项目库候选，请核对后勾选');
+      }
     } catch (e) {
       logger.error('AI 开医嘱失败', e);
       const err = e as { message?: string; response?: { status?: number; data?: { message?: string } } };
       const reason = err?.response?.status === 503
         ? '大模型服务未配置或不可用（需配置 LLM_API_URL）'
         : String(err?.response?.data?.message || err?.message || '未知错误').slice(0, 120);
+      /* 大模型超时/报错也不能让医生空手而归：按关键词从医院项目库兜底开单 */
+      try {
+        const fallback = immediate.length > 0
+          ? immediate
+          : buildLocalOrderFallback(searchText, detectTargetCategories(searchText));
+        if (fallback.length > 0) {
+          setAiSuggestions(fallback);
+          setShowAiOrderDialog(true);
+          toast.info(`AI 生成失败（${reason}），已从医院项目库按关键词匹配出候选医嘱，请核对后勾选`);
+          return;
+        }
+      } catch (fallbackErr) {
+        logger.warn('本地兜底开单失败', fallbackErr);
+      }
       toast.error(`AI 生成医嘱建议失败：${reason}`);
     } finally {
+      toast.dismiss('ai-order-loading');
       setAiLoading(false);
     }
   };
@@ -1239,9 +1450,9 @@ export default function EmrOrdersPage() {
   .hospital-head { display:flex; flex-direction:column; align-items:center; margin-bottom:6px; }
   .logo-row { display:flex; align-items:center; gap:12px; }
   .print-logo { width:60px; height:60px; border-radius:50%; object-fit:cover; }
-  .hospital-text { text-align:center; }
+  .hospital-text { display:inline-flex; flex-direction:column; align-items:stretch; text-align:center; }
   .print-hospital-name { display:block; margin:0 auto; font-size:23px; font-weight:bold; color:#000; line-height:1.2; letter-spacing:2px; white-space:nowrap; }
-  .print-hospital-en { display:block; margin:2px auto 0; font-size:11px; color:#000; letter-spacing:0.5px; white-space:nowrap; }
+  .print-hospital-en { display:block; width:100%; box-sizing:border-box; margin:2px auto 0; font-size:11px; color:#000; letter-spacing:0.5px; text-align:justify; text-align-last:justify; }
   .print-title { text-align:center; font-size:20px; font-weight:bold; color:#000; margin:6px 0 10px 0; letter-spacing:0.2em; }
   .info-row { display:flex; align-items:center; font-size:12.5px; color:#000; line-height:1.9; margin:2px 0 10px 0; }
   .info-row .cell { display:flex; align-items:center; white-space:nowrap; flex:1; }
@@ -1302,6 +1513,12 @@ export default function EmrOrdersPage() {
     })
     .slice(0, 300);
   const formMatchedPreset = orderForm.name ? findPresetOrderItem(orderForm.name, orderForm.type) : undefined;
+  /* 不同医嘱类别对应不同的录入字段：药品才需要剂量/频次/用法，量表/检查/手术只需次数与单价 */
+  const isDrugOrder = orderForm.type === '药品';
+  const isNursingOrder = ['护理', '监护'].includes(orderForm.type);
+  const showFreqField = ['药品', '护理', '监护', '饮食', '治疗'].includes(orderForm.type);
+  const showCourseField = ['药品', '护理', '治疗'].includes(orderForm.type);
+  const showDoseField = orderForm.type === '药品';
 
   return (
     <div className="h-[calc(100vh-6rem)] flex flex-col lg:flex-row gap-4">
@@ -1509,7 +1726,7 @@ export default function EmrOrdersPage() {
                     <TableHead className="whitespace-nowrap text-left">医嘱名称</TableHead>
                     <TableHead className="whitespace-nowrap text-left">用法</TableHead>
                     <TableHead className="whitespace-nowrap text-right">单价</TableHead>
-                    <TableHead className="whitespace-nowrap text-right">金额</TableHead>
+                    <TableHead className="whitespace-nowrap text-right">金额（累计）</TableHead>
                     <TableHead className="whitespace-nowrap text-left">{activeTab === 'temp' ? '执行时间' : '开始时间'}</TableHead>
                     <TableHead className="whitespace-nowrap">状态</TableHead>
                     <TableHead className="text-right whitespace-nowrap">操作</TableHead>
@@ -1528,6 +1745,32 @@ export default function EmrOrdersPage() {
                     </TableRow>
                   ) : visibleOrders.map((order: OrderItem) => {
                     const isTemp = order.orderType === 'temp' || order.orderType === 'temporary';
+                    /* 长期每日医嘱（如精神科防走失监护）按天数累计金额 */
+                    const fee = orderAmountDetail({
+                      orderType: order.orderType,
+                      status: order.status,
+                      frequency: order.frequency,
+                      price: order.price,
+                      startTime: order.startTime,
+                      stopTime: order.stopTime,
+                    });
+                    /* 护理、治疗类医嘱本身没有给药途径，历史数据里被兜底存成了「口服」，展示时过滤掉 */
+                    const routeText = order.type === '药品' || !DRUG_ROUTE_SET.has(String(order.route || '').trim()) ? order.route : '';
+                    /* 药品按片/粒计价：剂量折算片数、每片单价，日金额 = 每片单价 × 每日片数 */
+                    const piece = order.type === '药品'
+                      ? drugPieceInfo({
+                          name: order.name,
+                          specification: order.specification,
+                          dosage: order.dosage,
+                          frequency: order.frequency,
+                          packPrice: order.price,
+                        })
+                      : null;
+                    const pieceDays = fee.daily ? fee.days : 1;
+                    const pieceTotal = piece ? Math.round(piece.dailyAmount * pieceDays * 100) / 100 : fee.amount;
+                    const doseCell = piece
+                      ? [piece.doseText, order.frequency, routeText].map((value) => String(value ?? '').trim()).filter((value) => value && value !== '-' && value !== '—').join(' · ')
+                      : '';
                     return (
                       <TableRow key={order.id} className="hover:bg-slate-50">
                         <TableCell>
@@ -1553,7 +1796,7 @@ export default function EmrOrdersPage() {
                           )}
                         </TableCell>
                         <TableCell className="text-sm text-slate-600 whitespace-nowrap">
-                          {[order.dosage, order.frequency, order.route]
+                          {doseCell || [order.dosage, order.frequency, routeText]
                             .map((value) => String(value ?? '').trim())
                             .filter((value) => value && value !== '-' && value !== '—')
                             .filter((value, index, values) => {
@@ -1566,10 +1809,14 @@ export default function EmrOrdersPage() {
                             .join(' · ') || '-'}
                         </TableCell>
                         <TableCell className="text-[12px] text-slate-700 whitespace-nowrap text-right">
-                          ¥{formatMoney(Number(order.price) || 0)}
+                          ¥{piece ? piece.unitPrice.toFixed(2) : formatMoney(Number(order.price) || 0)}
+                          {piece ? (
+                            <span className="ml-0.5 text-[10px] text-slate-400">/{piece.pieceUnit}</span>
+                          ) : fee.daily && <span className="ml-0.5 text-[10px] text-slate-400">/天</span>}
                         </TableCell>
                         <TableCell className="text-[12px] font-medium text-emerald-700 whitespace-nowrap text-right">
-                          ¥{formatMoney(Number(order.price) || 0)}
+                          ¥{formatMoney(pieceTotal)}
+                          {fee.daily && <span className="ml-1 text-[10px] font-normal text-slate-400">（{fee.days}天）</span>}
                         </TableCell>
                         <TableCell className="text-[12px] text-slate-600 whitespace-nowrap">{order.startTime || order.execTime || '-'}</TableCell>
                         <TableCell className="whitespace-nowrap">{getStatusBadge(order.status)}</TableCell>
@@ -1665,7 +1912,7 @@ export default function EmrOrdersPage() {
                         s.manufacturer && `厂家：${s.manufacturer}`,
                         s.dosage && `剂量：${s.dosage}`,
                         s.frequency && `频次：${s.frequency}`,
-                        s.route && `用法：${s.route}`,
+                        s.category === '药物治疗' && s.route && `用法：${s.route}`,
                         `单价：¥${formatMoney(resolveOrderPrice(s.content, s.category === '药物治疗' ? '药品' : s.category === '护理常规' ? '护理' : s.category === '检查化验' ? '检查' : s.category === '手术相关' ? '手术' : s.category === '饮食' ? '饮食' : '其他', s.price))}`,
                       ]
                         .filter(Boolean).join('　')}
@@ -1804,13 +2051,28 @@ export default function EmrOrdersPage() {
 
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
             {/* 医院预设项目库：直接点选，自动带出规格、剂量、频次、用法和单价 */}
-            <div className="min-w-0 rounded-lg border border-slate-200 bg-slate-50/70 p-3">
+            <div className="min-w-0 self-start rounded-lg border border-slate-200 bg-slate-50/70 p-3">
               <div className="flex items-center justify-between gap-2">
                 <div>
                   <div className="text-sm font-medium text-slate-800">医院项目库</div>
                   <div className="text-[11px] text-slate-500">点选项目自动带出用法与预设价格，无需手工输入</div>
                 </div>
-                <Badge variant="secondary" className="text-xs">{formPresetItems.length} 项</Badge>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const keys = formPresetItems.map((i) => i.key);
+                      const allPicked = keys.length > 0 && keys.every((k) => orderFormPicked.includes(k));
+                      setOrderFormPicked(allPicked ? [] : keys);
+                    }}
+                    className="rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] text-slate-600 hover:border-blue-300 hover:text-blue-700"
+                  >
+                    {formPresetItems.length > 0 && formPresetItems.every((i) => orderFormPicked.includes(i.key)) ? '取消全选' : '全选本页'}
+                  </button>
+                  <Badge variant="secondary" className="text-xs">
+                    {orderFormPicked.length > 0 ? `已选 ${orderFormPicked.length} / ${formPresetItems.length}` : `${formPresetItems.length} 项`}
+                  </Badge>
+                </div>
               </div>
               <div className="mt-2 flex flex-wrap gap-1">
                 {['全部', '药品', '护理', '饮食', '监护', '检查', '检验', '量表', '治疗', '手术'].map((t) => (
@@ -1840,22 +2102,36 @@ export default function EmrOrdersPage() {
                   onChange={(e) => setOrderFormPickSearch(e.target.value)}
                 />
               </div>
-              <div className="mt-2 max-h-[300px] space-y-1 overflow-y-auto pr-1">
+              <div className="mt-2 max-h-[52vh] min-h-[220px] space-y-1 overflow-y-auto pr-1">
                 {formPresetItems.length === 0 ? (
                   <div className="py-10 text-center text-xs text-slate-400">没有匹配的医院预设项目，可在右侧自定义录入</div>
                 ) : formPresetItems.map((item) => {
                   const selected = orderForm.name === item.name && orderForm.type === item.type;
+                  const picked = orderFormPicked.includes(item.key);
                   return (
                     <button
                       key={item.key}
                       type="button"
                       onClick={() => applyPresetToForm(item)}
-                      className={`w-full rounded-md border px-2.5 py-2 text-left transition ${
-                        selected
-                          ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-400'
-                          : 'border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50/40'
+                      className={`relative w-full rounded-md border py-2 pl-8 pr-2.5 text-left transition ${
+                        picked
+                          ? 'border-blue-500 bg-blue-50 ring-1 ring-blue-300'
+                          : selected
+                            ? 'border-blue-400 bg-blue-50/70'
+                            : 'border-slate-200 bg-white hover:border-blue-300 hover:bg-blue-50/40'
                       }`}
                     >
+                      <input
+                        type="checkbox"
+                        checked={picked}
+                        onClick={(e) => e.stopPropagation()}
+                        onChange={(e) => {
+                          e.stopPropagation();
+                          setOrderFormPicked((prev) => (prev.includes(item.key) ? prev.filter((k) => k !== item.key) : [...prev, item.key]));
+                        }}
+                        className="absolute left-2.5 top-3 h-4 w-4 cursor-pointer accent-blue-600"
+                        aria-label={`勾选 ${item.name}`}
+                      />
                       <div className="flex items-start justify-between gap-2">
                         <div className="min-w-0">
                           <div className="truncate text-[13px] font-medium text-slate-800">{item.name}</div>
@@ -1927,6 +2203,8 @@ export default function EmrOrdersPage() {
                 </datalist>
               </div>
 
+              {showDoseField && (
+                <>
               <div>
                 <label className="text-xs text-slate-500">用法模式</label>
                 <div className="mt-1 inline-flex overflow-hidden rounded-md border border-slate-300">
@@ -1949,18 +2227,19 @@ export default function EmrOrdersPage() {
               </div>
 
               {orderForm.usageMode === 'simple' ? (
-                <div className="grid grid-cols-3 gap-3">
+                <>
                   <div>
                     <label className="text-xs text-slate-500">每次剂量</label>
-                    <div className="mt-1 flex gap-1.5">
+                    <div className="mt-1 flex items-center gap-2">
                       <Input
-                        className="h-9"
-                        placeholder="如 25"
+                        className="h-9 min-w-0 flex-1"
+                        inputMode="decimal"
+                        placeholder="如 25，可填 6.5"
                         value={orderForm.dosage}
                         onChange={(e) => setOrderForm((prev) => ({ ...prev, dosage: e.target.value }))}
                       />
                       <select
-                        className="h-9 w-[72px] shrink-0 rounded-md border border-slate-200 bg-white px-1 text-sm text-slate-700"
+                        className="h-9 w-[84px] shrink-0 rounded-md border border-slate-200 bg-white px-1 text-sm text-slate-700"
                         value={orderForm.doseUnit}
                         onChange={(e) => setOrderForm((prev) => ({ ...prev, doseUnit: e.target.value }))}
                       >
@@ -1969,34 +2248,52 @@ export default function EmrOrdersPage() {
                         ))}
                       </select>
                     </div>
+                    {(() => {
+                      if (!isDrugOrder || !String(orderForm.dosage || '').trim()) return null;
+                      const piece = drugPieceInfo({
+                        name: orderForm.name,
+                        specification: orderForm.specification,
+                        dosage: `${orderForm.dosage}${orderForm.doseUnit}`,
+                        frequency: orderForm.frequency,
+                        packPrice: Number(orderForm.price) || undefined,
+                      });
+                      if (!piece) return null;
+                      return (
+                        <div className="mt-1 text-[12px] leading-[1.6] text-teal-700">
+                          自动折算：{piece.piecesPerDose}{piece.pieceUnit}/次 × {piece.timesPerDay} 次 = {piece.piecesPerDay}{piece.pieceUnit}/天，约 ¥{piece.dailyAmount.toFixed(2)}/天
+                        </div>
+                      );
+                    })()}
                   </div>
-                  <div>
-                    <label className="text-xs text-slate-500">频次</label>
-                    <select
-                      className="mt-1 h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-700"
-                      value={orderForm.frequency}
-                      onChange={(e) => setOrderForm((prev) => ({ ...prev, frequency: e.target.value }))}
-                    >
-                      <option value="">请选择频次</option>
-                      {['每日1次(QD)', '每日2次(BID)', '每日3次(TID)', '每晚1次(QN)', '每8小时1次(Q8H)', '每12小时1次(Q12H)', '必要时(PRN)', '每周1次(QW)', '分时段给药'].map((f) => (
-                        <option key={f} value={f}>{f}</option>
-                      ))}
-                    </select>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="text-xs text-slate-500">频次</label>
+                      <select
+                        className="mt-1 h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-700"
+                        value={orderForm.frequency}
+                        onChange={(e) => setOrderForm((prev) => ({ ...prev, frequency: e.target.value }))}
+                      >
+                        <option value="">请选择频次</option>
+                        {['每日1次(QD)', '每日2次(BID)', '每日3次(TID)', '每晚1次(QN)', '每8小时1次(Q8H)', '每12小时1次(Q12H)', '必要时(PRN)', '每周1次(QW)', '分时段给药'].map((f) => (
+                          <option key={f} value={f}>{f}</option>
+                        ))}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="text-xs text-slate-500">时间</label>
+                      <select
+                        className="mt-1 h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-700"
+                        value={orderForm.timePoint}
+                        onChange={(e) => setOrderForm((prev) => ({ ...prev, timePoint: e.target.value }))}
+                      >
+                        <option value="">不指定</option>
+                        {['早上', '中午', '晚上', '睡前', '空腹', '餐前', '餐后'].map((t) => (
+                          <option key={t} value={t}>{t}</option>
+                        ))}
+                      </select>
+                    </div>
                   </div>
-                  <div>
-                    <label className="text-xs text-slate-500">时间</label>
-                    <select
-                      className="mt-1 h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-700"
-                      value={orderForm.timePoint}
-                      onChange={(e) => setOrderForm((prev) => ({ ...prev, timePoint: e.target.value }))}
-                    >
-                      <option value="">不指定</option>
-                      {['早上', '中午', '晚上', '睡前', '空腹', '餐前', '餐后'].map((t) => (
-                        <option key={t} value={t}>{t}</option>
-                      ))}
-                    </select>
-                  </div>
-                </div>
+                </>
               ) : (
                 <>
                   <div className="grid grid-cols-4 gap-2">
@@ -2049,8 +2346,10 @@ export default function EmrOrdersPage() {
                   </div>
                 </>
               )}
+              </>)}
 
               <div className="grid grid-cols-2 gap-3">
+                {showDoseField && (
                 <div>
                   <label className="text-xs text-slate-500">用法</label>
                   <select
@@ -2063,6 +2362,8 @@ export default function EmrOrdersPage() {
                     ))}
                   </select>
                 </div>
+                )}
+                {showDoseField && (
                 <div>
                   <label className="text-xs text-slate-500">途径</label>
                   <Input
@@ -2072,6 +2373,38 @@ export default function EmrOrdersPage() {
                     onChange={(e) => setOrderForm((prev) => ({ ...prev, route: e.target.value }))}
                   />
                 </div>
+                )}
+                {showFreqField && !showDoseField && (
+                <div>
+                  <label className="text-xs text-slate-500">执行频次</label>
+                  <select
+                    className="mt-1 h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-700"
+                    value={orderForm.frequency}
+                    onChange={(e) => setOrderForm((prev) => ({ ...prev, frequency: e.target.value }))}
+                  >
+                    <option value="">请选择频次</option>
+                    {['每日1次(QD)', '每日2次(BID)', '每日3次(TID)', '每日4次(QID)', '每晚1次(QN)', '必要时(PRN)', '每周1次(QW)'].map((f) => (
+                      <option key={f} value={f}>{f}</option>
+                    ))}
+                  </select>
+                </div>
+                )}
+                {showFreqField && !showDoseField && (
+                <div>
+                  <label className="text-xs text-slate-500">执行时间</label>
+                  <select
+                    className="mt-1 h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-700"
+                    value={orderForm.timePoint}
+                    onChange={(e) => setOrderForm((prev) => ({ ...prev, timePoint: e.target.value }))}
+                  >
+                    <option value="">不指定</option>
+                    {['早上', '中午', '晚上', '睡前', '空腹', '餐前', '餐后'].map((t) => (
+                      <option key={t} value={t}>{t}</option>
+                    ))}
+                  </select>
+                </div>
+                )}
+                {showCourseField && !isDrugOrder && (
                 <div>
                   <label className="text-xs text-slate-500">疗程（天）</label>
                   <Input
@@ -2082,8 +2415,10 @@ export default function EmrOrdersPage() {
                     onChange={(e) => setOrderForm((prev) => ({ ...prev, courseDays: e.target.value }))}
                   />
                 </div>
+                )}
+                {!isDrugOrder && (
                 <div>
-                  <label className="text-xs text-slate-500">数量</label>
+                  <label className="text-xs text-slate-500">{isNursingOrder ? '数量' : '申请次数'}</label>
                   <div className="mt-1 flex gap-1.5">
                     <Input
                       className="h-9"
@@ -2097,14 +2432,15 @@ export default function EmrOrdersPage() {
                       value={orderForm.quantityUnit}
                       onChange={(e) => setOrderForm((prev) => ({ ...prev, quantityUnit: e.target.value }))}
                     >
-                      {['盒', '支', '瓶', '袋', '片', '粒', '次'].map((u) => (
+                      {(isNursingOrder ? ['盒', '支', '瓶', '袋', '片', '粒', '次'] : ['次', '项']).map((u) => (
                         <option key={u} value={u}>{u}</option>
                       ))}
                     </select>
                   </div>
                 </div>
-                <div className="col-span-2">
-                  <label className="text-xs text-slate-500">单价（元）</label>
+                )}
+                <div>
+                  <label className="text-xs text-slate-500">{isDrugOrder ? '单价（元/盒，自动折算每片）' : '单价（元）'}</label>
                   <Input
                     className="mt-1 h-9"
                     type="number"
@@ -2119,18 +2455,61 @@ export default function EmrOrdersPage() {
 
               <div className="rounded-md bg-slate-50 px-3 py-2 text-[12px] leading-[1.7] text-slate-600">
                 <span className="font-medium text-slate-700">将写入：</span>
-                {orderForm.usageMode === 'interval'
-                  ? `剂量 ${[orderForm.morningDose && `早${orderForm.morningDose}${orderForm.doseUnit}`, orderForm.noonDose && `中${orderForm.noonDose}${orderForm.doseUnit}`, orderForm.eveningDose && `晚${orderForm.eveningDose}${orderForm.doseUnit}`, orderForm.bedtimeDose && `睡前${orderForm.bedtimeDose}${orderForm.doseUnit}`].filter(Boolean).join('、') || '—'} · 频次 ${orderForm.frequencyTemplate || '分时段给药'}`
-                  : `剂量 ${orderForm.dosage || '—'}${orderForm.doseUnit} · 频次 ${orderForm.frequency || '—'}${orderForm.timePoint ? ` · ${orderForm.timePoint}` : ''}`}
-                {' · '}用法 {orderForm.usage || '—'}
-                {orderForm.courseDays ? ` · 疗程 ${orderForm.courseDays} 天` : ''}
-                {orderForm.quantity ? ` · 数量 ${orderForm.quantity}${orderForm.quantityUnit}` : ''}
+                {isDrugOrder ? (
+                  <>
+                    {orderForm.usageMode === 'interval'
+                      ? `剂量 ${[orderForm.morningDose && `早${orderForm.morningDose}${orderForm.doseUnit}`, orderForm.noonDose && `中${orderForm.noonDose}${orderForm.doseUnit}`, orderForm.eveningDose && `晚${orderForm.eveningDose}${orderForm.doseUnit}`, orderForm.bedtimeDose && `睡前${orderForm.bedtimeDose}${orderForm.doseUnit}`].filter(Boolean).join('、') || '—'} · 频次 ${orderForm.frequencyTemplate || '分时段给药'}`
+                      : `剂量 ${orderForm.dosage || '—'}${orderForm.doseUnit} · 频次 ${orderForm.frequency || '—'}${orderForm.timePoint ? ` · ${orderForm.timePoint}` : ''}`}
+                    {orderForm.usage ? ` · 用法 ${orderForm.usage}` : ''}
+                    {(() => {
+                      const piece = drugPieceInfo({
+                        name: orderForm.name,
+                        specification: orderForm.specification,
+                        dosage: `${orderForm.dosage || ''}${orderForm.doseUnit}`,
+                        frequency: orderForm.frequency,
+                        packPrice: Number(orderForm.price) || undefined,
+                      });
+                      if (!piece) return null;
+                      return ` · 折算 ${piece.piecesPerDose}${piece.pieceUnit}/次、${piece.piecesPerDay}${piece.pieceUnit}/天 · ¥${piece.dailyAmount.toFixed(2)}/天`;
+                    })()}
+                  </>
+                ) : showFreqField ? (
+                  <>
+                    {`执行频次 ${orderForm.frequency || '—'}${orderForm.timePoint ? ` · ${orderForm.timePoint}` : ''}`}
+                    {orderForm.courseDays ? ` · 疗程 ${orderForm.courseDays} 天` : ''}
+                    {orderForm.quantity ? ` · 数量 ${orderForm.quantity}${orderForm.quantityUnit}` : ''}
+                  </>
+                ) : (
+                  <>
+                    {`${orderForm.type} 单次申请 ${orderForm.quantity || '1'}${orderForm.quantityUnit || '次'}${orderForm.name ? `：${orderForm.name}` : ''}`}
+                  </>
+                )}
               </div>
+
+              {isDrugOrder && (() => {
+                const piece = drugPieceInfo({
+                  name: orderForm.name,
+                  specification: orderForm.specification,
+                  dosage: orderForm.dosage ? `${orderForm.dosage}${orderForm.doseUnit}` : '',
+                  frequency: orderForm.frequency,
+                  packPrice: Number(orderForm.price) || undefined,
+                });
+                if (!piece) return null;
+                const courseDays = Number(orderForm.courseDays) || 0;
+                return (
+                  <div className="rounded-md bg-teal-50 px-3 py-2 text-[12px] leading-[1.7] text-teal-800">
+                    <span className="font-medium">按片计价：</span>
+                    ¥{piece.unitPrice.toFixed(2)}/{piece.pieceUnit} × {piece.piecesPerDose}{piece.pieceUnit}/次 × {piece.timesPerDay} 次 = ¥{piece.dailyAmount.toFixed(2)}/天
+                    {courseDays > 0 ? `，疗程 ${courseDays} 天合计 ¥${(piece.dailyAmount * courseDays).toFixed(2)}` : ''}
+                    <span className="ml-1 text-teal-600">（每盒 {piece.packCount}{piece.pieceUnit}，按整盒价折算出每{piece.pieceUnit}单价；片数可填小数，如 6.5）</span>
+                  </div>
+                );
+              })()}
 
               <div className="rounded-md bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
                 {orderForm.name
                   ? formMatchedPreset
-                    ? `已匹配医院预设价：¥${formatMoney(formMatchedPreset.price)}/${formMatchedPreset.unit}；保存后自动计入住院费用与病案首页。`
+                    ? `已匹配医院预设价：¥${formatMoney(formMatchedPreset.price)}/${formMatchedPreset.unit}；保存后自动计入住院费用与病案首页。${actingIsLongTerm && /每日|每天|每晚|每晨|q\s*d|q\s*n|bid|tid|qid|qd|qn/i.test(orderForm.frequency || '') ? '长期每日医嘱按天累计计费，开嘱当天算 1 天。' : ''}`
                     : `自定义医嘱：将按「${orderForm.type}」类别兜底价自动计价，也可在上方直接改单价。`
                   : '请从左侧项目库点选，或在医嘱内容中输入；单价会自动带出并计入费用合计。'}
               </div>
@@ -2138,10 +2517,10 @@ export default function EmrOrdersPage() {
           </div>
 
           <DialogFooter>
-            <Button variant="outline" onClick={() => setOrderFormOpen(false)} disabled={orderFormBusy}>取消</Button>
-            <Button onClick={() => void submitOrderFromForm()} disabled={orderFormBusy}>
-              {orderFormBusy ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Save className="w-4 h-4 mr-1" />}
-              开具并落库
+            <Button variant="outline" onClick={() => setOrderFormOpen(false)} disabled={orderFormBusy || orderBatchBusy}>取消</Button>
+            <Button onClick={() => void handleSubmitOrders()} disabled={orderFormBusy || orderBatchBusy}>
+              {orderFormBusy || orderBatchBusy ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Save className="w-4 h-4 mr-1" />}
+              {orderFormPicked.length > 0 ? `开具（已选 ${orderFormPicked.length} 项）` : '开具'}
             </Button>
           </DialogFooter>
         </DialogContent>

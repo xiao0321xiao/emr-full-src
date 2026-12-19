@@ -1,0 +1,1 @@
+import{o as s}from"./rolldown-runtime-YEGeZWSl.js";import{o as n}from"./echarts-vendor-BfZVZBeO.js";var a=s(n());function S(t,e){const[r,c]=(0,a.useState)(()=>{try{const o=window.localStorage.getItem(t);return o?JSON.parse(o):e}catch{return e}});return(0,a.useEffect)(()=>{try{window.localStorage.setItem(t,JSON.stringify(r))}catch{}},[t,r]),[r,c]}export{S as t};

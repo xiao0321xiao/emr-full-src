@@ -567,6 +567,11 @@ const ClinicAssessmentTaskInner: React.FC = () => {
   /* 防重复提交：提交请求在飞时（含连点/自动跳题与手动点提交撞车）直接忽略，
      否则同一量表会落两条测评记录。*/
   const submittingRef = useRef(false);
+  /* 正在作答的量表快照：待答清单会随「已完成」刷新变短，currentScale 可能瞬间为 undefined */
+  const activeScaleRef = useRef<ScaleConfig | null>(null);
+  useEffect(() => {
+    if (currentScale) activeScaleRef.current = currentScale;
+  }, [currentScale]);
 
   // 当前量表的答案与时间戳（关键：必须由父组件维护并传入 QuizView）
   const [answers, setAnswers] = useState<number[]>([]);
@@ -737,33 +742,47 @@ const ClinicAssessmentTaskInner: React.FC = () => {
 
   const handleComplete = useCallback(
     async (finalAnswers: number[], timestamps: number[]) => {
-      if (!currentScale) return;
+      /* 列表会随着「已完成」刷新而变短，currentScale 可能在这一瞬间变成 undefined，
+         那样这里会直接 return，答题页的提交按钮就一直转圈。用 ref 兜住正在作答的量表。 */
+      const submittingScale = currentScale || activeScaleRef.current;
+      if (!submittingScale) {
+        setSubmitError('未找到正在作答的量表，请返回清单重新进入');
+        setPhase('quiz');
+        submittingRef.current = false;
+        return;
+      }
       if (submittingRef.current) return;
       submittingRef.current = true;
       setPhase('submitting');
       setSubmitError(null);
        try {
-         const id = await submitOne(currentScale, finalAnswers, timestamps);
+         /* 提交接口有时不返回（页面就一直转圈），加超时兜底，超时后给出明确提示并允许重试 */
+         const id = await Promise.race<string>([
+           submitOne(submittingScale, finalAnswers, timestamps),
+           new Promise<string>((_, reject) => {
+             setTimeout(() => reject(new Error('提交超时：网络较慢或服务暂时无响应，请稍后重新点击提交')), 45000);
+           }),
+         ]);
          const newIds = [...completedIds, id];
          setCompletedIds(newIds);
          // 提交成功立刻从列表里移除该量表；作答索引仍沿用本轮开始时的量表顺序，
          // 不能在这里改 completedScaleKeys，否则 currentIndex 会错位跳过下一项。
          setListCompletedKeys((prev) => {
            const next = new Set(prev);
-           next.add(currentScale.key);
+           next.add(submittingScale.key);
            return next;
          });
          try {
            const cacheKey = `clinic-task-completed:v1:${clinicRecordId || 'na'}:${assessmentCode || 'na'}`;
            const rawDone = localStorage.getItem(cacheKey);
            const doneMap: Record<string, boolean> = rawDone ? JSON.parse(rawDone) : {};
-           doneMap[currentScale.key] = true;
+           doneMap[submittingScale.key] = true;
            localStorage.setItem(cacheKey, JSON.stringify(doneMap));
          } catch (_e) {
            // localStorage 不可用时仍以服务端已完成列表为准
          }
          // 该量表已落库，清掉本地草稿，避免同一患者/下一位患者重复看到旧答案
-         removeTaskDraft(currentScale.key);
+         removeTaskDraft(submittingScale.key);
          if (isLast) removeTaskDraft();
          // 专属码：最后一个量表提交成功后标记为已使用
          if (isLast && clinicRecordId) {
@@ -773,7 +792,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
                raw ? JSON.parse(raw) : {};
              usedMap[clinicRecordId] = {
                used: true,
-               scaleKey: currentScale.key,
+               scaleKey: submittingScale.key,
                submittedAt: new Date().toISOString(),
              };
              localStorage.setItem('clinic_exclusive_used', JSON.stringify(usedMap));
@@ -784,7 +803,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
          if (isLast) {
            setCompletedScaleKeys((prev) => {
              const next = new Set(prev);
-             next.add(currentScale.key);
+             next.add(submittingScale.key);
              return next;
            });
            setPhase('all-done');

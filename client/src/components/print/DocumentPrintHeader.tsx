@@ -1,6 +1,8 @@
 import React, { useRef, useState, useEffect } from 'react';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+/* 院名横幅走内联图，避免子路径 404 与截图导出时的跨域污染 */
+import { HOSPITAL_HEADER_SRC as hospitalHeaderImg } from '@client/src/utils/hospital-assets';
 import './document-print-header.css';
 
 export interface DocumentPrintHeaderProps {
@@ -79,7 +81,7 @@ export function DocumentPrintHeader({
   return (
     <div className={containerCls} style={{ width: '100%' }}>
       <img
-        src="/hospital-header.png"
+        src={hospitalHeaderImg}
         alt={`${hospitalName}院徽与院名`}
         style={{
           display: 'block',
@@ -153,7 +155,7 @@ export function buildDocumentHeaderHtml(
 
   return `
 <div class="${cls} is-ready" style="width:100%;display:block;visibility:visible;opacity:1;" data-emblem-mode="${emblemMode}" data-name-row-scale="${nameRowScale}" data-measured="true">
-  <img src="/hospital-header.png" alt="医院院徽与院名" style="display:block;width:calc(100% - 120px);max-width:540px;height:auto;aspect-ratio:689/85;object-fit:contain;margin:0 auto;" />
+  <img src="${hospitalHeaderImg}" alt="医院院徽与院名" style="display:block;width:calc(100% - 120px);max-width:540px;height:auto;aspect-ratio:689/85;object-fit:contain;margin:0 auto;" />
   <div class="doc-record-title-wrap">
     <div class="doc-record-title" data-role="cn-title">${title}</div>
     ${titleEnHtml}

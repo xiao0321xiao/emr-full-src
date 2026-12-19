@@ -1,7 +1,17 @@
-import { Inject, Injectable, NotFoundException, ConflictException, BadRequestException, UnauthorizedException, ForbiddenException } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException, ConflictException, BadRequestException, UnauthorizedException, ForbiddenException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { and, eq, isNull, or } from 'drizzle-orm';
+import * as nodemailer from 'nodemailer';
 import { appSettings, patientMaster } from '@server/database/schema';
+
+/* 院内统一发信账号，环境变量优先 */
+const PORTAL_SMTP_HOST = process.env.SMTP_HOST || 'smtp.163.com';
+const PORTAL_SMTP_PORT = Number(process.env.SMTP_PORT || 465);
+const PORTAL_SMTP_SECURE = String(process.env.SMTP_SECURE || 'true') !== 'false';
+const PORTAL_SMTP_USER = process.env.SMTP_USER || 'nailongguodyrmyy@163.com';
+const PORTAL_SMTP_PASS = process.env.SMTP_PASS || 'SSutqM8yhC8c7Umz';
+const PORTAL_SMTP_FROM = process.env.SMTP_FROM || PORTAL_SMTP_USER;
+const PORTAL_SMTP_FROM_NAME = '奶龙国奶蛙市第一人民医院';
 
 export interface PortalAccountRecord {
   id: string;
@@ -32,12 +42,97 @@ interface PortalPatientPayload {
 }
 
 const STORAGE_KEY = 'patient_portal_accounts';
+const CODE_KEY = 'patient_portal_codes';
 
 @Injectable()
 export class PatientPortalService {
-  private codes = new Map<string, { code: string; name: string; expiresAt: number }>();
+  private readonly logger = new Logger(PatientPortalService.name);
+  private mailer: nodemailer.Transporter | null = null;
 
   constructor(@Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
+
+  /* 验证码必须落库：云端可能多实例运行，内存 Map 会出现“这台发、那台校验”导致永远提示已过期。
+     同一邮箱保留最近 3 个未过期验证码，避免用户连点两次后拿第一封邮件的码被判错。 */
+  private async readCodes(): Promise<Record<string, Array<{ code: string; name: string; expiresAt: number }>>> {
+    const [row] = await this.db
+      .select()
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, CODE_KEY))
+      .limit(1);
+    if (!row || !row.settingValue) return {};
+    try {
+      const parsed = JSON.parse(row.settingValue);
+      if (!parsed || typeof parsed !== 'object') return {};
+      const result: Record<string, Array<{ code: string; name: string; expiresAt: number }>> = {};
+      for (const [key, value] of Object.entries(parsed as Record<string, unknown>)) {
+        if (Array.isArray(value)) {
+          result[key] = value.filter((item) => item && typeof item === 'object') as Array<{ code: string; name: string; expiresAt: number }>;
+        } else if (value && typeof value === 'object') {
+          result[key] = [value as { code: string; name: string; expiresAt: number }];
+        }
+      }
+      return result;
+    } catch {
+      return {};
+    }
+  }
+
+  private async writeCodes(map: Record<string, Array<{ code: string; name: string; expiresAt: number }>>): Promise<void> {
+    const now = Date.now();
+    /* 顺手清理过期项，避免无限增长 */
+    for (const key of Object.keys(map)) {
+      const kept = (map[key] || []).filter((item) => item && item.expiresAt > now);
+      if (kept.length) map[key] = kept;
+      else delete map[key];
+    }
+    const value = JSON.stringify(map);
+    const [row] = await this.db
+      .select()
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, CODE_KEY))
+      .limit(1);
+    if (row) {
+      await this.db.update(appSettings).set({ settingValue: value }).where(eq(appSettings.settingKey, CODE_KEY));
+    } else {
+      await this.db.insert(appSettings).values({ settingKey: CODE_KEY, settingValue: value });
+    }
+  }
+
+  private async saveCode(email: string, code: string, name: string): Promise<void> {
+    const map = await this.readCodes();
+    const list = (map[email] || []).filter((item) => item.expiresAt > Date.now());
+    list.unshift({ code, name, expiresAt: Date.now() + 10 * 60 * 1000 });
+    map[email] = list.slice(0, 3);
+    await this.writeCodes(map);
+  }
+
+  private async getCodes(email: string): Promise<Array<{ code: string; name: string; expiresAt: number }>> {
+    const map = await this.readCodes();
+    return (map[email] || []).filter((item) => item.expiresAt >= Date.now());
+  }
+
+  private async clearCode(email: string): Promise<void> {
+    const map = await this.readCodes();
+    if (map[email]) {
+      delete map[email];
+      await this.writeCodes(map);
+    }
+  }
+
+  private getMailer(): nodemailer.Transporter {
+    if (!this.mailer) {
+      this.mailer = nodemailer.createTransport({
+        host: PORTAL_SMTP_HOST,
+        port: PORTAL_SMTP_PORT,
+        secure: PORTAL_SMTP_SECURE,
+        auth: { user: PORTAL_SMTP_USER, pass: PORTAL_SMTP_PASS },
+        connectionTimeout: 15000,
+        greetingTimeout: 15000,
+        socketTimeout: 20000,
+      });
+    }
+    return this.mailer;
+  }
 
   private async readAll(): Promise<PortalAccountRecord[]> {
     const [row] = await this.db
@@ -70,9 +165,10 @@ export class PatientPortalService {
 
   private mask(account: PortalAccountRecord): PortalAccountRecord {
     const pwd = String(account.password || '');
+    /* 列表接口不得回传明文密码，只给掩码 */
     return {
       ...account,
-      password: account.password,
+      password: '',
       maskedPassword: pwd ? `${pwd.slice(0, 2)}****${pwd.slice(-2)}` : '',
     } as PortalAccountRecord;
   }
@@ -156,9 +252,30 @@ export class PatientPortalService {
     const exists = accounts.find((item) => String(item.email || '').toLowerCase() === clean);
     if (exists && exists.status === 'disabled') throw new ForbiddenException('该账号已被禁用，请联系医院管理员');
     const code = String(Math.floor(100000 + Math.random() * 900000));
-    this.codes.set(clean, { code, name: String(name).trim(), expiresAt: Date.now() + 10 * 60 * 1000 });
-    /* 云端无院内 SMTP 出口，验证码直接回传给客户端走页面提示，避免注册链路中断 */
-    return { success: true, message: '验证码已生成', debugCode: code };
+    await this.saveCode(clean, code, String(name).trim());
+    const displayName = String(name).trim();
+    try {
+      await this.getMailer().sendMail({
+        from: `"${PORTAL_SMTP_FROM_NAME}" <${PORTAL_SMTP_FROM}>`,
+        to: clean,
+        subject: `${PORTAL_SMTP_FROM_NAME} · 就诊人绑定验证码`,
+        text: `${displayName}，你好!
+
+我们已收到你要求获得${PORTAL_SMTP_FROM_NAME}帐户所用的一次性代码(验证码)的申请。
+
+你的一次性代码(验证码)为: ${code}
+
+仅在官方网站或应用上输入此代码(验证码)。不要与任何人共享。我们绝不会在官方平台之外索要它。
+
+谢谢，
+${PORTAL_SMTP_FROM_NAME}帐户团队`,
+      });
+    } catch (error) {
+      await this.clearCode(clean);
+      this.logger.error(`验证码邮件发送失败 to=${clean}: ${(error as Error)?.message || error}`);
+      throw new BadRequestException('验证码邮件发送失败，请稍后重试，或联系医院挂号窗口处理');
+    }
+    return { success: true, message: `验证码已发送至 ${clean}，请到邮箱查收（含垃圾邮件箱）` };
   }
 
   async register(body: Record<string, unknown>) {
@@ -167,11 +284,12 @@ export class PatientPortalService {
     const idCard = String(body?.idCard || '').replace(/\s/g, '').toUpperCase();
     const password = String(body?.password || '').trim();
     const code = String(body?.code || '').trim();
-    if (!name || !idCard || !email || !password || !code) throw new BadRequestException('请完整填写注册信息');
+    if (!name || !email || !password || !code) throw new BadRequestException('请完整填写注册信息（身份证号可不填）');
     if (password.length < 6) throw new BadRequestException('密码至少 6 位');
-    const cached = this.codes.get(email);
-    if (!cached || cached.code !== code || cached.expiresAt < Date.now()) throw new BadRequestException('验证码错误或已过期');
-    if (cached.name !== name) throw new BadRequestException('验证码与姓名不匹配');
+    const codes = await this.getCodes(email);
+    const matched = codes.find((item) => item.code === code);
+    if (!matched) throw new BadRequestException('验证码错误或已过期，请点“获取验证码”重新获取');
+    if (matched.name !== name) throw new BadRequestException('验证码与姓名不匹配');
     const accounts = await this.readAll();
     if (accounts.some((item) => String(item.email || '').toLowerCase() === email)) throw new ConflictException('该邮箱已注册');
     const patient = (await this.ensurePatient(name, idCard)) || null;
@@ -190,7 +308,7 @@ export class PatientPortalService {
     };
     accounts.push(account);
     await this.writeAll(accounts);
-    this.codes.delete(email);
+    await this.clearCode(email);
     return { success: true, account: this.mask(account), patient: this.toPatientPayload(patient) };
   }
 

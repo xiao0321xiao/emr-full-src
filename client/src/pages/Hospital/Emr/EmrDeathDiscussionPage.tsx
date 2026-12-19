@@ -200,6 +200,19 @@ export default function EmrDeathDiscussionPage() {
     resetForm();
   };
 
+  const handleSaveAll = () => {
+    if (!patient) {
+      toast.error('请先选择患者');
+      return;
+    }
+    try {
+      localStorage.setItem(`${STORAGE_KEY}_${patient.id}`, JSON.stringify({ records, signingDoctor }));
+      toast.success('讨论记录已保存');
+    } catch {
+      toast.error('保存失败');
+    }
+  };
+
   const handleDelete = (id: string) => {
     setRecords((prev) => prev.filter((r) => r.id !== id));
     toast.success('已删除');
@@ -373,6 +386,10 @@ img { max-width: 100%; }
             <Plus className="w-4 h-4 mr-1" />
             新增讨论
           </Button>
+          <Button variant="default" onClick={handleSaveAll}>
+            <Save className="w-4 h-4 mr-1" />
+            保存
+          </Button>
         </div>
       </div>
 
@@ -484,8 +501,8 @@ img { max-width: 100%; }
         records.map((record) => (
           <Card key={record.id} className="overflow-hidden">
             <CardHeader className="pb-2 bg-slate-50">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-y-2 gap-x-3">
+                <div className="flex flex-wrap items-center gap-2">
                   <CardTitle className="text-base flex items-center gap-2">
                     <Calendar className="w-4 h-4 text-slate-600" />
                     {record.date}
@@ -672,7 +689,7 @@ img { max-width: 100%; }
           .print-logo { width: 48px !important; height: 48px !important; border-radius: 50% !important; object-fit: cover !important; }
            .print-hospital-name { font-size: 26px !important; font-weight: bold !important; color: #1a365d !important; line-height: 1.2 !important; }
            .print-hospital-en { font-size: 10px !important; color: #64748b !important; letter-spacing: 0.22em !important; margin-top: 2px !important; font-family: Georgia, serif !important; text-align: justify !important; text-align-last: justify !important; }
-          .print-patient-info { text-align: right !important; font-size: 12px !important; color: #475569 !important; line-height: 1.8 !important; }
+          .print-patient-info { text-align: left !important; display: flex !important; gap: 24px !important; font-size: 12px !important; color: #475569 !important; line-height: 1.8 !important; }
           .print-title {
             text-align: center !important; font-size: 22px !important; font-weight: bold !important;
             color: #1e293b !important; margin: 10px 0 24px 0 !important; letter-spacing: 0.2em !important;

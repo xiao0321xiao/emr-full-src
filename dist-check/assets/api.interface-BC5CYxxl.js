@@ -1,0 +1,1 @@
+var e={draft:"书写中",pending:"待质控",approved:"已通过",rejected:"已驳回"},a={certificate:"诊断证明",examination:"检查申请单",surgery:"手术申请单",blood:"输血申请单",consultation:"会诊申请单",prescription:"处方",admission:"入院申请单"},i={pending:"待发送",sent:"已发送",failed:"发送失败",skipped:"已跳过"};export{i as n,e as r,a as t};

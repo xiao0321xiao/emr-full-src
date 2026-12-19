@@ -19,6 +19,7 @@ import {
   type PortalServiceRequestRecord,
 } from '@client/src/api/patientPortal';
 import PortalConfigPage from '@client/src/pages/Hospital/Appointment/PortalConfigPage';
+import { portalFieldLabel } from '@client/src/utils/portal-field-labels';
 import PortalAccountsPage from '@client/src/pages/Hospital/Appointment/PortalAccountsPage';
 
 const STATUS_FILTERS = ['全部', '待处理', '已回复'] as const;
@@ -95,56 +96,81 @@ export default function OutpatientWorkstationPage() {
   };
 
   return (
-    <div className="flex h-screen overflow-hidden bg-slate-100">
-      <aside className="flex w-60 flex-shrink-0 flex-col bg-slate-800 text-white">
-        <div className="flex h-14 items-center gap-2 border-b border-slate-700 bg-slate-900 px-4">
-          <Activity size={22} className="text-sky-400" />
-          <span className="text-lg font-bold">门诊工作站</span>
+    <div className="flex h-screen overflow-hidden bg-slate-50">
+      <aside className="flex h-screen w-[232px] shrink-0 flex-col border-r border-slate-200 bg-white">
+        <div className="shrink-0 border-b border-slate-100 px-3 py-3">
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-blue-600 text-white">
+              <Activity size={16} />
+            </span>
+            <div>
+              <div className="text-[15px] font-bold text-slate-900">门诊工作站</div>
+              <div className="text-[10px] text-slate-500">在线咨询 · 挂号端配置 · 账号管理</div>
+            </div>
+          </div>
         </div>
-        <nav className="flex-1 overflow-y-auto py-2">
-          {TABS.map((item) => (
-            <button
-              key={item.key}
-              onClick={() => setTab(item.key)}
-              className={`flex w-full items-center px-4 py-2.5 text-left text-sm transition-colors ${
-                tab === item.key ? 'bg-blue-600 text-white' : 'text-slate-200 hover:bg-slate-700'
-              }`}
-            >
-              <span className="mr-3">{item.icon}</span>
-              <span>{item.label}</span>
-            </button>
-          ))}
-        </nav>
-        <div className="border-t border-slate-700 p-3">
-          <Link to="/hospital" className="flex items-center text-sm text-slate-300 hover:text-white">
-            <Building2 size={16} className="mr-2" />
+        <div className="hide-scrollbar flex-1 overflow-y-auto overscroll-contain px-2 py-2">
+          <div className="flex items-center gap-1 px-2 pb-1 text-[12px] font-bold tracking-wide text-slate-500">
+            <span className="h-3 w-0.5 rounded bg-blue-500" />
+            门诊业务
+          </div>
+          <nav className="space-y-0.5">
+            {TABS.map((item) => (
+              <button
+                key={item.key}
+                onClick={() => setTab(item.key)}
+                className={`flex h-9 w-full items-center gap-2 rounded-lg px-2.5 text-left text-[13px] transition ${
+                  tab === item.key ? 'bg-blue-50 font-semibold text-blue-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
+                }`}
+              >
+                <span className="shrink-0">{item.icon}</span>
+                <span className="truncate whitespace-nowrap">{item.label}</span>
+              </button>
+            ))}
+          </nav>
+        </div>
+        <div className="shrink-0 border-t border-slate-200 p-2">
+          <Link
+            to="/hospital"
+            className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] text-slate-600 transition hover:bg-slate-50 hover:text-blue-700"
+            title="返回医院导航"
+          >
+            <Building2 size={16} />
             返回医院导航
           </Link>
         </div>
       </aside>
 
-      <div className="flex-1 overflow-y-auto">
-        <div className="border-b border-slate-200 bg-white px-6 py-4">
-          <h1 className="text-lg font-semibold text-slate-800">
-            {TABS.find((item) => item.key === tab)?.label}
-          </h1>
-          <p className="mt-1 text-[12.5px] text-slate-500">
-            挂号端患者提交的在线咨询、医技预约等申请在此查看并回复；挂号端配置与账号管理也已并入本站。
-          </p>
+      <main className="flex h-screen min-w-0 flex-1 flex-col overflow-y-auto overscroll-contain">
+        <div className="border-b border-slate-200 bg-white px-5 py-3.5">
+          <div className="flex items-center gap-3">
+            <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
+              <Activity size={20} />
+            </span>
+            <div className="min-w-0">
+              <h1 className="text-[19px] font-bold leading-tight text-slate-900">
+                {TABS.find((item) => item.key === tab)?.label}
+              </h1>
+              <p className="mt-0.5 text-[12.5px] text-slate-500">
+                挂号端患者提交的在线咨询、医技预约等申请在此查看并回复；挂号端配置与账号管理也已并入本站。
+              </p>
+            </div>
+          </div>
         </div>
 
+        <div className="flex-1 p-4">
         {tab === 'consult' && (
-          <div className="p-6">
+          <div>
             {active === null && (
               <>
                 <div className="mb-4 flex flex-wrap items-center gap-3">
-                  <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-1">
+                  <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-white p-0.5">
                     {STATUS_FILTERS.map((item) => (
                       <button
                         key={item}
                         onClick={() => setFilter(item)}
-                        className="rounded-md px-3 py-1.5 text-[13.5px] transition-colors"
-                        style={filter === item ? { backgroundColor: '#3182ce', color: '#fff' } : { color: '#4a5568' }}
+                        className="h-8 min-w-[68px] rounded-md px-3 text-center text-[13.5px] leading-none transition-colors"
+                        style={filter === item ? { backgroundColor: '#0d9488', color: '#fff' } : { color: '#4a5568' }}
                       >
                         {item}
                       </button>
@@ -154,20 +180,20 @@ export default function OutpatientWorkstationPage() {
                     value={keyword}
                     onChange={(event) => setKeyword(event.target.value)}
                     placeholder="搜索患者姓名 / 申请单号 / 内容"
-                    className="h-9 w-[280px] rounded-lg border border-slate-200 bg-white px-3 text-[13.5px] outline-none focus:border-[#3182ce]"
+                    className="h-9 w-[280px] rounded-lg border border-slate-200 bg-white px-3 text-[13.5px] outline-none focus:border-teal-500"
                   />
                   <button
                     onClick={() => void load()}
-                    className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-[13.5px] text-slate-600 hover:border-[#3182ce] hover:text-[#3182ce]"
+                    className="flex h-9 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-[13.5px] text-slate-600 hover:border-teal-400 hover:text-teal-600"
                   >
                     <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />刷新
                   </button>
                   <span className="ml-auto text-[13px] text-slate-500">待处理 {pendingCount} 条 · 共 {rows.length} 条</span>
                 </div>
 
-                <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
+                <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                   <table className="w-full text-left text-[13.5px]">
-                    <thead className="bg-[#f7fafc] text-slate-500">
+                    <thead className="bg-slate-50 text-[12.5px] text-slate-500">
                       <tr>
                         <th className="px-4 py-3 font-medium">申请单号</th>
                         <th className="px-4 py-3 font-medium">服务项目</th>
@@ -193,7 +219,7 @@ export default function OutpatientWorkstationPage() {
                         </tr>
                       )}
                       {!loading && view.map((row) => (
-                        <tr key={row.id} className="border-t border-slate-100 hover:bg-[#f9fbfd]">
+                        <tr key={row.id} className="border-t border-slate-100 hover:bg-slate-50/70">
                           <td className="px-4 py-3 font-mono text-[12.5px] text-slate-600">{row.requestNo || row.id.slice(0, 8)}</td>
                           <td className="px-4 py-3 text-slate-800">{row.serviceTitle}</td>
                           <td className="px-4 py-3 text-slate-700">
@@ -210,7 +236,7 @@ export default function OutpatientWorkstationPage() {
                             </span>
                           </td>
                           <td className="px-4 py-3 text-right">
-                            <button onClick={() => openDetail(row)} className="text-[13px] text-[#3182ce] hover:underline">
+                            <button onClick={() => openDetail(row)} className="text-[13px] text-teal-600 hover:underline">
                               {row.status === '已回复' ? '查看/追加' : '查看并回复'}
                             </button>
                           </td>
@@ -240,7 +266,7 @@ export default function OutpatientWorkstationPage() {
                   <dl className="mt-2 space-y-1.5">
                     {Object.entries(active.values || {}).filter(([, value]) => value).map(([key, value]) => (
                       <div key={key} className="flex gap-2 text-[13.5px] leading-[1.8]">
-                        <dt className="w-[92px] shrink-0 text-slate-400">{key}</dt>
+                        <dt className="w-[92px] shrink-0 text-slate-400">{portalFieldLabel(key)}</dt>
                         <dd className="min-w-0 flex-1 whitespace-pre-wrap text-slate-700">{value}</dd>
                       </div>
                     ))}
@@ -259,7 +285,7 @@ export default function OutpatientWorkstationPage() {
                       onChange={(event) => setReply(event.target.value)}
                       rows={4}
                       placeholder="填写回复内容，患者端提交后即可看到"
-                      className="mt-2 w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13.5px] outline-none focus:border-[#3182ce]"
+                      className="mt-2 w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13.5px] outline-none focus:border-teal-500"
                     />
                   </div>
                 </div>
@@ -270,8 +296,7 @@ export default function OutpatientWorkstationPage() {
                   <button
                     onClick={() => void sendReply()}
                     disabled={sending}
-                    className="flex items-center gap-1.5 rounded-lg px-4 py-2 text-[13.5px] text-white disabled:opacity-60"
-                    style={{ backgroundColor: '#3182ce' }}
+                    className="flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-2 text-[13.5px] text-white hover:bg-teal-700 disabled:opacity-60"
                   >
                     {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}发送回复
                   </button>
@@ -282,21 +307,18 @@ export default function OutpatientWorkstationPage() {
         )}
 
         {tab === 'portal-config' && (
-          <div className="p-6">
-            <div className="rounded-xl border border-slate-200 bg-white p-5">
-              <PortalConfigPage />
-            </div>
+          <div>
+            <PortalConfigPage embedded />
           </div>
         )}
 
         {tab === 'portal-accounts' && (
-          <div className="p-6">
-            <div className="rounded-xl border border-slate-200 bg-white p-5">
-              <PortalAccountsPage />
-            </div>
+          <div>
+            <PortalAccountsPage embedded />
           </div>
         )}
-      </div>
+        </div>
+      </main>
     </div>
   );
 }

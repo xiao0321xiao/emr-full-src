@@ -430,7 +430,7 @@ export default function EmrTransferPage() {
       {records.map((record) => (
         <Card key={record.id} className="overflow-hidden">
           <CardHeader className="py-3 px-4 bg-indigo-50/50 border-b border-slate-200">
-            <div className="flex items-center justify-between">
+            <div className="flex flex-wrap items-center justify-between gap-y-2 gap-x-3">
               <div className="flex items-center gap-3">
                 <Badge variant="outline" className="bg-indigo-100 text-indigo-700 border-0">
                   转科
@@ -535,7 +535,7 @@ export default function EmrTransferPage() {
           <div className="relative w-full max-w-[840px]">
             <div className="flex justify-between items-center mb-4">
               <h3 className="text-white text-lg font-medium">A4 文档预览</h3>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <Button variant="default" size="sm" onClick={() => setViewMode(false)} style={{ backgroundColor: "#2b6cb0" }}>
                   <Edit3 className="w-4 h-4 mr-1" />
                   重新编辑

@@ -42,16 +42,19 @@ import {
 } from 'lucide-react';
 import * as api from '@client/src/api/his';
 import type { HisRegistrationRecord } from '@client/src/api/his';
-import { loginPortalAccount, registerPortalAccount, sendRegisterCode, listPortalServiceRequests, createPortalServiceRequest } from '@client/src/api/patientPortal';
+import { loginPortalAccount, registerPortalAccount, sendRegisterCode, listPortalServiceRequests, createPortalServiceRequest, portalErrorMessage } from '@client/src/api/patientPortal';
 import type { PortalAccount } from '@client/src/api/patientPortal';
 import { invalidateDoctorsCache, useDoctors } from '@client/src/hooks/useDoctors';
 import { loadPortalConfig } from '@client/src/data/patient-portal-config';
 import type { Doctor } from '@client/src/data/doctors';
 import { searchAssessments } from '@client/src/api';
+import { useNavigate } from 'react-router-dom';
+import { SCALE_LIST_FOR_EXAM, SCALE_CATEGORIES, SCALE_ASSESSOR_LABEL, scales as scaleLibrary, getScaleAssessor } from '@client/src/data/scales';
 import type { HospitalCertificate, PatientSearchItem, HisExamRequest, HisPrescription, ClinicAssessmentResult } from '@shared/api.interface';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import inpatientInfoIcon from '@client/src/assets/patient-portal/inpatient-info.png';
 import hospitalHero from '@client/src/assets/patient-portal/hospital-hero.jpg';
+import doctorBannerPattern from '@client/src/assets/patient-portal/doctor-banner-pattern.png';
 import icAppoint from '@client/src/assets/patient-portal/ic-appoint.png';
 import icPay from '@client/src/assets/patient-portal/ic-pay.png';
 import icReport from '@client/src/assets/patient-portal/ic-report.png';
@@ -70,10 +73,73 @@ import icInsurance from '@client/src/assets/patient-portal/ic-insurance.png';
 import icPathology from '@client/src/assets/patient-portal/ic-pathology.png';
 import icPrescription from '@client/src/assets/patient-portal/ic-prescription.png';
 import { ADD_CARD_MASCOT_DATA_URI as addCardMascot } from '@client/src/assets/patient-portal/add-card-mascot-data';
+import labWatermark from '@client/src/assets/patient-portal/lab-watermark.png';
+import { buildAssessReportHtml } from '@client/src/utils/portalAssessReport';
+import type { PortalReportItem } from '@client/src/utils/portalAssessReport';
+import { printHtml } from '@client/src/utils/print-iframe';
 import { portalFieldLabel } from '@client/src/utils/portal-field-labels';
 
 const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const TEAL = '#18b7ad';
+const HOSPITAL_ADDRESS = '奶蛙市奶蛙大道一号';
+
+/* 精神心理专科固定条目：云端科室表里病区名带“精神病学科·”前缀、且没有单独的
+   精神病学科条目，只靠接口拉取会出现“找不到精神病学科”的情况，这里做兜底固定项。 */
+const PORTAL_PSY_DEPARTMENTS: PortalDepartment[] = [
+  {
+    id: 'portal-dept-psychiatry',
+    name: '精神病学科',
+    description:
+      '精神病学科是医院的重点学科与市级精神卫生中心依托科室，下设精神科一病区、精神科二病区及临床心理一至四病区，开放住院床位与日间病房，承担精神分裂症、双相情感障碍、抑郁障碍、焦虑障碍、强迫症、创伤后应激障碍、物质与行为成瘾、睡眠障碍等疾病的规范化诊疗，开展无抽搐电休克（MECT）、重复经颅磁刺激（rTMS）、生物反馈、团体与个体心理治疗等综合干预。',
+  },
+  {
+    id: 'portal-dept-psychiatry-w1',
+    name: '精神病学科一病区',
+    description:
+      '精神病学科一病区为封闭式管理病区，主要收治精神分裂症、双相情感障碍急性期、伴冲动攻击或自伤风险的重性精神障碍患者。病区实行三级医师查房与个案管理，常规开展药物治疗、MECT、rTMS、康复训练与家属健康教育，并建立出院随访与社区转介机制。',
+  },
+  {
+    id: 'portal-dept-psychiatry-w2',
+    name: '精神病学科二病区',
+    description:
+      '精神病学科二病区主要收治慢性精神分裂症、器质性精神障碍、老年期精神障碍及伴发躯体疾病的精神障碍患者。病区注重躯体共病管理与药物安全性监测，开展生活技能训练、社交技能训练与职业康复，帮助患者恢复社会功能。',
+  },
+  {
+    id: 'portal-dept-clpsych1',
+    name: '临床心理一病区',
+    description:
+      '临床心理一病区为开放式管理病区，收治抑郁障碍、焦虑障碍、强迫症、躯体形式障碍、进食障碍及青少年情绪行为问题患者。病区以药物治疗联合认知行为治疗、正念减压、家庭治疗为特色，实行开放式管理与家属共同参与的治疗模式。',
+  },
+  {
+    id: 'portal-dept-clpsych2',
+    name: '临床心理二病区',
+    description:
+      '临床心理二病区面向轻中度精神心理障碍患者，开展短程住院治疗与强化门诊治疗，提供个体心理治疗、团体心理治疗、艺术与音乐治疗、睡眠管理等服务，兼顾疗效与回归社会需求。',
+  },
+  {
+    id: 'portal-dept-clpsych3',
+    name: '临床心理三病区',
+    description:
+      '临床心理三病区以心身疾病与慢性疼痛、功能性胃肠病、更年期综合征等心身相关障碍的综合诊疗为特色，实行精神科医师与内科、中医科医师联合查房，开展生物反馈、放松训练与中医适宜技术。',
+  },
+  {
+    id: 'portal-dept-clpsych4',
+    name: '临床心理四病区',
+    description:
+      '临床心理四病区重点服务儿童青少年及学生群体，开展儿童青少年情绪障碍、注意缺陷多动障碍、网络成瘾、学习困难与亲子关系问题的评估与干预，设有家庭治疗室与青少年团体治疗室。',
+  },
+];
+
+const HOSPITAL_INTRO_PARAGRAPHS: string[] = [
+  '奶龙国奶蛙市第一人民医院始建于 1958 年，坐落于奶蛙市奶蛙大道一号，是奶龙国卫生健康委预算管理医院、奶蛙市精神卫生中心依托单位，也是奶蛙市精神心理疾病临床医学研究中心、住院医师规范化培训精神科专业基地。医院历经六十余年发展，已由建院初期的精神专科防治机构，成长为集医疗、教学、科研、预防、康复、健康管理与公共卫生服务于一体的三级甲等专科特色综合医院，承担全市及周边地区精神障碍防治、心理健康促进、危机干预与技术指导任务。',
+  '医院现开放床位 1200 余张，设有精神病学科、临床心理科、心身医学科、老年精神科、儿童青少年心理科、物质依赖科、睡眠医学科、神经内科、内科、中医科、康复医学科、医学检验科、医学影像科、心理测评中心等 40 余个临床与医技科室，其中精神病学科下设精神科一病区、精神科二病区以及临床心理一至四病区，形成覆盖急性期干预、亚急性期治疗、慢性期康复与社区随访的全病程服务体系。医院年门诊量 40 余万人次，年出院患者 1.6 万余人次。',
+  '在学科建设方面，医院精神病学科为奶龙国临床重点专科建设项目单位、奶蛙市医学重点学科，临床心理科为奶蛙市临床重点专科，心身医学科为市级特色专科。医院建有心理测评中心、神经电生理检查中心、精神药理实验室与临床心理研究实验室，配备 3.0T 磁共振、64 排螺旋 CT、数字脑电图、事件相关电位、重复经颅磁刺激仪、无抽搐电休克治疗系统、多导睡眠监测系统、生物反馈治疗系统等专科设备，可开展从临床评估、影像与电生理检查到物理治疗、心理治疗、康复训练的全链条服务。',
+  '医院坚持“以患者为中心”的服务理念，全面推行预约诊疗、日间病房、多学科联合诊疗（MDT）、临床路径管理与优质护理服务，开设心理援助热线与 24 小时危机干预绿色通道，建立市—县—乡三级精神卫生防治网络，长期承担全市严重精神障碍患者管理治疗、心理健康筛查、校园与企业心理服务、重大突发事件心理救援等公共卫生任务。',
+  '近年来，医院先后荣获奶龙国全国文明单位、全国卫生健康系统先进集体、全国改善医疗服务示范医院、全国优质护理服务先进病区、全国医院文化建设先进单位、国家三级公立医院绩效考核 A 级等国家级荣誉；荣获奶龙国省级文明单位、省级卫生健康系统先进集体、省级“五一劳动奖状”、省级科技进步奖二等奖与三等奖、省级临床重点专科建设单位、省级优质服务示范医院、省级平安医院示范单位、省级卫生健康行业党建工作示范点等省级荣誉；荣获奶蛙市市级文明单位、市级先进基层党组织、市级“五一劳动奖状”、市级模范职工之家、市级医德医风建设先进单位、市级卫生健康工作先进集体、市级青年文明号、市级敬老文明号、市级价格诚信单位、市级医保定点医疗机构考核优秀单位等市级荣誉，并连续多年获评奶蛙市卫生健康系统目标责任考核优秀单位。',
+  '医院高度重视教学科研与人才培养，与多所高等院校建立教学合作关系，承担精神医学、临床心理学、护理学等专业本科与研究生临床教学任务，每年培养进修医师、规范化培训医师与心理治疗师数百名。近五年承担国家级、省级、市级科研课题 80 余项，发表学术论文 500 余篇，主编、参编专著与教材 30 余部，获省级医学科技奖、市级科技进步奖多项，主办或承办全国性、区域性学术会议，推动区域精神卫生服务能力整体提升。',
+  '医院积极推进智慧医院建设，建成覆盖诊前、诊中、诊后的线上线下一体化服务平台，患者可通过手机完成预约挂号、门诊缴费、报告查询、自助量表检查、住院清单查询与在线咨询；院内实现电子病历、医嘱、检验检查、影像与药房系统互联互通，用信息化手段缩短就医流程、提升服务效率。',
+  '面向未来，医院将坚持“精医、厚德、敬业、创新”的院训精神，以建设奶龙国一流的精神心理专科医院为目标，持续强化学科内涵、优化服务流程、深化医教研协同，努力为奶蛙市及周边地区群众提供更加优质、便捷、有温度的精神卫生与心理健康服务。',
+];
 
 interface PortalPatient {
   id: string;
@@ -415,7 +481,7 @@ interface PortalServiceRequest {
 interface PortalIconItem {
   label: string;
   icon?: ReactNode;
-  image?: string;
+  image?: string | null;
   from?: string;
   to?: string;
   action: () => void;
@@ -475,6 +541,8 @@ type PortalView =
   | 'clinical-trial-detail'
   | 'reports'
   | 'report-detail'
+  | 'report-pdf'
+  | 'report-pdf-assess'
   | 'prescriptions'
   | 'service-form'
   | 'payment-center'
@@ -482,6 +550,7 @@ type PortalView =
   | 'long-term'
   | 'messages'
   | 'agreement'
+  | 'self-scales'
   | 'profile';
 
 interface SlotItem {
@@ -506,6 +575,20 @@ const PORTAL_SLOT_AFTERNOON = [
   '下午 15:30-16:00',
 ];
 const PORTAL_SLOT_CAPACITY = 6;
+
+/* 同一量表在 2 分钟内重复落库只留最新一条（提交重复触发造成的历史脏数据也一并折叠） */
+function dedupeAssessments(items: ClinicAssessmentResult[]): ClinicAssessmentResult[] {
+  const kept: Array<{ key: string; time: number }> = [];
+  return [...items]
+    .sort((a, b) => new Date(b.createdAt || 0).getTime() - new Date(a.createdAt || 0).getTime())
+    .filter((item) => {
+      const time = new Date(item.createdAt || 0).getTime();
+      const dup = kept.some((prev) => prev.key === item.scaleKey && Math.abs(prev.time - time) <= 2 * 60 * 1000);
+      if (dup) return false;
+      kept.push({ key: item.scaleKey, time });
+      return true;
+    });
+}
 
 function toPortalPatient(item: PatientSearchItem): PortalPatient {
   const raw = item as PatientSearchItem & {
@@ -560,6 +643,38 @@ function maskPhone(value?: string): string {
 function normalizeDeptName(value?: string): string {
   const raw = (value || '').split('·').pop() || value || '';
   return raw.replace(/[一二三四五六七八九十]+病区$/u, '').replace(/病区$/u, '');
+}
+
+/** 患者端科室展示名：只去掉云端“精神病学科·”前缀，保留“一病区/二病区”层级 */
+function portalDeptLabel(value?: string): string {
+  return ((value || '').split('·').pop() || value || '').trim();
+}
+
+/** 病区级比对键：只去掉“精神病学科·”前缀与“病区”字样，保留“一/二/三/四”层级，
+    避免 normalizeDeptName 把“精神病学科二病区”削成“精神病学科”导致各病区共用同一批医师 */
+const PORTAL_WARD_ALIAS: Record<string, string> = {
+  '精神科一': '精神病学科一',
+  '精神科二': '精神病学科二',
+  '精神科三': '精神病学科三',
+  '精神科四': '精神病学科四',
+};
+
+function portalWardKey(value?: string): string {
+  const label = portalDeptLabel(value).replace(/\s+/g, '');
+  const stripped = label.replace(/病区$/g, '');
+  return PORTAL_WARD_ALIAS[stripped] || stripped;
+}
+
+/** 判断医师是否归属目标科室；“精神病学科”是病区汇总条目，医师实际挂在各病区下 */
+function doctorInPortalDept(
+  doctor: { department?: string; departments?: string[] },
+  deptName: string,
+): boolean {
+  const names = doctor.departments && doctor.departments.length > 0 ? doctor.departments : [doctor.department];
+  return names.some((name) => {
+    if (deptName === '精神病学科') return /精神|心理|心身/.test(String(name || ''));
+    return portalWardKey(name) === portalWardKey(deptName);
+  });
 }
 
 function formatDateLabel(value?: string): string {
@@ -806,11 +921,53 @@ export default function PatientPortalPage() {
   /* 刷新后停留在原来的页面，而不是被打回首页 */
   const [view, setView] = useState<PortalView>(() => {
     try {
+      const queryView = new URLSearchParams(window.location.search).get('view');
+      if (queryView === 'reports') return 'reports';
+      if (queryView === 'self-scales') return 'self-scales';
+    } catch {}
+    try {
       const saved = window.sessionStorage.getItem('portal_last_view');
       if (saved && saved !== 'login') return saved as PortalView;
     } catch {}
     return 'home';
   });
+  const navigate = useNavigate();
+  const [selfScaleSelected, setSelfScaleSelected] = useState<string[]>([]);
+  const [selfScaleCategory, setSelfScaleCategory] = useState<string>('all');
+  const [selfScaleKeyword, setSelfScaleKeyword] = useState('');
+  const selfScaleCatRef = useRef<HTMLDivElement | null>(null);
+  /* 分类条每次进入自助量表页都回到最左侧，避免浏览器恢复上次滚动位置后左边留白 */
+  useEffect(() => {
+    const el = selfScaleCatRef.current;
+    if (el) el.scrollLeft = 0;
+  }, [view]);
+  /* 切换页面时统一回到顶部：避免沿用上一页的滚动位置，导致进入自助量表检查时首屏不在最上面 */
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const scrollTopNow = () => {
+      window.scrollTo(0, 0);
+      document.documentElement.scrollTop = 0;
+      document.body.scrollTop = 0;
+      const portal = document.querySelector('.patient-portal') as HTMLElement | null;
+      if (portal) portal.scrollTop = 0;
+    };
+    scrollTopNow();
+    // 视图内容高度变化后浏览器可能再次修正滚动位置，下一帧再兜底一次
+    const raf = window.requestAnimationFrame(scrollTopNow);
+    return () => window.cancelAnimationFrame(raf);
+  }, [view]);
+  /* 自助量表检查：量表库全量条目（290+），分类标签 + 关键词检索定位；
+     无题本条目仍展示但不可勾选，避免进入空作答页。 */
+  const selfScaleList = useMemo(() => SCALE_LIST_FOR_EXAM.slice(), []);
+  const selfScaleFiltered = useMemo(() => {
+    const kw = selfScaleKeyword.trim().toLowerCase();
+    return selfScaleList.filter((item) => {
+      if (selfScaleCategory !== 'all' && item.category !== selfScaleCategory) return false;
+      if (!kw) return true;
+      const hay = [item.name, ...(item.aliases || [])].join(' ').toLowerCase();
+      return hay.includes(kw);
+    });
+  }, [selfScaleList, selfScaleCategory, selfScaleKeyword]);
   const [doctorBackView, setDoctorBackView] = useState<'doctors' | 'doctor-intro' | 'departments'>('doctors');
   /* 缴费记录从哪个页面点进来，返回就回到那个页面（首页常驻入口 / 个人中心） */
   const [paymentsBackView, setPaymentsBackView] = useState<PortalView>('profile');
@@ -836,7 +993,11 @@ export default function PatientPortalPage() {
   const [activeExamReport, setActiveExamReport] = useState<HisExamRequest | null>(null);
   const [activeAssessmentReport, setActiveAssessmentReport] = useState<ClinicAssessmentResult | null>(null);
   const [assessmentReports, setAssessmentReports] = useState<ClinicAssessmentResult[]>([]);
+  /* 同一份病历里一次开出多个量表时，合并成一份综合报告查看 */
+  const [activeAssessmentGroup, setActiveAssessmentGroup] = useState<ClinicAssessmentResult[] | null>(null);
   const [reportsLoading, setReportsLoading] = useState(false);
+  /* 批量量表全部答完时会带回 ?view=reports&ids=a,b：加载完报告后直接展开这一批次的详情 */
+  const [pendingReportIds, setPendingReportIds] = useState<string[] | null>(null);
   const [reportQuery, setReportQuery] = useState('');
   const [boundReportIds, setBoundReportIds] = useState<string[]>([]);
   const [prescriptions, setPrescriptions] = useState<HisPrescription[]>([]);
@@ -1043,19 +1204,50 @@ export default function PatientPortalPage() {
     api.listDepartments('clinical')
       .then((rows) => {
         const clinical = rows as unknown as Array<{ id: string; name: string; description?: string }>;
-        const skip = /病区|手术室|麻醉科|ICU|门诊部|住院部|健康管理中心|体检中心/;
+        const skip = /手术室|麻醉科|ICU|门诊部|住院部|健康管理中心|体检中心/;
         const seen = new Set<string>();
         const normalized = clinical
           .filter((item) => Boolean(item.name) && !skip.test(item.name || ''))
-          .map((item) => ({ id: item.id, name: normalizeDeptName(item.name), description: item.description }))
+          .map((item) => ({ id: item.id, name: portalDeptLabel(item.name), description: item.description }))
           .filter((item) => {
             if (!item.name || seen.has(item.name)) return false;
             seen.add(item.name);
             return true;
           });
-        setDepartments(normalized);
+        /* 同一病区存在多种写法（精神科二病区 / 精神病学科二病区 / 精神病学科·精神科二病区）时合并为一条 */
+        const merged: Array<{ id: string; name: string; description?: string }> = [];
+        const indexByKey = new Map<string, number>();
+        normalized.forEach((item) => {
+          const key = portalWardKey(item.name);
+          const at = indexByKey.get(key);
+          if (at === undefined) {
+            indexByKey.set(key, merged.length);
+            merged.push(item);
+            return;
+          }
+          const prev = merged[at];
+          const preferNew =
+            (!/^精神病学科/.test(prev.name) && /^精神病学科/.test(item.name)) ||
+            String(item.description || '').length > String(prev.description || '').length;
+          if (preferNew) merged[at] = item;
+        });
+        const base = merged;
+        /* 精神心理专科固定条目兜底：接口里没有（云端科室名带前缀、或病区名被过滤）也要显示 */
+        PORTAL_PSY_DEPARTMENTS.forEach((seed) => {
+          if (indexByKey.has(portalWardKey(seed.name))) return;
+          indexByKey.set(portalWardKey(seed.name), base.length);
+          base.push(seed);
+        });
+        const deduped = base;
+        /* 精神心理类科室始终排在最前，其余按名称排序 */
+        deduped.sort((a, b) => {
+          const rank = (name: string) => (/^精神病学科/.test(name) ? 0 : /精神|心理|心身/.test(name) ? 1 : 2);
+          const diff = rank(a.name) - rank(b.name);
+          return diff !== 0 ? diff : a.name.localeCompare(b.name, 'zh-CN');
+        });
+        setDepartments(deduped);
       })
-      .catch(() => setDepartments([]));
+      .catch(() => setDepartments([...PORTAL_PSY_DEPARTMENTS]));
   }, []);
 
   useEffect(() => {
@@ -1216,9 +1408,9 @@ export default function PatientPortalPage() {
       const result = await sendRegisterCode({ email: bindEmail.trim(), name: bindName.trim() });
       if (!result.success) throw new Error(result.error || '验证码发送失败');
       setBindCountdown(60);
-      setToast(result.debugCode ? `邮件发送失败，测试验证码 ${result.debugCode}` : '验证码已发送至邮箱');
+      setToast(result.message || '验证码已发送至邮箱，请查收');
     } catch (error) {
-      setBindError(error instanceof Error ? error.message : '验证码发送失败');
+      setBindError(portalErrorMessage(error, '验证码发送失败，请稍后重试'));
     } finally {
       setBindSending(false);
     }
@@ -1252,15 +1444,15 @@ export default function PatientPortalPage() {
       setView('home');
       setToast('登录成功');
     } catch (error) {
-      setLoginError(error instanceof Error ? error.message : '登录失败，请检查邮箱和密码');
+      setLoginError(portalErrorMessage(error, '登录失败，请检查邮箱和密码'));
     } finally {
       setLoginSubmitting(false);
     }
   };
 
   const submitBind = async () => {
-    if (!bindName.trim() || !bindIdCard.trim() || !bindEmail.trim() || !bindCode.trim() || !bindPassword.trim()) {
-      setBindError('请完整填写关系、姓名、身份证、邮箱、验证码和密码');
+    if (!bindName.trim() || !bindEmail.trim() || !bindCode.trim() || !bindPassword.trim()) {
+      setBindError('请完整填写关系、姓名、邮箱、验证码和密码（身份证号可不填）');
       return;
     }
     if (!bindAgreed) { setBindError('请先阅读并同意服务协议与隐私授权协议'); return; }
@@ -1295,7 +1487,7 @@ export default function PatientPortalPage() {
       setView('patients');
       setToast('电子健康卡绑定成功');
     } catch (error) {
-      setBindError(error instanceof Error ? error.message : '注册失败，请稍后重试');
+      setBindError(portalErrorMessage(error, '注册失败，请稍后重试'));
     } finally {
       setBindSubmit(false);
     }
@@ -1380,7 +1572,7 @@ export default function PatientPortalPage() {
       setBookingOpen(false);
       setView('payment');
     } catch (error) {
-      const message = error instanceof Error ? error.message : '挂号失败，请稍后重试';
+      const message = portalErrorMessage(error, '挂号失败，请稍后重试');
       setToast(message || '挂号失败，请稍后重试');
     } finally {
       setSubmitting(false);
@@ -1465,7 +1657,7 @@ export default function PatientPortalPage() {
     } catch { setBoundReportIds([]); }
     const assessmentTask = patient?.name
       ? searchAssessments({ userName: patient.name, page: 1, pageSize: 50 })
-          .then((res) => setAssessmentReports(res.items || []))
+          .then((res) => setAssessmentReports(dedupeAssessments(res.items || [])))
           .catch(() => setAssessmentReports([]))
       : Promise.resolve(setAssessmentReports([]));
     Promise.all([
@@ -1475,6 +1667,43 @@ export default function PatientPortalPage() {
       assessmentTask,
     ]).finally(() => setReportsLoading(false));
   };
+
+  /** 量表作答完成后会带回 /patient?view=reports（批量作答还会带 ids），这里识别并直接落到报告查询页 */
+  useEffect(() => {
+    try {
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('view') !== 'reports') return;
+      if (!patient?.name) return;
+      const ids = (params.get('ids') || '').split(',').map((s) => s.trim()).filter(Boolean);
+      setPendingReportIds(ids.length > 0 ? ids : null);
+      openReports();
+      window.history.replaceState(null, '', window.location.pathname);
+    } catch {
+      /* ignore */
+    }
+  }, [patient?.name]);
+
+  /** 报告列表加载完成后，按 ids 打开刚答完那一批（多个量表=综合报告详情，单个=该量表详情） */
+  useEffect(() => {
+    if (!pendingReportIds || pendingReportIds.length === 0) return;
+    if (reportsLoading) return;
+    const picked = dedupeAssessments(
+      pendingReportIds
+        .map((id) => assessmentReports.find((item) => String(item.id) === id))
+        .filter((item): item is ClinicAssessmentResult => Boolean(item)),
+    );
+    setPendingReportIds(null);
+    if (picked.length === 0) return;
+    if (picked.length > 1) {
+      setActiveAssessmentGroup(picked);
+      setActiveAssessmentReport(null);
+    } else {
+      setActiveAssessmentReport(picked[0]);
+      setActiveAssessmentGroup(null);
+    }
+    setActiveExamReport(null);
+    setView('report-detail');
+  }, [pendingReportIds, reportsLoading, assessmentReports]);
 
   /** 按检查/申请单号查找并绑定报告 */
   const bindReportByNo = () => {
@@ -1724,9 +1953,6 @@ export default function PatientPortalPage() {
           <div className="bg-[#fff6e8] px-5 py-4 text-[14px] leading-[1.75] text-[#e08b25]">
             请确保您填写的信息与医院登记的信息一致以便完成绑定，就诊卡号为您诊疗卡上的号码，若初次就医或没有就诊卡，请选择无，我们为您新建卡。
           </div>
-          <div className="flex justify-end px-5 pt-3 text-[13px]">
-            <button type="button" onClick={() => setView('login')} style={{ color: TEAL }}>已有账号？邮箱密码登录</button>
-          </div>
           <div className="px-5 pb-10 pt-1">
             <label className="flex h-[62px] items-center border-b border-[#ececec]">
               <span className="w-[92px] shrink-0 text-[17px]">关系</span>
@@ -1738,10 +1964,13 @@ export default function PatientPortalPage() {
               <span className="w-[92px] shrink-0 text-[17px]">姓名</span>
               <input value={bindName} onChange={(event) => { setBindName(event.target.value); setBindError(''); }} placeholder="请输入姓名" className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]" />
             </label>
-            <label className="flex h-[62px] items-center border-b border-[#ececec]">
-              <span className="w-[92px] shrink-0 text-[17px]">身份证</span>
-              <input value={bindIdCard} onChange={(event) => { setBindIdCard(event.target.value); setBindError(''); }} placeholder="请输入身份证号" className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]" />
-            </label>
+            <div className="border-b border-[#ececec]">
+              <label className="flex h-[62px] items-center">
+                <span className="w-[92px] shrink-0 text-[17px]">身份证</span>
+                <input value={bindIdCard} onChange={(event) => { setBindIdCard(event.target.value); setBindError(''); }} placeholder="可不填" className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]" />
+              </label>
+              <div className="pb-3 text-[13px] text-[#9aa4ae]">身份证号可以不填，不填也能完成申领（儿童、暂无身份证的患者可直接留空）</div>
+            </div>
             <div className="border-b border-[#ececec]">
               <label className="flex h-[62px] items-center">
                 <span className="w-[92px] shrink-0 text-[17px]">邮箱</span>
@@ -1761,22 +1990,31 @@ export default function PatientPortalPage() {
               <input value={bindPassword} onChange={(event) => { setBindPassword(event.target.value); setBindError(''); }} placeholder="请设置登录密码（至少6位）" type="password" className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]" />
             </label>
             <button type="button" onClick={() => setBindAgreed(!bindAgreed)} className="mt-5 flex w-full items-start gap-2 text-left">
-              <span className={`mt-1 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border ${bindAgreed ? 'border-transparent' : 'border-[#d5d5d5]'}`} style={{ background: bindAgreed ? TEAL : '#fff' }}>
+              <span className={`mt-1 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border ${bindAgreed ? 'border-transparent' : 'border-[#20c7b2]'}`} style={{ background: bindAgreed ? TEAL : '#fff' }}>
                 {bindAgreed && <CheckCircle2 size={15} className="text-white" />}
               </span>
               <span className="text-[13px] leading-[1.75] text-[#777]">
                 请您务必审慎阅读、充分理解“服务协议”和“隐私授权协议”各条款，包括但不限于：为了向您提供良好的就医服务，我们需要收集您的设备信息、个人信息、手机号码、身份证号码等。您可阅读<span className="text-[#20c7b2]">《服务协议》</span>和<span className="text-[#20c7b2]">《隐私授权协议》</span>了解详细信息。
               </span>
             </button>
+            {!bindAgreed && <div className="mt-2 text-[12px] text-[#20c7b2]">请点击左侧圆圈勾选同意协议后再提交</div>}
             {bindError && <div className="mt-3 rounded bg-red-50 px-3 py-2 text-[13px] text-red-500">{bindError}</div>}
             <button
               type="button"
-              disabled={!bindAgreed || bindSubmit}
+              disabled={bindSubmit}
               onClick={() => void submitBind()}
               className="mt-6 flex h-[56px] w-full items-center justify-center rounded-[3px] text-[21px] text-white disabled:opacity-50"
               style={{ background: '#38cbb5' }}
             >
               {bindSubmit ? <Loader2 size={20} className="animate-spin" /> : '立即绑定'}
+            </button>
+            <button
+              type="button"
+              onClick={() => setView('login')}
+              className="mt-3 flex h-[52px] w-full items-center justify-center rounded-[3px] border text-[16px]"
+              style={{ borderColor: '#38cbb5', color: '#1f9e8c' }}
+            >
+              已有账号，直接登录
             </button>
           </div>
         </div>
@@ -1921,6 +2159,7 @@ export default function PatientPortalPage() {
     );
   }
 
+  /* 未登录也可以看自助量表清单（作答页本身不需要账号），所以 self-scales 不拦在未登录分支里 */
   if (!patient) {
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
@@ -1958,22 +2197,33 @@ export default function PatientPortalPage() {
             <section className="bg-white px-4 pb-5 pt-5">
               <h2 className="mb-4 text-[20px] font-bold leading-none text-[#111]">常用功能</h2>
               <div className="grid grid-cols-4 gap-x-1 gap-y-5">
-                {[
+                {([
                   { label: '添加就诊人', image: icAddPatient, action: openAddPatient },
                   { label: '挂号记录', image: icRecords, action: openBind },
                   { label: '缴费记录', image: icPayrecords, action: openBind },
                   { label: '临床试验专区', image: icClinical, action: openBind },
                   { label: '排班查询', image: icSchedule, action: openBind },
                   { label: '电子住院证', image: icCert, action: openBind },
+                  { label: '自助量表检查', image: null, icon: <ClipboardList size={22} />, from: '#6fe0c2', to: '#1fac93', action: openBind },
                   { label: '健康体检', image: icCheckup, action: openBind },
                   { label: '在线咨询', image: icConsult, action: openBind },
                   { label: '医技预约', image: icTech, action: openBind },
                   { label: '电子发票', image: icInvoice, action: openBind },
                   { label: '电子医保凭证', image: icInsurance, action: openBind },
                   { label: '借病理切片会诊', image: icPathology, action: openBind },
-                ].map((item) => (
+                  { label: '病历复印', image: null, icon: <FileText size={22} />, from: '#ffd57a', to: '#efa21b', action: openBind },
+                  { label: '住院陪护', image: null, icon: <HeartPulse size={22} />, from: '#f9a6b6', to: '#ea5c74', action: openBind },
+                  { label: '门诊预交金退款', image: null, icon: <Wallet size={22} />, from: '#ffd57a', to: '#efa21b', action: openBind },
+                  { label: '停车导航', image: null, icon: <MapPin size={22} />, from: '#8eb7ff', to: '#5c8cf0', action: openBind },
+                ] as PortalIconItem[]).map((item) => (
                   <button key={item.label} type="button" onClick={item.action} className="flex min-h-[78px] flex-col items-center gap-2">
-                    <img src={item.image} alt="" className="h-[52px] w-[52px] object-contain" />
+                    <span className="flex h-[52px] w-[52px] shrink-0 items-center justify-center">
+                      {item.image ? (
+                        <img src={item.image} alt="" className="h-[52px] w-[52px] object-contain" />
+                      ) : (
+                        <GradientIcon from={item.from || '#64ddbc'} to={item.to || '#17b89a'}>{item.icon}</GradientIcon>
+                      )}
+                    </span>
                     <span className="text-center text-[11px] leading-tight text-[#333]">{item.label}</span>
                   </button>
                 ))}
@@ -2012,10 +2262,10 @@ export default function PatientPortalPage() {
             <section className="relative z-10 mx-3 overflow-hidden rounded-[12px] bg-white shadow-[0_10px_30px_-24px_rgba(15,42,74,0.55)]">
               <div className="relative z-10 px-4 pt-3 pr-[45%]">
                 <div className="flex items-center gap-1.5">
-                  <span className="flex h-[20px] w-[20px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-white">
-                    <img src={nailongEmblem} alt="" className="h-[18px] w-[18px] object-contain" />
+                  <span className="flex h-[22px] w-[22px] shrink-0 items-center justify-center overflow-hidden rounded-full bg-white">
+                    <img src={nailongEmblem} alt="" className="h-[20px] w-[20px] object-contain" />
                   </span>
-                  <div className="relative min-w-0 leading-none">
+                  <div className="relative h-[22px] min-w-0 leading-none">
                     <div className="truncate text-[10px] font-semibold text-[#1c5b9e]">{HOSPITAL_NAME}</div>
                     {/* 英文院名与中文名等宽：超出即整体横向压缩，不截断 */}
                     <FitEnglishName
@@ -2099,6 +2349,7 @@ export default function PatientPortalPage() {
                   { label: '临床试验专区', image: icClinical, action: () => { setClinicalIntroOpen(true); setView('clinical-trials'); } },
                   { label: '排班查询', image: icSchedule, action: openRegistration },
                   { label: '电子住院证', image: icCert, action: openCertificateList },
+                  { label: '自助量表检查', icon: <ClipboardList size={22} />, from: '#6fe0c2', to: '#1fac93', action: () => setView('self-scales') },
                   { label: '健康体检', image: icCheckup, action: () => openService('checkup') },
                   { label: '在线咨询', image: icConsult, action: () => openService('online-consult') },
                   { label: '医技预约', image: icTech, action: () => openService('tech-appointment') },
@@ -2718,9 +2969,14 @@ export default function PatientPortalPage() {
   }
 
   if (view === 'dept-intro') {
-    const doctorDeptNames = new Set(allDoctors.map((doctor) => normalizeDeptName(doctor.department)).filter(Boolean));
+    const doctorDeptNames = new Set(allDoctors.map((doctor) => portalWardKey(doctor.department)).filter(Boolean));
     const introList = departments
-      .filter((dept) => deptListMode !== 'doctor' || doctorDeptNames.has(dept.name))
+      .filter((dept) => {
+        if (deptListMode !== 'doctor') return true;
+        /* 精神病学科是汇总条目，医师挂在各病区下，必须常驻显示 */
+        if (dept.name === '精神病学科') return true;
+        return doctorDeptNames.has(portalWardKey(dept.name));
+      })
       .sort((a, b) => {
       const rank = (name: string) => (/精神/.test(name) ? 0 : /心理|心身/.test(name) ? 1 : 2);
       const diff = rank(a.name) - rank(b.name);
@@ -2760,10 +3016,7 @@ export default function PatientPortalPage() {
 
   if (view === 'dept-info' && introDept) {
     const deptName = introDept.name;
-    const deptDoctorsCount = allDoctors.filter((doctor) => {
-      const names = doctor.departments && doctor.departments.length > 0 ? doctor.departments : [doctor.department];
-      return names.some((name) => normalizeDeptName(name) === deptName);
-    }).length;
+    const deptDoctorsCount = allDoctors.filter((doctor) => doctorInPortalDept(doctor, deptName)).length;
     const clinics = clinicTreeForDepartment(deptName).flatMap((clinic) => [clinic.name, ...(clinic.children || [])]);
     const location = DEPT_MAP_BUILDINGS
       .map((building) => {
@@ -2785,7 +3038,7 @@ export default function PatientPortalPage() {
           <div className="border-b border-[#ececec] px-5 py-3.5">
             <div className="flex gap-4 py-1 text-[13.5px] leading-[1.7]">
               <span className="w-[68px] shrink-0 text-[#8a8f95]">科室地址</span>
-              <span className="min-w-0 flex-1 text-[#333]">奶蛙市健康路 1 号（{location}）</span>
+              <span className="min-w-0 flex-1 text-[#333]">{HOSPITAL_ADDRESS}（{location}）</span>
             </div>
             <div className="mt-1 flex gap-4 py-1 text-[13.5px] leading-[1.7]">
               <span className="w-[68px] shrink-0 text-[#8a8f95]">科室电话</span>
@@ -2858,10 +3111,15 @@ export default function PatientPortalPage() {
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-10">
-          <PhoneHeader title="医生介绍" onBack={() => setView('doctor-intro')} />
-          <div className="bg-white px-4 py-5">
-            <div className="flex items-start gap-4">
-              <span className="relative flex h-[92px] w-[72px] shrink-0 items-center justify-center overflow-hidden rounded-[4px] bg-[#e8f1f2] text-[26px] font-semibold text-[#2aa896]">
+          <PhoneHeader title="医生主页" onBack={() => setView('doctor-intro')} greenLine={false} />
+          <div className="relative overflow-hidden px-4 pb-5 pt-4 text-white" style={{ background: 'linear-gradient(150deg, #45cec0 0%, #33b8a7 100%)' }}>
+            <span
+              aria-hidden
+              className="pointer-events-none absolute inset-y-0 right-0 w-[118px] bg-no-repeat"
+              style={{ backgroundImage: `url(${doctorBannerPattern})`, backgroundSize: '100% 100%' }}
+            />
+            <div className="flex items-center gap-4">
+              <span className="relative flex h-[92px] w-[70px] shrink-0 items-center justify-center overflow-hidden rounded-[4px] border-2 border-white bg-white text-[26px] font-semibold text-[#2aa896]">
                 <span>{introDoctor.name.slice(0, 1)}</span>
                 {introDoctor.avatar && (
                   <img
@@ -2872,44 +3130,31 @@ export default function PatientPortalPage() {
                   />
                 )}
               </span>
-              <div className="min-w-0 flex-1 pt-1">
-                <div className="text-[20px] font-semibold text-[#222]">{introDoctor.name}</div>
-                <div className="mt-1 text-[13px] text-[#555]">{introDoctor.title}</div>
-                <div className="mt-1.5 text-[12.5px] text-[#8a8f95]">{normalizeDeptName(introDoctor.department) || '临床科室'}</div>
+              <div className="min-w-0 flex-1">
+                <div className="text-[22px] font-semibold leading-tight text-white">{introDoctor.name}</div>
+                <div className="mt-2 text-[14px] leading-[1.4] text-white">{portalDeptLabel(introDoctor.department) || '临床科室'}</div>
+                <div className="mt-1 text-[14px] leading-[1.4] text-white">{introDoctor.title}</div>
               </div>
             </div>
           </div>
-          <section className="mt-2 bg-white px-4 py-4">
-            <h2 className="flex items-center gap-2 text-[16px] font-bold text-[#1f2937]">
-              <span className="h-[7px] w-[7px] rounded-full bg-[#2aa896]" />擅长
-            </h2>
-            <p className="mt-3 text-[13.5px] leading-[1.9] text-[#444]">
+          <section className="bg-white px-4 pb-6 pt-4">
+            <h2 className="text-[16px] font-bold leading-[1.6] text-[#222]">擅长</h2>
+            <p className="mt-2.5 text-[13.5px] leading-[1.85] text-[#555]">
               {introDoctor.specialty || '精神心理疾病诊治、心理咨询与精神康复。'}
             </p>
-          </section>
-          <section className="mt-2 bg-white px-4 py-4">
-            <h2 className="flex items-center gap-2 text-[16px] font-bold text-[#1f2937]">
-              <span className="h-[7px] w-[7px] rounded-full bg-[#2aa896]" />出诊时间
-            </h2>
-            <div className="mt-3 space-y-2 text-[13.5px] text-[#444]">
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-[#555]">周一至周五</span>
-                <span>08:00-12:00　14:00-17:30</span>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-[#555]">周六</span>
-                <span>08:00-12:00</span>
-              </div>
+            <div className="my-4 h-px w-full bg-[#ededed]" />
+            <h2 className="text-[16px] font-bold leading-[1.6] text-[#222]">详细介绍</h2>
+            <div className="mt-2.5 space-y-3 text-[13.5px] leading-[1.85] text-[#555]">
+              {(introDoctor.bio || '').split(/\n+/).filter(Boolean).length > 0
+                ? (introDoctor.bio as string).split(/\n+/).filter(Boolean).map((paragraph, index) => (
+                    <p key={index}>{paragraph}</p>
+                  ))
+                : (
+                  <p>
+                    {`${introDoctor.name}，${introDoctor.title}，长期从事${portalDeptLabel(introDoctor.department) || '临床'}临床诊疗与教学工作，擅长${introDoctor.specialty || '精神心理疾病的诊治、心理咨询与康复指导'}，注重规范化诊疗与个体化治疗方案相结合。`}
+                  </p>
+                )}
             </div>
-            <p className="mt-3 text-[11.5px] leading-relaxed text-[#999]">{introDoctor.clinicHours ? `${introDoctor.clinicHours}。` : ''}具体以医院当日排班为准，节假日门诊安排请留意医院公告。</p>
-          </section>
-          <section className="mt-2 bg-white px-4 py-4">
-            <h2 className="flex items-center gap-2 text-[16px] font-bold text-[#1f2937]">
-              <span className="h-[7px] w-[7px] rounded-full bg-[#2aa896]" />医生简介
-            </h2>
-            <p className="mt-3 text-[13.5px] leading-[1.9] text-[#444]">
-              {introDoctor.bio || `${introDoctor.name}，${introDoctor.title}，长期从事${normalizeDeptName(introDoctor.department) || '临床'}工作，具有丰富的临床诊疗经验。`}
-            </p>
           </section>
         </div>
         {toastNode}
@@ -2919,10 +3164,7 @@ export default function PatientPortalPage() {
 
   if (view === 'doctor-intro') {
     const introDoctors = doctorFilterDept
-      ? allDoctors.filter((doctor) => {
-        const names = doctor.departments && doctor.departments.length > 0 ? doctor.departments : [doctor.department];
-        return names.some((name) => normalizeDeptName(name) === doctorFilterDept);
-      })
+      ? allDoctors.filter((doctor) => doctorInPortalDept(doctor, doctorFilterDept))
       : allDoctors;
     return (
       <div className="patient-portal min-h-screen bg-white text-slate-800">
@@ -3416,6 +3658,30 @@ export default function PatientPortalPage() {
       (item) => boundReportIds.includes(String(item.id)) && !ownReports.some((own) => String(own.id) === String(item.id)),
     );
     const mine = [...boundReports, ...ownReports];
+    /* 同一次就诊（30 分钟内连续开出）的多个量表合并为一份综合报告 */
+    const assessmentGroups: ClinicAssessmentResult[][] = [];
+    [...assessmentReports]
+      .sort((a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime())
+      .forEach((item) => {
+        const time = new Date(item.createdAt || 0).getTime();
+        const last = assessmentGroups[assessmentGroups.length - 1];
+        const lastItem = last && last.length > 0 ? last[last.length - 1] : null;
+        const lastTime = lastItem ? new Date(lastItem.createdAt || 0).getTime() : 0;
+        if (last && lastItem && Math.abs(time - lastTime) <= 30 * 60 * 1000) {
+          /* 同一量表 2 分钟内重复落库（提交按钮重复触发）只留最新一条，避免综合报告里出现两个同名量表 */
+          const dupIndex = last.findIndex(
+            (prev) =>
+              prev.scaleKey === item.scaleKey &&
+              Math.abs(time - new Date(prev.createdAt || 0).getTime()) <= 2 * 60 * 1000,
+          );
+          if (dupIndex >= 0) {
+            last.splice(dupIndex, 1, item);
+            return;
+          }
+          last.push(item);
+        } else assessmentGroups.push([item]);
+      });
+    assessmentGroups.reverse();
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
@@ -3440,6 +3706,11 @@ export default function PatientPortalPage() {
               </button>
             </div>
           </div>
+          {!patient && (
+            <div className="mx-0 mb-2 bg-[#fff8e6] px-4 py-2.5 text-[12.5px] leading-[1.7] text-[#a86a00]">
+              当前未登录：只能查看已用申请单号绑定的报告。登录后可自动看到本人全部测评与检查报告。
+            </div>
+          )}
           {reportsLoading ? (
             <div className="flex items-center justify-center gap-2 py-20 text-[13px] text-[#999]">
               <Loader2 size={16} className="animate-spin" /> 正在加载报告…
@@ -3454,20 +3725,38 @@ export default function PatientPortalPage() {
               {assessmentReports.length > 0 && (
                 <>
                   <div className="px-4 pt-1 text-[12.5px] text-[#8b95a1]">测评报告</div>
-                  {assessmentReports.map((report) => {
-                    const createdText = report.createdAt ? String(report.createdAt).slice(0, 16).replace('T', ' ') : '';
+                  {assessmentGroups.map((group) => {
+                    const first = group[0];
+                    const createdText = first.createdAt ? String(first.createdAt).slice(0, 16).replace('T', ' ') : '';
+                    const isGroup = group.length > 1;
+                    const groupScales = group.map((item) => item.scaleName).join('\n');
                     return (
                       <button
-                        key={report.id}
+                        key={isGroup ? `group-${first.id}` : first.id}
                         type="button"
-                        onClick={() => { setActiveAssessmentReport(report); setActiveExamReport(null); setView('report-detail'); }}
+                        onClick={() => {
+                          setActiveAssessmentGroup(isGroup ? group : null);
+                          setActiveAssessmentReport(isGroup ? null : first);
+                          setActiveExamReport(null);
+                          setView('report-detail');
+                        }}
                         className="flex w-full items-start justify-between gap-3 bg-white px-4 py-3.5 text-left"
                       >
                         <div className="min-w-0">
-                          <div className="text-[15px] leading-[1.5] text-[#333]">{report.scaleName}</div>
-                          <div className="mt-1 text-[12px] text-[#999]">{createdText || '—'}{report.resultLevel ? ` · ${report.resultLevel}` : ''}</div>
+                          {isGroup ? (
+                            <>
+                              <div className="text-[15px] leading-[1.5] text-[#333]">综合测评报告<span className="ml-1 text-[12.5px]" style={{ color: '#2aa896' }}>（{group.length} 项量表）</span></div>
+                              <div className="mt-1 whitespace-pre-line text-[12px] leading-[1.6] text-[#999]">{groupScales}</div>
+                              <div className="mt-1 text-[12px] text-[#999]">{createdText || '—'}</div>
+                            </>
+                          ) : (
+                            <>
+                              <div className="text-[15px] leading-[1.5] text-[#333]">{first.scaleName}</div>
+                              <div className="mt-1 text-[12px] text-[#999]">{createdText || '—'}{first.resultLevel ? ` · ${first.resultLevel}` : ''}</div>
+                            </>
+                          )}
                         </div>
-                        <span className="shrink-0 rounded-full bg-[#e8f8f4] px-2 py-[2px] text-[11.5px] text-[#2aa896]">{report.totalScore} 分</span>
+                        <span className="shrink-0 rounded-full bg-[#e8f8f4] px-2 py-[2px] text-[11.5px] text-[#2aa896]">{isGroup ? `${group.length} 项` : `${first.totalScore} 分`}</span>
                         <ChevronRight size={16} className="mt-1 shrink-0 text-slate-300" />
                       </button>
                     );
@@ -3480,6 +3769,7 @@ export default function PatientPortalPage() {
                 const openDetail = () => {
                   setActiveExamReport(report);
                   setActiveAssessmentReport(null);
+                  setActiveAssessmentGroup(null);
                   setView('report-detail');
                 };
                 return (
@@ -3502,18 +3792,122 @@ export default function PatientPortalPage() {
     );
   }
 
+  if (view === 'report-detail' && activeAssessmentGroup && activeAssessmentGroup.length > 1) {
+    const group = [...activeAssessmentGroup].sort(
+      (a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime(),
+    );
+    const first = group[0];
+    const lastItem = group[group.length - 1];
+    const firstRecord = first as unknown as Record<string, unknown>;
+    const pickFrom = (record: Record<string, unknown>, keys: string[]): string => {
+      for (let i = 0; i < keys.length; i += 1) {
+        const value = record[keys[i]];
+        if (value !== undefined && value !== null && String(value).trim() !== '') return String(value).trim();
+      }
+      return '';
+    };
+    const groupGender = pickFrom(firstRecord, ['gender']) || patient?.gender || '';
+    const groupAge = pickFrom(firstRecord, ['age']) || (patient?.age ? String(patient.age) : '');
+    const groupDoctor = pickFrom(firstRecord, ['doctorName', 'reportDoctor', 'prescribingDoctor', 'creatorName']) || '乐可';
+    const groupDept = pickFrom(firstRecord, ['department', 'deptName', 'departmentName']) || '精神病学科';
+    const groupNo = `ZH${String(first.id || '').replace(/-/g, '').slice(0, 10).toUpperCase()}`;
+    const groupTime = lastItem?.createdAt ? String(lastItem.createdAt).slice(0, 19).replace('T', ' ') : '—';
+    const groupSummary = group
+      .map((item) => `${item.scaleName.replace(/（[^）]*）/g, '')} ${item.totalScore} 分${item.resultLevel ? `（${item.resultLevel}）` : ''}`)
+      .join('；');
+    const groupRow = (label: string, value: string) => (
+      <div className="flex items-start gap-1 text-[15px] leading-[1.9]">
+        <span
+          className="shrink-0 whitespace-nowrap text-[#8b95a1]"
+          style={{ width: '5em', display: 'inline-block', textAlign: 'justify', textAlignLast: 'justify' }}
+        >
+          {label.replace(/[：:]\s*$/, '')}
+        </span>
+        <span className="shrink-0 text-[#8b95a1]">：</span>
+        <span className="min-w-0 flex-1 break-words text-[#333]">{value || '—'}</span>
+      </div>
+    );
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
+          <PhoneHeader title="综合报告单" onBack={() => setView('reports')} />
+          <div className="bg-[#fff6e9] px-4 py-3 text-[13.5px] font-medium leading-[1.7] text-[#f08a24]">
+            此结果仅作参考，最终结果请参看纸质版报告
+          </div>
+          <div className="m-3 rounded-[4px] bg-white px-4 py-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+            <div className="text-center text-[20px] font-semibold leading-[1.45] text-[#222]">综合报告单（{group.length} 项）</div>
+            <div className="my-3 border-t border-dashed border-[#d9dde3]" />
+            {groupRow('就诊人：', patient?.name || '')}
+            {groupRow('性别：', groupGender)}
+            {groupRow('年龄：', groupAge)}
+            {groupRow('报告医生：', groupDoctor)}
+            {groupRow('检查科室：', groupDept)}
+            {groupRow('综合检查号：', groupNo)}
+            {groupRow('报告时间：', groupTime)}
+            <div className="my-3 border-t border-dashed border-[#d9dde3]" />
+            <div className="mt-1 text-[17px] font-semibold text-[#222]">测评结果</div>
+            <div className="mt-1 text-[14.5px] leading-[1.9] text-[#666]">{groupSummary}</div>
+            <div className="mt-3 space-y-2">
+              {group.map((item) => (
+                <div key={item.id} className="rounded-[4px] bg-[#f8fafb] px-3 py-2.5">
+                  <div className="flex items-start justify-between gap-3">
+                    <div className="min-w-0 text-[14px] leading-[1.6] text-[#333]">{item.scaleName}</div>
+                    <div className="shrink-0 text-[13.5px] font-semibold" style={{ color: '#2aa896' }}>
+                      {item.totalScore} 分{item.resultLevel ? ` · ${item.resultLevel}` : ''}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 text-[17px] font-semibold text-[#222]">诊断意见</div>
+            <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">
+              {group.map((item) => `${item.scaleName.replace(/（[^）]*）/g, '')}：${item.resultDiagnosis || '—'}`).join('\n')}
+            </div>
+            <div className="mt-4 text-[17px] font-semibold text-[#222]">建议</div>
+            <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">
+              {Array.from(new Set(group.map((item) => item.resultSuggestion || '—'))).join('\n')}
+            </div>
+            <div className="mt-5 border-t border-dashed border-[#d9dde3] pt-4">
+              <button
+                type="button"
+                onClick={() => setView('report-pdf-assess')}
+                className="flex w-full items-center justify-center rounded-[6px] py-3 text-[15px] font-medium text-white"
+                style={{ background: '#33c7ae' }}
+              >
+                查看PDF报告
+              </button>
+            </div>
+          </div>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
   if (view === 'report-detail') {
     const exam = activeExamReport;
     const assess = activeAssessmentReport;
     const plainText = (value?: string | null) => String(value || '').replace(/\\r/g, '').replace(/\\n/g, '\n');
     const dashed = <div className="my-3 border-t border-dashed border-[#d9dde3]" />;
-    const fieldRow = (leftLabel: string, leftValue: string, rightLabel: string, rightValue: string) => (
-      <div className="flex items-start gap-4 text-[15px] leading-[1.9]">
-        <div className="flex w-1/2 min-w-0"><span className="w-[68px] shrink-0 text-[#8b95a1]">{leftLabel}</span><span className="min-w-0 flex-1 break-words text-[#333]">{leftValue || '—'}</span></div>
-        <div className="flex w-1/2 min-w-0"><span className="w-[68px] shrink-0 text-[#8b95a1]">{rightLabel}</span><span className="min-w-0 flex-1 break-words text-[#333]">{rightValue || '—'}</span></div>
+    /* 字段名固定小方框 + 分散对齐（以最长标题为基准），各行冒号与内容左端严格对齐 */
+    const justifyLabel = (label: string, chars: number) => (
+      <>
+        <span
+          className="shrink-0 whitespace-nowrap text-[#8b95a1]"
+          style={{ width: `${chars}em`, display: 'inline-block', textAlign: 'justify', textAlignLast: 'justify' }}
+        >
+          {label.replace(/[：:]\s*$/, '')}
+        </span>
+        <span className="shrink-0 text-[#8b95a1]">：</span>
+      </>
+    );
+    const fieldRow = (label: string, value: string) => (
+      <div className="flex items-start gap-1 text-[15px] leading-[1.9]">
+        {justifyLabel(label, 4)}
+        <span className="min-w-0 flex-1 break-words text-[#333]">{value || '—'}</span>
       </div>
     );
-    const titleText = exam ? exam.examItem : assess ? assess.scaleName : '报告详情';
+    const titleText = exam ? exam.examItem : assess ? `${assess.scaleName}报告单` : '报告详情';
     const reportTimeText = exam
       ? (exam.resultTime ? String(exam.resultTime).slice(0, 19).replace('T', ' ') : '—')
       : (assess?.createdAt ? String(assess.createdAt).slice(0, 19).replace('T', ' ') : '—');
@@ -3529,35 +3923,120 @@ export default function PatientPortalPage() {
       }
       return '';
     };
-    const reportDoctorFinal = exam ? reportDoctor : (assessPick(['doctorName', 'reportDoctor', 'prescribingDoctor', 'creatorName']) || '—');
+    const reportDoctorFinal = exam ? reportDoctor : (assessPick(['doctorName', 'reportDoctor', 'prescribingDoctor', 'creatorName']) || '乐可');
     const reportDeptFinal = exam ? reportDept : (assessPick(['department', 'deptName', 'departmentName']) || '精神病学科');
     const reportNo = exam ? String(exam.id || '').slice(0, 12).toUpperCase() : (assessPick(['reportNo', 'examNo', 'requestNo']) || String(assess?.id || '').slice(0, 8).toUpperCase() || '—');
     const reportGender = exam ? (patient?.gender || '') : (assessPick(['gender']) || patient?.gender || '');
     const reportAge = exam ? (patient?.age ? String(patient.age) : '') : (assessPick(['age']) || (patient?.age ? String(patient.age) : ''));
     const resultText = exam ? plainText(exam.result) : '';
+    /* 检验报告：一行写完一个字段（标签不被折断），短字段两两并排，与院内纸质/微信端报告一致 */
+    const labRow = (label: string, value: string) => (
+      <div className="flex items-start gap-1 text-[15px] leading-[1.95]">
+        {justifyLabel(label, 6)}
+        <span className="min-w-0 flex-1 break-words text-[#333]">{value || '—'}</span>
+      </div>
+    );
+    const labRowPair = (label1: string, value1: string, label2: string, value2: string) => (
+      <div className="flex items-start">
+        <div className="flex w-1/2 min-w-0 items-start gap-1 text-[15px] leading-[1.95]">
+          {justifyLabel(label1, 4)}
+          <span className="min-w-0 flex-1 break-words text-[#333]">{value1 || '—'}</span>
+        </div>
+        <div className="flex w-1/2 min-w-0 items-start gap-1 text-[15px] leading-[1.95]">
+          {justifyLabel(label2, 4)}
+          <span className="min-w-0 flex-1 break-words text-[#333]">{value2 || '—'}</span>
+        </div>
+      </div>
+    );
+    const labTimeRaw = exam ? String(exam.resultTime || '') : '';
+    const labDate = labTimeRaw ? labTimeRaw.slice(0, 10) : '—';
+    const labClock = labTimeRaw.length >= 19 ? labTimeRaw.slice(11, 19) : '—';
+    const labItems: { name: string; value: string; ref: string }[] = (() => {
+      const raw = exam ? String(exam.result || '') : '';
+      const rows: { name: string; value: string; ref: string }[] = [];
+      raw.split(/\r?\n/).forEach((line) => {
+        const text = line.trim();
+        if (!text) return;
+        const parts = text.split(/\t|\s{2,}|[|｜]/).map((part) => part.trim()).filter(Boolean);
+        if (parts.length >= 2) rows.push({ name: parts[0], value: parts[1], ref: parts.slice(2).join(' ') });
+      });
+      return rows;
+    })();
+    const labTitle = exam ? (exam.examItem || '检验报告') : (assess ? `${assess.scaleName}报告单` : '报告详情');
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
-          <PhoneHeader title={exam ? '检查报告' : '测评报告'} onBack={() => setView('reports')} />
+          <PhoneHeader title={exam ? '检验报告' : '测评报告'} onBack={() => setView('reports')} />
           <div className="bg-[#fff6e9] px-4 py-3 text-[13.5px] font-medium leading-[1.7] text-[#f08a24]">
             此结果仅作参考，最终结果请参看纸质版报告
           </div>
+          {exam ? (
+            <div className="m-3 overflow-hidden rounded-[4px] bg-white px-4 py-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
+              <div className="text-center text-[20px] font-semibold leading-[1.45] text-[#222]">{labTitle}</div>
+              {dashed}
+              {labRowPair('就诊人：', exam.patientName || patient?.name || '', '性别：', reportGender)}
+              {labRowPair('年龄：', reportAge, '开方科室：', reportDeptFinal)}
+              {labRow('报告时间：', reportTimeText)}
+              {labRow('检查号：', reportNo)}
+              {labRow('检验项目名称：', exam.examItem)}
+              {labRow('标本类型名称：', exam.examCategory || '血清')}
+              {labRow('检验备注：', exam.clinicalIndication || '—')}
+              {labRow('报告日期：', labDate)}
+              {labRow('报告时间：', labClock)}
+              {labRow('审核者姓名：', exam.resultDoctor || '—')}
+              {labRow('报告备注：', '—')}
+              {labRow('报告号：', reportNo)}
+              {labRow('报告科室名称：', exam.departmentTo || exam.department || '医学检验科')}
+              {labRow('检验结果：', '—')}
+              {dashed}
+              <button
+                type="button"
+                onClick={() => setView('report-pdf')}
+                className="mt-1 h-[46px] w-full rounded-[4px] text-[16px] font-medium text-white"
+                style={{ background: '#33c7ae' }}
+              >
+                查看PDF报告
+              </button>
+              <div className="mt-3 flex items-center justify-between border-b border-[#eef0f3] pb-2 text-[14.5px] text-[#8b95a1]">
+                <span className="w-1/2">检查项目</span>
+                <span className="w-1/4 text-center">结果</span>
+                <span className="w-1/4 text-right">参考值</span>
+              </div>
+              {labItems.length > 0 ? (
+                labItems.map((item, index) => (
+                  <div key={`${item.name}-${index}`} className="flex items-start border-b border-[#f2f4f7] py-2.5 text-[15px] text-[#333]">
+                    <span className="w-1/2 break-words">{item.name}</span>
+                    <span className="w-1/4 text-center font-medium">{item.value || '—'}</span>
+                    <span className="w-1/4 break-words text-right text-[#666]">{item.ref || '—'}</span>
+                  </div>
+                ))
+              ) : (
+                <div className="py-4 text-center text-[13px] text-[#999]">
+                  {exam.status === 'resulted' ? '明细见PDF报告' : '报告尚未出具'}
+                </div>
+              )}
+              <div className="mt-3 text-center text-[12.5px]" style={{ color: '#2fc7b4' }}>
+                点击检查细项可查看历次对比
+              </div>
+            </div>
+          ) : (
           <div className="m-3 rounded-[4px] bg-white px-4 py-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
-            <div className="text-center text-[20px] font-semibold leading-[1.45] text-[#222]">{titleText}</div>
+            <div
+              className="whitespace-nowrap text-center font-semibold leading-[1.45] text-[#222]"
+              style={{ fontSize: titleText.length > 17 ? 15 : titleText.length > 13 ? 17 : 20 }}
+            >
+              {titleText}
+            </div>
             {dashed}
-            {fieldRow('就诊人：', exam ? (exam.patientName || patient?.name || '') : (patient?.name || ''), '性别：', reportGender)}
-            {fieldRow('年龄：', reportAge, '报告医生：', reportDoctorFinal)}
-            {fieldRow('检查科室：', reportDeptFinal, '检查号：', reportNo)}
-            {fieldRow('报告时间：', reportTimeText, '', '')}
+            {fieldRow('就诊人：', patient?.name || '')}
+            {fieldRow('性别：', reportGender)}
+            {fieldRow('年龄：', reportAge)}
+            {fieldRow('报告医生：', reportDoctorFinal)}
+            {fieldRow('检查科室：', reportDeptFinal)}
+            {fieldRow('检查号：', reportNo)}
+            {fieldRow('报告时间：', reportTimeText)}
             {dashed}
-            {exam ? (
-              <>
-                <div className="mt-1 text-[17px] font-semibold text-[#222]">诊断意见</div>
-                <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{resultText || (exam.status === 'resulted' ? '报告内容为空' : '报告尚未出具')}</div>
-                <div className="mt-4 text-[17px] font-semibold text-[#222]">检查结果</div>
-                <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{resultText || (exam.status === 'resulted' ? '报告内容为空' : '报告尚未出具')}</div>
-              </>
-            ) : assess ? (
+            {assess ? (
               <>
                 <div className="mt-1 text-[17px] font-semibold text-[#222]">测评结果</div>
                 <div className="mt-1 text-[14.5px] leading-[1.9] text-[#666]">总分 {assess.totalScore} 分{assess.resultLevel ? `，结果等级：${assess.resultLevel}` : ''}</div>
@@ -3565,10 +4044,178 @@ export default function PatientPortalPage() {
                 <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{assess.resultDiagnosis || '—'}</div>
                 <div className="mt-4 text-[17px] font-semibold text-[#222]">建议</div>
                 <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{assess.resultSuggestion || '—'}</div>
+                <div className="mt-5 border-t border-dashed border-[#d9dde3] pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setView('report-pdf-assess')}
+                    className="flex w-full items-center justify-center rounded-[6px] py-3 text-[15px] font-medium text-white"
+                    style={{ background: '#33c7ae' }}
+                  >
+                    查看PDF报告
+                  </button>
+                </div>
               </>
             ) : (
               <div className="py-10 text-center text-[13px] text-[#999]">未找到报告内容</div>
             )}
+          </div>
+          )}
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (
+    view === 'report-pdf-assess'
+    && (activeAssessmentReport || (activeAssessmentGroup && activeAssessmentGroup.length > 0))
+  ) {
+    const pdfItems = activeAssessmentReport
+      ? [activeAssessmentReport]
+      : [...(activeAssessmentGroup || [])].sort(
+        (a, b) => new Date(a.createdAt || 0).getTime() - new Date(b.createdAt || 0).getTime(),
+      );
+    const pdfHtml = buildAssessReportHtml({
+      items: pdfItems as unknown as PortalReportItem[],
+      patientName: patient?.name || '',
+      patientGender: patient?.gender || '',
+      patientAge: patient?.age ? String(patient.age) : '',
+      signName: '乐可',
+    });
+    const pdfDocTitle = pdfItems.length > 1 ? '心理测评结果报告单' : '心理测评报告单';
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[860px] bg-[#f5f6f8] pb-6">
+          <div className="sticky top-0 z-10 flex items-center gap-2 bg-white px-2 py-3 shadow-sm">
+            <button type="button" onClick={() => setView('report-detail')} className="flex h-8 w-8 items-center justify-center text-[#333]" aria-label="返回">
+              <span style={{ fontSize: 22, lineHeight: 1 }}>‹</span>
+            </button>
+            <div className="flex-1 truncate text-[16px] font-medium text-[#333]">{pdfItems.length > 1 ? '综合报告.pdf' : 'report.pdf'}</div>
+            <button
+              type="button"
+              onClick={() => printHtml(pdfHtml, { title: pdfDocTitle })}
+              className="rounded-[4px] px-3 py-1.5 text-[13px] font-medium text-white"
+              style={{ background: '#128f82' }}
+            >
+              打印 / 保存为PDF
+            </button>
+          </div>
+          <iframe
+            title={pdfDocTitle}
+            srcDoc={pdfHtml}
+            className="mx-auto my-3 block w-full max-w-[820px] bg-white"
+            style={{ height: 'calc(100vh - 78px)', border: 0 }}
+          />
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+  if (view === 'report-pdf' && activeExamReport) {
+    const exam = activeExamReport;
+    const timeRaw = String(exam.resultTime || '');
+    const reportDate = timeRaw ? timeRaw.slice(0, 10) : '—';
+    const reportClock = timeRaw.length >= 19 ? timeRaw.slice(11, 19) : '—';
+    const items: { name: string; value: string; ref: string }[] = (() => {
+      const rows: { name: string; value: string; ref: string }[] = [];
+      String(exam.result || '').split(/\r?\n/).forEach((line) => {
+        const text = line.trim();
+        if (!text) return;
+        const parts = text.split(/\t|\s{2,}|[|｜]/).map((part) => part.trim()).filter(Boolean);
+        if (parts.length >= 2) rows.push({ name: parts[0], value: parts[1], ref: parts.slice(2).join(' ') });
+      });
+      return rows;
+    })();
+    const headRow = (label1: string, value1: string, label2: string, value2: string) => (
+      <div className="flex border-b border-[#dfe3e8] text-[12.5px] leading-[1.9]">
+        <div className="flex w-1/2 border-r border-[#dfe3e8] px-2"><span className="w-[64px] shrink-0 text-[#666]">{label1}</span><span className="min-w-0 flex-1 break-words text-[#222]">{value1 || '—'}</span></div>
+        <div className="flex w-1/2 px-2"><span className="w-[64px] shrink-0 text-[#666]">{label2}</span><span className="min-w-0 flex-1 break-words text-[#222]">{value2 || '—'}</span></div>
+      </div>
+    );
+    const printableHtml = `<!doctype html><html><head><meta charset="utf-8"><title>${exam.examItem || '检验报告单'}</title>
+<style>
+@page{size:A4;margin:14mm 12mm}
+body{font-family:"SimSun","Songti SC",serif;color:#111;margin:0;padding:0}
+.hd{text-align:center;border-bottom:2px solid #111;padding-bottom:6px}
+.hd .t{font-size:22px;font-weight:700;letter-spacing:2px}
+.hd .e{font-size:9.5px;color:#444;letter-spacing:2px;margin-top:2px}
+.h2{text-align:center;font-size:16px;font-weight:700;margin:10px 0 6px;letter-spacing:1px}
+table{width:100%;border-collapse:collapse;font-size:11.5px}
+th,td{border:1px solid #333;padding:4px 6px;line-height:1.7;text-align:left}
+th{background:#f3f4f6;font-weight:600}
+.meta td{border:none;padding:2px 0}
+.foot{margin-top:10px;font-size:11px;line-height:1.9}
+</style></head><body>
+<div class="hd"><div class="t">奶龙国奶蛙市第一人民医院</div><div class="e">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div></div>
+<div class="h2">临床药学研究室检测报告单</div>
+<table class="meta"><tr><td>报告单号：${exam.id || '—'}</td><td>报告日期：${reportDate}</td><td>报告时间：${reportClock}</td></tr></table>
+<table>
+<tr><td>病人类别：${'住院'}</td><td>姓名：${exam.patientName || patient?.name || ''}</td><td>性别：${patient?.gender || ''}</td><td>年龄：${patient?.age || ''}岁</td></tr>
+<tr><td>科室：${exam.department || exam.departmentTo || ''}</td><td>病区：</td><td>床号：</td><td>登记号：${exam.id || ''}</td></tr>
+<tr><td colspan="2">申请时间：${reportDate} ${reportClock}</td><td colspan="2">送检医生：${exam.orderingDoctor || ''}</td></tr>
+<tr><td colspan="4">申请项目：${exam.examItem || ''}</td></tr>
+<tr><td colspan="4">临床诊断：${exam.clinicalIndication || ''}</td></tr>
+</table>
+<table style="margin-top:8px"><thead><tr><th style="width:34%">检验项目</th><th style="width:14%">缩写</th><th style="width:18%">结果</th><th style="width:14%">单位</th><th style="width:20%">参考值</th></tr></thead><tbody>
+${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '—' }]).map((it) => `<tr><td>${it.name}</td><td></td><td><b>${it.value || '—'}</b></td><td></td><td>${it.ref || '—'}</td></tr>`).join('')}
+</tbody></table>
+<div class="foot">备注：此结果仅作参考，最终结果请参看纸质版报告。<br/>报告科室：${exam.departmentTo || '临床药学研究室'}　　审核者：${exam.resultDoctor || '—'}　　报告时间：${reportDate} ${reportClock}</div>
+</body></html>`;
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-24">
+          <div className="sticky top-0 z-10 flex items-center gap-2 bg-white px-2 py-3 shadow-sm">
+            <button type="button" onClick={() => setView('report-detail')} className="flex h-8 w-8 items-center justify-center text-[#333]" aria-label="返回">
+              <span style={{ fontSize: 22, lineHeight: 1 }}>‹</span>
+            </button>
+            <div className="flex-1 truncate text-[16px] font-medium text-[#333]">report.pdf</div>
+          </div>
+          <div className="relative m-3 overflow-hidden rounded-[4px] bg-white px-4 py-5 shadow-[0_1px_4px_rgba(0,0,0,0.08)]">
+            <img src={labWatermark} alt="" aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 w-[300px] -translate-x-1/2 -translate-y-1/2 select-none opacity-60" />
+            <div className="relative">
+              <div className="flex items-center justify-center gap-2 border-b-2 border-[#111] pb-2">
+                <img src={nailongEmblem} alt="院徽" className="h-10 w-10 object-contain" />
+                <div className="text-center">
+                  <div className="text-[17px] font-bold leading-tight tracking-[1px] text-[#111]">奶龙国奶蛙市第一人民医院</div>
+                  <div className="mt-[2px] text-[8px] tracking-[0.6px] text-[#6b7280]">NAILONGGUO NAIWA CITY FIRST PEOPLE&apos;S HOSPITAL</div>
+                </div>
+              </div>
+              <div className="mt-3 text-center text-[15px] font-bold text-[#111]">临床药学研究室检测报告单</div>
+              <div className="mt-2 border border-[#dfe3e8]">
+                {headRow('报告单号：', String(exam.id || '—'), '报告日期：', reportDate)}
+                {headRow('姓名：', exam.patientName || patient?.name || '', '性别：', patient?.gender || '')}
+                {headRow('年龄：', patient?.age ? `${patient.age}岁` : '', '科室：', exam.department || exam.departmentTo || '')}
+                {headRow('申请项目：', exam.examItem || '', '审核者：', exam.resultDoctor || '—')}
+                {headRow('报告时间：', `${reportDate} ${reportClock}`, '备注：', '此结果仅作参考')}
+              </div>
+              <div className="mt-3 border border-[#dfe3e8]">
+                <div className="flex border-b border-[#dfe3e8] bg-[#f3f4f6] text-[12.5px] font-medium text-[#333]">
+                  <span className="w-[38%] px-2 py-1.5">检验项目</span>
+                  <span className="w-[22%] px-2 py-1.5 text-center">结果</span>
+                  <span className="w-[40%] px-2 py-1.5 text-right">参考值</span>
+                </div>
+                {(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '—' }]).map((item, index) => (
+                  <div key={`${item.name}-${index}`} className="flex border-b border-[#eef0f3] py-1.5 text-[12.5px] text-[#222]">
+                    <span className="w-[38%] break-words px-2">{item.name}</span>
+                    <span className="w-[22%] break-words px-2 text-center font-medium">{item.value || '—'}</span>
+                    <span className="w-[40%] break-words px-2 text-right">{item.ref || '—'}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="mt-3 text-[11.5px] leading-[1.8] text-[#666]">
+                备注：此结果仅作参考，最终结果请参看纸质版报告。
+              </div>
+            </div>
+          </div>
+          <div className="fixed bottom-0 left-1/2 w-full max-w-[460px] -translate-x-1/2 bg-white px-4 py-3 shadow-[0_-1px_6px_rgba(0,0,0,0.06)]">
+            <button
+              type="button"
+              onClick={() => printHtml(printableHtml, { title: exam.examItem || '检验报告' })}
+              className="h-[46px] w-full rounded-[4px] text-[16px] font-medium text-white"
+              style={{ background: '#33c7ae' }}
+            >
+              打印 / 保存为PDF
+            </button>
           </div>
         </div>
         {toastNode}
@@ -4321,7 +4968,7 @@ export default function PatientPortalPage() {
               </div>
               <div className="mt-6 space-y-3.5 text-[14px] text-[#374151]">
                 <div className="flex items-center gap-3"><Phone size={17} className="shrink-0 text-[#2aa896]" /> 0735-0000000</div>
-                <div className="flex items-center gap-3"><MapPin size={17} className="shrink-0 text-[#2aa896]" /> 奶蛙市健康路 1 号（精神卫生中心院区）</div>
+                <div className="flex items-center gap-3"><MapPin size={17} className="shrink-0 text-[#2aa896]" /> {HOSPITAL_ADDRESS}（精神卫生中心院区）</div>
               </div>
               <div className="my-5 h-px bg-[#ececec]" />
               <h2 className="flex items-center gap-2 text-[17px] font-bold text-[#1f2937]">
@@ -4344,9 +4991,11 @@ export default function PatientPortalPage() {
               <h2 className="flex items-center gap-2 text-[17px] font-bold text-[#1f2937]">
                 <span className="h-[7px] w-[7px] rounded-full bg-[#2aa896]" />本院介绍
               </h2>
-              <p className="mt-3 text-[13px] leading-[1.9] text-[#4b5563]">
-                奶龙国奶蛙市第一人民医院始建于 1958 年，是奶龙国卫生健康委预算管理医院，也是奶蛙市精神卫生中心依托单位。医院集医疗、教学、科研、预防、康复于一体，以精神心理专科为特色，开设精神科、临床心理科、心身医学科等亚专科门诊，承担全市精神障碍防治、心理健康促进与危机干预任务，是区域内三级甲等专科特色综合医院。
-              </p>
+              <div className="mt-3 space-y-2.5 text-[13px] leading-[1.9] text-[#4b5563]">
+                {HOSPITAL_INTRO_PARAGRAPHS.map((paragraph, index) => (
+                  <p key={index}>{paragraph}</p>
+                ))}
+              </div>
             </section>
           </div>
         </div>
@@ -4363,6 +5012,137 @@ export default function PatientPortalPage() {
             </button>
           </div>
         </nav>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'self-scales') {
+    const toggleSelfScale = (key: string) => {
+      setSelfScaleSelected((prev) => (prev.includes(key) ? prev.filter((item) => item !== key) : [...prev, key]));
+    };
+    const patientQuery = patient?.name ? `&pname=${encodeURIComponent(patient.name)}` : '';
+    const startSelfScales = () => {
+      const picked = selfScaleList.filter((item) => selfScaleSelected.includes(item.key)).map((item) => item.key);
+      if (picked.length === 0) return;
+      if (picked.length === 1) {
+        navigate(`/assessment/${picked[0]}?from=portal${patientQuery}`);
+        return;
+      }
+      navigate(`/assessment/${picked[0]}?batch=${encodeURIComponent(picked.join(','))}&from=portal${patientQuery}`);
+    };
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-[#333]">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-24">
+          <PhoneHeader title="自助量表检查" onBack={() => setView('home')} />
+          <div className="bg-white px-4 py-3 text-[12.5px] leading-[1.7] text-[#8a949e]">
+            可同时勾选多个量表，按提示逐一作答；全部完成后自动进入「报告查询」，多量表会合并为一份综合测评报告。
+          </div>
+          <div className="px-3 pb-2 pt-2">
+            <div className="flex h-[38px] items-center gap-2 rounded-full border border-[#e6eaee] bg-white px-3">
+              <Search size={15} className="shrink-0 text-[#9aa4ae]" />
+              <input
+                value={selfScaleKeyword}
+                onChange={(e) => setSelfScaleKeyword(e.target.value)}
+                placeholder="搜索量表名称 / 缩写，如 SDS、焦虑"
+                className="h-full min-w-0 flex-1 bg-transparent text-[13.5px] text-[#333] outline-none placeholder:text-[#b3bcc4]"
+              />
+              {selfScaleKeyword && (
+                <button type="button" onClick={() => setSelfScaleKeyword('')} className="shrink-0 text-[#9aa4ae]">
+                  <X size={15} />
+                </button>
+              )}
+            </div>
+            <div ref={selfScaleCatRef} className="no-scrollbar mt-2 flex gap-1.5 overflow-x-auto pb-1">
+              {[{ key: 'all', name: '全部' }, ...SCALE_CATEGORIES].map((cat) => {
+                const active = selfScaleCategory === cat.key;
+                return (
+                  <button
+                    key={cat.key}
+                    type="button"
+                    onClick={() => setSelfScaleCategory(cat.key)}
+                    className={`shrink-0 whitespace-nowrap rounded-full px-3 py-[5px] text-[12.5px] ${
+                      active ? 'border border-[#2f6bff] bg-[#2f6bff] text-white' : 'border border-[#e6eaee] bg-white text-[#5c6773]'
+                    }`}
+                  >
+                    {cat.name}
+                  </button>
+                );
+              })}
+            </div>
+            <div className="mt-1 flex items-center justify-between text-[11.5px] text-[#9aa4ae]">
+              <span>共 {selfScaleList.length} 个量表 · 当前 {selfScaleFiltered.length} 个</span>
+              <span>已勾选 {selfScaleSelected.length} 项</span>
+            </div>
+          </div>
+          <div className="mt-2 space-y-2 px-3">
+            {selfScaleFiltered.map((item) => {
+              const brief = scaleLibrary[item.key]?.briefIntro;
+              const checked = selfScaleSelected.includes(item.key);
+              const locked = Boolean(item.noQuestions);
+              /* 长篇版权人格量表（CPI/MCMI-IV/PAI）无公版替代，标注为「需到院评估」而非「暂未开放」 */
+              const referralOnly = locked && ['cpi', 'mcmi-4', 'pai'].includes(item.key);
+              const assessor = item.assessor ?? getScaleAssessor(item.name);
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  disabled={locked}
+                  onClick={() => toggleSelfScale(item.key)}
+                  className={`flex w-full items-center gap-3 rounded-[8px] border px-4 py-3.5 text-left transition-colors ${
+                    checked ? 'border-[#2f6bff] bg-[#f2f7ff]' : 'border-[#e6eaee] bg-white'
+                  } ${locked ? 'opacity-55' : ''}`}
+                >
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[15px] font-medium text-[#1f2937]">{item.name}</span>
+                      {assessor !== 'self' && (
+                        <span className="rounded-[2px] bg-[#eef4f8] px-1 py-[1px] text-[10px] text-[#5c7c93]">
+                          {SCALE_ASSESSOR_LABEL[assessor]}
+                        </span>
+                      )}
+                      {locked && (
+                        <span className="rounded-[2px] bg-[#f5f6f8] px-1 py-[1px] text-[10px] text-[#9aa4ae]">
+                          {referralOnly ? '需到院评估' : '暂未开放'}
+                        </span>
+                      )}
+                    </span>
+                    {brief && <span className="mt-1 block text-[12px] leading-[1.6] text-[#9aa4ae]">{brief}</span>}
+                  </span>
+                  <span
+                    className={`flex h-[20px] w-[20px] shrink-0 items-center justify-center rounded-full border ${
+                      checked ? 'border-[#2f6bff] bg-[#2f6bff] text-white' : 'border-[#d5dbe1] bg-white text-transparent'
+                    }`}
+                  >
+                    <Check size={13} strokeWidth={3} />
+                  </span>
+                </button>
+              );
+            })}
+            {selfScaleFiltered.length === 0 && (
+              <div className="py-16 text-center text-[13px] text-[#9aa4ae]">
+                {selfScaleList.length === 0 ? '暂无可自助作答的量表' : '没有匹配的量表，换个关键词或分类试试'}
+              </div>
+            )}
+          </div>
+        </div>
+        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#eef1f3] bg-white px-4 py-3">
+          <div className="mx-auto flex max-w-[460px] items-center gap-3">
+            <span className="text-[12.5px] text-[#8a949e]">
+              已选 <b className="text-[#2f6bff]">{selfScaleSelected.length}</b> 项
+            </span>
+            <button
+              type="button"
+              disabled={selfScaleSelected.length === 0}
+              onClick={startSelfScales}
+              className={`ml-auto h-[40px] rounded-full px-6 text-[14px] font-medium text-white ${
+                selfScaleSelected.length === 0 ? 'bg-[#c8d3db]' : 'bg-[#1fac93]'
+              }`}
+            >
+              开始测评
+            </button>
+          </div>
+        </div>
         {toastNode}
       </div>
     );
@@ -4415,15 +5195,6 @@ export default function PatientPortalPage() {
                 <ChevronRight size={17} className="text-[#b7bec6]" />
               </button>
             ))}
-          </div>
-          {patient ? (
-            <button type="button" onClick={logoutPortal} className="mt-4 h-[46px] w-full rounded-[3px] bg-white text-[16px] text-[#e15b5b]">退出登录</button>
-          ) : (
-            <button type="button" onClick={() => setView('login')} className="mt-4 h-[46px] w-full rounded-[3px] text-[16px] text-white" style={{ background: '#2fc7b4' }}>登录账号</button>
-          )}
-          <div className="mt-4 flex flex-col items-center gap-1 text-[10px] text-[#a5adb6]">
-            <span>{HOSPITAL_NAME} · 患者服务端</span>
-            <span>技术支持：医院信息中心</span>
           </div>
         </div>
         <nav className="fixed bottom-0 left-1/2 z-30 w-full max-w-[460px] -translate-x-1/2 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">

@@ -241,6 +241,7 @@ function allPresets(): PresetOrderItem[] {
   const seen = new Set<string>();
   const deduped: PresetOrderItem[] = [];
   for (const item of pool) {
+    if (!item.name || !String(item.name).trim()) continue;
     const key = `${item.type}|${normalizeText(item.name)}|${normalizeText(item.specification)}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -257,6 +258,33 @@ export function listPresetOrderItems(type?: string): PresetOrderItem[] {
 
 export function presetItemLabel(item: PresetOrderItem): string {
   return `${labelOf(item)}　¥${Number(item.price).toFixed(2)}/${item.unit}`;
+}
+
+/** 按关键词列表检索医院项目库（AI 不可用时的本地兜底推荐用）：命中关键词越多、名称越长越靠前 */
+export function searchPresetOrderItems(keywords: string[], type?: string, limit = 10): PresetOrderItem[] {
+  const words = keywords.map((w) => normalizeText(w)).filter((w) => w.length >= 2);
+  if (words.length === 0) return [];
+  const pool = type ? listPresetOrderItems(type) : allPresets();
+  const scored: Array<{ item: PresetOrderItem; score: number }> = [];
+  for (const item of pool) {
+    if (!item.name) continue;
+    let score = 0;
+    for (const w of words) {
+      if (item.searchText.includes(w) || normalizeText(item.name).includes(w)) score += 10 + w.length;
+    }
+    if (score > 0) scored.push({ item, score });
+  }
+  scored.sort((a, b) => b.score - a.score || a.item.name.length - b.item.name.length);
+  const out: PresetOrderItem[] = [];
+  const seen = new Set<string>();
+  for (const { item } of scored) {
+    const key = `${item.type}|${item.name}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+    if (out.length >= limit) break;
+  }
+  return out;
 }
 
 export function findPresetOrderItem(name: string, type?: string): PresetOrderItem | undefined {
@@ -340,7 +368,81 @@ export function emptyFeeTotals(): OrderFeeTotals {
   };
 }
 
-export function sumOrderFees(orders: Array<{ content?: string; orderCategory?: string; price?: number; status?: string }>): OrderFeeTotals {
+/* ============================ 长期医嘱按日计费 ============================
+   规则：长期医嘱（尤其护理/监护类，如「精神科防走失监护 每日一次」）按天累计计费，
+   开嘱当天算 1 天，之后每天 +1；停嘱当天仍计费，退药/作废不计费。
+   临时医嘱、一次性项目（检查/检验/手术/量表）仍按单次计费。 */
+
+const CANCEL_STATUS = new Set(['cancelled', 'void', 'canceled', '已作废', '作废']);
+const DAY_BILL_FREQ_RE = /(每日|每天|每晚|每晨|每\d+小时|分时段|持续|q\s*d|q\s*n|q\s*h|b\s*i\s*d|t\s*i\s*d|q\s*i\s*d|q\s*8h|q\s*12h|q\s*6h|q\s*4h|bid|tid|qid|qd|qn|q8h|q12h|q6h|q4h)/i;
+
+export interface DailyBillInput {
+  orderType?: string;
+  status?: string;
+  frequency?: string;
+  price?: number;
+  startTime?: string;
+  stopTime?: string;
+}
+
+/* 解析 'YYYY-MM-DD HH:mm' / ISO / 时间戳，取当天 0 点，避免时区与时分误差 */
+function parseOrderDate_(value?: string): Date | null {
+  if (!value) return null;
+  const text = String(value).trim();
+  const m = text.match(/^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/);
+  if (m) {
+    const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
+    return Number.isNaN(d.getTime()) ? null : d;
+  }
+  const parsed = new Date(text);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return new Date(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+}
+
+/* 是否按日计费：长期医嘱 + 每日频次 + 未作废 */
+export function isDailyBilledOrder(order: DailyBillInput): boolean {
+  const orderType = String(order.orderType || '').toLowerCase();
+  if (!(orderType === 'long_term' || orderType === 'long-term' || orderType === '长期')) return false;
+  if (CANCEL_STATUS.has(String(order.status || '').toLowerCase())) return false;
+  const freq = String(order.frequency || '');
+  /* 没有频次时：护理/监护类长期医嘱默认按日计费，其余按单次 */
+  if (!freq.trim() || freq.trim() === '-') return false;
+  return DAY_BILL_FREQ_RE.test(freq);
+}
+
+/* 已计费天数：开嘱日 ~ (停嘱日或今天)，两端都算，至少 1 天 */
+export function billedDayCount(order: DailyBillInput, today?: Date): number {
+  const start = parseOrderDate_(order.startTime);
+  if (!start) return 1;
+  const stop = parseOrderDate_(order.stopTime);
+  const now = today ? new Date(today.getFullYear(), today.getMonth(), today.getDate()) : (() => {
+    const d = new Date();
+    return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  })();
+  const end = stop && stop.getTime() < now.getTime() ? stop : now;
+  const days = Math.round((end.getTime() - start.getTime()) / 86400000) + 1;
+  return days > 0 ? days : 1;
+}
+
+/* 医嘱应计金额：按日计费的按 单价 × 天数，其余按单价单次 */
+export function orderAccruedAmount(order: DailyBillInput, today?: Date): number {
+  const price = Number(order.price) || 0;
+  if (price <= 0) return 0;
+  if (!isDailyBilledOrder(order)) return price;
+  const days = billedDayCount(order, today);
+  return Math.round(price * days * 100) / 100;
+}
+
+/* 列表用：{ amount, days }，便于界面展示「¥xx（N天）」 */
+export function orderAmountDetail(order: DailyBillInput, today?: Date): { amount: number; days: number; daily: boolean } {
+  const daily = isDailyBilledOrder(order);
+  const days = daily ? billedDayCount(order, today) : 1;
+  const price = Number(order.price) || 0;
+  const amount = daily ? Math.round(price * days * 100) / 100 : price;
+  return { amount, days, daily };
+}
+
+export function sumOrderFees(orders: Array<{ content?: string; orderCategory?: string; price?: number; status?: string; orderType?: string; startTime?: string; stopTime?: string; frequency?: string }>): OrderFeeTotals {
   const totals = emptyFeeTotals();
   for (const order of orders) {
     if (String(order.status || '') === 'cancelled') continue;
@@ -354,10 +456,19 @@ export function sumOrderFees(orders: Array<{ content?: string; orderCategory?: s
     };
     const type = typeMap[String(order.orderCategory || '')] || '其他';
     /* 历史医嘱落库时还没有价格字段：按医院预设价/药品包装价补齐，保证病案首页费用不漏项。 */
-    const price = Number(order.price) > 0
+    const basePrice = Number(order.price) > 0
       ? Number(order.price)
       : resolveOrderPrice(String(order.content || ''), type);
-    if (price <= 0) continue;
+    if (basePrice <= 0) continue;
+    /* 长期每日医嘱按已执行天数累计，避免病案首页费用只算一天 */
+    const price = orderAccruedAmount({
+      orderType: order.orderType,
+      status: order.status,
+      frequency: order.frequency,
+      price: basePrice,
+      startTime: order.startTime,
+      stopTime: order.stopTime,
+    });
     const bucket = orderFeeBucket(type, order.content);
     totals[bucket] += price;
     totals.total += price;

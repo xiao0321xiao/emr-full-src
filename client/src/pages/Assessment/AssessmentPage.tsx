@@ -42,6 +42,8 @@ export const AssessmentPage: React.FC = () => {
   const taskPatientGender = searchParams.get('gender')?.trim() ?? '';
   const taskPatientAge = searchParams.get('age')?.trim() ?? '';
   const clinicRecordNoParam = searchParams.get('clinicRecordNo')?.trim() ?? '';
+  /* 从患者端「自助量表检查」进入：答完自动回到患者端报告查询 */
+  const fromPatientPortal = searchParams.get('from') === 'portal';
   const staffMode = searchParams.get('staff') === '1' && Boolean(clinicRecordId);
   // 专属测评码（患者自助、无病历）答完仍只显示完成页，不展示报告；
   // 门诊病历里的评定（clinicRecordId）提交后必须进入报告页，否则“提交并生成报告”会停在完成页。
@@ -88,9 +90,10 @@ export const AssessmentPage: React.FC = () => {
     return name === scale.name ? scale : { ...scale, name };
   }, [scale, staffMode]);
 
+  const portalPname = (searchParams.get('pname') || '').trim();
   const [phase, setPhase] = useState<AssessmentPhase>('info');
   const [userInfo, setUserInfo] = useState<UserInfo>({
-    userName: '',
+    userName: portalPname,
     gender: '',
     age: '',
     department: '',
@@ -406,15 +409,6 @@ export const AssessmentPage: React.FC = () => {
     setPhase('quiz');
   }, []);
 
-  const handleComplete = useCallback(
-    (finalAnswers: number[], timestamps: number[]) => {
-      setAnswers(finalAnswers);
-      setAnswerTimestamps(timestamps);
-      void submitAssessment(finalAnswers, timestamps);
-    },
-    [],
-  );
-
   const submitAssessment = useCallback(
     async (finalAnswers: number[], timestamps: number[]) => {
       if (!scale) return;
@@ -483,8 +477,12 @@ export const AssessmentPage: React.FC = () => {
           if (hasNext && nextScale) {
             saveBatchState(nextState);
             setBatchState(nextState);
-            // 跳转到下一个量表，不带 batch 参数（进度已在 sessionStorage）
-            navigate(`/assessment/${nextScale}`);
+            /* 跳转下一个量表时把整批量表带在 URL 上：即使浏览器清掉 sessionStorage
+               （换标签、隐私模式、手机内存回收），也能按 URL 恢复队列继续作答，
+               不会退回单量表模式直接跳到报告页。 */
+            const batchQS = `batch=${encodeURIComponent(nextState.scales.join(','))}`;
+            const portalQS = fromPatientPortal ? `&from=portal${portalPname ? `&pname=${encodeURIComponent(portalPname)}` : ''}` : '';
+            navigate(`/assessment/${nextScale}?${batchQS}${portalQS}`);
             return;
           }
 
@@ -497,6 +495,14 @@ export const AssessmentPage: React.FC = () => {
             return;
           }
           const firstRecordId = nextState.recordIds[0] ?? response.id;
+          if (fromPatientPortal) {
+            /* 多量表全部答完：进「报告查询」，并直接把本批次的综合报告详情页打开
+               （ids 交给门户按 recordId 定位分组，避免只落到列表页让人再点一次） */
+            const idList = Array.from(new Set(nextState.recordIds.filter(Boolean)));
+            const query = idList.length > 1 ? `view=reports&ids=${encodeURIComponent(idList.join(','))}` : 'view=reports';
+            navigate(`/patient?${query}`);
+            return;
+          }
           const reportUrl = clinicRecordId
             ? `/report/${firstRecordId}?from=clinic&clinicRecordId=${encodeURIComponent(clinicRecordId)}&batchDone=1`
             : `/report/${firstRecordId}?from=assistant&batchDone=1`;
@@ -511,6 +517,10 @@ export const AssessmentPage: React.FC = () => {
         }
 
         // 单量表模式：跳转到报告页
+        if (fromPatientPortal) {
+          navigate('/patient?view=reports');
+          return;
+        }
         const reportUrl = clinicRecordId
           ? `/report/${response.id}?from=clinic&clinicRecordId=${encodeURIComponent(clinicRecordId)}`
           : `/report/${response.id}?from=assistant`;
@@ -536,7 +546,18 @@ export const AssessmentPage: React.FC = () => {
         submittingRef.current = false;
       }
     },
-     [scale, navigate, clinicRecordId, clinicRecordNo, batchState, assessmentCode, isExternalCodeOnly],
+     [scale, navigate, clinicRecordId, clinicRecordNo, batchState, assessmentCode, isExternalCodeOnly, fromPatientPortal, portalPname, taskId],
+  );
+
+  /* 必须放在 submitAssessment 之后并用它作依赖：放在前面且空依赖会锁住首次渲染的闭包
+     （batchState=null、scale=第一个量表），导致多量表只答第一个就跳报告页。 */
+  const handleComplete = useCallback(
+    (finalAnswers: number[], timestamps: number[]) => {
+      setAnswers(finalAnswers);
+      setAnswerTimestamps(timestamps);
+      void submitAssessment(finalAnswers, timestamps);
+    },
+    [submitAssessment],
   );
 
   const staffExitUrl = staffMode && clinicRecordId ? `/clinic/record/${clinicRecordId}` : '/';

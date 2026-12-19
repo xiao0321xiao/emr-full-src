@@ -1,0 +1,1586 @@
+[
+  {
+    "path": "/portal"
+  },
+  {
+    "path": "/"
+  },
+  {
+    "path": "/doctor-intro"
+  },
+  {
+    "path": "/assessment-home"
+  },
+  {
+    "path": "/assessment-batch/:batchId"
+  },
+  {
+    "path": "/assessment/:scaleKey"
+  },
+  {
+    "path": "/report/:recordId"
+  },
+  {
+    "path": "/report/combined"
+  },
+  {
+    "path": "/user/login"
+  },
+  {
+    "path": "/user/forgot-password"
+  },
+  {
+    "path": "/user/my-records"
+  },
+  {
+    "path": "/user/profile"
+  },
+  {
+    "path": "/admin/login"
+  },
+  {
+    "path": "/admin/records"
+  },
+  {
+    "path": "/admin/records/:id"
+  },
+  {
+    "path": "/admin/settings"
+  },
+  {
+    "path": "/admin/announcements"
+  },
+  {
+    "path": "/admin/dashboard"
+  },
+  {
+    "path": "/admin/tasks"
+  },
+  {
+    "path": "/admin/tasks/:taskId/records/:participantKey"
+  },
+  {
+    "path": "/admin/patients"
+  },
+  {
+    "path": "/admin/assessment-codes"
+  },
+  {
+    "path": "/admin/portal-requests"
+  },
+  {
+    "path": "/admin/clinic/records"
+  },
+  {
+    "path": "/admin/clinic/pending-assessments"
+  },
+  {
+    "path": "/admin/clinic/records/:id"
+  },
+  {
+    "path": "/admin"
+  },
+  {
+    "path": "/task/:taskId"
+  },
+  {
+    "path": "/task/:taskId/report"
+  },
+  {
+    "path": "/encyclopedia"
+  },
+  {
+    "path": "/encyclopedia/:diseaseKey"
+  },
+  {
+    "path": "/medication"
+  },
+  {
+    "path": "/medication/:drugKey"
+  },
+  {
+    "path": "/smart-select"
+  },
+  {
+    "path": "/smart-assess"
+  },
+  {
+    "path": "/smart-report"
+  },
+  {
+    "path": "/clinic"
+  },
+  {
+    "path": "/clinic/consult"
+  },
+  {
+    "path": "/clinic/consult/:editId"
+  },
+  {
+    "path": "/clinic/record/:id"
+  },
+  {
+    "path": "/clinic/my-records"
+  },
+  {
+    "path": "/clinic/assessment-task"
+  },
+  {
+    "path": "/clinic/report-mail"
+  },
+  {
+    "path": "/clinic/self-check"
+  },
+  {
+    "path": "/patient/*"
+  },
+  {
+    "path": "/his/login"
+  },
+  {
+    "path": "/his"
+  },
+  {
+    "path": "/his/dashboard"
+  },
+  {
+    "path": "/his/inpatient"
+  },
+  {
+    "path": "/his/inpatient/admission"
+  },
+  {
+    "path": "/his/inpatient/beds"
+  },
+  {
+    "path": "/his/inpatient/discharge"
+  },
+  {
+    "path": "/his/inpatient/transfer"
+  },
+  {
+    "path": "/his/outpatient/workstation"
+  },
+  {
+    "path": "/his/outpatient/clinic-records"
+  },
+  {
+    "path": "/his/doctor/orders"
+  },
+  {
+    "path": "/his/doctor/progress"
+  },
+  {
+    "path": "/his/nurse/execute"
+  },
+  {
+    "path": "/his/nurse/vital"
+  },
+  {
+    "path": "/his/nurse/nursing"
+  },
+  {
+    "path": "/his/nurse/bed-board"
+  },
+  {
+    "path": "/his/pharmacy/inventory"
+  },
+  {
+    "path": "/his/pharmacy/dispense"
+  },
+  {
+    "path": "/his/cashier/outpatient"
+  },
+  {
+    "path": "/his/cashier/deposit"
+  },
+  {
+    "path": "/his/cashier/daily-list"
+  },
+  {
+    "path": "/his/cashier/discharge-settle"
+  },
+  {
+    "path": "/his/exam/lab"
+  },
+  {
+    "path": "/his/exam/radiology"
+  },
+  {
+    "path": "/his/exam/ultrasound"
+  },
+  {
+    "path": "/his/exam/ecg"
+  },
+  {
+    "path": "/his/exam/endoscopy"
+  },
+  {
+    "path": "/his/exam/pathology"
+  },
+  {
+    "path": "/his/qc/clinic-records"
+  },
+  {
+    "path": "/his/record-home"
+  },
+  {
+    "path": "/his/documents"
+  },
+  {
+    "path": "/his/doctors"
+  },
+  {
+    "path": "/his/nurses"
+  },
+  {
+    "path": "/his/technicians"
+  },
+  {
+    "path": "/his/patients"
+  },
+  {
+    "path": "/his/platform/security"
+  },
+  {
+    "path": "/his/platform/users"
+  },
+  {
+    "path": "/his/platform/audit-log"
+  },
+  {
+    "path": "/his/platform/system-dict"
+  },
+  {
+    "path": "/his/platform/announcement"
+  },
+  {
+    "path": "/his/basic-data"
+  },
+  {
+    "path": "/his/basic/departments"
+  },
+  {
+    "path": "/his/basic/drug-dict"
+  },
+  {
+    "path": "/his/basic/treatment"
+  },
+  {
+    "path": "/his/basic/bed-dict"
+  },
+  {
+    "path": "/his/outpatient/triage"
+  },
+  {
+    "path": "/his/outpatient/prescription"
+  },
+  {
+    "path": "/his/registration"
+  },
+  {
+    "path": "/his/pharmacy/warehouse"
+  },
+  {
+    "path": "/his/pharmacy/warehouse/inbound"
+  },
+  {
+    "path": "/his/pharmacy/warehouse/outbound"
+  },
+  {
+    "path": "/his/exam"
+  },
+  {
+    "path": "/his/emergency"
+  },
+  {
+    "path": "/his/emergency/triage"
+  },
+  {
+    "path": "/his/finance"
+  },
+  {
+    "path": "/his/finance/dashboard"
+  },
+  {
+    "path": "/his/bed-management"
+  },
+  {
+    "path": "/his/emr-entry"
+  },
+  {
+    "path": "/his/surgery-management"
+  },
+  {
+    "path": "/his/email/templates"
+  },
+  {
+    "path": "/his/email/logs"
+  },
+  {
+    "path": "/his/email/patients"
+  },
+  {
+    "path": "/his/email/rules"
+  },
+  {
+    "path": "/his/integration"
+  },
+  {
+    "path": "/his/integration/api-doc"
+  },
+  {
+    "path": "/his/integration/insurance"
+  },
+  {
+    "path": "/his/integration/operation-log"
+  },
+  {
+    "path": "/his/integration/api-manage"
+  },
+  {
+    "path": "/hospital"
+  },
+  {
+    "path": "/hospital/outpatient"
+  },
+  {
+    "path": "/hospital/inpatient-station"
+  },
+  {
+    "path": "/hospital/inpatient-station/doc-center"
+  },
+  {
+    "path": "/hospital/inpatient-station/admission"
+  },
+  {
+    "path": "/hospital/inpatient-station/list"
+  },
+  {
+    "path": "/hospital/inpatient-station/beds"
+  },
+  {
+    "path": "/hospital/inpatient-station/discharge"
+  },
+  {
+    "path": "/hospital/inpatient-station/transfer"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr"
+  },
+  {
+    "path": "/hospital/inpatient-station/course-record"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/first-course"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/inpatient-record"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/preop-summary"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/surgery-note"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/postop-course"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/discussion"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/shift"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/death-record"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/daily-course"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/rounds"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/admission-note"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/discharge-summary"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/discharge-diagnosis"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/record-home"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/consent/surgery"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/consent/anesthesia"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/consent/special"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/consent/self-pay"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/consent/critical"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/consent/involuntary"
+  },
+  {
+    "path": "/hospital/inpatient-station/emr/consent/narcotics"
+  },
+  {
+    "path": "/hospital/inpatient-station/orders"
+  },
+  {
+    "path": "/hospital/inpatient-station/orders/long-term"
+  },
+  {
+    "path": "/hospital/inpatient-station/orders/temporary"
+  },
+  {
+    "path": "/hospital/inpatient-station/orders/execution"
+  },
+  {
+    "path": "/hospital/inpatient-station/prescription"
+  },
+  {
+    "path": "/hospital/emr"
+  },
+  {
+    "path": "/hospital/emr/dashboard"
+  },
+  {
+    "path": "/hospital/emr/outpatient"
+  },
+  {
+    "path": "/hospital/emr/outpatient/new"
+  },
+  {
+    "path": "/hospital/emr/outpatient/list"
+  },
+  {
+    "path": "/hospital/emr/outpatient/templates"
+  },
+  {
+    "path": "/hospital/emr/inpatient"
+  },
+  {
+    "path": "/hospital/emr/inpatient/admission"
+  },
+  {
+    "path": "/hospital/emr/inpatient/readmission"
+  },
+  {
+    "path": "/hospital/emr/inpatient/record"
+  },
+  {
+    "path": "/hospital/emr/inpatient/first-course"
+  },
+  {
+    "path": "/hospital/emr/inpatient/preop-summary"
+  },
+  {
+    "path": "/hospital/emr/inpatient/postop-course"
+  },
+  {
+    "path": "/hospital/emr/inpatient/daily-course"
+  },
+  {
+    "path": "/hospital/emr/inpatient/rounds"
+  },
+  {
+    "path": "/hospital/emr/inpatient/discussion"
+  },
+  {
+    "path": "/hospital/emr/inpatient/course-record"
+  },
+  {
+    "path": "/hospital/emr/inpatient/shift"
+  },
+  {
+    "path": "/hospital/emr/inpatient/transfer"
+  },
+  {
+    "path": "/hospital/emr/inpatient/surgery"
+  },
+  {
+    "path": "/hospital/emr/inpatient/anesthesia"
+  },
+  {
+    "path": "/hospital/emr/inpatient/discharge-summary"
+  },
+  {
+    "path": "/hospital/emr/inpatient/death"
+  },
+  {
+    "path": "/hospital/emr/inpatient/death-discussion"
+  },
+  {
+    "path": "/hospital/emr/orders"
+  },
+  {
+    "path": "/hospital/emr/orders/long-term"
+  },
+  {
+    "path": "/hospital/emr/orders/temporary"
+  },
+  {
+    "path": "/hospital/emr/orders/prescription"
+  },
+  {
+    "path": "/hospital/emr/orders/execution"
+  },
+  {
+    "path": "/hospital/emr/outpatient-prescription"
+  },
+  {
+    "path": "/hospital/emr/consent/surgery"
+  },
+  {
+    "path": "/hospital/emr/consent/anesthesia"
+  },
+  {
+    "path": "/hospital/emr/consent/special"
+  },
+  {
+    "path": "/hospital/emr/consent/self-pay"
+  },
+  {
+    "path": "/hospital/emr/consent/critical"
+  },
+  {
+    "path": "/hospital/emr/consent/involuntary"
+  },
+  {
+    "path": "/hospital/emr/consent/narcotics"
+  },
+  {
+    "path": "/hospital/emr/outpatient-docs"
+  },
+  {
+    "path": "/hospital/emr/outpatient-docs/:docId"
+  },
+  {
+    "path": "/hospital/emr/outpatient-docs/:docId/new"
+  },
+  {
+    "path": "/hospital/emr/outpatient-docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/emr/inpatient-docs"
+  },
+  {
+    "path": "/hospital/emr/inpatient-docs/:docId"
+  },
+  {
+    "path": "/hospital/emr/inpatient-docs/:docId/new"
+  },
+  {
+    "path": "/hospital/emr/inpatient-docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/emr/specialty-docs"
+  },
+  {
+    "path": "/hospital/emr/specialty-docs/:docId"
+  },
+  {
+    "path": "/hospital/emr/specialty-docs/:docId/new"
+  },
+  {
+    "path": "/hospital/emr/specialty-docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/emr/consent-docs"
+  },
+  {
+    "path": "/hospital/emr/consent-docs/:docId"
+  },
+  {
+    "path": "/hospital/emr/consent-docs/:docId/new"
+  },
+  {
+    "path": "/hospital/emr/consent-docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/emr/orders-docs"
+  },
+  {
+    "path": "/hospital/emr/orders-docs/:docId"
+  },
+  {
+    "path": "/hospital/emr/orders-docs/:docId/new"
+  },
+  {
+    "path": "/hospital/emr/orders-docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/emr/center"
+  },
+  {
+    "path": "/hospital/emr/center/:docId"
+  },
+  {
+    "path": "/hospital/emr/center/:docId/new"
+  },
+  {
+    "path": "/hospital/emr/center/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/emr/workbench"
+  },
+  {
+    "path": "/hospital/emr/quality/list"
+  },
+  {
+    "path": "/hospital/emr/quality/defect"
+  },
+  {
+    "path": "/hospital/emr/quality/archive"
+  },
+  {
+    "path": "/hospital/emr/quality/final"
+  },
+  {
+    "path": "/hospital/emr/consultation"
+  },
+  {
+    "path": "/hospital/emr/search/patient"
+  },
+  {
+    "path": "/hospital/emr/search/diagnosis"
+  },
+  {
+    "path": "/hospital/emr/search/department"
+  },
+  {
+    "path": "/hospital/emr/templates"
+  },
+  {
+    "path": "/hospital/emr/templates/new"
+  },
+  {
+    "path": "/hospital/emr/templates/:templateId"
+  },
+  {
+    "path": "/hospital/lis"
+  },
+  {
+    "path": "/hospital/lis/dashboard"
+  },
+  {
+    "path": "/hospital/lis/specimen"
+  },
+  {
+    "path": "/hospital/lis/report"
+  },
+  {
+    "path": "/hospital/lis/qc"
+  },
+  {
+    "path": "/hospital/lis/query/history"
+  },
+  {
+    "path": "/hospital/lis/query/statistics"
+  },
+  {
+    "path": "/hospital/lis/lab-reports"
+  },
+  {
+    "path": "/hospital/lis/lab-reports/:docId"
+  },
+  {
+    "path": "/hospital/lis/lab-reports/:docId/new"
+  },
+  {
+    "path": "/hospital/lis/lab-reports/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/lis/lab-qc-docs"
+  },
+  {
+    "path": "/hospital/lis/lab-qc-docs/:docId"
+  },
+  {
+    "path": "/hospital/lis/lab-qc-docs/:docId/new"
+  },
+  {
+    "path": "/hospital/lis/lab-qc-docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/pacs"
+  },
+  {
+    "path": "/hospital/pacs/dashboard"
+  },
+  {
+    "path": "/hospital/pacs/study-list"
+  },
+  {
+    "path": "/hospital/pacs/viewer"
+  },
+  {
+    "path": "/hospital/pacs/report"
+  },
+  {
+    "path": "/hospital/pacs/imaging-reports"
+  },
+  {
+    "path": "/hospital/pacs/imaging-reports/:docId"
+  },
+  {
+    "path": "/hospital/pacs/imaging-reports/:docId/new"
+  },
+  {
+    "path": "/hospital/pacs/imaging-reports/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/pacs/pathology-docs"
+  },
+  {
+    "path": "/hospital/pacs/pathology-docs/:docId"
+  },
+  {
+    "path": "/hospital/pacs/pathology-docs/:docId/new"
+  },
+  {
+    "path": "/hospital/pacs/pathology-docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/pacs/contrast-docs"
+  },
+  {
+    "path": "/hospital/pacs/contrast-docs/:docId"
+  },
+  {
+    "path": "/hospital/pacs/contrast-docs/:docId/new"
+  },
+  {
+    "path": "/hospital/pacs/contrast-docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/pacs/nuclear-med-docs"
+  },
+  {
+    "path": "/hospital/pacs/nuclear-med-docs/:docId"
+  },
+  {
+    "path": "/hospital/pacs/nuclear-med-docs/:docId/new"
+  },
+  {
+    "path": "/hospital/pacs/nuclear-med-docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/pacs/radiotherapy-docs"
+  },
+  {
+    "path": "/hospital/pacs/radiotherapy-docs/:docId"
+  },
+  {
+    "path": "/hospital/pacs/radiotherapy-docs/:docId/new"
+  },
+  {
+    "path": "/hospital/pacs/radiotherapy-docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/pacs/endoscopy-docs"
+  },
+  {
+    "path": "/hospital/pacs/endoscopy-docs/:docId"
+  },
+  {
+    "path": "/hospital/pacs/endoscopy-docs/:docId/new"
+  },
+  {
+    "path": "/hospital/pacs/endoscopy-docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/pacs/cssd-docs"
+  },
+  {
+    "path": "/hospital/pacs/cssd-docs/:docId"
+  },
+  {
+    "path": "/hospital/pacs/cssd-docs/:docId/new"
+  },
+  {
+    "path": "/hospital/pacs/cssd-docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/pacs/hbo-docs"
+  },
+  {
+    "path": "/hospital/pacs/hbo-docs/:docId"
+  },
+  {
+    "path": "/hospital/pacs/hbo-docs/:docId/new"
+  },
+  {
+    "path": "/hospital/pacs/hbo-docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/ris"
+  },
+  {
+    "path": "/hospital/ris/dashboard"
+  },
+  {
+    "path": "/hospital/ris/appointment"
+  },
+  {
+    "path": "/hospital/ris/registration"
+  },
+  {
+    "path": "/hospital/ris/report"
+  },
+  {
+    "path": "/hospital/nis"
+  },
+  {
+    "path": "/hospital/nis/dashboard"
+  },
+  {
+    "path": "/hospital/nis/patient-list"
+  },
+  {
+    "path": "/hospital/nis/order-execute"
+  },
+  {
+    "path": "/hospital/nis/nursing-doc"
+  },
+  {
+    "path": "/hospital/nis/vital-signs"
+  },
+  {
+    "path": "/hospital/nis/nursing-docs"
+  },
+  {
+    "path": "/hospital/nis/nursing-docs/:docId"
+  },
+  {
+    "path": "/hospital/nis/nursing-docs/:docId/new"
+  },
+  {
+    "path": "/hospital/nis/nursing-docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/nis/schedule"
+  },
+  {
+    "path": "/hospital/nis/quality"
+  },
+  {
+    "path": "/hospital/nis/performance"
+  },
+  {
+    "path": "/hospital/or"
+  },
+  {
+    "path": "/hospital/or/dashboard"
+  },
+  {
+    "path": "/hospital/or/schedule"
+  },
+  {
+    "path": "/hospital/or/anesthesia"
+  },
+  {
+    "path": "/hospital/or/billing"
+  },
+  {
+    "path": "/hospital/or/consumables"
+  },
+  {
+    "path": "/hospital/or/rooms"
+  },
+  {
+    "path": "/hospital/or/surgery-request"
+  },
+  {
+    "path": "/hospital/or/surgery-requests"
+  },
+  {
+    "path": "/hospital/or/preop-visit"
+  },
+  {
+    "path": "/hospital/or/surgery-record"
+  },
+  {
+    "path": "/hospital/or/pacu"
+  },
+  {
+    "path": "/hospital/or/surgery-docs"
+  },
+  {
+    "path": "/hospital/or/surgery-docs/:docId"
+  },
+  {
+    "path": "/hospital/or/surgery-docs/:docId/new"
+  },
+  {
+    "path": "/hospital/or/surgery-docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/or/statistics"
+  },
+  {
+    "path": "/hospital/icu"
+  },
+  {
+    "path": "/hospital/icu/dashboard"
+  },
+  {
+    "path": "/hospital/icu/monitor"
+  },
+  {
+    "path": "/hospital/icu/nursing"
+  },
+  {
+    "path": "/hospital/icu/orders"
+  },
+  {
+    "path": "/hospital/icu/scores"
+  },
+  {
+    "path": "/hospital/icu/patients"
+  },
+  {
+    "path": "/hospital/icu/handover"
+  },
+  {
+    "path": "/hospital/icu/infection"
+  },
+  {
+    "path": "/hospital/icu/equipment"
+  },
+  {
+    "path": "/hospital/icu/docs"
+  },
+  {
+    "path": "/hospital/icu/docs/:docId"
+  },
+  {
+    "path": "/hospital/icu/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/icu/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/pis"
+  },
+  {
+    "path": "/hospital/pis/dashboard"
+  },
+  {
+    "path": "/hospital/pis/review"
+  },
+  {
+    "path": "/hospital/pis/dispense"
+  },
+  {
+    "path": "/hospital/pis/inventory"
+  },
+  {
+    "path": "/hospital/pis/stocktake"
+  },
+  {
+    "path": "/hospital/pis/special"
+  },
+  {
+    "path": "/hospital/pis/drug-catalog"
+  },
+  {
+    "path": "/hospital/pis/outpatient"
+  },
+  {
+    "path": "/hospital/pis/inpatient"
+  },
+  {
+    "path": "/hospital/pis/report"
+  },
+  {
+    "path": "/hospital/pis/pharmacy-docs"
+  },
+  {
+    "path": "/hospital/pis/pharmacy-docs/:docId"
+  },
+  {
+    "path": "/hospital/pis/pharmacy-docs/:docId/new"
+  },
+  {
+    "path": "/hospital/pis/pharmacy-docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/hrp"
+  },
+  {
+    "path": "/hospital/hrp/dashboard"
+  },
+  {
+    "path": "/hospital/hrp/hr"
+  },
+  {
+    "path": "/hospital/hrp/finance"
+  },
+  {
+    "path": "/hospital/hrp/material"
+  },
+  {
+    "path": "/hospital/hrp/inventory"
+  },
+  {
+    "path": "/hospital/hrp/purchase"
+  },
+  {
+    "path": "/hospital/hrp/warehouse"
+  },
+  {
+    "path": "/hospital/hrp/equipment"
+  },
+  {
+    "path": "/hospital/hrp/cost"
+  },
+  {
+    "path": "/hospital/hrp/hr/staff"
+  },
+  {
+    "path": "/hospital/hrp/hr/attendance"
+  },
+  {
+    "path": "/hospital/hrp/hr/salary"
+  },
+  {
+    "path": "/hospital/hrp/finance/revenue"
+  },
+  {
+    "path": "/hospital/hrp/finance/expense"
+  },
+  {
+    "path": "/hospital/hrp/finance/report"
+  },
+  {
+    "path": "/hospital/hrp/admin-docs"
+  },
+  {
+    "path": "/hospital/hrp/admin-docs/:docId"
+  },
+  {
+    "path": "/hospital/hrp/admin-docs/:docId/new"
+  },
+  {
+    "path": "/hospital/hrp/admin-docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/hrp/charge-desk"
+  },
+  {
+    "path": "/hospital/insurance"
+  },
+  {
+    "path": "/hospital/insurance/dashboard"
+  },
+  {
+    "path": "/hospital/insurance/settlement"
+  },
+  {
+    "path": "/hospital/insurance/audit"
+  },
+  {
+    "path": "/hospital/insurance/remote"
+  },
+  {
+    "path": "/hospital/insurance/catalog"
+  },
+  {
+    "path": "/hospital/insurance/report"
+  },
+  {
+    "path": "/hospital/insurance/policy"
+  },
+  {
+    "path": "/hospital/insurance/docs"
+  },
+  {
+    "path": "/hospital/insurance/docs/:docId"
+  },
+  {
+    "path": "/hospital/insurance/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/insurance/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/records"
+  },
+  {
+    "path": "/hospital/records/docs"
+  },
+  {
+    "path": "/hospital/records/docs/:docId"
+  },
+  {
+    "path": "/hospital/records/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/records/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/quality"
+  },
+  {
+    "path": "/hospital/infection"
+  },
+  {
+    "path": "/hospital/infection/dashboard"
+  },
+  {
+    "path": "/hospital/infection/surveillance"
+  },
+  {
+    "path": "/hospital/infection/report"
+  },
+  {
+    "path": "/hospital/infection/antibiotic"
+  },
+  {
+    "path": "/hospital/infection/outbreak"
+  },
+  {
+    "path": "/hospital/infection/hand-hygiene"
+  },
+  {
+    "path": "/hospital/infection/targeted"
+  },
+  {
+    "path": "/hospital/infection/environment"
+  },
+  {
+    "path": "/hospital/infection/training"
+  },
+  {
+    "path": "/hospital/infection/report-docs"
+  },
+  {
+    "path": "/hospital/infection/report-docs/:docId"
+  },
+  {
+    "path": "/hospital/infection/report-docs/:docId/new"
+  },
+  {
+    "path": "/hospital/infection/report-docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/transfusion"
+  },
+  {
+    "path": "/hospital/transfusion/dashboard"
+  },
+  {
+    "path": "/hospital/transfusion/transfusion-docs"
+  },
+  {
+    "path": "/hospital/transfusion/blood-requests"
+  },
+  {
+    "path": "/hospital/transfusion/transfusion-docs/:docId"
+  },
+  {
+    "path": "/hospital/transfusion/transfusion-docs/:docId/new"
+  },
+  {
+    "path": "/hospital/transfusion/transfusion-docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/dialysis"
+  },
+  {
+    "path": "/hospital/dialysis/docs"
+  },
+  {
+    "path": "/hospital/dialysis/docs/:docId"
+  },
+  {
+    "path": "/hospital/dialysis/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/dialysis/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/emergency"
+  },
+  {
+    "path": "/hospital/emergency/docs"
+  },
+  {
+    "path": "/hospital/emergency/docs/:docId"
+  },
+  {
+    "path": "/hospital/emergency/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/emergency/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/obstetrics"
+  },
+  {
+    "path": "/hospital/obstetrics/docs"
+  },
+  {
+    "path": "/hospital/obstetrics/docs/:docId"
+  },
+  {
+    "path": "/hospital/obstetrics/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/obstetrics/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/newborn"
+  },
+  {
+    "path": "/hospital/newborn/docs"
+  },
+  {
+    "path": "/hospital/newborn/docs/:docId"
+  },
+  {
+    "path": "/hospital/newborn/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/newborn/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/dental"
+  },
+  {
+    "path": "/hospital/dental/docs"
+  },
+  {
+    "path": "/hospital/dental/docs/:docId"
+  },
+  {
+    "path": "/hospital/dental/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/dental/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/ophthalmology"
+  },
+  {
+    "path": "/hospital/ophthalmology/docs"
+  },
+  {
+    "path": "/hospital/ophthalmology/docs/:docId"
+  },
+  {
+    "path": "/hospital/ophthalmology/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/ophthalmology/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/rehab"
+  },
+  {
+    "path": "/hospital/rehab/docs"
+  },
+  {
+    "path": "/hospital/rehab/docs/:docId"
+  },
+  {
+    "path": "/hospital/rehab/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/rehab/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/tcm"
+  },
+  {
+    "path": "/hospital/tcm/docs"
+  },
+  {
+    "path": "/hospital/tcm/docs/:docId"
+  },
+  {
+    "path": "/hospital/tcm/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/tcm/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/nutrition"
+  },
+  {
+    "path": "/hospital/nutrition/docs"
+  },
+  {
+    "path": "/hospital/nutrition/docs/:docId"
+  },
+  {
+    "path": "/hospital/nutrition/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/nutrition/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/psychology"
+  },
+  {
+    "path": "/hospital/psychology/docs"
+  },
+  {
+    "path": "/hospital/psychology/docs/:docId"
+  },
+  {
+    "path": "/hospital/psychology/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/psychology/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/physical"
+  },
+  {
+    "path": "/hospital/physical-exam"
+  },
+  {
+    "path": "/hospital/physical-exam/docs"
+  },
+  {
+    "path": "/hospital/physical-exam/docs/:docId"
+  },
+  {
+    "path": "/hospital/physical-exam/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/physical-exam/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/oa"
+  },
+  {
+    "path": "/hospital/oa/dashboard"
+  },
+  {
+    "path": "/hospital/oa/document"
+  },
+  {
+    "path": "/hospital/oa/approval"
+  },
+  {
+    "path": "/hospital/oa/notice"
+  },
+  {
+    "path": "/hospital/oa/attendance"
+  },
+  {
+    "path": "/hospital/oa/contacts"
+  },
+  {
+    "path": "/hospital/appointment"
+  },
+  {
+    "path": "/hospital/appointment/dashboard"
+  },
+  {
+    "path": "/hospital/appointment/schedule"
+  },
+  {
+    "path": "/hospital/appointment/records"
+  },
+  {
+    "path": "/hospital/appointment/doctors"
+  },
+  {
+    "path": "/hospital/appointment/stats"
+  },
+  {
+    "path": "/hospital/appointment/patients"
+  },
+  {
+    "path": "/hospital/appointment/no-show"
+  },
+  {
+    "path": "/hospital/appointment/portal-config"
+  },
+  {
+    "path": "/hospital/appointment/portal-accounts"
+  },
+  {
+    "path": "/hospital/medical-affairs"
+  },
+  {
+    "path": "/hospital/medical-affairs/docs"
+  },
+  {
+    "path": "/hospital/medical-affairs/docs/:docId"
+  },
+  {
+    "path": "/hospital/medical-affairs/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/medical-affairs/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/research-ethics"
+  },
+  {
+    "path": "/hospital/research-ethics/docs"
+  },
+  {
+    "path": "/hospital/research-ethics/docs/:docId"
+  },
+  {
+    "path": "/hospital/research-ethics/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/research-ethics/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/organ-transplant"
+  },
+  {
+    "path": "/hospital/organ-transplant/docs"
+  },
+  {
+    "path": "/hospital/organ-transplant/docs/:docId"
+  },
+  {
+    "path": "/hospital/organ-transplant/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/organ-transplant/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/hospice"
+  },
+  {
+    "path": "/hospital/hospice/docs"
+  },
+  {
+    "path": "/hospital/hospice/docs/:docId"
+  },
+  {
+    "path": "/hospital/hospice/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/hospice/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/day-surgery"
+  },
+  {
+    "path": "/hospital/day-surgery/docs"
+  },
+  {
+    "path": "/hospital/day-surgery/docs/:docId"
+  },
+  {
+    "path": "/hospital/day-surgery/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/day-surgery/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/equipment"
+  },
+  {
+    "path": "/hospital/equipment/docs"
+  },
+  {
+    "path": "/hospital/equipment/docs/:docId"
+  },
+  {
+    "path": "/hospital/equipment/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/equipment/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/emergency-mgmt"
+  },
+  {
+    "path": "/hospital/emergency-mgmt/docs"
+  },
+  {
+    "path": "/hospital/emergency-mgmt/docs/:docId"
+  },
+  {
+    "path": "/hospital/emergency-mgmt/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/emergency-mgmt/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/pathology"
+  },
+  {
+    "path": "/hospital/pathology/docs"
+  },
+  {
+    "path": "/hospital/pathology/docs/:docId"
+  },
+  {
+    "path": "/hospital/pathology/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/pathology/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/gynecology"
+  },
+  {
+    "path": "/hospital/gynecology/docs"
+  },
+  {
+    "path": "/hospital/gynecology/docs/:docId"
+  },
+  {
+    "path": "/hospital/gynecology/docs/:docId/new"
+  },
+  {
+    "path": "/hospital/gynecology/docs/:docId/:recordId"
+  },
+  {
+    "path": "/hospital/kiosk"
+  },
+  {
+    "path": "/hospital/kiosk/home"
+  },
+  {
+    "path": "/hospital/kiosk/register"
+  },
+  {
+    "path": "/hospital/kiosk/payment"
+  },
+  {
+    "path": "/hospital/kiosk/report"
+  },
+  {
+    "path": "/hospital/mobile"
+  },
+  {
+    "path": "/hospital/mobile/home"
+  },
+  {
+    "path": "/hospital/mobile/consult"
+  },
+  {
+    "path": "/hospital/mobile/report"
+  },
+  {
+    "path": "/hospital/mobile/message"
+  },
+  {
+    "path": "/hospital/mobile/profile"
+  }
+]

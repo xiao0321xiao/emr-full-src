@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
 import { listPortalServiceRequests, replyPortalServiceRequest, type PortalServiceRequestRecord } from '@client/src/api/patientPortal';
+import { portalFieldLabel } from '@client/src/utils/portal-field-labels';
 import {
   Shield,
   LogOut,
@@ -20,6 +21,9 @@ import {
 } from 'lucide-react';
 
 const STATUS_FILTERS = ['全部', '待处理', '已回复'] as const;
+
+/* 患者端提交的字段名是英文键，医生端必须显示中文标签，避免看不明白申请内容 */
+const fieldLabel = portalFieldLabel;
 
 const formatTime = (value?: string) => (value ? String(value).slice(0, 16).replace('T', ' ') : '—');
 
@@ -207,7 +211,7 @@ const AdminPortalRequestsPage: React.FC = () => {
               <dl className="mt-2 space-y-1.5">
                 {Object.entries(active.values || {}).filter(([, value]) => value).map(([key, value]) => (
                   <div key={key} className="flex gap-2 text-[13.5px] leading-[1.8]">
-                    <dt className="w-[92px] shrink-0 text-gray-400">{key}</dt>
+                    <dt className="w-[92px] shrink-0 text-gray-400">{fieldLabel(key)}</dt>
                     <dd className="min-w-0 flex-1 whitespace-pre-wrap text-gray-700">{value}</dd>
                   </div>
                 ))}

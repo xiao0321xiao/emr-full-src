@@ -30,8 +30,12 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import { Badge } from '@client/src/components/ui/badge';
-import { useDoctors, invalidateDoctorsCache } from '@client/src/hooks/useDoctors';
-import { updateUser as apiUpdateUser } from '@client/src/api/his';
+import { useDoctors, invalidateDoctorsCache, hisUserToDoctor } from '@client/src/hooks/useDoctors';
+import {
+  updateUser as apiUpdateUser,
+  deleteUser as apiDeleteUser,
+  listUsers as apiListUsers,
+} from '@client/src/api/his';
 import { DOCTOR_TITLE_OPTIONS, DOCTOR_LEVEL_OPTIONS } from '@client/src/data/doctors';
 import { formatEmpNo } from '@client/src/utils/employee-no';
 import { toast } from 'sonner';
@@ -39,7 +43,27 @@ import type { HisDepartment } from '@shared/api.interface';
 import { Image } from '@client/src/components/ui/image';
 
 export default function DoctorManagementPage() {
-  const { doctors, addDoctor, removeDoctor, refresh: loadDoctors } = useDoctors();
+  const { addDoctor } = useDoctors();
+  const [doctors, setDoctors] = useState<Array<ReturnType<typeof hisUserToDoctor> & { isActive: boolean; username: string }>>([]);
+
+  /* 管理页需要看到停用医生，所以直接拉全量用户，不走会过滤 isActive 的花名册缓存。 */
+  const loadDoctors = useCallback(async () => {
+    try {
+      const res = await apiListUsers({ role: 'doctor' });
+      const rows = (res.items || []).map((u) => {
+        const d = hisUserToDoctor(u);
+        return Object.assign({}, d, { isActive: u.isActive !== false, username: u.username || '' });
+      });
+      rows.sort((a, b) => String(a.empNo || '').localeCompare(String(b.empNo || '')));
+      setDoctors(rows);
+    } catch {
+      toast.error('加载医生列表失败');
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadDoctors();
+  }, [loadDoctors]);
   const [deptOptions, setDeptOptions] = useState<HisDepartment[]>([]);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -205,12 +229,40 @@ export default function DoctorManagementPage() {
     setDeleteOpen(true);
   };
 
-  const handleDelete = () => {
+  const handleDelete = async () => {
     if (!deleteTarget) return;
-    removeDoctor(deleteTarget.id);
-    toast.success(`已删除医生：${deleteTarget.name}`);
+    try {
+      await apiDeleteUser(deleteTarget.id);
+      invalidateDoctorsCache();
+      await loadDoctors();
+      toast.success(`已删除医生：${deleteTarget.name}`);
+    } catch {
+      toast.error('删除失败，请稍后重试');
+    }
     setDeleteOpen(false);
     setDeleteTarget(null);
+  };
+
+  /* 停用/启用账号：走后端 isActive，停用后该医生不能再登录 */
+  const toggleActive = async (id: string, doctorName: string, nextActive: boolean) => {
+    try {
+      await apiUpdateUser(id, { isActive: nextActive });
+      invalidateDoctorsCache();
+      await loadDoctors();
+      toast.success(nextActive ? `已启用医生：${doctorName}` : `已停用医生：${doctorName}`);
+    } catch {
+      toast.error('操作失败，请稍后重试');
+    }
+  };
+
+  /* 与后端登录校验一致的口令规则：0001/0002/X0001 固定口令，其余可用工号或 123456 */
+  const doctorPasswordOf = (empNo?: string) => {
+    const emp = String(empNo || '').trim();
+    if (emp === '0001') return '010321';
+    if (emp === '0002') return '0002';
+    if (emp === 'X0001') return '6666';
+    if (!emp) return '123456';
+    return emp;
   };
 
   // 导出医生列表为 CSV
@@ -315,7 +367,10 @@ export default function DoctorManagementPage() {
                       <TableHead>医生介绍</TableHead>
                       <TableHead>坐诊时间</TableHead>
                      <TableHead>电子签名</TableHead>
-                     <TableHead className="text-right w-32">操作</TableHead>
+                     <TableHead>登录账号</TableHead>
+                     <TableHead>登录密码</TableHead>
+                     <TableHead>状态</TableHead>
+                     <TableHead className="text-right w-44">操作</TableHead>
                    </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -369,11 +424,32 @@ export default function DoctorManagementPage() {
                             <Badge className="bg-slate-100 text-slate-500">未上传</Badge>
                           )}
                       </TableCell>
-                      <TableCell className="text-right">
+                      <TableCell className="text-slate-600 font-mono text-xs">
+                        {doctor.username || formatEmpNo(doctor.name, doctor.empNo, 'doctor') || '-'}
+                      </TableCell>
+                      <TableCell className="text-slate-600 font-mono text-xs">
+                        {doctorPasswordOf(doctor.empNo)}
+                      </TableCell>
+                      <TableCell>
+                        {doctor.isActive ? (
+                          <Badge className="bg-emerald-50 text-emerald-600">启用</Badge>
+                        ) : (
+                          <Badge className="bg-slate-100 text-slate-500">已停用</Badge>
+                        )}
+                      </TableCell>
+                      <TableCell className="text-right whitespace-nowrap">
                         <Button variant="ghost" size="sm" onClick={() => openEdit(doctor)}>
                           <Edit2 className="w-3.5 h-3.5 mr-1" />
                           编辑
                         </Button>
+                         <Button
+                           size="sm"
+                           variant="ghost"
+                           className={doctor.isActive ? 'text-amber-600 hover:text-amber-700 hover:bg-amber-50' : 'text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50'}
+                           onClick={() => void toggleActive(doctor.id, doctor.name, !doctor.isActive)}
+                         >
+                           {doctor.isActive ? '停用' : '启用'}
+                         </Button>
                          <Button
                            size="sm"
                            variant="ghost"

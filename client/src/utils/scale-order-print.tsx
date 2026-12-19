@@ -472,15 +472,14 @@ export function buildScaleOrderMailHtml(opts: ScaleOrderOptions): string {
     : '';
 
   return `<div style="width:100%;max-width:100%;font-family:'SimSun','宋体','Microsoft YaHei',Arial,sans-serif;color:#000;">
-  <table align="center" cellpadding="0" cellspacing="0" border="0" style="border:none;border-collapse:collapse;margin:2px auto 8px auto;">
+  <table align="center" cellpadding="0" cellspacing="0" border="0" style="border:none;border-collapse:collapse;margin:2px auto 8px auto;width:100%;">
     <tr>
-      <td valign="middle" style="border:none;padding:0;line-height:0;"><img src="${NAILONG_EMBLEM_DATA_URL}" width="62" height="62" alt="院徽" style="display:block;width:62px;height:62px;border-radius:50%;border:0;" /></td>
-      <td valign="middle" style="border:none;padding:0 0 0 3px;text-align:left;">
-        <div style="display:inline-block;width:205px;">
-          <div style="display:flex;justify-content:space-between;width:205px;font-size:21px;font-weight:700;line-height:1.25;white-space:nowrap;margin:0;">${escapeHtml(hName).split('').map((ch) => `<span>${ch}</span>`).join('')}</div>
-          <div style="display:flex;justify-content:space-between;width:205px;font-size:8px;color:#475569;line-height:1.35;margin-top:2px;white-space:nowrap;">${escapeHtml(hEn).split('').map((ch) => `<span>${ch === ' ' ? '&nbsp;' : ch}</span>`).join('')}</div>
-        </div>
+      <td valign="middle" align="center" style="border:none;padding:0 10px 0 0;line-height:0;width:62px;"><img src="${NAILONG_EMBLEM_DATA_URL}" width="62" height="62" alt="院徽" style="display:block;width:62px;height:62px;border-radius:50%;border:0;" /></td>
+      <td valign="middle" align="center" style="border:none;padding:0;text-align:center;">
+        <div style="font-size:17px;font-weight:700;line-height:1.35;letter-spacing:1px;white-space:nowrap;color:#000;">${escapeHtml(hName)}</div>
+        <div style="font-size:8px;color:#475569;line-height:1.4;margin-top:3px;letter-spacing:0.3px;white-space:normal;word-break:break-word;">${escapeHtml(hEn)}</div>
       </td>
+      <td style="border:none;padding:0;width:62px;"></td>
     </tr>
   </table>
   <div style="text-align:center;font-size:18px;font-weight:700;letter-spacing:1px;padding:4px 0 8px;">心理评估申请单</div>

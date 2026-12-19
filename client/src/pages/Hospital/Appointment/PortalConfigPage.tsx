@@ -19,7 +19,7 @@ function joinLines(lines: string[]): string {
   return lines.join('\n');
 }
 
-export default function PortalConfigPage() {
+export default function PortalConfigPage({ embedded = false }: { embedded?: boolean }) {
   const [config, setConfig] = useState<PatientPortalConfig>(() => loadPortalConfig());
   const [saved, setSaved] = useState(false);
   const noticeText = useMemo(() => joinLines(config.noticeLines), [config.noticeLines]);
@@ -42,17 +42,19 @@ export default function PortalConfigPage() {
   };
 
   return (
-    <div className="hospital-page min-h-screen bg-slate-100 p-4">
+    <div className={embedded ? 'hospital-page' : 'hospital-page min-h-screen bg-slate-100 p-4'}>
       <div className="mx-auto max-w-5xl space-y-4">
         <div className="flex items-center justify-between rounded-xl bg-white px-5 py-4 shadow-sm">
-          <div>
-            <h1 className="flex items-center gap-2 text-xl font-semibold text-slate-800">
-              <Settings2 size={20} className="text-teal-600" />
-              挂号端配置
-            </h1>
-            <p className="mt-1 text-xs text-slate-500">此处修改会同步到患者挂号端，患者端无需重新登录即可看到最新内容。</p>
-          </div>
-          <div className="flex items-center gap-2">
+          {!embedded && (
+            <div>
+              <h1 className="flex items-center gap-2 text-xl font-semibold text-slate-800">
+                <Settings2 size={20} className="text-teal-600" />
+                挂号端配置
+              </h1>
+              <p className="mt-1 text-xs text-slate-500">此处修改会同步到患者挂号端，患者端无需重新登录即可看到最新内容。</p>
+            </div>
+          )}
+          <div className="ml-auto flex items-center gap-2">
             <button type="button" onClick={handleReset} className="flex items-center gap-1.5 rounded-lg border border-slate-200 px-3 py-2 text-sm text-slate-600 hover:bg-slate-50">
               <RotateCcw size={15} /> 恢复默认
             </button>

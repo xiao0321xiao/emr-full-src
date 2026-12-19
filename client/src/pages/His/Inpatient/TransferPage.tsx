@@ -6,14 +6,36 @@ import * as api from '@client/src/api';
 import type { HisInpatient, HisDepartment, HisBed, TransferRequest } from '@shared/api.interface';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { IcdSearchInput } from '@client/src/components/IcdSearchInput';
-import { SearchableDeptSelect } from '@client/src/components/SearchableDeptSelect';
 import { BedSelect } from '@client/src/components/selectors';
 import type { BedItem } from '@client/src/data/beds';
-import { getWardsByDepartment } from '@client/src/data/beds';
-import { generateWardName } from '@client/src/utils/ward-name';
-import { normalizeDepartmentName } from '@client/src/utils/patient-info';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { Textarea } from '@client/src/components/ui/textarea';
+
+/* 云端科室表把病区也建成科室，命名形如“精神病学科·临床心理一病区”。
+   页面按三段取值：科室 = “·”前的父级名；病区 = “·”后的病区名；床位 = 挂在该病区科室下的床位。 */
+const DEPT_SEP = '·';
+/* 精神心理六个病区统一归在“精神病学科”下（本地台账是“临床心理一病区”这种平铺命名） */
+const PSY_PARENT = '精神病学科';
+const isWardName = (name: string) => /病区$/.test(String(name || '').trim());
+const splitDeptName = (name: string): { parent: string; sub: string } => {
+  const raw = String(name || '').trim();
+  const idx = raw.indexOf(DEPT_SEP);
+  if (idx > 0) return { parent: raw.slice(0, idx).trim(), sub: raw.slice(idx + 1).trim() };
+  if (/^(精神病学科|临床心理)/.test(raw)) {
+    return { parent: PSY_PARENT, sub: raw === PSY_PARENT ? '' : raw.replace(/^精神病学科/, '') };
+  }
+  return { parent: raw, sub: '' };
+};
+const CN_NUM = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
+const wardOrder = (name: string): number => {
+  for (let i = 0; i < CN_NUM.length; i++) {
+    if (name.includes(`${CN_NUM[i]}病区`)) return i;
+  }
+  return 99;
+};
+
+interface DeptOption { id: string; name: string; }
+interface WardOption { id: string; name: string; fullName: string; }
 
 export default function TransferPage() {
   const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
@@ -26,7 +48,8 @@ export default function TransferPage() {
   const [toDeptId, setToDeptId] = useState('');
   const [selectedDeptName, setSelectedDeptName] = useState('');
   const [toWard, setToWard] = useState('');
-  const [wardOptions, setWardOptions] = useState<{ id: string; name: string }[]>([]);
+  const [toWardId, setToWardId] = useState('');
+  const [wardOptions, setWardOptions] = useState<WardOption[]>([]);
   const [toBedId, setToBedId] = useState('');
   const [transferType, setTransferType] = useState<'dept_transfer' | 'bed_transfer'>('dept_transfer');
   const [reason, setReason] = useState('');
@@ -87,32 +110,76 @@ export default function TransferPage() {
 
 
 
-  // 当前在院记录可能带有已停用的旧科室 ID，优先按规范化科室名解析到现行父科室（精神病学科）
-  const resolveTargetDeptId = (ip: HisInpatient): string => {
-    const parentName = normalizeDepartmentName(ip.currentDeptName || ip.admittingDeptName || '');
-    const exactParent = departments.find((d) => d.name === parentName);
-    if (exactParent) return exactParent.id;
-    if (parentName === '精神病学科') {
-      const psychParent = departments.find((d) => d.code === 'PSYCH' || d.name === '精神病学科');
-      if (psychParent) return psychParent.id;
-      return 'f3c0a6d2-8e4b-4f6a-9c1d-2b7e5a8c0d31';
+  /* 科室下拉：把“精神病学科·临床心理一病区”归入父级“精神病学科”，
+     父科室自身有记录时用父科室 id，没有则退回第一个病区科室的 id，保证选中后能查到床位。 */
+  const deptOptions = useMemo<DeptOption[]>(() => {
+    const map = new Map<string, DeptOption>();
+    for (const d of departments) {
+      const raw = String(d.name || '').trim();
+      if (!raw) continue;
+      const { parent } = splitDeptName(raw);
+      if (!parent) continue;
+      const ward = isWardName(raw);
+      const current = map.get(parent);
+      if (!current) map.set(parent, { id: ward ? '' : d.id, name: parent });
+      else if (!ward) map.set(parent, { id: d.id, name: parent });
     }
-    const byRawId = departments.find((d) => d.id === ip.currentDeptId);
-    if (byRawId) return byRawId.id;
-    return '';
+    for (const [parentName, opt] of Array.from(map.entries())) {
+      if (opt.id) continue;
+      const child = departments.find((d) => splitDeptName(String(d.name || '')).parent === parentName);
+      if (child) map.set(parentName, { id: child.id, name: parentName });
+    }
+    return Array.from(map.values())
+      .filter((d) => d.id)
+      .sort((a, b) => a.name.localeCompare(b.name, 'zh'));
+  }, [departments]);
+
+  const resolveDeptOption = (ip: HisInpatient): DeptOption | undefined => {
+    const rawName = String(ip.currentDeptName || ip.admittingDeptName || '').trim();
+    const parent = splitDeptName(rawName).parent;
+    const byName = deptOptions.find((d) => d.name === parent);
+    if (byName) return byName;
+    const byId = deptOptions.find((d) => d.id === ip.currentDeptId);
+    if (byId) return byId;
+    return deptOptions.find((d) => (parent && d.name.includes(parent)) || parent.includes(d.name));
   };
 
-  const resolveCurrentWard = (ip: HisInpatient): string => {
-    const ward = String(ip.ward || '').trim();
-    if (ward) return ward;
-    const currentName = String(ip.currentDeptName || '').trim();
-    return currentName.includes('病区') ? currentName : '';
+  /* 按科室名现算病区列表：不依赖 state，保证点击患者当次就能带出病区 */
+  const buildWardOptions = (parentName: string): WardOption[] =>
+    departments
+      .map((d) => ({ dept: d, parts: splitDeptName(String(d.name || '')) }))
+      .filter(({ dept, parts }) => isWardName(String(dept.name || '')) && parts.parent === parentName)
+      .map(({ dept, parts }) => ({
+        id: dept.id,
+        name: parts.sub || String(dept.name),
+        fullName: String(dept.name),
+      }))
+      .sort((a, b) => wardOrder(a.name) - wardOrder(b.name));
+
+  const matchWardForPatient = (ip: HisInpatient, parentName: string): WardOption | undefined => {
+    const list = buildWardOptions(parentName);
+    if (list.length === 0) return undefined;
+    const wanted = [splitDeptName(String(ip.currentDeptName || '')).sub, String(ip.ward || '').trim()].filter(Boolean);
+    /* 先精确命中，再做包含匹配（取最长的，避免“一病区”抢到“临床心理一病区”） */
+    const exact = list.find((w) => wanted.some((x) => x === w.name));
+    if (exact) return exact;
+    const loose = list
+      .filter((w) => wanted.some((x) => w.name.includes(x) || x.includes(w.name)))
+      .sort((a, b) => b.name.length - a.name.length)[0];
+    if (loose) return loose;
+    const num = wanted.map((x) => x.match(/([一二三四五六七八九十])病区/)?.[1]).find(Boolean);
+    if (num) return list.find((w) => w.name.includes(`${num}病区`));
+    return undefined;
   };
 
   const applyCurrentLocation = (ip: HisInpatient) => {
-    setToDeptId(resolveTargetDeptId(ip));
-    setSelectedDeptName(normalizeDepartmentName(ip.currentDeptName || ip.admittingDeptName || ''));
-    setToWard(resolveCurrentWard(ip));
+    const opt = resolveDeptOption(ip);
+    const parentName = opt?.name || splitDeptName(ip.currentDeptName || ip.admittingDeptName || '').parent;
+    const ward = matchWardForPatient(ip, parentName);
+    setToDeptId(opt?.id || ip.currentDeptId || '');
+    setSelectedDeptName(parentName);
+    setToWard(ward?.name || '');
+    setToWardId(ward?.id || '');
     setToBedId('');
     setTransferType('bed_transfer');
   };
@@ -127,36 +194,108 @@ export default function TransferPage() {
     setSuccessMsg('');
   };
 
-  // Load target beds when target dept or ward changes
+  /* 科室台账是异步加载的：患者可能先于台账被选中，导致目标科室解析为空。
+     台账到位后补一次解析，保证“目标科室”自动带上。 */
   useEffect(() => {
-    if (!toDeptId) {
+    if (!selectedInpatient || deptOptions.length === 0) return;
+    if (toDeptId) return;
+    const opt = resolveDeptOption(selectedInpatient);
+    if (!opt) return;
+    setToDeptId(opt.id);
+    setSelectedDeptName(opt.name);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [deptOptions, selectedInpatient]);
+
+  /* 病区下拉优先用科室台账里的独立病区科室（“精神病学科·临床心理一病区”），
+     病区名称只显示“临床心理一病区”，不重复带科室前缀。 */
+  useEffect(() => {
+    if (!selectedDeptName) {
+      setWardOptions([]);
+      return;
+    }
+    const list = departments
+      .map((d) => ({ dept: d, parts: splitDeptName(String(d.name || '')) }))
+      .filter(({ dept, parts }) => isWardName(String(dept.name || '')) && parts.parent === selectedDeptName)
+      .map(({ dept, parts }) => ({
+        id: dept.id,
+        name: parts.sub || String(dept.name),
+        fullName: String(dept.name),
+      }))
+      .sort((a, b) => wardOrder(a.name) - wardOrder(b.name));
+    setWardOptions(list);
+  }, [departments, selectedDeptName]);
+
+  const queryBeds = async (params: { deptId?: string; status?: string }): Promise<HisBed[]> => {
+    if (!params.deptId) return [];
+    try {
+      const res = await api.his.listBeds({
+        deptId: params.deptId,
+        status: params.status,
+        pageSize: 500,
+      });
+      return res.items;
+    } catch (err) {
+      logger.warn('床位查询失败，尝试其他条件', err);
+      return [];
+    }
+  };
+
+  // 床位按“病区科室 id”查询；没有独立病区科室时退回科室 id，再用床位里的病区名派生病区下拉
+  useEffect(() => {
+    const deptForBeds = toWardId || toDeptId;
+    if (!deptForBeds) {
       setTargetBeds([]);
       setToBedId('');
       return;
     }
+    let cancelled = false;
     const load = async () => {
       try {
         setBedsLoading(true);
-        const res = await api.his.listBeds({
-          deptId: toDeptId,
-          ward: toWard || undefined,
-          status: 'empty',
-          pageSize: 500,
-        });
-        const beds: HisBed[] = res.items;
-        setTargetBeds(beds);
-        if (!beds.find((b) => b.id === toBedId)) {
-          setToBedId('');
+        let beds = await queryBeds({ deptId: deptForBeds, status: 'empty' });
+        if (beds.length === 0) beds = await queryBeds({ deptId: deptForBeds });
+        if (beds.length === 0 && toWardId && toDeptId) {
+          beds = await queryBeds({ deptId: toDeptId, status: 'empty' });
         }
+        if (cancelled) return;
+        if (!toWardId && wardOptions.length === 0) {
+          const names = Array.from(new Set(beds.map((b) => String(b.ward || '').trim()).filter(Boolean)));
+          setWardOptions(
+            names
+              .sort((a, b) => wardOrder(a) - wardOrder(b))
+              .map((w) => ({ id: toDeptId, name: w, fullName: w })),
+          );
+        }
+        const filtered = toWard
+          ? beds.filter((b) => !b.ward || b.ward === toWard || b.ward.includes(toWard) || toWard.includes(b.ward))
+          : beds;
+        const list = filtered.length > 0 ? filtered : beds;
+        setTargetBeds(list);
+        setToBedId((prev) => (list.some((b) => b.id === prev) ? prev : ''));
       } catch (e: unknown) {
         logger.error('加载目标科室床位失败', e);
-        setTargetBeds([]);
+        if (!cancelled) setTargetBeds([]);
       } finally {
-        setBedsLoading(false);
+        if (!cancelled) setBedsLoading(false);
       }
     };
     void load();
-  }, [toDeptId, toWard]);
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [toDeptId, toWardId, toWard]);
+
+  /* 科室台账异步到位后，补一次病区带出（点击患者时台账还没加载完的情况） */
+  useEffect(() => {
+    if (!selectedInpatient || toWard || wardOptions.length === 0) return;
+    const hit = matchWardForPatient(selectedInpatient, selectedDeptName);
+    if (hit) {
+      setToWard(hit.name);
+      setToWardId(hit.id);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedInpatient, wardOptions, selectedDeptName]);
 
   const targetBedItems = useMemo<BedItem[]>(() => {
     return targetBeds.map((b) => ({
@@ -175,10 +314,12 @@ export default function TransferPage() {
     setToBedId(bed.id);
   };
 
-  const handleDeptChange = (deptId: string, deptName?: string) => {
+  const handleDeptChange = (dept: { id: string; name: string } | null) => {
+    const deptId = dept?.id || '';
     setToDeptId(deptId);
-    setSelectedDeptName(deptName || '');
+    setSelectedDeptName(dept?.name || '');
     setToWard('');
+    setToWardId('');
     setToBedId('');
     if (selectedInpatient && deptId === selectedInpatient.currentDeptId) {
       setTransferType('bed_transfer');
@@ -186,29 +327,6 @@ export default function TransferPage() {
       setTransferType('dept_transfer');
     }
   };
-
-  // 科室变化时生成对应病区列表（每临床科室 5 个病区）
-  useEffect(() => {
-    const deptName = selectedDeptName || departments.find((d) => d.id === toDeptId)?.name;
-    if (deptName) {
-      // 先尝试从 beds.ts 的静态数据获取病区列表
-      const staticWards = getWardsByDepartment(deptName);
-      if (staticWards.length > 0) {
-        setWardOptions(staticWards.map((w) => ({ id: w, name: w })));
-      } else {
-        // 回退：动态生成 5 个病区
-        const wards: { id: string; name: string }[] = [];
-        for (let i = 1; i <= 5; i++) {
-          const wardName = generateWardName(deptName, i);
-          wards.push({ id: wardName, name: wardName });
-        }
-        setWardOptions(wards);
-      }
-    } else {
-      setWardOptions([]);
-      setToWard('');
-    }
-  }, [toDeptId, departments, selectedDeptName]);
 
   const handleSubmit = async () => {
     if (!selectedInpatient) {
@@ -235,7 +353,7 @@ export default function TransferPage() {
       const data: TransferRequest = {
         type: transferType,
         fromDeptId: selectedInpatient.currentDeptId,
-        toDeptId,
+        toDeptId: toWardId || toDeptId,
         fromBedId: selectedInpatient.bedId,
         toBedId,
         reason: reason || undefined,
@@ -263,6 +381,8 @@ export default function TransferPage() {
       if (updated) {
         setSelectedInpatient(updated);
         setToDeptId(updated.currentDeptId);
+        setToWard('');
+        setToWardId('');
         setToBedId('');
       } else {
         setSelectedInpatient(null);
@@ -276,7 +396,10 @@ export default function TransferPage() {
   };
 
   const deptName = (id: string): string => {
-    return departments.find((d) => d.id === id)?.name || '-';
+    const hit = deptOptions.find((d) => d.id === id);
+    if (hit) return hit.name;
+    const raw = departments.find((d) => d.id === id);
+    return raw ? splitDeptName(String(raw.name)).parent : '-';
   };
 
   return (
@@ -426,12 +549,15 @@ export default function TransferPage() {
                   <label className="block text-sm text-slate-600 mb-1">
                     目标科室 <span className="text-red-500">*</span>
                   </label>
-                  {/* 使用可搜索科室下拉组件，支持模糊搜索和键盘操作 */}
-                  <SearchableDeptSelect
+                  {/* 科室名取“·”前的父级，避免把整串“科室·病区”显示出来 */}
+                  <SearchableSelect
+                    items={deptOptions}
                     value={toDeptId}
-                    onChange={handleDeptChange}
+                    onChange={(item) => handleDeptChange((item as DeptOption) ?? null)}
+                    searchKeys={['name']}
+                    labelKey="name"
+                    valueKey="id"
                     placeholder="请选择科室"
-                    source={departments}
                   />
                 </div>
                 <div>
@@ -440,17 +566,18 @@ export default function TransferPage() {
                   </label>
                   <SearchableSelect
                     items={wardOptions}
-                    value={toWard}
+                    value={toWardId}
                     onChange={(item) => {
-                      const ward = item as { id: string; name: string };
+                      const ward = item as WardOption;
                       setToWard(ward?.name || '');
+                      setToWardId(ward?.id || '');
                       setToBedId('');
                     }}
                     searchKeys={['name']}
                     labelKey="name"
                     valueKey="id"
                     placeholder="请选择病区"
-                    disabled={!toDeptId}
+                    emptyText="该科室暂无病区"
                   />
                 </div>
                 <div>
@@ -466,7 +593,6 @@ export default function TransferPage() {
                     <BedSelect
                       value={toBedId}
                       onChange={handleBedChange}
-                      ward={toWard || undefined}
                       items={targetBedItems}
                       onlyEmpty={true}
                       placeholder={toWard ? '请选择床位' : '请先选择病区'}
