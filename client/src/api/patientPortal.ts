@@ -24,6 +24,8 @@ export interface PortalAccount {
   relation?: string;
   patientId?: string;
   patientNo?: string;
+  gender?: string;
+  age?: string;
   status: 'active' | 'disabled';
   createdAt?: string;
   lastLoginAt?: string;
@@ -83,12 +85,21 @@ export async function createPortalAccount(payload: {
   idCard?: string;
   relation?: string;
   status?: 'active' | 'disabled';
+  gender?: string;
+  age?: string;
 }): Promise<{ success: boolean; account: PortalAccount; patient?: PortalAccountPatient }> {
   const res = await http.post('/api/patient-portal/accounts', payload);
   return res.data;
 }
 
-export async function updatePortalAccount(id: string, payload: { password?: string; status?: 'active' | 'disabled'; name?: string; patientNo?: string }): Promise<{ success: boolean; account: PortalAccount }> {
+export async function updatePortalAccount(id: string, payload: {
+  password?: string;
+  status?: 'active' | 'disabled';
+  name?: string;
+  patientNo?: string;
+  gender?: string;
+  age?: string;
+}): Promise<{ success: boolean; account: PortalAccount }> {
   const res = await http.patch(`/api/patient-portal/accounts/${id}`, payload);
   return res.data;
 }

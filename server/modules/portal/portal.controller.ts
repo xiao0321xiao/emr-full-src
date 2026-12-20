@@ -26,4 +26,37 @@ export class PortalController {
   update(@Param('id') id: string, @Body() body: { reply?: string; status?: string }) {
     return this.portalService.update(id, body || {});
   }
+
+  @Get('consult-threads')
+  listConsults(@Query('patientName') patientName?: string) {
+    return this.portalService.listConsults(patientName);
+  }
+
+  @Get('consult-threads/:id')
+  getConsult(@Param('id') id: string) {
+    return this.portalService.getConsult(id);
+  }
+
+  @Post('consult-threads')
+  createConsult(@Body() body: Record<string, unknown>) {
+    return this.portalService.createConsult({
+      patientName: body?.patientName as string,
+      patientNo: body?.patientNo as string,
+      phone: body?.phone as string,
+      dept: body?.dept as string,
+      service: body?.service as string,
+      doctorName: body?.doctorName as string,
+      subject: body?.subject as string,
+      symptom: body?.symptom as string,
+    });
+  }
+
+  @Post('consult-threads/:id/messages')
+  appendConsultMessage(@Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.portalService.appendConsultMessage(id, {
+      sender: body?.sender as string,
+      text: body?.text as string,
+      senderName: body?.senderName as string,
+    });
+  }
 }

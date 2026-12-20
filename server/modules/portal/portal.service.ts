@@ -18,7 +18,33 @@ export interface PortalServiceRequestRecord {
   repliedAt?: string;
 }
 
+export interface PortalConsultMessage {
+  id: string;
+  sender: 'patient' | 'doctor';
+  senderName?: string;
+  text: string;
+  at: string;
+}
+
+export interface PortalConsultThread {
+  id: string;
+  threadNo?: string;
+  patientName: string;
+  patientNo?: string;
+  phone?: string;
+  dept?: string;
+  service?: string;
+  doctorName?: string;
+  subject?: string;
+  status: string;
+  createdAt: string;
+  updatedAt?: string;
+  reply?: string;
+  messages: PortalConsultMessage[];
+}
+
 const STORAGE_KEY = 'portal_service_requests';
+const CONSULT_KEY = 'portal_consult_threads';
 
 @Injectable()
 export class PortalService {
@@ -126,6 +152,110 @@ export class PortalService {
     }
     list[idx] = next;
     await this.writeAll(list);
+    return next;
+  }
+
+  /* ---------------- 互联网医院图文咨询会话（患者端发起，门诊工作站回复） ---------------- */
+  private async readStore<T>(key: string): Promise<T[]> {
+    const [row] = await this.db
+      .select()
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, key))
+      .limit(1);
+    if (!row || !row.settingValue) return [];
+    try {
+      const parsed = JSON.parse(row.settingValue);
+      return Array.isArray(parsed) ? (parsed as T[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private async writeStore<T>(key: string, list: T[]): Promise<void> {
+    const value = JSON.stringify(list);
+    const [row] = await this.db
+      .select()
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, key))
+      .limit(1);
+    if (row) {
+      await this.db.update(appSettings).set({ settingValue: value }).where(eq(appSettings.settingKey, key));
+    } else {
+      await this.db.insert(appSettings).values({ settingKey: key, settingValue: value });
+    }
+  }
+
+  async listConsults(patientName?: string): Promise<PortalConsultThread[]> {
+    const all = await this.readStore<PortalConsultThread>(CONSULT_KEY);
+    const rows = patientName
+      ? all.filter((item) => String(item.patientName || '') === String(patientName))
+      : all;
+    return rows.slice().sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+  }
+
+  async getConsult(id: string): Promise<PortalConsultThread | null> {
+    const all = await this.readStore<PortalConsultThread>(CONSULT_KEY);
+    return all.find((item) => String(item.id) === String(id)) || null;
+  }
+
+  async createConsult(dto: {
+    patientName?: string;
+    patientNo?: string;
+    phone?: string;
+    dept?: string;
+    service?: string;
+    doctorName?: string;
+    subject?: string;
+    symptom?: string;
+  }): Promise<PortalConsultThread> {
+    const list = await this.readStore<PortalConsultThread>(CONSULT_KEY);
+    const now = new Date().toISOString();
+    const symptom = String(dto.symptom || '').trim();
+    const thread: PortalConsultThread = {
+      id: `ict_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      patientName: String(dto.patientName || ''),
+      patientNo: dto.patientNo ? String(dto.patientNo) : '',
+      phone: dto.phone ? String(dto.phone) : '',
+      dept: String(dto.dept || ''),
+      service: String(dto.service || 'consult'),
+      doctorName: String(dto.doctorName || ''),
+      subject: String(dto.subject || symptom.slice(0, 24) || '图文咨询'),
+      status: '待回复',
+      createdAt: now,
+      updatedAt: now,
+      reply: '',
+      messages: symptom
+        ? [{ id: `msg_${Date.now()}_1`, sender: 'patient', senderName: String(dto.patientName || ''), text: symptom, at: now }]
+        : [],
+    };
+    list.unshift(thread);
+    await this.writeStore(CONSULT_KEY, list);
+    return thread;
+  }
+
+  async appendConsultMessage(
+    id: string,
+    dto: { sender?: string; text?: string; senderName?: string },
+  ): Promise<PortalConsultThread | null> {
+    const list = await this.readStore<PortalConsultThread>(CONSULT_KEY);
+    const idx = list.findIndex((item) => String(item.id) === String(id));
+    if (idx < 0) return null;
+    const current = list[idx];
+    const text = String(dto.text || '').trim();
+    if (!text) return current;
+    const at = new Date().toISOString();
+    const sender: 'patient' | 'doctor' = dto.sender === 'doctor' ? 'doctor' : 'patient';
+    const messages = Array.isArray(current.messages) ? current.messages.slice() : [];
+    messages.push({ id: `msg_${Date.now()}_${messages.length + 1}`, sender, senderName: dto.senderName ? String(dto.senderName) : '', text, at });
+    const next: PortalConsultThread = {
+      ...current,
+      messages,
+      updatedAt: at,
+      status: sender === 'doctor' ? '已回复' : '待回复',
+      reply: sender === 'doctor' ? text : current.reply || '',
+    };
+    list[idx] = next;
+    await this.writeStore(CONSULT_KEY, list);
     return next;
   }
 }

@@ -102,20 +102,70 @@ export default function LoginPage() {
 
       {/* 登录卡片 */}
       <main className="relative z-10 flex flex-1 items-center justify-center px-5 py-8">
-        <div className="w-full max-w-[430px]">
-          <div className="rounded-[26px] border border-slate-200/80 bg-white/95 p-7 shadow-[0_30px_80px_-52px_rgba(15_42_74_0.55)] backdrop-blur sm:p-9">
-            <div className="mb-8">
-              <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 ring-1 ring-blue-100">
+        <div className="w-full max-w-[430px]" style={{ width: '100%', maxWidth: 430 }}>
+          <div
+            className="rounded-[26px] border border-slate-200/80 bg-white/95 backdrop-blur"
+            style={{
+              padding: '34px 34px 26px',
+              borderRadius: 26,
+              background: '#ffffff',
+              border: '1px solid rgba(226,232,240,0.9)',
+              boxShadow: '0 30px 80px -52px rgba(15,42,74,0.55)',
+            }}
+          >
+            <div style={{ marginBottom: 26 }}>
+              <div
+                className="rounded-2xl bg-blue-50 ring-1 ring-blue-100"
+                style={{
+                  width: 56,
+                  height: 56,
+                  margin: '0 auto 16px',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
                 <Image src={nailongEmblem} alt="医院院徽" className="h-11 w-11 rounded-full object-cover" />
               </div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-600">WELCOME BACK</p>
-              <h1 className="mt-2 text-[27px] font-bold tracking-tight text-slate-900">欢迎登录</h1>
-              <p className="mt-2 text-[13px] leading-6 text-slate-500">请使用院内工号与密码登录 HIS 系统</p>
+              {/* 院名：中文一行，英文一行，英文按中文宽度两端对齐（等长） */}
+              <div style={{ width: 'fit-content', margin: '0 auto', textAlign: 'center' }}>
+                <div
+                  style={{
+                    fontSize: 20,
+                    fontWeight: 700,
+                    letterSpacing: 1,
+                    color: '#0f2a4a',
+                    lineHeight: 1.3,
+                    whiteSpace: 'nowrap',
+                  }}
+                >
+                  {hospitalName}
+                </div>
+                <div
+                  style={{
+                    marginTop: 4,
+                    fontSize: 9,
+                    fontWeight: 600,
+                    letterSpacing: '0.04em',
+                    color: '#64748b',
+                    textTransform: 'uppercase',
+                    whiteSpace: 'nowrap',
+                    width: '100%',
+                    textAlign: 'justify',
+                    textAlignLast: 'justify',
+                  }}
+                >
+                  {hospitalEnName}
+                </div>
+              </div>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-600" style={{ margin: '18px 0 0', textAlign: 'center' }}>WELCOME BACK</p>
+              <h1 className="text-[27px] font-bold tracking-tight text-slate-900" style={{ margin: '8px 0 0', textAlign: 'center' }}>欢迎登录</h1>
+              <p className="text-[13px] leading-6 text-slate-500" style={{ margin: '8px 0 0', textAlign: 'center' }}>请使用院内工号与密码登录 HIS 系统</p>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 16 }}>
               <div>
-                <label htmlFor="employeeNo" className="mb-1.5 block text-[12px] font-medium text-slate-600">工号</label>
+                <label htmlFor="employeeNo" className="block text-[12px] font-medium text-slate-600" style={{ marginBottom: 6 }}>工号</label>
                 <div className="relative">
                   <User className="absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" />
                   <Input
@@ -125,13 +175,14 @@ export default function LoginPage() {
                     placeholder="请输入工号"
                     autoComplete="username"
                     autoFocus
-                    className="h-12 rounded-xl border-slate-200 bg-slate-50/80 pl-11 text-[14px] focus:border-blue-400 focus:bg-white"
+                    className="rounded-xl border-slate-200 bg-slate-50/80 text-[14px] focus:border-blue-400 focus:bg-white"
+                    style={{ height: 48, width: '100%', paddingLeft: 44, borderRadius: 12 }}
                   />
                 </div>
               </div>
 
               <div>
-                <label htmlFor="password" className="mb-1.5 block text-[12px] font-medium text-slate-600">密码</label>
+                <label htmlFor="password" className="block text-[12px] font-medium text-slate-600" style={{ marginBottom: 6 }}>密码</label>
                 <div className="relative">
                   <Lock className="absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" />
                   <Input
@@ -141,7 +192,8 @@ export default function LoginPage() {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="请输入密码"
                     autoComplete="current-password"
-                    className="h-12 rounded-xl border-slate-200 bg-slate-50/80 pl-11 pr-11 text-[14px] focus:border-blue-400 focus:bg-white"
+                    className="rounded-xl border-slate-200 bg-slate-50/80 text-[14px] focus:border-blue-400 focus:bg-white"
+                    style={{ height: 48, width: '100%', paddingLeft: 44, paddingRight: 44, borderRadius: 12 }}
                   />
                   <button
                     type="button"
@@ -164,14 +216,28 @@ export default function LoginPage() {
               <Button
                 type="submit"
                 disabled={loading}
-                className="mt-2 h-12 w-full rounded-xl bg-[#0f5e63] text-[14px] font-semibold text-white shadow-[0_14px_28px_-18px_rgba(15_94_99_0.9)] transition hover:bg-[#0b4c50]"
+                className="w-full rounded-xl text-[14px] font-semibold text-white"
+                style={{
+                  height: 48,
+                  width: '100%',
+                  borderRadius: 12,
+                  background: '#0f5e63',
+                  color: '#ffffff',
+                  fontSize: 14,
+                  fontWeight: 600,
+                  marginTop: 6,
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 4,
+                }}
               >
                 {loading ? '登录中...' : '登 录'}
                 <ChevronRight className="ml-1 h-4 w-4" />
               </Button>
             </form>
 
-            <div className="mt-7 flex items-center justify-between border-t border-slate-100 pt-4 text-[11px] text-slate-400">
+            <div className="flex items-center justify-between border-t border-slate-100 text-[11px] text-slate-400" style={{ marginTop: 24, paddingTop: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
                 加密传输 · 安全登录
@@ -180,7 +246,7 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <p className="mt-7 text-center text-[11px] leading-5 text-slate-400">
+          <p className="text-center text-[11px] leading-5 text-slate-400" style={{ marginTop: 24, textAlign: 'center' }}>
             © 2026 {hospitalName} · 仅供院内授权人员使用
           </p>
         </div>
