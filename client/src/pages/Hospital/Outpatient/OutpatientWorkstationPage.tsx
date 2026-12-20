@@ -29,10 +29,25 @@ import {
 } from '@client/src/api/portalConsult';
 import { createHospitalCertificate } from '@client/src/api/clinic';
 import { createPrescription, sendPrescriptionsToPayment } from '@client/src/api/his';
+import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
 import ConsultOrderComposer from './ConsultOrderComposer';
 
 const STATUS_FILTERS = ['全部', '待处理', '已回复'] as const;
+
+/** 药品单价兜底：库存/医保目录缺价时按通用名（再按规格）回本院药品规格库取价，避免处方金额为 0 */
+function resolveDrugUnitPrice(drug: Record<string, unknown>): number {
+  const direct = Number(drug.price) || 0;
+  if (direct > 0) return direct;
+  const name = String(drug.genericName || drug.name || '').trim();
+  if (!name) return 0;
+  const candidates = DRUG_SPEC_LIST.filter((item) => String(item.genericName || '').trim() === name);
+  if (candidates.length === 0) return 0;
+  const specText = String(drug.spec || '').replace(/\s/g, '');
+  const exact = specText ? candidates.find((item) => String(item.spec || '').replace(/\s/g, '') === specText) : undefined;
+  const picked = exact || candidates.find((item) => Number(item.price) > 0) || candidates[0];
+  return Number(picked?.price) || 0;
+}
 
 type TabKey = 'chat' | 'consult' | 'portal-config' | 'portal-accounts';
 
@@ -128,7 +143,7 @@ export default function OutpatientWorkstationPage() {
             rows.forEach((row) => {
               const drug = (row.drug || {}) as Record<string, unknown>;
               const qty = Number(row.qty) || 1;
-              const unitPrice = Number(drug.price) || 0;
+              const unitPrice = resolveDrugUnitPrice(drug);
               if (!drug.name) return;
               items.push({
                 drugKey: String(drug.id || ''),
