@@ -2223,7 +2223,9 @@ export default function PatientPortalPage() {
   const openCertificateList = () => {
     setView('cert-list');
     setCertificatesLoading(true);
-    api.listHospitalCertificates({ page: 1, pageSize: 200 })
+    /* 必须带 patientName：服务端在没有姓名/病历号时会过滤掉“未归属门诊病历”的证，
+       而图文咨询/互联网医院开出的住院证本身就没有门诊病历号，不带姓名永远查不到 */
+    api.listHospitalCertificates({ page: 1, pageSize: 200, patientName: patient?.name })
       .then((response) => {
         const rows = response.items || [];
         setCertificates(filterPatientCertificates(rows, patient));
