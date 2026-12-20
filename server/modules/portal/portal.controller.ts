@@ -57,6 +57,7 @@ export class PortalController {
       sender: body?.sender as string,
       text: body?.text as string,
       senderName: body?.senderName as string,
+      image: body?.image as string,
     });
   }
 }

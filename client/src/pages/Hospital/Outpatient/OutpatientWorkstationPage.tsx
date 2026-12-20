@@ -41,6 +41,57 @@ const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
 
 const formatTime = (value?: string) => (value ? String(value).slice(0, 16).replace('T', ' ') : '—');
 
+type OrderKind = 'drug' | 'advice' | 'treat' | 'surgery';
+
+const ORDER_PRESETS: Record<OrderKind, { label: string; action: string; items: string[] }> = {
+  drug: {
+    label: '开药',
+    action: '处方',
+    items: [
+      '丙戊酸钠缓释片 0.5g 口服 每日2次',
+      '盐酸舍曲林片 50mg 口服 每日1次',
+      '草酸艾司西酞普兰片 10mg 口服 每日1次',
+      '奥氮平片 5mg 口服 每晚1次',
+      '劳拉西泮片 1mg 口服 每晚1次',
+      '碳酸锂缓释片 0.3g 口服 每日2次',
+    ],
+  },
+  advice: {
+    label: '开医嘱',
+    action: '医嘱',
+    items: [
+      '精神科护理常规',
+      '一级护理',
+      '二级护理',
+      '防跌倒/防自杀风险评估',
+      '血常规 + 肝肾功能',
+      '心电图',
+      '血药浓度监测',
+    ],
+  },
+  treat: {
+    label: '开治疗',
+    action: '治疗',
+    items: [
+      '认知行为治疗（CBT） 每周1次',
+      '心理支持治疗 每周1次',
+      '经颅磁刺激（rTMS） 每日1次',
+      '无抽搐电休克治疗（MECT）',
+      '生物反馈治疗',
+      '工娱治疗',
+    ],
+  },
+  surgery: {
+    label: '开手术',
+    action: '手术/操作',
+    items: [
+      'MECT 治疗操作（全麻）',
+      '深部脑刺激（DBS）术前评估',
+      '迷走神经刺激（VNS）术前评估',
+    ],
+  },
+};
+
 export default function OutpatientWorkstationPage() {
   const [tab, setTab] = useState<TabKey>('consult');
   const [rows, setRows] = useState<PortalServiceRequestRecord[]>([]);
@@ -57,6 +108,42 @@ export default function OutpatientWorkstationPage() {
   const [activeThread, setActiveThread] = useState<ConsultThread | null>(null);
   const [chatInput, setChatInput] = useState('');
   const [chatSending, setChatSending] = useState(false);
+  const [orderKind, setOrderKind] = useState<OrderKind | ''>('');
+  const [orderPick, setOrderPick] = useState<string[]>([]);
+  const [orderNote, setOrderNote] = useState('');
+  const [orderSending, setOrderSending] = useState(false);
+
+  const submitOrder = async () => {
+    if (!activeThread || !orderKind) return;
+    const preset = ORDER_PRESETS[orderKind];
+    if (orderPick.length === 0) {
+      toast.error(`请至少选择一项${preset.action}内容`);
+      return;
+    }
+    const lines: string[] = [];
+    lines.push(`【${preset.action}】${activeThread.patientName || '患者'}`);
+    orderPick.forEach((item, index) => lines.push(`${index + 1}. ${item}`));
+    if (orderNote.trim()) lines.push(`备注：${orderNote.trim()}`);
+    lines.push('如需缴费/取药，请到院或在线支付后按提示执行。');
+    setOrderSending(true);
+    try {
+      const updated = await sendConsultMessage(activeThread.id, {
+        sender: 'doctor',
+        text: lines.join('\n'),
+        senderName: '医生',
+      });
+      if (updated) setActiveThread(updated);
+      setOrderKind('');
+      setOrderPick([]);
+      setOrderNote('');
+      await loadThreads();
+      toast.success(`${preset.action}已发送给患者`);
+    } catch {
+      toast.error('发送失败，请稍后重试');
+    } finally {
+      setOrderSending(false);
+    }
+  };
 
   const loadThreads = useCallback(async () => {
     setThreadLoading(true);
@@ -418,6 +505,23 @@ export default function OutpatientWorkstationPage() {
                     <span className="rounded-full bg-slate-100 px-2.5 py-[2px] text-[12px] text-slate-600">{activeThread.status || '待回复'}</span>
                   </div>
                   <div className="hide-scrollbar flex-1 space-y-3 overflow-y-auto bg-[#f7f9fb] px-4 py-4">
+                    <div className="rounded-xl border border-teal-100 bg-white px-3.5 py-3">
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <span className="text-[13px] font-semibold text-slate-800">患者提交的问诊信息</span>
+                        <span className="text-[11.5px] text-slate-400">{activeThread.service || '图文咨询'} · {formatTime(activeThread.createdAt)}</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[12.5px] text-slate-600">
+                        <div>就诊人：{activeThread.patientName || '—'}</div>
+                        <div>就诊号：{activeThread.patientNo || '—'}</div>
+                        <div>科室：{activeThread.dept || '精神病学科'}</div>
+                        <div>手机号：{activeThread.phone || '—'}</div>
+                        <div className="col-span-2">预约医生：{activeThread.doctorName || '待分配'}</div>
+                      </div>
+                      <div className="mt-2 rounded-lg bg-[#f4f8f8] px-3 py-2 text-[13px] leading-[1.7] text-slate-700" style={{ whiteSpace: 'pre-wrap' }}>
+                        <span className="mr-1 font-medium text-slate-500">病情描述：</span>
+                        {activeThread.symptom || '患者未填写病情描述'}
+                      </div>
+                    </div>
                     {(activeThread.messages || []).length === 0 && <div className="py-10 text-center text-[13px] text-slate-400">暂无消息</div>}
                     {(activeThread.messages || []).map((msg) => {
                       const mine = msg.sender === 'doctor';
@@ -431,7 +535,12 @@ export default function OutpatientWorkstationPage() {
                               className="whitespace-pre-wrap break-words px-3 py-2 text-[13.5px] leading-[1.75]"
                               style={{ borderRadius: 10, background: mine ? '#0d9488' : '#ffffff', color: mine ? '#ffffff' : '#1f2937', border: mine ? 'none' : '1px solid #e8edf2' }}
                             >
-                              {msg.text}
+                              {msg.image ? (
+                                <a href={msg.image} target="_blank" rel="noreferrer">
+                                  <img src={msg.image} alt="患者图片" style={{ display: 'block', maxWidth: '100%', borderRadius: 6 }} />
+                                </a>
+                              ) : null}
+                              {msg.text ? <span style={{ display: msg.image ? 'block' : 'inline', marginTop: msg.image ? 6 : 0 }}>{msg.text}</span> : null}
                             </div>
                           </div>
                         </div>
@@ -439,6 +548,18 @@ export default function OutpatientWorkstationPage() {
                     })}
                   </div>
                   <div className="border-t border-slate-200 px-3 py-2">
+                    <div className="mb-2 flex items-center gap-2">
+                      {(Object.keys(ORDER_PRESETS) as OrderKind[]).map((kind) => (
+                        <button
+                          key={kind}
+                          onClick={() => { setOrderKind(kind); setOrderPick([]); setOrderNote(''); }}
+                          className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-1 text-[13px] text-teal-700 hover:bg-teal-100"
+                        >
+                          {ORDER_PRESETS[kind].label}
+                        </button>
+                      ))}
+                      <span className="ml-auto text-[11.5px] text-slate-400">开药/医嘱/治疗/手术均以消息形式下发到患者端</span>
+                    </div>
                     <textarea
                       value={chatInput}
                       onChange={(event) => setChatInput(event.target.value)}
@@ -468,6 +589,56 @@ export default function OutpatientWorkstationPage() {
                 </div>
               )}
             </section>
+          </div>
+        )}
+
+        {orderKind && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-6">
+            <div className="w-full max-w-[560px] overflow-hidden rounded-xl bg-white shadow-xl">
+              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                <span className="text-[15px] font-semibold text-slate-800">{ORDER_PRESETS[orderKind].label} · {activeThread?.patientName || '患者'}</span>
+                <button onClick={() => setOrderKind('')} className="text-slate-400 hover:text-slate-600"><X className="h-4 w-4" /></button>
+              </div>
+              <div className="max-h-[46vh] overflow-y-auto px-4 py-3">
+                <div className="mb-2 text-[12.5px] text-slate-500">勾选要下发的{ORDER_PRESETS[orderKind].action}内容（可多选）</div>
+                <div className="flex flex-wrap gap-2">
+                  {ORDER_PRESETS[orderKind].items.map((item) => {
+                    const on = orderPick.includes(item);
+                    return (
+                      <button
+                        key={item}
+                        onClick={() => setOrderPick((prev) => (on ? prev.filter((x) => x !== item) : [...prev, item]))}
+                        className="rounded-full border px-3 py-1.5 text-[12.5px]"
+                        style={on ? { borderColor: '#0d9488', background: '#e6f7f4', color: '#0f766e' } : { borderColor: '#dfe5ec', background: '#fff', color: '#475569' }}
+                      >
+                        {item}
+                      </button>
+                    );
+                  })}
+                </div>
+                <div className="mt-3">
+                  <div className="mb-1 text-[12.5px] text-slate-500">补充说明（选填）</div>
+                  <textarea
+                    value={orderNote}
+                    onChange={(event) => setOrderNote(event.target.value)}
+                    rows={2}
+                    className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none focus:border-teal-500"
+                    placeholder="用法用量、注意事项、复诊时间等"
+                  />
+                </div>
+              </div>
+              <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-4 py-3">
+                <button onClick={() => setOrderKind('')} className="rounded-lg border border-slate-300 px-4 py-1.5 text-[13px] text-slate-600">取消</button>
+                <button
+                  onClick={() => void submitOrder()}
+                  disabled={orderSending || orderPick.length === 0}
+                  className="flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-1.5 text-[13.5px] text-white disabled:opacity-60"
+                >
+                  {orderSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
+                  发送给患者
+                </button>
+              </div>
+            </div>
           </div>
         )}
 

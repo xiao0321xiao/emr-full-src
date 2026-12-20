@@ -3379,8 +3379,8 @@ export default function PatientPortalPage() {
     );
   }
 
-  /* 排班查询第一步：科室列表（与挂号科室列表同一份数据，精神心理置顶） */
-  if (view === 'schedule-dept') {
+  /* 排班查询：左「科室列表」+ 右「该科室门诊列表」，点门诊才进排班时间表 */
+  if (view === 'schedule-dept' || view === 'schedule-clinic') {
     const deptRows = [...departments]
       .filter((dept) => String(dept.name || '').trim())
       .sort((a, b) => {
@@ -3388,58 +3388,62 @@ export default function PatientPortalPage() {
         const diff = rank(a.name) - rank(b.name);
         return diff !== 0 ? diff : a.name.localeCompare(b.name, 'zh-CN');
       });
-    return (
-      <div className="patient-portal min-h-screen bg-white text-slate-800">
-        <div className="mx-auto min-h-screen max-w-[460px] bg-white">
-          <PhoneHeader title="排班查询" onBack={() => goBack('home')} />
-          <div className="border-b border-[#ececec] px-4 py-2.5 text-[12.5px] text-[#8a8f95]">请先选择科室</div>
-          <div>
-            {deptRows.map((dept) => (
-              <button
-                key={dept.id}
-                type="button"
-                onClick={() => { setScheduleDept(dept.name); setScheduleClinic(''); setView('schedule-clinic'); }}
-                className="flex min-h-[46px] w-full items-center justify-between gap-3 border-b border-[#ececec] px-4 py-2.5 text-left active:bg-[#fafafa]"
-              >
-                <span className="min-w-0 flex-1 text-[16px] leading-[1.45] text-[#222]">{dept.name}</span>
-                <ChevronRight size={15} className="shrink-0 text-[#c9c9c9]" />
-              </button>
-            ))}
-            {deptRows.length === 0 && <div className="py-16 text-center text-[13px] text-[#aaa]">暂未查询到科室信息</div>}
-          </div>
-        </div>
-        {toastNode}
-      </div>
-    );
-  }
-
-  /* 排班查询第二步：选择门诊（该科室下的门诊/专科门诊） */
-  if (view === 'schedule-clinic') {
-    const tree = clinicTreeForDepartment(scheduleDept) || [];
+    const activeDept = scheduleDept && deptRows.some((dept) => dept.name === scheduleDept)
+      ? scheduleDept
+      : (deptRows[0]?.name || '');
+    const clinicTree = clinicTreeForDepartment(activeDept) || [];
     const clinicRows: string[] = [];
-    tree.forEach((clinic) => {
+    clinicTree.forEach((clinic) => {
       if (clinic?.name) clinicRows.push(clinic.name);
       (clinic?.children || []).forEach((child: string) => { if (child) clinicRows.push(child); });
     });
-    if (clinicRows.length === 0) clinicRows.push(`${scheduleDept}门诊`);
+    if (clinicRows.length === 0 && activeDept) clinicRows.push(`${activeDept}门诊`);
     const uniqueRows = Array.from(new Set(clinicRows));
     return (
       <div className="patient-portal min-h-screen bg-white text-slate-800">
-        <div className="mx-auto min-h-screen max-w-[460px] bg-white">
-          <PhoneHeader title="选择门诊" onBack={() => setView('schedule-dept')} />
-          <div className="border-b border-[#ececec] px-4 py-2.5 text-[12.5px] text-[#8a8f95]">当前科室：{scheduleDept}</div>
-          <div>
-            {uniqueRows.map((name) => (
-              <button
-                key={name}
-                type="button"
-                onClick={() => { setScheduleClinic(name); setView('schedule-query'); }}
-                className="flex min-h-[46px] w-full items-center justify-between gap-3 border-b border-[#ececec] px-4 py-2.5 text-left active:bg-[#fafafa]"
-              >
-                <span className="min-w-0 flex-1 text-[16px] leading-[1.45] text-[#222]">{name}</span>
-                <ChevronRight size={15} className="shrink-0 text-[#c9c9c9]" />
-              </button>
-            ))}
+        <div className="mx-auto flex min-h-screen max-w-[460px] flex-col bg-white">
+          <PhoneHeader title="科室列表" onBack={() => goBack('home')} />
+          <div className="flex min-h-0 flex-1">
+            <div className="shrink-0 overflow-y-auto" style={{ width: 118, background: '#f2f2f4' }}>
+              {deptRows.map((dept) => {
+                const active = dept.name === activeDept;
+                return (
+                  <button
+                    key={dept.id}
+                    type="button"
+                    onClick={() => { setScheduleDept(dept.name); setScheduleClinic(''); }}
+                    style={{
+                      display: 'block',
+                      width: '100%',
+                      padding: '17px 10px',
+                      textAlign: 'left',
+                      fontSize: 15.5,
+                      lineHeight: 1.45,
+                      background: active ? '#ffffff' : 'transparent',
+                      color: active ? '#1a1a1a' : '#5b6066',
+                    }}
+                  >
+                    {dept.name}
+                  </button>
+                );
+              })}
+              {deptRows.length === 0 && <div className="px-3 py-10 text-center text-[12px] text-[#aaa]">暂无科室</div>}
+            </div>
+            <div className="min-w-0 flex-1 overflow-y-auto bg-white">
+              {uniqueRows.map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => { setScheduleClinic(name); setView('schedule-query'); }}
+                  className="flex w-full items-center justify-between active:bg-[#fafafa]"
+                  style={{ padding: '17px 14px', borderBottom: '1px solid #eeeeee', textAlign: 'left' }}
+                >
+                  <span className="min-w-0 flex-1" style={{ fontSize: 15.5, lineHeight: 1.45, color: '#37a37c' }}>{name}</span>
+                  <ChevronRight size={15} className="shrink-0" style={{ color: '#c9c9c9' }} />
+                </button>
+              ))}
+              {uniqueRows.length === 0 && <div className="py-16 text-center text-[13px] text-[#aaa]">暂未查询到门诊信息</div>}
+            </div>
           </div>
         </div>
         {toastNode}
@@ -3476,10 +3480,10 @@ export default function PatientPortalPage() {
       <div className="patient-portal min-h-screen bg-[#f5f5f5] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f5f5] pb-10">
           <div className="sticky top-0 z-20 flex items-center bg-white" style={{ height: 46 }}>
-            <button type="button" onClick={() => setView('schedule-clinic')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#222' }}>
+            <button type="button" onClick={() => setView('schedule-dept')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#222' }}>
               <ArrowLeft size={21} strokeWidth={1.8} />
             </button>
-            <div className="flex-1 text-center" style={{ fontSize: 17, fontWeight: 500, color: '#1a1a1a' }}>门诊排班</div>
+            <div className="flex-1 text-center" style={{ fontSize: 17, fontWeight: 500, color: '#1a1a1a' }}>科室列表</div>
             <div style={{ width: 44 }} />
           </div>
           <div className="border-b border-[#ececec] bg-white px-4 py-2 text-[12.5px] text-[#8a8f95]">{[scheduleDept, scheduleClinic].filter(Boolean).join(' · ')}</div>
