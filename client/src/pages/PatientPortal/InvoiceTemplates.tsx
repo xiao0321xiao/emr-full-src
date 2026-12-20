@@ -1,3 +1,5 @@
+type InvoiceItem = { name: string; spec: string; qty: number; price: number; amount: number };
+
 type InvoiceProps = {
   patientName: string;
   cardNo: string;
@@ -5,7 +7,7 @@ type InvoiceProps = {
   invoiceNo?: string;
   payee?: string;
   amount?: number;
-  items?: { name: string; spec: string; qty: number; price: number; amount: number }[];
+  items?: InvoiceItem[];
 };
 
 const money = (value: number) => value.toFixed(2);
@@ -48,63 +50,59 @@ const upper = (value: number) => {
   return `${result}元${jiao ? `${digits[jiao]}角` : '零角'}${fen ? `${digits[fen]}分` : '零分'}`;
 };
 
-/** 财政票据监制章：红色椭圆章 + 环形文字 + 中间五角星 */
-const SealMark = ({ style }: { style?: React.CSSProperties }) => (
-  <div
-    style={{
-      position: 'absolute',
-      width: 96,
-      height: 68,
-      borderRadius: '50%',
-      border: '1.6px solid #d13b32',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      color: '#d13b32',
-      opacity: 0.9,
-      transform: 'rotate(-8deg)',
-      ...style,
-    }}
-  >
-    <div style={{ position: 'absolute', inset: 3, borderRadius: '50%', border: '0.8px solid #d13b32' }} />
-    <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', lineHeight: 1.15 }}>
-      <span style={{ fontSize: 7.5, letterSpacing: 0.6 }}>奶蛙市财政局</span>
-      <span style={{ fontSize: 13, lineHeight: 1 }}>★</span>
-      <span style={{ fontSize: 7.5, letterSpacing: 0.6 }}>票据监制章</span>
-    </div>
-  </div>
-);
+const LINE = '1px solid #cdbba6';
+const RED = '#c0272d';
 
-/** 收款单位财务专用章：红色圆章 */
-const InvoiceSeal = ({ style }: { style?: React.CSSProperties }) => (
+/** 财政部监制章：红色椭圆章压在票据标题上 */
+const MonitorSeal = ({ style }: { style?: React.CSSProperties }) => (
   <div
     style={{
       position: 'absolute',
-      width: 84,
-      height: 84,
+      width: 78,
+      height: 44,
       borderRadius: '50%',
-      border: '2px solid #d13b32',
+      border: `1.4px solid ${RED}`,
       display: 'flex',
-      flexDirection: 'column',
       alignItems: 'center',
       justifyContent: 'center',
-      color: '#d13b32',
-      background: 'rgba(255,255,255,0.35)',
-      opacity: 0.92,
+      color: RED,
+      opacity: 0.88,
+      transform: 'rotate(-6deg)',
       ...style,
     }}
   >
-    <div style={{ fontSize: 6.6, letterSpacing: 0.2, textAlign: 'center', lineHeight: 1.2 }}>
-      奶龙国奶蛙市
+    <div style={{ position: 'absolute', inset: 3, borderRadius: '50%', border: `0.7px solid ${RED}`, opacity: 0.7 }} />
+    <div style={{ fontSize: 7.4, letterSpacing: 0.6, lineHeight: 1.35, textAlign: 'center' }}>
+      财政部
       <br />
-      第一人民医院
+      监制
     </div>
-    <div style={{ fontSize: 13, lineHeight: 1, margin: '1px 0' }}>★</div>
-    <div style={{ fontSize: 7 }}>收费专用章</div>
   </div>
 );
 
-/** 左上角二维码（固定点阵，避免随机抖动） */
+/** 收费专用章：红色圆章，环形单位名 + 门诊收费 / 收费专用章 */
+const ChargeSeal = ({ style, id }: { style?: React.CSSProperties; id: string }) => {
+  const arcId = `charge-arc-${id}`;
+  return (
+    <svg width={98} height={98} viewBox="0 0 100 100" style={{ position: 'absolute', opacity: 0.72, transform: 'rotate(-8deg)', ...style }}>
+      <defs>
+        <path id={arcId} d="M 50,50 m -37,0 a 37,37 0 1,1 74,0" fill="none" />
+      </defs>
+      <circle cx="50" cy="50" r="48" fill="none" stroke={RED} strokeWidth="2.2" />
+      <text fill={RED} fontSize="6.4" letterSpacing="0.2" fontFamily='"SimHei","Microsoft YaHei",sans-serif'>
+        <textPath href={`#${arcId}`} startOffset="50%" textAnchor="middle">奶龙国奶蛙市第一人民医院</textPath>
+      </text>
+      <text x="50" y="53" textAnchor="middle" fill={RED} fontSize="8.6" letterSpacing="0.5" fontFamily='"SimHei","Microsoft YaHei",sans-serif'>
+        门诊收费
+      </text>
+      <text x="50" y="65" textAnchor="middle" fill={RED} fontSize="8.6" letterSpacing="0.3" fontFamily='"SimHei","Microsoft YaHei",sans-serif'>
+        收费专用章
+      </text>
+    </svg>
+  );
+};
+
+/** 二维码（固定点阵） */
 const QrCode = () => {
   const cells: boolean[] = [];
   let seed = 20261216;
@@ -119,14 +117,13 @@ const QrCode = () => {
   return (
     <div
       style={{
-        width: 54,
-        height: 54,
+        width: 52,
+        height: 52,
         display: 'grid',
         gridTemplateColumns: 'repeat(21, 1fr)',
         gridTemplateRows: 'repeat(21, 1fr)',
         background: '#fff',
-        border: '1px solid #ddd',
-        padding: 2,
+        padding: 1,
       }}
     >
       {cells.map((on, i) => {
@@ -146,190 +143,160 @@ const QrCode = () => {
   );
 };
 
-export function MedicalInvoice({ patientName, cardNo, dateText, invoiceNo, payee, items }: InvoiceProps) {
-  const rows =
-    items && items.length
-      ? items
-      : [
-          { name: '门诊诊察费', spec: '普通门诊', qty: 1, price: 50, amount: 50 },
-          { name: '心理测评（量表）', spec: 'SCL-90', qty: 1, price: 60, amount: 60 },
-          { name: '检验费', spec: '血常规', qty: 1, price: 25, amount: 25 },
-          { name: '西药费', spec: '草酸艾司西酞普兰片', qty: 2, price: 32.5, amount: 65 },
-        ];
+const defaultItems: InvoiceItem[] = [
+  { name: '西药费', spec: '丙戊酸镁缓释片', qty: 96, price: 0, amount: 127.58 },
+  { name: '西药费', spec: '盐酸舍曲林片', qty: 60, price: 0, amount: 202 },
+  { name: '西药费', spec: '多烯磷脂酰胆碱胶囊', qty: 72, price: 0, amount: 92.88 },
+  { name: '西药费', spec: '碳酸锂缓释片', qty: 100, price: 0, amount: 58.6 },
+  { name: '西药费', spec: '双环醇片', qty: 54, price: 0, amount: 170.4 },
+];
+
+export function MedicalInvoice({ patientName, dateText, invoiceNo, payee, items }: InvoiceProps) {
+  const rows = items && items.length ? items : defaultItems;
   const total = rows.reduce((sum, row) => sum + row.amount, 0);
-  const no = invoiceNo || '00350610629';
-  const width = { width: '100%' };
+  const no = invoiceNo || '0350610629';
+  const half = Math.ceil(rows.length / 2);
+  const left = rows.slice(0, half);
+  const right = rows.slice(half);
+  const cell = (extra?: React.CSSProperties): React.CSSProperties => ({
+    borderRight: LINE,
+    padding: '3px 5px',
+    fontSize: 9.2,
+    lineHeight: 1.55,
+    ...extra,
+  });
+  const lastCell = (extra?: React.CSSProperties): React.CSSProperties => ({
+    padding: '3px 5px',
+    fontSize: 9.2,
+    lineHeight: 1.55,
+    ...extra,
+  });
   return (
-    <div
-      style={{
-        width: '100%',
-        background: '#fff',
-        color: '#1a1a1a',
-        fontFamily: '"SimSun","Songti SC",serif',
-        padding: '10px 12px 10px',
-        border: '1px solid #e2c9c6',
-        position: 'relative',
-      }}
-    >
-      <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-        <QrCode />
-        <div style={{ flex: 1, textAlign: 'center', position: 'relative', paddingTop: 2 }}>
-          <div style={{ fontSize: 15, fontWeight: 700, letterSpacing: 1, color: '#c0392b', fontFamily: '"SimHei","Microsoft YaHei",sans-serif' }}>
-            湖南省医疗门诊收费票据（电子）
-          </div>
-          <div style={{ fontSize: 8.5, color: '#c0392b', letterSpacing: 3, marginTop: 2 }}>湖南省财政厅监制</div>
-          <div style={{ position: 'absolute', right: -4, top: -2 }}>
-            <SealMark style={{ width: 76, height: 54 }} />
-          </div>
+    <div style={{ width: '100%', background: '#fff', color: '#231f20', fontFamily: '"SimSun","Songti SC",serif', border: LINE, position: 'relative', overflow: 'hidden' }}>
+      <div style={{ position: 'relative', padding: '12px 10px 10px' }}>
+        <div style={{ textAlign: 'center', fontSize: 14, letterSpacing: 0.2, color: '#3b3a39', fontFamily: '"SimHei","Microsoft YaHei",sans-serif' }}>
+          奶蛙市医疗门诊收费票据（电子）
+          <MonitorSeal style={{ left: '50%', top: -9, marginLeft: -39 }} />
         </div>
-        <div style={{ width: 54, textAlign: 'right', fontSize: 7.5, color: '#8a8a8a', lineHeight: 1.5, paddingTop: 2 }}>
-          票据代码
-          <br />
-          43060226
+        <div style={{ position: 'absolute', right: 8, top: 6 }}>
+          <QrCode />
+        </div>
+        <div style={{ display: 'flex', gap: 2, marginTop: 9, paddingRight: 58 }}>
+          <div style={{ flex: '1 1 58%', minWidth: 0, fontSize: 8.8, lineHeight: 1.95 }}>
+            <div>票据代码：43060126</div>
+            <div>交款人统一社会信用代码：431024201*****0111</div>
+            <div>交款人：{patientName || '—'}</div>
+          </div>
+          <div style={{ flex: '0 0 42%', fontSize: 8.8, lineHeight: 1.95 }}>
+            <div>票据号码：{no}</div>
+            <div>校验码：259e8f</div>
+            <div>开票日期：{dateText}</div>
+          </div>
         </div>
       </div>
 
-      <div style={{ marginTop: 6, borderTop: '1px solid #c0392b', paddingTop: 4, fontSize: 10.5, lineHeight: 1.7 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span>交款人：{patientName || '—'}</span>
-          <span>票据号码：{no}</span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span>交款人统一社会信用代码：—</span>
-          <span>开票日期：{dateText}</span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span>就诊卡号：{cardNo || '—'}</span>
-          <span>业务流水号：{no.slice(-8)}</span>
-        </div>
-      </div>
-
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 10, marginTop: 4 }}>
+      <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed' }}>
+        <colgroup>
+          <col style={{ width: '22%' }} />
+          <col style={{ width: '11%' }} />
+          <col style={{ width: '12%' }} />
+          <col style={{ width: '5%' }} />
+          <col style={{ width: '22%' }} />
+          <col style={{ width: '11%' }} />
+          <col style={{ width: '12%' }} />
+          <col style={{ width: '5%' }} />
+        </colgroup>
         <thead>
-          <tr>
-            <th style={{ border: '1px solid #c0392b', padding: '3px 2px', fontWeight: 400 }}>项目名称</th>
-            <th style={{ border: '1px solid #c0392b', padding: '3px 2px', fontWeight: 400 }}>规格</th>
-            <th style={{ border: '1px solid #c0392b', padding: '3px 2px', fontWeight: 400, width: 30 }}>数量</th>
-            <th style={{ border: '1px solid #c0392b', padding: '3px 2px', fontWeight: 400, width: 42 }}>单价</th>
-            <th style={{ border: '1px solid #c0392b', padding: '3px 2px', fontWeight: 400, width: 52 }}>金额</th>
+          <tr style={{ borderTop: LINE, borderBottom: LINE }}>
+            <td style={{ ...cell() }}>项目名称</td>
+            <td style={{ ...cell(), textAlign: 'center' }}>数量/单位</td>
+            <td style={{ ...cell(), textAlign: 'center' }}>金额（元）</td>
+            <td style={{ ...cell({ textAlign: 'center', fontSize: 7.6, padding: '3px 0', whiteSpace: 'nowrap' }) }}>备注</td>
+            <td style={{ ...cell() }}>项目名称</td>
+            <td style={{ ...cell(), textAlign: 'center' }}>数量/单位</td>
+            <td style={{ ...cell(), textAlign: 'center' }}>金额（元）</td>
+            <td style={lastCell({ textAlign: 'center', fontSize: 7.6, whiteSpace: 'nowrap' })}>备注</td>
           </tr>
         </thead>
         <tbody>
-          {rows.map((row, idx) => (
-            <tr key={`${row.name}-${idx}`}>
-              <td style={{ border: '1px solid #c0392b', padding: '3px 3px' }}>{row.name}</td>
-              <td style={{ border: '1px solid #c0392b', padding: '3px 3px' }}>{row.spec}</td>
-              <td style={{ border: '1px solid #c0392b', padding: '3px 2px', textAlign: 'center' }}>{row.qty}</td>
-              <td style={{ border: '1px solid #c0392b', padding: '3px 2px', textAlign: 'right' }}>{money(row.price)}</td>
-              <td style={{ border: '1px solid #c0392b', padding: '3px 2px', textAlign: 'right' }}>{money(row.amount)}</td>
-            </tr>
+          {Array.from({ length: Math.max(left.length, right.length) }).map((_, idx) => {
+            const l = left[idx];
+            const r = right[idx];
+            const unitOf = (item?: InvoiceItem) => {
+              if (!item) return '';
+              const unit = item.spec.includes('胶囊') ? '粒' : '片';
+              return `${item.qty}/${unit}`;
+            };
+            return (
+              <tr key={idx} style={{ borderBottom: LINE }}>
+                <td style={cell()}>{l ? l.spec || l.name : ''}</td>
+                <td style={{ ...cell(), textAlign: 'center' }}>{unitOf(l)}</td>
+                <td style={{ ...cell(), textAlign: 'right' }}>{l ? money(l.amount) : ''}</td>
+                <td style={cell({ padding: '3px 1px' })} />
+                <td style={cell()}>{r ? r.spec || r.name : ''}</td>
+                <td style={{ ...cell(), textAlign: 'center' }}>{unitOf(r)}</td>
+                <td style={{ ...cell(), textAlign: 'right' }}>{r ? money(r.amount) : ''}</td>
+                <td style={lastCell({ padding: '3px 1px' })} />
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+
+      <table style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', borderTop: LINE }}>
+        <colgroup>
+          {Array.from({ length: 12 }).map((_, i) => (
+            <col key={i} style={{ width: '8.3333%' }} />
           ))}
-          <tr>
-            <td style={{ border: '1px solid #c0392b', padding: '3px 3px', fontSize: 9.5 }} colSpan={2}>
-              合计（大写）：{upper(total)}
-            </td>
-            <td style={{ border: '1px solid #c0392b', padding: '3px 2px', textAlign: 'center' }} colSpan={2}>
-              小写
-            </td>
-            <td style={{ border: '1px solid #c0392b', padding: '3px 2px', textAlign: 'right', fontWeight: 700 }}>¥{money(total)}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <div style={{ marginTop: 5, fontSize: 9.5, lineHeight: 1.75, color: '#333' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span>医保统筹基金支付：0.00</span>
-          <span>个人账户支付：0.00</span>
-          <span>个人现金支付：{money(total)}</span>
-        </div>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span>其他支付：0.00</span>
-          <span>减免金额：0.00</span>
-          <span>应缴金额：{money(total)}</span>
-        </div>
-      </div>
-
-      <div style={{ marginTop: 4, fontSize: 9, color: '#333', lineHeight: 1.7, position: 'relative' }}>
-        <div>收款单位：奶龙国奶蛙市第一人民医院</div>
-        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
-          <span>收款人：{payee || '微信'}</span>
-          <span>复核人：黄昕柔</span>
-          <span>开票人：李珊</span>
-        </div>
-        <div style={{ marginTop: 2, color: '#8a8a8a', fontSize: 8.5 }}>
-          注：本票据为财政电子票据，可在湖南省财政电子票据查验平台核验真伪，报销以原件为准。
-        </div>
-      </div>
-      <div style={{ position: 'absolute', right: 8, bottom: 6 }}>
-        <InvoiceSeal style={{ position: 'relative', right: 'auto', bottom: 'auto', opacity: 0.85 }} />
-      </div>
-      <div style={{ height: 34 }} />
-    </div>
-  );
-}
-
-export function VatInvoice({ patientName, cardNo, dateText }: InvoiceProps) {
-  const amount = 200;
-  const rate = 0;
-  const tax = 0;
-  const total = amount + tax;
-  return (
-    <div style={{ width: '100%', background: '#fff', color: '#1a1a1a', fontFamily: '"SimSun","Songti SC",serif', padding: '16px 20px 26px', border: '1px solid #d8d8d8' }}>
-      <div style={{ textAlign: 'center', fontSize: 21, fontWeight: 700, letterSpacing: 6 }}>奶蛙市增值税普通发票</div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginTop: 8, borderTop: '1px solid #c0392b', borderBottom: '1px solid #c0392b', padding: '4px 0', color: '#8a3a33' }}>
-        <span>发票代码：043002100311</span>
-        <span>发票号码：18873062</span>
-        <span>开票日期：{dateText}</span>
-        <span>校验码：0731 8621 4470 9932</span>
-      </div>
-      <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: 11.5, marginTop: 6 }}>
+        </colgroup>
         <tbody>
-          <tr>
-            <td style={{ border: '1px solid #999', padding: '6px 8px', width: 74, background: '#faf7f7' }}>购买方</td>
-            <td style={{ border: '1px solid #999', padding: '6px 8px' }} colSpan={3}>名称：{patientName}　　纳税人识别号：—　　地址电话：—　　开户行及账号：—</td>
-          </tr>
-          <tr>
-            <td style={{ border: '1px solid #999', padding: '6px 8px', background: '#faf7f7' }}>销售方</td>
-            <td style={{ border: '1px solid #999', padding: '6px 8px' }} colSpan={3}>名称：奶龙国奶蛙市第一人民医院　　纳税人识别号：91431000MA4PXXXX0X</td>
-          </tr>
-          <tr style={{ background: '#f6f6f6', textAlign: 'center' }}>
-            <td style={{ border: '1px solid #999', padding: '6px 4px' }}>货物或应税劳务、服务名称</td>
-            <td style={{ border: '1px solid #999', padding: '6px 4px', width: 76 }}>规格型号</td>
-            <td style={{ border: '1px solid #999', padding: '6px 4px', width: 56 }}>数量</td>
-            <td style={{ border: '1px solid #999', padding: '6px 4px', width: 86 }}>金额</td>
-          </tr>
-          <tr>
-            <td style={{ border: '1px solid #999', padding: '7px 6px' }}>医疗服务*住院费（{cardNo}）</td>
-            <td style={{ border: '1px solid #999', padding: '7px 4px', textAlign: 'center' }}>—</td>
-            <td style={{ border: '1px solid #999', padding: '7px 4px', textAlign: 'center' }}>1</td>
-            <td style={{ border: '1px solid #999', padding: '7px 4px', textAlign: 'right' }}>{money(amount)}</td>
-          </tr>
-          <tr>
-            <td style={{ border: '1px solid #999', padding: '7px 6px', background: '#faf7f7' }}>合计</td>
-            <td style={{ border: '1px solid #999', padding: '7px 4px', textAlign: 'center' }}>—</td>
-            <td style={{ border: '1px solid #999', padding: '7px 4px', textAlign: 'center' }}>—</td>
-            <td style={{ border: '1px solid #999', padding: '7px 4px', textAlign: 'right' }}>¥{money(amount)}</td>
-          </tr>
-          <tr>
-            <td style={{ border: '1px solid #999', padding: '7px 6px', height: 42, verticalAlign: 'top' }} colSpan={2}>
-              价税合计（大写）：{upper(total)}
+          <tr style={{ borderBottom: LINE }}>
+            <td style={{ ...cell({ fontSize: 8, padding: '3px 2px' }), borderRight: LINE }} colSpan={7}>
+              金额合计（大写）{upper(total)}
             </td>
-            <td style={{ border: '1px solid #999', padding: '7px 4px', textAlign: 'center' }} colSpan={2}>
-              税率 {rate}%　税额 ¥{money(tax)}　合计 ¥{money(total)}
+            <td style={{ ...lastCell({ fontSize: 8.6 }), textAlign: 'right' }} colSpan={5}>
+              （小写） ¥ {money(total)}
             </td>
+          </tr>
+          <tr style={{ borderBottom: LINE }}>
+            <td style={cell({ fontSize: 8.2, padding: '3px 3px' })} colSpan={5}>业务流水号：OP288579332026121608</td>
+            <td style={cell({ fontSize: 8.2, padding: '3px 3px' })} colSpan={4}>门诊号：0021434202</td>
+            <td style={lastCell({ fontSize: 8.2, padding: '3px 3px' })} colSpan={3}>就诊日期：{dateText.replace(/年|月/g, '-').replace('日', '')}</td>
+          </tr>
+          <tr style={{ borderBottom: LINE }}>
+            <td style={cell({ fontSize: 8.2, padding: '3px 3px' })} colSpan={4}>医疗机构类型：综合医院</td>
+            <td style={cell({ fontSize: 8.2, padding: '3px 3px' })} colSpan={3}>医保类型：全自费</td>
+            <td style={cell({ fontSize: 8.2, padding: '3px 3px' })} colSpan={2}>医保编号：</td>
+            <td style={lastCell({ fontSize: 8.2, padding: '3px 3px' })} colSpan={3}>性别：男</td>
+          </tr>
+          <tr style={{ borderBottom: LINE }}>
+            <td style={cell({ fontSize: 8.2, padding: '3px 3px' })} colSpan={3}>医保统筹基金支付：0.00</td>
+            <td style={cell({ fontSize: 8.2, padding: '3px 3px' })} colSpan={3}>其他支付：0.00</td>
+            <td style={cell({ fontSize: 8.2, padding: '3px 3px' })} colSpan={3}>个人账户支付：0.00</td>
+            <td style={lastCell({ fontSize: 8.2, padding: '3px 3px' })} colSpan={3}>个人现金支付：{money(total)}</td>
+          </tr>
+          <tr style={{ borderBottom: LINE }}>
+            <td style={cell({ fontSize: 8.2, padding: '3px 3px' })} colSpan={3}>个人自付：0.00</td>
+            <td style={cell({ fontSize: 8.2, padding: '3px 3px' })} colSpan={3}>个人自费：0.00</td>
+            <td style={lastCell({ fontSize: 8.2, padding: '3px 3px' })} colSpan={6}>备注：</td>
           </tr>
         </tbody>
       </table>
-      <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 11, marginTop: 8, lineHeight: 1.9 }}>
-        <span>收款人：收费处01</span>
-        <span>复核：黄昕柔</span>
-        <span>开票人：李珊</span>
-        <span>销售方（章）：</span>
+
+      <div style={{ padding: '8px 10px 10px', fontSize: 9, color: '#3b3a39', minHeight: 92 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+          <span>医疗机构：奶龙国奶蛙市第一人民医院</span>
+          <span>复核人：微信</span>
+          <span>收款人：{payee || 'WX'}</span>
+        </div>
+        <div style={{ marginTop: 8, fontSize: 7.4, color: '#5c5852', lineHeight: 1.65 }}>
+          扫描右上角二维码或登录 https://dzpj.czt.hunan.gov.cn 查验票据真伪并核实电子票据实时状态，票据为真且实时状态与此打印件相同方可作为报销凭证。
+        </div>
       </div>
-      <div style={{ position: 'relative', height: 104 }}>
-        <InvoiceSeal style={{ right: 4, bottom: 4, width: 100, height: 100 }} />
-      </div>
-      <div style={{ fontSize: 10, color: '#666', lineHeight: 1.8 }}>本发票为电子发票，可在国家税务总局全国增值税发票查验平台核验。</div>
+
+      <ChargeSeal id="medical" style={{ left: 2, bottom: 24 }} />
     </div>
   );
 }
+
+export type { InvoiceItem };

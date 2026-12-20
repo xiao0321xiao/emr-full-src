@@ -2474,11 +2474,10 @@ export default function PatientPortalPage() {
         <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
           <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-8">
             <PhoneHeader title="医疗电子票据详情" onBack={() => setView('einvoice')} />
-            <div className="px-3 pt-3">
-              <div className="mb-3 flex items-start gap-2 rounded-[4px] bg-[#eaf5fb] px-3 py-2 text-[12px] leading-[1.7] text-[#2f7ba8]">
-                <span className="mt-[1px] flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-full bg-[#2f7ba8] text-[10px] font-bold text-white">i</span>
-                <span>温馨提示：长按发票图片可保存到相册，或点击图片放大查看。</span>
-              </div>
+            <div style={{ background: '#e6f0fd', padding: '12px 14px', fontSize: 15, color: '#1a56d6', letterSpacing: 0.3 }}>
+              温馨提示：长按发票图片可保存到相册
+            </div>
+            <div style={{ padding: '10px 10px 0' }}>
               <div
                 className="cursor-zoom-in"
                 onClick={() => setInvoiceFull(true)}
@@ -2500,14 +2499,10 @@ export default function PatientPortalPage() {
                 onClick={() => {
                   setInvoiceFull(true);
                 }}
-                className="mt-4 h-[46px] w-full rounded-[4px] text-[16px] text-white"
-                style={{ background: '#1f6fd0' }}
+                style={{ marginTop: 22, height: 58, width: '100%', borderRadius: 8, background: '#1a56d6', color: '#fff', fontSize: 21, letterSpacing: 1 }}
               >
                 下载发票及明细
               </button>
-              <div className="mt-3 text-[12px] leading-[1.8] text-[#9aa4ae]">
-                票据信息以医院收费系统实际开票记录为准，报销请以财政电子票据原件为准。
-              </div>
             </div>
           </div>
           {invoiceFull ? (
@@ -2541,126 +2536,77 @@ export default function PatientPortalPage() {
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-10">
           <PhoneHeader title="我的票夹" onBack={() => goBack('home')} />
-          <div className="px-3 pt-3">
-            <div className="flex items-center gap-2 rounded-[4px] bg-white px-3 py-2">
-              <span className="text-[12px] text-[#8a8a8a]">日期：</span>
-              <span className="text-[12.5px] text-[#333]">2026-09-20</span>
-              <span className="text-[12px] text-[#999]">~</span>
-              <span className="text-[12.5px] text-[#333]">2026-12-20</span>
+          <div className="pt-3">
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 12px' }}>
+              <span style={{ fontSize: 15, color: '#333' }}>日期：</span>
+              <span style={{ height: 32, minWidth: 104, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #cfcfcf', fontSize: 14.5, color: '#333', background: '#fff' }}>2026-09-20</span>
+              <span style={{ fontSize: 14, color: '#666', margin: '0 2px' }}>-</span>
+              <span style={{ height: 32, minWidth: 104, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #cfcfcf', fontSize: 14.5, color: '#333', background: '#fff' }}>2026-12-20</span>
               <button
                 type="button"
                 onClick={() => setToast('已按所选日期重新查询')}
-                className="ml-auto h-[26px] rounded-[3px] px-3 text-[12px] text-white"
-                style={{ background: '#1f6fd0' }}
+                style={{ marginLeft: 'auto', height: 32, padding: '0 14px', borderRadius: 3, background: '#1a56d6', color: '#fff', fontSize: 14.5 }}
               >
                 查询
               </button>
             </div>
-            <div className="mt-2 flex items-center gap-3 rounded-[4px] bg-white px-3 py-2 text-[13px]">
-              {(['all', 'outpatient', 'inpatient'] as const).map((key) => (
-                <button
-                  key={key}
-                  type="button"
-                  onClick={() => setInvoiceFilter(key)}
-                  className="flex items-center gap-[6px]"
-                  style={{ color: invoiceFilter === key ? '#1f6fd0' : '#666' }}
-                >
-                  <span
-                    className="flex h-[14px] w-[14px] shrink-0 items-center justify-center rounded-full border"
-                    style={{ borderColor: invoiceFilter === key ? '#1f6fd0' : '#bbb' }}
-                  >
-                    <span
-                      className="block rounded-full"
-                      style={{ width: 7, height: 7, background: invoiceFilter === key ? '#1f6fd0' : 'transparent' }}
-                    />
-                  </span>
-                  {key === 'all' ? '全部' : key === 'outpatient' ? '门诊' : '住院'}
-                </button>
-              ))}
-            </div>
-
-            <div className="mt-2 space-y-2">
-              {shown.map((item) => {
-                const checked = invoiceChecked === item.id;
+            <div style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '14px 12px 10px', fontSize: 15, color: '#333' }}>
+              {(['all', 'outpatient', 'inpatient'] as const).map((key) => {
+                const active = invoiceFilter === key;
                 return (
-                  <div key={item.id} className="rounded-[4px] bg-white">
-                    <div className="flex items-start gap-3 px-3 py-3">
-                      <button
-                        type="button"
-                        aria-label="选择票据"
-                        onClick={() => {
-                          setInvoiceChecked(checked ? '' : item.id);
-                          setInvoiceDetail(checked ? '' : item.id);
-                        }}
-                        className="mt-[2px] flex h-[17px] w-[17px] shrink-0 items-center justify-center rounded-[2px] border text-[11px] text-white"
-                        style={{ borderColor: checked ? '#1f6fd0' : '#c2c2c2', background: checked ? '#1f6fd0' : '#fff' }}
-                      >
-                        {checked ? '✓' : ''}
-                      </button>
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-start justify-between gap-2">
-                          <span className="truncate text-[13.5px] font-medium text-[#222]">奶龙国奶蛙市第一人民医院</span>
-                          <span className="shrink-0 text-[12px] text-[#999]">{item.date}</span>
-                        </div>
-                        <div className="mt-1 text-[12px] leading-[1.85] text-[#666]">收款人：{item.payee}</div>
-                        <div className="text-[12px] leading-[1.85] text-[#666]">票据号码：{item.no}</div>
-                        <div className="flex items-end justify-between">
-                          <span className="text-[12px] text-[#666]">票据类型：{item.type}</span>
-                          <span className="text-[15px] font-semibold text-[#e05b3a]">¥ {item.amount.toFixed(2)}</span>
-                        </div>
-                      </div>
-                    </div>
-                    {checked ? (
-                      <div className="border-t border-[#f0f0f0] px-3 py-3">
-                        <div className="mb-2 text-[12px] text-[#8a8a8a]">该票据已开票，点击票据可放大查看</div>
-                        <div
-                          role="button"
-                          tabIndex={0}
-                          onClick={() => {
-                            setInvoiceDetail(item.id);
-                            setView('einvoice-detail');
-                          }}
-                          onKeyDown={() => undefined}
-                          className="cursor-zoom-in"
-                        >
-                          <MedicalInvoice
-                            patientName={invoiceName}
-                            cardNo={invoiceCard}
-                            dateText={item.date.replace(/-/g, '年').replace(/年(\d+)$/, '月$1日')}
-                            invoiceNo={item.no}
-                            payee={item.payee}
-                            items={item.items}
-                          />
-                        </div>
-                        <div className="mt-3 flex gap-2">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setInvoiceDetail(item.id);
-                              setView('einvoice-detail');
-                            }}
-                            className="h-[38px] flex-1 rounded-[4px] border text-[13.5px]"
-                            style={{ borderColor: '#1f6fd0', color: '#1f6fd0' }}
-                          >
-                            查看票据详情
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setToast('发票及明细已开始下载')}
-                            className="h-[38px] flex-1 rounded-[4px] text-[13.5px] text-white"
-                            style={{ background: '#1f6fd0' }}
-                          >
-                            下载发票及明细
-                          </button>
-                        </div>
-                      </div>
-                    ) : null}
-                  </div>
+                  <button key={key} type="button" onClick={() => setInvoiceFilter(key)} style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#333', fontSize: 15 }}>
+                    <span
+                      style={{
+                        width: 16,
+                        height: 16,
+                        borderRadius: '50%',
+                        border: active ? '1px solid #1a56d6' : '1px solid #c4c4c4',
+                        background: active ? '#1a56d6' : 'transparent',
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        color: '#fff',
+                        fontSize: 10,
+                        lineHeight: 1,
+                      }}
+                    >
+                      {active ? '✓' : ''}
+                    </span>
+                    {key === 'all' ? '全部' : key === 'outpatient' ? '门诊' : '住院'}
+                  </button>
                 );
               })}
             </div>
-            <div className="mt-3 text-[12px] leading-[1.8] text-[#9aa4ae]">
-              勾选票据后才会展开该张电子票据；票据信息以医院收费系统实际开票记录为准。
+
+            <div style={{ background: '#f1f2f4', padding: '10px 0 12px' }}>
+              {shown.map((item) => (
+                <div
+                  key={item.id}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => {
+                    setInvoiceChecked(item.id);
+                    setInvoiceDetail(item.id);
+                    setInvoiceFull(false);
+                    setView('einvoice-detail');
+                  }}
+                  onKeyDown={() => undefined}
+                  style={{ display: 'block', margin: '0 10px 10px', background: '#fff', borderRadius: 5, overflow: 'hidden', cursor: 'pointer' }}
+                >
+                  <div style={{ background: '#e7f0fd', padding: '11px 12px', display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+                    <span style={{ fontSize: 15.5, fontWeight: 600, color: '#1c1c1c' }}>奶龙国奶蛙市第一人民医院</span>
+                    <span style={{ fontSize: 13.5, color: '#8d8d8d' }}>{item.date}</span>
+                  </div>
+                  <div style={{ position: 'relative', padding: '11px 12px 13px' }}>
+                    <div style={{ fontSize: 14, lineHeight: '1.95', color: '#8a8a8a' }}>收款人：{item.payee}</div>
+                    <div style={{ fontSize: 14, lineHeight: '1.95', color: '#8a8a8a' }}>票据号码：{item.no}</div>
+                    <div style={{ fontSize: 14, lineHeight: '1.95', color: '#8a8a8a' }}>票据类型：{item.type}</div>
+                    <span style={{ position: 'absolute', right: 12, bottom: 11, fontSize: 19, fontWeight: 700, color: '#1a4fd6', letterSpacing: 0.3 }}>
+                      ¥ {item.amount.toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+              ))}
             </div>
           </div>
         </div>
