@@ -6363,7 +6363,10 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
             </div>
           ) : (
             paidRecords.map((record) => {
-              const rawDate = record.appointmentDate || record.regTime || '';
+              const withPayTime = record as HisRegistrationRecord & { payTime?: string };
+              /* 列表时间必须优先取缴费时间：挂号记录的 appointmentDate 是预约就诊日，
+                 凌晨缴费时会被显示成前一天 */
+              const rawDate = withPayTime.payTime || record.regTime || record.appointmentDate || '';
               return (
                 <button
                   key={record.id}
