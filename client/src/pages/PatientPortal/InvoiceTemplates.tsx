@@ -57,24 +57,30 @@ const upper = (value: number) => {
 
 /** 票据监制椭圆章：外粗内细双圈 + 上弧「奶蛙市财政票据监制」+ 下方「财政部监制」 */
 const MonitorSeal = ({ style }: { style?: React.CSSProperties }) => (
-  <svg width={182} height={106} viewBox="0 0 182 106" style={{ position: 'absolute', ...style }} aria-hidden>
+  <svg
+    width={152}
+    height={84}
+    viewBox="0 0 152 84"
+    style={{ position: 'absolute', transform: 'rotate(-7deg)', ...style }}
+    aria-hidden
+  >
     <defs>
-      <path id="fiscal-seal-arc" d="M 18,70 A 81,44 0 0 1 164,70" fill="none" />
+      <path id="fiscal-seal-arc" d="M 26,50 A 50,26 0 0 1 126,50" fill="none" />
     </defs>
-    <ellipse cx="91" cy="53" rx="87.5" ry="49.5" fill="none" stroke="#cc1f24" strokeWidth="3.1" />
-    <ellipse cx="91" cy="53" rx="82" ry="44" fill="none" stroke="#cc1f24" strokeWidth="1" />
-    <text fill="#cc1f24" fontSize="13.2" letterSpacing="2.6" fontFamily='"SimHei","Microsoft YaHei",sans-serif'>
+    <ellipse cx="76" cy="42" rx="73" ry="38" fill="none" stroke="#c8161d" strokeWidth="3.1" />
+    <ellipse cx="76" cy="42" rx="67" ry="32" fill="none" stroke="#c8161d" strokeWidth="0.9" />
+    <text fill="#c8161d" fontSize="9.2" letterSpacing="1.6" fontFamily='"SimHei","Microsoft YaHei",sans-serif'>
       <textPath href="#fiscal-seal-arc" startOffset="50%" textAnchor="middle">
         奶蛙市财政票据监制
       </textPath>
     </text>
     <text
-      x="91"
-      y="76"
+      x="76"
+      y="64"
       textAnchor="middle"
-      fill="#cc1f24"
-      fontSize="14.4"
-      letterSpacing="4"
+      fill="#c8161d"
+      fontSize="11.4"
+      letterSpacing="3.6"
       fontFamily='"SimHei","Microsoft YaHei",sans-serif'
     >
       财政部监制
@@ -127,7 +133,6 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
   })();
 
   const cell = (extra?: React.CSSProperties): React.CSSProperties => ({
-    borderRight: LINE,
     padding: '4px 9px',
     fontSize: 15,
     lineHeight: 1.5,
@@ -151,7 +156,6 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
     fontSize: 14,
     lineHeight: 1.5,
     color: '#3b352d',
-    borderRight: LINE,
     whiteSpace: 'nowrap',
     overflow: 'hidden',
     textOverflow: 'ellipsis',
@@ -188,7 +192,7 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
           >
             奶蛙市医疗门诊收费票据（电子）
           </div>
-          <MonitorSeal style={{ left: '50%', top: 10, transform: 'translateX(-50%)', zIndex: 2 }} />
+          <MonitorSeal style={{ left: '50%', top: 4, transform: 'translateX(-50%) rotate(-8deg)', zIndex: 2 }} />
           <div style={{ position: 'absolute', right: 0, top: 0, width: 132, height: 132, background: '#ffffff' }}>
             <QRCodeSVG value={verifyUrl} size={132} level="L" bgColor="#ffffff" fgColor="#111111" />
           </div>
@@ -211,160 +215,159 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
         </div>
 
         {/* 收费明细 */}
-        <table
-          style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', marginTop: 14, border: LINE }}
-        >
-          <colgroup>
-            <col style={{ width: '20%' }} />
-            <col style={{ width: '11%' }} />
-            <col style={{ width: '11%' }} />
-            <col style={{ width: '8%' }} />
-            <col style={{ width: '20%' }} />
-            <col style={{ width: '11%' }} />
-            <col style={{ width: '11%' }} />
-            <col style={{ width: '8%' }} />
-          </colgroup>
-          <thead>
-            <tr style={{ borderBottom: LINE }}>
-              <td style={cell({ textAlign: 'center', color: BROWN, height: 36, fontSize: 13.5, whiteSpace: 'normal' })}>项目名称</td>
-              <td style={cell({ textAlign: 'center', color: BROWN, fontSize: 13.5, whiteSpace: 'normal' })}>数量/单位</td>
-              <td style={cell({ textAlign: 'center', color: BROWN, fontSize: 13.5, whiteSpace: 'normal' })}>金额（元）</td>
-              <td style={cell({ textAlign: 'center', color: BROWN, fontSize: 13.5, whiteSpace: 'normal' })}>备注</td>
-              <td style={cell({ textAlign: 'center', color: BROWN, fontSize: 13.5, whiteSpace: 'normal' })}>项目名称</td>
-              <td style={cell({ textAlign: 'center', color: BROWN, fontSize: 13.5, whiteSpace: 'normal' })}>数量/单位</td>
-              <td style={cell({ textAlign: 'center', color: BROWN, fontSize: 13.5, whiteSpace: 'normal' })}>金额（元）</td>
-              <td style={lastCell({ textAlign: 'center', color: BROWN, fontSize: 13.5, whiteSpace: 'normal' })}>备注</td>
-            </tr>
-          </thead>
-          <tbody>
-            {Array.from({ length: bodyRows }).map((_, idx) => {
-              const l = left[idx];
-              const r = right[idx];
-              return (
-                <tr key={idx}>
-                  <td style={cell({ height: 28, paddingLeft: 12 })}>{l ? l.spec || l.name : ''}</td>
-                  <td style={cell({ textAlign: 'center' })}>{l ? `${l.qty}/${l.unit}` : ''}</td>
-                  <td style={cell({ textAlign: 'right' })}>{l ? money(l.amount) : ''}</td>
-                  <td style={cell({ fontSize: 11, color: '#6b6257' })}>{l && l.spec ? l.name : ''}</td>
-                  <td style={cell({ paddingLeft: 12 })}>{r ? r.spec || r.name : ''}</td>
-                  <td style={cell({ textAlign: 'center' })}>{r ? `${r.qty}/${r.unit}` : ''}</td>
-                  <td style={cell({ textAlign: 'right' })}>{r ? money(r.amount) : ''}</td>
-                  <td style={lastCell({ fontSize: 11, color: '#6b6257' })}>{r && r.spec ? r.name : ''}</td>
-                </tr>
-              );
-            })}
-            <tr>
-              <td style={{ height: Math.max(40, 170 - bodyRows * 28) }} colSpan={4} />
-              <td style={{ height: Math.max(40, 170 - bodyRows * 28) }} colSpan={4} />
-            </tr>
-          </tbody>
-        </table>
+        <div style={{ marginTop: 14, border: LINE }}>
+          <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, tableLayout: 'fixed' }}>
+            <colgroup>
+              <col style={{ width: '20%' }} />
+              <col style={{ width: '11%' }} />
+              <col style={{ width: '11%' }} />
+              <col style={{ width: '8%' }} />
+              <col style={{ width: '20%' }} />
+              <col style={{ width: '11%' }} />
+              <col style={{ width: '11%' }} />
+              <col style={{ width: '8%' }} />
+            </colgroup>
+            <thead>
+              <tr>
+                <td style={cell({ textAlign: 'center', color: BROWN, height: 36, fontSize: 13.5, whiteSpace: 'normal', borderBottom: LINE })}>项目名称</td>
+                <td style={cell({ textAlign: 'center', color: BROWN, fontSize: 13.5, whiteSpace: 'normal', borderBottom: LINE })}>数量/单位</td>
+                <td style={cell({ textAlign: 'center', color: BROWN, fontSize: 13.5, whiteSpace: 'normal', borderBottom: LINE })}>金额（元）</td>
+                <td style={cell({ textAlign: 'center', color: BROWN, fontSize: 13.5, whiteSpace: 'normal', borderBottom: LINE })}>备注</td>
+                <td style={cell({ textAlign: 'center', color: BROWN, fontSize: 13.5, whiteSpace: 'normal', borderBottom: LINE })}>项目名称</td>
+                <td style={cell({ textAlign: 'center', color: BROWN, fontSize: 13.5, whiteSpace: 'normal', borderBottom: LINE })}>数量/单位</td>
+                <td style={cell({ textAlign: 'center', color: BROWN, fontSize: 13.5, whiteSpace: 'normal', borderBottom: LINE })}>金额（元）</td>
+                <td style={lastCell({ textAlign: 'center', color: BROWN, fontSize: 13.5, whiteSpace: 'normal', borderBottom: LINE })}>备注</td>
+              </tr>
+            </thead>
+            <tbody>
+              {Array.from({ length: bodyRows }).map((_, idx) => {
+                const l = left[idx];
+                const r = right[idx];
+                return (
+                  <tr key={idx}>
+                    <td style={cell({ height: 28, paddingLeft: 12 })}>{l ? l.spec || l.name : ''}</td>
+                    <td style={cell({ textAlign: 'center' })}>{l ? `${l.qty}/${l.unit}` : ''}</td>
+                    <td style={cell({ textAlign: 'right' })}>{l ? money(l.amount) : ''}</td>
+                    <td style={cell({ fontSize: 11, color: '#6b6257' })}>{l && l.spec ? l.name : ''}</td>
+                    <td style={cell({ paddingLeft: 12 })}>{r ? r.spec || r.name : ''}</td>
+                    <td style={cell({ textAlign: 'center' })}>{r ? `${r.qty}/${r.unit}` : ''}</td>
+                    <td style={cell({ textAlign: 'right' })}>{r ? money(r.amount) : ''}</td>
+                    <td style={lastCell({ fontSize: 11, color: '#6b6257' })}>{r && r.spec ? r.name : ''}</td>
+                  </tr>
+                );
+              })}
+              <tr>
+                <td style={{ height: Math.max(40, 170 - bodyRows * 28) }} colSpan={4} />
+                <td style={{ height: Math.max(40, 170 - bodyRows * 28) }} colSpan={4} />
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         {/* 金额合计 */}
-        <table
-          style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', border: LINE, borderTop: 'none' }}
-        >
-          <colgroup>
-            <col style={{ width: '64%' }} />
-            <col style={{ width: '36%' }} />
-          </colgroup>
-          <tbody>
-            <tr>
-              <td style={{ borderRight: LINE, padding: '7px 12px', fontSize: 15.5, color: '#3b352d' }}>
-                金额合计（大写）
-                <span style={{ fontSize: 18.5, fontWeight: 700, letterSpacing: 1.2, marginLeft: 8, color: '#3b352d' }}>
-                  {upper(total)}
-                </span>
-              </td>
-              <td style={{ padding: '7px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
-                <span style={{ fontSize: 15.5, color: '#3b352d' }}>（小写）</span>
-                <span style={{ fontSize: 21, fontWeight: 700, marginLeft: 6 }}>¥{money(total)}</span>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div style={{ border: LINE, borderTop: 'none' }}>
+          <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, tableLayout: 'fixed' }}>
+            <colgroup>
+              <col style={{ width: '64%' }} />
+              <col style={{ width: '36%' }} />
+            </colgroup>
+            <tbody>
+              <tr>
+                <td style={{ padding: '7px 12px', fontSize: 15.5, color: '#3b352d' }}>
+                  金额合计（大写）
+                  <span style={{ fontSize: 18.5, fontWeight: 700, letterSpacing: 1.2, marginLeft: 8, color: '#3b352d' }}>
+                    {upper(total)}
+                  </span>
+                </td>
+                <td style={{ padding: '7px 14px', textAlign: 'right', whiteSpace: 'nowrap' }}>
+                  <span style={{ fontSize: 15.5, color: '#3b352d' }}>（小写）</span>
+                  <span style={{ fontSize: 21, fontWeight: 700, marginLeft: 6 }}>¥{money(total)}</span>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         {/* 其他信息 */}
-        <table
-          style={{ width: '100%', borderCollapse: 'collapse', tableLayout: 'fixed', border: LINE, borderTop: 'none' }}
-        >
-          <colgroup>
-            <col style={{ width: 34 }} />
-            {Array.from({ length: 12 }).map((_, i) => (
-              <col key={i} style={{ width: '8.22%' }} />
-            ))}
-          </colgroup>
-          <tbody>
-            <tr style={{ borderBottom: LINE }}>
-              <td
-                rowSpan={4}
-                style={{
-                  borderRight: LINE,
-                  writingMode: 'vertical-rl',
-                  textAlign: 'center',
-                  fontSize: 12,
-                  letterSpacing: 2,
-                  color: BROWN,
-                  padding: '4px 0',
-                }}
-              >
-                其他信息
-              </td>
-              <td style={subCell} colSpan={5}>
-                业务流水号：{invoice.serial}
-              </td>
-              <td style={subCell} colSpan={4}>
-                门诊号：{invoice.clinicNo}
-              </td>
-              <td style={subCellLast} colSpan={3}>
-                就诊日期：{invoice.date}
-              </td>
-            </tr>
-            <tr style={{ borderBottom: LINE }}>
-              <td style={subCell} colSpan={3}>
-                医疗机构类型：综合医院
-              </td>
-              <td style={subCell} colSpan={3}>
-                医保类型：全自费
-              </td>
-              <td style={subCell} colSpan={3}>
-                医保编号：
-              </td>
-              <td style={subCellLast} colSpan={3}>
-                性别：{patientGender || '—'}
-              </td>
-            </tr>
-            <tr style={{ borderBottom: LINE }}>
-              <td style={subCell} colSpan={3}>
-                医保统筹基金支付：0.00
-              </td>
-              <td style={subCell} colSpan={3}>
-                其他支付：0.00
-              </td>
-              <td style={subCell} colSpan={3}>
-                个人账户支付：0.00
-              </td>
-              <td style={subCellLast} colSpan={3}>
-                个人现金支付：{money(total)}
-              </td>
-            </tr>
-            <tr>
-              <td style={subCell} colSpan={3}>
-                个人自付：0.00
-              </td>
-              <td style={subCell} colSpan={3}>
-                个人自费：0.00
-              </td>
-              <td style={subCellLast} colSpan={6}>
-                备注：
-              </td>
-            </tr>
-          </tbody>
-        </table>
+        <div style={{ border: LINE, borderTop: 'none' }}>
+          <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, tableLayout: 'fixed' }}>
+            <colgroup>
+              <col style={{ width: 34 }} />
+              {Array.from({ length: 12 }).map((_, i) => (
+                <col key={i} style={{ width: '8.22%' }} />
+              ))}
+            </colgroup>
+            <tbody>
+              <tr>
+                <td
+                  rowSpan={4}
+                  style={{
+                    writingMode: 'vertical-rl',
+                    textAlign: 'center',
+                    fontSize: 12,
+                    letterSpacing: 2,
+                    color: BROWN,
+                    padding: '4px 0',
+                  }}
+                >
+                  其他信息
+                </td>
+                <td style={{ ...subCell, borderBottom: LINE }} colSpan={5}>
+                  业务流水号：{invoice.serial}
+                </td>
+                <td style={{ ...subCell, borderBottom: LINE }} colSpan={4}>
+                  门诊号：{invoice.clinicNo}
+                </td>
+                <td style={{ ...subCellLast, borderBottom: LINE }} colSpan={3}>
+                  就诊日期：{invoice.date}
+                </td>
+              </tr>
+              <tr>
+                <td style={{ ...subCell, borderBottom: LINE }} colSpan={3}>
+                  医疗机构类型：综合医院
+                </td>
+                <td style={{ ...subCell, borderBottom: LINE }} colSpan={3}>
+                  医保类型：全自费
+                </td>
+                <td style={{ ...subCell, borderBottom: LINE }} colSpan={3}>
+                  医保编号：
+                </td>
+                <td style={{ ...subCellLast, borderBottom: LINE }} colSpan={3}>
+                  性别：{patientGender || '—'}
+                </td>
+              </tr>
+              <tr>
+                <td style={{ ...subCell, borderBottom: LINE }} colSpan={3}>
+                  医保统筹基金支付：0.00
+                </td>
+                <td style={{ ...subCell, borderBottom: LINE }} colSpan={3}>
+                  其他支付：0.00
+                </td>
+                <td style={{ ...subCell, borderBottom: LINE }} colSpan={3}>
+                  个人账户支付：0.00
+                </td>
+                <td style={{ ...subCellLast, borderBottom: LINE }} colSpan={3}>
+                  个人现金支付：{money(total)}
+                </td>
+              </tr>
+              <tr>
+                <td style={subCell} colSpan={3}>
+                  个人自付：0.00
+                </td>
+                <td style={subCell} colSpan={3}>
+                  个人自费：0.00
+                </td>
+                <td style={subCellLast} colSpan={6}>
+                  备注：
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
 
         {/* 落款 */}
         <div style={{ display: 'flex', alignItems: 'center', marginTop: 8, fontSize: 15.5, color: '#3b352d' }}>
-          <span style={{ flex: '1 1 0' }}>医疗机构：奶龙国奶蛙市第一人民医院</span>
+          <span style={{ flex: '1 1 0', paddingLeft: 118 }}>医疗机构：奶龙国奶蛙市第一人民医院</span>
           <span style={{ flex: '0 0 190px' }}>复核人：微信</span>
           <span style={{ flex: '0 0 170px' }}>收款人：{invoice.payee}</span>
         </div>
@@ -378,10 +381,10 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
           alt=""
           style={{
             position: 'absolute',
-            left: 6,
-            bottom: -10,
-            width: 146,
-            height: 146,
+            left: 12,
+            bottom: 20,
+            width: 112,
+            height: 112,
             objectFit: 'contain',
             mixBlendMode: 'multiply',
             transform: 'rotate(-4deg)',

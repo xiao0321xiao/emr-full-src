@@ -16,7 +16,7 @@ import { Image } from '@client/src/components/ui/image';
 import { Button } from '@client/src/components/ui/button';
 
 /** 签名必选的核心医师：即便医院账号库里没有对应账号，也必须出现在签名选择列表 */
-const PINNED_SIGN_DOCTORS = ['乐可', '黄昕柔', '小乖', '奶蛙'];
+const PINNED_SIGN_DOCTORS = ['乐可', '奶蛙', '黄昕柔', '小乖'];
 
 function withPinnedSignDoctors(list: SignaturePerson[]): SignaturePerson[] {
   const existing = new Set(list.map((p) => p.name));

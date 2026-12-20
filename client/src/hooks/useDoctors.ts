@@ -366,6 +366,7 @@ const DOCTOR_AVATAR_OVERRIDE: Record<string, string> = {
   乐可: withAppBase('doctor-leke.jpg'),
   黄昕柔: withAppBase('doctor-huangxinrou.webp'),
   小乖: withAppBase('doctor-xiaoguai.webp'),
+  奶蛙: withAppBase('doctor-naiwa.png'),
 };
 
 function resolveDoctorAvatar(name: string, url?: string): string | undefined {
@@ -430,16 +431,38 @@ export function hisUserToDoctor(user: HisUser): Doctor {
   };
 }
 
+/* 内置医生：奶蛙。后台 app_users 里没有这条人员记录，但业务上需要他作为医生
+   出现在挂号、门诊、住院、签名等所有医生选择器里，所以这里做一份常驻兜底。 */
+export const BUILTIN_NAIWA_DOCTOR: Doctor = {
+  id: 'builtin_naiwa',
+  name: '奶蛙',
+  gender: '男',
+  empNo: 'X0002',
+  department: '精神病学科',
+  departments: ['精神病学科'],
+  title: '主任医师',
+  specialty: '精神分裂症、双相情感障碍、抑郁障碍、焦虑障碍的诊断与药物治疗、心理治疗',
+  bio: '奶蛙，主任医师，精神病学科。长期从事精神分裂症、双相情感障碍、抑郁与焦虑障碍的临床诊疗，擅长药物治疗联合心理治疗的个体化方案制定，对疑难重症精神障碍的全程管理经验丰富。',
+  avatar: resolveDoctorAvatar('奶蛙'),
+  clinicHours: '周一至周五 全天',
+  hasSignature: true,
+  signatureData: resolveSignatureSource(undefined, '奶蛙'),
+  isDirector: true,
+};
+
 export function useDoctors(department?: string) {
   const [baseDoctors, setBaseDoctors] = useState<Doctor[]>([]);
   const [customDoctors, setCustomDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
   const loadedRef = useRef(false);
 
-  const doctors = useMemo(
-    () => [...baseDoctors, ...customDoctors],
-    [baseDoctors, customDoctors],
-  );
+  const doctors = useMemo(() => {
+    const merged = [...baseDoctors, ...customDoctors];
+    if (!merged.some((d) => d.name === '奶蛙' || d.name === '奶蛙医生')) {
+      merged.push(BUILTIN_NAIWA_DOCTOR);
+    }
+    return merged;
+  }, [baseDoctors, customDoctors]);
 
   const loadDoctors = async () => {
     try {
@@ -526,11 +549,12 @@ export function useDoctors(department?: string) {
         return false;
       });
     }
-    /* 固定置顶顺序：乐可第一、黄昕柔第二、小乖第三，其余按职称排序 */
+    /* 固定置顶顺序：乐可第一、奶蛙第二、黄昕柔第三、小乖第四，其余按职称排序 */
     const pinRank = (d: Doctor) => {
       if (d.name === '乐可') return 0;
-      if (d.name === '黄昕柔') return 1;
-      if (d.name === '小乖' || String(d.empNo || '') === 'X0001') return 2;
+      if (d.name === '奶蛙' || d.name === '奶蛙医生') return 1;
+      if (d.name === '黄昕柔') return 2;
+      if (d.name === '小乖' || String(d.empNo || '') === 'X0001') return 3;
       return 10;
     };
     return [...list].sort((a: Doctor, b: Doctor) => {

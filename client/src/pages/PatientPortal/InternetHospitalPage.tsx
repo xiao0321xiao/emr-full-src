@@ -394,9 +394,9 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     );
   }, [doctors, activeDept, keyword]);
 
-  /* 名医推荐：乐可 → 黄昕柔 → 小乖 置顶，其余医生顺延在后，保证名医区也看到全部医生 */
+  /* 名医推荐：乐可 → 奶蛙 → 黄昕柔 → 小乖 置顶，其余医生顺延在后，保证名医区也看到全部医生 */
   const famousDoctors = useMemo(() => {
-    const pinned = ['乐可', '黄昕柔', '小乖'];
+    const pinned = ['乐可', '奶蛙', '黄昕柔', '小乖'];
     return doctors.slice().sort((a, b) => {
       const ai = pinned.indexOf(String(a.name || '').trim());
       const bi = pinned.indexOf(String(b.name || '').trim());

@@ -35,7 +35,7 @@ const TITLE_RANK: Record<string, number> = {
   住院医师: 2,
 };
 
-const PINNED_DOCTOR_ORDER = ['乐可', '黄昕柔', '小乖'];
+const PINNED_DOCTOR_ORDER = ['乐可', '奶蛙', '奶蛙医生', '黄昕柔', '小乖'];
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
