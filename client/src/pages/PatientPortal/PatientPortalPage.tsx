@@ -76,6 +76,12 @@ import icPrescription from '@client/src/assets/patient-portal/ic-prescription.pn
 import { ADD_CARD_MASCOT_DATA_URI as addCardMascot } from '@client/src/assets/patient-portal/add-card-mascot-data';
 import { HEALTH_CARD_FACE_DATA_URI as healthCardFace } from '@client/src/assets/patient-portal/health-card-face-data';
 import { InvoiceImageCard } from './InvoiceImageCard';
+import {
+  PortalCopyRecordsPage,
+  PortalFeedbackPage,
+  PortalNoticePage,
+  PortalPreparationsPage,
+} from './PortalExtraPages';
 import InvoiceVerifyPage from './InvoiceVerifyPage';
 import { buildPortalInvoices, encodeInvoicePayload, type PortalInvoice } from './invoice-builder';
 import labWatermark from '@client/src/assets/patient-portal/lab-watermark.png';
@@ -697,6 +703,10 @@ type PortalView =
   | 'agreement'
   | 'self-scales'
   | 'invoice-verify'
+  | 'feedback'
+  | 'ih-notice'
+  | 'preparations'
+  | 'copy-records'
   | 'profile';
 
 interface SlotItem {
@@ -1411,6 +1421,8 @@ export default function PatientPortalPage() {
   const [submitting, setSubmitting] = useState(false);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [paymentRecord, setPaymentRecord] = useState<HisRegistrationRecord | null>(null);
+  /* 挂号详情页「缴费详情」折叠态：默认收起，点右侧箭头展开（参考小程序一致） */
+  const [payDetailOpen, setPayDetailOpen] = useState(false);
   const [paymentSeconds, setPaymentSeconds] = useState(471);
   const [toast, setToast] = useState('');
   const [records, setRecords] = useState<HisRegistrationRecord[]>([]);
@@ -6032,15 +6044,25 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
             </div>
           </section>
           <section className="mt-2 bg-white px-4 py-4">
-            <h2 className="text-[18px] text-[#222]">缴费详情</h2>
-            <div className="mt-3 space-y-3.5">
-              {payRows.map(([label, value], index) => (
-                <div key={`${label}-${index}`} className="flex items-start justify-between gap-4">
-                  <span className="shrink-0 text-[15px] text-[#999]">{label}</span>
-                  <span className={index === 0 ? 'text-[26px] text-[#222]' : 'max-w-[68%] text-right text-[15px] leading-[1.6] text-[#666]'}>{value}</span>
-                </div>
-              ))}
-            </div>
+            <button
+              type="button"
+              onClick={() => setPayDetailOpen((prev) => !prev)}
+              className="flex w-full items-center justify-between text-left"
+              aria-expanded={payDetailOpen}
+            >
+              <h2 className="text-[18px] text-[#222]">缴费详情</h2>
+              {payDetailOpen ? <ChevronUp size={20} color="#2bbf94" /> : <ChevronDown size={20} color="#2bbf94" />}
+            </button>
+            {payDetailOpen ? (
+              <div className="mt-3 space-y-3.5">
+                {payRows.map(([label, value], index) => (
+                  <div key={`${label}-${index}`} className="flex items-start justify-between gap-4">
+                    <span className="shrink-0 text-[15px] text-[#999]">{label}</span>
+                    <span className={index === 0 ? 'text-[26px] text-[#222]' : 'max-w-[68%] text-right text-[15px] leading-[1.6] text-[#666]'}>{value}</span>
+                  </div>
+                ))}
+              </div>
+            ) : null}
           </section>
           <p className="mt-3 px-4 text-[13px] leading-[1.8] text-[#999]">如您不能按时前来就诊，就诊前一天可直接在微信取消预约自动退款，就诊当天，不可取消预约退款。</p>
           {!cancelled && (
@@ -6370,6 +6392,57 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
         initialService={ihEntryService === 'home' ? undefined : ihEntryService}
         initialView={ihEntryView}
         onOpenHome={() => setView('home')}
+        onOpenPreparations={() => setView('preparations')}
+      />
+    );
+  }
+
+  if (view === 'feedback') {
+    return (
+      <PortalFeedbackPage
+        onBack={() => goBack('profile')}
+        onSubmit={() => {
+          setToast('反馈已提交，感谢您的建议');
+          setView('profile');
+        }}
+      />
+    );
+  }
+
+  if (view === 'ih-notice') {
+    return (
+      <PortalNoticePage
+        onBack={() => goBack('profile')}
+        onAgree={() => {
+          setView('internet-hospital');
+        }}
+      />
+    );
+  }
+
+  if (view === 'preparations') {
+    return (
+      <PortalPreparationsPage
+        onBack={() => goBack('internet-hospital')}
+        onPick={(group) => setToast(`${group.title}：挂号费 ${group.fee} 元`)}
+      />
+    );
+  }
+
+  if (view === 'copy-records') {
+    return (
+      <PortalCopyRecordsPage
+        onBack={() => goBack('profile')}
+        records={copyRequests.map((item) => ({
+          id: item.id,
+          status: item.status || '审核通过',
+          patientName: patient?.name || '',
+          createdAt: item.createdAt,
+        }))}
+        onOpen={(id) => {
+          setActiveCopyId(id);
+          setView('copy-detail');
+        }}
       />
     );
   }
@@ -6603,6 +6676,9 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
               { label: '我的报告', icon: <FileText size={20} />, color: '#35b9d8', action: () => openReports('profile') },
               { label: '我的收藏', icon: <Star size={20} />, color: '#2bbf94', action: () => setView('favorites') },
               { label: '消息列表', icon: <MessageCircle size={20} />, color: '#3f8ef0', action: () => setView('messages') },
+              { label: '病历复印记录', icon: <FileText size={20} />, color: '#35b9d8', action: () => setView('copy-records') },
+              { label: '互联网医院就诊须知', icon: <ShieldCheck size={20} />, color: '#2bbf94', action: () => setView('ih-notice') },
+              { label: '用户反馈', icon: <MessageCircle size={20} />, color: '#f0a53c', action: () => setView('feedback') },
               { label: '服务协议', icon: <ShieldCheck size={20} />, color: '#3f8ef0', action: () => { setActiveAgreement('service'); setView('agreement'); } },
               { label: '隐私授权协议', icon: <ShieldCheck size={20} />, color: '#3f8ef0', action: () => { setActiveAgreement('privacy'); setView('agreement'); } },
             ].map((item) => (
