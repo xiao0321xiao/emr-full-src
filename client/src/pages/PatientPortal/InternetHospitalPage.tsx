@@ -840,6 +840,14 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     ];
     const list = recordsTab === 'consult' ? records : [];
     const threadList = recordsTab === 'consult' ? threads : [];
+    const emptyText =
+      recordsTab === 'video'
+        ? '暂无视频诊疗记录'
+        : recordsTab === 'team'
+          ? '暂无团队问诊记录'
+          : recordsTab === 'refund'
+            ? '暂无退号记录'
+            : '暂无线上问诊记录';
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
         <div className="mx-auto min-h-screen bg-[#f5f7f9] pb-[70px]" style={{ maxWidth: 460 }}>
@@ -893,7 +901,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
           {threadList.length === 0 && list.length === 0 ? (
             <div className="flex flex-col items-center" style={{ paddingTop: 92 }}>
               <img src={ihRecEmpty} alt="" style={{ width: 172, height: 'auto' }} />
-              <div style={{ marginTop: 20, fontSize: 13.5, color: '#c2c8d0' }}>暂无就诊记录</div>
+              <div style={{ marginTop: 20, fontSize: 13.5, color: '#c2c8d0' }}>{emptyText}</div>
             </div>
           ) : (
             <div className="space-y-2 px-3 pt-3">
