@@ -16,6 +16,7 @@ import {
   FileCheck2,
   FileText,
   FlaskConical,
+  Folder,
   Headphones,
   HeartPulse,
   Home,
@@ -1284,6 +1285,8 @@ export default function PatientPortalPage() {
   const [scheduleDept, setScheduleDept] = useState('精神病学科');
   /* 排班查询三步：科室列表 → 门诊（该科室下的门诊/专科） → 排班结果 */
   const [scheduleClinic, setScheduleClinic] = useState('');
+  /* 排班查询：右栏门诊按「文件夹」分组，记录已展开的文件夹名 */
+  const [scheduleFolderOpen, setScheduleFolderOpen] = useState<string[]>([]);
   /* 我的票夹：筛选 / 勾选后才展开票据 / 票据详情 / 全屏查看 */
   const [invoiceFilter, setInvoiceFilter] = useState<'all' | 'outpatient' | 'inpatient'>('all');
   const [invoiceChecked, setInvoiceChecked] = useState('');
@@ -3443,27 +3446,49 @@ export default function PatientPortalPage() {
     const activeDept = scheduleDept && deptRows.some((dept) => dept.name === scheduleDept)
       ? scheduleDept
       : (deptRows[0]?.name || '');
-    const clinicTree = clinicTreeForDepartment(activeDept) || [];
-    const clinicRows: string[] = [];
-    clinicTree.forEach((clinic) => {
-      if (clinic?.name) clinicRows.push(clinic.name);
-      (clinic?.children || []).forEach((child: string) => { if (child) clinicRows.push(child); });
-    });
-    if (clinicRows.length === 0 && activeDept) clinicRows.push(`${activeDept}门诊`);
-    const uniqueRows = Array.from(new Set(clinicRows));
+    const clinicNodes = clinicTreeForDepartment(activeDept) || [];
+    /* 右栏按「文件夹」分组：有子门诊的作为可折叠文件夹；平铺门诊归入同一个文件夹 */
+    type ClinicFolder = { title: string; items: string[] };
+    const folders: ClinicFolder[] = [];
+    const hasNestedClinic = clinicNodes.some((node) => (node.children || []).length > 0);
+    if (hasNestedClinic) {
+      clinicNodes.forEach((node) => {
+        const children = (node.children || []).filter(Boolean) as string[];
+        folders.push({ title: node.name, items: children.length ? children : [node.name] });
+      });
+    } else if (clinicNodes.length > 0) {
+      const first = String(clinicNodes[0]?.name || '');
+      const title = /门诊$/.test(first) ? first : `${activeDept}门诊`;
+      folders.push({ title, items: Array.from(new Set(clinicNodes.map((node) => node.name).filter(Boolean))) });
+    } else if (activeDept) {
+      folders.push({ title: `${activeDept}门诊`, items: [`${activeDept}门诊`] });
+    }
+    const folderOpen = (title: string, index: number) => (
+      scheduleFolderOpen.length === 0 ? index === 0 : scheduleFolderOpen.includes(title)
+    );
+    const toggleFolder = (title: string) => {
+      setScheduleFolderOpen((prev) => {
+        const base = prev.length === 0 && folders[0] ? [folders[0].title] : prev;
+        return base.includes(title) ? base.filter((item) => item !== title) : [...base, title];
+      });
+    };
+    const pickClinic = (name: string) => { setScheduleClinic(name); setView('schedule-query'); };
     return (
-      <div className="patient-portal min-h-screen bg-white text-slate-800">
-        <div className="mx-auto flex min-h-screen max-w-[460px] flex-col bg-white">
+      <div className="patient-portal text-slate-800" style={{ height: '100dvh', overflow: 'hidden', background: '#fff' }}>
+        <div className="mx-auto flex h-full max-w-[460px] flex-col bg-white">
           <PhoneHeader title="科室列表" onBack={() => goBack('home')} />
           <div className="flex min-h-0 flex-1">
-            <div className="shrink-0 overflow-y-auto" style={{ width: 118, background: '#f2f2f4' }}>
+            <div
+              className="shrink-0 overflow-y-auto overscroll-contain"
+              style={{ width: 118, background: '#f2f2f4', WebkitOverflowScrolling: 'touch' }}
+            >
               {deptRows.map((dept) => {
                 const active = dept.name === activeDept;
                 return (
                   <button
                     key={dept.id}
                     type="button"
-                    onClick={() => { setScheduleDept(dept.name); setScheduleClinic(''); }}
+                    onClick={() => { setScheduleDept(dept.name); setScheduleClinic(''); setScheduleFolderOpen([]); }}
                     style={{
                       display: 'block',
                       width: '100%',
@@ -3481,20 +3506,51 @@ export default function PatientPortalPage() {
               })}
               {deptRows.length === 0 && <div className="px-3 py-10 text-center text-[12px] text-[#aaa]">暂无科室</div>}
             </div>
-            <div className="min-w-0 flex-1 overflow-y-auto bg-white">
-              {uniqueRows.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  onClick={() => { setScheduleClinic(name); setView('schedule-query'); }}
-                  className="flex w-full items-center justify-between active:bg-[#fafafa]"
-                  style={{ padding: '17px 14px', borderBottom: '1px solid #eeeeee', textAlign: 'left' }}
-                >
-                  <span className="min-w-0 flex-1" style={{ fontSize: 15.5, lineHeight: 1.45, color: '#37a37c' }}>{name}</span>
-                  <ChevronRight size={15} className="shrink-0" style={{ color: '#c9c9c9' }} />
-                </button>
-              ))}
-              {uniqueRows.length === 0 && <div className="py-16 text-center text-[13px] text-[#aaa]">暂未查询到门诊信息</div>}
+            <div
+              className="min-w-0 flex-1 overflow-y-auto overscroll-contain bg-white"
+              style={{ WebkitOverflowScrolling: 'touch' }}
+            >
+              {folders.map((folder, index) => {
+                const open = folderOpen(folder.title, index);
+                return (
+                  <div key={folder.title}>
+                    <button
+                      type="button"
+                      onClick={() => toggleFolder(folder.title)}
+                      className="flex w-full items-center gap-2"
+                      style={{ padding: '16px 14px', borderBottom: '1px solid #eeeeee', textAlign: 'left', background: '#fff' }}
+                    >
+                      <Folder
+                        size={16}
+                        strokeWidth={1.8}
+                        className="shrink-0"
+                        style={{ color: open ? '#37a37c' : '#bdbdbd' }}
+                      />
+                      <span className="min-w-0 flex-1 truncate" style={{ fontSize: 15.5, lineHeight: 1.45, color: '#222' }}>
+                        {folder.title}
+                      </span>
+                      <ChevronDown
+                        size={16}
+                        className="shrink-0"
+                        style={{ color: '#c9c9c9', transform: open ? 'rotate(180deg)' : 'none', transition: 'transform .18s ease' }}
+                      />
+                    </button>
+                    {open && folder.items.map((name) => (
+                      <button
+                        key={name}
+                        type="button"
+                        onClick={() => pickClinic(name)}
+                        className="flex w-full items-center justify-between active:bg-[#fafafa]"
+                        style={{ padding: '16px 14px 16px 34px', borderBottom: '1px solid #f0f0f0', textAlign: 'left' }}
+                      >
+                        <span className="min-w-0 flex-1" style={{ fontSize: 15.5, lineHeight: 1.45, color: '#37a37c' }}>{name}</span>
+                        <ChevronRight size={15} className="shrink-0" style={{ color: '#c9c9c9' }} />
+                      </button>
+                    ))}
+                  </div>
+                );
+              })}
+              {folders.length === 0 && <div className="py-16 text-center text-[13px] text-[#aaa]">暂未查询到门诊信息</div>}
             </div>
           </div>
         </div>
@@ -3511,7 +3567,10 @@ export default function PatientPortalPage() {
     const deptDoctors = doctors.filter((doctor) => doctorInPortalDept(doctor, scheduleDept));
     const scopeDoctors = deptDoctors.length ? deptDoctors : doctors;
     const pinnedDoctors = scopeDoctors.filter((doctor) => PINNED_SCHEDULE_NAMES.includes(String(doctor.name || '').trim()));
-    const pool = pinnedDoctors.length ? pinnedDoctors : scopeDoctors.slice(0, 3);
+    /* 置顶医生排前面，其余医生全部跟上，避免排班只出现三位医生 */
+    const restDoctors = scopeDoctors.filter((doctor) => !PINNED_SCHEDULE_NAMES.includes(String(doctor.name || '').trim()));
+    const mergedPool = [...pinnedDoctors, ...restDoctors];
+    const pool = mergedPool.length ? mergedPool : scopeDoctors.slice(0, 3);
     const weekMap = ['日', '一', '二', '三', '四', '五', '六'];
     const dayList = Array.from({ length: 7 }, (_, index) => {
       const date = new Date();
