@@ -1257,10 +1257,11 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
             <meta charSet="UTF-8" />
             <title>住院证 - {resolveCertificateRegNo(certViewing)}</title>
             <style>{`
-              @page { size: A4; margin: 0; }
+              @page { size: A4; margin: 20mm; }
               html, body { margin: 0; padding: 0; background: #fff; }
               * { box-sizing: border-box; }
-              #admission-cert-paper { width: 210mm !important; min-height: 297mm; margin: 0 auto; }
+              /* 打印时纸张宽度必须等于 A4 扣除页边距后的可打印宽度，否则会左右溢出被裁切 */
+              #admission-cert-paper { width: 170mm !important; min-height: 257mm !important; padding: 0 !important; margin: 0 auto !important; }
             `}</style>
           </head>
           <body>

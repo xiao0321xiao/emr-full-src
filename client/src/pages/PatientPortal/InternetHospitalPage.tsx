@@ -145,6 +145,7 @@ interface ConsultRecord {
   patientName: string;
   symptom: string;
   createdAt: string;
+  appointmentDate?: string;
   threadId?: string;
 }
 
@@ -309,6 +310,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const [deptTab, setDeptTab] = useState<'expert' | 'dept' | 'doctor'>('dept');
   const [introDay, setIntroDay] = useState(0);
   const [scheduleCollapsed, setScheduleCollapsed] = useState(false);
+  /* 从医生排班点进来的预约日期，带入图文咨询表单并落库 */
+  const [appointmentDate, setAppointmentDate] = useState('');
   /* 须知页底部勾选框：未勾选不允许进入病情描述 */
   const [noticeAccepted, setNoticeAccepted] = useState(false);
 
@@ -519,7 +522,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     setView('notice');
   };
 
-  const submitConsult = (payload: { symptom: string; onset: string; past: string; family: string; allergy: string }) => {
+  const submitConsult = (payload: { symptom: string; onset: string; past: string; family: string; allergy: string; appointmentDate?: string }) => {
     const record: ConsultRecord = {
       id: `IH${Date.now()}`,
       service,
@@ -528,6 +531,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       patientName: patient?.name || '',
       symptom: payload.symptom,
       createdAt: new Date().toISOString(),
+      appointmentDate: payload.appointmentDate || appointmentDate || undefined,
     };
     saveConsultRecord(record);
     setRecords(loadConsultRecords());
@@ -539,7 +543,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       dept: activeDept,
       service,
       doctorName: activeDoctor?.name || '',
-      subject: `${SERVICE_META[service]?.label || '图文咨询'} · ${activeDept}`,
+      subject: `${SERVICE_META[service]?.label || '图文咨询'} · ${activeDept}${appointmentDate ? ` · 预约 ${appointmentDate}` : ''}`,
       symptom: payload.symptom,
     }).then((thread) => {
       setThreads((prev) => [thread, ...prev.filter((item) => item.id !== thread.id)]);
@@ -1735,6 +1739,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       return {
         key: `${mm}-${dd}`,
         text: `${mm}-${dd}`,
+        value: `${date.getFullYear()}-${mm}-${dd}`,
         week: `星期${['日', '一', '二', '三', '四', '五', '六'][date.getDay()]}`,
         remain: 20 - index,
       };
@@ -1886,6 +1891,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                       type="button"
                       onClick={() => {
                         setActiveDept(doctorDept);
+                        setAppointmentDate(day.value);
                         startForm();
                       }}
                       className="flex flex-1 flex-col items-center py-1 active:bg-[#f3fbf9]"
@@ -2040,6 +2046,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
         doctorName={activeDoctor?.name || ''}
         service={service}
         patient={patient}
+        appointmentDate={appointmentDate}
         onBack={() => ihGoBack('notice')}
         onToast={showToast}
         onSubmit={submitConsult}
@@ -2091,12 +2098,13 @@ interface ConsultFormProps {
   doctorName: string;
   service: IhService;
   patient: IhPatient | null;
+  appointmentDate?: string;
   onBack: () => void;
   onToast?: (text: string) => void;
-  onSubmit: (payload: { symptom: string; onset: string; past: string; family: string; allergy: string }) => void;
+  onSubmit: (payload: { symptom: string; onset: string; past: string; family: string; allergy: string; appointmentDate?: string }) => void;
 }
 
-function ConsultForm({ dept, doctorName, service, patient, onBack, onToast, onSubmit }: ConsultFormProps) {
+function ConsultForm({ dept, doctorName, service, patient, appointmentDate, onBack, onToast, onSubmit }: ConsultFormProps) {
   const [symptom, setSymptom] = useState('');
   const [purpose, setPurpose] = useState('');
   const [disease, setDisease] = useState('');
@@ -2158,6 +2166,7 @@ function ConsultForm({ dept, doctorName, service, patient, onBack, onToast, onSu
         .join('；'),
       family: marriage.trim(),
       allergy,
+      appointmentDate: appointmentDate || undefined,
     });
   };
 
@@ -2183,6 +2192,12 @@ function ConsultForm({ dept, doctorName, service, patient, onBack, onToast, onSu
         </div>
 
         <div className="px-4 pt-3">
+          {appointmentDate && (
+            <div className="mb-3 flex items-center justify-between rounded-[8px] bg-[#f2fbf9] px-3 py-2.5">
+              <span className="text-[12.5px] text-[#5b6472]">预约就诊日期</span>
+              <span className="text-[13px] font-medium" style={{ color: '#159b90' }}>{appointmentDate} · 全天</span>
+            </div>
+          )}
           <textarea
             value={symptom}
             onChange={(event) => setSymptom(event.target.value.slice(0, 500))}
