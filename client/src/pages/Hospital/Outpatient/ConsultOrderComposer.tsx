@@ -121,9 +121,30 @@ function defaultDoseFromDrug(drug: DrugSpecItem | null): { value: string; unit: 
   return { value: '', unit: 'mg' };
 }
 
+/** 把药品库里的「每日2次(BID)」「TID」「qn」等频次统一成下拉框的标准值，保证剂量换算能命中 */
+function normalizeFrequency(freq?: string): string {
+  const text = String(freq || '').trim();
+  if (!text) return '';
+  if ((FREQ_OPTIONS as string[]).includes(text)) return text;
+  const compact = text.replace(/\s+/g, '');
+  const daily = compact.match(/每日([1-4])次/);
+  if (daily) return `每日${daily[1]}次`;
+  const everyNight = compact.match(/每晚([1-2])?次?/);
+  if (everyNight) return '每晚1次';
+  if (/隔日|QOD/i.test(compact)) return '隔日1次';
+  if (/每周|QW/i.test(compact)) return '每周1次';
+  if (/必要时|PRN|SOS/i.test(compact)) return '必要时';
+  if (/QID/i.test(compact)) return '每日4次';
+  if (/TID/i.test(compact)) return '每日3次';
+  if (/BID/i.test(compact)) return '每日2次';
+  if (/QN|睡前/i.test(compact)) return '每晚1次';
+  if (/QD/i.test(compact)) return '每日1次';
+  return text;
+}
+
 /** 按 单次剂量 × 频次 × 疗程 ÷ 每盒数量 折算盒数（向上取整，至少 1 盒） */
 function calcBoxQty(dose: string, freq: string, days: string, drug: DrugSpecItem | null): string {
-  const perDay = FREQ_DAILY[freq] ?? 0;
+  const perDay = FREQ_DAILY[normalizeFrequency(freq)] ?? 0;
   const dayCount = Number(days) || 0;
   const { strength, perBox } = parseDrugStrength(drug?.spec, drug?.packageSpec);
   if (!drug || perDay <= 0 || dayCount <= 0) return '';
@@ -634,7 +655,7 @@ export default function ConsultOrderComposer({
                           const preset = defaultDoseFromDrug(drug);
                           const doseValue = item.doseValue || preset.value;
                           const doseUnit = item.doseValue ? item.doseUnit : preset.unit;
-                          const freq = item.freq || drug.defaultFrequency || '';
+                          const freq = normalizeFrequency(item.freq || drug.defaultFrequency || '');
                           const route = item.route || drug.defaultUsage || '';
                           const qty = calcBoxQty(`${doseValue}${doseUnit}`, freq, item.days, drug) || item.qty || '1';
                           const qtyUnit = item.qtyUnit || drug.unit || '盒';
