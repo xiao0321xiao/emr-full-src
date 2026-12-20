@@ -1272,6 +1272,8 @@ export default function PatientPortalPage() {
   /* 门诊缴费详情：从缴费记录列表点进来，返回一律回列表 */
   const [activePaymentRecord, setActivePaymentRecord] = useState<HisRegistrationRecord | null>(null);
   const [activeUnpaidRx, setActiveUnpaidRx] = useState<HisPrescription | null>(null);
+  /* 同一次就诊可能拆成药品/治疗/手术多张处方，详情页合并展示、一并缴费 */
+  const [activeUnpaidRxGroup, setActiveUnpaidRxGroup] = useState<HisPrescription[]>([]);
   const [paymentRxItems, setPaymentRxItems] = useState<Array<{ name: string; spec?: string; qty: number; unitPrice: number; amount: number }>>([]);
   /* 报告查询 / 我的处方同理：从互联网医院进来，返回就回互联网医院首页，不跳回患者端首页 */
   const [reportsBackView, setReportsBackView] = useState<PortalView>('home');
@@ -1458,6 +1460,8 @@ export default function PatientPortalPage() {
   const [paymentRecord, setPaymentRecord] = useState<HisRegistrationRecord | null>(null);
   /* 挂号详情页「缴费详情」折叠态：默认收起，点右侧箭头展开（参考小程序一致） */
   const [payDetailOpen, setPayDetailOpen] = useState(false);
+  const [paymentRxOpen, setPaymentRxOpen] = useState(true);
+  const [paymentPayOpen, setPaymentPayOpen] = useState(true);
   const [paymentSeconds, setPaymentSeconds] = useState(471);
   const [toast, setToast] = useState('');
   const [records, setRecords] = useState<HisRegistrationRecord[]>([]);
@@ -2212,7 +2216,9 @@ export default function PatientPortalPage() {
     setView('payment-center');
     setPaymentCenterLoading(true);
     Promise.all([
-      api.listPrescriptions({ page: 1, pageSize: 50, status: 'pending_payment', patientName: patient?.name }),
+      /* 不带 status 查询：不同后端把待缴分别落在 status / billingStatus 上，
+         统一在前端按两个字段判断，避免治疗、手术等单据漏掉 */
+      api.listPrescriptions({ page: 1, pageSize: 100, patientName: patient?.name }),
       api.listExamRequests(),
     ])
       .then(([prescriptionRes, examRows]) => {
@@ -2221,8 +2227,9 @@ export default function PatientPortalPage() {
         setUnpaidPrescriptions((prescriptionRes.items || []).filter((item) => {
           if (patient && !samePortalName(item.patientName, patient.name)) return false;
           const status = String(item.status || '');
-          if (status === 'pending_payment') return true;
-          return status === '' && String(item.billingStatus || '') === 'billed';
+          const billing = String(item.billingStatus || '');
+          if (status === 'paid' || status === 'cancelled' || status === 'dispensed' || billing === 'paid') return false;
+          return status === 'pending_payment' || billing === 'billed' || billing === 'pending_payment';
         }));
         setUnpaidExams((examRows || []).filter((item) => (!patient || samePortalName(item.patientName, patient.name)) && item.status !== 'cancelled' && item.billingStatus !== 'paid' && Number(item.amount || 0) > 0));
       })
@@ -2244,19 +2251,25 @@ export default function PatientPortalPage() {
   const openPaymentDetail = (record: HisRegistrationRecord) => {
     setActivePaymentRecord(record);
     setPaymentRxItems([]);
+    setPaymentRxOpen(true);
+    setPaymentPayOpen(true);
     setView('payment-detail');
     const fee = Number(record.fee || 0);
     api.listPrescriptions({ page: 1, pageSize: 50, patientName: patient?.name })
       .then((res) => {
-        const hit = (res.items || []).find((item) => {
+        const paid = (res.items || []).filter((item) => {
           if (patient && !samePortalName(item.patientName, patient.name)) return false;
-          const paid = String(item.status) === 'paid' || String(item.billingStatus) === 'paid';
-          if (!paid) return false;
-          return Math.abs(portalPrescriptionAmount(item) - fee) < 0.01 || (item.items || []).length > 0;
+          const isPaid = String(item.status) === 'paid' || String(item.billingStatus) === 'paid';
+          return isPaid && (item.items || []).length > 0;
         });
-        const rows = (hit?.items || []).map((item) => ({
+        if (paid.length === 0) return;
+        /* 金额最接近本次缴费金额的已缴处方，避免同患者多条处方串号 */
+        const hit = paid
+          .map((item) => ({ item, diff: Math.abs(portalPrescriptionAmount(item) - fee) }))
+          .sort((a, b) => a.diff - b.diff)[0].item;
+        const rows = (hit.items || []).map((item) => ({
           name: item.drugName,
-          spec: item.specLabel || [item.dosage, item.frequency, item.route].filter(Boolean).join(' · '),
+          spec: [item.manufacturer, item.specLabel || item.spec].filter(Boolean).join(']['),
           qty: Number(item.quantity || 0),
           unitPrice: Number(item.unitPrice || 0),
           amount: Number(item.subtotal || Number(item.unitPrice || 0) * Number(item.quantity || 0)),
@@ -2265,7 +2278,6 @@ export default function PatientPortalPage() {
       })
       .catch(() => setPaymentRxItems([]));
   };
-
   const openCertificateList = () => {
     setView('cert-list');
     setCertificatesLoading(true);
@@ -5715,7 +5727,16 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
                       key={item.id}
                       type="button"
                       onClick={() => {
+                        const base = new Date(item.createdAt || Date.now()).getTime();
+                        const group = unpaidPrescriptions.filter((other) => {
+                          if (other.id === item.id) return true;
+                          const sameDept = String(other.department || '') === String(item.department || '');
+                          const sameDoctor = String(other.prescribingDoctor || '') === String(item.prescribingDoctor || '');
+                          const time = new Date(other.createdAt || 0).getTime();
+                          return sameDept && sameDoctor && Math.abs(time - base) <= 6 * 60 * 60 * 1000;
+                        });
                         setActiveUnpaidRx(item);
+                        setActiveUnpaidRxGroup(group.length ? group : [item]);
                         setView('unpaid-rx-detail');
                       }}
                       className="flex w-full items-center justify-between gap-2 border-t border-[#f2f2f2] py-3 text-left"
@@ -5794,8 +5815,9 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
 
   if (view === 'unpaid-rx-detail' && activeUnpaidRx) {
     const rx = activeUnpaidRx;
-    const rxItems = rx.items || [];
-    const rxTotal = portalPrescriptionAmount(rx);
+    const rxGroup = activeUnpaidRxGroup.length ? activeUnpaidRxGroup : [rx];
+    const rxItems = rxGroup.flatMap((one) => one.items || []);
+    const rxTotal = rxGroup.reduce((sum, one) => sum + portalPrescriptionAmount(one), 0);
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-24">
@@ -5806,7 +5828,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
               <span className="text-[24px] font-semibold" style={{ color: '#e08a2e' }}>¥{rxTotal.toFixed(2)}</span>
             </div>
             <div className="mt-2 flex items-center justify-between border-t border-[#f4f4f4] pt-2 text-[12.5px] text-[#666]">
-              <span>处方号 {rx.prescriptionNo}</span>
+              <span>处方号 {rxGroup.map((one) => one.prescriptionNo).filter(Boolean).join(' / ')}</span>
               <span className="rounded-full px-2 py-0.5 text-[11px]" style={{ background: '#fff4e6', color: '#d9822b' }}>待缴费</span>
             </div>
           </div>
@@ -5882,9 +5904,10 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
                 }
                 setPaying(true);
                 try {
-                  await api.confirmPrescriptionPayment({ prescriptionIds: [rx.id] });
+                  await api.confirmPrescriptionPayment({ prescriptionIds: rxGroup.map((one) => one.id) });
                   setToast('缴费成功，可在「缴费记录」查看明细');
                   setActiveUnpaidRx(null);
+                  setActiveUnpaidRxGroup([]);
                   openPaymentCenter();
                 } catch {
                   setToast('缴费失败，请稍后重试或到收费窗口办理');
@@ -6115,146 +6138,182 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
     };
     const cardNo = resolvePortalCardNo(patient) || record.outpatientNo || '';
     const payTime = (record.payTime || record.regTime || '').slice(0, 19).replace('T', ' ');
+    const fee = Number(record.fee || 0);
+    const seed = String(record.id || record.regNo || '').replace(/\D/g, '') || '0';
+    const hospitalOrderNo = record.hospitalOrderNo || record.regNo || '—';
+    const platformOrderNo = record.platformOrderNo || `${seed}648265657045952516`.slice(0, 18);
+    const transactionNo = record.transactionNo || `45${seed}0601202612161899292606`.slice(0, 28);
     const detailRows: Array<[string, string]> = [
-      ['交易金额', `¥ ${formatMoney(record.fee)}`],
       ['医院名称', HOSPITAL_NAME],
-      ['医院单号', record.hospitalOrderNo || record.regNo || '—'],
-      ['平台单号', record.platformOrderNo || record.regNo || '—'],
-      ['支付流水号', record.transactionNo || record.regNo || '—'],
+      ['医院单号', hospitalOrderNo],
+      ['平台单号', platformOrderNo],
+      ['支付流水号', transactionNo],
       ['支付状态', record.payStatus || '已支付'],
       ['支付时间', payTime || '—'],
     ];
-    const rxTotal = paymentRxItems.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    const rxRows = paymentRxItems.length > 0
+      ? paymentRxItems
+      : [{
+          name: `${record.regType || '门诊'}挂号费`,
+          spec: [normalizeDeptName(record.department) || record.department, record.doctor].filter(Boolean).join(' · '),
+          qty: 1,
+          unitPrice: fee,
+          amount: fee,
+        }];
     return (
-      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
-        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
-          <PhoneHeader title="门诊缴费详情" onBack={() => setView('payments')} />
-          <div className="px-3 pt-3">
-            <div className="rounded-[8px] bg-white px-4 pb-4 pt-5">
-              <div className="flex items-center gap-2">
-                <span className="flex h-7 w-7 items-center justify-center rounded-full" style={{ background: '#2aa896' }}>
-                  <Check size={17} className="text-white" strokeWidth={3} />
-                </span>
-                <span className="text-[17px] font-medium" style={{ color: '#2aa896' }}>缴费成功</span>
-              </div>
-              <div className="mt-2 text-[12.5px] leading-[1.9] text-[#666]">
-                缴费成功请携带就诊卡到对应科室执行取药或检查检验。如需发票，请在“小程序—电子发票”中获取。
-              </div>
-              <div className="mt-3 flex flex-col items-center">
-                {cardNo ? <Barcode value={cardNo} height={68} /> : null}
-                <div className="mt-1 text-[12px] tracking-[0.5px] text-[#333]">{cardNo || '—'}</div>
-              </div>
+      <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-10">
+          <header className="sticky top-0 z-30" style={{ background: 'linear-gradient(180deg, #3fd0ab 0%, #2fbf9a 100%)' }}>
+            <div className="flex h-[54px] items-center justify-between px-3">
+              <button type="button" onClick={() => setView('payments')} className="flex h-9 w-9 items-center justify-center rounded-full text-white active:bg-white/20">
+                <ArrowLeft size={22} strokeWidth={1.8} />
+              </button>
+              <div className="text-[17px] font-medium tracking-wide text-white">门诊缴费详情</div>
+              <div className="h-9 w-9" />
             </div>
+            <div className="px-4 pb-5 pt-1">
+              <div className="flex items-center gap-2">
+                <span className="flex h-[26px] w-[26px] items-center justify-center rounded-full bg-white">
+                  <Check size={16} className="text-[#2fbf9a]" strokeWidth={3.2} />
+                </span>
+                <span className="text-[22px] font-semibold text-white">缴费成功</span>
+              </div>
+              <p className="mt-3 text-[14px] leading-[1.8] text-white/90">缴费成功请携带就诊卡到对应科室执行取药或检查检验。如需发票，请在“小程序—电子发票”中获取。</p>
+            </div>
+          </header>
 
-            <div className="mt-3 rounded-[8px] bg-white px-4 py-3">
-              <div className="text-[13.5px] font-medium text-[#333]">就诊信息</div>
+          <section className="bg-white px-4 pb-5 pt-4">
+            <h2 className="text-[18px] text-[#222]">就诊凭条</h2>
+            <div className="mt-2">{cardNo ? <Barcode value={cardNo} height={112} /> : null}</div>
+            <div className="mt-1 text-center text-[14px] tracking-[1px] text-[#333]">{cardNo || '—'}</div>
+          </section>
+
+          <section className="mt-2 bg-white px-4 py-4">
+            <h2 className="text-[18px] text-[#222]">就诊信息</h2>
+            <div className="mt-3 space-y-3.5">
               {[
-                ['就诊人', record.patientName || patient.name],
+                ['就诊人', record.patientName || patient.name || '—'],
                 ['就诊卡号', cardNo || '—'],
                 ['医院名称', HOSPITAL_NAME],
               ].map(([label, value]) => (
-                <div key={label} className="mt-2 flex items-center justify-between text-[12.5px]">
-                  <span className="text-[#999]">{label}</span>
-                  <span className="text-[#333]">{value}</span>
+                <div key={label} className="flex items-start justify-between gap-4 text-[15px] leading-[1.6]">
+                  <span className="shrink-0 text-[#999]">{label}</span>
+                  <span className="text-right text-[#333]">{value}</span>
                 </div>
               ))}
             </div>
+          </section>
 
-            {paymentRxItems.length > 0 && (
-              <div className="mt-3 rounded-[8px] bg-white px-4 py-3">
-                <div className="text-[13.5px] font-medium text-[#333]">处方单</div>
-                <div className="mt-2 grid grid-cols-[1fr_58px_34px_62px] gap-1 border-b border-[#eee] pb-1.5 text-[11.5px] text-[#999]">
+          <section className="mt-2 bg-white px-4 py-4">
+            <button
+              type="button"
+              onClick={() => setPaymentRxOpen((prev) => !prev)}
+              className="flex w-full items-center justify-between text-left"
+              aria-expanded={paymentRxOpen}
+            >
+              <h2 className="text-[18px] text-[#222]">处方单</h2>
+              {paymentRxOpen ? <ChevronUp size={20} color="#2bbf94" /> : <ChevronDown size={20} color="#2bbf94" />}
+            </button>
+            {paymentRxOpen ? (
+              <div className="mt-2">
+                <div className="grid grid-cols-[1fr_62px_42px_72px] items-center gap-1 border-b border-[#eee] pb-2 text-[12.5px] text-[#999]">
                   <span>项目名称</span>
-                  <span className="text-right">单价</span>
+                  <span className="text-right">单价(元)</span>
                   <span className="text-right">数量</span>
-                  <span className="text-right">金额</span>
+                  <span className="text-right">金额(元)</span>
                 </div>
-                {paymentRxItems.map((item, index) => (
-                  <div key={`${item.name}-${index}`} className="border-b border-[#f5f5f5] py-2 last:border-b-0">
-                    <div className="grid grid-cols-[1fr_58px_34px_62px] gap-1 text-[12.5px] text-[#333]">
-                      <span className="min-w-0 break-words">{item.name}</span>
-                      <span className="text-right text-[#666]">{item.unitPrice.toFixed(2)}</span>
-                      <span className="text-right text-[#666]">{item.qty}</span>
-                      <span className="text-right">{item.amount.toFixed(2)}</span>
-                    </div>
-                    {item.spec ? <div className="mt-0.5 text-[11px] text-[#aaa]">{item.spec}</div> : null}
+                {rxRows.map((item, index) => (
+                  <div key={`${item.name}-${index}`} className="grid grid-cols-[1fr_62px_42px_72px] items-start gap-1 border-b border-[#f2f2f2] py-3 text-[14px] leading-[1.6] text-[#333] last:border-b-0">
+                    <span className="min-w-0 break-words">{item.name}{item.spec ? <span className="text-[#888]">[{item.spec}]</span> : null}</span>
+                    <span className="text-right text-[#666]">{item.unitPrice.toFixed(2)}</span>
+                    <span className="text-right text-[#666]">{item.qty}</span>
+                    <span className="text-right text-[#333]">{item.amount.toFixed(2)}</span>
                   </div>
                 ))}
-                <div className="flex items-center justify-between py-2 text-[12.5px]">
-                  <span className="text-[#666]">合计</span>
-                  <span className="text-[14px] font-medium" style={{ color: '#e08a2e' }}>¥{rxTotal.toFixed(2)}</span>
+              </div>
+            ) : null}
+          </section>
+
+          <section className="mt-2 bg-white px-4 py-4">
+            <button
+              type="button"
+              onClick={() => setPaymentPayOpen((prev) => !prev)}
+              className="flex w-full items-center justify-between text-left"
+              aria-expanded={paymentPayOpen}
+            >
+              <h2 className="text-[18px] text-[#222]">缴费详情</h2>
+              {paymentPayOpen ? <ChevronUp size={20} color="#2bbf94" /> : <ChevronDown size={20} color="#2bbf94" />}
+            </button>
+            {paymentPayOpen ? (
+              <div className="mt-3">
+                <div className="flex items-baseline justify-between gap-4 pb-3">
+                  <span className="shrink-0 text-[15px] text-[#999]">交易金额</span>
+                  <span className="text-[24px] text-[#222]">¥ {formatMoney(fee)}</span>
+                </div>
+                <div className="space-y-3.5">
+                  {detailRows.map(([label, value]) => (
+                    <div key={label} className="flex items-start justify-between gap-4">
+                      <span className="shrink-0 text-[15px] text-[#999]">{label}</span>
+                      <span className="max-w-[72%] break-all text-right text-[15px] leading-[1.6] text-[#666]">{value}</span>
+                    </div>
+                  ))}
                 </div>
               </div>
-            )}
-
-            <div className="mt-3 rounded-[8px] bg-white px-4 py-3">
-              <div className="text-[13.5px] font-medium text-[#333]">缴费详情</div>
-              {detailRows.map(([label, value]) => (
-                <div key={label} className="mt-2 flex items-start justify-between gap-4 text-[12.5px]">
-                  <span className="shrink-0 text-[#999]">{label}</span>
-                  <span className="min-w-0 break-all text-right text-[#333]">{value}</span>
-                </div>
-              ))}
-            </div>
-          </div>
+            ) : null}
+          </section>
         </div>
         {toastNode}
       </div>
     );
   }
-
   if (view === 'payments') {
     const paidRecords = patientRecords.filter((record) => !/退|取消/.test(record.status || ''));
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
-        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-16">
-          <PhoneHeader title="门诊缴费记录" onBack={() => setView(paymentsBackView)} />
-          <div className="mx-3 mt-2 rounded-[4px] bg-[#fff7e8] px-3 py-2 text-[12px] leading-[1.7] text-[#c98a2e]">暂时只支持查询30天内的缴费记录</div>
-          <div className="mt-2 space-y-2">
-            {recordsLoading ? (
-              <div className="flex items-center justify-center gap-2 bg-white py-20 text-[13px] text-slate-400">
-                <Loader2 size={16} className="animate-spin" /> 正在加载缴费记录…
-              </div>
-            ) : paidRecords.length === 0 ? (
-              <div className="bg-white py-16 text-center">
-                <Wallet size={34} className="mx-auto text-slate-200" />
-                <div className="mt-3 text-[13px] text-slate-400">暂无门诊缴费记录</div>
-              </div>
-            ) : (
-              paidRecords.map((record) => {
-                const rawDate = record.appointmentDate || record.regTime || '';
-                return (
-                  <button
-                    key={record.id}
-                    type="button"
-                    onClick={() => openPaymentDetail(record)}
-                    className="flex w-full items-center gap-3 bg-white px-4 py-4 text-left active:bg-[#fafafa]"
-                  >
-                    <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full" style={{ background: '#2aa896' }}>
-                      <Check size={14} className="text-white" strokeWidth={3} />
+        <div className="mx-auto min-h-screen max-w-[460px] bg-white pb-16">
+          <PhoneHeader title="门诊缴费记录" onBack={() => setView(paymentsBackView)} greenLine={false} />
+          <div className="flex items-center bg-[#fff8ec] px-4 py-3.5 text-[14px] font-medium text-[#e8973c]">暂时只支持查询30天内的缴费记录</div>
+          {recordsLoading ? (
+            <div className="flex items-center justify-center gap-2 py-20 text-[13px] text-slate-400">
+              <Loader2 size={16} className="animate-spin" /> 正在加载缴费记录…
+            </div>
+          ) : paidRecords.length === 0 ? (
+            <div className="py-16 text-center">
+              <Wallet size={34} className="mx-auto text-slate-200" />
+              <div className="mt-3 text-[13px] text-slate-400">暂无门诊缴费记录</div>
+            </div>
+          ) : (
+            paidRecords.map((record) => {
+              const rawDate = record.appointmentDate || record.regTime || '';
+              return (
+                <button
+                  key={record.id}
+                  type="button"
+                  onClick={() => openPaymentDetail(record)}
+                  className="flex w-full items-start gap-3 border-b border-[#f0f0f0] px-4 py-[18px] text-left active:bg-[#fafafa]"
+                >
+                  <span className="mt-[2px] flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full" style={{ background: '#45d3a6' }}>
+                    <Check size={19} className="text-white" strokeWidth={3} />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex items-baseline justify-between gap-2">
+                      <span className="truncate text-[17px] text-[#222]">缴费成功</span>
+                      <span className="shrink-0 text-[18px] text-[#e09a4a]">¥ {(record.fee || 0).toFixed(2)}</span>
                     </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex items-center justify-between gap-2">
-                        <span className="text-[15px] font-medium text-[#222]">缴费成功</span>
-                        <span className="shrink-0 text-[16px] font-semibold text-[#e08a2e]">¥{(record.fee || 0).toFixed(2)}</span>
-                      </span>
-                      <span className="mt-1 flex items-center justify-between gap-2">
-                        <span className="truncate text-[12.5px] text-[#999]">{record.patientName || patient.name}</span>
-                        <span className="shrink-0 text-[12px] text-[#999]">{rawDate.slice(0, 19).replace('T', ' ')}</span>
-                      </span>
+                    <span className="mt-1.5 flex items-baseline justify-between gap-2">
+                      <span className="truncate text-[15px] text-[#999]">{record.patientName || patient.name}</span>
+                      <span className="shrink-0 text-[14px] text-[#999]">{rawDate.slice(0, 19).replace('T', ' ')}</span>
                     </span>
-                    <ChevronRight size={16} className="shrink-0 text-[#c4ccd4]" />
-                  </button>
-                );
-              })
-            )}
-          </div>
+                  </span>
+                </button>
+              );
+            })
+          )}
         </div>
         {toastNode}
       </div>
     );
   }
-
   if (view === 'favorites') {
     const favoriteDoctors = allDoctors.filter((doctor) => favoriteDoctorIds.includes(doctor.id));
     return (

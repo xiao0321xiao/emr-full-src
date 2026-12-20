@@ -141,6 +141,20 @@ function nhsaDrugToDrugSpec(d: NhsaDrugItem): DrugSpecItem {
 /**
  * 将 HIS 药品库存数据转换为 DrugSpecItem 格式
  */
+/** HIS 库存条目也可能缺单价，缺价时回落到本院药品规格库，避免处方金额为 0 */
+function resolveHisDrugPrice(inv: HisDrugInventory): number {
+  const base = Number(inv.unitPrice) || 0;
+  if (base > 0) return base;
+  const name = String(inv.drugName || '').trim();
+  if (!name) return 0;
+  const candidates = DRUG_SPEC_LIST.filter((item) => String(item.genericName || '').trim() === name);
+  if (candidates.length === 0) return 0;
+  const specText = String(inv.specLabel || '').replace(/\s/g, '');
+  const exact = specText ? candidates.find((item) => String(item.spec || '').replace(/\s/g, '') === specText) : undefined;
+  const picked = exact || candidates.find((item) => Number(item.price) > 0) || candidates[0];
+  return Number(picked?.price) || 0;
+}
+
 function hisDrugToDrugSpec(inv: HisDrugInventory): DrugSpecItem {
   return {
     id: inv.id,
@@ -151,7 +165,7 @@ function hisDrugToDrugSpec(inv: HisDrugInventory): DrugSpecItem {
     packageSpec: '',
     manufacturer: inv.manufacturer || '',
     unit: inv.unit,
-    price: inv.unitPrice,
+    price: resolveHisDrugPrice(inv),
     stock: inv.quantity,
     defaultUsage: '',
     defaultFrequency: '',
