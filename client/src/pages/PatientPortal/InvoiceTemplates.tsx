@@ -55,7 +55,7 @@ const upper = (value: number) => {
   return `${result}元${jiao ? `${digits[jiao]}角` : '零角'}${fen ? `${digits[fen]}分` : '零分'}`;
 };
 
-/** 票据监制椭圆章：外粗内细双圈 + 上弧「奶蛙市财政票据监制」+ 下方「财政部监制」 */
+/** 票据监制椭圆章：外粗内细双圈 + 上弧「财政票据监制」+ 中间横排「奶蛙市」+ 下弧「财政部监制」 */
 const MonitorSeal = ({ style }: { style?: React.CSSProperties }) => (
   <svg
     width={152}
@@ -65,25 +65,44 @@ const MonitorSeal = ({ style }: { style?: React.CSSProperties }) => (
     aria-hidden
   >
     <defs>
-      <path id="fiscal-seal-arc" d="M 26,50 A 50,26 0 0 1 126,50" fill="none" />
+      <path id="fiscal-seal-arc-top" d="M 26,38 A 50,26 0 0 1 126,38" fill="none" />
+      <path id="fiscal-seal-arc-bottom" d="M 28,46 A 48,24 0 0 0 124,46" fill="none" />
     </defs>
     <ellipse cx="76" cy="42" rx="73" ry="38" fill="none" stroke="#c8161d" strokeWidth="3.1" />
     <ellipse cx="76" cy="42" rx="67" ry="32" fill="none" stroke="#c8161d" strokeWidth="0.9" />
-    <text fill="#c8161d" fontSize="9.2" letterSpacing="1.6" fontFamily='"SimHei","Microsoft YaHei",sans-serif'>
-      <textPath href="#fiscal-seal-arc" startOffset="50%" textAnchor="middle">
-        奶蛙市财政票据监制
+    <text
+      fill="#c8161d"
+      fontSize="9.4"
+      letterSpacing="1.6"
+      fontWeight="600"
+      fontFamily='"SimHei","Microsoft YaHei",sans-serif'
+    >
+      <textPath href="#fiscal-seal-arc-top" startOffset="50%" textAnchor="middle">
+        财政票据监制
       </textPath>
     </text>
     <text
       x="76"
-      y="64"
+      y="52"
       textAnchor="middle"
       fill="#c8161d"
-      fontSize="11.4"
-      letterSpacing="3.6"
+      fontSize="14"
+      letterSpacing="2.6"
+      fontWeight="700"
       fontFamily='"SimHei","Microsoft YaHei",sans-serif'
     >
-      财政部监制
+      奶蛙市
+    </text>
+    <text
+      fill="#c8161d"
+      fontSize="9.4"
+      letterSpacing="1.6"
+      fontWeight="600"
+      fontFamily='"SimHei","Microsoft YaHei",sans-serif'
+    >
+      <textPath href="#fiscal-seal-arc-bottom" startOffset="50%" textAnchor="middle">
+        财政部监制
+      </textPath>
     </text>
   </svg>
 );
