@@ -30,6 +30,7 @@ import {
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import {
   createConsultThread,
+  getConsultThread,
   listConsultThreads,
   sendConsultMessage,
   type ConsultThread,
@@ -112,6 +113,8 @@ interface InternetHospitalProps {
   onOpenPrescriptions?: () => void;
   /* 从患者端「在线咨询」等入口进来时，可直接落到该服务的科室列表 */
   initialService?: IhService;
+  /* 从患者端底部「就诊记录」进来时，直接落到就诊记录整页 */
+  initialView?: IhView;
 }
 
 type IhView = 'home' | 'dept' | 'deptIntro' | 'notice' | 'doctors' | 'doctor' | 'quick' | 'form' | 'done' | 'records' | 'mine' | 'chat';
@@ -183,6 +186,22 @@ function saveConsultRecord(record: ConsultRecord) {
   }
 }
 
+/* 图文咨询对话规则：医生回复后 24 小时内有效，患者侧最多发送 20 条消息 */
+const CONSULT_PATIENT_MSG_LIMIT = 20;
+const CONSULT_VALID_HOURS = 24;
+
+function attachThreadToRecord(recordId: string, threadId: string) {
+  try {
+    const list = loadConsultRecords();
+    const idx = list.findIndex((item) => item.id === recordId);
+    if (idx < 0) return;
+    list[idx] = { ...list[idx], threadId };
+    localStorage.setItem(CONSULT_STORE_KEY, JSON.stringify(list.slice(0, 50)));
+  } catch {
+    /* 本机存储不可用时忽略 */
+  }
+}
+
 function normalizeDeptName(name?: string): string {
   const value = (name || '').trim();
   if (!value) return '全科医学科';
@@ -233,10 +252,11 @@ const IH_EXTRA_DEPARTMENTS = [
   '疼痛科', '营养科', '病理科', '核医学科',
 ];
 
-export default function InternetHospitalPage({ patient, onBack, onOpenReports, onOpenPrescriptions, initialService }: InternetHospitalProps) {
+export default function InternetHospitalPage({ patient, onBack, onOpenReports, onOpenPrescriptions, initialService, initialView }: InternetHospitalProps) {
   const { doctors: rawDoctors } = useDoctors();
   const IH_VIEW_KEYS: IhView[] = ['home', 'dept', 'deptIntro', 'notice', 'doctors', 'doctor', 'quick', 'form', 'done', 'records', 'mine', 'chat'];
   const [view, setViewRaw] = useState<IhView>(() => {
+    if (initialView) return initialView;
     try {
       const seg = (window.location.hash || '').match(/#\/patient\/internet-hospital\/([a-zA-Z]+)/)?.[1] as IhView | undefined;
       if (seg && IH_VIEW_KEYS.includes(seg)) return seg;
@@ -384,7 +404,14 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
         if (cancelled) return;
         setThreads(list);
         if (view === 'chat' && activeThread) {
-          const fresh = list.find((item) => item.id === activeThread.id);
+          /* 列表里的会话可能不带消息明细，轮询时用详情接口刷新对话内容 */
+          let fresh: ConsultThread | null = null;
+          try {
+            fresh = await getConsultThread(activeThread.id);
+          } catch {
+            fresh = null;
+          }
+          if (!fresh) fresh = list.find((item) => item.id === activeThread.id) || null;
           if (fresh) setActiveThread(fresh);
         }
       } catch {
@@ -488,6 +515,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       symptom: payload.symptom,
     }).then((thread) => {
       setThreads((prev) => [thread, ...prev.filter((item) => item.id !== thread.id)]);
+      attachThreadToRecord(record.id, thread.id);
+      setRecords(loadConsultRecords());
     }).catch(() => {
       /* 后端不可用时仍保留本机记录 */
     });
@@ -849,6 +878,65 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
           : recordsTab === 'refund'
             ? '暂无退号记录'
             : '暂无线上问诊记录';
+    /* 会话与本地记录合并成一条列表：医生已回复的会话一定可点进去继续对话；
+       早期只存了本机记录、没有对应会话的，点开时自动补建会话，避免「点不进去」 */
+    const leftover = list.slice();
+    const rows: Array<{ thread?: ConsultThread; record?: ConsultRecord }> = [];
+    threadList.forEach((thread) => {
+      let idx = leftover.findIndex((item) => item.threadId === thread.id);
+      if (idx < 0) {
+        idx = leftover.findIndex((item) => {
+          if ((item.dept || '') !== (thread.dept || '')) return false;
+          if (item.doctorName && thread.doctorName && item.doctorName !== thread.doctorName) return false;
+          const a = new Date(item.createdAt || '').getTime();
+          const b = new Date(thread.createdAt || '').getTime();
+          return Number.isFinite(a) && Number.isFinite(b) && Math.abs(a - b) < 30 * 60 * 1000;
+        });
+      }
+      const record = idx >= 0 ? leftover.splice(idx, 1)[0] : undefined;
+      rows.push({ thread, record });
+    });
+    leftover.forEach((record) => rows.push({ record }));
+
+    const openRecordChat = async (record?: ConsultRecord, thread?: ConsultThread) => {
+      let target: ConsultThread | null = thread || null;
+      if (!target && record) {
+        target = threads.find((item) => record.threadId && item.id === record.threadId)
+          || threads.find((item) => (item.dept || '') === (record.dept || '')
+            && (!record.doctorName || !item.doctorName || item.doctorName === record.doctorName))
+          || null;
+      }
+      if (!target && record) {
+        try {
+          const created = await createConsultThread({
+            patientName: patient?.name || record.patientName || '',
+            patientNo: patient?.patientNo || '',
+            phone: (patient as (IhPatient & { phone?: string }) | null)?.phone || '',
+            dept: record.dept,
+            service: record.service,
+            doctorName: record.doctorName,
+            subject: `${SERVICE_META[record.service]?.label || '图文咨询'} · ${record.dept}`,
+            symptom: record.symptom,
+          });
+          target = created;
+          setThreads((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
+          attachThreadToRecord(record.id, created.id);
+        } catch {
+          showToast('打开对话失败，请检查网络后重试');
+          return;
+        }
+      }
+      if (!target) return;
+      /* 列表接口可能不带消息明细，进对话前按 id 取一次详情，保证能看到医生回复 */
+      try {
+        const detail = await getConsultThread(target.id);
+        if (detail) target = detail;
+      } catch {
+        /* 详情取不到时用列表里的数据兜底 */
+      }
+      setActiveThread(target);
+      setView('chat');
+    };
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
         <div className="mx-auto min-h-screen bg-[#f5f7f9] pb-[70px]" style={{ maxWidth: 460 }}>
@@ -906,35 +994,32 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             </div>
           ) : (
             <div className="space-y-2 px-3 pt-3">
-              {threadList.map((item) => {
-                const last = item.messages && item.messages.length ? item.messages[item.messages.length - 1] : null;
-                const replied = item.status === '已回复';
+              {rows.map(({ thread, record }) => {
+                const last = thread?.messages && thread.messages.length ? thread.messages[thread.messages.length - 1] : null;
+                const replied = thread?.status === '已回复';
+                const title = record ? `${SERVICE_META[record.service]?.label || '图文咨询'} · ${record.dept || ''}` : (thread?.subject || '图文咨询');
+                const doctorName = thread?.doctorName || record?.doctorName || '待分配';
+                const dept = thread?.dept || record?.dept || '';
+                const dateText = String(thread?.updatedAt || thread?.createdAt || record?.createdAt || '').slice(0, 10);
                 return (
                   <button
-                    key={item.id}
+                    key={thread?.id || record?.id}
                     type="button"
-                    onClick={() => { setActiveThread(item); setView('chat'); }}
+                    onClick={() => void openRecordChat(record, thread)}
                     className="w-full rounded-[10px] bg-white px-3 py-3 text-left"
                   >
                     <div className="flex items-center justify-between text-[13.5px] text-[#1f2937]">
-                      <span className="font-medium">{item.subject || '图文咨询'}</span>
-                      <span style={{ fontSize: 11.5, color: replied ? '#2aa896' : '#e0872b' }}>{item.status || '待回复'}</span>
+                      <span className="font-medium">{title}</span>
+                      <span style={{ fontSize: 11.5, color: replied ? '#2aa896' : '#e0872b' }}>{thread?.status || '待回复'}</span>
                     </div>
-                    <div className="mt-1 text-[12.5px] text-[#5b6472]">接诊医生：{item.doctorName || '待分配'} · {item.dept || '精神病学科'}</div>
-                    {last && <div className="mt-1 line-clamp-2 text-[12px] text-[#8a94a6]">{last.sender === 'doctor' ? '医生：' : ''}{last.text}</div>}
+                    <div className="mt-1 text-[12.5px] text-[#5b6472]">接诊医生：{doctorName}{dept ? ` · ${dept}` : ''}</div>
+                    <div className="mt-1 flex items-center justify-between">
+                      <span className="line-clamp-2 text-[12px] text-[#8a94a6]">{last ? `${last.sender === 'doctor' ? '医生：' : '我：'}${last.text || '[图片]'}` : (record?.symptom || '')}</span>
+                      <span className="ml-2 shrink-0 text-[11.5px]" style={{ color: '#2aa896' }}>{dateText} ›</span>
+                    </div>
                   </button>
                 );
               })}
-              {list.map((item) => (
-                <div key={item.id} className="rounded-[10px] bg-white px-3 py-3">
-                  <div className="flex items-center justify-between text-[13.5px] text-[#1f2937]">
-                    <span className="font-medium">{SERVICE_META[item.service]?.label || '图文咨询'} · {item.dept}</span>
-                    <span className="text-[11.5px] text-[#8a94a6]">{item.createdAt.slice(0, 10)}</span>
-                  </div>
-                  <div className="mt-1 text-[12.5px] text-[#5b6472]">接诊医生：{item.doctorName || '待分配'}</div>
-                  <div className="mt-1 line-clamp-2 text-[12px] text-[#8a94a6]">{item.symptom}</div>
-                </div>
-              ))}
             </div>
           )}
         </div>
@@ -953,13 +1038,37 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   /* ---------------- 图文咨询对话（患者端与门诊工作站同一条会话） ---------------- */
   if (view === 'chat' && activeThread) {
     const msgs = activeThread.messages || [];
+    /* 对话规则：医生首次回复后 24 小时内有效，患者侧最多发 20 条；两个条件任一用尽即结束 */
+    const patientSent = msgs.filter((msg) => msg.sender === 'patient').length;
+    const firstDoctorMsg = msgs.find((msg) => msg.sender === 'doctor');
+    const validUntil = firstDoctorMsg ? new Date(firstDoctorMsg.at).getTime() + CONSULT_VALID_HOURS * 3600 * 1000 : null;
+    const expired = validUntil !== null && Date.now() > validUntil;
+    const remainMsgs = Math.max(0, CONSULT_PATIENT_MSG_LIMIT - patientSent);
+    const canSend = remainMsgs > 0 && !expired;
+    const quotaText = expired
+      ? `本次咨询已超过 ${CONSULT_VALID_HOURS} 小时有效期，对话已结束`
+      : remainMsgs > 0
+        ? `本次咨询还可发送 ${remainMsgs} 条（医生回复后 ${CONSULT_VALID_HOURS} 小时内有效）`
+        : `本次咨询的 ${CONSULT_PATIENT_MSG_LIMIT} 条消息已用完，对话已结束`;
     const sendChat = async () => {
       const text = chatText.trim();
       if ((!text && !chatImage) || chatSending) return;
+      if (!canSend) {
+        showToast(quotaText);
+        return;
+      }
       setChatSending(true);
       try {
         const updated = await sendConsultMessage(activeThread.id, { sender: 'patient', text, senderName: patient?.name || '', ...(chatImage ? { image: chatImage } : {}) });
-        if (updated) setActiveThread(updated);
+        let merged = updated;
+        if (!merged || !Array.isArray(merged.messages) || merged.messages.length === 0) {
+          try {
+            merged = await getConsultThread(activeThread.id);
+          } catch {
+            merged = updated;
+          }
+        }
+        if (merged) setActiveThread(merged);
         setChatText('');
         setChatImage('');
       } catch {
@@ -1049,6 +1158,21 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             })}
           </div>
           <div className="sticky bottom-0 bg-white px-3 py-2" style={{ borderTop: '1px solid #eceff2' }}>
+            <div className="mb-1.5 text-center" style={{ fontSize: 11.5, color: canSend ? '#8a94a6' : '#d0453f' }}>{quotaText}</div>
+            {!canSend ? (
+              <div className="flex items-center justify-between gap-2 pb-1">
+                <span className="text-[12.5px] text-[#8a94a6]">如需继续咨询，请重新发起图文咨询</span>
+                <button
+                  type="button"
+                  onClick={() => { setActiveThread(null); setView('dept'); }}
+                  className="rounded-lg px-3 py-2 text-white"
+                  style={{ background: TEAL, fontSize: 13 }}
+                >
+                  重新咨询
+                </button>
+              </div>
+            ) : (
+              <>
             {chatImage ? (
               <div className="relative mb-2 inline-block">
                 <img src={chatImage} alt="待发送图片" style={{ height: 64, borderRadius: 6, border: '1px solid #e6eaee' }} />
@@ -1097,6 +1221,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                 发送
               </button>
             </div>
+              </>
+            )}
           </div>
         </div>
         {toast && (
