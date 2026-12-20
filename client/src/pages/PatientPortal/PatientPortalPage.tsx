@@ -562,6 +562,8 @@ type PortalView =
   | 'dept-info'
   | 'dept-map'
   | 'doctors'
+  | 'schedule-dept'
+  | 'schedule-clinic'
   | 'schedule-query'
   | 'doctor-intro'
   | 'doctor-intro-detail'
@@ -1243,6 +1245,8 @@ export default function PatientPortalPage() {
   const [ihJumpConfirm, setIhJumpConfirm] = useState<'none' | 'hospital' | 'consult'>('none');
   /* 排班查询独立页：按科室 + 日期看当日出诊与余号，不直接跳到挂号流程 */
   const [scheduleDept, setScheduleDept] = useState('精神病学科');
+  /* 排班查询三步：科室列表 → 门诊（该科室下的门诊/专科） → 排班结果 */
+  const [scheduleClinic, setScheduleClinic] = useState('');
   const [scheduleQueryLoading, setScheduleQueryLoading] = useState(false);
   const [dateStripOpen, setDateStripOpen] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState('上午 08:30-09:00');
@@ -2671,7 +2675,7 @@ export default function PatientPortalPage() {
                   { label: '挂号记录', image: icRecords, action: openRecords },
                   { label: '缴费记录', image: icPayrecords, action: () => openPayments('home') },
                   { label: '临床试验专区', image: icClinical, action: () => { setClinicalIntroOpen(true); setView('clinical-trials'); } },
-                  { label: '排班查询', image: icSchedule, action: () => setView('schedule-query') },
+                  { label: '排班查询', image: icSchedule, action: () => setView('schedule-dept') },
                   { label: '电子住院证', image: icCert, action: openCertificateList },
                   { label: '自助量表检查', icon: <ClipboardList size={22} />, from: '#6fe0c2', to: '#1fac93', action: () => setView('self-scales') },
                   { label: '健康体检', image: icCheckup, action: () => setView('checkup-center') },
@@ -3199,12 +3203,83 @@ export default function PatientPortalPage() {
     );
   }
 
+  /* 排班查询第一步：科室列表（与挂号科室列表同一份数据，精神心理置顶） */
+  if (view === 'schedule-dept') {
+    const deptRows = [...departments]
+      .filter((dept) => String(dept.name || '').trim())
+      .sort((a, b) => {
+        const rank = (name: string) => (/精神/.test(name) ? 0 : /心理|心身/.test(name) ? 1 : 2);
+        const diff = rank(a.name) - rank(b.name);
+        return diff !== 0 ? diff : a.name.localeCompare(b.name, 'zh-CN');
+      });
+    return (
+      <div className="patient-portal min-h-screen bg-white text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-white">
+          <PhoneHeader title="排班查询" onBack={() => goBack('home')} />
+          <div className="border-b border-[#ececec] px-4 py-2.5 text-[12.5px] text-[#8a8f95]">请先选择科室</div>
+          <div>
+            {deptRows.map((dept) => (
+              <button
+                key={dept.id}
+                type="button"
+                onClick={() => { setScheduleDept(dept.name); setScheduleClinic(''); setView('schedule-clinic'); }}
+                className="flex min-h-[46px] w-full items-center justify-between gap-3 border-b border-[#ececec] px-4 py-2.5 text-left active:bg-[#fafafa]"
+              >
+                <span className="min-w-0 flex-1 text-[16px] leading-[1.45] text-[#222]">{dept.name}</span>
+                <ChevronRight size={15} className="shrink-0 text-[#c9c9c9]" />
+              </button>
+            ))}
+            {deptRows.length === 0 && <div className="py-16 text-center text-[13px] text-[#aaa]">暂未查询到科室信息</div>}
+          </div>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  /* 排班查询第二步：选择门诊（该科室下的门诊/专科门诊） */
+  if (view === 'schedule-clinic') {
+    const tree = clinicTreeForDepartment(scheduleDept) || [];
+    const clinicRows: string[] = [];
+    tree.forEach((clinic) => {
+      if (clinic?.name) clinicRows.push(clinic.name);
+      (clinic?.children || []).forEach((child: string) => { if (child) clinicRows.push(child); });
+    });
+    if (clinicRows.length === 0) clinicRows.push(`${scheduleDept}门诊`);
+    const uniqueRows = Array.from(new Set(clinicRows));
+    return (
+      <div className="patient-portal min-h-screen bg-white text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-white">
+          <PhoneHeader title="选择门诊" onBack={() => setView('schedule-dept')} />
+          <div className="border-b border-[#ececec] px-4 py-2.5 text-[12.5px] text-[#8a8f95]">当前科室：{scheduleDept}</div>
+          <div>
+            {uniqueRows.map((name) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => { setScheduleClinic(name); setView('schedule-query'); }}
+                className="flex min-h-[46px] w-full items-center justify-between gap-3 border-b border-[#ececec] px-4 py-2.5 text-left active:bg-[#fafafa]"
+              >
+                <span className="min-w-0 flex-1 text-[16px] leading-[1.45] text-[#222]">{name}</span>
+                <ChevronRight size={15} className="shrink-0 text-[#c9c9c9]" />
+              </button>
+            ))}
+          </div>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
   /* 排班查询：按科室 + 日期看当日出诊医生与上/下午余号，点医生再进挂号详情 */
   if (view === 'schedule-query') {
     /* 湘雅二院版「门诊排班」：左日期列 + 上午/下午 + 医生姓名·职称 的表格版式 */
     const PINNED_SCHEDULE_NAMES = ['乐可', '黄昕柔', '小乖'];
-    const pinnedDoctors = doctors.filter((doctor) => PINNED_SCHEDULE_NAMES.includes(String(doctor.name || '').trim()));
-    const pool = pinnedDoctors.length ? pinnedDoctors : doctors.slice(0, 3);
+    /* 先按所选科室/门诊过滤，科室下没维护医生时退回全部医生，避免空页面 */
+    const deptDoctors = doctors.filter((doctor) => doctorInPortalDept(doctor, scheduleDept));
+    const scopeDoctors = deptDoctors.length ? deptDoctors : doctors;
+    const pinnedDoctors = scopeDoctors.filter((doctor) => PINNED_SCHEDULE_NAMES.includes(String(doctor.name || '').trim()));
+    const pool = pinnedDoctors.length ? pinnedDoctors : scopeDoctors.slice(0, 3);
     const weekMap = ['日', '一', '二', '三', '四', '五', '六'];
     const dayList = Array.from({ length: 7 }, (_, index) => {
       const date = new Date();
@@ -3225,12 +3300,13 @@ export default function PatientPortalPage() {
       <div className="patient-portal min-h-screen bg-[#f5f5f5] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f5f5] pb-10">
           <div className="sticky top-0 z-20 flex items-center bg-white" style={{ height: 46 }}>
-            <button type="button" onClick={() => goBack('home')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#222' }}>
+            <button type="button" onClick={() => setView('schedule-clinic')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#222' }}>
               <ArrowLeft size={21} strokeWidth={1.8} />
             </button>
             <div className="flex-1 text-center" style={{ fontSize: 17, fontWeight: 500, color: '#1a1a1a' }}>门诊排班</div>
             <div style={{ width: 44 }} />
           </div>
+          <div className="border-b border-[#ececec] bg-white px-4 py-2 text-[12.5px] text-[#8a8f95]">{[scheduleDept, scheduleClinic].filter(Boolean).join(' · ')}</div>
           <div style={{ height: 8, background: '#f5f5f5' }} />
           <div className="bg-white">
             {pool.length === 0 ? (
