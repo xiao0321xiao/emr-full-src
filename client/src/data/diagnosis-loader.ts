@@ -18,6 +18,93 @@ interface RawDiagnosisItem {
 }
 
 const cache = new Map<string, DiagnosisEntry[]>();
+
+/* ---------- 索引缓存：避免每次搜索/切章节都全表扫描 2 万条 ---------- */
+interface DiagnosisIndex {
+  entries: DiagnosisEntry[];
+  codeLower: string[];
+  nameLower: string[];
+  byCodeLower: Map<string, DiagnosisEntry[]>;
+  sortedCodes: string[];
+  byChapter: Map<string, DiagnosisEntry[]>;
+  chapters: { chapter: string; chapterCode: string; count: number }[];
+}
+
+const indexCache = new WeakMap<DiagnosisEntry[], DiagnosisIndex>();
+
+function buildIndex(data: DiagnosisEntry[]): DiagnosisIndex {
+  const cached = indexCache.get(data);
+  if (cached) return cached;
+
+  const codeLower: string[] = new Array(data.length);
+  const nameLower: string[] = new Array(data.length);
+  const byCodeLower = new Map<string, DiagnosisEntry[]>();
+  const byChapter = new Map<string, DiagnosisEntry[]>();
+  const chapterMeta = new Map<string, { chapter: string; chapterCode: string; count: number }>();
+
+  for (let i = 0; i < data.length; i += 1) {
+    const item = data[i];
+    const code = item.code.toLowerCase();
+    const name = item.name.toLowerCase();
+    codeLower[i] = code;
+    nameLower[i] = name;
+    const codeBucket = byCodeLower.get(code);
+    if (codeBucket) codeBucket.push(item);
+    else byCodeLower.set(code, [item]);
+
+    const chapterKey = item.chapter;
+    const chapterBucket = byChapter.get(chapterKey);
+    if (chapterBucket) chapterBucket.push(item);
+    else byChapter.set(chapterKey, [item]);
+
+    const meta = chapterMeta.get(chapterKey);
+    if (meta) {
+      meta.count += 1;
+    } else {
+      const codeMatch = chapterKey.match(/^([A-Z]\d+-[A-Z]?\d+)/);
+      chapterMeta.set(chapterKey, {
+        chapter: chapterKey,
+        chapterCode: codeMatch ? codeMatch[1] : '',
+        count: 1,
+      });
+    }
+  }
+
+  const sortedCodes = Array.from(byCodeLower.keys()).sort();
+  const chapters = Array.from(chapterMeta.values()).sort((a, b) => {
+    if (!a.chapterCode && !b.chapterCode) return 0;
+    if (!a.chapterCode) return 1;
+    if (!b.chapterCode) return -1;
+    return a.chapterCode.localeCompare(b.chapterCode);
+  });
+
+  const index: DiagnosisIndex = { entries: data, codeLower, nameLower, byCodeLower, sortedCodes, byChapter, chapters };
+  indexCache.set(data, index);
+  return index;
+}
+
+function getIndex(data: DiagnosisEntry[]): DiagnosisIndex {
+  return buildIndex(data);
+}
+
+/** 小写前缀区间：返回 sortedCodes 中所有以 prefix 开头的下标范围 */
+function prefixRange(sorted: string[], prefix: string): [number, number] {
+  let low = 0;
+  let high = sorted.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (sorted[mid] < prefix) low = mid + 1;
+    else high = mid;
+  }
+  const start = low;
+  high = sorted.length;
+  while (low < high) {
+    const mid = (low + high) >> 1;
+    if (sorted[mid].startsWith(prefix)) low = mid + 1;
+    else high = mid;
+  }
+  return [start, low];
+}
 let loadingPromise: Promise<DiagnosisEntry[]> | null = null;
 
 // 诊断别名映射表：别名 → 对应 ICD-10 编码数组
@@ -521,27 +608,28 @@ export function searchDiagnoses(
   }
 
   const lower = trimmed.toLowerCase();
+  const index = getIndex(data);
 
-  // 第零阶段：别名匹配（将别名关键词转换为对应编码，然后按编码精确匹配）
+  // 第零阶段：别名匹配（先按别名查出编码，再用编码索引取条目，不再全表扫描）
   const aliasCodes = expandKeywordByAlias(trimmed);
   const aliasMatches: DiagnosisEntry[] = [];
   const aliasMatchedKeys = new Set<string>();
-  if (aliasCodes.length > 0) {
-    for (const code of aliasCodes) {
-      const codeLower = code.toLowerCase();
-      for (const item of data) {
-        const itemKey = `${item.code}|${item.name}`;
-        if (aliasMatchedKeys.has(itemKey)) continue;
-        if (item.code.toLowerCase() === codeLower) {
-          aliasMatches.push(item);
-          aliasMatchedKeys.add(itemKey);
-        } else if (item.code.toLowerCase().startsWith(codeLower)) {
-          // 别名对应的是大类编码（如 F32），匹配所有以该编码开头的条目
-          aliasMatches.push(item);
-          aliasMatchedKeys.add(itemKey);
-        }
-      }
+  const pushAlias = (item: DiagnosisEntry) => {
+    const itemKey = `${item.code}|${item.name}`;
+    if (aliasMatchedKeys.has(itemKey)) return;
+    aliasMatchedKeys.add(itemKey);
+    aliasMatches.push(item);
+  };
+  for (const code of aliasCodes) {
+    const codeLower = code.toLowerCase();
+    const exact = index.byCodeLower.get(codeLower);
+    if (exact) exact.forEach(pushAlias);
+    const [from, to] = prefixRange(index.sortedCodes, codeLower);
+    for (let i = from; i < to; i += 1) {
+      const bucket = index.byCodeLower.get(index.sortedCodes[i]);
+      if (bucket) bucket.forEach(pushAlias);
     }
+    if (aliasMatches.length >= limit) break;
   }
 
   // 第一阶段：编码前缀匹配（优先级最高）
@@ -551,26 +639,27 @@ export function searchDiagnoses(
   // 第三阶段：名称模糊匹配
   const nameMatches: DiagnosisEntry[] = [];
 
-  for (const item of data) {
+  const reached = () => aliasMatches.length + codeMatches.length + codeContains.length + nameMatches.length >= limit;
+
+  for (let i = 0; i < data.length; i += 1) {
+    if (reached()) break;
+    const item = data[i];
     const itemKey = `${item.code}|${item.name}`;
     // 跳过已在别名匹配中的条目，避免重复
     if (aliasMatchedKeys.has(itemKey)) continue;
-    if (aliasMatches.length + codeMatches.length + codeContains.length + nameMatches.length >= limit) break;
 
-    const codeLower = item.code.toLowerCase();
-    if (codeLower.startsWith(lower)) {
+    const itemCodeLower = index.codeLower[i];
+    if (itemCodeLower.startsWith(lower)) {
       codeMatches.push(item);
       continue;
     }
-    if (codeLower.includes(lower)) {
+    if (itemCodeLower.includes(lower)) {
       codeContains.push(item);
       continue;
     }
 
-    const nameLower = item.name.toLowerCase();
-    if (nameLower.includes(lower)) {
+    if (index.nameLower[i].includes(lower)) {
       nameMatches.push(item);
-      continue;
     }
   }
 
@@ -584,27 +673,16 @@ export function searchDiagnoses(
 export function getChapterList(
   data: DiagnosisEntry[],
 ): { chapter: string; chapterCode: string; count: number }[] {
-  const map = new Map<string, { chapter: string; chapterCode: string; count: number }>();
-  for (const item of data) {
-    const key = item.chapter;
-    const entry = map.get(key);
-    if (entry) {
-      entry.count += 1;
-    } else {
-      // 从 chapter 字符串提取编码范围（如 "A00-B99 某些传染病..." → "A00-B99"）
-      const codeMatch = item.chapter.match(/^([A-Z]\d+-[A-Z]?\d+)/);
-      map.set(key, {
-        chapter: key,
-        chapterCode: codeMatch ? codeMatch[1] : '',
-        count: 1,
-      });
-    }
-  }
-  return Array.from(map.values()).sort((a, b) => {
-    // 按 chapterCode 字符串排序，空值放最后
-    if (!a.chapterCode && !b.chapterCode) return 0;
-    if (!a.chapterCode) return 1;
-    if (!b.chapterCode) return -1;
-    return a.chapterCode.localeCompare(b.chapterCode);
-  });
+  return getIndex(data).chapters;
+}
+
+/** 按章节取条目（走章节索引，不再全表 filter） */
+export function getChapterItems(
+  data: DiagnosisEntry[],
+  chapter: string,
+  limit: number = 200,
+): DiagnosisEntry[] {
+  const bucket = getIndex(data).byChapter.get(chapter);
+  if (!bucket) return [];
+  return limit > 0 ? bucket.slice(0, limit) : bucket;
 }
