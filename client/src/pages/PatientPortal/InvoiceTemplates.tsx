@@ -224,7 +224,7 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
               value={verifyUrl}
               size={200}
               level="M"
-              marginSize={2}
+              marginSize={4}
               bgColor="#ffffff"
               fgColor="#111111"
               style={{ width: 200, height: 200, display: 'block' }}
