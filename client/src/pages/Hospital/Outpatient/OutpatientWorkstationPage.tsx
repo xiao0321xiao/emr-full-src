@@ -87,11 +87,13 @@ export default function OutpatientWorkstationPage() {
           diagnosis?: string; condition?: 'normal' | 'urgent' | 'critical'; daycare?: boolean;
           deposit?: number; doctor?: string; visitDate?: string; note?: string;
         } | undefined;
+        /* 住院证归属必须以当前会话的患者为准：弹窗里的姓名只作展示预填，
+           一旦残留上一个患者的姓名，开出来的证就会挂到别人名下，患者端永远查不到 */
         const created = await createHospitalCertificate({
-          patientName: (cert?.name && cert.name.trim()) || activeThread.patientName,
+          patientName: activeThread.patientName,
           patientGender: cert?.gender || undefined,
           patientAge: cert?.age || undefined,
-          contactPhone: cert?.phone || activeThread.phone || undefined,
+          contactPhone: activeThread.phone || cert?.phone || undefined,
           preliminaryDiagnosis: cert?.diagnosis || undefined,
           appointmentDepartment: cert?.dept || undefined,
           appointmentWard: cert?.ward || undefined,

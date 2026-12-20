@@ -204,15 +204,54 @@ export default function ConsultOrderComposer({
     }
   };
 
+  /* 患者标识：切换图文会话即换患者，所有开单表单必须整体重置，
+     否则上一个患者的姓名、诊断、病区床位、门诊日期会残留并被原样开给下一个患者 */
+  const patientKey = `${patient.patientNo || ''}|${patient.name || ''}|${patient.dept || ''}`;
+
   useEffect(() => {
     if (!open) return;
-    setCertName((prev) => prev || patient.name || '');
+    /* 每次打开或换患者：清空全部单据草稿，再按当前患者重新预填 */
+    setDrugs([emptyDrugRow()]);
+    setDrugNote('');
+    setAdviceType('长期医嘱');
+    setAdvices([emptyAdviceRow()]);
+    setTreatCat('');
+    setTreatKw('');
+    setTreats([]);
+    setTreatNote('');
+    setSurgeryName('');
+    setSurgeryDate('');
+    setAnesthesia('');
+    setSurgeon('');
+    setSurgeryNote('');
+    setExamIds([]);
+    setExamItems([]);
+    setExamPart('');
+    setExamDiagnosis('');
+    setExamUrgent(false);
+    setExamNote('');
+    setScaleKeys([]);
+    setScaleKw('');
+    setScaleNote('');
+    setCertName(patient.name || '');
     setCertGender(patient.gender || '');
     setCertAge(patient.age || '');
     setCertPhone(patient.phone || '');
+    setCertDept(patient.dept || '精神病学科');
+    setCertWard('');
+    setCertBed('');
+    setCertDiagnosis('');
+    setCertCondition('normal');
+    setCertDaycare(false);
+    setCertDeposit('2000');
     setCertDoctor(patient.doctorName || '');
+    setCertVisitDate('');
+    setCertNote('');
+    setWardOptions([]);
+    setBedOptions([]);
     void loadWards(patient.dept || '精神病学科');
-  }, [open, patient.name, patient.gender, patient.age, patient.phone, patient.doctorName, patient.dept]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [open, patientKey]);
 
   const nowText = () => {
     const d = new Date();

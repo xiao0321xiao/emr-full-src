@@ -131,6 +131,8 @@ interface InternetHospitalProps {
   initialView?: IhView;
   /* 互联网医院内部底部导航的「首页」：回到患者端大首页，而不是只回到专区首页 */
   onOpenHome?: () => void;
+  /* 医院制剂：自助选药 / 医师处方（跳到患者端制剂页） */
+  onOpenPreparations?: () => void;
 }
 
 type IhView = 'home' | 'dept' | 'deptIntro' | 'notice' | 'doctors' | 'doctor' | 'quick' | 'form' | 'done' | 'records' | 'mine' | 'chat';
@@ -268,7 +270,7 @@ const IH_EXTRA_DEPARTMENTS = [
   '疼痛科', '营养科', '病理科', '核医学科',
 ];
 
-export default function InternetHospitalPage({ patient, onBack, onOpenReports, onOpenPrescriptions, initialService, initialView, onOpenHome }: InternetHospitalProps) {
+export default function InternetHospitalPage({ patient, onBack, onOpenReports, onOpenPrescriptions, initialService, initialView, onOpenHome, onOpenPreparations }: InternetHospitalProps) {
   const { doctors: rawDoctors } = useDoctors();
   const IH_VIEW_KEYS: IhView[] = ['home', 'dept', 'deptIntro', 'notice', 'doctors', 'doctor', 'quick', 'form', 'done', 'records', 'mine', 'chat'];
   const [view, setViewRaw] = useState<IhView>(() => {
@@ -578,14 +580,14 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     const quickEntries: Array<{ key: string; label: string; img: string; onClick: () => void }> = [
       { key: 'kf', label: '图文咨询', img: ihIcKf, onClick: () => openService('consult') },
       { key: 'fz', label: '图文复诊', img: ihIcFz, onClick: () => openService('followup') },
-      { key: 'zj', label: '医院制剂', img: ihIcZj, onClick: () => showToast('医院制剂暂未开放线上开具，请到院自取') },
+      { key: 'zj', label: '医院制剂', img: ihIcZj, onClick: () => (onOpenPreparations ? onOpenPreparations() : showToast('医院制剂暂未开放线上开具，请到院自取')) },
       { key: 'zd', label: '自助开单', img: ihIcZd, onClick: () => openService('self-order') },
       { key: 'jf', label: '缴费', img: ihIcJf, onClick: () => showToast('缴费请在患者端首页「门诊缴费」办理') },
     ];
     const clinicEntries: Array<{ key: string; label: string; img: string; onClick: () => void }> = [
       { key: 'zjtd', label: '专家团队', img: ihGZjtd, onClick: () => openService('consult') },
       { key: 'kffz', label: '图文复诊', img: ihGKffz, onClick: () => openService('followup') },
-      { key: 'zyzj', label: '医院制剂', img: ihGZyzyj, onClick: () => showToast('医院制剂暂未开放线上开具，请到院自取') },
+      { key: 'zyzj', label: '医院制剂', img: ihGZyzyj, onClick: () => (onOpenPreparations ? onOpenPreparations() : showToast('医院制剂暂未开放线上开具，请到院自取')) },
       { key: 'zzkd', label: '自助开单', img: ihGZzkd, onClick: () => openService('self-order') },
       { key: 'gjyl', label: '国际医疗', img: ihGGjyl, onClick: () => openService('consult') },
       { key: 'zxf', label: '在线续方', img: ihGZxf, onClick: () => showToast('在线续方：请在同科室复诊时由医生开具') },
