@@ -1892,7 +1892,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                       onClick={() => {
                         setActiveDept(doctorDept);
                         setAppointmentDate(day.value);
-                        startForm();
+                        setNoticeAccepted(false);
+                        setView('form');
                       }}
                       className="flex flex-1 flex-col items-center py-1 active:bg-[#f3fbf9]"
                       style={{ borderRight: '1px solid #f2f4f6', background: 'transparent' }}
@@ -2047,6 +2048,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
         service={service}
         patient={patient}
         appointmentDate={appointmentDate}
+        initialConsent={noticeAccepted}
         onBack={() => ihGoBack('notice')}
         onToast={showToast}
         onSubmit={submitConsult}
@@ -2099,12 +2101,13 @@ interface ConsultFormProps {
   service: IhService;
   patient: IhPatient | null;
   appointmentDate?: string;
+  initialConsent?: boolean;
   onBack: () => void;
   onToast?: (text: string) => void;
   onSubmit: (payload: { symptom: string; onset: string; past: string; family: string; allergy: string; appointmentDate?: string }) => void;
 }
 
-function ConsultForm({ dept, doctorName, service, patient, appointmentDate, onBack, onToast, onSubmit }: ConsultFormProps) {
+function ConsultForm({ dept, doctorName, service, patient, appointmentDate, initialConsent, onBack, onToast, onSubmit }: ConsultFormProps) {
   const [symptom, setSymptom] = useState('');
   const [purpose, setPurpose] = useState('');
   const [disease, setDisease] = useState('');
@@ -2115,6 +2118,7 @@ function ConsultForm({ dept, doctorName, service, patient, appointmentDate, onBa
   const [allergy, setAllergy] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [error, setError] = useState('');
+  const [consent, setConsent] = useState(Boolean(initialConsent));
   const [expanded, setExpanded] = useState<string | null>(null);
   const formRef = useRef<HTMLDivElement | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
@@ -2141,6 +2145,10 @@ function ConsultForm({ dept, doctorName, service, patient, appointmentDate, onBa
   };
 
   const submit = () => {
+    if (!consent) {
+      setError('请先阅读并勾选《互联网医院图文复诊须知及风险告知书》');
+      return;
+    }
     if (!purpose.trim()) {
       setError('请填写咨询目的');
       setExpanded('purpose');
@@ -2298,6 +2306,39 @@ function ConsultForm({ dept, doctorName, service, patient, appointmentDate, onBa
           {patient?.name ? ` · ${patient.name}` : ''}
           <br />
           线上咨询仅面向复诊患者，急危重症请立即到院急诊。
+        </div>
+
+        <div className="mx-4 mt-3 rounded-[8px] border border-[#e6f4f2] bg-[#f7fdfc] px-3 py-2.5">
+          <button
+            type="button"
+            onClick={() => {
+              setConsent((prev) => !prev);
+              if (error) setError('');
+            }}
+            className="flex w-full items-start gap-2 text-left"
+          >
+            <span
+              className="mt-[2px] flex shrink-0 items-center justify-center"
+              style={{ width: 16, height: 16, borderRadius: 3, border: consent ? 'none' : '1px solid #c2cad4', background: consent ? '#3cb9ae' : '#fff' }}
+            >
+              {consent && <span style={{ color: '#fff', fontSize: 11, lineHeight: 1 }}>✓</span>}
+            </span>
+            <span style={{ fontSize: 12.5, lineHeight: 1.8, color: '#5b6472' }}>
+              我已阅读并同意
+              <span
+                role="link"
+                tabIndex={0}
+                onClick={(event) => {
+                  event.stopPropagation();
+                  const base = window.location.href.split('#')[0];
+                  window.open(`${base}#/patient/internet-hospital/notice`, '_blank', 'noopener');
+                }}
+                style={{ color: '#159b90', textDecoration: 'underline' }}
+              >
+                《互联网医院图文复诊须知及风险告知书》
+              </span>
+            </span>
+          </button>
         </div>
 
         {error && (
