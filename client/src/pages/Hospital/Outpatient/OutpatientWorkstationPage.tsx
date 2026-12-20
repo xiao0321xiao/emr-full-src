@@ -530,7 +530,7 @@ export default function OutpatientWorkstationPage() {
 
         {tab === 'chat' && (
           <div className="flex h-[calc(100vh-150px)] min-h-[520px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <aside className="flex w-[236px] min-w-[236px] max-w-[236px] shrink-0 flex-col overflow-hidden border-r border-slate-200">
+            <aside className="flex w-[208px] min-w-[208px] max-w-[208px] shrink-0 flex-col overflow-hidden border-r border-slate-200">
               <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2.5">
                 <span className="text-[13.5px] font-semibold text-slate-800">患者会话（{threads.length}）</span>
                 <button onClick={() => void loadThreads()} className="flex items-center gap-1 text-[12.5px] text-teal-600 hover:underline">
@@ -550,10 +550,10 @@ export default function OutpatientWorkstationPage() {
                     <button
                       key={thread.id}
                       onClick={() => { setActiveThread(thread); setChatInput(''); }}
-                      className={`block w-full max-w-[236px] overflow-hidden border-b border-slate-100 px-3 py-2.5 text-left transition ${current ? 'bg-teal-50' : 'hover:bg-slate-50'}`}
+                      className={`block w-full overflow-hidden border-b border-slate-100 px-3 py-2.5 text-left transition ${current ? 'bg-teal-50' : 'hover:bg-slate-50'}`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="truncate text-[13.5px] font-medium text-slate-800">{thread.patientName || '患者'}</span>
+                        <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-slate-800">{thread.patientName || '患者'}</span>
                         <span
                           className="shrink-0 rounded-full px-2 py-[1px] text-[11px]"
                           style={thread.status === '已回复' ? { backgroundColor: '#e8f8f4', color: '#2a8f80' } : { backgroundColor: '#fff5e6', color: '#b7791f' }}

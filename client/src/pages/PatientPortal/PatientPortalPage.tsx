@@ -2656,7 +2656,17 @@ export default function PatientPortalPage() {
       : invoiceList.filter((item) => (invoiceFilter === 'outpatient' ? item.type === '门诊' : item.type === '住院'));
     const checkedItem = invoiceList.find((item) => item.id === invoiceChecked) || null;
     const detailItem = invoiceList.find((item) => item.id === invoiceDetail) || checkedItem || invoiceList[0];
-    const verifyUrlOf = (no: string) => `${window.location.origin}/patient#/patient/invoice-verify?no=${encodeURIComponent(no)}`;
+    // 扫码查验必须落到真实路由（BrowserRouter + 部署基路径），不能拼 # 片段，否则云端会 404
+    const verifyUrlOf = (no: string) => {
+      let base = '';
+      try {
+        base = new URL('.', document.baseURI).pathname.replace(/\/$/, '');
+        if (/\/patient$/.test(base)) base = base.replace(/\/patient$/, '');
+      } catch {
+        base = '';
+      }
+      return `${window.location.origin}${base}/invoice-verify?no=${encodeURIComponent(no)}`;
+    };
     if (view === 'einvoice-detail' && detailItem) {
       return (
         <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
