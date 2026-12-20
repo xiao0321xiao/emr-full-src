@@ -162,10 +162,51 @@ const isPaidExam = (row: HisExamRequest): boolean => {
   return /paid|pending|completed|完成|已收/i.test(status) && !/unpaid|未收/i.test(status);
 };
 
-/** 患者端票夹：只列该账号真实缴费过的记录 */
+/** 挂号费票据：挂号即缴费，未退号的挂号记录都应有票 */
+const registrationToInvoice = (row: {
+  id: string;
+  regNo?: string;
+  patientName?: string;
+  department?: string;
+  doctor?: string;
+  regType?: string;
+  fee?: number;
+  status?: string;
+  regTime?: string;
+  outpatientNo?: string;
+}): PortalInvoice => {
+  const amount = Number(row.fee) || 0;
+  return buildInvoice({
+    id: `reg-${row.id}`,
+    type: '门诊',
+    dateSource: row.regTime,
+    patientNo: row.outpatientNo || '',
+    payee: '微信',
+    items: [
+      {
+        name: '挂号费',
+        spec: [row.department, row.regType, row.doctor].filter(Boolean).join(' · ') || '门诊挂号',
+        qty: 1,
+        unit: '次',
+        price: amount,
+        amount,
+      },
+    ],
+    amount,
+  });
+};
+
+const isBillableRegistration = (row: { status?: string; fee?: number }): boolean => {
+  const status = String(row.status || '');
+  if (/退号|取消|作废/.test(status)) return false;
+  return (Number(row.fee) || 0) > 0;
+};
+
+/** 患者端票夹：只列该账号真实缴费过的记录（挂号费 + 处方费 + 检查费） */
 export const buildPortalInvoices = (
   prescriptions: HisPrescription[],
   exams: HisExamRequest[],
+  registrations: Array<Parameters<typeof registrationToInvoice>[0]> = [],
 ): PortalInvoice[] => {
   const fromRx = prescriptions.filter(isPaidPrescription).map(prescriptionToInvoice);
   const fromExam = exams
@@ -175,7 +216,8 @@ export const buildPortalInvoices = (
       return amount > 0;
     })
     .map(examToInvoice);
-  return [...fromRx, ...fromExam].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+  const fromReg = registrations.filter(isBillableRegistration).map(registrationToInvoice);
+  return [...fromReg, ...fromRx, ...fromExam].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 };
 
 /** 票据真伪查验用的稳定编号（与票夹中的票据一一对应） */

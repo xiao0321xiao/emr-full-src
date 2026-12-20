@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   Hospital,
@@ -28,6 +28,7 @@ import {
   ChevronRight,
   ClipboardList,
   Gauge,
+  ArrowLeft,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import { Checkbox } from '@client/src/components/ui/checkbox';
@@ -274,6 +275,37 @@ const categories: CategorySection[] = [
 
 export default function HospitalNavPage() {
   const [currentTime, setCurrentTime] = useState(new Date());
+  /* 院名中英文等宽：按中文标题实际宽度反算英文行字号，保证两行左右两端齐平 */
+  const titleBoxRef = useRef<HTMLDivElement>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const enTitleRef = useRef<HTMLParagraphElement>(null);
+  const [enTitleFont, setEnTitleFont] = useState(0);
+  useLayoutEffect(() => {
+    const fit = () => {
+      const title = titleRef.current;
+      const en = enTitleRef.current;
+      if (!title || !en) return;
+      const target = title.getBoundingClientRect().width;
+      if (!target) return;
+      const prev = en.style.fontSize;
+      const prevDisplay = en.style.display;
+      const prevWidth = en.style.width;
+      en.style.fontSize = '20px';
+      en.style.display = 'inline-flex';
+      en.style.width = 'max-content';
+      const natural = en.getBoundingClientRect().width;
+      en.style.fontSize = prev;
+      en.style.display = prevDisplay;
+      en.style.width = prevWidth;
+      if (!natural) return;
+      const next = Math.max(8, Math.min(20, (target / natural) * 20));
+      setEnTitleFont((old) => (Math.abs(old - next) > 0.2 ? next : old));
+    };
+    fit();
+    const ro = new ResizeObserver(fit);
+    if (titleBoxRef.current) ro.observe(titleBoxRef.current);
+    return () => ro.disconnect();
+  }, []);
   const [customDialogOpen, setCustomDialogOpen] = useState(false);
   const [selectedNames, setSelectedNames] = useState<string[]>([]);
   const [quickItems, setQuickItems] = useState(() => {
@@ -368,13 +400,20 @@ export default function HospitalNavPage() {
                 />
               </div>
               <div className="min-w-0">
-                <div className="inline-grid max-w-full grid-cols-[min-content]">
-                  <h1 className="whitespace-nowrap text-[clamp(20px,2.5vw,31px)] font-bold leading-tight tracking-[0.1em] text-slate-900">
+                <div className="inline-grid max-w-full grid-cols-[min-content]" ref={titleBoxRef}>
+                  <h1
+                    ref={titleRef}
+                    className="whitespace-nowrap text-[clamp(20px,2.5vw,31px)] font-bold leading-tight tracking-[0.06em] text-slate-900"
+                  >
                     奶龙国奶蛙市第一人民医院HIS系统
                   </h1>
                   <p
-                    className="mt-2 flex w-full items-baseline justify-between font-extrabold uppercase leading-snug text-[#0b1220]"
-                    style={{ fontSize: 'max(11px, calc(clamp(20px, 2.5vw, 31px) * 0.47))', letterSpacing: '-0.05em' }}
+                    ref={enTitleRef}
+                    className="mt-2 flex w-full items-baseline justify-between whitespace-nowrap font-extrabold uppercase leading-snug text-[#0b1220]"
+                    style={{
+                      fontSize: enTitleFont ? `${enTitleFont}px` : 'max(11px, calc(clamp(20px, 2.5vw, 31px) * 0.47))',
+                      letterSpacing: '-0.02em',
+                    }}
                     aria-label="NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL HIS SYSTEM"
                   >
                     <span>NAILONGGUO</span>
@@ -392,9 +431,12 @@ export default function HospitalNavPage() {
             <div className="flex w-full shrink-0 flex-col items-start gap-3 md:ml-auto md:w-auto md:items-end">
               <Link
                 to="/"
-                className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
+                className="group inline-flex items-center gap-2 rounded-full border border-slate-200/90 bg-white/90 py-1 pl-1 pr-4 text-[12.5px] font-medium text-slate-600 shadow-[0_2px_10px_-6px_rgba(15,42,74,0.4)] backdrop-blur transition-all duration-200 hover:-translate-x-0.5 hover:border-blue-300 hover:text-blue-700 hover:shadow-[0_8px_20px_-14px_rgba(37,99,235,0.75)]"
               >
-                ← 返回心理测评
+                <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-sky-50 to-blue-100 text-blue-600 ring-1 ring-inset ring-blue-200/70 transition-colors group-hover:from-blue-100 group-hover:to-blue-200/80">
+                  <ArrowLeft className="h-3.5 w-3.5" />
+                </span>
+                返回心理测评
               </Link>
               <div className="text-left md:text-right">
                 <div className="font-mono text-[27px] font-semibold tracking-[0.12em] text-slate-900">

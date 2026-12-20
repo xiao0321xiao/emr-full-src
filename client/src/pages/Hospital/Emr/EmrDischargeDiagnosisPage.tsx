@@ -397,7 +397,7 @@ export default function EmrDischargeDiagnosisPage() {
   .dx-issue-inner { position: relative; z-index: 2; display: inline-block; }
   .dx-doctor-sign { position: relative; z-index: 2; display: flex; align-items: center; width: 100%; }
   .dx-doctor-text { position: relative; z-index: 2; }
-  .dx-seal { position: absolute; width: 42mm !important; height: 42mm !important; max-width: none !important; max-height: none !important; left: 85%; right: auto; bottom: -15.7mm; top: auto; transform: translateX(-50%); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 0; }
+  .dx-seal { position: absolute; width: 42mm !important; height: 42mm !important; max-width: none !important; max-height: none !important; left: 85%; right: auto; top: 100%; bottom: auto; margin-top: 3mm; transform: translateX(-50%); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 0; }
   .dx-foot { margin-top: auto; padding-top: 6mm; text-align: center; font-size: 12px; color: #333; letter-spacing: 0.25em; }
 </style></head><body>
 <div class="dx-sheet">
@@ -871,24 +871,27 @@ export default function EmrDischargeDiagnosisPage() {
               </tr>
             </tbody>
           </table>
-          {/* 印章挂到整张表格上定位（和打印版一致，按表宽 85.5% 落点），不再依赖单元格做相对定位 */}
+          {/* 印章：挂在整张表格上定位，居中于「签发日期」列（列宽 70%→100%，中线 85%），落在表格下方 */}
           {sealOn && (
-            <Image
+            <img
               src={hospitalSeal}
               alt="业务专用章"
-              className="pointer-events-none absolute opacity-90"
+              aria-hidden="true"
               style={{
+                position: 'absolute',
                 width: '40mm',
                 height: '40mm',
                 maxWidth: 'none',
                 maxHeight: 'none',
                 objectFit: 'contain',
                 left: '85%',
-                right: 'auto',
-                top: 'auto',
-                bottom: '-14.7mm',
+                top: '100%',
+                marginTop: '3mm',
                 transform: 'translateX(-50%)',
-                zIndex: 1,
+                opacity: 0.92,
+                pointerEvents: 'none',
+                zIndex: 0,
+                display: 'block',
               }}
             />
           )}

@@ -2032,8 +2032,9 @@ export default function PatientPortalPage() {
     void Promise.all([
       api.listPrescriptions({ page: 1, pageSize: 200, patientName: name }).catch(() => ({ items: [] as HisPrescription[] })),
       api.listExamRequests().catch(() => [] as HisExamRequest[]),
+      api.listRegistrations().catch(() => [] as Awaited<ReturnType<typeof api.listRegistrations>>),
     ])
-      .then(([rx, exams]) => {
+      .then(([rx, exams, regs]) => {
         if (!alive) return;
         /* 本地 mock 的处方接口会忽略查询参数，这里再按就诊人过滤一次，避免串号看到别人的票据 */
         const rxRows = (rx?.items || []).filter((row) => !row.patientName || row.patientName === name);
@@ -2042,7 +2043,9 @@ export default function PatientPortalPage() {
           const owner = String(raw.patientName || '');
           return !owner || owner === name;
         });
-        setInvoiceRows(buildPortalInvoices(rxRows, examRows));
+        /* 挂号费：挂号即缴费，退号的排除 */
+        const regRows = (regs || []).filter((row) => row.patientName === name);
+        setInvoiceRows(buildPortalInvoices(rxRows, examRows, regRows));
       })
       .finally(() => {
         if (alive) setInvoiceLoading(false);
