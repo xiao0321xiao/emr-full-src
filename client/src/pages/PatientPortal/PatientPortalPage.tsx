@@ -2775,15 +2775,16 @@ export default function PatientPortalPage() {
     /* 搜索框支持按医生姓名/工号直接找人（只按科室名过滤会搜不到自己熟悉的医生） */
     const keywordUpper = keyword.toUpperCase();
     const matchedDoctors = keyword
-      ? allDoctors.filter((doctor) => String(doctor.name || '').includes(keyword)
+      ? visitedDoctors.filter((doctor) => String(doctor.name || '').includes(keyword)
         || String(doctor.empNo || '').toUpperCase().includes(keywordUpper))
       : [];
     const groupedDepartments = new Map<string, PortalDepartment>();
     departments.forEach((dept) => {
-      /* 精神科各亚专科与各病区统一归并到「精神病学科」一个入口（含儿童精神科、老年精神科） */
-      const name = /临床心理|精神病学科|^精神科|儿童精神科|老年精神科/.test(dept.name)
-        ? '精神病学科'
-        : mergePortalDeptName(dept.name);
+      const rawName = String(dept.name || '').trim();
+      /* 本院只开设精神心理专科：其余科室（合成医生带来的内科、普外科等）一律不进科室列表 */
+      if (!/精神|心理/.test(rawName)) return;
+      /* 精神科各亚专科与各病区统一归并到「精神病学科」一个入口（含儿童/老年精神科、临床心理各病区） */
+      const name = '精神病学科';
       if (!groupedDepartments.has(name)) groupedDepartments.set(name, { ...dept, name });
     });
     const allDepartments = Array.from(groupedDepartments.values());
