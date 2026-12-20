@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, ShieldAlert, Search } from 'lucide-react';
-import { listExamRequests, listPrescriptions } from '@client/src/api/his';
+import { listExamRequests, listPrescriptions, listRegistrations } from '@client/src/api/his';
 import { buildPortalInvoices, type PortalInvoice } from './invoice-builder';
 
 const TEAL = '#18b7ad';
@@ -42,17 +42,21 @@ export default function InvoiceVerifyPage() {
     setError('');
     setChecked(false);
     setInvoice(null);
+    let regRows: Awaited<ReturnType<typeof listRegistrations>> = [];
     try {
-      const [rx, exams] = await Promise.all([
+      const [rx, exams, regs] = await Promise.all([
         listPrescriptions({ page: 1, pageSize: 500 }).catch(() => ({ items: [] })),
         listExamRequests().catch(() => []),
+        listRegistrations().catch(() => []),
       ]);
-      const rows = buildPortalInvoices(rx?.items || [], exams || []);
+      regRows = regs || [];
+      const rows = buildPortalInvoices(rx?.items || [], exams || [], regRows);
       const hit = rows.find((row) => row.no === target) || null;
       setInvoice(hit);
       if (hit) {
         const source = (rx?.items || []).find((item) => item.id === hit.id);
-        setPatientName(source?.patientName || '');
+        const regHit = regRows.find((item) => `reg-${item.id}` === hit.id);
+        setPatientName(source?.patientName || regHit?.patientName || '');
       } else {
         setPatientName('');
       }
