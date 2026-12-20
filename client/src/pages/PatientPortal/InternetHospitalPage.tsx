@@ -299,10 +299,17 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   }, [doctors]);
 
   const deptDoctors = useMemo(() => {
+    /* 科室树分「大类 → 子门诊」两级，子门诊（如精神科门诊、心理咨询门诊）下也要能挂到
+       该大类对应的医生，不能只按子门诊名严格相等匹配，否则进入科室页后医生列表为空 */
+    const activeGroup = IH_DEPT_GROUPS.find((group) => group.name === activeDept)
+      || IH_DEPT_GROUPS.find((group) => group.children.includes(activeDept));
+    const groupName = activeGroup?.name || activeDept;
     const list = doctors.filter((doctor) => {
       const raw = normalizeDeptName(doctor.department);
-      if (activeDept === '精神病学科') return /精神|心理/.test(raw);
-      return raw === activeDept;
+      if (/精神|心理/.test(groupName)) return /精神|心理/.test(raw);
+      if (raw === activeDept) return true;
+      if (raw === groupName) return true;
+      return !!activeGroup && activeGroup.children.includes(raw);
     });
     const kw = keyword.trim();
     if (!kw) return list;
@@ -764,7 +771,9 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     const groups = IH_DEPT_GROUPS
       .filter((item) => !kw || item.name.includes(kw) || item.children.some((child) => child.includes(kw)))
       .map((item) => ({ name: item.name, children: kw ? item.children.filter((child) => child.includes(kw) || item.name.includes(kw)) : item.children }));
-    const currentGroup = groups.find((item) => item.name === activeDept) || groups[0];
+    /* activeDept 既可能是大类名（左侧灰栏），也可能是子门诊名（右侧列表点进来的），
+       两种都要能定位到所属大类，否则回到科室列表时会错跳到第一个大类 */
+    const currentGroup = groups.find((item) => item.name === activeDept || item.children.includes(activeDept)) || groups[0];
     return (
       <div className="patient-portal flex flex-col overflow-hidden bg-white text-slate-800" style={{ height: '100vh' }}>
         <div className="mx-auto flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-white" style={{ maxWidth: 460, margin: '0 auto' }}>

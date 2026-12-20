@@ -4,6 +4,7 @@ import type { ScaleConfig } from '@client/src/data/scales';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
 import { EMBLEM_SRC } from '@client/src/utils/hospital-assets';
+import { generateReportNo } from '@client/src/utils/reportExport';
 import DoctorSignature from './DoctorSignature';
 
 /* ------------------------------------------------------------------ */
@@ -207,6 +208,8 @@ const RiskAssessmentReport: React.FC<RiskAssessmentReportProps> = ({
     lineHeight: 1.75,
   };
 
+  const reportNo = generateReportNo(record.id || 'unknown', createdAt);
+
   return (
     <div id={containerId || 'report-content'} className="report-content risk-report" style={reportStyles}>
       <style>{`
@@ -223,6 +226,11 @@ const RiskAssessmentReport: React.FC<RiskAssessmentReportProps> = ({
 
       {!hideHeader && (
         <>
+          {/* 编号（右上角），与本院其他测评报告抬头一致 */}
+          <div style={{ textAlign: 'right', fontSize: '12px', marginBottom: '6px', color: '#333' }}>
+            编号：{reportNo}
+          </div>
+
           <div
             style={{
               display: 'flex',
@@ -235,10 +243,10 @@ const RiskAssessmentReport: React.FC<RiskAssessmentReportProps> = ({
             <img
               src={EMBLEM_SRC}
               alt="院徽"
-              style={{ width: 46, height: 46, objectFit: 'contain', flexShrink: 0 }}
+              style={{ width: 44, height: 44, objectFit: 'contain', flexShrink: 0 }}
             />
             <div style={{ textAlign: 'center', lineHeight: 1.15, display: 'inline-flex', flexDirection: 'column', alignItems: 'stretch' }}>
-              <div style={{ fontSize: 21, fontWeight: 700, letterSpacing: 2, color: '#111827', whiteSpace: 'nowrap' }}>
+              <div style={{ fontSize: 20, fontWeight: 700, letterSpacing: 2, color: '#111827', whiteSpace: 'nowrap' }}>
                 奶龙国奶蛙市第一人民医院
               </div>
               <div
@@ -247,6 +255,7 @@ const RiskAssessmentReport: React.FC<RiskAssessmentReportProps> = ({
                   marginTop: 2,
                   fontSize: 9.5,
                   fontWeight: 500,
+                  letterSpacing: 0,
                   color: '#6b7280',
                   whiteSpace: 'nowrap',
                   textAlign: 'justify',
@@ -260,33 +269,50 @@ const RiskAssessmentReport: React.FC<RiskAssessmentReportProps> = ({
 
           <div
             style={{
-              fontSize: '22px',
-              fontWeight: 700,
+              fontSize: '24px',
+              fontWeight: 'bold',
               textAlign: 'center',
-              letterSpacing: 1,
-              color: '#111',
-              margin: '2px 0 14px',
+              letterSpacing: 4,
+              color: '#000',
+              margin: '2px 0 4px',
             }}
           >
             风险评估表(暴力、自杀、外走)测试报告
           </div>
 
+          {/* 分隔线 + 测评日期（右上角），与本院其他测评报告抬头一致 */}
+          <div style={{ position: 'relative', borderBottom: '2px solid #333', marginTop: 26, marginBottom: 12 }}>
+            <span
+              style={{
+                position: 'absolute',
+                right: 0,
+                bottom: '6px',
+                fontSize: '13px',
+                color: '#333',
+                whiteSpace: 'nowrap',
+                lineHeight: 1,
+              }}
+            >
+              测评日期：{formatCnDate(createdAt)}
+            </span>
+          </div>
+
           <div
             style={{
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              gap: 10,
-              fontSize: '14px',
-              margin: '0 0 10px',
-              whiteSpace: 'nowrap',
+              display: 'grid',
+              gridTemplateColumns: 'repeat(5, 1fr)',
+              gap: '2px 0',
+              fontSize: '13px',
+              lineHeight: 2,
+              marginBottom: '8px',
+              color: '#333',
             }}
           >
-            <span style={infoItemStyle}>姓名：{name}</span>
-            <span style={infoItemStyle}>性别：{gender}</span>
-            <span style={infoItemStyle}>年龄：{ageText}</span>
-            <span style={infoItemStyle}>科室：{dept}</span>
-            <span style={infoItemStyle}>住院号：{inpatientNo}</span>
+            <div style={infoItemStyle}>姓名：{name}</div>
+            <div style={infoItemStyle}>性别：{gender}</div>
+            <div style={infoItemStyle}>年龄：{ageText}</div>
+            <div style={infoItemStyle}>科室：{dept}</div>
+            <div style={infoItemStyle}>住院号：{inpatientNo}</div>
           </div>
         </>
       )}
