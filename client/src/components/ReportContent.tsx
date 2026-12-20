@@ -14,6 +14,7 @@ import { formatAge } from '@client/src/utils/format-age';
 import { Image } from '@client/src/components/ui/image';
 import { EMBLEM_SRC } from '@client/src/utils/hospital-assets';
 import DoctorSignature from './DoctorSignature';
+import RiskAssessmentReport from './RiskAssessmentReport';
 
 export interface ReportContentProps {
   scaleKey: string;
@@ -42,6 +43,8 @@ export interface ReportContentProps {
   hideFooter?: boolean;
   /** 自定义容器 id（替代默认 report-content，避免多实例冲突） */
   containerId?: string;
+  /** 患者科室（风险评估表按湘雅版式需要显示科室） */
+  department?: string;
 }
 
 const getLevelColor = (level: string): string => {
@@ -238,6 +241,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
   hideHeader = false,
   hideFooter = false,
   containerId,
+  department,
 }) => {
   // ===== 安全兜底：旧记录可能缺字段 =====
   const safeDurationMs: number =
@@ -1755,6 +1759,29 @@ const ReportContent: React.FC<ReportContentProps> = ({
     whiteSpace: 'nowrap',
     fontWeight: 'normal',
   };
+
+  /* 暴力·自杀·外走三联风险评估：按湘雅二院打印件版式出报告
+     （抬头 + 患者信息行 + 项目/项目得分表 + 评估结果三段 + 双签 + 病案复印专用章） */
+  if (scale.key === 'vsr_risk') {
+    return (
+      <RiskAssessmentReport
+        scale={scale}
+        record={record}
+        totalScore={safeTotalScore}
+        factorScores={factorScores}
+        createdAt={safeCreatedAt}
+        testerName={testerSignName}
+        reviewerName={reviewerSignName}
+        editable={editable}
+        onTesterChange={onTesterChange ?? onSignChange}
+        onReviewerChange={onReviewerChange ?? onSignChange}
+        department={department}
+        containerId={containerId}
+        hideHeader={hideHeader}
+        hideFooter={hideFooter}
+      />
+    );
+  }
 
   return (
     <div id={containerId || 'report-content'} className="report-content" style={reportStyles}>

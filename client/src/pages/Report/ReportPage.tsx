@@ -23,6 +23,7 @@ const ReportPage: React.FC = () => {
   const [searchParams] = useSearchParams();
   const { profile } = useDoctorProfile();
   const [clinicDoctorName, setClinicDoctorName] = useState('');
+  const [clinicDept, setClinicDept] = useState('');
 
   const from = searchParams.get('from') || '';
   const clinicRecordId = searchParams.get('clinicRecordId') || '';
@@ -41,16 +42,23 @@ const ReportPage: React.FC = () => {
   useEffect(() => {
     if (!clinicRecordId) {
       setClinicDoctorName('');
+      setClinicDept('');
       return;
     }
     let cancelled = false;
     getClinicRecord(clinicRecordId)
       .then((clinicRecord) => {
-        if (!cancelled) setClinicDoctorName((clinicRecord?.doctorName || '').trim());
+        if (!cancelled) {
+          setClinicDoctorName((clinicRecord?.doctorName || '').trim());
+          setClinicDept((clinicRecord?.department || '').trim());
+        }
       })
       .catch((err: unknown) => {
         logger.warn('读取门诊记录医生失败', err);
-        if (!cancelled) setClinicDoctorName('');
+        if (!cancelled) {
+          setClinicDoctorName('');
+          setClinicDept('');
+        }
       });
     return () => {
       cancelled = true;
@@ -392,6 +400,7 @@ const ReportPage: React.FC = () => {
               showReliability={false}
               testerName={testerName}
               reviewerName={reviewerName}
+              department={clinicDept}
             />
           </ErrorBoundary>
         )}
