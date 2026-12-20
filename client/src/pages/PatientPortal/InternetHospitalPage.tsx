@@ -7,7 +7,7 @@
  * 图文复诊、视频诊复用同一条链路，只是入口文案与提示不同。
  * 提交记录落到本机 localStorage，刷新后「我的问诊」仍能看到。
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   ChevronRight,
@@ -25,6 +25,7 @@ import {
   Upload,
   User,
   Video,
+  ChevronDown,
 } from 'lucide-react';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 /* 首页图标全部取自患者端录屏截图裁切（720px 原图 1:1 裁出），保证图案与录屏一致 */
@@ -183,11 +184,49 @@ function resolveIhCardNo(patient: IhPatient | null): string {
   return `MZ${String(hash).padStart(10, '0')}`;
 }
 
+
+/* 湘雅风格全量科室树：本院实际开通在线问诊只有「精神病学科」，
+   其余科室照湘雅二院互联网医院科室列表补齐，进入后提示暂未开通 */
+const IH_DEPT_GROUPS: { name: string; children: string[] }[] = [
+  { name: '全科医学科', children: ['全科医学门诊', '多病共存', '未分化疾病', '教学门诊', '免疫力（免疫调节/疫苗咨询）'] },
+  { name: '内科', children: ['心血管内科', '呼吸内科', '消化内科', '肾内科', '血液内科', '风湿免疫科', '神经内科', '代谢内分泌科'] },
+  { name: '老年医学科', children: ['老年医学科门诊', '老年记忆门诊', '老年综合评估门诊'] },
+  { name: '外科', children: ['普通外科', '骨科', '泌尿外科', '神经外科', '胸外科', '心脏大血管外科', '烧伤整形外科'] },
+  { name: '体重管理门诊（肥胖/减重）', children: ['体重管理门诊', '减重代谢外科门诊'] },
+  { name: '妇科、产科、生殖医学中心', children: ['妇科门诊', '产科门诊', '生殖医学中心', '计划生育门诊'] },
+  { name: '儿科', children: ['儿科门诊', '新生儿门诊', '儿童保健门诊'] },
+  { name: '感染/肝病科', children: ['感染科门诊', '肝病门诊', '发热门诊'] },
+  { name: '康复医学科', children: ['康复医学科门诊', '理疗门诊'] },
+  { name: '皮肤性病科', children: ['皮肤科门诊', '性病门诊', '医学美容门诊'] },
+  { name: '肿瘤科', children: ['肿瘤内科门诊', '肿瘤放疗门诊'] },
+  { name: '眼科', children: ['眼科门诊', '眼底病门诊'] },
+  { name: '耳鼻喉科', children: ['耳鼻喉科门诊', '听力门诊'] },
+  { name: '口腔科', children: ['口腔内科', '口腔颌面外科', '口腔正畸科'] },
+  { name: '疼痛科', children: ['疼痛科门诊'] },
+  { name: '麻醉科', children: ['麻醉评估门诊'] },
+  { name: '精神病学科', children: ['精神科门诊', '心理咨询门诊', '情感障碍门诊', '睡眠门诊', '青少年心理门诊', '成瘾医学门诊', '老年精神科门诊'] },
+];
+
+const IH_EXTRA_DEPARTMENTS = [
+  '检验医学科', '放射科', '超声医学科', '输血科', '麻醉科', '药学科', '皮肤性病科', '神经病学科',
+  '代谢内分泌科', '耳鼻喉科', '眼科', '心血管内科', '呼吸内科', '消化内科', '肾内科', '血液内科',
+  '风湿免疫科', '感染科', '普通外科', '骨科', '泌尿外科', '神经外科', '胸外科', '心脏大血管外科',
+  '烧伤整形外科', '妇产科', '儿科', '口腔科', '中医科', '康复医学科', '肿瘤科', '急诊医学科',
+  '疼痛科', '营养科', '病理科', '核医学科',
+];
+
 export default function InternetHospitalPage({ patient, onBack, onOpenReports, onOpenPrescriptions, initialService }: InternetHospitalProps) {
   const { doctors: rawDoctors } = useDoctors();
-  const [view, setView] = useState<IhView>(() =>
-    initialService === 'consult' || initialService === 'followup' || initialService === 'video' ? 'dept' : 'home',
-  );
+  const IH_VIEW_KEYS: IhView[] = ['home', 'dept', 'deptIntro', 'notice', 'doctors', 'doctor', 'quick', 'form', 'done'];
+  const [view, setViewRaw] = useState<IhView>(() => {
+    try {
+      const seg = (window.location.hash || '').match(/#\/patient\/internet-hospital\/([a-zA-Z]+)/)?.[1] as IhView | undefined;
+      if (seg && IH_VIEW_KEYS.includes(seg)) return seg;
+      const cached = window.sessionStorage.getItem('ih_last_view') as IhView | null;
+      if (cached && IH_VIEW_KEYS.includes(cached)) return cached;
+    } catch {}
+    return initialService === 'consult' || initialService === 'followup' || initialService === 'video' ? 'dept' : 'home';
+  });
   const [service, setService] = useState<IhService>(initialService || 'consult');
   const [activeDept, setActiveDept] = useState('');
   const [activeDoctor, setActiveDoctor] = useState<IhDoctor | null>(null);
@@ -209,6 +248,43 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   /* 须知页底部勾选框：未勾选不允许进入病情描述 */
   const [noticeAccepted, setNoticeAccepted] = useState(false);
 
+  /* ---------- 互联网医院内部路由：每页一个 #/patient/internet-hospital/<view> ---------- */
+  const ihViewRef = useRef<IhView>(view);
+  ihViewRef.current = view;
+  const ihDepthRef = useRef(0);
+  const setView = useCallback((next: IhView) => {
+    if (next === ihViewRef.current) return;
+    ihViewRef.current = next;
+    try {
+      ihDepthRef.current += 1;
+      window.history.pushState({ ihView: next }, '', `#/patient/internet-hospital/${next}`);
+    } catch {}
+    setViewRaw(next);
+  }, []);
+  /* 返回一律回到该页的上一级页面（科室列表→专区首页、科室页→科室列表…），
+     不依赖浏览器历史深度，避免直接打开页面时退到患者端首页 */
+  const ihGoBack = useCallback((fallback: IhView = 'home') => {
+    setView(fallback);
+  }, [setView]);
+  useEffect(() => {
+    try {
+      window.sessionStorage.setItem('ih_last_view', view);
+    } catch {}
+  }, [view]);
+  useEffect(() => {
+    const onPopState = (event: PopStateEvent) => {
+      const state = event.state as { ihView?: string } | null;
+      ihDepthRef.current = Math.max(0, ihDepthRef.current - 1);
+      if (state && typeof state.ihView === 'string') {
+        ihViewRef.current = state.ihView as IhView;
+        setViewRaw(state.ihView as IhView);
+      }
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+
   /* 互联网医院只展示本院真实在岗医生（与挂号端白名单一致），屏蔽接口里的合成医生 */
   const doctors = useMemo(
     () => (rawDoctors as unknown as IhDoctor[]).filter((doctor) => ['乐可', '黄昕柔', '小乖'].includes(doctor.name)),
@@ -218,7 +294,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   /* 科室聚合：本院为精神专科医院，科室列表统一收敛为「精神病学科」 */
   const departments = useMemo(() => {
     const count = doctors.filter((doctor) => /精神|心理/.test(normalizeDeptName(doctor.department))).length;
-    return count > 0 ? [{ name: '精神病学科', count }] : [];
+    const own = [{ name: '精神病学科', count }];
+    return own.concat(IH_EXTRA_DEPARTMENTS.map((name) => ({ name, count: 0 })));
   }, [doctors]);
 
   const deptDoctors = useMemo(() => {
@@ -682,31 +759,24 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   }
 
   if (view === 'dept') {
-    /* 湘雅二院版「科室列表」：搜索 + 曾就诊医生 + 左侧科室树 / 右侧科室入口 */
+    /* 湘雅二院版「科室列表」：搜索 + 左侧大类灰栏 + 右侧子门诊列表 */
     const kw = keyword.trim();
-    const deptOptions = departments.filter((item) => !kw || item.name.includes(kw));
-    const visitedDoctors = (famousDoctors.length ? famousDoctors : doctors)
-      .filter((doctor) => !kw || `${doctor.name}${normalizeDeptName(doctor.department)}`.includes(kw))
-      .slice(0, 6);
-    const currentDeptName = activeDept && deptOptions.some((item) => item.name === activeDept)
-      ? activeDept
-      : (deptOptions[0]?.name || '');
-    const currentDeptDoctors = doctors.filter((doctor) => {
-      const raw = normalizeDeptName(doctor.department);
-      return currentDeptName === '精神病学科' ? /精神|心理/.test(raw) : raw === currentDeptName;
-    });
+    const groups = IH_DEPT_GROUPS
+      .filter((item) => !kw || item.name.includes(kw) || item.children.some((child) => child.includes(kw)))
+      .map((item) => ({ name: item.name, children: kw ? item.children.filter((child) => child.includes(kw) || item.name.includes(kw)) : item.children }));
+    const currentGroup = groups.find((item) => item.name === activeDept) || groups[0];
     return (
-      <div className="patient-portal min-h-screen bg-white text-slate-800">
-        <div className="mx-auto min-h-screen bg-white" style={{ maxWidth: 460, margin: '0 auto' }}>
-          <div className="sticky top-0 z-30 flex items-center bg-white" style={{ height: 46, borderBottom: '1px solid #f0f2f5' }}>
-            <button type="button" onClick={() => setView('home')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#333' }}>
+      <div className="patient-portal flex min-h-screen flex-col bg-white text-slate-800">
+        <div className="mx-auto flex min-h-screen w-full flex-col bg-white" style={{ maxWidth: 460, margin: '0 auto' }}>
+          <div className="flex shrink-0 items-center bg-white" style={{ height: 46, borderBottom: '1px solid #f0f2f5' }}>
+            <button type="button" onClick={() => ihGoBack('home')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#333' }}>
               <ArrowLeft size={20} />
             </button>
             <div className="flex-1 text-center" style={{ fontSize: 17, fontWeight: 500, color: '#1a1a1a' }}>科室列表</div>
             <div style={{ width: 44 }} />
           </div>
 
-          <div className="px-3 py-3" style={{ background: '#f7f8fa' }}>
+          <div className="shrink-0 px-3 py-3" style={{ background: '#f7f8fa' }}>
             <div className="flex items-center gap-2 bg-white px-3" style={{ height: 44, borderRadius: 8, border: '1px solid #eceff3' }}>
               <Search size={16} style={{ color: '#b6bec9' }} />
               <input
@@ -719,94 +789,60 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             </div>
           </div>
 
-          {visitedDoctors.length > 0 && (
-            <div className="px-3 pb-3">
-              <div style={{ fontSize: 14.5, color: '#333', fontWeight: 500 }}>曾就诊医生</div>
-              <div className="mt-2 flex flex-wrap gap-3">
-                {visitedDoctors.map((doctor) => (
-                  <button
-                    key={`visit-${doctor.id}`}
-                    type="button"
-                    onClick={() => { setActiveDept('精神病学科'); pickDoctor(doctor); }}
-                    className="text-white"
-                    style={{ minWidth: 104, height: 36, padding: '0 16px', borderRadius: 4, background: '#3cb9ae', fontSize: 15 }}
-                  >
-                    {doctor.name}
-                  </button>
-                ))}
+          <div className="flex min-h-0 flex-1">
+            <div className="flex shrink-0 flex-col" style={{ width: 148, background: '#f5f5f5' }}>
+              <div className="flex shrink-0 items-center px-3" style={{ height: 46, background: '#fff' }}>
+                <span className="truncate" style={{ fontSize: 15.5, color: '#333' }}>{currentGroup?.name || '科室'}</span>
               </div>
-            </div>
-          )}
-
-          <div className="flex" style={{ borderTop: '1px solid #f0f2f5', minHeight: 380 }}>
-            <div className="shrink-0 overflow-y-auto" style={{ width: 148, background: '#f5f5f5' }}>
-              {deptOptions.map((item) => {
-                const selected = item.name === currentDeptName;
-                return (
-                  <button
-                    key={item.name}
-                    type="button"
-                    onClick={() => { setActiveDept(item.name); setActiveDoctor(null); }}
-                    className="relative flex w-full items-center px-4 text-left"
-                    style={{
-                      minHeight: 56,
-                      fontSize: 15,
-                      color: selected ? '#2bb3a8' : '#333',
-                      background: selected ? '#fff' : 'transparent',
-                      fontWeight: selected ? 500 : 400,
-                    }}
-                  >
-                    {selected && (
-                      <span className="absolute left-0 top-1/2 -translate-y-1/2" style={{ width: 3, height: 20, borderRadius: 2, background: '#2bb3a8' }} />
-                    )}
-                    {item.name}
-                  </button>
-                );
-              })}
-              {deptOptions.length === 0 && (
-                <div className="px-3 py-10 text-center" style={{ fontSize: 12.5, color: '#9aa4b2' }}>未找到科室</div>
-              )}
+              <div className="min-h-0 flex-1 overflow-y-auto">
+                {groups.map((item) => {
+                  const selected = item.name === currentGroup?.name;
+                  return (
+                    <button
+                      key={item.name}
+                      type="button"
+                      onClick={() => { setActiveDept(item.name); setActiveDoctor(null); }}
+                      className="flex w-full items-center px-3 py-3 text-left"
+                      style={{
+                        fontSize: 14.5,
+                        lineHeight: 1.45,
+                        color: selected ? '#1a1a1a' : '#666',
+                        background: selected ? '#fff' : 'transparent',
+                      }}
+                    >
+                      {item.name}
+                    </button>
+                  );
+                })}
+                {groups.length === 0 && (
+                  <div className="px-3 py-10 text-center" style={{ fontSize: 12.5, color: '#9aa4b2' }}>未找到科室</div>
+                )}
+              </div>
             </div>
 
             <div className="min-w-0 flex-1 bg-white">
-              {currentDeptName ? (
+              {currentGroup ? (
                 <div>
-                  <button
-                    type="button"
-                    onClick={() => pickDept(currentDeptName)}
-                    className="flex w-full items-center justify-between px-4 text-left"
-                    style={{ height: 52, borderBottom: '1px solid #f2f4f6' }}
-                  >
-                    <span style={{ fontSize: 15, color: '#333' }}>{currentDeptName}</span>
-                    <ChevronRight size={16} style={{ color: '#c2cad4' }} />
-                  </button>
-                  {currentDeptDoctors.slice(0, 20).map((doctor) => (
+                  <div className="flex w-full items-center justify-between px-4" style={{ height: 52 }}>
+                    <span style={{ fontSize: 15.5, color: '#1a1a1a' }}>{currentGroup.children[0] || currentGroup.name}</span>
+                    <ChevronDown size={17} style={{ color: '#c2cad4' }} />
+                  </div>
+                  <div style={{ height: 1, background: '#eef1f4' }} />
+                  {currentGroup.children.map((child) => (
                     <button
-                      key={doctor.id}
+                      key={child}
                       type="button"
-                      onClick={() => { setActiveDept(currentDeptName); pickDoctor(doctor); }}
-                      className="flex w-full items-center gap-3 px-4 text-left"
-                      style={{ height: 60, borderBottom: '1px solid #f6f7f9' }}
+                      onClick={() => pickDept(child)}
+                      className="flex w-full items-center justify-between px-4 py-4 text-left"
+                      style={{ borderBottom: '1px solid #f2f4f6' }}
                     >
-                      {doctor.avatar ? (
-                        <img src={doctor.avatar} alt="" style={{ width: 38, height: 38, borderRadius: 19, objectFit: 'cover' }} />
-                      ) : (
-                        <span className="flex items-center justify-center" style={{ width: 38, height: 38, borderRadius: 19, background: '#e7f8f6', color: '#0f9c93', fontSize: 13 }}>
-                          {doctor.name?.slice(0, 1)}
-                        </span>
-                      )}
-                      <span className="min-w-0 flex-1">
-                        <span className="block truncate" style={{ fontSize: 14.5, color: '#333' }}>
-                          {doctor.name}
-                          <span className="ml-2" style={{ fontSize: 12, color: '#8a94a6' }}>{doctor.title}</span>
-                        </span>
-                        <span className="mt-[2px] block truncate" style={{ fontSize: 11.5, color: '#9aa4b2' }}>
-                          {doctor.specialty || '精神心理常见病诊治'}
-                        </span>
-                      </span>
-                      <ChevronRight size={14} style={{ color: '#c9d0d8' }} />
+                      <span className="min-w-0 flex-1 pr-2" style={{ fontSize: 15, lineHeight: 1.5, color: '#2bb3a8' }}>{child}</span>
+                      <ChevronRight size={16} style={{ color: '#c2cad4' }} />
                     </button>
                   ))}
+                  {currentGroup.children.length === 0 && (
+                    <div className="px-4 py-14 text-center" style={{ fontSize: 12.5, color: '#9aa4b2' }}>该大类暂未开通门诊</div>
+                  )}
                 </div>
               ) : (
                 <div className="px-4 py-16 text-center" style={{ fontSize: 12.5, color: '#9aa4b2' }}>请选择科室</div>
@@ -840,7 +876,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       <div className="patient-portal min-h-screen text-slate-800" style={{ background: '#f5f5f5' }}>
         <div className="mx-auto min-h-screen pb-10" style={{ maxWidth: 460, margin: '0 auto', background: '#f5f5f5' }}>
           <div className="sticky top-0 z-30 flex items-center bg-white" style={{ height: 46, borderBottom: '1px solid #f0f2f5' }}>
-            <button type="button" onClick={() => setView('dept')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#333' }}>
+            <button type="button" onClick={() => ihGoBack('dept')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#333' }}>
               <ArrowLeft size={20} />
             </button>
             <div className="flex-1 text-center" style={{ fontSize: 17, fontWeight: 500, color: '#1a1a1a' }}>{deptName}</div>
@@ -978,7 +1014,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       <div className="patient-portal min-h-screen bg-white text-slate-800">
         <div className="mx-auto min-h-screen bg-white pb-[130px]" style={{ maxWidth: 460, margin: '0 auto' }}>
           <div className="flex items-center px-2" style={{ height: 44 }}>
-            <button type="button" onClick={() => setView(activeDoctor ? 'doctor' : 'dept')} className="flex items-center justify-center text-[#333]" style={{ width: 36, height: 36 }}>
+            <button type="button" onClick={() => ihGoBack(activeDoctor ? 'doctor' : 'dept')} className="flex items-center justify-center text-[#333]" style={{ width: 36, height: 36 }}>
               <ArrowLeft size={20} />
             </button>
           </div>
@@ -1039,7 +1075,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-white pb-10">
-          {header(activeDept || '选择医生', () => setView('dept'))}
+          {header(activeDept || '选择医生', () => ihGoBack('dept'))}
           <div className="px-3 pt-3">
             <div className="flex h-[36px] items-center gap-2 rounded-full bg-[#f2f4f6] px-4">
               <Search size={15} className="text-[#9aa4b2]" />
@@ -1112,7 +1148,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       <div className="patient-portal min-h-screen text-slate-800" style={{ background: '#f5f5f5' }}>
         <div className="mx-auto min-h-screen pb-6" style={{ maxWidth: 460, margin: '0 auto', background: '#f5f5f5' }}>
           <div className="sticky top-0 z-30 flex items-center bg-white" style={{ height: 46 }}>
-            <button type="button" onClick={() => setView('deptIntro')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#333' }}>
+            <button type="button" onClick={() => ihGoBack('dept')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#333' }}>
               <ArrowLeft size={20} />
             </button>
             <div className="flex-1 text-center" style={{ fontSize: 17, fontWeight: 500, color: '#1a1a1a' }}>医生主页</div>
@@ -1390,7 +1426,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
         doctorName={activeDoctor?.name || ''}
         service={service}
         patient={patient}
-        onBack={() => setView('notice')}
+        onBack={() => ihGoBack('notice')}
         onToast={showToast}
         onSubmit={submitConsult}
       />
