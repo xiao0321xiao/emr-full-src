@@ -441,6 +441,9 @@ function pmNormalize_(raw, index) {
   const superiorDoctor = pmText_(p.superiorDoctor || ex.superiorDoctor) || '乐可';
   const attendingDoctor = pmText_(p.attendingDoctor || ex.attendingDoctor);
   const primaryDoctor = pmText_(p.primaryDoctor || p.管床医生 || ex.primaryDoctor || ex.attendingDoctor);
+  const director = pmText_(p.director || ex.director) || '乐可';
+  const primaryNurse = pmText_(p.primaryNurse || p.primary_nurse || ex.primaryNurse || ex.primary_nurse);
+  const admissionDate = pmText_(p.admissionDate || p.admission_date || ex.admissionDate || ex.admission_date);
   return Object.assign({}, p, {
     id,
     patient_key: patientKey,
@@ -468,6 +471,9 @@ function pmNormalize_(raw, index) {
     superiorDoctor,
     attendingDoctor,
     primaryDoctor,
+    director,
+    primaryNurse,
+    admissionDate,
   });
 }
 
@@ -572,6 +578,29 @@ function pmFind_(list, body) {
   return list.find((p) => p.name === name &&
     (!gender || !pmText_(p.gender) || pmText_(p.gender) === gender) &&
     (!age || !pmText_(p.age) || pmText_(p.age) === age)) || null;
+}
+
+function pmRequiresAdmission_(p) {
+  const type = pmText_(p.patientType || p.patient_type);
+  if (type === 'inpatient' || type === '住院') return true;
+  if (Array.isArray(p.inpatientNos) && p.inpatientNos.length) return true;
+  if (Array.isArray(p.inpatient_nos) && p.inpatient_nos.length) return true;
+  return Boolean(pmText_(p.inpatientNo || p.inpatient_no));
+}
+
+function pmAdmissionDateValue_(p) {
+  let ex = {};
+  try {
+    ex = typeof p.extra === 'string' ? JSON.parse(p.extra) : (p.extra || {});
+  } catch (e) { ex = {}; }
+  return pmText_(p.admissionDate || p.admission_date || ex.admissionDate || ex.admission_date);
+}
+
+function pmAdmissionGuard_(body, existing) {
+  const merged = Object.assign({}, existing || {}, body || {});
+  if (!pmRequiresAdmission_(merged)) return '';
+  if (pmAdmissionDateValue_(merged)) return '';
+  return '住院患者必须填写入院日期';
 }
 
 function pmCreate_(body, options) {
@@ -2256,18 +2285,26 @@ app.post('/api/his/patients', (req, res) => {
   if (!pmText_(body.name || body.patientName || body.patient_name)) {
     return res.status(400).json({ message: '患者姓名必填' });
   }
+  const admissionError = pmAdmissionGuard_(body, null);
+  if (admissionError) return res.status(400).json({ message: admissionError });
   /* 基础数据新增：门诊/住院号都允许为空；门诊患者自动分配门诊主号，住院号由入院登记绑定 */
   const patient = pmCreate_(body, { autoOutpatient: true });
   res.status(201).json(patient);
 });
 
 app.patch('/api/his/patients/:id', (req, res) => {
+  const old = pmLoad_().find((p) => String(p.id) === String(req.params.id)) || null;
+  const admissionError = pmAdmissionGuard_(req.body || {}, old);
+  if (admissionError) return res.status(400).json({ message: admissionError });
   const updated = pmUpdate_(req.params.id, req.body || {});
   if (!updated) return res.status(404).json({ message: 'not found' });
   res.json(updated);
 });
 
 app.put('/api/his/patients/:id', (req, res) => {
+  const old = pmLoad_().find((p) => String(p.id) === String(req.params.id)) || null;
+  const admissionError = pmAdmissionGuard_(req.body || {}, old);
+  if (admissionError) return res.status(400).json({ message: admissionError });
   const updated = pmUpdate_(req.params.id, req.body || {});
   if (!updated) return res.status(404).json({ message: 'not found' });
   res.json(updated);
@@ -2551,12 +2588,13 @@ function loadRosterUsers_() {
       gender: '女',
       role: ['doctor'],
       title: '主治医师',
-      department: '精神心理科',
+      department_id: '2c8c904a-3c41-4dab-be8a-154df4bb4e7e',
+      department: '精神病学科·精神科一病区',
       level: '中级',
-      specialty: '精神心理科',
+      specialty: '精神病学科',
       is_active: true,
       password_hash: 'plain:6666',
-      introduction: '【精神心理科】主治医师'
+      introduction: '【精神病学科】主治医师'
     });
   }
   return Array.from(byId.values());
@@ -2579,7 +2617,11 @@ app.get('/api/his/users', (req, res) => {
 function rosterRowFromBody_(body, existing) {
   const roles = Array.isArray(body.roles) && body.roles.length
     ? body.roles.map((r) => String(r))
-    : (body.role ? (Array.isArray(body.role) ? body.role.map((r) => String(r)) : [String(body.role)]) : ['user']);
+    : (body.role
+      ? (Array.isArray(body.role) ? body.role.map((r) => String(r)) : [String(body.role)])
+      : (existing && Array.isArray(existing.role) && existing.role.length
+        ? existing.role.map((r) => String(r))
+        : ['user']));
   const now = new Date().toISOString();
   const pick = (key, fallback) => (body[key] != null ? body[key] : (existing ? existing[fallback] : null));
   return {
@@ -2626,18 +2668,27 @@ app.patch('/api/his/users/:id', (req, res) => {
   const id = req.params.id;
   const body = req.body || {};
   if (isTestBusinessRow_(body)) return res.status(400).json({ message: '测试账号/测试人员不能保存到人员台账' });
-  const list = readStore('his/doctors');
-  const idx = list.findIndex((x) => String(x.id) === String(id));
-  if (idx < 0) return res.status(404).json({ message: 'not found' });
-  list[idx] = rosterRowFromBody_(req.body || {}, list[idx]);
-  writeStore('his/doctors', list);
-  res.json(mapRosterUser_(list[idx]));
+  /* 医生、护士分两个台账；按 id 找到所在台账再原地更新，避免改护士时命中 404。 */
+  for (const store of ['his/doctors', 'his/nurses']) {
+    const list = readStore(store);
+    const idx = list.findIndex((x) => String(x.id) === String(id));
+    if (idx >= 0) {
+      list[idx] = rosterRowFromBody_(body, list[idx]);
+      writeStore(store, list);
+      return res.json(mapRosterUser_(list[idx]));
+    }
+  }
+  res.status(404).json({ message: 'not found' });
 });
 
 app.delete('/api/his/users/:id', (req, res) => {
   const id = req.params.id;
   writeStore('his/doctors', readStore('his/doctors').filter((x) => String(x.id) !== String(id)));
   writeStore('his/nurses', readStore('his/nurses').filter((x) => String(x.id) !== String(id)));
+  /* 删号必须同步删除线上 app_users，否则下次云端快照会把账号拉回来。 */
+  try { sync.enqueueDelete('his/doctors', [id]); } catch (e) { /* ignore */ }
+  try { sync.enqueueDelete('his/nurses', [id]); } catch (e) { /* ignore */ }
+  sync.flush().catch(() => {});
   res.json({ success: true });
 });
 
@@ -2700,8 +2751,8 @@ function inpatientRows_() {
         phone: pmText_((detail && detail.phone) || p.phone),
         idCard: pmText_((detail && detail.idCard) || p.idCard),
         address: pmText_((detail && detail.address) || p.address),
-        admissionDate: pmText_((detail && detail.admissionDate) || (a && a.admissionDate)),
-        dischargeDate: pmText_(detail && detail.dischargeDate),
+        admissionDate: pmText_((detail && detail.admissionDate) || (a && a.admissionDate) || p.admissionDate),
+        dischargeDate: pmText_((detail && detail.dischargeDate) || p.dischargeDate),
         bedNo: pmText_((detail && detail.bedNo) || (a && a.bedNo) || p.bedNo),
         bedId: pmText_(detail && detail.bedId),
         ward: pmText_((detail && detail.ward) || p.ward),
@@ -2710,6 +2761,28 @@ function inpatientRows_() {
         admittingDeptId: pmText_((detail && detail.admittingDeptId) || p.departmentId),
         currentDeptId: pmText_((detail && detail.currentDeptId) || p.departmentId),
         diagnosis: pmText_((detail && detail.diagnosis) || p.diagnosis),
+        /* 医师分工与住院设置字段：优先住院明细，其次患者主档（历史数据只存在主档） */
+        superiorDoctor: pmText_((detail && detail.superiorDoctor) || p.superiorDoctor) || '乐可',
+        attendingDoctor: pmText_((detail && detail.attendingDoctor) || p.attendingDoctor),
+        primaryDoctor: pmText_((detail && detail.primaryDoctor) || p.primaryDoctor),
+        director: pmText_((detail && detail.director) || p.director) || '乐可',
+        primaryNurse: pmText_((detail && detail.primaryNurse) || p.primaryNurse),
+        outpatientDiagnosis: pmText_((detail && detail.outpatientDiagnosis) || p.outpatientDiagnosis),
+        admissionDiagnosis: pmText_((detail && detail.admissionDiagnosis) || p.admissionDiagnosis || (detail && detail.diagnosis) || p.diagnosis),
+        dischargeDiagnosis: pmText_((detail && detail.dischargeDiagnosis) || p.dischargeDiagnosis),
+        birthDate: pmText_((detail && detail.birthDate) || p.birthDate),
+        nativePlace: pmText_((detail && detail.nativePlace) || p.nativePlace),
+        nationality: pmText_((detail && detail.nationality) || p.nationality),
+        maritalStatus: pmText_((detail && detail.maritalStatus) || p.maritalStatus),
+        occupation: pmText_((detail && detail.occupation) || p.occupation),
+        workUnit: pmText_((detail && detail.workUnit) || p.workUnit),
+        contactName: pmText_((detail && detail.contactName) || p.contactName),
+        contactPhone: pmText_((detail && detail.contactPhone) || p.contactPhone),
+        contactRelation: pmText_((detail && detail.contactRelation) || p.contactRelation),
+        nursingGrade: pmText_((detail && detail.nursingGrade) || p.nursingGrade),
+        dietType: pmText_((detail && detail.dietType) || p.dietType),
+        admissionRoute: pmText_((detail && detail.admissionRoute) || p.admissionRoute),
+        dischargeOutcome: pmText_((detail && detail.dischargeOutcome) || p.dischargeOutcome),
         status,
       }));
     });
@@ -2921,6 +2994,43 @@ app.patch(/^\/api\/his\/inpatients\/([^/]+)\/diagnosis$/, (req, res) => {
   res.json(Object.assign({}, row, { diagnosis, id: row.id, inpatientId: row.id }));
 });
 
+app.patch(/^\/api\/his\/inpatients\/([^/]+)\/settings$/, (req, res) => {
+  const id = pmText_(req.params[0]);
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const rows = inpatientRows_();
+  const row = rows.find((r) => String(r.id) === id || String(r.inpatientNo) === id || String(r.inpatientId) === id);
+  if (!row) return res.status(404).json({ message: '住院患者不存在' });
+  const text = (v) => pmText_(v);
+  const patch = { id: row.id };
+  const fields = ['admissionDate', 'dischargeDate', 'outpatientDiagnosis', 'admissionDiagnosis', 'dischargeDiagnosis', 'diagnosis', 'status', 'nursingGrade', 'dietType', 'admissionRoute', 'dischargeOutcome',
+    'idCard', 'birthDate', 'nativePlace', 'nationality', 'maritalStatus', 'occupation', 'workUnit', 'address', 'phone',
+    'contactName', 'contactPhone', 'contactRelation'];
+  fields.forEach((k) => { if (body[k] !== undefined) patch[k] = text(body[k]); });
+  /* 出院时间填了就默认按已出院，避免状态与时间打架 */
+  if (patch.dischargeDate && !patch.status) patch.status = 'discharged';
+  const detail = pmUpsertInpatientDetail_(row.inpatientNo, patch);
+  pmSyncAdmissionField_(row.inpatientNo, patch);
+  /* 同步患者主档：首页/入院记录等文书读主档字段自动回填 */
+  const pid = pmText_(row.patientId || row.patient_id);
+  if (pid) {
+    const masterPatch = {};
+    if (patch.diagnosis !== undefined) masterPatch.diagnosis = patch.diagnosis;
+    if (patch.admissionDate !== undefined) masterPatch.admissionDate = patch.admissionDate;
+    if (patch.dischargeDate !== undefined) masterPatch.dischargeDate = patch.dischargeDate;
+    if (patch.outpatientDiagnosis !== undefined) masterPatch.outpatientDiagnosis = patch.outpatientDiagnosis;
+    if (patch.admissionDiagnosis !== undefined) masterPatch.admissionDiagnosis = patch.admissionDiagnosis;
+    if (patch.dischargeDiagnosis !== undefined) masterPatch.dischargeDiagnosis = patch.dischargeDiagnosis;
+    if (body.superiorDoctor !== undefined) masterPatch.superiorDoctor = text(body.superiorDoctor);
+    if (body.attendingDoctor !== undefined) masterPatch.attendingDoctor = text(body.attendingDoctor);
+    if (body.primaryDoctor !== undefined) masterPatch.primaryDoctor = text(body.primaryDoctor);
+    ['idCard', 'birthDate', 'nativePlace', 'nationality', 'maritalStatus', 'occupation', 'workUnit', 'address', 'phone', 'contactName', 'contactPhone', 'contactRelation', 'admissionRoute'].forEach((k) => {
+      if (patch[k] !== undefined) masterPatch[k] = patch[k];
+    });
+    if (Object.keys(masterPatch).length) pmUpdate_(pid, masterPatch);
+  }
+  res.json(Object.assign({}, row, patch, { id: row.id, inpatientId: row.id, patientId: pid }));
+});
+
 app.patch(/^\/api\/his\/inpatients\/([^/]+)\/bed$/, (req, res) => {
   const id = pmText_(req.params[0]);
   const body = req.body && typeof req.body === 'object' ? req.body : {};
@@ -3106,6 +3216,9 @@ function isTestBusinessRow_(row) {
   if (/^(?:e2etest|yaoshi\d+|test)[-_]?/i.test(username)) return true;
   if (/@test\.com$/i.test(email)) return true;
   if (phone === '13800000001' || phone === '13800138001') return true;
+  /* 「测试账号」是院内验收用的正式就诊人（有卡号、有门诊/住院记录），不能按测试垃圾数据拦掉，
+     否则图文开药、开检查、住院证全部写不进台账，患者端永远是空的 */
+  if (patientName === '测试账号') return false;
   if (patientName === '测试患者' || patientName === '测试医生' || patientName === '猫猫头' || patientName === '复测用户' || patientName === '但是' || patientName.startsWith('测试') || /^\d+$/.test(patientName) || /^用户\d+$/.test(patientName)) return true;
   if (staffName === '测试医生' || staffName.startsWith('测试')) return true;
   if (docName.startsWith('测试')) return true;
@@ -3323,9 +3436,15 @@ app.post('/api/his/auth/login', (req, res) => {
   const password = String(body.password == null ? '' : body.password);
   if (!account) return res.status(400).json({ message: '请输入工号' });
   const rows = loadRosterUsers_();
+  /* 工号展示层会给医生加 Y、护士加 H；登录时同时接受带前缀和不带前缀两种写法 */
+  const altAccount = account.replace(/^[YH]/i, '');
   const row = rows.find((it) => String(it.emp_no || it.employeeNo || '').trim() === account)
+    || (altAccount !== account ? rows.find((it) => String(it.emp_no || it.employeeNo || '').trim() === altAccount) : undefined)
     || rows.find((it) => String(it.username || '').toLowerCase() === account.toLowerCase());
   if (!row) return res.status(401).json({ message: '工号或密码错误' });
+  if (row.is_active === false || row.is_active === 0 || row.isActive === false) {
+    return res.status(403).json({ message: '账号已被停用，请联系管理员' });
+  }
   if (!hisVerifyPassword_(row, password)) return res.status(401).json({ message: '工号或密码错误' });
   const token = 'his-' + String(row.id) + '-' + Date.now().toString(36);
   HIS_SESSIONS.set(token, String(row.id));
@@ -3338,29 +3457,22 @@ app.post('/api/his/auth/logout', (req, res) => {
   res.json({ success: true });
 });
 
-/* ===== 当前登录用户：优先按会话令牌取，取不到按花名册首位兜底；花名册空则返回内置本地医师 ===== */
+/* ===== 当前登录用户：令牌必须有效且账号仍存在；无令牌一律 401，强制每次启动重新登录 ===== */
 app.get('/api/his/auth/me', (req, res) => {
   const tk = String(req.headers['x-his-token'] || '');
   const uid = tk ? HIS_SESSIONS.get(tk) : '';
+  if (!uid) return res.status(401).json({ message: '登录已失效，请重新登录' });
   const rows = loadRosterUsers_();
-  if (uid) {
-    const hit = rows.find((it) => String(it.id) === uid);
-    if (hit) return res.json(mapRosterUser_(hit));
+  const hit = rows.find((it) => String(it.id) === uid);
+  if (!hit) {
+    HIS_SESSIONS.delete(tk);
+    hisSaveSessions_();
+    return res.status(401).json({ message: '账号已被删除，请重新登录' });
   }
-  const roster = rows.map(mapRosterUser_);
-  if (roster.length) return res.json(roster[0]);
-  res.json({
-    id: 'local-user',
-    username: 'local',
-    employeeNo: 'LOCAL001',
-    realName: '乐可',
-    gender: '男',
-    roles: ['doctor'],
-    department: '精神科',
-    title: '主治医师',
-    isActive: true,
-    createdAt: new Date().toISOString(),
-  });
+  if (hit.is_active === false || hit.is_active === 0 || hit.isActive === false) {
+    return res.status(403).json({ message: '账号已被停用，请联系管理员' });
+  }
+  res.json(mapRosterUser_(hit));
 });
 
 /* ===== 系统字典：本地未维护字典项，返回空列表，前端按空态渲染 ===== */
@@ -3508,7 +3620,7 @@ function buildPlannedBeds_() {
     // 台账中同名科室重复出现时，只派生一套编制床位，避免翻倍
     if (seenDeptNames.has(deptName)) return;
     seenDeptNames.add(deptName);
-    const wardCount = /^ICU/i.test(deptName) ? 1 : 5;
+    const wardCount = /^ICU/i.test(deptName) ? 1 : (deptName === '精神病学科' ? 6 : 5);
     for (let w = 0; w < wardCount; w++) {
       const wardName = `${deptName}${BED_CN_NUM[w]}病区`;
       for (let b = 1; b <= 100; b++) {
@@ -3782,6 +3894,9 @@ app.get(/^\/api\/([^/]+(?:\/[^/]+)?)$/, (req, res, next) => {
   const resource = req.params[0];
   /* 后台测评码/测评报告有专门路由（带登录态、分页和字段映射），不能被通用读表截胡 */
   if (String(resource) === 'admin/assessment-codes' || String(resource) === 'admin/assessments') return next();
+  /* 处方列表有自己的过滤实现（status、billingStatus、patientName、keyword），必须先落到专用路由，
+     否则患者端「门诊缴费」「我的处方」拿到的是全量数据，按姓名/状态筛不出来 */
+  if (String(resource) === 'his/prescriptions') return next();
   let list;
   /* 关联过滤：前端按病历/患者维度查子表（住院证、文书、测评等）时必须真正收窄，
      否则会把所有患者的数据都返回回来（历史住院证串人就是这么来的） */
@@ -3807,9 +3922,15 @@ app.get(/^\/api\/([^/]+(?:\/[^/]+)?)$/, (req, res, next) => {
     if (String(resource) === 'his/hospital-certificates') {
       const linked = (item) => pmText_(item.clinicRecordId || item.clinic_record_id);
       if (!pmText_(q.clinicRecordId) && !pmText_(q.patientName)) {
-        /* “归属”必须是现存病历：病历已被删除、只剩住院证的历史孤儿证同样不显示 */
+        /* “归属”必须是现存病历：病历已被删除、只剩住院证的历史孤儿证同样不显示。
+           例外：图文咨询/互联网医院开出的住院证本身不带门诊病历号（clinicRecordId 为空），
+           这类证必须保留，否则医生明明开了证，患者端「电子住院证」永远看不到。 */
         const recordIds = new Set(readStore('clinic/records').map((r) => pmText_(r && r.id)).filter(Boolean));
-        list = list.filter((item) => recordIds.has(linked(item)));
+        list = list.filter((item) => {
+          const id = linked(item);
+          if (!id) return Boolean(pmText_(item.patientName || item.patient_name));
+          return recordIds.has(id);
+        });
       }
       if (!pmText_(q.patientName)) {
         list = list.filter((item) => pmText_(item.patientName || item.patient_name).indexOf('自测') < 0);
@@ -4082,6 +4203,58 @@ app.post('/api/his/prescriptions', (req, res) => {
   res.status(201).json(rxOut_(prescription));
 });
 
+/* 送收费：草稿处方 → 待缴费（患者端「门诊缴费」只认 pending_payment + billed）。
+   缺这条路由时，通用 POST 会把 send-to-payment 当成新资源落库，处方永远停在 draft，
+   患者端缴费中心就一直是空的。 */
+app.post('/api/his/prescriptions/send-to-payment', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const rawIds = body.ids || body.prescriptionIds || body.prescriptionId || [];
+  const ids = (Array.isArray(rawIds) ? rawIds : [rawIds]).map((v) => String(v)).filter(Boolean);
+  if (ids.length === 0) return res.status(400).json({ message: '处方ID列表不能为空' });
+  const list = readStore('his/prescriptions');
+  let updatedCount = 0;
+  const now = new Date().toISOString();
+  const next = list.map((row) => {
+    if (!ids.includes(String(row.id)) && !ids.includes(String(row.prescriptionNo))) return row;
+    const status = String(row.status || '');
+    const billing = String(row.billingStatus || 'unbilled');
+    /* 已缴费/已发药的处方保持原样，只把草稿推进到待缴费 */
+    if (status === 'draft' || billing === 'unbilled' || billing === '') {
+      updatedCount += 1;
+      return { ...row, status: 'pending_payment', billingStatus: 'billed', updatedAt: now };
+    }
+    return row;
+  });
+  if (updatedCount > 0) writeStore('his/prescriptions', next);
+  res.json({ updatedCount });
+});
+
+/* 患者/收费处确认缴费：待缴费 → 待发药 + 已缴费 */
+app.post('/api/his/prescriptions/confirm-payment', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const rawIds = body.ids || body.prescriptionIds || body.prescriptionId || [];
+  const ids = (Array.isArray(rawIds) ? rawIds : [rawIds]).map((v) => String(v)).filter(Boolean);
+  if (ids.length === 0) return res.status(400).json({ message: '处方ID列表不能为空' });
+  const list = readStore('his/prescriptions');
+  const now = new Date().toISOString();
+  let updatedCount = 0;
+  const next = list.map((row) => {
+    if (!ids.includes(String(row.id)) && !ids.includes(String(row.prescriptionNo))) return row;
+    updatedCount += 1;
+    return {
+      ...row,
+      status: 'pending_dispense',
+      billingStatus: 'paid',
+      paidAt: now,
+      paymentMethod: body.paymentMethod || '微信',
+      cashierName: body.cashierName || '线上支付',
+      updatedAt: now,
+    };
+  });
+  if (updatedCount > 0) writeStore('his/prescriptions', next);
+  res.json({ updatedCount });
+});
+
 app.post(/^\/api\/his\/prescriptions\/([^/]+)\/(dispense|cancel)$/, (req, res) => {
   const id = String(req.params[0] || '');
   const action = String(req.params[1] || '');
@@ -4264,6 +4437,14 @@ app.post(/^\/api\/(.+)$/, (req, res, next) => {
   if (String(resource) === 'admin/login' || String(resource) === 'admin/assessment-codes' || String(resource) === 'admin/assessments') return next();
   const list = readStore(resource);
   let body = req.body && typeof req.body === 'object' ? req.body : {};
+  /* 住院证登记号：图文咨询/互联网医院开证时前端拿不到住院登记号，
+     由服务端按 ZY+日期+序号生成，医生消息里和患者端「电子住院证」都能显示 */
+  if (String(resource) === 'his/hospital-certificates' && !body.registrationNo && !body.registration_no) {
+    const d = new Date();
+    const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    const sameDay = list.filter((row) => String(row.registrationNo || row.registration_no || '').startsWith(`ZY${ymd}`)).length;
+    body = { ...body, registrationNo: `ZY${ymd}${String(sameDay + 1).padStart(4, '0')}` };
+  }
   if (isTestGuardedBusinessResource_(resource) && isTestBusinessRow_(body)) {
     return res.status(400).json({ message: '测试业务记录不能保存到本地台账或同步队列' });
   }

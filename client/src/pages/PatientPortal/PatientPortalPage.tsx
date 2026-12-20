@@ -203,6 +203,21 @@ function resolvePortalCardNo(patient: { id?: string; name?: string; idCard?: str
   return `MZ${String(hash).padStart(10, '0')}`;
 }
 
+/* 姓名归一：去掉所有空白（含全角空格）、中点与不可见字符，避免「测试账号 」「测试 账号」被当成两个人 */
+function normalizePortalName(value?: string | null): string {
+  return String(value || '')
+    .replace(/[\s\u3000\u00a0\u200b-\u200d\ufeff]/g, '')
+    .replace(/[·・.．]/g, '')
+    .trim();
+}
+
+function samePortalName(a?: string | null, b?: string | null): boolean {
+  const left = normalizePortalName(a);
+  const right = normalizePortalName(b);
+  if (!left || !right) return false;
+  return left === right;
+}
+
 /* 患者端住院证筛选：按就诊人姓名匹配（去空格、忽略大小写）。
    服务端历史上只返回“已归属现存门诊病历”的证，开证时若没带 clinicRecordId 就会被过滤掉，
    这里再由前端按姓名兜底一次，避免医生明明开了证、患者端却显示“暂无电子住院证”。 */
@@ -210,12 +225,12 @@ function filterPatientCertificates(
   rows: import('@shared/api.interface').HospitalCertificate[],
   patient: { name?: string; phone?: string; patientNo?: string } | null,
 ): import('@shared/api.interface').HospitalCertificate[] {
-  const target = String(patient?.name || '').replace(/\s+/g, '').trim();
+  const target = normalizePortalName(patient?.name);
   const phone = String(patient?.phone || '').replace(/\D/g, '');
   const registrationNo = String(patient?.patientNo || '').replace(/\s+/g, '').trim();
   if (!target && !phone && !registrationNo) return rows;
   return rows.filter((row) => {
-    const rowName = String(row.patientName || '').replace(/\s+/g, '').trim();
+    const rowName = normalizePortalName(row.patientName);
     if (target && rowName === target) return true;
     /* 登记号（健康卡号/就诊卡号）兜底：医生开证时手填的登记号与患者本人卡号一致 */
     const rowReg = String(row.registrationNo || '').replace(/\s+/g, '').trim();
@@ -2137,7 +2152,13 @@ export default function PatientPortalPage() {
     setView('prescriptions');
     setPrescriptionsLoading(true);
     api.listPrescriptions({ page: 1, pageSize: 100, patientName: patient?.name })
-      .then((res) => setPrescriptions(res.items || []))
+      .then((res) => {
+        /* 姓名口径可能差一个空格/全角符号（开单用登记名、门户用就诊人名），
+           统一归一化后再比对，避免本人处方被判成别人的而不显示 */
+        const rows = res.items || [];
+        const mine = rows.filter((item) => samePortalName(item.patientName, patient?.name));
+        setPrescriptions(mine);
+      })
       .catch(() => setPrescriptions([]))
       .finally(() => setPrescriptionsLoading(false));
   };
@@ -2178,12 +2199,12 @@ export default function PatientPortalPage() {
         /* 服务端状态过滤不可靠时（本地接口忽略 status 查询）再兜一层前端过滤：
            只把「待缴费」处方放进缴费中心，避免已缴费单据重复出现、点不动 */
         setUnpaidPrescriptions((prescriptionRes.items || []).filter((item) => {
-          if (patient && item.patientName !== patient.name) return false;
+          if (patient && !samePortalName(item.patientName, patient.name)) return false;
           const status = String(item.status || '');
           if (status === 'pending_payment') return true;
           return status === '' && String(item.billingStatus || '') === 'billed';
         }));
-        setUnpaidExams((examRows || []).filter((item) => (!patient || item.patientName === patient.name) && item.status !== 'cancelled' && item.billingStatus !== 'paid' && Number(item.amount || 0) > 0));
+        setUnpaidExams((examRows || []).filter((item) => (!patient || samePortalName(item.patientName, patient.name)) && item.status !== 'cancelled' && item.billingStatus !== 'paid' && Number(item.amount || 0) > 0));
       })
       .catch(() => { setUnpaidPrescriptions([]); setUnpaidExams([]); })
       .finally(() => setPaymentCenterLoading(false));
