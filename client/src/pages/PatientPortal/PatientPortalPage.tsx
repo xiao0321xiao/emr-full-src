@@ -879,6 +879,8 @@ function dateKey(date: Date): string {
 }
 
 function registrationFee(doctor: Doctor): number {
+  /* 乐可：科主任、全科室专家，挂号费按 1 万元计 */
+  if (String(doctor.name || '').trim() === '乐可') return 10000;
   if (/主任/.test(doctor.title || '')) return 50;
   if (/副主任/.test(doctor.title || '')) return 30;
   if (/主治/.test(doctor.title || '')) return 20;
@@ -3303,8 +3305,8 @@ export default function PatientPortalPage() {
   }
 
   if (view === 'departments') {
-    /* 科室与医生全量：主诊医生（乐可/黄昕柔/小乖）置顶，其余医生（含演示档案）同样列出 */
-    const PINNED_DOCTOR_NAMES = ['乐可', '黄昕柔', '小乖'];
+    /* 科室与医生全量：主诊医生（乐可/奶蛙/黄昕柔/小乖）置顶，其余医生（含演示档案）同样列出 */
+    const PINNED_DOCTOR_NAMES = ['乐可', '奶蛙', '黄昕柔', '小乖'];
     const sortPinned = <T extends { name?: string }>(list: T[]) => list.slice().sort((a, b) => {
       const ai = PINNED_DOCTOR_NAMES.indexOf(String(a.name || '').trim());
       const bi = PINNED_DOCTOR_NAMES.indexOf(String(b.name || '').trim());
@@ -3699,7 +3701,7 @@ export default function PatientPortalPage() {
   /* 排班查询：按科室 + 日期看当日出诊医生与上/下午余号，点医生再进挂号详情 */
   if (view === 'schedule-query') {
     /* 湘雅二院版「门诊排班」：左日期列 + 上午/下午 + 医生姓名·职称 的表格版式 */
-    const PINNED_SCHEDULE_NAMES = ['乐可', '黄昕柔', '小乖'];
+    const PINNED_SCHEDULE_NAMES = ['乐可', '奶蛙', '黄昕柔', '小乖'];
     /* 先按所选科室/门诊过滤，科室下没维护医生时退回全部医生，避免空页面 */
     const deptDoctors = doctors.filter((doctor) => doctorInPortalDept(doctor, scheduleDept));
     const scopeDoctors = deptDoctors.length ? deptDoctors : doctors;

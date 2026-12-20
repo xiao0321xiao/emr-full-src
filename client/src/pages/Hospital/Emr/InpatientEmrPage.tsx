@@ -211,7 +211,7 @@ const EMPTY_EXTRA_FORM = {
 };
 
 /** 常驻医师：医院账号库里可能没有，这里兜底补上并置顶 */
-const SETTINGS_PINNED_DOCTORS = ['乐可', '黄昕柔', '小乖', '奶蛙'];
+const SETTINGS_PINNED_DOCTORS = ['乐可', '奶蛙', '黄昕柔', '小乖'];
 
 /** 医师分工选择器：存姓名，支持搜索姓名/科室/职称，含乐可、黄昕柔、小乖、奶蛙 */
 function DoctorNamePicker({

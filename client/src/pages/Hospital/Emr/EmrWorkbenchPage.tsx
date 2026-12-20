@@ -644,15 +644,16 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
           setRosterError('医院医生库返回为空，请检查本地 API 是否启动');
           return;
         }
-        /* 置顶顺序：乐可第一、黄昕柔第二、小乖（工号 X0001）第三，其余按医院台账顺序 */
+        /* 置顶顺序：乐可第一、奶蛙第二、黄昕柔第三、小乖（工号 X0001）第四，其余按医院台账顺序 */
         const pin = (match: (u: { name: string; empNo: string }) => boolean, targetIndex: number) => {
           const idx = rows.findIndex(match);
           if (idx < 0) return;
           const [item] = rows.splice(idx, 1);
           rows.splice(Math.min(targetIndex, rows.length), 0, item);
         };
-        pin((u) => u.name === '小乖' || u.empNo === 'X0001', 2);
-        pin((u) => u.name === '黄昕柔', 1);
+        pin((u) => u.name === '小乖' || u.empNo === 'X0001', 3);
+        pin((u) => u.name === '黄昕柔', 2);
+        pin((u) => u.name === '奶蛙' || u.name === '奶蛙医生', 1);
         pin((u) => u.name === '乐可', 0);
         setRosterDoctors(rows);
         setSelectedDocDoctor((cur) => {
