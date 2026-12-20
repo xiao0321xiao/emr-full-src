@@ -225,6 +225,15 @@ function samePortalName(a?: string | null, b?: string | null): boolean {
 function formatPaymentTime(raw?: string | null): string {
   const text = String(raw || '').trim();
   if (!text) return '—';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  /* 后端把 paidAt 存成 UTC ISO（带 Z），必须换算成浏览器本地时区；
+     否则凌晨缴费会被显示成前一天，例如 2026-12-20T16:30:00Z 应为 2026-12-21 00:30 */
+  if (/^\d{4}-\d{2}-\d{2}T/.test(text) && /(?:Z|[+-]\d{2}:?\d{2})$/.test(text)) {
+    const utc = new Date(text);
+    if (!Number.isNaN(utc.getTime())) {
+      return `${utc.getFullYear()}-${pad(utc.getMonth() + 1)}-${pad(utc.getDate())} ${pad(utc.getHours())}:${pad(utc.getMinutes())}:${pad(utc.getSeconds())}`;
+    }
+  }
   const iso = text.replace('T', ' ');
   const plain = iso.match(/^(\d{4})-(\d{2})-(\d{2})[ ]?(\d{2}):(\d{2})(?::(\d{2}))?/);
   if (plain) {
@@ -239,7 +248,6 @@ function formatPaymentTime(raw?: string | null): string {
   }
   const date = new Date(text.replace(' ', 'T'));
   if (!Number.isNaN(date.getTime())) {
-    const pad = (n: number) => String(n).padStart(2, '0');
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
   }
   return text;
@@ -6225,7 +6233,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-10">
-          <header className="sticky top-0 z-30" style={{ background: 'linear-gradient(180deg, #3fd0ab 0%, #2fbf9a 100%)' }}>
+          <header className="relative" style={{ background: 'linear-gradient(180deg, #3fd0ab 0%, #2fbf9a 100%)' }}>
             <div className="flex h-[54px] items-center justify-between px-3">
               <button type="button" onClick={() => setView('payments')} className="flex h-9 w-9 items-center justify-center rounded-full text-white active:bg-white/20">
                 <ArrowLeft size={22} strokeWidth={1.8} />
@@ -6329,10 +6337,14 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
     );
   }
   if (view === 'payments') {
-    /* 挂号缴费记录 + 处方缴费记录各自独立成条，按时间倒序合并展示 */
+    /* 挂号缴费记录 + 处方缴费记录各自独立成条，按本地时间倒序合并展示（最新一条在最上面） */
     const paidRecords = [...patientRecords, ...paidRxRecords]
       .filter((record) => !/退|取消/.test(record.status || ''))
-      .sort((a, b) => String(b.appointmentDate || b.regTime || '').localeCompare(String(a.appointmentDate || a.regTime || '')));
+      .sort((a, b) => {
+        const aText = formatPaymentTime((a as HisRegistrationRecord & { payTime?: string }).payTime || a.regTime || a.appointmentDate);
+        const bText = formatPaymentTime((b as HisRegistrationRecord & { payTime?: string }).payTime || b.regTime || b.appointmentDate);
+        return bText.localeCompare(aText);
+      });
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-white pb-16">

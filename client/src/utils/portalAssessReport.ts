@@ -22,6 +22,8 @@ export interface PortalReportItem {
   age?: string | number;
   education?: string;
   maritalStatus?: string;
+  department?: string;
+  inpatientNo?: string;
 }
 
 export interface PortalReportOptions {
@@ -156,10 +158,10 @@ const sectionTitle = (text: string): string => `<div class="sec">${esc(text)}</d
 
 /* 暴力/自杀/外走三合一风险评估：患者端「查看PDF报告」沿用院内新版式，
    三维度分别给分、分级与处置建议，不再套通用量表报告模板 */
-const RISK_DIMENSIONS: Array<{ label: string; factor: string }> = [
-  { label: '暴力攻击风险', factor: '暴力攻击风险' },
-  { label: '自杀自伤风险', factor: '自杀自伤风险' },
-  { label: '外走风险', factor: '外走风险' },
+const RISK_DIMENSIONS: Array<{ label: string; short: string; factor: string }> = [
+  { label: '暴力攻击风险', short: '暴力风险', factor: '暴力攻击风险' },
+  { label: '自杀自伤风险', short: '自杀风险', factor: '自杀自伤风险' },
+  { label: '外走风险', short: '外走风险', factor: '外走风险' },
 ];
 
 const RISK_ADVICE: Record<string, Record<string, string>> = {
@@ -217,31 +219,34 @@ const buildRiskScale = (options: PortalReportOptions): string => {
   });
   const total = Number(item.totalScore ?? dims.reduce((sum, dim) => sum + dim.score, 0));
   const rows: string[] = [];
-  rows.push(`<div class="sheet" id="sheet">`);
-  rows.push(`<div class="no">编号：QEDT4H-${esc(String(item.id || '').replace(/-/g, '').slice(0, 12).toUpperCase())}</div>`);
-  rows.push(headerBlock('风险评估表（暴力、自杀、外走）测试报告', '', fmtDate(item.createdAt)));
-  rows.push(`<div class="rule"></div>`);
-  rows.push(personRow(
-    options.patientName || item.userName || '',
-    options.patientGender || item.gender || '',
-    ageLabel(options.patientAge || item.age),
-    item.education || '',
-    item.maritalStatus || '',
-  ));
-  rows.push(sectionTitle('评估得分'));
-  rows.push(`<table class="rtable"><thead><tr><th style="width:44%">项目</th><th style="width:28%">项目得分</th><th style="width:28%">分级</th></tr></thead><tbody>`);
+  rows.push(`<div class="sheet risk-sheet" id="sheet">`);
+  rows.push(`<div class="risk-no">编号：QEDT4H-${esc(String(item.id || '').replace(/-/g, '').slice(0, 12).toUpperCase())}</div>`);
+  rows.push(headerBlock('风险评估表(暴力、自杀、外走)测试报告', '', ''));
+  rows.push(`<div class="risk-date-row">测评日期：${esc(fmtDate(item.createdAt))}</div>`);
+  rows.push(`<div class="risk-rule"></div>`);
+  rows.push(`<div class="risk-person">`);
+  rows.push(`<span>姓名：${esc(options.patientName || item.userName || '')}</span>`);
+  rows.push(`<span>性别：${esc(options.patientGender || item.gender || '')}</span>`);
+  rows.push(`<span>年龄：${esc(ageLabel(options.patientAge || item.age))}</span>`);
+  rows.push(`<span>科室：${esc(item.department || '—')}</span>`);
+  rows.push(`<span>住院号：${esc(item.inpatientNo || '—')}</span>`);
+  rows.push(`</div>`);
+  rows.push(`<table class="risk-table"><thead><tr><th style="width:50%">项目</th><th style="width:50%">项目得分</th></tr></thead><tbody>`);
+  rows.push(`<tr><td>总分</td><td>${total}</td></tr>`);
   dims.forEach((dim) => {
-    rows.push(`<tr><td>${esc(dim.label)}</td><td>${dim.score} / ${dim.max}</td><td>${esc(dim.grade === '中' ? '中等风险' : `${dim.grade}风险`)}</td></tr>`);
+    rows.push(`<tr><td>${esc(dim.short)}</td><td>${dim.score}</td></tr>`);
   });
-  rows.push(`<tr><td style="font-weight:700">总分</td><td style="font-weight:700">${total}</td><td>—</td></tr>`);
   rows.push(`</tbody></table>`);
-  rows.push(sectionTitle('评估结果与处置建议'));
-  dims.forEach((dim, index) => {
-    rows.push(`<div class="quote${index === 0 ? '' : ' dark'}"><b>${esc(dim.label)}：${dim.score} 分（${esc(dim.grade === '中' ? '中等风险' : `${dim.grade}风险`)}）</b><br/>${esc(dim.advice)}</div>`);
+  rows.push(`<div class="risk-rule2"></div>`);
+  rows.push(`<div class="risk-result-title">评估结果：</div>`);
+  rows.push(`<div class="risk-total">总分：${total}。</div>`);
+  dims.forEach((dim) => {
+    rows.push(`<div class="risk-dim-label">${esc(dim.short)}</div>`);
+    rows.push(`<div class="risk-dim-text">${esc(dim.advice)}</div>`);
   });
-  rows.push(`<div class="sign">`);
-  rows.push(`<div>测评人：${esc(options.signName || '乐可')}</div>`);
-  rows.push(`<div>复核人：${esc(options.signName || '乐可')}</div>`);
+  rows.push(`<div class="risk-sign">`);
+  rows.push(`<div>评估者：${esc(options.signName || '乐可')}</div>`);
+  rows.push(`<div>审核者：${esc(options.signName || '乐可')}</div>`);
   rows.push(`<div>报告日期：${esc(fmtDate(item.createdAt))}</div>`);
   rows.push(`</div>`);
   rows.push(`</div>`);
@@ -429,6 +434,19 @@ export const buildAssessReportHtml = (options: PortalReportOptions): string => {
   .date{text-align:right;font-size:12.5px;color:#333;margin-top:6px}
   .rule{border-top:2px solid #111;margin:10px 0 12px}
   .person{display:flex;justify-content:space-between;gap:8px;font-size:13px;color:#333;white-space:nowrap}
+  .risk-no{text-align:right;font-size:12px;color:#333;margin-bottom:6px}
+  .risk-date-row{text-align:right;font-size:13px;color:#333;margin-top:2px}
+  .risk-rule{border-top:2px solid #333;margin:4px 0 10px}
+  .risk-rule2{height:2px;background:#333;margin:0 0 16px}
+  .risk-person{display:grid;grid-template-columns:repeat(5,1fr);gap:2px 0;font-size:13px;line-height:2;margin-bottom:8px;color:#333;white-space:nowrap}
+  table.risk-table{width:100%;border-collapse:collapse;table-layout:fixed}
+  table.risk-table th,table.risk-table td{border:1px solid #333;font-size:13px;padding:7px 6px;text-align:center;line-height:1.6}
+  table.risk-table th{background:#f2f2f2;font-weight:700}
+  .risk-result-title{font-size:15px;font-weight:700;margin:0 0 8px}
+  .risk-total{font-size:13.5px;line-height:1.95;color:#222;margin:0 0 6px;text-indent:2em}
+  .risk-dim-label{font-size:14px;font-weight:700;line-height:2;color:#111;margin-top:4px}
+  .risk-dim-text{font-size:13.5px;line-height:1.95;color:#222;text-indent:2em}
+  .risk-sign{margin-top:30px;border-top:1.4px solid #333;padding-top:12px;display:flex;justify-content:flex-end;gap:18px;font-size:13.5px;color:#111;min-height:64px;align-items:flex-end}
   .sec{font-size:15px;font-weight:700;margin:16px 0 8px}
   .sec.small{font-size:13.5px;margin:12px 0 6px}
   table.rtable{width:100%;border-collapse:collapse;table-layout:fixed}
