@@ -8941,7 +8941,7 @@ const ClinicConsultPage = () => {
                               {p.dosageMode === 'flexible' ? (
                                 <>
                                   {/* 分时段剂量输入 */}
-                                  <div className="grid grid-cols-4 gap-2">
+                                  <div className="grid grid-cols-2 gap-2">
                                     {[
                                       { key: 'morningDosage' as const, label: '早上' },
                                       { key: 'noonDosage' as const, label: '中午' },
@@ -9011,13 +9011,13 @@ const ClinicConsultPage = () => {
                                  </div>
                                </>
                              ) : (
-                                /* 简易模式：剂量/频次/时间 */
-                                <div className="grid grid-cols-3 gap-2">
-                                  <div>
+                                /* 简易模式：剂量独占一行，频次/时间两列 */
+                                <div className="grid grid-cols-2 gap-2">
+                                  <div className="col-span-2">
                                     <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                       每次剂量
                                     </label>
-                                    <div className="grid gap-1" style={{ gridTemplateColumns: 'minmax(0,1fr) 72px' }}>
+                                    <div className="grid gap-1" style={{ gridTemplateColumns: 'minmax(0,1fr) 84px' }}>
                                       <input
                                         type="text"
                                         value={p.dosageAmount || ''}
@@ -9099,7 +9099,7 @@ const ClinicConsultPage = () => {
                              )}
 
                               {/* 用法 / 途径 / 疗程 / 盒数 */}
-                              <div className="grid grid-cols-4 gap-2">
+                              <div className="grid grid-cols-2 gap-2">
                                 <div>
                                   <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                     用法
@@ -9165,7 +9165,7 @@ const ClinicConsultPage = () => {
                                  <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                    数量
                                  </label>
-                                <div className="flex items-center gap-2 flex-nowrap overflow-visible" style={{ minWidth: 0 }}>
+                                <div className="flex items-center gap-1.5 min-w-0">
                                    <input
                                      type="text"
                                      value={p.quantity || ''}
@@ -9177,10 +9177,10 @@ const ClinicConsultPage = () => {
                                        )
                                      }
                                      placeholder="如 2"
-                                     className={inputClass + ' text-center flex-shrink-0'}
-                                     style={{ width: '96px', minWidth: '88px', fontFamily: '"SimSun", "宋体", serif', fontSize: '14px' }}
+                                     className={inputClass + ' text-center flex-1 min-w-0'}
+                                     style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '14px' }}
                                    />
-                                   <div className="relative flex-shrink-0" style={{ width: '84px', minWidth: '84px' }}>
+                                   <div className="relative shrink-0" style={{ width: '72px' }}>
                                      <select
                                        value={p.quantityUnit || '盒'}
                                        onChange={(e) =>
@@ -9191,7 +9191,7 @@ const ClinicConsultPage = () => {
                                          )
                                        }
                                        className={inputClass + ' appearance-none cursor-pointer'}
-                                       style={{ width: '84px', minWidth: '84px', paddingRight: '24px', fontFamily: '"SimSun", "宋体", serif', fontSize: '14px' }}
+                                       style={{ width: '72px', paddingRight: '20px', fontFamily: '"SimSun", "宋体", serif', fontSize: '14px' }}
                                      >
                                        <option value="瓶">瓶</option>
                                        <option value="盒">盒</option>

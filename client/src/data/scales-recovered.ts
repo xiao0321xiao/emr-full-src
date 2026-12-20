@@ -424,103 +424,6 @@ const panss: ScaleConfig = {
 };
 
 /* ------------------------------------------------------------------ */
-/* Kinsey：金赛性取向七级自评（0-6）                                    */
-/* ------------------------------------------------------------------ */
-
-const KINSEY_OPTIONS = [
-  { score: 0, desc: '0 完全异性恋：性吸引与性行为对象均为异性' },
-  { score: 1, desc: '1 主要为异性恋，仅偶尔有同性倾向' },
-  { score: 2, desc: '2 主要为异性恋，但同性倾向较明显' },
-  { score: 3, desc: '3 双性恋：对两性的性吸引程度相当' },
-  { score: 4, desc: '4 主要为同性恋，但异性倾向较明显' },
-  { score: 5, desc: '5 主要为同性恋，仅偶尔有异性倾向' },
-  { score: 6, desc: '6 完全同性恋：性吸引与性行为对象均为同性' },
-];
-
-const KINSEY_LEVEL_TEXT: Record<number, { level: string; diagnosis: string; suggestion: string; interpretation: string }> = {
-  0: {
-    level: '金赛 0 级：完全异性恋',
-    diagnosis: '性吸引与性行为指向异性，无同性倾向。',
-    suggestion: '无需干预；如遇情感或性健康困惑，可就具体问题咨询。',
-    interpretation: '您的性吸引、幻想与性行为对象均指向异性，处于金赛连续谱的完全异性恋端。',
-  },
-  1: {
-    level: '金赛 1 级：主要为异性恋',
-    diagnosis: '以异性吸引为主，仅偶尔出现同性倾向。',
-    suggestion: '无需干预；若同性倾向带来困扰，可进行性心理适应咨询。',
-    interpretation: '您绝大多数性吸引指向异性，仅偶发同性念头或体验，整体仍属异性恋取向。',
-  },
-  2: {
-    level: '金赛 2 级：异性恋为主，同性倾向较明显',
-    diagnosis: '异性吸引为主，但同性倾向的发生频率与强度较明显。',
-    suggestion: '建议在无压力的前提下梳理自身感受，必要时寻求性心理辅导。',
-    interpretation: '您的性吸引以异性为主，同时有较明显的同性吸引或经历，处于连续谱偏异性恋一侧。',
-  },
-  3: {
-    level: '金赛 3 级：双性恋',
-    diagnosis: '对两性的性吸引程度相当。',
-    suggestion: '无需干预；在亲密关系中明确沟通边界与需求，注意安全性行为。',
-    interpretation: '您对男性和女性的性吸引与情感吸引程度大致相当，处于金赛连续谱的中点。',
-  },
-  4: {
-    level: '金赛 4 级：同性恋为主，异性倾向较明显',
-    diagnosis: '同性吸引为主，但仍保留较明显的异性倾向。',
-    suggestion: '无需干预；如面临身份认同或关系困扰，可寻求性心理支持。',
-    interpretation: '您的性吸引以同性为主，同时仍有较明显的异性吸引，处于连续谱偏同性恋一侧。',
-  },
-  5: {
-    level: '金赛 5 级：主要为同性恋',
-    diagnosis: '以同性吸引为主，仅偶尔出现异性倾向。',
-    suggestion: '无需干预；关注安全性行为与心理适应，必要时寻求专业支持。',
-    interpretation: '您绝大多数性吸引指向同性，仅偶发异性念头或体验，整体属同性恋取向。',
-  },
-  6: {
-    level: '金赛 6 级：完全同性恋',
-    diagnosis: '性吸引与性行为指向同性，无异性倾向。',
-    suggestion: '无需干预；如遇社会压力或关系困扰，可寻求性心理与同伴支持。',
-    interpretation: '您的性吸引、幻想与性行为对象均指向同性，处于金赛连续谱的完全同性恋端。',
-  },
-};
-
-const kinsey: ScaleConfig = {
-  key: 'kinsey',
-  sourceNote:
-    '题本来源：金赛性取向连续谱（Kinsey scale）公开版七级描述（0 完全异性恋—6 完全同性恋）。计分口径：单题自评直接对应 0-6 级；性取向不属于精神障碍，本结果不用于诊断。',
-  name: '金赛性取向量表（Kinsey）（自评）',
-  category: 'sexual',
-  total: 1,
-  optionType: 'item',
-  options: [],
-  coverImage:
-    '/spark/app/app_17g2wq2fxk3/runtime/api/v1/storage/object/bucket_aadk2bm72wsjq_static/static%2Faadk4veuhp6bo_ve_miaoda',
-  briefIntro: '按金赛 0-6 七级连续谱自评性取向位置',
-  intro:
-    '指导语：金赛量表以 0-6 七级描述性取向连续谱（0 完全异性恋，6 完全同性恋）。请综合您长期的性吸引、性幻想与性行为对象，选择最符合的一级；若两性吸引相当请选 3。本测评不涉及具体性行为细节，仅用于自我认识与临床沟通参考。',
-  questions: [
-    '请综合您长期的性吸引、性幻想与性行为对象，选择最符合的金赛等级（0 完全异性恋—6 完全同性恋）',
-  ],
-  items: [
-    {
-      name: '金赛等级',
-      desc: '综合长期性吸引、性幻想与性行为对象，选择最符合的一级',
-      options: KINSEY_OPTIONS.map((o) => ({ ...o })),
-    },
-  ],
-  scoreRule: {
-    maxScore: 6,
-    levels: [0, 1, 2, 3, 4, 5, 6].map((i) => ({
-      min: i,
-      max: i,
-      level: KINSEY_LEVEL_TEXT[i].level,
-      color: '#3182ce',
-      diagnosis: KINSEY_LEVEL_TEXT[i].diagnosis,
-      suggestion: KINSEY_LEVEL_TEXT[i].suggestion,
-      interpretation: KINSEY_LEVEL_TEXT[i].interpretation,
-    })),
-  },
-  remark:
-    '题本来源：金赛性取向连续谱（Kinsey scale）公开版七级描述。计分口径：单题自评，0-6 直接对应等级。性取向不属于精神障碍，本结果不用于诊断，仅作自我认识与临床沟通参考。',
-};
 
 /* ------------------------------------------------------------------ */
 /* PANSS 自评版：30 条目患者自评（供自评筛查，不等同医师评定）           */
@@ -865,5 +768,4 @@ export const RECOVERED_SCALE_BANKS: Record<string, ScaleConfig> = {
   panss_sr: panssSr,
   psych_risk_assessment: psychRisk,
   vsr_risk: vsrRisk,
-  kinsey,
 };

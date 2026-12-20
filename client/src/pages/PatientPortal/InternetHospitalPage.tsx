@@ -308,6 +308,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const [homeIntroOpen, setHomeIntroOpen] = useState(false);
   const [deptTab, setDeptTab] = useState<'expert' | 'dept' | 'doctor'>('dept');
   const [introDay, setIntroDay] = useState(0);
+  const [scheduleCollapsed, setScheduleCollapsed] = useState(false);
   /* 须知页底部勾选框：未勾选不允许进入病情描述 */
   const [noticeAccepted, setNoticeAccepted] = useState(false);
 
@@ -1866,27 +1867,40 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
           <div className="mx-3 mt-2 bg-white px-3 py-3" style={{ borderRadius: 6 }}>
             <div className="flex items-center justify-between">
               <span style={{ fontSize: 16, fontWeight: 600, color: '#1a1a1a' }}>{doctorDept}</span>
-              <span style={{ fontSize: 13, color: '#2bb3a8' }}>收起 ⌃</span>
+              <button type="button" onClick={() => setScheduleCollapsed((prev) => !prev)} style={{ fontSize: 13, color: '#2bb3a8', background: 'transparent' }}>{scheduleCollapsed ? '展开 ⌄' : '收起 ⌃'}</button>
             </div>
-            <div className="mt-2 flex items-center justify-between px-6" style={{ fontSize: 13.5, color: '#333' }}>
-              <span style={{ color: '#b6bec9' }}>‹</span>
-              <span>{`${scheduleDays[0].text.replace('-', '-')}至${scheduleDays[6].text}`}</span>
-              <span style={{ color: '#b6bec9' }}>›</span>
-            </div>
-            <div className="mt-2 flex">
-              <div className="flex w-[30px] shrink-0 items-center justify-center" style={{ fontSize: 11, color: '#8a94a6', borderRight: '1px solid #f2f4f6' }}>
-                <span style={{ writingMode: 'vertical-rl' }}>全天</span>
-              </div>
-              {scheduleDays.map((day) => (
-                <div key={day.key} className="flex flex-1 flex-col items-center py-1" style={{ borderRight: '1px solid #f2f4f6' }}>
-                  <span style={{ fontSize: 11, color: '#5b6472' }}>{day.text}</span>
-                  <span style={{ fontSize: 10, color: '#9aa4b2' }}>{day.week}</span>
-                  <span className="mt-1" style={{ fontSize: 10.5, color: '#9aa4b2' }}>剩余</span>
-                  <span style={{ fontSize: 19, fontWeight: 600, color: '#f28c28' }}>{day.remain}</span>
-                  <span style={{ fontSize: 10.5, color: '#2bb3a8' }}>可预约</span>
+            {!scheduleCollapsed && (
+              <>
+                <div className="mt-2 flex items-center justify-between px-6" style={{ fontSize: 13.5, color: '#333' }}>
+                  <span style={{ color: '#b6bec9' }}>‹</span>
+                  <span>{`${scheduleDays[0].text.replace('-', '-')}至${scheduleDays[6].text}`}</span>
+                  <span style={{ color: '#b6bec9' }}>›</span>
                 </div>
-              ))}
-            </div>
+                <div className="mt-2 flex">
+                  <div className="flex w-[30px] shrink-0 items-center justify-center" style={{ fontSize: 11, color: '#8a94a6', borderRight: '1px solid #f2f4f6' }}>
+                    <span style={{ writingMode: 'vertical-rl' }}>全天</span>
+                  </div>
+                  {scheduleDays.map((day) => (
+                    <button
+                      key={day.key}
+                      type="button"
+                      onClick={() => {
+                        setActiveDept(doctorDept);
+                        startForm();
+                      }}
+                      className="flex flex-1 flex-col items-center py-1 active:bg-[#f3fbf9]"
+                      style={{ borderRight: '1px solid #f2f4f6', background: 'transparent' }}
+                    >
+                      <span style={{ fontSize: 11, color: '#5b6472' }}>{day.text}</span>
+                      <span style={{ fontSize: 10, color: '#9aa4b2' }}>{day.week}</span>
+                      <span className="mt-1" style={{ fontSize: 10.5, color: '#9aa4b2' }}>剩余</span>
+                      <span style={{ fontSize: 19, fontWeight: 600, color: '#f28c28' }}>{day.remain}</span>
+                      <span style={{ fontSize: 10.5, color: '#2bb3a8' }}>可预约</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            )}
           </div>
 
           <div className="px-3 pb-2 pt-4" style={{ fontSize: 19, fontWeight: 700, color: '#1a1a1a' }}>医生简介</div>
@@ -2295,3 +2309,4 @@ function ConsultForm({ dept, doctorName, service, patient, onBack, onToast, onSu
     </div>
   );
 }
+

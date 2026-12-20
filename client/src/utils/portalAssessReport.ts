@@ -154,8 +154,106 @@ const personRow = (name: string, gender: string, age: string, education: string,
 
 const sectionTitle = (text: string): string => `<div class="sec">${esc(text)}</div>`;
 
+/* 暴力/自杀/外走三合一风险评估：患者端「查看PDF报告」沿用院内新版式，
+   三维度分别给分、分级与处置建议，不再套通用量表报告模板 */
+const RISK_DIMENSIONS: Array<{ label: string; factor: string }> = [
+  { label: '暴力攻击风险', factor: '暴力攻击风险' },
+  { label: '自杀自伤风险', factor: '自杀自伤风险' },
+  { label: '外走风险', factor: '外走风险' },
+];
+
+const RISK_ADVICE: Record<string, Record<string, string>> = {
+  暴力攻击风险: {
+    低: '患者目前无明显暴力风险，需继续观察。',
+    中: '患者存在中等暴力风险，需采取防范措施，关注情绪变化与冲动控制。',
+    高: '患者存在高暴力风险，需采取防范措施，并做出应对攻击的计划。',
+    极高: '患者存在极高暴力风险，需采取防范措施，加强监护并评估保护性约束，并做出应对暴力事件的预案。',
+  },
+  自杀自伤风险: {
+    低: '患者目前无明显自杀风险，需继续观察。',
+    中: '患者存在中等自杀风险，需采取防范措施，加强危险物品管理。',
+    高: '患者存在高自杀风险，需采取防范措施，清除危险物品并加强监护。',
+    极高: '患者存在极高自杀风险，需采取防范措施，加强监护，并做出应对相关风险事件的预案。',
+  },
+  外走风险: {
+    低: '患者目前无明显外走风险，需继续观察。',
+    中: '患者为外走中等风险，需采取防范措施。',
+    高: '患者存在高外走风险，需采取防范措施，加强门禁与陪护管理。',
+    极高: '患者存在极高外走风险，需采取防范措施，加强监护，并做出应对擅自离院事件的预案。',
+  },
+};
+
+const buildRiskScale = (options: PortalReportOptions): string => {
+  const item: any = options.items[0];
+  const scale: any = findScale(item.scaleKey, item.scaleName);
+  const answers: number[] = Array.isArray(item.answers) ? item.answers : [];
+  const scoreOf = (factorName: string): number => {
+    const saved = item.factorScores?.[factorName];
+    if (typeof saved === 'number' && !Number.isNaN(saved)) return saved;
+    const indexes = scale?.factors?.[factorName]?.index;
+    if (Array.isArray(indexes) && indexes.length > 0) {
+      return indexes.reduce((sum: number, idx: number) => sum + itemScore(scale, Number(answers[idx]) || 0, idx), 0);
+    }
+    return 0;
+  };
+  const maxOf = (factorName: string): number => {
+    const conf = scale?.factors?.[factorName];
+    const count = conf?.count ?? conf?.index?.length ?? 5;
+    return Math.max(Number(count) * 3, 1);
+  };
+  const gradeOf = (score: number, max: number): string => {
+    const ratio = max > 0 ? score / max : 0;
+    if (score <= 0) return '低';
+    if (ratio >= 0.67) return '极高';
+    if (ratio >= 0.4) return '高';
+    if (ratio >= 0.2) return '中';
+    return '低';
+  };
+  const dims = RISK_DIMENSIONS.map((dim) => {
+    const score = scoreOf(dim.factor);
+    const max = maxOf(dim.factor);
+    const grade = gradeOf(score, max);
+    return { ...dim, score, max, grade, advice: RISK_ADVICE[dim.factor]?.[grade] || '' };
+  });
+  const total = Number(item.totalScore ?? dims.reduce((sum, dim) => sum + dim.score, 0));
+  const rows: string[] = [];
+  rows.push(`<div class="sheet" id="sheet">`);
+  rows.push(`<div class="no">编号：QEDT4H-${esc(String(item.id || '').replace(/-/g, '').slice(0, 12).toUpperCase())}</div>`);
+  rows.push(headerBlock('风险评估表（暴力、自杀、外走）测试报告', '', fmtDate(item.createdAt)));
+  rows.push(`<div class="rule"></div>`);
+  rows.push(personRow(
+    options.patientName || item.userName || '',
+    options.patientGender || item.gender || '',
+    ageLabel(options.patientAge || item.age),
+    item.education || '',
+    item.maritalStatus || '',
+  ));
+  rows.push(sectionTitle('评估得分'));
+  rows.push(`<table class="rtable"><thead><tr><th style="width:44%">项目</th><th style="width:28%">项目得分</th><th style="width:28%">分级</th></tr></thead><tbody>`);
+  dims.forEach((dim) => {
+    rows.push(`<tr><td>${esc(dim.label)}</td><td>${dim.score} / ${dim.max}</td><td>${esc(dim.grade === '中' ? '中等风险' : `${dim.grade}风险`)}</td></tr>`);
+  });
+  rows.push(`<tr><td style="font-weight:700">总分</td><td style="font-weight:700">${total}</td><td>—</td></tr>`);
+  rows.push(`</tbody></table>`);
+  rows.push(sectionTitle('评估结果与处置建议'));
+  dims.forEach((dim, index) => {
+    rows.push(`<div class="quote${index === 0 ? '' : ' dark'}"><b>${esc(dim.label)}：${dim.score} 分（${esc(dim.grade === '中' ? '中等风险' : `${dim.grade}风险`)}）</b><br/>${esc(dim.advice)}</div>`);
+  });
+  rows.push(`<div class="sign">`);
+  rows.push(`<div>测评人：${esc(options.signName || '乐可')}</div>`);
+  rows.push(`<div>复核人：${esc(options.signName || '乐可')}</div>`);
+  rows.push(`<div>报告日期：${esc(fmtDate(item.createdAt))}</div>`);
+  rows.push(`</div>`);
+  rows.push(`</div>`);
+  return rows.join('');
+};
+
 const buildSingleScale = (options: PortalReportOptions): string => {
   const item = options.items[0];
+  const itemName = String(item.scaleName || '');
+  if (/暴力/.test(itemName) && /自杀/.test(itemName) && /外走/.test(itemName)) {
+    return buildRiskScale(options);
+  }
   const scale = findScale(item.scaleKey, item.scaleName);
   const levels = scale?.scoreRule?.levels || [];
   const standard = Number(item.totalScore ?? 0);

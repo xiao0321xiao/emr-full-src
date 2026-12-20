@@ -2233,6 +2233,7 @@ export interface HospitalCertificate {
   outpatientDate?: string;
   condition?: 'normal' | 'urgent';
   isDaycare?: boolean;
+  greenChannel?: boolean;
   depositAmount?: number;
   applyDepartment?: string;
   prescribingDoctorId?: string;
@@ -2258,6 +2259,7 @@ export interface CreateHospitalCertificateRequest {
   outpatientDate?: string;
   condition?: 'normal' | 'urgent';
   isDaycare?: boolean;
+  greenChannel?: boolean;
   depositAmount?: number;
   applyDepartment?: string;
   prescribingDoctorId?: string;
@@ -2279,6 +2281,7 @@ export interface UpdateHospitalCertificateRequest {
   outpatientDate?: string;
   condition?: 'normal' | 'urgent';
   isDaycare?: boolean;
+  greenChannel?: boolean;
   depositAmount?: number;
   applyDepartment?: string;
   prescribingDoctorId?: string;

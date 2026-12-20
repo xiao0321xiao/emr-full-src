@@ -553,6 +553,34 @@ export function readIndentMarker(html: string): Record<string, number | { p: num
   }
 }
 
+/* 同意书正文里被误输入的两句：只在渲染/打开时清掉，不改动其它任何文字 */
+const cleanAccidentalText = (input: string): string => String(input || '')
+  .replace(/经慎重考虑，\s*我不同意/g, '经慎重考虑，')
+  .replace(/人体废弃物\s*由医院处置/g, '人体废弃物');
+
+/** 递归清理内核原生数据里的误输入文字 */
+function cleanAccidentalElements(list: any[]): boolean {
+  let changed = false;
+  for (const el of list || []) {
+    if (!el) continue;
+    if (Array.isArray(el.trList)) {
+      for (const tr of el.trList) {
+        for (const td of tr.tdList || []) {
+          if (Array.isArray(td.value) && cleanAccidentalElements(td.value)) changed = true;
+          if (Array.isArray(td.valueList) && cleanAccidentalElements(td.valueList)) changed = true;
+        }
+      }
+      continue;
+    }
+    if (Array.isArray(el.valueList) && cleanAccidentalElements(el.valueList)) changed = true;
+    if (typeof el.value === 'string' && el.value) {
+      const next = cleanAccidentalText(el.value);
+      if (next !== el.value) { el.value = next; changed = true; }
+    }
+  }
+  return changed;
+}
+
 export function applyIndentMarker(cmd: any, html: string): void {
   const map = readIndentMarker(html);
   if (!map || !cmd) return;
@@ -908,7 +936,20 @@ function replaceControlTokens(instance: Editor) {
         changed = true;
         continue;
       }
-      if (el.type === ElementType.CONTROL) continue;
+      if (el.type === ElementType.CONTROL) {
+        /* 老文书里的单位类控件 value 为空时，内核会把它渲染成 {undefinedcm}；
+           统一补零宽字符，回到“空白元素框 + 单位”的初始状态 */
+        if (el.control) {
+          const raw = el.control.value;
+          const empty = raw === null || raw === undefined || raw === ''
+            || (Array.isArray(raw) && raw.length === 0);
+          if (empty) {
+            el.control.value = '\u200B';
+            changed = true;
+          }
+        }
+        continue;
+      }
       /* 行宽不足时 canvas 会把一段文字在换行处拆成两个元素，占位符可能被拦腰截断
          （例如一行结尾只剩 "@@DEPT@"，下一行开头是 "@"）。先把被拆开的相邻文本合并再匹配。 */
       let text = String(el.value || '');
@@ -1343,7 +1384,7 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
     if (!instance || !ready || !value) return;
     if (value === lastHtmlRef.current) return;
     lastHtmlRef.current = value;
-    const htmlValue = value;
+    const htmlValue = cleanAccidentalText(value);
     /* 最高优先：存盘时附带的内核原生数据（CDEJSON）。按它还原是逐元素的，缩进、空行、
        字号、控件全部原样，不再经过“HTML 导出→重新折行→按段号补缩进”这一步近似还原。 */
     const snapshot = readCdeJson(htmlValue);
@@ -1353,7 +1394,9 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
         const main = snapshot.main as any[];
         darkenInk(main);
         normalizeHeaderImage(main);
-        instance.command.executeSetValue({ main });
+        if (cleanAccidentalElements(main)) {
+          instance.command.executeSetValue({ main });
+        }
         instance.command.executePageMode(PageMode.PAGING);
         if (htmlValue.includes('hospital-stamp')) floatHospitalStamp(instance);
         ok = true;
@@ -1511,6 +1554,25 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
     if (scrollRef.current) ro.observe(scrollRef.current);
     return () => ro.disconnect();
   }, [ready]);
+
+  /* 窗口态（非全屏）画布比 A4 窄时，内核把缩放后的纸面贴在滚动区左侧。
+     按“可视宽度 − 纸面实际宽度”动态补左右内边距，让纸张始终落在编辑区正中。 */
+  useEffect(() => {
+    if (!ready) return;
+    const sc = scrollRef.current;
+    if (!sc) return;
+    const centerPaper = () => {
+      const pageWidth = 794 * (zoomRef.current / 100);
+      const free = sc.clientWidth - pageWidth - 16;
+      const gap = free > 0 ? Math.floor(free / 2) : 0;
+      sc.style.paddingLeft = `${gap + 8}px`;
+      sc.style.paddingRight = `${gap + 8}px`;
+    };
+    centerPaper();
+    const ro = new ResizeObserver(centerPaper);
+    ro.observe(sc);
+    return () => ro.disconnect();
+  }, [ready, zoom]);
 
   useEffect(() => {
     if (!ready) return;

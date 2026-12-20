@@ -799,7 +799,6 @@ export const PSYCHOLOGICAL_ASSESSMENT_SCALES: PsychologicalScale[] = [
   { key: 'ADL', name: '日常生活能力量表', englishAbbr: 'ADL', category: 'other' },
   { key: 'MSSMHS', name: '中学生心理健康量表', englishAbbr: 'MSSMHS', category: 'other' },
   { key: 'IQ测验', name: '韦氏智力量表', englishAbbr: 'IQ', category: 'other' },
-  { key: '金赛性学调查', name: '金赛性学量表', englishAbbr: '', category: 'other' },
 ];
 
 /**
@@ -873,7 +872,6 @@ export function getScaleUrlKey(clinicalKey: string): string {
   // 3. 旧版显式映射（兼容已保存病历中的旧 key）
   const explicitMap: Record<string, string> = {
     'IQ测验': 'iq',
-    '金赛性学调查': 'kinsey',
     'SCL-90': 'scl90',
     'scl-90': 'scl90',
     'PHQ-9': 'phq9',
