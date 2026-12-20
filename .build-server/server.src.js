@@ -3216,6 +3216,9 @@ function isTestBusinessRow_(row) {
   if (/^(?:e2etest|yaoshi\d+|test)[-_]?/i.test(username)) return true;
   if (/@test\.com$/i.test(email)) return true;
   if (phone === '13800000001' || phone === '13800138001') return true;
+  /* 「测试账号」是院内验收用的正式就诊人（有卡号、有门诊/住院记录），不能按测试垃圾数据拦掉，
+     否则图文开药、开检查、住院证全部写不进台账，患者端永远是空的 */
+  if (patientName === '测试账号') return false;
   if (patientName === '测试患者' || patientName === '测试医生' || patientName === '猫猫头' || patientName === '复测用户' || patientName === '但是' || patientName.startsWith('测试') || /^\d+$/.test(patientName) || /^用户\d+$/.test(patientName)) return true;
   if (staffName === '测试医生' || staffName.startsWith('测试')) return true;
   if (docName.startsWith('测试')) return true;
@@ -3891,6 +3894,9 @@ app.get(/^\/api\/([^/]+(?:\/[^/]+)?)$/, (req, res, next) => {
   const resource = req.params[0];
   /* 后台测评码/测评报告有专门路由（带登录态、分页和字段映射），不能被通用读表截胡 */
   if (String(resource) === 'admin/assessment-codes' || String(resource) === 'admin/assessments') return next();
+  /* 处方列表有自己的过滤实现（status、billingStatus、patientName、keyword），必须先落到专用路由，
+     否则患者端「门诊缴费」「我的处方」拿到的是全量数据，按姓名/状态筛不出来 */
+  if (String(resource) === 'his/prescriptions') return next();
   let list;
   /* 关联过滤：前端按病历/患者维度查子表（住院证、文书、测评等）时必须真正收窄，
      否则会把所有患者的数据都返回回来（历史住院证串人就是这么来的） */
@@ -3916,9 +3922,15 @@ app.get(/^\/api\/([^/]+(?:\/[^/]+)?)$/, (req, res, next) => {
     if (String(resource) === 'his/hospital-certificates') {
       const linked = (item) => pmText_(item.clinicRecordId || item.clinic_record_id);
       if (!pmText_(q.clinicRecordId) && !pmText_(q.patientName)) {
-        /* “归属”必须是现存病历：病历已被删除、只剩住院证的历史孤儿证同样不显示 */
+        /* “归属”必须是现存病历：病历已被删除、只剩住院证的历史孤儿证同样不显示。
+           例外：图文咨询/互联网医院开出的住院证本身不带门诊病历号（clinicRecordId 为空），
+           这类证必须保留，否则医生明明开了证，患者端「电子住院证」永远看不到。 */
         const recordIds = new Set(readStore('clinic/records').map((r) => pmText_(r && r.id)).filter(Boolean));
-        list = list.filter((item) => recordIds.has(linked(item)));
+        list = list.filter((item) => {
+          const id = linked(item);
+          if (!id) return Boolean(pmText_(item.patientName || item.patient_name));
+          return recordIds.has(id);
+        });
       }
       if (!pmText_(q.patientName)) {
         list = list.filter((item) => pmText_(item.patientName || item.patient_name).indexOf('自测') < 0);
@@ -4191,6 +4203,58 @@ app.post('/api/his/prescriptions', (req, res) => {
   res.status(201).json(rxOut_(prescription));
 });
 
+/* 送收费：草稿处方 → 待缴费（患者端「门诊缴费」只认 pending_payment + billed）。
+   缺这条路由时，通用 POST 会把 send-to-payment 当成新资源落库，处方永远停在 draft，
+   患者端缴费中心就一直是空的。 */
+app.post('/api/his/prescriptions/send-to-payment', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const rawIds = body.ids || body.prescriptionIds || body.prescriptionId || [];
+  const ids = (Array.isArray(rawIds) ? rawIds : [rawIds]).map((v) => String(v)).filter(Boolean);
+  if (ids.length === 0) return res.status(400).json({ message: '处方ID列表不能为空' });
+  const list = readStore('his/prescriptions');
+  let updatedCount = 0;
+  const now = new Date().toISOString();
+  const next = list.map((row) => {
+    if (!ids.includes(String(row.id)) && !ids.includes(String(row.prescriptionNo))) return row;
+    const status = String(row.status || '');
+    const billing = String(row.billingStatus || 'unbilled');
+    /* 已缴费/已发药的处方保持原样，只把草稿推进到待缴费 */
+    if (status === 'draft' || billing === 'unbilled' || billing === '') {
+      updatedCount += 1;
+      return { ...row, status: 'pending_payment', billingStatus: 'billed', updatedAt: now };
+    }
+    return row;
+  });
+  if (updatedCount > 0) writeStore('his/prescriptions', next);
+  res.json({ updatedCount });
+});
+
+/* 患者/收费处确认缴费：待缴费 → 待发药 + 已缴费 */
+app.post('/api/his/prescriptions/confirm-payment', (req, res) => {
+  const body = req.body && typeof req.body === 'object' ? req.body : {};
+  const rawIds = body.ids || body.prescriptionIds || body.prescriptionId || [];
+  const ids = (Array.isArray(rawIds) ? rawIds : [rawIds]).map((v) => String(v)).filter(Boolean);
+  if (ids.length === 0) return res.status(400).json({ message: '处方ID列表不能为空' });
+  const list = readStore('his/prescriptions');
+  const now = new Date().toISOString();
+  let updatedCount = 0;
+  const next = list.map((row) => {
+    if (!ids.includes(String(row.id)) && !ids.includes(String(row.prescriptionNo))) return row;
+    updatedCount += 1;
+    return {
+      ...row,
+      status: 'pending_dispense',
+      billingStatus: 'paid',
+      paidAt: now,
+      paymentMethod: body.paymentMethod || '微信',
+      cashierName: body.cashierName || '线上支付',
+      updatedAt: now,
+    };
+  });
+  if (updatedCount > 0) writeStore('his/prescriptions', next);
+  res.json({ updatedCount });
+});
+
 app.post(/^\/api\/his\/prescriptions\/([^/]+)\/(dispense|cancel)$/, (req, res) => {
   const id = String(req.params[0] || '');
   const action = String(req.params[1] || '');
@@ -4373,6 +4437,14 @@ app.post(/^\/api\/(.+)$/, (req, res, next) => {
   if (String(resource) === 'admin/login' || String(resource) === 'admin/assessment-codes' || String(resource) === 'admin/assessments') return next();
   const list = readStore(resource);
   let body = req.body && typeof req.body === 'object' ? req.body : {};
+  /* 住院证登记号：图文咨询/互联网医院开证时前端拿不到住院登记号，
+     由服务端按 ZY+日期+序号生成，医生消息里和患者端「电子住院证」都能显示 */
+  if (String(resource) === 'his/hospital-certificates' && !body.registrationNo && !body.registration_no) {
+    const d = new Date();
+    const ymd = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+    const sameDay = list.filter((row) => String(row.registrationNo || row.registration_no || '').startsWith(`ZY${ymd}`)).length;
+    body = { ...body, registrationNo: `ZY${ymd}${String(sameDay + 1).padStart(4, '0')}` };
+  }
   if (isTestGuardedBusinessResource_(resource) && isTestBusinessRow_(body)) {
     return res.status(400).json({ message: '测试业务记录不能保存到本地台账或同步队列' });
   }

@@ -193,7 +193,6 @@ export default function OutpatientWorkstationPage() {
             const created = await createPrescription({
               prescriptionType: 'outpatient',
               patientName,
-              patientNo: activeThread.patientNo,
               department: dept,
               prescribingDoctor: doctor,
               items,
@@ -201,7 +200,14 @@ export default function OutpatientWorkstationPage() {
             /* 关键：先落库为草稿，再显式送入收费中心（pending_payment），
                患者端「门诊缴费」才能看到待缴金额；autoSendToPayment 会直接置为已缴费并跳过收费 */
             if (created?.id) {
-              await sendPrescriptionsToPayment([created.id]);
+              try {
+                const sent = await sendPrescriptionsToPayment([created.id]);
+                if (!sent || Number(sent.updatedCount || 0) === 0) {
+                  toast.error('处方已开，但未送入收费（请重试或到收费处补录）');
+                }
+              } catch {
+                toast.error('处方已开，但送收费失败，患者端门诊缴费暂时看不到');
+              }
             }
           }
         } catch {

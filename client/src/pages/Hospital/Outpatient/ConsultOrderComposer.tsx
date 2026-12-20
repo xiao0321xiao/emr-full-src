@@ -50,6 +50,7 @@ interface DrugRow {
   key: string;
   drug: DrugSpecItem | null;
   dose: string;
+  customDose?: boolean;
   freq: string;
   route: string;
   days: string;
@@ -67,6 +68,76 @@ const emptyDrugRow = (): DrugRow => ({
   qty: '',
   note: '',
 });
+
+/** 频次 → 每日折算次数（隔日=0.5，每周=1/7，必要时不折算） */
+const FREQ_DAILY: Record<string, number> = {
+  每日1次: 1,
+  每日2次: 2,
+  每日3次: 3,
+  每日4次: 4,
+  每晚1次: 1,
+  隔日1次: 0.5,
+  每周1次: 1 / 7,
+  必要时: 0,
+};
+
+/** 从规格里解析单制剂含量与每盒可分割单位数：如「10mg*14片」→ 强度10mg、每盒14片 */
+function parseDrugStrength(spec?: string, packageSpec?: string) {
+  const text = `${spec || ''} ${packageSpec || ''}`;
+  let strength = 0;
+  let strengthUnit = 'mg';
+  const sm = text.match(/([\d.]+)\s*(mg|g|μg|ug|ml|mL|IU|单位)/i);
+  if (sm) {
+    strength = Number(sm[1]) || 0;
+    const u = sm[2].toLowerCase();
+    strengthUnit = u === 'g' ? 'mg' : u === 'ug' || u === 'μg' ? 'μg' : u === 'ml' ? 'ml' : u === 'iu' || u === '单位' ? 'IU' : 'mg';
+    if (u === 'g') strength *= 1000;
+  }
+  let perBox = 0;
+  let perUnit = '片';
+  const pm = text.match(/(\d+)\s*(片|粒|袋|支|ml|mL|丸|贴|喷|枚|包|瓶)/);
+  if (pm) {
+    perBox = Number(pm[1]) || 0;
+    perUnit = pm[2];
+  }
+  return { strength, strengthUnit, perBox, perUnit };
+}
+
+/** 单次剂量下拉选项：常用 0.5 / 1 / 1.5 / 2 个制剂单位，并给出等量含量 */
+function buildDoseOptions(drug: DrugSpecItem | null): { value: string; label: string }[] {
+  const { strength, strengthUnit, perUnit } = parseDrugStrength(drug?.spec, drug?.packageSpec);
+  return [0.5, 1, 1.5, 2].map((n) => {
+    const amount = strength > 0 ? Number((strength * n).toFixed(3)) : 0;
+    const amountText = amount > 0 ? `${amount}${strengthUnit}` : '';
+    return {
+      value: amountText || `${n}${perUnit}`,
+      label: amountText ? `${amountText}（${n}${perUnit}）` : `${n}${perUnit}`,
+    };
+  });
+}
+
+/** 按 单次剂量 × 频次 × 疗程 ÷ 每盒数量 折算盒数（向上取整，至少 1 盒） */
+function calcBoxQty(dose: string, freq: string, days: string, drug: DrugSpecItem | null): string {
+  const perDay = FREQ_DAILY[freq] ?? 0;
+  const dayCount = Number(days) || 0;
+  const { strength, perBox } = parseDrugStrength(drug?.spec, drug?.packageSpec);
+  if (!drug || perDay <= 0 || dayCount <= 0) return '';
+  /* 单次剂量：解析出「含量」或「片数」 */
+  const dm = String(dose || '').match(/([\d.]+)\s*(mg|g|μg|ug|ml|mL|IU|片|粒|袋|支|丸|贴|包|瓶)?/i);
+  if (!dm) return '';
+  const doseNum = Number(dm[1]) || 0;
+  if (doseNum <= 0) return '';
+  let pieces = doseNum; // 默认把剂量当「片/粒」数
+  const unit = (dm[2] || '').toLowerCase();
+  if (unit && !['片', '粒', '袋', '支', '丸', '贴', '包', '瓶', '喷', '枚'].includes(unit)) {
+    const doseMg = unit === 'g' ? doseNum * 1000 : doseNum;
+    if (strength <= 0) return '';
+    pieces = doseMg / strength;
+  }
+  if (perBox <= 0) return '';
+  const boxes = Math.ceil((pieces * perDay * dayCount) / perBox - 1e-9);
+  return String(Math.max(boxes, 1));
+}
 
 interface AdviceRow {
   key: string;
@@ -548,29 +619,75 @@ export default function ConsultOrderComposer({
                     value={row.drug?.id || ''}
                     onChange={(drug) =>
                       setDrugs((prev) =>
-                        prev.map((item) =>
-                          item.key === row.key
-                            ? {
-                                ...item,
-                                drug,
-                                dose: item.dose || drug.defaultDosage || '',
-                                freq: item.freq || drug.defaultFrequency || '',
-                                route: item.route || drug.defaultUsage || '',
-                                qty: item.qty || String(drug.unit === '盒' ? 1 : 1),
-                              }
-                            : item,
-                        ),
+                        prev.map((item) => {
+                          if (item.key !== row.key) return item;
+                          const opts = buildDoseOptions(drug);
+                          const dose = item.dose || drug.defaultDosage || opts[1]?.value || opts[0]?.value || '';
+                          const freq = item.freq || drug.defaultFrequency || '';
+                          const route = item.route || drug.defaultUsage || '';
+                          const qty = calcBoxQty(dose, freq, item.days, drug) || item.qty || '1';
+                          return { ...item, drug, dose, freq, route, qty };
+                        }),
                       )
                     }
                   />
                   <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-5">
                     <label>
                       <span className={labelCls}>单次剂量</span>
-                      <input className={fieldCls} value={row.dose} onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, dose: e.target.value } : it)))} placeholder="如 0.2g / 1片" />
+                      {row.customDose ? (
+                        <div className="flex items-center gap-1">
+                          <input
+                            className={fieldCls}
+                            value={row.dose}
+                            placeholder="如 0.2g"
+                            onChange={(e) => {
+                              const dose = e.target.value;
+                              setDrugs((prev) => prev.map((it) => (it.key === row.key
+                                ? { ...it, dose, qty: calcBoxQty(dose, it.freq, it.days, it.drug) || it.qty }
+                                : it)));
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="shrink-0 text-[11px] text-teal-600"
+                            onClick={() => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, customDose: false } : it)))}
+                          >
+                            选择
+                          </button>
+                        </div>
+                      ) : (
+                        <select
+                          className={fieldCls}
+                          value={buildDoseOptions(row.drug).some((opt) => opt.value === row.dose) ? row.dose : ''}
+                          onChange={(e) => {
+                            if (e.target.value === '__custom') {
+                              setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, customDose: true, dose: '' } : it)));
+                              return;
+                            }
+                            const dose = e.target.value;
+                            setDrugs((prev) => prev.map((it) => (it.key === row.key
+                              ? { ...it, dose, qty: calcBoxQty(dose, it.freq, it.days, it.drug) || it.qty }
+                              : it)));
+                          }}
+                        >
+                          <option value="">请选择</option>
+                          {buildDoseOptions(row.drug).map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
+                          <option value="__custom">其他（手填）</option>
+                        </select>
+                      )}
                     </label>
                     <label>
                       <span className={labelCls}>频次</span>
-                      <select className={fieldCls} value={row.freq} onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, freq: e.target.value } : it)))}>
+                      <select
+                        className={fieldCls}
+                        value={row.freq}
+                        onChange={(e) => {
+                          const freq = e.target.value;
+                          setDrugs((prev) => prev.map((it) => (it.key === row.key
+                            ? { ...it, freq, qty: calcBoxQty(it.dose, freq, it.days, it.drug) || it.qty }
+                            : it)));
+                        }}
+                      >
                         <option value="">请选择</option>
                         {FREQ_OPTIONS.map((v) => <option key={v} value={v}>{v}</option>)}
                       </select>
@@ -584,11 +701,21 @@ export default function ConsultOrderComposer({
                     </label>
                     <label>
                       <span className={labelCls}>疗程（天）</span>
-                      <input className={fieldCls} value={row.days} onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, days: e.target.value } : it)))} />
+                      <input
+                        className={fieldCls}
+                        value={row.days}
+                        onChange={(e) => {
+                          const days = e.target.value;
+                          setDrugs((prev) => prev.map((it) => (it.key === row.key
+                            ? { ...it, days, qty: calcBoxQty(it.dose, it.freq, days, it.drug) || it.qty }
+                            : it)));
+                        }}
+                      />
                     </label>
                     <label>
                       <span className={labelCls}>数量{row.drug ? `（${row.drug.unit}）` : ''}</span>
                       <input className={fieldCls} value={row.qty} onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, qty: e.target.value } : it)))} />
+                      {row.qty && <span className="mt-0.5 block text-[10.5px] text-slate-400">按剂量×频次×疗程自动折算</span>}
                     </label>
                   </div>
                   <label className="mt-2 block">
