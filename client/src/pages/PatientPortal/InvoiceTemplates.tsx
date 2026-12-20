@@ -65,11 +65,11 @@ const MonitorSeal = ({ style }: { style?: React.CSSProperties }) => (
     aria-hidden
   >
     <defs>
-      <path id="fiscal-seal-arc-top" d="M 20,44 A 62,18 0 0 1 144,44" fill="none" />
-      <path id="fiscal-seal-arc-bottom" d="M 20,44 A 62,26 0 0 0 144,44" fill="none" />
+      <path id="fiscal-seal-arc-top" d="M 18,44 A 64,20 0 0 1 146,44" fill="none" />
+      <path id="fiscal-seal-arc-bottom" d="M 18,44 A 64,29 0 0 0 146,44" fill="none" />
     </defs>
     <ellipse cx="82" cy="44" rx="79" ry="42.5" fill="none" stroke="#c8161d" strokeWidth="3.2" />
-    <ellipse cx="82" cy="44" rx="67" ry="28" fill="none" stroke="#c8161d" strokeWidth="0.9" />
+    <ellipse cx="82" cy="44" rx="71.5" ry="35" fill="none" stroke="#c8161d" strokeWidth="2" />
     <text
       fill="#c8161d"
       fontSize="10.2"
@@ -83,7 +83,7 @@ const MonitorSeal = ({ style }: { style?: React.CSSProperties }) => (
     </text>
     <text
       x="82"
-      y="53"
+      y="52"
       textAnchor="middle"
       fill="#c8161d"
       fontSize="15"
