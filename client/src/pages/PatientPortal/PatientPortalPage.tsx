@@ -5895,7 +5895,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
             </div>
             {rxItems.map((item) => {
               const qty = Number(item.quantity || 0);
-              const unitPrice = Number(item.unitPrice || 0);
+              const unitPrice = Number(item.unitPrice || 0) || resolvePortalListedPrice(item.drugName);
               const amount = Number(item.subtotal || unitPrice * qty);
               return (
                 <div key={item.id} className="border-b border-[#f7f7f7] px-4 py-2.5 last:border-b-0">
