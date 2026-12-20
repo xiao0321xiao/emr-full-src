@@ -134,11 +134,11 @@ export default function OutpatientWorkstationPage() {
                 drugKey: String(drug.id || ''),
                 drugName: String(drug.name),
                 specLabel: [drug.spec, drug.packageSpec, drug.manufacturer].filter(Boolean).join(' · '),
-                dosage: String(row.dose || ''),
+                dosage: row.doseValue ? `${String(row.doseValue)}${String(row.doseUnit || '')}` : String(row.dose || ''),
                 frequency: String(row.freq || ''),
                 route: String(row.route || ''),
                 quantity: qty,
-                unit: String(drug.unit || '盒'),
+                unit: String(row.qtyUnit || drug.unit || '盒'),
                 unitPrice,
                 subtotal: Number((qty * unitPrice).toFixed(2)),
                 durationDays: Number(row.days) || undefined,
@@ -179,13 +179,14 @@ export default function OutpatientWorkstationPage() {
           if (kind === 'surgery') {
             const surgery = (payload.surgery || {}) as Record<string, unknown>;
             if (surgery.name) {
+              const surgeryPrice = Number(surgery.price) || 0;
               items.push({
                 drugName: `【手术】${String(surgery.name)}`,
                 quantity: 1,
                 unit: '例',
-                unitPrice: 0,
-                subtotal: 0,
-                remark: [surgery.anesthesia, surgery.surgeon, surgery.date].filter(Boolean).join(' · '),
+                unitPrice: surgeryPrice,
+                subtotal: surgeryPrice,
+                remark: [surgery.anesthesia, surgery.surgeon, surgery.anesthetist, surgery.date].filter(Boolean).join(' · '),
               });
             }
           }

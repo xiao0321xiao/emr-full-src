@@ -13,6 +13,7 @@ export interface SurgeryEntry {
   key: string;         // 唯一键，如 'icd9:00.01' 或 'icd10pcs:0016070'
   chapter?: string;    // 章节
   grade?: string;      // 级别（ICD-9-CM-3才有）
+  price?: number;      // 参考价格（元），部分条目才有
   nameEn?: string;     // 英文名（ICD-10-PCS才有）
 }
 
@@ -26,6 +27,7 @@ interface Icd9Cm3Raw {
   class: string;
   pinyin: string;
   source: string;
+  price?: number;
 }
 
 // === ICD-10-PCS JSON 原始结构 ===
@@ -93,6 +95,7 @@ export function loadSurgeryIcd9(): Promise<SurgeryEntry[]> {
         key: `icd9:${item.code}`,
         chapter: item.chapter,
         grade: item.level,
+        price: item.price,
       }));
       icd9LoadingPromise = null;
       return cachedIcd9;

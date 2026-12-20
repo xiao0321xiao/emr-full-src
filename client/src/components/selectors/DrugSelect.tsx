@@ -102,6 +102,21 @@ interface DrugSelectMultiProps extends DrugSelectBaseProps {
 type DrugSelectProps = DrugSelectSingleProps | DrugSelectMultiProps;
 
 /**
+ * 医保库条目本身不带价格，选药后若价格恒为 0，处方总额就会是 0、患者端无法缴费。
+ * 先按通用名在本院药品规格库里找同规格价格，找不到再用同通用名的最低有效价兜底。
+ */
+function resolveNhsaDrugPrice(d: NhsaDrugItem): number {
+  const name = String(d.genericName || '').trim();
+  if (!name) return 0;
+  const candidates = DRUG_SPEC_LIST.filter((item) => String(item.genericName || '').trim() === name);
+  if (candidates.length === 0) return 0;
+  const specText = String(d.spec || '').replace(/\s/g, '');
+  const exact = candidates.find((item) => String(item.spec || '').replace(/\s/g, '') === specText);
+  const picked = exact || candidates.find((item) => Number(item.price) > 0) || candidates[0];
+  return Number(picked?.price) || 0;
+}
+
+/**
  * 将医保库药品转换为 DrugSpecItem 格式（兼容核心字段）
  */
 function nhsaDrugToDrugSpec(d: NhsaDrugItem): DrugSpecItem {
@@ -114,7 +129,7 @@ function nhsaDrugToDrugSpec(d: NhsaDrugItem): DrugSpecItem {
     packageSpec: '',
     manufacturer: d.manufacturer,    // 厂家
     unit: '盒',
-    price: 0,
+    price: resolveNhsaDrugPrice(d),
     stock: 0,
     defaultUsage: '',
     defaultFrequency: '',

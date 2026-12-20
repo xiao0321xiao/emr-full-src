@@ -49,25 +49,33 @@ const CONDITIONS = [
 interface DrugRow {
   key: string;
   drug: DrugSpecItem | null;
-  dose: string;
-  customDose?: boolean;
+  doseValue: string;
+  doseUnit: string;
   freq: string;
   route: string;
   days: string;
   qty: string;
+  qtyUnit: string;
   note: string;
 }
 
 const emptyDrugRow = (): DrugRow => ({
   key: `r_${Math.random().toString(36).slice(2, 9)}`,
   drug: null,
-  dose: '',
+  doseValue: '',
+  doseUnit: 'mg',
   freq: '',
   route: '',
   days: '7',
   qty: '',
+  qtyUnit: '盒',
   note: '',
 });
+
+/** 单次剂量可选单位 */
+const DOSE_UNITS = ['mg', 'g', 'ml', 'μg', 'IU', '片', '粒', '袋', '支', '滴', '喷'];
+/** 数量可选单位 */
+const QTY_UNITS = ['盒', '瓶', '支', '袋', '板', '包'];
 
 /** 频次 → 每日折算次数（隔日=0.5，每周=1/7，必要时不折算） */
 const FREQ_DAILY: Record<string, number> = {
@@ -103,17 +111,14 @@ function parseDrugStrength(spec?: string, packageSpec?: string) {
   return { strength, strengthUnit, perBox, perUnit };
 }
 
-/** 单次剂量下拉选项：常用 0.5 / 1 / 1.5 / 2 个制剂单位，并给出等量含量 */
-function buildDoseOptions(drug: DrugSpecItem | null): { value: string; label: string }[] {
-  const { strength, strengthUnit, perUnit } = parseDrugStrength(drug?.spec, drug?.packageSpec);
-  return [0.5, 1, 1.5, 2].map((n) => {
-    const amount = strength > 0 ? Number((strength * n).toFixed(3)) : 0;
-    const amountText = amount > 0 ? `${amount}${strengthUnit}` : '';
-    return {
-      value: amountText || `${n}${perUnit}`,
-      label: amountText ? `${amountText}（${n}${perUnit}）` : `${n}${perUnit}`,
-    };
-  });
+/** 选中药品后，按规格给出默认单次剂量数值与单位（如 0.25g/片 → 250 + mg） */
+function defaultDoseFromDrug(drug: DrugSpecItem | null): { value: string; unit: string } {
+  const { strength, strengthUnit } = parseDrugStrength(drug?.spec, drug?.packageSpec);
+  if (strength > 0) {
+    const rounded = Number(strength.toFixed(3));
+    return { value: String(rounded), unit: strengthUnit === 'μg' ? 'μg' : strengthUnit };
+  }
+  return { value: '', unit: 'mg' };
 }
 
 /** 按 单次剂量 × 频次 × 疗程 ÷ 每盒数量 折算盒数（向上取整，至少 1 盒） */
@@ -195,9 +200,11 @@ export default function ConsultOrderComposer({
   const [treatNote, setTreatNote] = useState('');
   /* 手术 */
   const [surgeryName, setSurgeryName] = useState('');
+  const [surgeryPrice, setSurgeryPrice] = useState('');
   const [surgeryDate, setSurgeryDate] = useState('');
   const [anesthesia, setAnesthesia] = useState('');
   const [surgeon, setSurgeon] = useState('');
+  const [anesthetist, setAnesthetist] = useState('');
   const [surgeryNote, setSurgeryNote] = useState('');
   /* 检查 */
   const [examIds, setExamIds] = useState<string[]>([]);
@@ -357,11 +364,12 @@ export default function ConsultOrderComposer({
 
     if (kind === 'drug') {
       const lines = drugs
-        .filter((row) => row.drug || row.dose || row.note)
+        .filter((row) => row.drug || row.doseValue || row.note)
         .map((row, index) => {
           const d = row.drug;
           const title = d ? `${d.genericName}${d.dose === d.genericName ? '' : ''}（${d.brandName}） ${d.spec}×${d.packageSpec}` : '自定义用药';
-          const usage = [row.route, row.dose, row.freq, row.days ? `共${row.days}天` : '', row.qty ? `数量${row.qty}${d?.unit || ''}` : '']
+          const doseText = row.doseValue ? `${row.doseValue}${row.doseUnit}` : '';
+          const usage = [row.route, doseText, row.freq, row.days ? `共${row.days}天` : '', row.qty ? `数量${row.qty}${row.qtyUnit || d?.unit || ''}` : '']
             .filter(Boolean)
             .join(' / ');
           return `${index + 1}. ${title}${usage ? `\n   用法：${usage}` : ''}${row.note ? `\n   备注：${row.note}` : ''}`;
@@ -420,9 +428,11 @@ export default function ConsultOrderComposer({
         ...head,
         '————————————',
         `拟施手术/操作：${surgeryName.trim()}`,
+        surgeryPrice.trim() ? `参考价格：¥${Number(surgeryPrice).toFixed(2)}` : '',
         surgeryDate ? `拟手术日期：${surgeryDate}` : '',
         anesthesia ? `麻醉方式：${anesthesia}` : '',
         surgeon.trim() ? `术者：${surgeon.trim()}` : '',
+        anesthetist.trim() ? `麻醉医师：${anesthetist.trim()}` : '',
         surgeryNote.trim() ? `备注：${surgeryNote.trim()}` : '',
         `申请医师：${patient.doctorName || '医生'}`,
         `申请时间：${nowText()}`,
@@ -540,7 +550,7 @@ export default function ConsultOrderComposer({
               return { id: row.itemId, name: row.name, times: row.times, freq: row.freq, note: row.note, price: hit?.price, unit: hit?.unit };
             })
           : undefined,
-      surgery: kind === 'surgery' ? { name: surgeryName, date: surgeryDate, anesthesia, surgeon, note: surgeryNote } : undefined,
+      surgery: kind === 'surgery' ? { name: surgeryName, price: surgeryPrice.trim() ? Number(surgeryPrice) : undefined, date: surgeryDate, anesthesia, surgeon, anesthetist, note: surgeryNote } : undefined,
       cert:
         kind === 'cert'
           ? {
@@ -621,60 +631,47 @@ export default function ConsultOrderComposer({
                       setDrugs((prev) =>
                         prev.map((item) => {
                           if (item.key !== row.key) return item;
-                          const opts = buildDoseOptions(drug);
-                          const dose = item.dose || drug.defaultDosage || opts[1]?.value || opts[0]?.value || '';
+                          const preset = defaultDoseFromDrug(drug);
+                          const doseValue = item.doseValue || preset.value;
+                          const doseUnit = item.doseValue ? item.doseUnit : preset.unit;
                           const freq = item.freq || drug.defaultFrequency || '';
                           const route = item.route || drug.defaultUsage || '';
-                          const qty = calcBoxQty(dose, freq, item.days, drug) || item.qty || '1';
-                          return { ...item, drug, dose, freq, route, qty };
+                          const qty = calcBoxQty(`${doseValue}${doseUnit}`, freq, item.days, drug) || item.qty || '1';
+                          const qtyUnit = item.qtyUnit || drug.unit || '盒';
+                          return { ...item, drug, doseValue, doseUnit, freq, route, qty, qtyUnit };
                         }),
                       )
                     }
                   />
                   <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-5">
                     <label>
-                      <span className={labelCls}>单次剂量</span>
-                      {row.customDose ? (
-                        <div className="flex items-center gap-1">
-                          <input
-                            className={fieldCls}
-                            value={row.dose}
-                            placeholder="如 0.2g"
-                            onChange={(e) => {
-                              const dose = e.target.value;
-                              setDrugs((prev) => prev.map((it) => (it.key === row.key
-                                ? { ...it, dose, qty: calcBoxQty(dose, it.freq, it.days, it.drug) || it.qty }
-                                : it)));
-                            }}
-                          />
-                          <button
-                            type="button"
-                            className="shrink-0 text-[11px] text-teal-600"
-                            onClick={() => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, customDose: false } : it)))}
-                          >
-                            选择
-                          </button>
-                        </div>
-                      ) : (
-                        <select
-                          className={fieldCls}
-                          value={buildDoseOptions(row.drug).some((opt) => opt.value === row.dose) ? row.dose : ''}
+                      <span className={labelCls}>每次剂量</span>
+                      <div className="flex items-stretch gap-1">
+                        <input
+                          className={`${fieldCls} flex-1`}
+                          inputMode="decimal"
+                          value={row.doseValue}
+                          placeholder="数值"
                           onChange={(e) => {
-                            if (e.target.value === '__custom') {
-                              setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, customDose: true, dose: '' } : it)));
-                              return;
-                            }
-                            const dose = e.target.value;
+                            const doseValue = e.target.value.replace(/[^\d.]/g, '');
                             setDrugs((prev) => prev.map((it) => (it.key === row.key
-                              ? { ...it, dose, qty: calcBoxQty(dose, it.freq, it.days, it.drug) || it.qty }
+                              ? { ...it, doseValue, qty: calcBoxQty(`${doseValue}${it.doseUnit}`, it.freq, it.days, it.drug) || it.qty }
+                              : it)));
+                          }}
+                        />
+                        <select
+                          className={`${fieldCls} w-[62px] shrink-0 px-1`}
+                          value={row.doseUnit}
+                          onChange={(e) => {
+                            const doseUnit = e.target.value;
+                            setDrugs((prev) => prev.map((it) => (it.key === row.key
+                              ? { ...it, doseUnit, qty: calcBoxQty(`${it.doseValue}${doseUnit}`, it.freq, it.days, it.drug) || it.qty }
                               : it)));
                           }}
                         >
-                          <option value="">请选择</option>
-                          {buildDoseOptions(row.drug).map((opt) => <option key={opt.value} value={opt.value}>{opt.label}</option>)}
-                          <option value="__custom">其他（手填）</option>
+                          {DOSE_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
                         </select>
-                      )}
+                      </div>
                     </label>
                     <label>
                       <span className={labelCls}>频次</span>
@@ -684,7 +681,7 @@ export default function ConsultOrderComposer({
                         onChange={(e) => {
                           const freq = e.target.value;
                           setDrugs((prev) => prev.map((it) => (it.key === row.key
-                            ? { ...it, freq, qty: calcBoxQty(it.dose, freq, it.days, it.drug) || it.qty }
+                            ? { ...it, freq, qty: calcBoxQty(`${it.doseValue}${it.doseUnit}`, freq, it.days, it.drug) || it.qty }
                             : it)));
                         }}
                       >
@@ -703,19 +700,34 @@ export default function ConsultOrderComposer({
                       <span className={labelCls}>疗程（天）</span>
                       <input
                         className={fieldCls}
+                        inputMode="numeric"
                         value={row.days}
                         onChange={(e) => {
-                          const days = e.target.value;
+                          const days = e.target.value.replace(/[^\d]/g, '');
                           setDrugs((prev) => prev.map((it) => (it.key === row.key
-                            ? { ...it, days, qty: calcBoxQty(it.dose, it.freq, days, it.drug) || it.qty }
+                            ? { ...it, days, qty: calcBoxQty(`${it.doseValue}${it.doseUnit}`, it.freq, days, it.drug) || it.qty }
                             : it)));
                         }}
                       />
                     </label>
                     <label>
-                      <span className={labelCls}>数量{row.drug ? `（${row.drug.unit}）` : ''}</span>
-                      <input className={fieldCls} value={row.qty} onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, qty: e.target.value } : it)))} />
-                      {row.qty && <span className="mt-0.5 block text-[10.5px] text-slate-400">按剂量×频次×疗程自动折算</span>}
+                      <span className={labelCls}>数量</span>
+                      <div className="flex items-stretch gap-1">
+                        <input
+                          className={`${fieldCls} flex-1`}
+                          inputMode="numeric"
+                          value={row.qty}
+                          onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, qty: e.target.value.replace(/[^\d]/g, '') } : it)))}
+                        />
+                        <select
+                          className={`${fieldCls} w-[62px] shrink-0 px-1`}
+                          value={row.qtyUnit}
+                          onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, qtyUnit: e.target.value } : it)))}
+                        >
+                          {QTY_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
+                        </select>
+                      </div>
+                      <span className="mt-0.5 block text-[10.5px] text-slate-400">按 每次剂量×频次×疗程 自动折算</span>
                     </label>
                   </div>
                   <label className="mt-2 block">
@@ -829,7 +841,31 @@ export default function ConsultOrderComposer({
             <div className="space-y-2.5">
               <label className="block">
                 <span className={labelCls}>拟施手术/操作<span className="ml-0.5 text-rose-500">*</span></span>
-                <SurgerySelect value={surgeryName} onChange={(item) => setSurgeryName((item as SurgeryItem).name || '')} enableModal allowCreate />
+                <SurgerySelect
+                  value={surgeryName}
+                  onChange={(item) => {
+                    const picked = item as SurgeryItem;
+                    setSurgeryName(picked?.name || '');
+                    setSurgeryPrice(typeof picked?.price === 'number' && picked.price > 0 ? String(picked.price) : '');
+                  }}
+                  enableModal
+                  allowCreate
+                />
+                {surgeryName && (
+                  <div className="mt-1.5 flex items-center gap-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11.5px] text-slate-500">
+                    <span className="shrink-0">参考价格</span>
+                    <div className="relative flex-1">
+                      <span className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[12px] text-slate-400">¥</span>
+                      <input
+                        className="w-full rounded-md border border-slate-200 bg-white py-1 pl-5 pr-2 text-right text-[13px] font-medium text-teal-700 outline-none focus:border-teal-400"
+                        inputMode="decimal"
+                        value={surgeryPrice}
+                        onChange={(e) => setSurgeryPrice(e.target.value.replace(/[^\d.]/g, ''))}
+                        placeholder="未定价，可手填"
+                      />
+                    </div>
+                  </div>
+                )}
               </label>
               <div className="grid grid-cols-2 gap-2">
                 <label>
@@ -844,10 +880,16 @@ export default function ConsultOrderComposer({
                   </select>
                 </label>
               </div>
-              <label className="block">
-                <span className={labelCls}>术者</span>
-                <input className={fieldCls} value={surgeon} onChange={(e) => setSurgeon(e.target.value)} placeholder="主刀医师" />
-              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <label>
+                  <span className={labelCls}>术者</span>
+                  <DoctorSelect value={surgeon} onChange={(doctor) => setSurgeon(doctor?.name || '')} placeholder="选择主刀医师" />
+                </label>
+                <label>
+                  <span className={labelCls}>麻醉医师</span>
+                  <DoctorSelect value={anesthetist} onChange={(doctor) => setAnesthetist(doctor?.name || '')} preferredDept="麻醉科" placeholder="选择麻醉医师" />
+                </label>
+              </div>
               <label className="block">
                 <span className={labelCls}>备注</span>
                 <textarea className={`${fieldCls} resize-none`} rows={2} value={surgeryNote} onChange={(e) => setSurgeryNote(e.target.value)} placeholder="术前评估要求、禁食禁饮时间等" />
