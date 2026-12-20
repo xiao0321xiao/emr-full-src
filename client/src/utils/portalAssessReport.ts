@@ -256,7 +256,7 @@ const buildRiskScale = (options: PortalReportOptions): string => {
 const buildSingleScale = (options: PortalReportOptions): string => {
   const item = options.items[0];
   const itemName = String(item.scaleName || '');
-  if (/暴力/.test(itemName) && /自杀/.test(itemName) && /外走/.test(itemName)) {
+  if (item.scaleKey === 'vsr_risk' || (/暴力/.test(itemName) && /自杀/.test(itemName) && /外走/.test(itemName))) {
     return buildRiskScale(options);
   }
   const scale = findScale(item.scaleKey, item.scaleName);
