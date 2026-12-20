@@ -358,7 +358,7 @@ export default function HospitalNavPage() {
             }}
           />
           <div className="relative flex flex-col gap-6 md:flex-row md:items-center">
-            <div className="flex min-w-0 items-center gap-5">
+            <div className="flex min-w-0 flex-1 items-center gap-5">
               <div className="relative shrink-0">
                 <span className="absolute -inset-3 rounded-full bg-blue-200/40 blur-xl" aria-hidden="true" />
                 <Image
@@ -389,7 +389,7 @@ export default function HospitalNavPage() {
                 </div>
               </div>
             </div>
-            <div className="flex flex-1 flex-col items-start gap-3 md:items-end">
+            <div className="flex w-full shrink-0 flex-col items-start gap-3 md:ml-auto md:w-auto md:items-end">
               <Link
                 to="/"
                 className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"

@@ -115,6 +115,8 @@ interface InternetHospitalProps {
   initialService?: IhService;
   /* 从患者端底部「就诊记录」进来时，直接落到就诊记录整页 */
   initialView?: IhView;
+  /* 互联网医院内部底部导航的「首页」：回到患者端大首页，而不是只回到专区首页 */
+  onOpenHome?: () => void;
 }
 
 type IhView = 'home' | 'dept' | 'deptIntro' | 'notice' | 'doctors' | 'doctor' | 'quick' | 'form' | 'done' | 'records' | 'mine' | 'chat';
@@ -252,7 +254,7 @@ const IH_EXTRA_DEPARTMENTS = [
   '疼痛科', '营养科', '病理科', '核医学科',
 ];
 
-export default function InternetHospitalPage({ patient, onBack, onOpenReports, onOpenPrescriptions, initialService, initialView }: InternetHospitalProps) {
+export default function InternetHospitalPage({ patient, onBack, onOpenReports, onOpenPrescriptions, initialService, initialView, onOpenHome }: InternetHospitalProps) {
   const { doctors: rawDoctors } = useDoctors();
   const IH_VIEW_KEYS: IhView[] = ['home', 'dept', 'deptIntro', 'notice', 'doctors', 'doctor', 'quick', 'form', 'done', 'records', 'mine', 'chat'];
   const [view, setViewRaw] = useState<IhView>(() => {
@@ -435,9 +437,18 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
           <button
             key={item.key}
             type="button"
-            onClick={() => { if (active !== item.key) setView(item.key); }}
+            onClick={() => {
+              /* 「首页」统一回患者端大首页，专区首页只做互联网医院内部页面 */
+              if (item.key === 'home') {
+                if (onOpenHome) onOpenHome();
+                else if (active !== 'home') setView('home');
+                return;
+              }
+              if (active === item.key) return;
+              setView(item.key);
+            }}
             className="flex flex-col items-center gap-[3px] py-[6px] text-[10.5px]"
-            style={{ color: active === item.key ? TEAL : '#8a94a6' }}
+            style={{ color: item.key !== 'home' && active === item.key ? TEAL : '#8a94a6' }}
           >
             {item.icon}
             {item.label}
@@ -1071,8 +1082,9 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
         if (merged) setActiveThread(merged);
         setChatText('');
         setChatImage('');
-      } catch {
-        showToast('发送失败，请检查网络后重试');
+      } catch (error) {
+        const serverMsg = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
+        showToast(typeof serverMsg === 'string' && serverMsg ? serverMsg : '发送失败，请检查网络后重试');
       } finally {
         setChatSending(false);
       }
