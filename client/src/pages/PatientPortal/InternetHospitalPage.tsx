@@ -47,6 +47,10 @@ import ihGGjyl from '@client/src/assets/patient-portal/ih/ih2_g_gjyl.png';
 import ihGZxf from '@client/src/assets/patient-portal/ih/ih2_g_zxf.png';
 import ihGYyzx from '@client/src/assets/patient-portal/ih/ih2_g_yyzx.png';
 import ihGMbgl from '@client/src/assets/patient-portal/ih/ih2_g_mbgl.png';
+import ihGKffz from '@client/src/assets/patient-portal/ih/ih2_g_kffz.png';
+import ihGBgdb from '@client/src/assets/patient-portal/ih/ih2_g_bgdb.png';
+import ihGZndz from '@client/src/assets/patient-portal/ih/ih2_g_zndz.png';
+import ihGYjyy from '@client/src/assets/patient-portal/ih/ih2_g_yjyy.png';
 import ihWZheng from '@client/src/assets/patient-portal/ih/w_zheng.jpg';
 import ihWRuyuan from '@client/src/assets/patient-portal/ih/w_ruyuan.jpg';
 import ihWChongzhi from '@client/src/assets/patient-portal/ih/w_chongzhi.jpg';
@@ -205,29 +209,24 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   /* 须知页底部勾选框：未勾选不允许进入病情描述 */
   const [noticeAccepted, setNoticeAccepted] = useState(false);
 
-  const doctors = rawDoctors as unknown as IhDoctor[];
+  /* 互联网医院只展示本院真实在岗医生（与挂号端白名单一致），屏蔽接口里的合成医生 */
+  const doctors = useMemo(
+    () => (rawDoctors as unknown as IhDoctor[]).filter((doctor) => ['乐可', '黄昕柔', '小乖'].includes(doctor.name)),
+    [rawDoctors],
+  );
 
-  /* 科室聚合：按医生所属科室分组，过滤掉空科室 */
+  /* 科室聚合：本院为精神专科医院，科室列表统一收敛为「精神病学科」 */
   const departments = useMemo(() => {
-    const map = new Map<string, number>();
-    for (const doctor of doctors) {
-      const dept = normalizeDeptName(doctor.department);
-      map.set(dept, (map.get(dept) || 0) + 1);
-    }
-    return Array.from(map.entries())
-      .map(([name, count]) => ({ name, count }))
-      .sort((a, b) => {
-        /* 本院是精神专科医院：精神/心理相关科室置顶，其余按医生数排序 */
-        const psychRe = /精神|心理|心身|睡眠|焦虑|抑郁/;
-        const pa = psychRe.test(a.name) ? 0 : 1;
-        const pb = psychRe.test(b.name) ? 0 : 1;
-        if (pa !== pb) return pa - pb;
-        return b.count - a.count;
-      });
+    const count = doctors.filter((doctor) => /精神|心理/.test(normalizeDeptName(doctor.department))).length;
+    return count > 0 ? [{ name: '精神病学科', count }] : [];
   }, [doctors]);
 
   const deptDoctors = useMemo(() => {
-    const list = doctors.filter((doctor) => normalizeDeptName(doctor.department) === activeDept);
+    const list = doctors.filter((doctor) => {
+      const raw = normalizeDeptName(doctor.department);
+      if (activeDept === '精神病学科') return /精神|心理/.test(raw);
+      return raw === activeDept;
+    });
     const kw = keyword.trim();
     if (!kw) return list;
     return list.filter((doctor) =>
@@ -338,17 +337,20 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     ];
     const clinicEntries: Array<{ key: string; label: string; img: string; onClick: () => void }> = [
       { key: 'zjtd', label: '专家团队', img: ihGZjtd, onClick: () => openService('consult') },
-      { key: 'kf', label: '图文咨询', img: ihIcKf, onClick: () => openService('consult') },
-      { key: 'zj', label: '医院制剂', img: ihGZyzyj, onClick: () => showToast('医院制剂暂未开放线上开具，请到院自取') },
-      { key: 'zd', label: '自助开单', img: ihGZzkd, onClick: () => openService('self-order') },
-      { key: 'bg', label: '报告查询', img: ihGBgcx, onClick: () => openService('reports') },
-      { key: 'cf', label: '我的处方', img: ihGWdcf, onClick: () => (onOpenPrescriptions ? onOpenPrescriptions() : showToast('暂无处方信息')) },
-      { key: 'hl', label: '护理服务', img: ihGTjzx, onClick: () => openService('nursing') },
-      { key: 'jnjf', label: '自助缴费', img: ihGJf, onClick: () => showToast('缴费请在患者端首页「门诊缴费」办理') },
-      { key: 'gjy', label: '国际医疗', img: ihGGjyl, onClick: () => openService('consult') },
+      { key: 'kffz', label: '图文复诊', img: ihGKffz, onClick: () => openService('followup') },
+      { key: 'zyzj', label: '医院制剂', img: ihGZyzyj, onClick: () => showToast('医院制剂暂未开放线上开具，请到院自取') },
+      { key: 'zzkd', label: '自助开单', img: ihGZzkd, onClick: () => openService('self-order') },
+      { key: 'gjyl', label: '国际医疗', img: ihGGjyl, onClick: () => openService('consult') },
       { key: 'zxf', label: '在线续方', img: ihGZxf, onClick: () => showToast('在线续方：请在同科室复诊时由医生开具') },
+      { key: 'jf', label: '缴费', img: ihGJf, onClick: () => showToast('缴费请在患者端首页「门诊缴费」办理') },
+      { key: 'bgcx', label: '报告查询', img: ihGBgcx, onClick: () => openService('reports') },
+      { key: 'wdcf', label: '我的处方', img: ihGWdcf, onClick: () => (onOpenPrescriptions ? onOpenPrescriptions() : showToast('暂无处方信息')) },
+      { key: 'tjzx', label: '体检中心', img: ihGTjzx, onClick: () => showToast('体检中心：请到院体检中心前台登记') },
       { key: 'yyzx', label: '用药咨询', img: ihGYyzx, onClick: () => openService('consult') },
       { key: 'mbgl', label: '慢病管理', img: ihGMbgl, onClick: () => openService('consult') },
+      { key: 'bgdb', label: '报告对比', img: ihGBgdb, onClick: () => showToast('报告对比：选择两次检验报告即可对比指标变化') },
+      { key: 'zndz', label: '智能导诊', img: ihGZndz, onClick: () => showToast('智能导诊：请描述症状，系统将推荐就诊科室') },
+      { key: 'yjyy', label: '医技预约', img: ihGYjyy, onClick: () => showToast('医技预约：CT、核磁、超声等项目请到院预约') },
     ];
     const inpatientEntries: Array<{ key: string; label: string; img: string }> = [
       { key: 'zheng', label: '住院证信息', img: ihWZheng },
@@ -679,245 +681,281 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     );
   }
 
-  /* ---------------- 科室列表（对齐录屏：搜索 + 专家团队/科室/医生 三 tab） ---------------- */
   if (view === 'dept') {
+    /* 湘雅二院版「科室列表」：搜索 + 曾就诊医生 + 左侧科室树 / 右侧科室入口 */
     const kw = keyword.trim();
-    const deptRows = departments.filter((item) => !kw || item.name.includes(kw));
-    const doctorRows = doctors.filter((doctor) => !kw
-      || `${doctor.name}${doctor.title || ''}${doctor.specialty || ''}`.includes(kw));
-    const expertRows = (famousDoctors.length ? famousDoctors : doctors).slice(0, 20);
-    const tabBtn = (key: 'expert' | 'dept' | 'doctor', label: string) => (
-      <button
-        key={key}
-        type="button"
-        onClick={() => setDeptTab(key)}
-        className="relative flex-1 pb-2 pt-2 text-center"
-        style={{ color: deptTab === key ? '#1f2937' : '#8a94a6', fontSize: 15, fontWeight: deptTab === key ? 600 : 400 }}
-      >
-        {label}
-        {deptTab === key && (
-          <span
-            className="absolute left-1/2 -translate-x-1/2"
-            style={{ bottom: 0, width: 28, height: 3, borderRadius: 2, background: TEAL }}
-          />
-        )}
-      </button>
-    );
+    const deptOptions = departments.filter((item) => !kw || item.name.includes(kw));
+    const visitedDoctors = (famousDoctors.length ? famousDoctors : doctors)
+      .filter((doctor) => !kw || `${doctor.name}${normalizeDeptName(doctor.department)}`.includes(kw))
+      .slice(0, 6);
+    const currentDeptName = activeDept && deptOptions.some((item) => item.name === activeDept)
+      ? activeDept
+      : (deptOptions[0]?.name || '');
+    const currentDeptDoctors = doctors.filter((doctor) => {
+      const raw = normalizeDeptName(doctor.department);
+      return currentDeptName === '精神病学科' ? /精神|心理/.test(raw) : raw === currentDeptName;
+    });
     return (
       <div className="patient-portal min-h-screen bg-white text-slate-800">
         <div className="mx-auto min-h-screen bg-white" style={{ maxWidth: 460, margin: '0 auto' }}>
-          <div className="sticky top-0 z-30" style={{ background: 'linear-gradient(165deg,#4fd2c6 0%,#31bfb4 45%,#1faea3 100%)' }}>
-            <div className="flex items-center px-2 text-white" style={{ height: 46 }}>
-              <button type="button" onClick={() => setView('home')} className="flex items-center justify-center" style={{ width: 36, height: 36 }}>
-                <ArrowLeft size={20} />
-              </button>
-              <div className="flex-1 text-center" style={{ fontSize: 17 }}>科室列表</div>
-              <div style={{ width: 36 }} />
+          <div className="sticky top-0 z-30 flex items-center bg-white" style={{ height: 46, borderBottom: '1px solid #f0f2f5' }}>
+            <button type="button" onClick={() => setView('home')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#333' }}>
+              <ArrowLeft size={20} />
+            </button>
+            <div className="flex-1 text-center" style={{ fontSize: 17, fontWeight: 500, color: '#1a1a1a' }}>科室列表</div>
+            <div style={{ width: 44 }} />
+          </div>
+
+          <div className="px-3 py-3" style={{ background: '#f7f8fa' }}>
+            <div className="flex items-center gap-2 bg-white px-3" style={{ height: 44, borderRadius: 8, border: '1px solid #eceff3' }}>
+              <Search size={16} style={{ color: '#b6bec9' }} />
+              <input
+                value={keyword}
+                onChange={(event) => setKeyword(event.target.value)}
+                placeholder="搜索医生或科室"
+                className="h-full flex-1 bg-transparent outline-none placeholder:text-[#b6bec9]"
+                style={{ fontSize: 14 }}
+              />
             </div>
+          </div>
+
+          {visitedDoctors.length > 0 && (
             <div className="px-3 pb-3">
-              <div className="flex items-center gap-2 bg-white px-3" style={{ height: 36, borderRadius: 4 }}>
-                <Search size={15} className="text-[#9aa4b2]" />
-                <input
-                  value={keyword}
-                  onChange={(event) => setKeyword(event.target.value)}
-                  placeholder="请输入科室/医生名称"
-                  className="h-full flex-1 bg-transparent outline-none placeholder:text-[#aab2bd]"
-                  style={{ fontSize: 13 }}
-                />
+              <div style={{ fontSize: 14.5, color: '#333', fontWeight: 500 }}>曾就诊医生</div>
+              <div className="mt-2 flex flex-wrap gap-3">
+                {visitedDoctors.map((doctor) => (
+                  <button
+                    key={`visit-${doctor.id}`}
+                    type="button"
+                    onClick={() => { setActiveDept('精神病学科'); pickDoctor(doctor); }}
+                    className="text-white"
+                    style={{ minWidth: 104, height: 36, padding: '0 16px', borderRadius: 4, background: '#3cb9ae', fontSize: 15 }}
+                  >
+                    {doctor.name}
+                  </button>
+                ))}
               </div>
             </div>
-          </div>
-
-          <div className="flex items-center border-b border-[#eef1f4] px-2">
-            {tabBtn('expert', '专家团队')}
-            {tabBtn('dept', '科室')}
-            {tabBtn('doctor', '医生')}
-          </div>
-
-          {deptTab === 'dept' && (
-            <div>
-              {deptRows.map((item) => (
-                <button
-                  key={item.name}
-                  type="button"
-                  onClick={() => pickDept(item.name)}
-                  className="flex w-full items-center justify-between border-b border-[#f2f4f6] px-4 text-left"
-                  style={{ height: 46 }}
-                >
-                  <span style={{ fontSize: 14.5, color: '#1f2937' }}>{item.name}</span>
-                  <span className="flex items-center gap-1 text-[#c3cad4]" style={{ fontSize: 11.5 }}>
-                    {item.count} 位医生
-                    <ChevronRight size={14} />
-                  </span>
-                </button>
-              ))}
-              {deptRows.length === 0 && (
-                <div className="py-14 text-center text-[12.5px] text-[#9aa4b2]">没有匹配的科室</div>
-              )}
-            </div>
           )}
 
-          {(deptTab === 'expert' || deptTab === 'doctor') && (
-            <div>
-              {(deptTab === 'expert' ? expertRows : doctorRows).map((doctor) => (
-                <div key={doctor.id} className="flex items-start gap-3 border-b border-[#f2f4f6] px-4 py-3">
-                  <button type="button" onClick={() => pickDoctor(doctor)} className="flex min-w-0 flex-1 items-start gap-3 text-left">
-                    {doctor.avatar ? (
-                      <img src={doctor.avatar} alt="" style={{ width: 44, height: 44, borderRadius: 22, objectFit: 'cover' }} />
-                    ) : (
-                      <span className="flex items-center justify-center text-[13px] text-[#0f9c93]" style={{ width: 44, height: 44, borderRadius: 22, background: TEAL_LIGHT }}>
-                        {doctor.name?.slice(0, 1)}
-                      </span>
+          <div className="flex" style={{ borderTop: '1px solid #f0f2f5', minHeight: 380 }}>
+            <div className="shrink-0 overflow-y-auto" style={{ width: 148, background: '#f5f5f5' }}>
+              {deptOptions.map((item) => {
+                const selected = item.name === currentDeptName;
+                return (
+                  <button
+                    key={item.name}
+                    type="button"
+                    onClick={() => { setActiveDept(item.name); setActiveDoctor(null); }}
+                    className="relative flex w-full items-center px-4 text-left"
+                    style={{
+                      minHeight: 56,
+                      fontSize: 15,
+                      color: selected ? '#2bb3a8' : '#333',
+                      background: selected ? '#fff' : 'transparent',
+                      fontWeight: selected ? 500 : 400,
+                    }}
+                  >
+                    {selected && (
+                      <span className="absolute left-0 top-1/2 -translate-y-1/2" style={{ width: 3, height: 20, borderRadius: 2, background: '#2bb3a8' }} />
                     )}
-                    <div className="min-w-0 flex-1">
-                      <div style={{ fontSize: 15, color: '#1f2937' }}>
-                        {doctor.name}
-                        <span className="ml-2" style={{ fontSize: 12, color: '#5b6472' }}>{doctor.title}</span>
-                      </div>
-                      <div className="mt-[3px] truncate" style={{ fontSize: 12, color: '#5b6472' }}>
-                        {normalizeDeptName(doctor.department)}
-                      </div>
-                      <div className="mt-[3px] line-clamp-2" style={{ fontSize: 11.5, lineHeight: 1.6, color: '#8a94a6' }}>
-                        {doctor.specialty || '擅长常见精神心理疾病的诊治'}
-                      </div>
-                    </div>
+                    {item.name}
                   </button>
+                );
+              })}
+              {deptOptions.length === 0 && (
+                <div className="px-3 py-10 text-center" style={{ fontSize: 12.5, color: '#9aa4b2' }}>未找到科室</div>
+              )}
+            </div>
+
+            <div className="min-w-0 flex-1 bg-white">
+              {currentDeptName ? (
+                <div>
                   <button
                     type="button"
-                    onClick={() => {
-                      setActiveDept(normalizeDeptName(doctor.department));
-                      setActiveDoctor(doctor);
-                      setService('consult');
-                      startForm();
-                    }}
-                    className="shrink-0 text-white"
-                    style={{ marginTop: 6, height: 28, padding: '0 12px', borderRadius: 14, background: TEAL, fontSize: 12 }}
+                    onClick={() => pickDept(currentDeptName)}
+                    className="flex w-full items-center justify-between px-4 text-left"
+                    style={{ height: 52, borderBottom: '1px solid #f2f4f6' }}
                   >
-                    图文咨询
+                    <span style={{ fontSize: 15, color: '#333' }}>{currentDeptName}</span>
+                    <ChevronRight size={16} style={{ color: '#c2cad4' }} />
                   </button>
+                  {currentDeptDoctors.slice(0, 20).map((doctor) => (
+                    <button
+                      key={doctor.id}
+                      type="button"
+                      onClick={() => { setActiveDept(currentDeptName); pickDoctor(doctor); }}
+                      className="flex w-full items-center gap-3 px-4 text-left"
+                      style={{ height: 60, borderBottom: '1px solid #f6f7f9' }}
+                    >
+                      {doctor.avatar ? (
+                        <img src={doctor.avatar} alt="" style={{ width: 38, height: 38, borderRadius: 19, objectFit: 'cover' }} />
+                      ) : (
+                        <span className="flex items-center justify-center" style={{ width: 38, height: 38, borderRadius: 19, background: '#e7f8f6', color: '#0f9c93', fontSize: 13 }}>
+                          {doctor.name?.slice(0, 1)}
+                        </span>
+                      )}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate" style={{ fontSize: 14.5, color: '#333' }}>
+                          {doctor.name}
+                          <span className="ml-2" style={{ fontSize: 12, color: '#8a94a6' }}>{doctor.title}</span>
+                        </span>
+                        <span className="mt-[2px] block truncate" style={{ fontSize: 11.5, color: '#9aa4b2' }}>
+                          {doctor.specialty || '精神心理常见病诊治'}
+                        </span>
+                      </span>
+                      <ChevronRight size={14} style={{ color: '#c9d0d8' }} />
+                    </button>
+                  ))}
                 </div>
-              ))}
-              {(deptTab === 'expert' ? expertRows : doctorRows).length === 0 && (
-                <div className="py-14 text-center text-[12.5px] text-[#9aa4b2]">没有匹配的医生</div>
+              ) : (
+                <div className="px-4 py-16 text-center" style={{ fontSize: 12.5, color: '#9aa4b2' }}>请选择科室</div>
               )}
             </div>
-          )}
+          </div>
         </div>
       </div>
     );
   }
 
-  /* ---------------- 科室介绍（对齐录屏：科室头图 + 科室介绍 + 日期 + 出诊医生） ---------------- */
   if (view === 'deptIntro') {
+    /* 湘雅二院版「科室页」：科室介绍头图 + 7 天日期条 + 服务/职称筛选 + 医生卡 */
     const deptName = activeDept || '科室';
-    const introDoctors = doctors.filter((doctor) => normalizeDeptName(doctor.department) === deptName);
+    const introDoctors = deptDoctors;
     const dayList = Array.from({ length: 7 }, (_, index) => {
       const date = new Date();
       date.setDate(date.getDate() + index);
+      const mm = String(date.getMonth() + 1).padStart(2, '0');
+      const dd = String(date.getDate()).padStart(2, '0');
       return {
-        key: `${date.getMonth() + 1}/${date.getDate()}`,
-        label: index === 0 ? '今天' : `${date.getMonth() + 1}/${date.getDate()}`,
-        week: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'][date.getDay()],
+        key: `${mm}/${dd}`,
+        label: index === 0 ? '当日' : `星期${['日', '一', '二', '三', '四', '五', '六'][date.getDay()]}`,
+        date: `${mm}/${dd}`,
+        full: `${date.getFullYear()}-${mm}-${dd}`,
+        available: true,
       };
     });
+    const dayFee = (doctor: IhDoctor) => (/小乖/.test(doctor.name) ? 20 : 50);
     return (
-      <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
-        <div className="mx-auto min-h-screen bg-[#f5f7f9] pb-10" style={{ maxWidth: 460, margin: '0 auto' }}>
-          <div className="relative" style={{ background: 'linear-gradient(165deg,#4fd2c6 0%,#31bfb4 45%,#1faea3 100%)' }}>
-            <div className="flex items-center px-2 text-white" style={{ height: 46 }}>
-              <button type="button" onClick={() => setView('dept')} className="flex items-center justify-center" style={{ width: 36, height: 36 }}>
-                <ArrowLeft size={20} />
-              </button>
-              <div className="flex-1 text-center" style={{ fontSize: 17 }}>{deptName}</div>
-              <div style={{ width: 36 }} />
-            </div>
-            <div className="flex items-start justify-center" style={{ height: 56, paddingTop: 2 }}>
-              <span className="text-white" style={{ fontSize: 12, letterSpacing: 3, opacity: 0.9 }}>科室介绍 · 在线复诊</span>
-            </div>
+      <div className="patient-portal min-h-screen text-slate-800" style={{ background: '#f5f5f5' }}>
+        <div className="mx-auto min-h-screen pb-10" style={{ maxWidth: 460, margin: '0 auto', background: '#f5f5f5' }}>
+          <div className="sticky top-0 z-30 flex items-center bg-white" style={{ height: 46, borderBottom: '1px solid #f0f2f5' }}>
+            <button type="button" onClick={() => setView('dept')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#333' }}>
+              <ArrowLeft size={20} />
+            </button>
+            <div className="flex-1 text-center" style={{ fontSize: 17, fontWeight: 500, color: '#1a1a1a' }}>{deptName}</div>
+            <div style={{ width: 44 }} />
           </div>
 
-          <div className="mx-3 -mt-5 overflow-hidden rounded-[10px] bg-white px-4 py-3" style={{ boxShadow: '0 8px 20px -16px rgba(15,42,74,0.55)' }}>
-            <div className="text-center" style={{ fontSize: 15, fontWeight: 600, color: '#1f2937' }}>科室介绍</div>
-            <p className="mt-2" style={{ fontSize: 12.5, lineHeight: 1.9, color: '#5b6472' }}>
-              {deptName}为我院临床科室，提供门诊、住院与线上复诊服务。线上问诊仅面向已在本科室就诊过的复诊患者；
-              初诊、急危重症请到院就诊。线上开具的处方经药师审核后可在院内药房取药或选择配送。
-            </p>
-          </div>
-
-          <div className="mt-3 bg-white px-3 py-3">
-            <div className="flex gap-2 overflow-x-auto pb-1">
-              {dayList.map((day, index) => {
-                const active = introDay === index;
-                return (
-                  <button
-                    key={day.key}
-                    type="button"
-                    onClick={() => setIntroDay(index)}
-                    className="flex shrink-0 flex-col items-center justify-center"
-                    style={{
-                      width: 58,
-                      height: 54,
-                      borderRadius: 6,
-                      background: active ? TEAL : '#f6f8fa',
-                      color: active ? '#fff' : '#5b6472',
-                    }}
-                  >
-                    <span style={{ fontSize: 13, fontWeight: active ? 600 : 400 }}>{day.label}</span>
-                    <span className="mt-[2px]" style={{ fontSize: 11, opacity: 0.85 }}>{day.week}</span>
-                  </button>
-                );
-              })}
+          <div className="relative overflow-hidden" style={{ height: 120, background: 'linear-gradient(120deg,#bfe3f2 0%,#9fd6ea 45%,#cdeef7 100%)' }}>
+            <svg viewBox="0 0 460 120" width="100%" height="120" preserveAspectRatio="none" style={{ position: 'absolute', left: 0, top: 0 }}>
+              <g fill="#5fb6c9" opacity="0.32">
+                <ellipse cx="46" cy="74" rx="26" ry="48" />
+                <ellipse cx="82" cy="88" rx="18" ry="34" />
+                <ellipse cx="404" cy="78" rx="22" ry="40" />
+                <ellipse cx="432" cy="90" rx="16" ry="30" />
+              </g>
+              <g fill="#ffffff" opacity="0.55">
+                <circle cx="140" cy="20" r="8" />
+                <circle cx="332" cy="18" r="6" />
+              </g>
+            </svg>
+            <button type="button" onClick={() => showToast(`${deptName}：科室介绍正在完善中`)} className="absolute inset-0 flex items-center justify-center">
+              <span style={{ fontSize: 27, fontWeight: 700, color: '#fff', fontStyle: 'italic', letterSpacing: 2, textShadow: '0 2px 6px rgba(31,120,140,0.35)' }}>
+                科室介绍
+              </span>
+              <span className="ml-1 flex items-center justify-center" style={{ width: 26, height: 26, borderRadius: 13, border: '2px solid #fff', color: '#fff', fontSize: 15 }}>
+                ›
+              </span>
+            </button>
+            <div className="absolute bottom-0" style={{ right: 12, width: 60, height: 82 }}>
+              <svg viewBox="0 0 62 84" width="60" height="82">
+                <ellipse cx="31" cy="24" rx="15" ry="17" fill="#f6e0c8" />
+                <path d="M16 22c0-11 7-17 15-17s15 6 15 17c0 4-2 6-4 7-1-6-5-9-11-9s-10 3-11 9c-2-1-4-3-4-7z" fill="#3b3f4a" />
+                <path d="M14 84c0-18 7-30 17-30s17 12 17 30z" fill="#ffffff" />
+                <rect x="28" y="58" width="6" height="18" rx="2" fill="#5fb6c9" />
+              </svg>
             </div>
           </div>
 
-          <div className="mt-2 space-y-2 px-3">
+          <div className="flex gap-2 overflow-x-auto px-3 pb-2" style={{ marginTop: -18, position: 'relative', zIndex: 2 }}>
+            {dayList.map((day, index) => {
+              const active = introDay === index;
+              return (
+                <button
+                  key={day.key}
+                  type="button"
+                  onClick={() => setIntroDay(index)}
+                  className="flex shrink-0 flex-col items-center justify-center"
+                  style={{
+                    width: 76,
+                    height: 82,
+                    borderRadius: 8,
+                    background: active ? '#3cb9ae' : '#fff',
+                    color: active ? '#fff' : '#333',
+                    boxShadow: '0 2px 8px rgba(15,42,74,0.06)',
+                  }}
+                >
+                  <span style={{ fontSize: 12.5, opacity: active ? 0.95 : 0.7 }}>{day.label}</span>
+                  <span className="mt-1" style={{ fontSize: 17, fontWeight: 600 }}>{day.date}</span>
+                  <span className="mt-1" style={{ fontSize: 12.5, color: active ? '#fff' : '#2bb3a8' }}>
+                    {day.available ? '有号' : '无号'}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex items-center gap-6 px-4 pb-2 pt-1">
+            <button type="button" onClick={() => showToast('按服务筛选：全部服务')} className="flex items-center gap-1" style={{ fontSize: 15, color: '#2bb3a8' }}>
+              全部服务 <span style={{ fontSize: 11 }}>▾</span>
+            </button>
+            <button type="button" onClick={() => showToast('按职称筛选：全部职称')} className="flex items-center gap-1" style={{ fontSize: 15, color: '#2bb3a8' }}>
+              全部职称 <span style={{ fontSize: 11 }}>▾</span>
+            </button>
+          </div>
+
+          <div className="space-y-3 px-3">
             {introDoctors.map((doctor) => (
-              <div key={doctor.id} className="rounded-[8px] bg-white px-3 py-3">
+              <div key={doctor.id} className="bg-white px-3 py-3" style={{ borderRadius: 10, boxShadow: '0 2px 10px rgba(15,42,74,0.05)' }}>
                 <div className="flex items-start gap-3">
                   {doctor.avatar ? (
-                    <img src={doctor.avatar} alt="" style={{ width: 52, height: 52, borderRadius: 26, objectFit: 'cover' }} />
+                    <img src={doctor.avatar} alt="" style={{ width: 58, height: 58, borderRadius: 29, objectFit: 'cover' }} />
                   ) : (
-                    <span className="flex items-center justify-center text-[15px] text-[#0f9c93]" style={{ width: 52, height: 52, borderRadius: 26, background: TEAL_LIGHT }}>
+                    <span className="flex items-center justify-center" style={{ width: 58, height: 58, borderRadius: 29, background: '#e7f8f6', color: '#0f9c93', fontSize: 16 }}>
                       {doctor.name?.slice(0, 1)}
                     </span>
                   )}
                   <div className="min-w-0 flex-1">
-                    <div style={{ fontSize: 15.5, color: '#1f2937' }}>
+                    <div style={{ fontSize: 18, fontWeight: 600, color: '#1a1a1a' }}>
                       {doctor.name}
-                      <span className="ml-2" style={{ fontSize: 12.5, color: '#5b6472' }}>{doctor.title}</span>
+                      <span className="ml-2" style={{ fontSize: 13, fontWeight: 400, color: '#8a94a6' }}>{doctor.title}</span>
                     </div>
-                    <div className="mt-[3px]" style={{ fontSize: 12, color: '#8a94a6' }}>{normalizeDeptName(doctor.department)}</div>
-                    <div className="mt-[4px] line-clamp-2" style={{ fontSize: 12, lineHeight: 1.7, color: '#5b6472' }}>
-                      {doctor.specialty || '擅长常见精神心理疾病的诊治'}
+                    <div className="mt-1 line-clamp-2" style={{ fontSize: 13, lineHeight: 1.7, color: '#5b6472' }}>
+                      {doctor.specialty || '精神心理常见病的诊断与治疗'}
                     </div>
-                  </div>
-                </div>
-                <div className="mt-3 flex items-center justify-between">
-                  <div style={{ fontSize: 12, color: '#8a94a6' }}>
-                    {dayList[introDay].key} {dayList[introDay].week}
-                    <span className="ml-2" style={{ color: '#e8890c', fontWeight: 600 }}>¥20</span>
-                  </div>
-                  <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      onClick={() => {
-                        setActiveDoctor(doctor);
-                        setView('doctor');
-                      }}
-                      className="text-[#5b6472]"
-                      style={{ height: 28, padding: '0 12px', borderRadius: 14, border: '1px solid #e2e8f0', fontSize: 12 }}
+                      onClick={() => pickDoctor(doctor)}
+                      className="mt-2 text-white"
+                      style={{ height: 24, padding: '0 10px', borderRadius: 3, background: '#3cb9ae', fontSize: 12 }}
                     >
                       医生主页
                     </button>
+                  </div>
+                </div>
+                <div className="mt-3 flex items-center justify-between">
+                  <div className="flex items-center gap-2" style={{ fontSize: 14, color: '#333' }}>
+                    <span style={{ width: 6, height: 6, borderRadius: 1, background: '#3cb9ae', display: 'inline-block' }} />
+                    {dayList[introDay].full} 全天
+                  </div>
+                  <div className="flex items-center gap-3">
+                    <span style={{ fontSize: 18, fontWeight: 600, color: '#f28c28' }}>¥{dayFee(doctor)}</span>
                     <button
                       type="button"
-                      onClick={() => {
-                        setActiveDoctor(doctor);
-                        setService('consult');
-                        startForm();
-                      }}
+                      onClick={() => { setActiveDoctor(doctor); setService('consult'); startForm(); }}
                       className="text-white"
-                      style={{ height: 28, padding: '0 12px', borderRadius: 14, background: TEAL, fontSize: 12 }}
+                      style={{ height: 34, padding: '0 14px', borderRadius: 4, background: '#3cb9ae', fontSize: 14 }}
                     >
                       图文咨询
                     </button>
@@ -926,7 +964,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
               </div>
             ))}
             {introDoctors.length === 0 && (
-              <div className="rounded-[8px] bg-white py-10 text-center text-[12.5px] text-[#9aa4b2]">该科室暂无可咨询医生</div>
+              <div className="bg-white py-12 text-center" style={{ borderRadius: 10, fontSize: 12.5, color: '#9aa4b2' }}>该科室暂无可咨询医生</div>
             )}
           </div>
         </div>
@@ -1047,169 +1085,184 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     );
   }
 
-  /* ---------------- 医生主页（对齐录屏：头图 + 医生服务四卡 + 擅长/介绍/评价） ---------------- */
+  /* ---------------- 医生主页（对齐湘雅二院：白卡头 + 擅长方向 + 医生服务四卡 + 说明 + 排班 + 简介 + 评价） ---------------- */
   if (view === 'doctor' && activeDoctor) {
     const doctor = activeDoctor;
-    const doctorDept = normalizeDeptName(doctor.department);
-    const serviceCards: Array<{ key: string; label: string; desc: string; icon: JSX.Element; onClick: () => void }> = [
-      {
-        key: 'consult',
-        label: '图文咨询',
-        desc: '图文交流，24 小时内回复',
-        icon: <MessageSquareText size={18} />,
-        onClick: () => {
-          setService('consult');
-          startForm();
-        },
-      },
-      {
-        key: 'followup',
-        label: '图文复诊',
-        desc: '复诊开药，需 3 个月内有就诊记录',
-        icon: <ClipboardList size={18} />,
-        onClick: () => {
-          setService('followup');
-          startForm();
-        },
-      },
-      {
-        key: 'reports',
-        label: '报告解读',
-        desc: '上传检查报告，医生为您解读',
-        icon: <FileSearch size={18} />,
-        onClick: () => {
-          setService('consult');
-          startForm();
-        },
-      },
-      {
-        key: 'nursing',
-        label: '护理咨询',
-        desc: '居家护理与康复指导',
-        icon: <HeartPulse size={18} />,
-        onClick: () => {
-          setService('nursing');
-          setView('quick');
-        },
-      },
+    const doctorDept = normalizeDeptName(doctor.department) || '精神科门诊';
+    const doctorFee = /小乖/.test(doctor.name) ? 20 : 50;
+    const scheduleDays = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date();
+      date.setDate(date.getDate() + index);
+      const mm = String(date.getMonth() + 1).padStart(2, '0');
+      const dd = String(date.getDate()).padStart(2, '0');
+      return {
+        key: `${mm}-${dd}`,
+        text: `${mm}-${dd}`,
+        week: `星期${['日', '一', '二', '三', '四', '五', '六'][date.getDay()]}`,
+        remain: 20 - index,
+      };
+    });
+    const serviceCards = [
+      { key: 'consult', label: '图文咨询', open: true, color: '#3cb9ae', icon: <MessageSquareText size={20} /> },
+      { key: 'followup', label: '图文复诊', open: false, color: '#6fd0c6', icon: <ClipboardList size={20} /> },
+      { key: 'video', label: '视频问诊', open: false, color: '#f0a12f', icon: <Video size={20} /> },
+      { key: 'team', label: '团队问诊', open: false, color: '#7fc4e8', icon: <Stethoscope size={20} /> },
     ];
     return (
-      <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
-        <div className="mx-auto min-h-screen bg-[#f5f7f9] pb-24" style={{ maxWidth: 460, margin: '0 auto' }}>
-          <div style={{ background: 'linear-gradient(165deg,#4fd2c6 0%,#31bfb4 50%,#1faea3 100%)' }}>
-            <div className="flex items-center px-2 text-white" style={{ height: 46 }}>
-              <button type="button" onClick={() => setView('deptIntro')} className="flex items-center justify-center" style={{ width: 36, height: 36 }}>
-                <ArrowLeft size={20} />
-              </button>
-              <div className="flex-1 text-center" style={{ fontSize: 17 }}>{doctorDept}</div>
-              <button
-                type="button"
-                onClick={() => showToast('已关注该医生')}
-                className="text-white"
-                style={{ height: 26, padding: '0 10px', borderRadius: 13, border: '1px solid rgba(255,255,255,0.75)', fontSize: 12 }}
-              >
-                + 关注
-              </button>
-            </div>
-            <div style={{ height: 74 }} />
+      <div className="patient-portal min-h-screen text-slate-800" style={{ background: '#f5f5f5' }}>
+        <div className="mx-auto min-h-screen pb-6" style={{ maxWidth: 460, margin: '0 auto', background: '#f5f5f5' }}>
+          <div className="sticky top-0 z-30 flex items-center bg-white" style={{ height: 46 }}>
+            <button type="button" onClick={() => setView('deptIntro')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#333' }}>
+              <ArrowLeft size={20} />
+            </button>
+            <div className="flex-1 text-center" style={{ fontSize: 17, fontWeight: 500, color: '#1a1a1a' }}>医生主页</div>
+            <div style={{ width: 44 }} />
           </div>
 
-          <div className="mx-3 -mt-8 rounded-[10px] bg-white px-4 py-3" style={{ boxShadow: '0 8px 20px -16px rgba(15,42,74,0.55)' }}>
-            <div className="flex items-start gap-3">
+          <div className="mx-3 mt-3 bg-white px-4 py-4" style={{ borderRadius: 8 }}>
+            <div className="flex items-start gap-4">
               {doctor.avatar ? (
-                <img src={doctor.avatar} alt="" style={{ width: 58, height: 58, borderRadius: 29, objectFit: 'cover' }} />
+                <img src={doctor.avatar} alt="" style={{ width: 76, height: 76, borderRadius: 38, objectFit: 'cover', background: '#eaf7fb' }} />
               ) : (
-                <span className="flex items-center justify-center text-[17px] text-[#0f9c93]" style={{ width: 58, height: 58, borderRadius: 29, background: TEAL_LIGHT }}>
+                <span className="flex items-center justify-center" style={{ width: 76, height: 76, borderRadius: 38, background: '#e7f8f6', color: '#0f9c93', fontSize: 20 }}>
                   {doctor.name?.slice(0, 1)}
                 </span>
               )}
               <div className="min-w-0 flex-1">
-                <div style={{ fontSize: 18, fontWeight: 600, color: '#1f2937' }}>{doctor.name}</div>
-                <div className="mt-[2px]" style={{ fontSize: 12.5, color: '#5b6472' }}>
-                  {doctor.title}
-                  <span className="mx-1 text-[#c3cad4]">|</span>
-                  {doctorDept}
+                <div className="flex items-start justify-between">
+                  <div style={{ fontSize: 21, fontWeight: 700, color: '#1a1a1a' }}>
+                    {doctor.name}
+                    <span className="ml-2" style={{ fontSize: 14, fontWeight: 400, color: '#7a8699' }}>{doctor.title}</span>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-4">
+                    <button type="button" onClick={() => showToast(`已关注 ${doctor.name} 医生`)} className="flex flex-col items-center" style={{ color: '#f28c28' }}>
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f28c28" strokeWidth="1.7">
+                        <path d="M12 20s-7-4.6-7-9.4A4.1 4.1 0 0 1 12 7a4.1 4.1 0 0 1 7 3.6C19 15.4 12 20 12 20z" />
+                      </svg>
+                      <span style={{ fontSize: 11.5, color: '#5b6472' }}>关注</span>
+                    </button>
+                    <button type="button" onClick={() => showToast('已复制医生主页链接')} className="flex flex-col items-center">
+                      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#f28c28" strokeWidth="1.7">
+                        <path d="M14 4h6v6" />
+                        <path d="M20 4l-8.5 8.5" />
+                        <path d="M19 14v4a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4" />
+                      </svg>
+                      <span style={{ fontSize: 11.5, color: '#5b6472' }}>分享</span>
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
-            <div className="mt-3 line-clamp-2" style={{ fontSize: 12, lineHeight: 1.75, color: '#8a94a6' }}>
-              擅长：{doctor.specialty || '常见精神心理疾病的诊断与治疗'}
+            <div className="mt-3">
+              <div style={{ fontSize: 15, fontWeight: 600, color: '#3cb9ae' }}>擅长方向</div>
+              <p className="mt-1" style={{ fontSize: 14, lineHeight: 1.9, color: '#333' }}>
+                {doctor.specialty || '精神心理常见疾病（抑郁障碍、焦虑障碍、睡眠障碍等）的诊断与治疗；青少年情绪与行为问题的评估与干预。'}
+              </p>
             </div>
           </div>
 
-          <div className="mx-3 mt-2 rounded-[10px] bg-white px-3 py-3">
-            <div style={{ fontSize: 14.5, fontWeight: 600, color: '#1f2937' }}>医生服务</div>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              {serviceCards.map((item) => (
+          <div className="px-3 pb-2 pt-4" style={{ fontSize: 19, fontWeight: 700, color: '#1a1a1a' }}>医生服务</div>
+          <div className="flex gap-2 px-3">
+            {serviceCards.map((card) => {
+              const active = card.key === 'consult';
+              return (
                 <button
-                  key={item.key}
+                  key={card.key}
                   type="button"
-                  onClick={item.onClick}
-                  className="flex items-start gap-2 rounded-[8px] px-3 py-3 text-left"
-                  style={{ background: '#f6fbfa' }}
+                  onClick={() => {
+                    if (card.key !== 'consult') {
+                      showToast(`${card.label}暂未开通`);
+                      return;
+                    }
+                    setService('consult');
+                    startForm();
+                  }}
+                  className="relative flex flex-1 flex-col items-center justify-center bg-white"
+                  style={{
+                    height: 96,
+                    borderRadius: 6,
+                    border: active ? '1.5px solid #3cb9ae' : '1px solid #eceff3',
+                    overflow: 'hidden',
+                  }}
                 >
-                  <span className="mt-[2px] flex items-center justify-center rounded-full text-white" style={{ width: 30, height: 30, background: TEAL }}>
-                    {item.icon}
+                  <span className="flex items-center justify-center" style={{ width: 34, height: 34, borderRadius: 8, background: card.color, color: '#fff' }}>
+                    {card.icon}
                   </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block" style={{ fontSize: 13.5, color: '#1f2937' }}>{item.label}</span>
-                    <span className="mt-[2px] block line-clamp-2" style={{ fontSize: 10.5, lineHeight: 1.5, color: '#8a94a6' }}>{item.desc}</span>
+                  <span className="mt-2" style={{ fontSize: 14, color: active ? '#1a1a1a' : '#8a94a6' }}>{card.label}</span>
+                  <span className="mt-1" style={{ fontSize: 12, color: card.open ? '#2bb3a8' : '#e05252' }}>
+                    {card.open ? '已开通' : '暂未开通'}
                   </span>
+                  {active && (
+                    <span className="absolute right-0 top-0" style={{ width: 0, height: 0, borderTop: '26px solid #3cb9ae', borderLeft: '26px solid transparent' }}>
+                      <span className="absolute" style={{ right: 3, top: -22, color: '#fff', fontSize: 11 }}>✓</span>
+                    </span>
+                  )}
                 </button>
-              ))}
-            </div>
+              );
+            })}
           </div>
 
-          <div className="mx-3 mt-2 rounded-[10px] bg-white px-4 py-3">
-            <div style={{ fontSize: 14.5, fontWeight: 600, color: '#1f2937' }}>擅长</div>
-            <p className="mt-2" style={{ fontSize: 12.5, lineHeight: 1.9, color: '#5b6472' }}>
-              {doctor.specialty || '常见精神心理疾病的诊断与治疗'}
-            </p>
+          <div className="mx-3 mt-2 bg-white px-4 py-3" style={{ border: '1px solid #3cb9ae', borderRadius: 6 }}>
+            <ul style={{ fontSize: 13.5, lineHeight: 2, color: '#333' }}>
+              <li className="flex items-start gap-2">
+                <span className="mt-[9px] shrink-0" style={{ width: 4, height: 4, borderRadius: 2, background: '#4a90d9' }} />
+                医生碎片化时间接诊
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="mt-[9px] shrink-0" style={{ width: 4, height: 4, borderRadius: 2, background: '#4a90d9' }} />
+                ¥{doctorFee}元/72小时(8条)
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="mt-[9px] shrink-0" style={{ width: 4, height: 4, borderRadius: 2, background: '#4a90d9' }} />
+                医生48小时内未回复，自动退款
+              </li>
+              <li className="flex items-start gap-2">
+                <span className="mt-[9px] shrink-0" style={{ width: 4, height: 4, borderRadius: 2, background: '#4a90d9' }} />
+                咨询将会在医生接诊后72小时自动结束
+              </li>
+              <li className="flex items-start gap-2" style={{ color: '#7a8699', fontSize: 12.5 }}>
+                <span className="mt-[9px] shrink-0" style={{ width: 4, height: 4, borderRadius: 2, background: '#4a90d9' }} />
+                温馨提示:仅提供线上咨询服务，无法替代线下诊疗。如病情变化，请及时线下就医。
+              </li>
+            </ul>
           </div>
 
-          <div className="mx-3 mt-2 rounded-[10px] bg-white px-4 py-3">
-            <div style={{ fontSize: 14.5, fontWeight: 600, color: '#1f2937' }}>医生介绍</div>
-            <p className="mt-2" style={{ fontSize: 12.5, lineHeight: 1.9, color: '#5b6472' }}>
-              {doctor.bio || `${doctor.name}，${doctor.title || '医师'}，${doctorDept}。长期从事精神心理科临床工作，擅长常见精神心理疾病的规范化诊疗与随访管理。`}
-            </p>
-          </div>
-
-          <div className="mx-3 mt-2 rounded-[10px] bg-white px-4 py-3">
+          <div className="mx-3 mt-2 bg-white px-3 py-3" style={{ borderRadius: 6 }}>
             <div className="flex items-center justify-between">
-              <span style={{ fontSize: 14.5, fontWeight: 600, color: '#1f2937' }}>患者评价</span>
-              <button type="button" onClick={() => showToast('暂无更多评价')} style={{ fontSize: 12, color: '#8a94a6' }}>
-                查看全部 <ChevronRight size={12} className="inline" />
-              </button>
+              <span style={{ fontSize: 16, fontWeight: 600, color: '#1a1a1a' }}>{doctorDept}</span>
+              <span style={{ fontSize: 13, color: '#2bb3a8' }}>收起 ⌃</span>
             </div>
-            <div className="mt-2 space-y-2">
-              {[
-                { user: '李**', text: '医生回复很耐心，解释清楚，用药注意事项讲得很细。' },
-                { user: '王**', text: '线上复诊很方便，不用来回跑医院，复诊开药很顺利。' },
-              ].map((item) => (
-                <div key={item.user} className="rounded-[8px]" style={{ background: '#f8fafb', padding: '8px 10px' }}>
-                  <div className="flex items-center justify-between">
-                    <span style={{ fontSize: 12, color: '#5b6472' }}>{item.user}</span>
-                    <span style={{ fontSize: 11.5, color: '#e8890c' }}>★★★★★</span>
-                  </div>
-                  <div className="mt-[3px]" style={{ fontSize: 12, lineHeight: 1.7, color: '#7a8699' }}>{item.text}</div>
+            <div className="mt-2 flex items-center justify-between px-6" style={{ fontSize: 13.5, color: '#333' }}>
+              <span style={{ color: '#b6bec9' }}>‹</span>
+              <span>{`${scheduleDays[0].text.replace('-', '-')}至${scheduleDays[6].text}`}</span>
+              <span style={{ color: '#b6bec9' }}>›</span>
+            </div>
+            <div className="mt-2 flex">
+              <div className="flex w-[30px] shrink-0 items-center justify-center" style={{ fontSize: 11, color: '#8a94a6', borderRight: '1px solid #f2f4f6' }}>
+                <span style={{ writingMode: 'vertical-rl' }}>全天</span>
+              </div>
+              {scheduleDays.map((day) => (
+                <div key={day.key} className="flex flex-1 flex-col items-center py-1" style={{ borderRight: '1px solid #f2f4f6' }}>
+                  <span style={{ fontSize: 11, color: '#5b6472' }}>{day.text}</span>
+                  <span style={{ fontSize: 10, color: '#9aa4b2' }}>{day.week}</span>
+                  <span className="mt-1" style={{ fontSize: 10.5, color: '#9aa4b2' }}>剩余</span>
+                  <span style={{ fontSize: 19, fontWeight: 600, color: '#f28c28' }}>{day.remain}</span>
+                  <span style={{ fontSize: 10.5, color: '#2bb3a8' }}>可预约</span>
                 </div>
               ))}
             </div>
           </div>
 
-          <div className="fixed bottom-0 left-1/2 z-30 w-full -translate-x-1/2 border-t border-[#eef1f4] bg-white px-4 py-3" style={{ maxWidth: 460 }}>
-            <button
-              type="button"
-              onClick={() => {
-                setService('consult');
-                startForm();
-              }}
-              className="w-full text-white"
-              style={{ height: 44, borderRadius: 22, background: TEAL, fontSize: 15 }}
-            >
-              图文咨询 ¥20
-            </button>
+          <div className="px-3 pb-2 pt-4" style={{ fontSize: 19, fontWeight: 700, color: '#1a1a1a' }}>医生简介</div>
+          <p className="px-3" style={{ fontSize: 14, lineHeight: 1.95, color: '#333' }}>
+            {doctor.bio || `${doctor.name}，${doctor.title || '医师'}，${doctorDept}。从事精神心理科临床工作多年，擅长常见精神心理疾病的规范化诊疗、药物治疗管理与随访。`}
+          </p>
+
+          <div className="mt-4 flex items-center justify-between px-3 pb-2">
+            <span style={{ fontSize: 19, fontWeight: 700, color: '#1a1a1a' }}>患者评价</span>
+            <button type="button" onClick={() => showToast('暂无更多评价')} style={{ fontSize: 13.5, color: '#2bb3a8' }}>全部评价</button>
           </div>
+          <div className="px-3" style={{ fontSize: 14, color: '#5b6472' }}>暂无患者评价</div>
         </div>
       </div>
     );
@@ -1405,7 +1458,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   );
 }
 
-/* ---------------- 病情描述表单（对齐录屏：添加图片 + 就诊人 + 病情描述 + 症状项） ---------------- */
+/* ---------------- 病情描述表单（对齐湘雅二院：大文本域 + 虚线上传 + 七行病史） ---------------- */
 interface ConsultFormProps {
   dept: string;
   doctorName: string;
@@ -1418,10 +1471,12 @@ interface ConsultFormProps {
 
 function ConsultForm({ dept, doctorName, service, patient, onBack, onToast, onSubmit }: ConsultFormProps) {
   const [symptom, setSymptom] = useState('');
-  const [onset, setOnset] = useState('');
-  const [duration, setDuration] = useState('');
-  const [worse, setWorse] = useState('');
-  const [past, setPast] = useState('');
+  const [purpose, setPurpose] = useState('');
+  const [disease, setDisease] = useState('');
+  const [surgery, setSurgery] = useState('');
+  const [trauma, setTrauma] = useState('');
+  const [marriage, setMarriage] = useState('');
+  const [family, setFamily] = useState('');
   const [allergy, setAllergy] = useState('');
   const [images, setImages] = useState<string[]>([]);
   const [error, setError] = useState('');
@@ -1442,188 +1497,187 @@ function ConsultForm({ dept, doctorName, service, patient, onBack, onToast, onSu
   const handleFiles = (files: FileList | null) => {
     if (!files || files.length === 0) return;
     const next: string[] = [];
-    for (let i = 0; i < Math.min(files.length, 4 - images.length); i += 1) {
+    for (let i = 0; i < Math.min(files.length, 9 - images.length); i += 1) {
       const file = files[i];
       if (!file.type.startsWith('image/')) continue;
       next.push(URL.createObjectURL(file));
     }
-    if (next.length) setImages((prev) => [...prev, ...next].slice(0, 4));
+    if (next.length) setImages((prev) => [...prev, ...next].slice(0, 9));
   };
 
   const submit = () => {
-    if (!symptom.trim()) {
-      setError('请填写病情描述');
+    if (!purpose.trim()) {
+      setError('请填写咨询目的');
+      setExpanded('purpose');
+      return;
+    }
+    if (!marriage.trim()) {
+      setError('请填写婚育史');
+      setExpanded('marriage');
       return;
     }
     setError('');
     onSubmit({
-      symptom: symptom.trim(),
-      onset,
-      past: [duration ? `症状持续：${duration}` : '', worse ? `病情变化：${worse}` : '', past ? `既往史：${past}` : '']
+      symptom: symptom.trim() || purpose.trim(),
+      onset: purpose.trim(),
+      past: [
+        disease ? `疾病史：${disease}` : '',
+        surgery ? `手术史：${surgery}` : '',
+        trauma ? `外伤史：${trauma}` : '',
+        family ? `家族史：${family}` : '',
+        images.length ? `已上传 ${images.length} 张图片` : '',
+      ]
         .filter(Boolean)
         .join('；'),
-      family: '',
+      family: marriage.trim(),
       allergy,
     });
   };
 
-  const fields: Array<{ label: string; value: string; set: (value: string) => void; placeholder: string }> = [
-    { label: '症状', value: onset, set: setOnset, placeholder: '如：情绪低落、入睡困难、心慌' },
-    { label: '持续时间', value: duration, set: setDuration, placeholder: '如：2 周 / 3 个月' },
-    { label: '病情变化', value: worse, set: setWorse, placeholder: '如：逐渐加重 / 服药后好转' },
-    { label: '当前用药', value: past, set: setPast, placeholder: '如：舍曲林 50mg 每日一次' },
-    { label: '过敏史', value: allergy, set: setAllergy, placeholder: '如：青霉素过敏（无则填“无”）' },
+  const fields: Array<{ key: string; label: string; required?: boolean; value: string; set: (value: string) => void; placeholder: string }> = [
+    { key: 'purpose', label: '咨询目的', required: true, value: purpose, set: setPurpose, placeholder: '如：复诊开药 / 调整用药方案 / 症状反复需要帮助' },
+    { key: 'disease', label: '疾病史', value: disease, set: setDisease, placeholder: '如：抑郁症 2021 年确诊（无则填“无”）' },
+    { key: 'surgery', label: '手术史', value: surgery, set: setSurgery, placeholder: '如：2019 年阑尾切除术（无则填“无”）' },
+    { key: 'trauma', label: '外伤史', value: trauma, set: setTrauma, placeholder: '如：2020 年头部外伤（无则填“无”）' },
+    { key: 'marriage', label: '婚育史', required: true, value: marriage, set: setMarriage, placeholder: '如：未婚未育 / 已婚已育一子' },
+    { key: 'family', label: '家族史', value: family, set: setFamily, placeholder: '如：母亲有抑郁症病史（无则填“无”）' },
+    { key: 'allergy', label: '过敏史', value: allergy, set: setAllergy, placeholder: '如：青霉素过敏（无则填“无”）' },
   ];
 
   return (
-    <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
-      <div className="mx-auto min-h-screen bg-[#f5f7f9] pb-24" style={{ maxWidth: 460, margin: '0 auto' }}>
-        <div
-          className="sticky top-0 z-30 flex items-center px-2 text-white"
-          style={{ height: 46, background: `linear-gradient(180deg, ${TEAL} 0%, ${TEAL_DARK} 100%)` }}
-        >
-          <button type="button" onClick={onBack} className="flex items-center justify-center" style={{ width: 36, height: 36 }}>
+    <div className="patient-portal min-h-screen bg-white text-slate-800">
+      <div className="mx-auto min-h-screen bg-white pb-24" style={{ maxWidth: 460, margin: '0 auto' }}>
+        <div className="sticky top-0 z-30 flex items-center bg-white" style={{ height: 46, borderBottom: '1px solid #f0f2f5' }}>
+          <button type="button" onClick={onBack} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#333' }}>
             <ArrowLeft size={20} />
           </button>
-          <div className="flex-1 text-center" style={{ fontSize: 17 }}>病情描述</div>
-          <div style={{ width: 36 }} />
+          <div className="flex-1 text-center" style={{ fontSize: 17, fontWeight: 500, color: '#1a1a1a' }}>病情描述</div>
+          <div style={{ width: 44 }} />
         </div>
 
-        <div className="px-3 pt-3">
-          <div className="rounded-[8px] bg-white px-3 py-3">
-            <div className="flex items-start justify-between">
-              <div>
-                <div style={{ fontSize: 14, color: '#1f2937' }}>添加图片</div>
-                <div className="mt-[2px]" style={{ fontSize: 11, color: '#9aa4b2' }}>检查报告、化验单、患处照片（最多 4 张）</div>
-              </div>
-              <div className="flex items-center gap-1" style={{ fontSize: 11.5, color: '#9aa4b2' }}>
-                <User size={13} />
-                {patient?.name || '未选择'}
-              </div>
-            </div>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {images.map((src) => (
-                <span key={src} className="relative overflow-hidden rounded-[6px] border border-[#e6eaee]" style={{ width: 74, height: 74 }}>
-                  <img src={src} alt="" className="h-full w-full object-cover" />
-                  <button
-                    type="button"
-                    onClick={() => setImages((prev) => prev.filter((item) => item !== src))}
-                    className="absolute right-0 top-0 flex items-center justify-center bg-black/55 text-white"
-                    style={{ width: 18, height: 18, fontSize: 11 }}
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-              {images.length < 4 && (
+        <div className="px-4 pt-3">
+          <textarea
+            value={symptom}
+            onChange={(event) => setSymptom(event.target.value.slice(0, 500))}
+            rows={6}
+            placeholder="在此输入(500字以内)"
+            className="w-full resize-none bg-transparent outline-none placeholder:text-[#c2cad4]"
+            style={{ fontSize: 15, lineHeight: 1.9, color: '#1a1a1a', minHeight: 132 }}
+          />
+          <div className="text-right" style={{ fontSize: 11.5, color: '#c2cad4' }}>{symptom.length}/500</div>
+
+          <div className="mt-2 flex flex-wrap gap-2">
+            {images.map((src) => (
+              <span key={src} className="relative overflow-hidden" style={{ width: 88, height: 88, borderRadius: 4 }}>
+                <img src={src} alt="" className="h-full w-full object-cover" />
                 <button
                   type="button"
-                  onClick={() => fileRef.current?.click()}
-                  className="flex flex-col items-center justify-center gap-1 rounded-[6px] border border-dashed border-[#cfd6de] text-[#9aa4b2]"
-                  style={{ width: 74, height: 74, fontSize: 11 }}
+                  onClick={() => setImages((prev) => prev.filter((item) => item !== src))}
+                  className="absolute right-0 top-0 flex items-center justify-center bg-black/55 text-white"
+                  style={{ width: 18, height: 18, fontSize: 11 }}
                 >
-                  <Upload size={18} />
-                  上传图片
+                  ×
                 </button>
-              )}
-              <input
-                ref={fileRef}
-                type="file"
-                accept="image/*"
-                multiple
-                className="hidden"
-                onChange={(event) => handleFiles(event.target.files)}
-              />
-            </div>
-          </div>
-
-          <div className="mt-2 rounded-[8px] bg-white px-3 py-3">
-            <div className="flex items-center justify-between">
-              <span style={{ fontSize: 14, color: '#1f2937' }}>
-                就诊人
-                {patient?.name ? <span className="ml-2" style={{ fontSize: 12.5, color: '#5b6472' }}>{patient.name}</span> : null}
-                {patient?.gender ? <span className="ml-1" style={{ fontSize: 12, color: '#8a94a6' }}>{patient.gender}</span> : null}
-                {patient?.age ? <span className="ml-1" style={{ fontSize: 12, color: '#8a94a6' }}>{patient.age}岁</span> : null}
               </span>
-              <button type="button" onClick={() => onToast?.('请在患者端首页「切换就诊人」')} style={{ fontSize: 12, color: TEAL }}>
-                切换就诊人
+            ))}
+            {images.length < 9 && (
+              <button
+                type="button"
+                onClick={() => fileRef.current?.click()}
+                className="flex flex-col items-center justify-center"
+                style={{ width: 96, height: 96, border: '1px dashed #cfd6de', borderRadius: 4, color: '#3cb9ae' }}
+              >
+                <span style={{ fontSize: 26, lineHeight: 1 }}>＋</span>
+                <span className="mt-1" style={{ fontSize: 12.5 }}>上传图片</span>
               </button>
-            </div>
-            <div className="mt-[6px]" style={{ fontSize: 11.5, color: '#9aa4b2' }}>
-              {SERVICE_META[service].label}
-              {dept ? ` · ${dept}` : ''}
-              {doctorName ? ` · ${doctorName}` : ''}
-            </div>
-          </div>
-
-          <div className="mt-2 rounded-[8px] bg-white px-3 py-3">
-            <div style={{ fontSize: 14, color: '#1f2937' }}>
-              病情描述 <span style={{ color: '#e05252' }}>*</span>
-            </div>
-            <textarea
-              value={symptom}
-              onChange={(event) => setSymptom(event.target.value)}
-              rows={5}
-              placeholder="请详细描述本次就诊的主要症状、起病时间、诱因、既往治疗经过以及想要解决的问题"
-              className="mt-2 w-full rounded-[6px] px-3 py-2 outline-none"
-              style={{ background: '#f6f8fa', fontSize: 13, lineHeight: 1.8, border: '1px solid #eef1f4' }}
+            )}
+            <input
+              ref={fileRef}
+              type="file"
+              accept="image/*"
+              multiple
+              className="hidden"
+              onChange={(event) => handleFiles(event.target.files)}
             />
-            <div className="mt-[6px] text-right" style={{ fontSize: 11, color: '#b6bec9' }}>{symptom.length}/500</div>
           </div>
 
-          <div ref={formRef} className="mt-2 rounded-[8px] bg-white px-3 py-1">
-            {fields.map((field) => {
-              const open = expanded === field.label;
-              return (
-                <div key={field.label} className="border-b border-[#f4f6f8] last:border-b-0">
-                  <button
-                    type="button"
-                    onClick={() => setExpanded(open ? null : field.label)}
-                    className="flex w-full items-center py-[11px] text-left"
-                  >
-                    <span className="shrink-0" style={{ width: 76, fontSize: 13, color: '#1f2937' }}>{field.label}</span>
-                    <span className="min-w-0 flex-1 truncate" style={{ fontSize: 12.5, color: field.value ? '#1f2937' : '#bec6d1' }}>
-                      {field.value || '请填写'}
-                    </span>
-                    <ChevronRight
-                      size={14}
-                      style={{ color: '#c2cad4', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }}
+          <div className="mt-2" style={{ fontSize: 12, lineHeight: 1.85, color: '#9aa4b2' }}>
+            请上传与本次咨询相关的检查报告、门诊病历或患处照片，便于医生判断。
+          </div>
+          <div style={{ fontSize: 12, lineHeight: 1.85, color: '#3cb9ae' }}>
+            点击一次“＋”可上传一张图片，再次点击“＋”可继续上传图片。
+          </div>
+        </div>
+
+        <div className="mt-3" style={{ borderTop: '1px solid #f0f2f5' }} ref={formRef}>
+          {fields.map((field) => {
+            const open = expanded === field.key;
+            return (
+              <div key={field.key} style={{ borderBottom: '1px solid #f4f6f8' }}>
+                <button
+                  type="button"
+                  onClick={() => setExpanded(open ? null : field.key)}
+                  className="flex w-full items-center px-4 text-left"
+                  style={{ height: 50 }}
+                >
+                  <span className="shrink-0" style={{ width: 96, fontSize: 14.5, color: '#3cb9ae' }}>
+                    {field.required && <span style={{ marginRight: 2 }}>*</span>}
+                    {field.label}
+                  </span>
+                  <span className="min-w-0 flex-1 truncate" style={{ fontSize: 14, color: field.value ? '#1a1a1a' : '#c2cad4' }}>
+                    {field.value || '请填写'}
+                  </span>
+                  <ChevronRight
+                    size={15}
+                    style={{ color: '#c2cad4', transform: open ? 'rotate(90deg)' : 'none', transition: 'transform 0.15s' }}
+                  />
+                </button>
+                {open && (
+                  <div className="px-4 pb-3">
+                    <input
+                      autoFocus
+                      value={field.value}
+                      onChange={(event) => field.set(event.target.value)}
+                      placeholder={field.placeholder}
+                      className="w-full px-3 outline-none placeholder:text-[#c2cad4]"
+                      style={{ height: 38, background: '#f6f8fa', fontSize: 13, border: '1px solid #e6eaee', borderRadius: 6 }}
                     />
-                  </button>
-                  {open && (
-                    <div className="pb-3">
-                      <input
-                        autoFocus
-                        value={field.value}
-                        onChange={(event) => field.set(event.target.value)}
-                        placeholder={field.placeholder}
-                        className="h-[36px] w-full rounded-[6px] px-3 outline-none placeholder:text-[#bec6d1]"
-                        style={{ background: '#f6f8fa', fontSize: 12.5, border: '1px solid #e6eaee' }}
-                      />
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-
-          <div className="mt-2 rounded-[8px] px-3 py-2" style={{ background: '#f7fbfb', fontSize: 11.5, lineHeight: 1.85, color: '#7a8699' }}>
-            提交后医生将在 24 小时内回复。线上问诊仅面向复诊患者，急危重症请立即到院急诊。
-          </div>
-
-          {error && <div className="mt-2 px-1" style={{ fontSize: 12, color: '#e05252' }}>{error}</div>}
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
 
-        <div className="fixed bottom-0 left-1/2 z-30 w-full -translate-x-1/2 border-t border-[#eef1f4] bg-white px-4 py-3" style={{ maxWidth: 460 }}>
-          <button
-            type="button"
-            onClick={submit}
-            className="w-full text-white"
-            style={{ height: 44, borderRadius: 22, background: TEAL, fontSize: 15 }}
+        <div className="px-4 pt-3" style={{ fontSize: 11.5, lineHeight: 1.9, color: '#9aa4b2' }}>
+          {SERVICE_META[service].label}
+          {dept ? ` · ${dept}` : ''}
+          {doctorName ? ` · ${doctorName}` : ''}
+          {patient?.name ? ` · ${patient.name}` : ''}
+          <br />
+          线上咨询仅面向复诊患者，急危重症请立即到院急诊。
+        </div>
+
+        {error && (
+          <div
+            className="mx-4 mt-3 px-3 py-2"
+            style={{ fontSize: 12.5, color: '#e05252', background: '#fff5f5', borderRadius: 6 }}
+            onClick={() => onToast?.(error)}
           >
-            提交咨询
-          </button>
-        </div>
+            {error}
+          </div>
+        )}
+      </div>
+
+      <div className="fixed bottom-0 left-1/2 z-30 w-full -translate-x-1/2 bg-white px-4 py-3" style={{ maxWidth: 460, boxShadow: '0 -2px 10px rgba(15,42,74,0.06)' }}>
+        <button
+          type="button"
+          onClick={submit}
+          className="w-full text-white"
+          style={{ height: 46, borderRadius: 8, background: '#3cb9ae', fontSize: 16 }}
+        >
+          提交咨询
+        </button>
       </div>
     </div>
   );
