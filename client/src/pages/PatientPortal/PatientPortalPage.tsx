@@ -75,7 +75,7 @@ import icPathology from '@client/src/assets/patient-portal/ic-pathology.png';
 import icPrescription from '@client/src/assets/patient-portal/ic-prescription.png';
 import { ADD_CARD_MASCOT_DATA_URI as addCardMascot } from '@client/src/assets/patient-portal/add-card-mascot-data';
 import { HEALTH_CARD_FACE_DATA_URI as healthCardFace } from '@client/src/assets/patient-portal/health-card-face-data';
-import { MedicalInvoice, VatInvoice } from './InvoiceTemplates';
+import { MedicalInvoice } from './InvoiceTemplates';
 import labWatermark from '@client/src/assets/patient-portal/lab-watermark.png';
 import { buildAssessReportHtml } from '@client/src/utils/portalAssessReport';
 import type { PortalReportItem } from '@client/src/utils/portalAssessReport';
@@ -585,6 +585,7 @@ type PortalView =
   | 'report-detail'
   | 'report-pdf'
   | 'report-pdf-assess'
+  | 'einvoice-detail'
   | 'prescriptions'
   | 'service-form'
   | 'payment-center'
@@ -1247,6 +1248,11 @@ export default function PatientPortalPage() {
   const [scheduleDept, setScheduleDept] = useState('精神病学科');
   /* 排班查询三步：科室列表 → 门诊（该科室下的门诊/专科） → 排班结果 */
   const [scheduleClinic, setScheduleClinic] = useState('');
+  /* 我的票夹：筛选 / 勾选后才展开票据 / 票据详情 / 全屏查看 */
+  const [invoiceFilter, setInvoiceFilter] = useState<'all' | 'outpatient' | 'inpatient'>('all');
+  const [invoiceChecked, setInvoiceChecked] = useState('');
+  const [invoiceDetail, setInvoiceDetail] = useState('');
+  const [invoiceFull, setInvoiceFull] = useState(false);
   const [scheduleQueryLoading, setScheduleQueryLoading] = useState(false);
   const [dateStripOpen, setDateStripOpen] = useState(false);
   const [selectedSlot, setSelectedSlot] = useState('上午 08:30-09:00');
@@ -2417,21 +2423,242 @@ export default function PatientPortalPage() {
     );
   }
 
-  if (view === 'einvoice') {
+  if (view === 'einvoice' || view === 'einvoice-detail') {
     const dateText = new Date().toLocaleDateString('zh-CN');
     const invoiceName = patient?.name || '就诊人';
     const invoiceCard = patient ? resolvePortalCardNo(patient) : '';
+    const invoiceList = [
+      {
+        id: 'INV-20261216',
+        date: '2026-12-16',
+        payee: '微信',
+        no: '00350610629',
+        type: '门诊' as const,
+        amount: 651.46,
+        items: [
+          { name: '门诊诊察费', spec: '普通门诊', qty: 1, price: 50, amount: 50 },
+          { name: '心理测评（量表）', spec: 'SCL-90', qty: 2, price: 60, amount: 120 },
+          { name: '检验费', spec: '血常规+生化', qty: 1, price: 137.5, amount: 137.5 },
+          { name: '西药费', spec: '草酸艾司西酞普兰片', qty: 4, price: 85.99, amount: 343.96 },
+        ],
+      },
+      {
+        id: 'INV-20261209',
+        date: '2026-12-09',
+        payee: '微信',
+        no: '03550492811',
+        type: '门诊' as const,
+        amount: 25,
+        items: [{ name: '门诊诊察费', spec: '普通门诊', qty: 1, price: 25, amount: 25 }],
+      },
+      {
+        id: 'INV-20261220',
+        date: '2026-12-20',
+        payee: '微信',
+        no: '03550940221',
+        type: '门诊' as const,
+        amount: 308.08,
+        items: [
+          { name: '门诊诊察费', spec: '专家门诊', qty: 1, price: 50, amount: 50 },
+          { name: '检验费', spec: '甲功五项', qty: 1, price: 88.08, amount: 88.08 },
+          { name: '西药费', spec: '盐酸舍曲林片', qty: 2, price: 85, amount: 170 },
+        ],
+      },
+    ];
+    const shown = invoiceFilter === 'all' ? invoiceList : invoiceList.filter((item) => item.type === invoiceFilter);
+    const checkedItem = invoiceList.find((item) => item.id === invoiceChecked) || null;
+    const detailItem = invoiceList.find((item) => item.id === invoiceDetail) || checkedItem || invoiceList[0];
+
+    if (view === 'einvoice-detail' && detailItem) {
+      return (
+        <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+          <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-8">
+            <PhoneHeader title="医疗电子票据详情" onBack={() => setView('einvoice')} />
+            <div className="px-3 pt-3">
+              <div className="mb-3 flex items-start gap-2 rounded-[4px] bg-[#eaf5fb] px-3 py-2 text-[12px] leading-[1.7] text-[#2f7ba8]">
+                <span className="mt-[1px] flex h-[15px] w-[15px] shrink-0 items-center justify-center rounded-full bg-[#2f7ba8] text-[10px] font-bold text-white">i</span>
+                <span>温馨提示：长按发票图片可保存到相册，或点击图片放大查看。</span>
+              </div>
+              <div
+                className="cursor-zoom-in"
+                onClick={() => setInvoiceFull(true)}
+                role="button"
+                tabIndex={0}
+                onKeyDown={() => undefined}
+              >
+                <MedicalInvoice
+                  patientName={invoiceName}
+                  cardNo={invoiceCard}
+                  dateText={`${detailItem.date.replace(/-/g, '年').replace(/年(\d+)$/, '月$1日')}`}
+                  invoiceNo={detailItem.no}
+                  payee={detailItem.payee}
+                  items={detailItem.items}
+                />
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setInvoiceFull(true);
+                }}
+                className="mt-4 h-[46px] w-full rounded-[4px] text-[16px] text-white"
+                style={{ background: '#1f6fd0' }}
+              >
+                下载发票及明细
+              </button>
+              <div className="mt-3 text-[12px] leading-[1.8] text-[#9aa4ae]">
+                票据信息以医院收费系统实际开票记录为准，报销请以财政电子票据原件为准。
+              </div>
+            </div>
+          </div>
+          {invoiceFull ? (
+            <div className="fixed inset-0 z-[60] bg-[rgba(0,0,0,0.92)]" onClick={() => setInvoiceFull(false)} role="presentation">
+              <div className="flex h-full flex-col">
+                <div className="flex items-center justify-between px-4 py-3 text-[14px] text-white">
+                  <span>1/1</span>
+                  <span onClick={() => setInvoiceFull(false)} role="presentation" className="text-[20px] leading-none">×</span>
+                </div>
+                <div className="flex-1 overflow-auto px-2 pb-6" onClick={(event) => event.stopPropagation()} role="presentation">
+                  <div style={{ width: '100%', transform: 'scale(1)', background: '#fff' }}>
+                    <MedicalInvoice
+                      patientName={invoiceName}
+                      cardNo={invoiceCard}
+                      dateText={`${detailItem.date.replace(/-/g, '年').replace(/年(\d+)$/, '月$1日')}`}
+                      invoiceNo={detailItem.no}
+                      payee={detailItem.payee}
+                      items={detailItem.items}
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : null}
+          {toastNode}
+        </div>
+      );
+    }
+
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-10">
-          <PhoneHeader title="电子发票" onBack={() => goBack('home')} />
+          <PhoneHeader title="我的票夹" onBack={() => goBack('home')} />
           <div className="px-3 pt-3">
-            <div className="mb-2 text-[13px] text-[#8a8a8a]">医疗收费票据（财政票据）</div>
-            <MedicalInvoice patientName={invoiceName} cardNo={invoiceCard} dateText={dateText} />
-            <div className="mb-2 mt-5 text-[13px] text-[#8a8a8a]">增值税普通发票</div>
-            <VatInvoice patientName={invoiceName} cardNo={invoiceCard} dateText={dateText} />
-            <button type="button" onClick={() => window.print()} className="mt-4 h-[46px] w-full rounded-[4px] text-[16px] text-white" style={{ background: TEAL }}>打印 / 保存</button>
-            <div className="mt-3 text-[12px] leading-[1.8] text-[#9aa4ae]">票据信息以医院收费系统实际开票记录为准，报销请以纸质票据或财政电子票据原件为准。</div>
+            <div className="flex items-center gap-2 rounded-[4px] bg-white px-3 py-2">
+              <span className="text-[12px] text-[#8a8a8a]">日期：</span>
+              <span className="text-[12.5px] text-[#333]">2026-09-20</span>
+              <span className="text-[12px] text-[#999]">~</span>
+              <span className="text-[12.5px] text-[#333]">2026-12-20</span>
+              <button
+                type="button"
+                onClick={() => setToast('已按所选日期重新查询')}
+                className="ml-auto h-[26px] rounded-[3px] px-3 text-[12px] text-white"
+                style={{ background: '#1f6fd0' }}
+              >
+                查询
+              </button>
+            </div>
+            <div className="mt-2 flex items-center gap-3 rounded-[4px] bg-white px-3 py-2 text-[13px]">
+              {(['all', 'outpatient', 'inpatient'] as const).map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setInvoiceFilter(key)}
+                  className="flex items-center gap-1"
+                  style={{ color: invoiceFilter === key ? '#1f6fd0' : '#666' }}
+                >
+                  <span
+                    className="flex h-[14px] w-[14px] items-center justify-center rounded-full border text-[9px] text-white"
+                    style={{ borderColor: invoiceFilter === key ? '#1f6fd0' : '#bbb', background: invoiceFilter === key ? '#1f6fd0' : 'transparent' }}
+                  >
+                    ✓
+                  </span>
+                  {key === 'all' ? '全部' : key === 'outpatient' ? '门诊' : '住院'}
+                </button>
+              ))}
+            </div>
+
+            <div className="mt-2 space-y-2">
+              {shown.map((item) => {
+                const checked = invoiceChecked === item.id;
+                return (
+                  <div key={item.id} className="rounded-[4px] bg-white">
+                    <div className="flex items-start gap-3 px-3 py-3">
+                      <button
+                        type="button"
+                        aria-label="选择票据"
+                        onClick={() => {
+                          setInvoiceChecked(checked ? '' : item.id);
+                          setInvoiceDetail(checked ? '' : item.id);
+                        }}
+                        className="mt-[2px] flex h-[17px] w-[17px] shrink-0 items-center justify-center rounded-[2px] border text-[11px] text-white"
+                        style={{ borderColor: checked ? '#1f6fd0' : '#c2c2c2', background: checked ? '#1f6fd0' : '#fff' }}
+                      >
+                        {checked ? '✓' : ''}
+                      </button>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-start justify-between gap-2">
+                          <span className="truncate text-[13.5px] font-medium text-[#222]">奶龙国奶蛙市第一人民医院</span>
+                          <span className="shrink-0 text-[12px] text-[#999]">{item.date}</span>
+                        </div>
+                        <div className="mt-1 text-[12px] leading-[1.85] text-[#666]">收款人：{item.payee}</div>
+                        <div className="text-[12px] leading-[1.85] text-[#666]">票据号码：{item.no}</div>
+                        <div className="flex items-end justify-between">
+                          <span className="text-[12px] text-[#666]">票据类型：{item.type}</span>
+                          <span className="text-[15px] font-semibold text-[#e05b3a]">¥ {item.amount.toFixed(2)}</span>
+                        </div>
+                      </div>
+                    </div>
+                    {checked ? (
+                      <div className="border-t border-[#f0f0f0] px-3 py-3">
+                        <div className="mb-2 text-[12px] text-[#8a8a8a]">该票据已开票，点击票据可放大查看</div>
+                        <div
+                          role="button"
+                          tabIndex={0}
+                          onClick={() => {
+                            setInvoiceDetail(item.id);
+                            setView('einvoice-detail');
+                          }}
+                          onKeyDown={() => undefined}
+                          className="cursor-zoom-in"
+                        >
+                          <MedicalInvoice
+                            patientName={invoiceName}
+                            cardNo={invoiceCard}
+                            dateText={item.date.replace(/-/g, '年').replace(/年(\d+)$/, '月$1日')}
+                            invoiceNo={item.no}
+                            payee={item.payee}
+                            items={item.items}
+                          />
+                        </div>
+                        <div className="mt-3 flex gap-2">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setInvoiceDetail(item.id);
+                              setView('einvoice-detail');
+                            }}
+                            className="h-[38px] flex-1 rounded-[4px] border text-[13.5px]"
+                            style={{ borderColor: '#1f6fd0', color: '#1f6fd0' }}
+                          >
+                            查看票据详情
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setToast('发票及明细已开始下载')}
+                            className="h-[38px] flex-1 rounded-[4px] text-[13.5px] text-white"
+                            style={{ background: '#1f6fd0' }}
+                          >
+                            下载发票及明细
+                          </button>
+                        </div>
+                      </div>
+                    ) : null}
+                  </div>
+                );
+              })}
+            </div>
+            <div className="mt-3 text-[12px] leading-[1.8] text-[#9aa4ae]">
+              勾选票据后才会展开该张电子票据；票据信息以医院收费系统实际开票记录为准。
+            </div>
           </div>
         </div>
         {toastNode}
@@ -5987,4 +6214,5 @@ function BedGlyph() {
     </svg>
   );
 }
+
 
