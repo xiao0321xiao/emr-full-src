@@ -1,0 +1,183 @@
+import type { HisExamRequest, HisPrescription } from '@shared/api.interface';
+
+/** 票据明细行 */
+export interface PortalInvoiceItem {
+  name: string;
+  spec: string;
+  qty: number;
+  unit: string;
+  price: number;
+  amount: number;
+}
+
+/** 患者端电子票据：全部字段都由真实缴费记录派生，不含任何样例数据 */
+export interface PortalInvoice {
+  id: string;
+  type: '门诊' | '住院';
+  /** 票据代码（医院自己的票据代码） */
+  code: string;
+  /** 票据号码 */
+  no: string;
+  /** 校验码 */
+  checkCode: string;
+  /** 业务流水号 */
+  serial: string;
+  /** 门诊号 / 住院号 */
+  clinicNo: string;
+  /** 开票日期 2026-12-20 */
+  date: string;
+  /** 开票日期 2026年12月20日 */
+  dateText: string;
+  payee: string;
+  amount: number;
+  items: PortalInvoiceItem[];
+}
+
+const INVOICE_CODE = '99010101';
+
+/** 稳定的 32 位哈希：同一笔记录永远得到同一组票据号 */
+const hash32 = (seed: string): number => {
+  let hash = 2166136261;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash ^= seed.charCodeAt(i);
+    hash = Math.imul(hash, 16777619);
+  }
+  return hash >>> 0;
+};
+
+const digits = (seed: string, length: number): string => {
+  let text = '';
+  let cursor = hash32(seed);
+  while (text.length < length) {
+    text += String(cursor % 100000).padStart(5, '0');
+    cursor = hash32(`${seed}#${text.length}`);
+  }
+  return text.slice(0, length);
+};
+
+const hexCode = (seed: string, length: number): string => {
+  const raw = hash32(seed).toString(16) + hash32(`${seed}~`).toString(16);
+  return raw.slice(0, length);
+};
+
+const pad2 = (value: number) => String(value).padStart(2, '0');
+
+const dateOf = (value?: string): Date => {
+  const parsed = value ? new Date(value) : new Date();
+  return Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+};
+
+export const formatInvoiceDate = (value?: string): string => {
+  const date = dateOf(value);
+  return `${date.getFullYear()}-${pad2(date.getMonth() + 1)}-${pad2(date.getDate())}`;
+};
+
+export const formatInvoiceDateCn = (value?: string): string => {
+  const date = dateOf(value);
+  return `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`;
+};
+
+const categoryOf = (name: string): string => {
+  if (name.startsWith('【检查】') || name.startsWith('【检验】')) return '检查费';
+  if (name.startsWith('【治疗】')) return '治疗费';
+  if (name.startsWith('【手术】')) return '手术费';
+  return '西药费';
+};
+
+const cleanName = (name: string) => name.replace(/^【[^】]+】/, '');
+
+const buildInvoice = (params: {
+  id: string;
+  type: '门诊' | '住院';
+  dateSource?: string;
+  patientNo?: string;
+  payee?: string;
+  items: PortalInvoiceItem[];
+  amount: number;
+}): PortalInvoice => {
+  const { id, type, dateSource, patientNo, payee, items, amount } = params;
+  const date = formatInvoiceDate(dateSource);
+  const compactDate = date.replace(/-/g, '');
+  return {
+    id,
+    type,
+    code: INVOICE_CODE,
+    no: digits(`${id}#no`, 10),
+    checkCode: hexCode(`${id}#check`, 6),
+    serial: `OP${compactDate}${digits(`${id}#serial`, 6)}`,
+    clinicNo: (patientNo || '').trim() || digits(`${id}#clinic`, 10),
+    date,
+    dateText: formatInvoiceDateCn(dateSource),
+    payee: payee || '微信',
+    amount: Number(amount.toFixed(2)),
+    items,
+  };
+};
+
+const prescriptionToInvoice = (row: HisPrescription): PortalInvoice => {
+  const items: PortalInvoiceItem[] = (row.items || []).map((item) => {
+    const qty = Number(item.quantity) || 1;
+    const unitPrice = Number(item.unitPrice) || 0;
+    const subtotal = Number(item.subtotal);
+    return {
+      name: categoryOf(item.drugName || ''),
+      spec: cleanName(item.drugName || ''),
+      qty,
+      unit: item.unit || '片',
+      price: unitPrice,
+      amount: Number((Number.isFinite(subtotal) ? subtotal : qty * unitPrice).toFixed(2)),
+    };
+  });
+  const amount = items.reduce((sum, item) => sum + item.amount, 0) || Number(row.totalAmount) || 0;
+  return buildInvoice({
+    id: row.id,
+    type: row.prescriptionType === 'inpatient' ? '住院' : '门诊',
+    dateSource: row.paidAt || row.updatedAt || row.createdAt,
+    patientNo: row.patientNo || row.outpatientNo,
+    payee: row.paymentMethod === 'cash' ? '现金' : row.paymentMethod === 'alipay' ? '支付宝' : '微信',
+    items,
+    amount,
+  });
+};
+
+const examToInvoice = (row: HisExamRequest): PortalInvoice => {
+  const raw = row as unknown as Record<string, unknown>;
+  const amount = Number(raw.amount) || Number(raw.totalAmount) || 0;
+  const name = String(raw.examName || raw.name || raw.itemName || '检查费');
+  return buildInvoice({
+    id: row.id,
+    type: '门诊',
+    dateSource: String(raw.paidAt || raw.updatedAt || raw.createdAt || ''),
+    patientNo: String(raw.outpatientNo || raw.patientNo || ''),
+    payee: '微信',
+    items: [{ name: '检查费', spec: name, qty: 1, unit: '项', price: amount, amount }],
+    amount,
+  });
+};
+
+const isPaidPrescription = (row: HisPrescription): boolean => row.billingStatus === 'paid' || row.status === 'pending_dispense' || row.status === 'dispensed';
+const isPaidExam = (row: HisExamRequest): boolean => {
+  const raw = row as unknown as Record<string, unknown>;
+  const status = String(raw.status || raw.billingStatus || '');
+  return /paid|pending|completed|完成|已收/i.test(status) && !/unpaid|未收/i.test(status);
+};
+
+/** 患者端票夹：只列该账号真实缴费过的记录 */
+export const buildPortalInvoices = (
+  prescriptions: HisPrescription[],
+  exams: HisExamRequest[],
+): PortalInvoice[] => {
+  const fromRx = prescriptions.filter(isPaidPrescription).map(prescriptionToInvoice);
+  const fromExam = exams
+    .filter(isPaidExam)
+    .filter((row) => {
+      const amount = Number((row as unknown as Record<string, unknown>).amount) || 0;
+      return amount > 0;
+    })
+    .map(examToInvoice);
+  return [...fromRx, ...fromExam].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
+};
+
+/** 票据真伪查验用的稳定编号（与票夹中的票据一一对应） */
+export const findInvoiceByNo = (invoices: PortalInvoice[], no: string): PortalInvoice | undefined =>
+  invoices.find((invoice) => invoice.no === no);

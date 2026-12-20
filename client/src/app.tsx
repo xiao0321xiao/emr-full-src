@@ -149,6 +149,7 @@ const EmailRulesPage = lazyWithRetry(() => import('./pages/His/Email/EmailRulesP
 // Hospital 模块
 const HospitalNavPage = lazyWithRetry(() => import('./pages/Hospital/HospitalNavPage'));
 import PatientPortalPage from './pages/PatientPortal/PatientPortalPage';
+import InvoiceVerifyPage from './pages/PatientPortal/InvoiceVerifyPage';
 import InpatientStationLayout from './pages/Hospital/InpatientStationLayout';
 const EmrLayout = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrLayout'));
 const EmrDashboardPage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrDashboardPage'));
@@ -426,6 +427,7 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/clinic\/record\//, title: '模拟门诊 - 病历详情' },
   { pattern: /^\/clinic\/my-records$/, title: '模拟门诊 - 我的病历' },
   { pattern: /^\/clinic\/assessment-task$/, title: '模拟门诊 - 测评任务' },
+  { pattern: /^\/invoice-verify$/, title: '医疗电子票据查验' },
   { pattern: /^\/clinic\/report-mail$/, title: '模拟门诊 - 测评结果发送' },
   { pattern: /^\/clinic\/self-check$/, title: '内部自检工具' },
   { pattern: /^\/clinic\//, title: '模拟门诊' },
@@ -628,7 +630,8 @@ const RoutesComponent = () => {
         <Route path="doctor-intro" element={<DoctorIntroPage />} />
         <Route path="assessment-home" element={<HomePage />} />
         <Route path="assessment-batch/:batchId" element={<AssessmentBatchPage />} />
-        <Route path="assessment/:scaleKey" element={<AssessmentPage />} />
+        <Route path="invoice-verify" element={<InvoiceVerifyPage />} />
+      <Route path="assessment/:scaleKey" element={<AssessmentPage />} />
         <Route path="report/:recordId" element={<ReportPage />} />
         <Route path="report/combined" element={<CombinedReportPage />} />
       </Route>

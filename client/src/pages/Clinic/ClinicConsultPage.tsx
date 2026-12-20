@@ -4,6 +4,8 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 
 import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospitalCertificate, listHospitalCertificatesByClinic } from '@client/src/api/clinic';
+import { createPrescription, sendPrescriptionsToPayment } from '@client/src/api/his';
+import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { getAssessmentsByClinicRecordId, linkAssessmentToClinicRecord } from '@client/src/api';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem, ClinicAssessmentResult } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
@@ -6087,6 +6089,68 @@ const ClinicConsultPage = () => {
   // 保存策略：先写本地，点“生成病历单”后门诊病历列表立即可见；
   // 再同步云端，同步失败保留本地记录并明确提示。
   // 编辑模式（有 editId）：走更新接口，保持原 id 不变
+
+  /* 模拟门诊开出的药品/治疗/手术同步落到 HIS 收费：生成一条门诊处方并送入收费中心，
+     患者端「门诊缴费」才能看到并缴费。同一条病历只推一次，避免重复生成待缴单据。 */
+  const CLINIC_BILLED_KEY = 'clinic_orders_billed_records';
+  const pushClinicOrdersToBilling = async (target: ClinicRecord, recordId: string) => {
+    try {
+      let billed: string[] = [];
+      try { billed = JSON.parse(localStorage.getItem(CLINIC_BILLED_KEY) || '[]') as string[]; } catch { billed = []; }
+      if (recordId && billed.includes(recordId)) return;
+      const items: Array<Record<string, unknown>> = [];
+      (target.prescriptions || []).forEach((p) => {
+        const spec = DRUG_SPEC_LIST.find((d) => d.id === p.drugKey);
+        const name = p.drugName || p.customName || spec?.genericName || '';
+        if (!name) return;
+        const unitPrice = Number(spec?.price || 0);
+        const qty = Math.max(1, Number(p.quantity || 1) || 1);
+        items.push({
+          drugKey: p.drugKey,
+          drugName: name,
+          specLabel: [p.specLabel || spec?.spec, p.manufacturer || spec?.manufacturer].filter(Boolean).join(' · '),
+          dosage: p.dosage || p.dosageAmount || spec?.defaultDosage,
+          frequency: p.frequency || spec?.defaultFrequency,
+          route: p.route || p.usage || spec?.defaultUsage,
+          quantity: qty,
+          unit: p.quantityUnit || spec?.unit || '盒',
+          unitPrice,
+          subtotal: Number((qty * unitPrice).toFixed(2)),
+          durationDays: Number(String(p.duration || '').replace(/[^\d]/g, '')) || undefined,
+          remark: p.remark,
+        });
+      });
+      (target.treatmentPlan || []).forEach((t) => {
+        if (!t || !t.name) return;
+        const isSurgery = t.type === 'surgery';
+        items.push({
+          drugName: `${isSurgery ? '【手术】' : '【治疗】'}${t.name}`,
+          quantity: 1,
+          unit: isSurgery ? '例' : '次',
+          unitPrice: 0,
+          subtotal: 0,
+          remark: [t.surgeryDate, t.anesthesia, t.surgeon, t.details].filter(Boolean).join(' · ') || undefined,
+        });
+      });
+      if (!items.length) return;
+      const created = await createPrescription({
+        prescriptionType: 'outpatient',
+        patientName: target.patientName,
+        patientNo: target.outpatientNo || undefined,
+        department: target.department,
+        diagnosis: (target.diagnoses || []).map((d) => d.displayName || d.diseaseKey).filter(Boolean).join('、') || undefined,
+        prescribingDoctor: target.doctorName || '医生',
+        clinicRecordId: recordId,
+        items,
+      });
+      if (created && created.id) await sendPrescriptionsToPayment([created.id]);
+      billed.push(recordId);
+      localStorage.setItem(CLINIC_BILLED_KEY, JSON.stringify(billed.slice(-500)));
+    } catch {
+      /* 收费推送失败不影响病历保存，医生可在收费窗口补录 */
+    }
+  };
+
   const handleGenerate = async () => {
     if (!record || isSubmitting) return;
 
@@ -6146,6 +6210,7 @@ const ClinicConsultPage = () => {
         if (oldLocalId && oldLocalId !== result.id) {
           deleteRecord(oldLocalId);
         }
+        await pushClinicOrdersToBilling(updatedRecord, result.id);
         logger.info('病历已保存到后端', result.id);
         let fromPendingLink = false;
         try {

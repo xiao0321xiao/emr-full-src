@@ -28,6 +28,9 @@ import {
   type ConsultThread,
 } from '@client/src/api/portalConsult';
 import { createHospitalCertificate } from '@client/src/api/clinic';
+import { createPrescription, sendPrescriptionsToPayment } from '@client/src/api/his';
+import { formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
+import ConsultOrderComposer from './ConsultOrderComposer';
 
 const STATUS_FILTERS = ['全部', '待处理', '已回复'] as const;
 
@@ -40,73 +43,19 @@ const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
   { key: 'portal-accounts', label: '挂号端账号管理', icon: <UserCog size={18} /> },
 ];
 
-const formatTime = (value?: string) => (value ? String(value).slice(0, 16).replace('T', ' ') : '—');
+const formatTime = (value?: string) => (value ? formatIsoDateTimeFull(value).slice(0, 16) : '—');
 
-type OrderKind = 'drug' | 'advice' | 'treat' | 'surgery' | 'exam';
+type OrderKind = 'drug' | 'advice' | 'treat' | 'surgery' | 'exam' | 'cert';
 
-const ORDER_PRESETS: Record<OrderKind, { label: string; action: string; items: string[] }> = {
-  drug: {
-    label: '开药',
-    action: '处方',
-    items: [
-      '丙戊酸钠缓释片 0.5g 口服 每日2次',
-      '盐酸舍曲林片 50mg 口服 每日1次',
-      '草酸艾司西酞普兰片 10mg 口服 每日1次',
-      '奥氮平片 5mg 口服 每晚1次',
-      '劳拉西泮片 1mg 口服 每晚1次',
-      '碳酸锂缓释片 0.3g 口服 每日2次',
-    ],
-  },
-  advice: {
-    label: '开医嘱',
-    action: '医嘱',
-    items: [
-      '精神科护理常规',
-      '一级护理',
-      '二级护理',
-      '防跌倒/防自杀风险评估',
-      '血常规 + 肝肾功能',
-      '心电图',
-      '血药浓度监测',
-    ],
-  },
-  treat: {
-    label: '开治疗',
-    action: '治疗',
-    items: [
-      '认知行为治疗（CBT） 每周1次',
-      '心理支持治疗 每周1次',
-      '经颅磁刺激（rTMS） 每日1次',
-      '无抽搐电休克治疗（MECT）',
-      '生物反馈治疗',
-      '工娱治疗',
-    ],
-  },
-  surgery: {
-    label: '开手术',
-    action: '手术/操作',
-    items: [
-      'MECT 治疗操作（全麻）',
-      '深部脑刺激（DBS）术前评估',
-      '迷走神经刺激（VNS）术前评估',
-    ],
-  },
-  exam: {
-    label: '开检查',
-    action: '检查/检验',
-    items: [
-      '头颅 MRI 平扫',
-      '头颅 CT 平扫',
-      '脑电图（EEG）',
-      '心电图（ECG）',
-      '血常规',
-      '生化全套',
-      '甲状腺功能五项',
-      '血药浓度监测',
-      '心理测评（成套）',
-    ],
-  },
-};
+const ORDER_BUTTONS: { kind: OrderKind; label: string }[] = [
+  { kind: 'drug', label: '开药' },
+  { kind: 'advice', label: '开医嘱' },
+  { kind: 'treat', label: '开治疗' },
+  { kind: 'surgery', label: '开手术' },
+  { kind: 'exam', label: '开检查' },
+  { kind: 'cert', label: '开住院证' },
+];
+
 
 export default function OutpatientWorkstationPage() {
   const [tab, setTab] = useState<TabKey>('consult');
@@ -124,102 +73,158 @@ export default function OutpatientWorkstationPage() {
   const [activeThread, setActiveThread] = useState<ConsultThread | null>(null);
   const [chatInput, setChatInput] = useState('');
   const [chatSending, setChatSending] = useState(false);
+  /* 开单面板：开药/医嘱/治疗/手术/检查/住院证，字段与模拟门诊一致 */
   const [orderKind, setOrderKind] = useState<OrderKind | ''>('');
-  const [orderPick, setOrderPick] = useState<string[]>([]);
-  const [orderNote, setOrderNote] = useState('');
   const [orderSending, setOrderSending] = useState(false);
-  /* 图文咨询直接开电子住院证（对齐门诊工作站开证能力） */
-  const [certOpen, setCertOpen] = useState(false);
-  const [certSending, setCertSending] = useState(false);
-  const [certForm, setCertForm] = useState({
-    diagnosis: '',
-    dept: '精神病学科',
-    ward: '',
-    bed: '',
-    deposit: '2000',
-    doctorName: '',
-  });
 
-  const submitCert = async () => {
+  const handleOrderSubmit = async (text: string, payload: Record<string, unknown>) => {
     if (!activeThread) return;
-    if (!certForm.diagnosis.trim()) {
-      toast.error('请填写初步诊断');
-      return;
-    }
-    setCertSending(true);
-    try {
-      const cert = await createHospitalCertificate({
-        patientName: activeThread.patientName,
-        contactPhone: activeThread.phone || undefined,
-        preliminaryDiagnosis: certForm.diagnosis.trim(),
-        appointmentDepartment: certForm.dept || undefined,
-        appointmentWard: certForm.ward || undefined,
-        appointmentBed: certForm.bed || undefined,
-        condition: 'normal',
-        isDaycare: false,
-        depositAmount: Number(certForm.deposit) || 0,
-        applyDepartment: certForm.dept || undefined,
-        prescribingDoctorName: certForm.doctorName || '医生',
-        doctorSignature: undefined,
-      });
-      const lines = [
-        '【电子住院证】已为您开具，可在就诊记录 → 电子住院证中查看',
-        `姓名：${activeThread.patientName}`,
-        `登记号：${cert.registrationNo || '—'}`,
-        `初步诊断：${certForm.diagnosis.trim()}`,
-        `入院科室：${certForm.dept || '—'}${certForm.ward ? ` / ${certForm.ward}` : ''}`,
-        certForm.bed ? `床位：${certForm.bed}` : '',
-        `预交金：¥ ${(Number(certForm.deposit) || 0).toFixed(2)}`,
-      ].filter(Boolean);
-      const updated = await sendConsultMessage(activeThread.id, {
-        sender: 'doctor',
-        text: lines.join('\n'),
-        senderName: '医生',
-      });
-      if (updated) setActiveThread(updated);
-      setCertOpen(false);
-      setCertForm((prev) => ({ ...prev, diagnosis: '', bed: '' }));
-      await loadThreads();
-      toast.success('住院证已开具并通知患者');
-    } catch {
-      toast.error('开具住院证失败，请稍后重试');
-    } finally {
-      setCertSending(false);
-    }
-  };
-
-  const submitOrder = async () => {
-    if (!activeThread || !orderKind) return;
-    const preset = ORDER_PRESETS[orderKind];
-    if (orderPick.length === 0) {
-      toast.error(`请至少选择一项${preset.action}内容`);
-      return;
-    }
-    const lines: string[] = [];
-    lines.push(`【${preset.action}】${activeThread.patientName || '患者'}`);
-    orderPick.forEach((item, index) => lines.push(`${index + 1}. ${item}`));
-    if (orderNote.trim()) lines.push(`备注：${orderNote.trim()}`);
-    lines.push('如需缴费/取药，请到院或在线支付后按提示执行。');
     setOrderSending(true);
     try {
-      const updated = await sendConsultMessage(activeThread.id, {
-        sender: 'doctor',
-        text: lines.join('\n'),
-        senderName: '医生',
-      });
-      if (updated) setActiveThread(updated);
+      if (payload.kind === 'cert') {
+        const cert = payload.cert as {
+          name?: string; gender?: string; age?: string; phone?: string; dept?: string; ward?: string; bed?: string;
+          diagnosis?: string; condition?: 'normal' | 'urgent' | 'critical'; daycare?: boolean;
+          deposit?: number; doctor?: string; visitDate?: string; note?: string;
+        } | undefined;
+        const created = await createHospitalCertificate({
+          patientName: (cert?.name && cert.name.trim()) || activeThread.patientName,
+          patientGender: cert?.gender || undefined,
+          patientAge: cert?.age || undefined,
+          contactPhone: cert?.phone || activeThread.phone || undefined,
+          preliminaryDiagnosis: cert?.diagnosis || undefined,
+          appointmentDepartment: cert?.dept || undefined,
+          appointmentWard: cert?.ward || undefined,
+          appointmentBed: cert?.bed || undefined,
+          outpatientDate: cert?.visitDate || undefined,
+          condition: cert?.condition || 'normal',
+          isDaycare: Boolean(cert?.daycare),
+          depositAmount: Number(cert?.deposit) || 0,
+          applyDepartment: cert?.dept || undefined,
+          prescribingDoctorName: cert?.doctor || '医生',
+          doctorSignature: undefined,
+        });
+        const withNo = `登记号：${created.registrationNo || '—'}\n${text}`;
+        const updated = await sendConsultMessage(activeThread.id, {
+          sender: 'doctor',
+          text: withNo,
+          senderName: '医生',
+        });
+        if (updated) setActiveThread(updated);
+        toast.success('住院证已开具并通知患者');
+      } else {
+        /* 开单落库：药品→HIS 处方（自动送收费），检查/治疗/手术→HIS 检查申请并送收费，
+           这样患者端「门诊缴费」才能看到并可缴费 */
+        const kind = String(payload.kind || '');
+        const patientName = activeThread.patientName;
+        const dept = activeThread.dept || '门诊';
+        const doctor = activeThread.doctorName || '医生';
+        try {
+          const items: Array<Record<string, unknown>> = [];
+          if (kind === 'drug') {
+            const rows = (payload.drugs as Array<Record<string, unknown>>) || [];
+            rows.forEach((row) => {
+              const drug = (row.drug || {}) as Record<string, unknown>;
+              const qty = Number(row.qty) || 1;
+              const unitPrice = Number(drug.price) || 0;
+              if (!drug.name) return;
+              items.push({
+                drugKey: String(drug.id || ''),
+                drugName: String(drug.name),
+                specLabel: [drug.spec, drug.packageSpec, drug.manufacturer].filter(Boolean).join(' · '),
+                dosage: String(row.dose || ''),
+                frequency: String(row.freq || ''),
+                route: String(row.route || ''),
+                quantity: qty,
+                unit: String(drug.unit || '盒'),
+                unitPrice,
+                subtotal: Number((qty * unitPrice).toFixed(2)),
+                durationDays: Number(row.days) || undefined,
+                remark: String(row.note || ''),
+              });
+            });
+          }
+          if (kind === 'exam') {
+            const rows = (payload.exams as Array<Record<string, unknown>>) || [];
+            rows.forEach((row) => {
+              const price = Number(row.price) || 0;
+              items.push({
+                drugName: `【检查】${String(row.name || '')}`,
+                specLabel: String(payload.examPart || '') || undefined,
+                quantity: 1,
+                unit: '项',
+                unitPrice: price,
+                subtotal: price,
+              });
+            });
+          }
+          if (kind === 'treat') {
+            const rows = (payload.treats as Array<Record<string, unknown>>) || [];
+            rows.forEach((row) => {
+              const times = Number(row.times) || 1;
+              const price = Number(row.price) || 0;
+              items.push({
+                drugName: `【治疗】${String(row.name || '')}`,
+                frequency: String(row.freq || ''),
+                quantity: times,
+                unit: String(row.unit || '次'),
+                unitPrice: price,
+                subtotal: Number((times * price).toFixed(2)),
+                remark: String(row.note || ''),
+              });
+            });
+          }
+          if (kind === 'surgery') {
+            const surgery = (payload.surgery || {}) as Record<string, unknown>;
+            if (surgery.name) {
+              items.push({
+                drugName: `【手术】${String(surgery.name)}`,
+                quantity: 1,
+                unit: '例',
+                unitPrice: 0,
+                subtotal: 0,
+                remark: [surgery.anesthesia, surgery.surgeon, surgery.date].filter(Boolean).join(' · '),
+              });
+            }
+          }
+          if (items.length) {
+            const created = await createPrescription({
+              prescriptionType: 'outpatient',
+              patientName,
+              patientNo: activeThread.patientNo,
+              department: dept,
+              prescribingDoctor: doctor,
+              items,
+            });
+            /* 关键：先落库为草稿，再显式送入收费中心（pending_payment），
+               患者端「门诊缴费」才能看到待缴金额；autoSendToPayment 会直接置为已缴费并跳过收费 */
+            if (created?.id) {
+              await sendPrescriptionsToPayment([created.id]);
+            }
+          }
+        } catch {
+          toast.error('单据已发给患者，但写入收费失败，请重试');
+        }
+        const updated = await sendConsultMessage(activeThread.id, {
+          sender: 'doctor',
+          text,
+          senderName: '医生',
+        });
+        if (updated) setActiveThread(updated);
+        if (kind === 'scale') {
+          toast.success('量表已发送，患者点「开始作答」即可在手机上作答');
+        } else {
+          toast.success('开单已发送给患者，可在患者端门诊缴费中缴费');
+        }
+      }
       setOrderKind('');
-      setOrderPick([]);
-      setOrderNote('');
       await loadThreads();
-      toast.success(`${preset.action}已发送给患者`);
     } catch {
-      toast.error('发送失败，请稍后重试');
+      toast.error('开单发送失败，请稍后重试');
     } finally {
       setOrderSending(false);
     }
   };
-
   const loadThreads = useCallback(async () => {
     setThreadLoading(true);
     try {
@@ -525,7 +530,7 @@ export default function OutpatientWorkstationPage() {
 
         {tab === 'chat' && (
           <div className="flex h-[calc(100vh-150px)] min-h-[520px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <aside className="flex w-[292px] shrink-0 flex-col border-r border-slate-200">
+            <aside className="flex w-[292px] min-w-[292px] max-w-[292px] shrink-0 flex-col overflow-hidden border-r border-slate-200">
               <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2.5">
                 <span className="text-[13.5px] font-semibold text-slate-800">患者会话（{threads.length}）</span>
                 <button onClick={() => void loadThreads()} className="flex items-center gap-1 text-[12.5px] text-teal-600 hover:underline">
@@ -545,7 +550,7 @@ export default function OutpatientWorkstationPage() {
                     <button
                       key={thread.id}
                       onClick={() => { setActiveThread(thread); setChatInput(''); }}
-                      className={`block w-full border-b border-slate-100 px-3 py-2.5 text-left transition ${current ? 'bg-teal-50' : 'hover:bg-slate-50'}`}
+                      className={`block w-full max-w-[292px] overflow-hidden border-b border-slate-100 px-3 py-2.5 text-left transition ${current ? 'bg-teal-50' : 'hover:bg-slate-50'}`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate text-[13.5px] font-medium text-slate-800">{thread.patientName || '患者'}</span>
@@ -557,7 +562,12 @@ export default function OutpatientWorkstationPage() {
                         </span>
                       </div>
                       <div className="mt-0.5 truncate text-[12px] text-slate-500">{thread.subject || thread.dept || '图文咨询'}</div>
-                      {last && <div className="mt-0.5 truncate text-[12px] text-slate-400">{last.sender === 'doctor' ? '医生：' : ''}{last.text}</div>}
+                      {last && (
+                        <div className="mt-0.5 truncate text-[12px] text-slate-400">
+                          {last.sender === 'doctor' ? '医生：' : ''}
+                          {String(last.text || '').replace(/\s+/g, ' ').slice(0, 60)}
+                        </div>
+                      )}
                     </button>
                   );
                 })}
@@ -604,7 +614,7 @@ export default function OutpatientWorkstationPage() {
                         <div key={msg.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                           <div style={{ maxWidth: '72%' }}>
                             <div className={`mb-1 text-[11px] text-slate-400 ${mine ? 'text-right' : ''}`}>
-                              {mine ? '我' : (msg.senderName || activeThread.patientName || '患者')} · {String(msg.at || '').slice(5, 16).replace('T', ' ')}
+                              {mine ? '我' : (msg.senderName || activeThread.patientName || '患者')} · {formatIsoDateTimeFull(msg.at).slice(5, 16)}
                             </div>
                             <div
                               className="whitespace-pre-wrap break-words px-3 py-2 text-[13.5px] leading-[1.75]"
@@ -623,23 +633,17 @@ export default function OutpatientWorkstationPage() {
                     })}
                   </div>
                   <div className="border-t border-slate-200 px-3 py-2">
-                    <div className="mb-2 flex items-center gap-2">
-                      {(Object.keys(ORDER_PRESETS) as OrderKind[]).map((kind) => (
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                      {ORDER_BUTTONS.map((item) => (
                         <button
-                          key={kind}
-                          onClick={() => { setOrderKind(kind); setOrderPick([]); setOrderNote(''); }}
+                          key={item.kind}
+                          onClick={() => setOrderKind(item.kind)}
                           className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-1 text-[13px] text-teal-700 hover:bg-teal-100"
                         >
-                          {ORDER_PRESETS[kind].label}
+                          {item.label}
                         </button>
                       ))}
-                      <button
-                        onClick={() => setCertOpen(true)}
-                        className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1 text-[13px] text-rose-600 hover:bg-rose-100"
-                      >
-                        开住院证
-                      </button>
-                      <span className="ml-auto text-[11.5px] text-slate-400">开药/医嘱/治疗/手术/检查/住院证均以消息形式下发到患者端</span>
+                      <span className="ml-auto text-[11.5px] text-slate-400">开药/医嘱/治疗/手术/检查/住院证均与模拟门诊同规格，开具后下发到患者端</span>
                     </div>
                     <textarea
                       value={chatInput}
@@ -673,138 +677,21 @@ export default function OutpatientWorkstationPage() {
           </div>
         )}
 
-        {certOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-6">
-            <div className="w-full max-w-[520px] overflow-hidden rounded-xl bg-white shadow-xl">
-              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                <span className="text-[15px] font-semibold text-slate-800">开电子住院证 · {activeThread?.patientName || '患者'}</span>
-                <button onClick={() => setCertOpen(false)} className="text-slate-400 hover:text-slate-600"><X className="h-4 w-4" /></button>
-              </div>
-              <div className="max-h-[62vh] space-y-3 overflow-y-auto px-4 py-4">
-                <label className="block">
-                  <span className="text-[12.5px] text-slate-600">初步诊断<span className="ml-0.5 text-rose-500">*</span></span>
-                  <input
-                    value={certForm.diagnosis}
-                    onChange={(event) => setCertForm((prev) => ({ ...prev, diagnosis: event.target.value }))}
-                    placeholder="如 抑郁障碍"
-                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-[13.5px] outline-none focus:border-teal-500"
-                  />
-                </label>
-                <label className="block">
-                  <span className="text-[12.5px] text-slate-600">入院科室</span>
-                  <input
-                    value={certForm.dept}
-                    onChange={(event) => setCertForm((prev) => ({ ...prev, dept: event.target.value }))}
-                    className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-[13.5px] outline-none focus:border-teal-500"
-                  />
-                </label>
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="block">
-                    <span className="text-[12.5px] text-slate-600">病区</span>
-                    <input
-                      value={certForm.ward}
-                      onChange={(event) => setCertForm((prev) => ({ ...prev, ward: event.target.value }))}
-                      placeholder="如 精神科二病区"
-                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-[13.5px] outline-none focus:border-teal-500"
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="text-[12.5px] text-slate-600">床位</span>
-                    <input
-                      value={certForm.bed}
-                      onChange={(event) => setCertForm((prev) => ({ ...prev, bed: event.target.value }))}
-                      placeholder="如 1"
-                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-[13.5px] outline-none focus:border-teal-500"
-                    />
-                  </label>
-                </div>
-                <div className="grid grid-cols-2 gap-3">
-                  <label className="block">
-                    <span className="text-[12.5px] text-slate-600">预交金（元）</span>
-                    <input
-                      value={certForm.deposit}
-                      onChange={(event) => setCertForm((prev) => ({ ...prev, deposit: event.target.value }))}
-                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-[13.5px] outline-none focus:border-teal-500"
-                    />
-                  </label>
-                  <label className="block">
-                    <span className="text-[12.5px] text-slate-600">开证医师</span>
-                    <input
-                      value={certForm.doctorName}
-                      onChange={(event) => setCertForm((prev) => ({ ...prev, doctorName: event.target.value }))}
-                      placeholder="默认医生"
-                      className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-[13.5px] outline-none focus:border-teal-500"
-                    />
-                  </label>
-                </div>
-                <div className="rounded-lg bg-slate-50 px-3 py-2 text-[12px] leading-[1.8] text-slate-500">
-                  开具后自动写入住院证库，患者端「就诊记录 → 电子住院证」可查看与导出 PDF。
-                </div>
-              </div>
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-4 py-3">
-                <button onClick={() => setCertOpen(false)} className="rounded-lg border border-slate-300 px-4 py-1.5 text-[13px] text-slate-600">取消</button>
-                <button
-                  onClick={() => void submitCert()}
-                  disabled={certSending}
-                  className="flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-1.5 text-[13.5px] text-white hover:bg-teal-700 disabled:opacity-60"
-                >
-                  {certSending ? <Loader2 className="h-4 w-4 animate-spin" /> : null}开具并发送
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
-        {orderKind && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-6">
-            <div className="w-full max-w-[560px] overflow-hidden rounded-xl bg-white shadow-xl">
-              <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
-                <span className="text-[15px] font-semibold text-slate-800">{ORDER_PRESETS[orderKind].label} · {activeThread?.patientName || '患者'}</span>
-                <button onClick={() => setOrderKind('')} className="text-slate-400 hover:text-slate-600"><X className="h-4 w-4" /></button>
-              </div>
-              <div className="max-h-[46vh] overflow-y-auto px-4 py-3">
-                <div className="mb-2 text-[12.5px] text-slate-500">勾选要下发的{ORDER_PRESETS[orderKind].action}内容（可多选）</div>
-                <div className="flex flex-wrap gap-2">
-                  {ORDER_PRESETS[orderKind].items.map((item) => {
-                    const on = orderPick.includes(item);
-                    return (
-                      <button
-                        key={item}
-                        onClick={() => setOrderPick((prev) => (on ? prev.filter((x) => x !== item) : [...prev, item]))}
-                        className="rounded-full border px-3 py-1.5 text-[12.5px]"
-                        style={on ? { borderColor: '#0d9488', background: '#e6f7f4', color: '#0f766e' } : { borderColor: '#dfe5ec', background: '#fff', color: '#475569' }}
-                      >
-                        {item}
-                      </button>
-                    );
-                  })}
-                </div>
-                <div className="mt-3">
-                  <div className="mb-1 text-[12.5px] text-slate-500">补充说明（选填）</div>
-                  <textarea
-                    value={orderNote}
-                    onChange={(event) => setOrderNote(event.target.value)}
-                    rows={2}
-                    className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none focus:border-teal-500"
-                    placeholder="用法用量、注意事项、复诊时间等"
-                  />
-                </div>
-              </div>
-              <div className="flex items-center justify-end gap-2 border-t border-slate-100 px-4 py-3">
-                <button onClick={() => setOrderKind('')} className="rounded-lg border border-slate-300 px-4 py-1.5 text-[13px] text-slate-600">取消</button>
-                <button
-                  onClick={() => void submitOrder()}
-                  disabled={orderSending || orderPick.length === 0}
-                  className="flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-1.5 text-[13.5px] text-white disabled:opacity-60"
-                >
-                  {orderSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                  发送给患者
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-
+        <ConsultOrderComposer
+          open={Boolean(orderKind)}
+          kind={(orderKind || 'drug') as OrderKind}
+          patient={{
+            name: activeThread?.patientName,
+            patientNo: activeThread?.patientNo,
+            dept: activeThread?.dept,
+            doctorName: activeThread?.doctorName,
+            phone: activeThread?.phone,
+          }}
+          submitting={orderSending}
+          onClose={() => setOrderKind('')}
+          onKindChange={(next) => setOrderKind(next)}
+          onSubmit={(text, payload) => void handleOrderSubmit(text, payload)}
+        />
         {tab === 'portal-config' && (
           <div>
             <PortalConfigPage embedded />
