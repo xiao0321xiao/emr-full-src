@@ -512,6 +512,34 @@ const aiComputeQuantity = (
   return packs > 0 ? String(packs) : undefined;
 };
 
+/** 取处方行用于盒数折算的单次剂量：简易模式要拼上单位，灵活模式取实际时段剂量 */
+const prescriptionDoseForCalc = (item: PrescriptionItem): string => {
+  const unit = String(item.dosageUnit || '').trim();
+  const amount = String(item.dosageAmount || '').trim();
+  if (amount) return `${amount}${unit || 'mg'}`;
+  const slotDose = String(
+    item.morningDosage || item.noonDosage || item.eveningDosage || item.bedtimeDosage || '',
+  ).trim();
+  if (slotDose) return `${slotDose}${unit || 'mg'}`;
+  return String(item.dosage || '');
+};
+
+/** 按当前行剂量/频次/疗程/规格重算盒数，写回 quantity；片、ml 等按单位开的不折算 */
+const recalcPrescriptionQty = (item: PrescriptionItem): void => {
+  const unit = String(item.quantityUnit || '盒');
+  if (unit === '片' || unit === 'ml') return;
+  const autoQty = aiComputeQuantity(
+    item.durationDays,
+    item.frequency || item.frequencyPreset,
+    item.specLabel,
+    prescriptionDoseForCalc(item),
+  );
+  if (autoQty) {
+    item.quantity = autoQty;
+    if (!item.quantityUnit) item.quantityUnit = '盒';
+  }
+};
+
 // 本地药品库的默认用法/频次/剂量：AI 只给药名或漏项时兜底
 const DRUG_DEFAULT_INDEX = DRUG_LIST.map((d) => ({
   key: `${d.genericName}`.toLowerCase().replace(/[\s\-_/（）()、:：]/g, ''),
@@ -4958,16 +4986,13 @@ const ClinicConsultPage = () => {
       }
     }
 
-    // 疗程/频次/单次剂量变动时，按规格自动换算应开几盒（医师仍可手动改盒数）
-    if (field === 'durationDays' || field === 'frequency' || field === 'dosage') {
-      const unit = String(item.quantityUnit || '盒');
-      if (unit !== '片' && unit !== 'ml') {
-        const autoQty = aiComputeQuantity(item.durationDays, item.frequency, item.specLabel, item.dosage);
-        if (autoQty) {
-          item.quantity = autoQty;
-          if (!item.quantityUnit) item.quantityUnit = '盒';
-        }
-      }
+    // 疗程/频次/单次剂量/规格变动时，按规格自动换算应开几盒（医师仍可手动改盒数）
+    const qtyFields: Array<keyof PrescriptionItem> = [
+      'durationDays', 'frequency', 'frequencyPreset', 'dosage', 'dosageAmount', 'dosageUnit',
+      'timing', 'form', 'specLabel',
+    ];
+    if (qtyFields.includes(field)) {
+      recalcPrescriptionQty(item);
     }
 
     recomputePrescriptionLegacy(item);
@@ -5024,6 +5049,7 @@ const ClinicConsultPage = () => {
       }
     }
 
+    recalcPrescriptionQty(item);
     newPrescriptions[index] = item;
     setRecord({ ...record, prescriptions: newPrescriptions });
   };
@@ -5036,6 +5062,7 @@ const ClinicConsultPage = () => {
     if (!record) return;
     const newPrescriptions = [...record.prescriptions];
     const item = { ...newPrescriptions[index], [slot]: value } as PrescriptionItem;
+    recalcPrescriptionQty(item);
     newPrescriptions[index] = item;
     setRecord({ ...record, prescriptions: newPrescriptions });
   };
