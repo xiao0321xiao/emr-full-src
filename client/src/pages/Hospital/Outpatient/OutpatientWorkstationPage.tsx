@@ -211,7 +211,11 @@ export default function OutpatientWorkstationPage() {
           senderName: '医生',
         });
         if (updated) setActiveThread(updated);
-        toast.success('开单已发送给患者，可在患者端门诊缴费中缴费');
+        if (kind === 'scale') {
+          toast.success('量表已发送，患者点「开始作答」即可在手机上作答');
+        } else {
+          toast.success('开单已发送给患者，可在患者端门诊缴费中缴费');
+        }
       }
       setOrderKind('');
       await loadThreads();
@@ -526,7 +530,7 @@ export default function OutpatientWorkstationPage() {
 
         {tab === 'chat' && (
           <div className="flex h-[calc(100vh-150px)] min-h-[520px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <aside className="flex w-[292px] shrink-0 flex-col border-r border-slate-200">
+            <aside className="flex w-[292px] min-w-[292px] max-w-[292px] shrink-0 flex-col overflow-hidden border-r border-slate-200">
               <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2.5">
                 <span className="text-[13.5px] font-semibold text-slate-800">患者会话（{threads.length}）</span>
                 <button onClick={() => void loadThreads()} className="flex items-center gap-1 text-[12.5px] text-teal-600 hover:underline">
@@ -546,7 +550,7 @@ export default function OutpatientWorkstationPage() {
                     <button
                       key={thread.id}
                       onClick={() => { setActiveThread(thread); setChatInput(''); }}
-                      className={`block w-full border-b border-slate-100 px-3 py-2.5 text-left transition ${current ? 'bg-teal-50' : 'hover:bg-slate-50'}`}
+                      className={`block w-full max-w-[292px] overflow-hidden border-b border-slate-100 px-3 py-2.5 text-left transition ${current ? 'bg-teal-50' : 'hover:bg-slate-50'}`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="truncate text-[13.5px] font-medium text-slate-800">{thread.patientName || '患者'}</span>
@@ -558,7 +562,12 @@ export default function OutpatientWorkstationPage() {
                         </span>
                       </div>
                       <div className="mt-0.5 truncate text-[12px] text-slate-500">{thread.subject || thread.dept || '图文咨询'}</div>
-                      {last && <div className="mt-0.5 truncate text-[12px] text-slate-400">{last.sender === 'doctor' ? '医生：' : ''}{last.text}</div>}
+                      {last && (
+                        <div className="mt-0.5 truncate text-[12px] text-slate-400">
+                          {last.sender === 'doctor' ? '医生：' : ''}
+                          {String(last.text || '').replace(/\s+/g, ' ').slice(0, 60)}
+                        </div>
+                      )}
                     </button>
                   );
                 })}

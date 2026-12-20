@@ -86,6 +86,19 @@ const TEAL = '#18b7ad';
 const TEAL_DARK = '#0f9c93';
 const TEAL_LIGHT = '#e7f8f6';
 
+/* 医生在图文咨询里开的量表：消息正文尾部带 [[scales:key1,key2]] 标记，患者端渲染成「开始作答」按钮 */
+const SCALE_MARKER_RE = /\s*\[\[scales:([^\]]+)\]\]\s*/g;
+const SCALE_MARKER_PICK = /\[\[scales:([^\]]+)\]\]/;
+
+const pickScaleKeys = (text?: string): string[] => {
+  if (!text) return [];
+  const match = text.match(SCALE_MARKER_PICK);
+  if (!match) return [];
+  return match[1].split(',').map((item) => item.trim()).filter(Boolean);
+};
+
+const stripScaleMarker = (text?: string): string => (text ? text.replace(SCALE_MARKER_RE, '').trim() : '');
+
 type IhService = 'consult' | 'followup' | 'video' | 'nursing' | 'self-order' | 'reports';
 
 interface IhPatient {
@@ -1026,7 +1039,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                     </div>
                     <div className="mt-1 text-[12.5px] text-[#5b6472]">接诊医生：{doctorName}{dept ? ` · ${dept}` : ''}</div>
                     <div className="mt-1 flex items-center justify-between">
-                      <span className="line-clamp-2 text-[12px] text-[#8a94a6]">{last ? `${last.sender === 'doctor' ? '医生：' : '我：'}${last.text || '[图片]'}` : (record?.symptom || '')}</span>
+                      <span className="line-clamp-2 text-[12px] text-[#8a94a6]">{last ? `${last.sender === 'doctor' ? '医生：' : '我：'}${stripScaleMarker(last.text) || '[图片]'}` : (record?.symptom || '')}</span>
                       <span className="ml-2 shrink-0 text-[11.5px]" style={{ color: '#2aa896' }}>{dateText} ›</span>
                     </div>
                   </button>
@@ -1140,6 +1153,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             {msgs.length === 0 && <div className="py-10 text-center" style={{ fontSize: 13, color: '#b3bac5' }}>暂无消息</div>}
             {msgs.map((msg) => {
               const mine = msg.sender === 'patient';
+              const scaleKeys = mine ? [] : pickScaleKeys(msg.text);
+              const bubbleText = stripScaleMarker(msg.text);
               return (
                 <div key={msg.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                   <div style={{ maxWidth: '76%' }}>
@@ -1163,7 +1178,34 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                           <img src={msg.image} alt="病情图片" style={{ display: 'block', maxWidth: '100%', borderRadius: 6 }} />
                         </a>
                       ) : null}
-                      {msg.text ? <span style={{ display: msg.image ? 'block' : 'inline', marginTop: msg.image ? 6 : 0 }}>{msg.text}</span> : null}
+                      {bubbleText ? <span style={{ display: msg.image ? 'block' : 'inline', marginTop: msg.image ? 6 : 0 }}>{bubbleText}</span> : null}
+                      {scaleKeys.length > 0 ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const pnameQuery = patient?.name ? `&pname=${encodeURIComponent(patient.name)}` : '';
+                            const target =
+                              scaleKeys.length === 1
+                                ? `/assessment/${scaleKeys[0]}?from=portal${pnameQuery}`
+                                : `/assessment/${scaleKeys[0]}?batch=${encodeURIComponent(scaleKeys.join(','))}&from=portal${pnameQuery}`;
+                            window.location.hash = `#${target}`;
+                          }}
+                          style={{
+                            display: 'block',
+                            marginTop: 8,
+                            width: '100%',
+                            padding: '8px 10px',
+                            borderRadius: 8,
+                            background: TEAL,
+                            color: '#fff',
+                            fontSize: 13.5,
+                            fontWeight: 500,
+                            textAlign: 'center',
+                          }}
+                        >
+                          开始作答{scaleKeys.length > 1 ? `（${scaleKeys.length} 个量表）` : ''}
+                        </button>
+                      ) : null}
                     </div>
                   </div>
                 </div>

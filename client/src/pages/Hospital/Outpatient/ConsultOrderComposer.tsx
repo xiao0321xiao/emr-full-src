@@ -1,16 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
-import { X, Plus, Trash2, Pill, ClipboardList, Activity, Scissors, FlaskConical, BedDouble, Send } from 'lucide-react';
+import { X, Plus, Trash2, Pill, ClipboardList, Activity, Scissors, FlaskConical, BedDouble, ClipboardCheck, Search, Send } from 'lucide-react';
 import { DrugSelect } from '@client/src/components/selectors/DrugSelect';
 import { ExamItemSelect } from '@client/src/components/selectors/ExamItemSelect';
 import { SurgerySelect } from '@client/src/components/selectors/SurgerySelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
+import { DiagnosisSelect } from '@client/src/components/selectors/DiagnosisSelect';
+import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { TREATMENT_ITEMS, TREATMENT_CATEGORIES } from '@client/src/data/treatment-items';
 import { ANESTHESIA_OPTIONS } from '@client/src/data/anesthesia-options';
+import { SCALE_LIST_FOR_EXAM } from '@client/src/data/scales';
+import { getWardsByDepartment } from '@client/src/data/beds';
+import { listBeds } from '@client/src/api/his';
 import type { DrugSpecItem } from '@client/src/data/drugs';
 import type { ExamItem } from '@client/src/data/exam-items';
 import type { SurgeryItem } from '@client/src/data/surgery-catalog';
 
-export type OrderKind = 'drug' | 'advice' | 'treat' | 'surgery' | 'exam' | 'cert';
+export type OrderKind = 'drug' | 'advice' | 'treat' | 'surgery' | 'exam' | 'scale' | 'cert';
 
 export interface ComposerPatient {
   name?: string;
@@ -28,6 +33,7 @@ const KINDS: { key: OrderKind; label: string; icon: React.ReactNode }[] = [
   { key: 'treat', label: '开治疗', icon: <Activity size={15} /> },
   { key: 'surgery', label: '开手术', icon: <Scissors size={15} /> },
   { key: 'exam', label: '开检查', icon: <FlaskConical size={15} /> },
+  { key: 'scale', label: '开量表', icon: <ClipboardCheck size={15} /> },
   { key: 'cert', label: '开住院证', icon: <BedDouble size={15} /> },
 ];
 
@@ -129,6 +135,10 @@ export default function ConsultOrderComposer({
   const [examDiagnosis, setExamDiagnosis] = useState('');
   const [examUrgent, setExamUrgent] = useState(false);
   const [examNote, setExamNote] = useState('');
+  /* 量表 */
+  const [scaleKeys, setScaleKeys] = useState<string[]>([]);
+  const [scaleKw, setScaleKw] = useState('');
+  const [scaleNote, setScaleNote] = useState('');
   /* 住院证 */
   const [certName, setCertName] = useState(patient.name || '');
   const [certGender, setCertGender] = useState(patient.gender || '');
@@ -144,6 +154,55 @@ export default function ConsultOrderComposer({
   const [certDoctor, setCertDoctor] = useState(patient.doctorName || '');
   const [certVisitDate, setCertVisitDate] = useState('');
   const [certNote, setCertNote] = useState('');
+  /* 住院证：病区 / 床位下拉（按入院科室实时取床位） */
+  const [wardOptions, setWardOptions] = useState<{ name: string; available: number }[]>([]);
+  const [wardLoading, setWardLoading] = useState(false);
+  const [bedOptions, setBedOptions] = useState<string[]>([]);
+
+  const wardNamesFor = (deptName: string): string[] => {
+    if (!deptName) return [];
+    const target = /精神|心理/.test(deptName) ? '精神病学科' : deptName;
+    return getWardsByDepartment(target);
+  };
+
+  const loadWards = async (deptName: string) => {
+    const names = wardNamesFor(deptName);
+    if (names.length === 0) {
+      setWardOptions([]);
+      return;
+    }
+    setWardLoading(true);
+    try {
+      const stats = await Promise.all(
+        names.map(async (name) => {
+          try {
+            const res = await listBeds({ page: 1, pageSize: 1, ward: name, status: 'empty' });
+            return { name, available: Number(res?.total) || 0 };
+          } catch {
+            return { name, available: 0 };
+          }
+        }),
+      );
+      setWardOptions(stats);
+    } catch {
+      setWardOptions(names.map((name) => ({ name, available: 0 })));
+    } finally {
+      setWardLoading(false);
+    }
+  };
+
+  const loadBeds = async (ward: string) => {
+    if (!ward) {
+      setBedOptions([]);
+      return;
+    }
+    try {
+      const res = await listBeds({ page: 1, pageSize: 200, ward, status: 'empty' });
+      setBedOptions((res?.items || []).map((bed) => bed.bedNo).filter(Boolean));
+    } catch {
+      setBedOptions([]);
+    }
+  };
 
   useEffect(() => {
     if (!open) return;
@@ -151,7 +210,8 @@ export default function ConsultOrderComposer({
     setCertAge(patient.age || '');
     setCertPhone(patient.phone || '');
     setCertDoctor(patient.doctorName || '');
-  }, [open, patient.gender, patient.age, patient.phone, patient.doctorName]);
+    void loadWards(patient.dept || '精神病学科');
+  }, [open, patient.gender, patient.age, patient.phone, patient.doctorName, patient.dept]);
 
   const nowText = () => {
     const d = new Date();
@@ -167,6 +227,15 @@ export default function ConsultOrderComposer({
       return `${item.name}${item.key}${item.code}${item.category}`.toLowerCase().includes(kw.toLowerCase());
     }).slice(0, 30);
   }, [treatCat, treatKw]);
+
+  const scaleList = useMemo(() => {
+    const kw = scaleKw.trim().toLowerCase();
+    const rows = SCALE_LIST_FOR_EXAM.filter((item) => {
+      if (!kw) return true;
+      return `${item.name}${item.key}${item.category || ''}`.toLowerCase().includes(kw);
+    });
+    return rows.slice(0, 60);
+  }, [scaleKw]);
 
   const buildText = (): string => {
     const head = [
@@ -271,6 +340,25 @@ export default function ConsultOrderComposer({
         .join('\n');
     }
 
+    /* 量表检查：随消息下发，患者点「开始作答」即可直接在手机端作答 */
+    if (kind === 'scale') {
+      const picked = SCALE_LIST_FOR_EXAM.filter((item) => scaleKeys.includes(item.key));
+      if (picked.length === 0) return '';
+      return [
+        '【量表检查单】奶龙国奶蛙市第一人民医院 · 互联网医院',
+        ...head,
+        '————————————',
+        ...picked.map((item, index) => `${index + 1}. ${item.name}${item.category ? `（${item.category}）` : ''}`),
+        scaleNote.trim() ? `\n测评提示：${scaleNote.trim()}` : '',
+        `开单医师：${patient.doctorName || '医生'}`,
+        `开单时间：${nowText()}`,
+        '请点击下方「开始作答」，按实际情况逐题作答；提交后可在「报告查询」中查看报告。',
+        `[[scales:${picked.map((item) => item.key).join(',')}]]`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
+
     /* 住院证 */
     if (!certDiagnosis.trim()) return '';
     return [
@@ -322,6 +410,15 @@ export default function ConsultOrderComposer({
               }))
           : undefined,
       exams: kind === 'exam' ? examItems.map((item) => ({ id: item.id, name: item.name, price: (item as { price?: number }).price })) : undefined,
+      scales:
+        kind === 'scale'
+          ? SCALE_LIST_FOR_EXAM.filter((item) => scaleKeys.includes(item.key)).map((item) => ({
+              key: item.key,
+              name: item.name,
+              category: item.category,
+              price: item.price,
+            }))
+          : undefined,
       examPart: kind === 'exam' ? examPart : undefined,
       examDiagnosis: kind === 'exam' ? examDiagnosis : undefined,
       examUrgent: kind === 'exam' ? examUrgent : undefined,
@@ -625,6 +722,58 @@ export default function ConsultOrderComposer({
             </div>
           )}
 
+          {kind === 'scale' && (
+            <div className="space-y-2.5">
+              <div className="relative">
+                <Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  className={`${fieldCls} pl-8`}
+                  value={scaleKw}
+                  onChange={(e) => setScaleKw(e.target.value)}
+                  placeholder="搜索量表名称 / 缩写（如 SDS、焦虑、睡眠）"
+                />
+              </div>
+              <div className="flex items-center justify-between text-[12px] text-slate-500">
+                <span>共匹配 {scaleList.length} 个量表 · 已选 {scaleKeys.length} 个</span>
+                {scaleKeys.length > 0 && (
+                  <button type="button" onClick={() => setScaleKeys([])} className="text-teal-600">清空</button>
+                )}
+              </div>
+              <div className="max-h-[260px] overflow-y-auto rounded-lg border border-slate-200">
+                {scaleList.map((item) => {
+                  const active = scaleKeys.includes(item.key);
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      onClick={() =>
+                        setScaleKeys((prev) => (prev.includes(item.key) ? prev.filter((k) => k !== item.key) : [...prev, item.key]))
+                      }
+                      className="flex w-full items-center justify-between gap-2 border-b border-slate-100 px-3 py-2 text-left last:border-b-0"
+                      style={active ? { background: '#e6f7f4' } : undefined}
+                    >
+                      <span className="min-w-0">
+                        <span className="block truncate text-[13px] text-slate-800">{item.name}</span>
+                        <span className="block truncate text-[11.5px] text-slate-400">{item.key}{item.category ? ` · ${item.category}` : ''}</span>
+                      </span>
+                      <span
+                        className="flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border text-[10px] text-white"
+                        style={active ? { background: '#0d9488', borderColor: '#0d9488' } : { borderColor: '#cbd5e1' }}
+                      >
+                        {active ? '✓' : ''}
+                      </span>
+                    </button>
+                  );
+                })}
+                {scaleList.length === 0 && <div className="px-3 py-6 text-center text-[12.5px] text-slate-400">没有匹配的量表</div>}
+              </div>
+              <label className="block">
+                <span className={labelCls}>测评提示（选填，随消息一起发给患者）</span>
+                <textarea className={`${fieldCls} resize-none`} rows={2} value={scaleNote} onChange={(e) => setScaleNote(e.target.value)} placeholder="如：按最近一周的真实情况作答" />
+              </label>
+            </div>
+          )}
+
           {kind === 'cert' && (
             <div className="grid grid-cols-2 gap-2.5">
               <label>
@@ -655,21 +804,56 @@ export default function ConsultOrderComposer({
                 <span className={labelCls}>门诊日期</span>
                 <input type="date" className={fieldCls} value={certVisitDate} onChange={(e) => setCertVisitDate(e.target.value)} />
               </label>
-              <label className="col-span-2">
+              <div className="col-span-2">
                 <span className={labelCls}>初步诊断<span className="ml-0.5 text-rose-500">*</span></span>
-                <input className={fieldCls} value={certDiagnosis} onChange={(e) => setCertDiagnosis(e.target.value)} placeholder="如 抑郁障碍" />
-              </label>
+                <DiagnosisSelect
+                  value={certDiagnosis}
+                  onChange={(item) => setCertDiagnosis(item.name)}
+                  placeholder="搜索诊断 / ICD 编码，如 抑郁障碍"
+                  allowCreate
+                />
+              </div>
               <label>
                 <span className={labelCls}>入院科室</span>
-                <DepartmentSelect value={certDept} onChange={(dept) => setCertDept(dept.name)} includeWards />
+                <DepartmentSelect
+                  value={certDept}
+                  onChange={(dept) => {
+                    setCertDept(dept.name);
+                    setCertWard('');
+                    setCertBed('');
+                    setBedOptions([]);
+                    void loadWards(dept.name);
+                  }}
+                  includeWards
+                />
               </label>
               <label>
-                <span className={labelCls}>预约病区</span>
-                <input className={fieldCls} value={certWard} onChange={(e) => setCertWard(e.target.value)} placeholder="如 精神科二病区" />
+                <span className={labelCls}>预约病区{wardLoading ? '（加载中…）' : ''}</span>
+                <select
+                  className={fieldCls}
+                  value={certWard}
+                  onChange={(e) => {
+                    setCertWard(e.target.value);
+                    setCertBed('');
+                    void loadBeds(e.target.value);
+                  }}
+                >
+                  <option value="">请选择病区</option>
+                  {wardOptions.map((ward) => (
+                    <option key={ward.name} value={ward.name}>
+                      {ward.name}{ward.available > 0 ? `（空床 ${ward.available}）` : '（暂无空床）'}
+                    </option>
+                  ))}
+                </select>
               </label>
               <label>
                 <span className={labelCls}>床位</span>
-                <input className={fieldCls} value={certBed} onChange={(e) => setCertBed(e.target.value)} placeholder="如 12" />
+                <select className={fieldCls} value={certBed} onChange={(e) => setCertBed(e.target.value)}>
+                  <option value="">请选择床位</option>
+                  {bedOptions.map((bed) => (
+                    <option key={bed} value={bed}>{bed}</option>
+                  ))}
+                </select>
               </label>
               <label>
                 <span className={labelCls}>预交金（元）</span>
@@ -683,7 +867,12 @@ export default function ConsultOrderComposer({
               </label>
               <label>
                 <span className={labelCls}>开证医师</span>
-                <input className={fieldCls} value={certDoctor} onChange={(e) => setCertDoctor(e.target.value)} />
+                <DoctorSelect
+                  value={certDoctor}
+                  onChange={(doctor) => setCertDoctor(doctor?.name || '')}
+                  preferredDept={certDept}
+                  placeholder="选择开证医师"
+                />
               </label>
               <label className="col-span-2 flex items-center gap-2 text-[12.5px] text-slate-600">
                 <input type="checkbox" checked={certDaycare} onChange={(e) => setCertDaycare(e.target.checked)} />日间手术

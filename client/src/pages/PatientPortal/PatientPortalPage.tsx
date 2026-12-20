@@ -76,6 +76,8 @@ import icPrescription from '@client/src/assets/patient-portal/ic-prescription.pn
 import { ADD_CARD_MASCOT_DATA_URI as addCardMascot } from '@client/src/assets/patient-portal/add-card-mascot-data';
 import { HEALTH_CARD_FACE_DATA_URI as healthCardFace } from '@client/src/assets/patient-portal/health-card-face-data';
 import { MedicalInvoice } from './InvoiceTemplates';
+import InvoiceVerifyPage from './InvoiceVerifyPage';
+import { buildPortalInvoices, type PortalInvoice } from './invoice-builder';
 import labWatermark from '@client/src/assets/patient-portal/lab-watermark.png';
 import { buildAssessReportHtml } from '@client/src/utils/portalAssessReport';
 import { formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
@@ -694,6 +696,7 @@ type PortalView =
   | 'messages'
   | 'agreement'
   | 'self-scales'
+  | 'invoice-verify'
   | 'profile';
 
 interface SlotItem {
@@ -1393,6 +1396,8 @@ export default function PatientPortalPage() {
   const [scheduleFolderOpen, setScheduleFolderOpen] = useState<string[]>([]);
   /* 我的票夹：筛选 / 勾选后才展开票据 / 票据详情 / 全屏查看 */
   const [invoiceFilter, setInvoiceFilter] = useState<'all' | 'outpatient' | 'inpatient'>('all');
+  const [invoiceRows, setInvoiceRows] = useState<PortalInvoice[]>([]);
+  const [invoiceLoading, setInvoiceLoading] = useState(false);
   const [invoiceChecked, setInvoiceChecked] = useState('');
   const [invoiceDetail, setInvoiceDetail] = useState('');
   const [invoiceFull, setInvoiceFull] = useState(false);
@@ -2013,6 +2018,39 @@ export default function PatientPortalPage() {
     ]).finally(() => setReportsLoading(false));
   };
 
+  /** 票夹：按该账号真实缴费记录（处方/检查）生成票据，不再套用示例发票 */
+  useEffect(() => {
+    if (view !== 'einvoice' && view !== 'einvoice-detail') return;
+    const name = patient?.name;
+    if (!name) {
+      setInvoiceRows([]);
+      return;
+    }
+    let alive = true;
+    setInvoiceLoading(true);
+    void Promise.all([
+      api.listPrescriptions({ page: 1, pageSize: 200, patientName: name }).catch(() => ({ items: [] as HisPrescription[] })),
+      api.listExamRequests().catch(() => [] as HisExamRequest[]),
+    ])
+      .then(([rx, exams]) => {
+        if (!alive) return;
+        /* 本地 mock 的处方接口会忽略查询参数，这里再按就诊人过滤一次，避免串号看到别人的票据 */
+        const rxRows = (rx?.items || []).filter((row) => !row.patientName || row.patientName === name);
+        const examRows = (exams || []).filter((row) => {
+          const raw = row as unknown as Record<string, unknown>;
+          const owner = String(raw.patientName || '');
+          return !owner || owner === name;
+        });
+        setInvoiceRows(buildPortalInvoices(rxRows, examRows));
+      })
+      .finally(() => {
+        if (alive) setInvoiceLoading(false);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [view, patient?.name]);
+
   /** 量表作答完成后会带回 /patient?view=reports（批量作答还会带 ids），这里识别并直接落到报告查询页 */
   useEffect(() => {
     try {
@@ -2588,52 +2626,24 @@ export default function PatientPortalPage() {
     );
   }
 
+  if (view === 'invoice-verify') {
+    return <InvoiceVerifyPage />;
+  }
+
   if (view === 'einvoice' || view === 'einvoice-detail') {
-    const dateText = new Date().toLocaleDateString('zh-CN');
     const invoiceName = patient?.name || '就诊人';
-    const invoiceCard = patient ? resolvePortalCardNo(patient) : '';
-    const invoiceList = [
-      {
-        id: 'INV-20261216',
-        date: '2026-12-16',
-        payee: '微信',
-        no: '00350610629',
-        type: '门诊' as const,
-        amount: 651.46,
-        items: [
-          { name: '门诊诊察费', spec: '普通门诊', qty: 1, price: 50, amount: 50 },
-          { name: '心理测评（量表）', spec: 'SCL-90', qty: 2, price: 60, amount: 120 },
-          { name: '检验费', spec: '血常规+生化', qty: 1, price: 137.5, amount: 137.5 },
-          { name: '西药费', spec: '草酸艾司西酞普兰片', qty: 4, price: 85.99, amount: 343.96 },
-        ],
-      },
-      {
-        id: 'INV-20261209',
-        date: '2026-12-09',
-        payee: '微信',
-        no: '03550492811',
-        type: '门诊' as const,
-        amount: 25,
-        items: [{ name: '门诊诊察费', spec: '普通门诊', qty: 1, price: 25, amount: 25 }],
-      },
-      {
-        id: 'INV-20261220',
-        date: '2026-12-20',
-        payee: '微信',
-        no: '03550940221',
-        type: '门诊' as const,
-        amount: 308.08,
-        items: [
-          { name: '门诊诊察费', spec: '专家门诊', qty: 1, price: 50, amount: 50 },
-          { name: '检验费', spec: '甲功五项', qty: 1, price: 88.08, amount: 88.08 },
-          { name: '西药费', spec: '盐酸舍曲林片', qty: 2, price: 85, amount: 170 },
-        ],
-      },
-    ];
-    const shown = invoiceFilter === 'all' ? invoiceList : invoiceList.filter((item) => item.type === invoiceFilter);
+    const payerIdMasked = patient?.idCard
+      ? maskIdCard(patient.idCard)
+      : patient
+        ? maskIdCard(resolvePortalCardNo(patient))
+        : '—';
+    const invoiceList = invoiceRows;
+    const shown = invoiceFilter === 'all'
+      ? invoiceList
+      : invoiceList.filter((item) => (invoiceFilter === 'outpatient' ? item.type === '门诊' : item.type === '住院'));
     const checkedItem = invoiceList.find((item) => item.id === invoiceChecked) || null;
     const detailItem = invoiceList.find((item) => item.id === invoiceDetail) || checkedItem || invoiceList[0];
-
+    const verifyUrlOf = (no: string) => `${window.location.origin}/patient#/patient/invoice-verify?no=${encodeURIComponent(no)}`;
     if (view === 'einvoice-detail' && detailItem) {
       return (
         <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
@@ -2651,12 +2661,11 @@ export default function PatientPortalPage() {
                 onKeyDown={() => undefined}
               >
                 <MedicalInvoice
+                  invoice={detailItem}
                   patientName={invoiceName}
-                  cardNo={invoiceCard}
-                  dateText={`${detailItem.date.replace(/-/g, '年').replace(/年(\d+)$/, '月$1日')}`}
-                  invoiceNo={detailItem.no}
-                  payee={detailItem.payee}
-                  items={detailItem.items}
+                  payerIdMasked={payerIdMasked}
+                  patientGender={patient?.gender}
+                  verifyUrl={verifyUrlOf(detailItem.no)}
                 />
               </div>
               <button
@@ -2680,12 +2689,11 @@ export default function PatientPortalPage() {
                 <div style={{ flex: 1, overflow: 'auto', padding: '0 8px 24px' }} onClick={(event) => event.stopPropagation()} role="presentation">
                   <div style={{ width: '100%', background: '#fff' }}>
                     <MedicalInvoice
+                      invoice={detailItem}
                       patientName={invoiceName}
-                      cardNo={invoiceCard}
-                      dateText={`${detailItem.date.replace(/-/g, '年').replace(/年(\d+)$/, '月$1日')}`}
-                      invoiceNo={detailItem.no}
-                      payee={detailItem.payee}
-                      items={detailItem.items}
+                      payerIdMasked={payerIdMasked}
+                      patientGender={patient?.gender}
+                      verifyUrl={verifyUrlOf(detailItem.no)}
                     />
                   </div>
                 </div>
@@ -2744,6 +2752,18 @@ export default function PatientPortalPage() {
             </div>
 
             <div style={{ background: '#f1f2f4', padding: '10px 0 12px' }}>
+              {invoiceLoading && (
+                <div style={{ margin: '0 10px 10px', background: '#fff', borderRadius: 5, padding: '18px 12px', textAlign: 'center', fontSize: 13.5, color: '#9aa4ae' }}>
+                  正在加载票据…
+                </div>
+              )}
+              {!invoiceLoading && shown.length === 0 && (
+                <div style={{ margin: '0 10px 10px', background: '#fff', borderRadius: 5, padding: '26px 16px', textAlign: 'center', fontSize: 13.5, color: '#9aa4ae', lineHeight: 1.9 }}>
+                  该账号暂无已缴费的电子票据
+                  <br />
+                  完成门诊缴费后，票据会自动出现在这里
+                </div>
+              )}
               {shown.map((item) => (
                 <div
                   key={item.id}
