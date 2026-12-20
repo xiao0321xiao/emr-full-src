@@ -28,6 +28,8 @@ import {
   type ConsultThread,
 } from '@client/src/api/portalConsult';
 import { createHospitalCertificate } from '@client/src/api/clinic';
+import { createPrescription, sendPrescriptionsToPayment } from '@client/src/api/his';
+import { formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
 import ConsultOrderComposer from './ConsultOrderComposer';
 
 const STATUS_FILTERS = ['全部', '待处理', '已回复'] as const;
@@ -41,7 +43,7 @@ const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
   { key: 'portal-accounts', label: '挂号端账号管理', icon: <UserCog size={18} /> },
 ];
 
-const formatTime = (value?: string) => (value ? String(value).slice(0, 16).replace('T', ' ') : '—');
+const formatTime = (value?: string) => (value ? formatIsoDateTimeFull(value).slice(0, 16) : '—');
 
 type OrderKind = 'drug' | 'advice' | 'treat' | 'surgery' | 'exam' | 'cert';
 
@@ -81,12 +83,12 @@ export default function OutpatientWorkstationPage() {
     try {
       if (payload.kind === 'cert') {
         const cert = payload.cert as {
-          gender?: string; age?: string; phone?: string; dept?: string; ward?: string; bed?: string;
+          name?: string; gender?: string; age?: string; phone?: string; dept?: string; ward?: string; bed?: string;
           diagnosis?: string; condition?: 'normal' | 'urgent' | 'critical'; daycare?: boolean;
           deposit?: number; doctor?: string; visitDate?: string; note?: string;
         } | undefined;
         const created = await createHospitalCertificate({
-          patientName: activeThread.patientName,
+          patientName: (cert?.name && cert.name.trim()) || activeThread.patientName,
           patientGender: cert?.gender || undefined,
           patientAge: cert?.age || undefined,
           contactPhone: cert?.phone || activeThread.phone || undefined,
@@ -111,13 +113,105 @@ export default function OutpatientWorkstationPage() {
         if (updated) setActiveThread(updated);
         toast.success('住院证已开具并通知患者');
       } else {
+        /* 开单落库：药品→HIS 处方（自动送收费），检查/治疗/手术→HIS 检查申请并送收费，
+           这样患者端「门诊缴费」才能看到并可缴费 */
+        const kind = String(payload.kind || '');
+        const patientName = activeThread.patientName;
+        const dept = activeThread.dept || '门诊';
+        const doctor = activeThread.doctorName || '医生';
+        try {
+          const items: Array<Record<string, unknown>> = [];
+          if (kind === 'drug') {
+            const rows = (payload.drugs as Array<Record<string, unknown>>) || [];
+            rows.forEach((row) => {
+              const drug = (row.drug || {}) as Record<string, unknown>;
+              const qty = Number(row.qty) || 1;
+              const unitPrice = Number(drug.price) || 0;
+              if (!drug.name) return;
+              items.push({
+                drugKey: String(drug.id || ''),
+                drugName: String(drug.name),
+                specLabel: [drug.spec, drug.packageSpec, drug.manufacturer].filter(Boolean).join(' · '),
+                dosage: String(row.dose || ''),
+                frequency: String(row.freq || ''),
+                route: String(row.route || ''),
+                quantity: qty,
+                unit: String(drug.unit || '盒'),
+                unitPrice,
+                subtotal: Number((qty * unitPrice).toFixed(2)),
+                durationDays: Number(row.days) || undefined,
+                remark: String(row.note || ''),
+              });
+            });
+          }
+          if (kind === 'exam') {
+            const rows = (payload.exams as Array<Record<string, unknown>>) || [];
+            rows.forEach((row) => {
+              const price = Number(row.price) || 0;
+              items.push({
+                drugName: `【检查】${String(row.name || '')}`,
+                specLabel: String(payload.examPart || '') || undefined,
+                quantity: 1,
+                unit: '项',
+                unitPrice: price,
+                subtotal: price,
+              });
+            });
+          }
+          if (kind === 'treat') {
+            const rows = (payload.treats as Array<Record<string, unknown>>) || [];
+            rows.forEach((row) => {
+              const times = Number(row.times) || 1;
+              const price = Number(row.price) || 0;
+              items.push({
+                drugName: `【治疗】${String(row.name || '')}`,
+                frequency: String(row.freq || ''),
+                quantity: times,
+                unit: String(row.unit || '次'),
+                unitPrice: price,
+                subtotal: Number((times * price).toFixed(2)),
+                remark: String(row.note || ''),
+              });
+            });
+          }
+          if (kind === 'surgery') {
+            const surgery = (payload.surgery || {}) as Record<string, unknown>;
+            if (surgery.name) {
+              items.push({
+                drugName: `【手术】${String(surgery.name)}`,
+                quantity: 1,
+                unit: '例',
+                unitPrice: 0,
+                subtotal: 0,
+                remark: [surgery.anesthesia, surgery.surgeon, surgery.date].filter(Boolean).join(' · '),
+              });
+            }
+          }
+          if (items.length) {
+            const created = await createPrescription({
+              prescriptionType: 'outpatient',
+              patientName,
+              patientNo: activeThread.patientNo,
+              department: dept,
+              prescribingDoctor: doctor,
+              items,
+            });
+            /* 关键：先落库为草稿，再显式送入收费中心（pending_payment），
+               患者端「门诊缴费」才能看到待缴金额；autoSendToPayment 会直接置为已缴费并跳过收费 */
+            if (created?.id) {
+              await sendPrescriptionsToPayment([created.id]);
+            }
+          }
+        } catch {
+          toast.error('单据已发给患者，但写入收费失败，请重试');
+        }
         const updated = await sendConsultMessage(activeThread.id, {
           sender: 'doctor',
           text,
           senderName: '医生',
         });
         if (updated) setActiveThread(updated);
-        toast.success('开单已发送给患者');
+        toast.success('开单已发送给患者，可在患者端门诊缴费中缴费');
       }
       setOrderKind('');
       await loadThreads();
@@ -511,7 +605,7 @@ export default function OutpatientWorkstationPage() {
                         <div key={msg.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                           <div style={{ maxWidth: '72%' }}>
                             <div className={`mb-1 text-[11px] text-slate-400 ${mine ? 'text-right' : ''}`}>
-                              {mine ? '我' : (msg.senderName || activeThread.patientName || '患者')} · {String(msg.at || '').slice(5, 16).replace('T', ' ')}
+                              {mine ? '我' : (msg.senderName || activeThread.patientName || '患者')} · {formatIsoDateTimeFull(msg.at).slice(5, 16)}
                             </div>
                             <div
                               className="whitespace-pre-wrap break-words px-3 py-2 text-[13.5px] leading-[1.75]"

@@ -28,6 +28,7 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { useDoctors } from '@client/src/hooks/useDoctors';
+import { formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
 import {
   createConsultThread,
   getConsultThread,
@@ -1011,7 +1012,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                 const title = record ? `${SERVICE_META[record.service]?.label || '图文咨询'} · ${record.dept || ''}` : (thread?.subject || '图文咨询');
                 const doctorName = thread?.doctorName || record?.doctorName || '待分配';
                 const dept = thread?.dept || record?.dept || '';
-                const dateText = String(thread?.updatedAt || thread?.createdAt || record?.createdAt || '').slice(0, 10);
+                const dateText = formatIsoDateTimeFull(thread?.updatedAt || thread?.createdAt || record?.createdAt).slice(0, 10);
                 return (
                   <button
                     key={thread?.id || record?.id}
@@ -1143,7 +1144,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                 <div key={msg.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                   <div style={{ maxWidth: '76%' }}>
                     <div style={{ fontSize: 11, color: '#98a2b3', textAlign: mine ? 'right' : 'left', marginBottom: 3 }}>
-                      {mine ? '我' : (msg.senderName || activeThread.doctorName || '医生')} · {String(msg.at || '').slice(5, 16).replace('T', ' ')}
+                      {mine ? '我' : (msg.senderName || activeThread.doctorName || '医生')} · {formatIsoDateTimeFull(msg.at).slice(5, 16)}
                     </div>
                     <div
                       style={{

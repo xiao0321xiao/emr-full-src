@@ -78,12 +78,98 @@ import { HEALTH_CARD_FACE_DATA_URI as healthCardFace } from '@client/src/assets/
 import { MedicalInvoice } from './InvoiceTemplates';
 import labWatermark from '@client/src/assets/patient-portal/lab-watermark.png';
 import { buildAssessReportHtml } from '@client/src/utils/portalAssessReport';
+import { formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
 import type { PortalReportItem } from '@client/src/utils/portalAssessReport';
 import { printHtml } from '@client/src/utils/print-iframe';
 import { portalFieldLabel } from '@client/src/utils/portal-field-labels';
 
 const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const TEAL = '#18b7ad';
+
+/* 底部导航图标：未选中=线框（灰），选中=实心（主题绿），切换带缩放/颜色过渡动画 */
+function PortalNavGlyph({ kind, active, size = 22 }: { kind: 'home' | 'hospital' | 'person'; active: boolean; size?: number }) {
+  const base = active
+    ? { fill: 'currentColor', stroke: 'none' as const }
+    : { fill: 'none' as const, stroke: 'currentColor', strokeWidth: 1.7 };
+  if (kind === 'home') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" strokeLinejoin="round" strokeLinecap="round" {...base}>
+        <path d="M12 3.15 20.6 10.7v9.45a.85.85 0 0 1-.85.85H4.25a.85.85 0 0 1-.85-.85V10.7z" />
+        <path
+          d="M9.5 21v-6.6a2.5 2.5 0 0 1 5 0V21"
+          fill={active ? '#ffffff' : 'none'}
+          stroke={active ? 'none' : 'currentColor'}
+          strokeWidth={1.7}
+        />
+      </svg>
+    );
+  }
+  if (kind === 'hospital') {
+    return (
+      <svg width={size} height={size} viewBox="0 0 24 24" strokeLinejoin="round" strokeLinecap="round" strokeWidth={1.7} {...base}>
+        <path d="M4 20.6V6.4a1 1 0 0 1 1-1h8a1 1 0 0 1 1 1v14.2" />
+        <path d="M3 20.8h17.4" />
+        <path d="M14 10.7h4.9a1 1 0 0 1 1 1v9.1" />
+        <path d="M9 8.4v4M7 10.4h4" stroke={active ? '#ffffff' : 'currentColor'} strokeWidth={1.8} />
+        <path
+          d="M15.6 13.6h2.3v2.3h-2.3z"
+          fill={active ? '#ffffff' : 'none'}
+          stroke={active ? 'none' : 'currentColor'}
+          strokeWidth={1.2}
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" strokeLinejoin="round" strokeLinecap="round" strokeWidth={1.7} {...base}>
+      <circle cx="12" cy="7.9" r="3.6" />
+      <path d="M4.9 20.3c0-3.6 3.2-6.2 7.1-6.2s7.1 2.6 7.1 6.2z" />
+    </svg>
+  );
+}
+
+/* 患者端三 tab 底部导航：首页 / 医院信息 / 个人中心 */
+function PortalBottomNav({
+  active,
+  onHome,
+  onHospital,
+  onMine,
+}: {
+  active: 'home' | 'hospital' | 'person' | 'none';
+  onHome: () => void;
+  onHospital: () => void;
+  onMine: () => void;
+}) {
+  const items: Array<{ key: 'home' | 'hospital' | 'person'; label: string; onClick: () => void }> = [
+    { key: 'home', label: '首页', onClick: onHome },
+    { key: 'hospital', label: '医院信息', onClick: onHospital },
+    { key: 'person', label: '个人中心', onClick: onMine },
+  ];
+  return (
+    <nav className="fixed bottom-0 left-1/2 z-30 w-full max-w-[460px] -translate-x-1/2 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]">
+      <div className="grid grid-cols-3">
+        {items.map((item) => {
+          const isActive = active === item.key;
+          return (
+            <button
+              key={item.key}
+              type="button"
+              onClick={item.onClick}
+              aria-current={isActive ? 'page' : undefined}
+              className={`flex flex-col items-center gap-1 py-2 transition-colors duration-300 ${isActive ? '' : 'text-slate-400'}`}
+              style={isActive ? { color: TEAL } : undefined}
+            >
+              <span className={`transition-transform duration-300 ease-out ${isActive ? 'scale-110' : 'scale-100'}`}>
+                <PortalNavGlyph kind={item.key} active={isActive} />
+              </span>
+              <span className={`text-[10px] transition-colors duration-300 ${isActive ? 'font-medium' : ''}`}>{item.label}</span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
 const HOSPITAL_ADDRESS = '奶蛙市奶蛙大道一号';
 /* 就诊卡号兜底：测试账号/新建就诊人可能还没回填 patientNo，
    这里按就诊人 id 派生一个稳定的 MZ 卡号（同一人每次一致），
@@ -114,14 +200,18 @@ function resolvePortalCardNo(patient: { id?: string; name?: string; idCard?: str
    这里再由前端按姓名兜底一次，避免医生明明开了证、患者端却显示“暂无电子住院证”。 */
 function filterPatientCertificates(
   rows: import('@shared/api.interface').HospitalCertificate[],
-  patient: { name?: string; phone?: string } | null,
+  patient: { name?: string; phone?: string; patientNo?: string } | null,
 ): import('@shared/api.interface').HospitalCertificate[] {
   const target = String(patient?.name || '').replace(/\s+/g, '').trim();
   const phone = String(patient?.phone || '').replace(/\D/g, '');
-  if (!target && !phone) return rows;
+  const registrationNo = String(patient?.patientNo || '').replace(/\s+/g, '').trim();
+  if (!target && !phone && !registrationNo) return rows;
   return rows.filter((row) => {
     const rowName = String(row.patientName || '').replace(/\s+/g, '').trim();
     if (target && rowName === target) return true;
+    /* 登记号（健康卡号/就诊卡号）兜底：医生开证时手填的登记号与患者本人卡号一致 */
+    const rowReg = String(row.registrationNo || '').replace(/\s+/g, '').trim();
+    if (registrationNo && rowReg && rowReg === registrationNo) return true;
     /* 姓名口径不一致时（开证用了登记名、卡主是另一写法），再按预留手机号兜底匹配 */
     const rowPhone = String(row.contactPhone || row.contactPersonPhone || '').replace(/\D/g, '');
     return Boolean(phone && rowPhone && (rowPhone === phone || rowPhone.endsWith(phone.slice(-11)) || phone.endsWith(rowPhone.slice(-11))));
@@ -1212,6 +1302,7 @@ export default function PatientPortalPage() {
   const [expandedPrescriptionId, setExpandedPrescriptionId] = useState<string | null>(null);
   const [unpaidPrescriptions, setUnpaidPrescriptions] = useState<HisPrescription[]>([]);
   const [unpaidExams, setUnpaidExams] = useState<HisExamRequest[]>([]);
+  const [paying, setPaying] = useState(false);
   const [paymentCenterLoading, setPaymentCenterLoading] = useState(false);
   const [triageSymptom, setTriageSymptom] = useState('');
   const [activeAgreement, setActiveAgreement] = useState<'service' | 'privacy'>('service');
@@ -1313,7 +1404,6 @@ export default function PatientPortalPage() {
   const [bookingOpen, setBookingOpen] = useState(false);
   const [paymentRecord, setPaymentRecord] = useState<HisRegistrationRecord | null>(null);
   const [paymentSeconds, setPaymentSeconds] = useState(471);
-  const [paying, setPaying] = useState(false);
   const [toast, setToast] = useState('');
   const [records, setRecords] = useState<HisRegistrationRecord[]>([]);
   const [historyDoctorNames, setHistoryDoctorNames] = useState<string[]>([]);
@@ -2009,7 +2099,14 @@ export default function PatientPortalPage() {
       api.listExamRequests(),
     ])
       .then(([prescriptionRes, examRows]) => {
-        setUnpaidPrescriptions((prescriptionRes.items || []).filter((item) => !patient || item.patientName === patient.name));
+        /* 服务端状态过滤不可靠时（本地接口忽略 status 查询）再兜一层前端过滤：
+           只把「待缴费」处方放进缴费中心，避免已缴费单据重复出现、点不动 */
+        setUnpaidPrescriptions((prescriptionRes.items || []).filter((item) => {
+          if (patient && item.patientName !== patient.name) return false;
+          const status = String(item.status || '');
+          if (status === 'pending_payment') return true;
+          return status === '' && String(item.billingStatus || '') === 'billed';
+        }));
         setUnpaidExams((examRows || []).filter((item) => (!patient || item.patientName === patient.name) && item.status !== 'cancelled' && item.billingStatus !== 'paid' && Number(item.amount || 0) > 0));
       })
       .catch(() => { setUnpaidPrescriptions([]); setUnpaidExams([]); })
@@ -2985,22 +3082,12 @@ export default function PatientPortalPage() {
             </section>
           </main>
 
-          <nav className="fixed bottom-0 left-1/2 z-30 w-full max-w-[460px] -translate-x-1/2 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-            <div className="grid grid-cols-3">
-              <button type="button" className="flex flex-col items-center gap-1 py-2" style={{ color: TEAL }}>
-                <Home size={22} />
-                <span className="text-[11px] font-medium">首页</span>
-              </button>
-              <button type="button" onClick={openVisitRecords} className="flex flex-col items-center gap-1 py-2 text-slate-400">
-                <ClipboardList size={22} />
-                <span className="text-[11px]">就诊记录</span>
-              </button>
-              <button type="button" onClick={openMine} className="flex flex-col items-center gap-1 py-2 text-slate-400">
-                <UserRound size={22} />
-                <span className="text-[11px]">我的</span>
-              </button>
-            </div>
-          </nav>
+          <PortalBottomNav
+            active="home"
+            onHome={() => setView('home')}
+            onHospital={() => setView('hospital')}
+            onMine={openMine}
+          />
 
           <SwitchPatientSheet
             open={pickerOpen}
@@ -4717,7 +4804,7 @@ export default function PatientPortalPage() {
               {myRequests.slice(0, 5).map((item) => (
                 <div key={item.id} className="mt-2 rounded-[4px] bg-white px-4 py-3">
                   <div className="flex items-center justify-between">
-                    <span className="text-[13px] text-[#666]">{item.createdAt.slice(0, 16).replace('T', ' ')}</span>
+                    <span className="text-[13px] text-[#666]">{formatIsoDateTimeFull(item.createdAt).slice(0, 16)}</span>
                     <span className="text-[12px]" style={{ color: '#2aa896' }}>{item.status}</span>
                   </div>
                   <div className="mt-1 text-[12.5px] leading-[1.8] text-[#999]">
@@ -4813,7 +4900,7 @@ export default function PatientPortalPage() {
                   <div className="px-4 pt-1 text-[12.5px] text-[#8b95a1]">测评报告</div>
                   {assessmentGroups.map((group) => {
                     const first = group[0];
-                    const createdText = first.createdAt ? String(first.createdAt).slice(0, 16).replace('T', ' ') : '';
+                    const createdText = first.createdAt ? formatIsoDateTimeFull(first.createdAt).slice(0, 16) : '';
                     const isGroup = group.length > 1;
                     const groupScales = group.map((item) => item.scaleName).join('\n');
                     return (
@@ -4863,7 +4950,7 @@ export default function PatientPortalPage() {
                     <div className="min-w-0">
                       <div className="text-[15px] leading-[1.5] text-[#333]">{report.examItem}</div>
                       <div className="mt-1 text-[12px] text-[#999]">{report.department || report.departmentTo || '—'} · {report.orderingDoctor || '—'}</div>
-                      <div className="mt-0.5 text-[12px] text-[#999]">{report.resultTime ? report.resultTime.slice(0, 16).replace('T', ' ') : '报告时间待定'}</div>
+                      <div className="mt-0.5 text-[12px] text-[#999]">{report.resultTime ? formatIsoDateTimeFull(report.resultTime).slice(0, 16) : '报告时间待定'}</div>
                     </div>
                     <span className="shrink-0 rounded-full px-2 py-[2px] text-[11.5px]" style={{ background: done ? '#e8f8f4' : '#f3f4f6', color: done ? '#2aa896' : '#8b95a1' }}>{done ? '已出报告' : '待出报告'}</span>
                     <ChevronRight size={16} className="mt-1 shrink-0 text-slate-300" />
@@ -4897,7 +4984,7 @@ export default function PatientPortalPage() {
     const groupDoctor = pickFrom(firstRecord, ['doctorName', 'reportDoctor', 'prescribingDoctor', 'creatorName']) || '乐可';
     const groupDept = pickFrom(firstRecord, ['department', 'deptName', 'departmentName']) || '精神病学科';
     const groupNo = `ZH${String(first.id || '').replace(/-/g, '').slice(0, 10).toUpperCase()}`;
-    const groupTime = lastItem?.createdAt ? String(lastItem.createdAt).slice(0, 19).replace('T', ' ') : '—';
+    const groupTime = lastItem?.createdAt ? formatIsoDateTimeFull(lastItem.createdAt).slice(0, 19) : '—';
     const groupSummary = group
       .map((item) => `${item.scaleName.replace(/（[^）]*）/g, '')} ${item.totalScore} 分${item.resultLevel ? `（${item.resultLevel}）` : ''}`)
       .join('；');
@@ -4995,8 +5082,8 @@ export default function PatientPortalPage() {
     );
     const titleText = exam ? exam.examItem : assess ? `${assess.scaleName}报告单` : '报告详情';
     const reportTimeText = exam
-      ? (exam.resultTime ? String(exam.resultTime).slice(0, 19).replace('T', ' ') : '—')
-      : (assess?.createdAt ? String(assess.createdAt).slice(0, 19).replace('T', ' ') : '—');
+      ? (exam.resultTime ? formatIsoDateTimeFull(exam.resultTime).slice(0, 19) : '—')
+      : (assess?.createdAt ? formatIsoDateTimeFull(assess.createdAt).slice(0, 19) : '—');
     const reportDoctor = exam ? (exam.resultDoctor || exam.orderingDoctor || '—') : '—';
     const reportDept = exam ? (exam.department || exam.departmentTo || '—') : '—';
     /* 量表报告：科室/开单医生取记录自带字段，缺失时按精神心理测评的固定归口显示，不能留空 */
@@ -5501,7 +5588,36 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
                 </div>
               )}
               <div className="px-3 pt-4">
-                <button type="button" onClick={() => setToast(grandTotal > 0 ? '线上支付暂未开通，请到门诊收费窗口或自助机缴费' : '当前没有待缴费用')} className="h-[44px] w-full rounded-full text-[15px] font-medium text-white" style={{ background: '#35c6b1' }}>去缴费</button>
+                <button
+                  type="button"
+                  disabled={paying || grandTotal <= 0}
+                  onClick={async () => {
+                    if (grandTotal <= 0) {
+                      setToast('当前没有待缴费用');
+                      return;
+                    }
+                    setPaying(true);
+                    try {
+                      if (unpaidPrescriptions.length) {
+                        await api.confirmPrescriptionPayment({ prescriptionIds: unpaidPrescriptions.map((item) => item.id) });
+                      }
+                      if (unpaidExams.length) {
+                        await api.confirmExamPayment(unpaidExams.map((item) => item.id));
+                      }
+                      setUnpaidPrescriptions([]);
+                      setUnpaidExams([]);
+                      setToast('缴费成功，可在「缴费记录」查看明细');
+                    } catch {
+                      setToast('缴费失败，请稍后重试或到收费窗口办理');
+                    } finally {
+                      setPaying(false);
+                    }
+                  }}
+                  className="h-[44px] w-full rounded-full text-[15px] font-medium text-white disabled:opacity-60"
+                  style={{ background: '#35c6b1' }}
+                >
+                  {paying ? '支付中…' : '去缴费'}
+                </button>
               </div>
             </>
           )}
@@ -6185,22 +6301,12 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
               )}
             </section>
           </main>
-          <nav className="fixed bottom-0 left-1/2 z-30 w-full max-w-[460px] -translate-x-1/2 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-            <div className="grid grid-cols-3">
-              <button type="button" onClick={() => setView('home')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
-                <Home size={21} />
-                <span className="text-[10px]">首页</span>
-              </button>
-              <button type="button" className="flex flex-col items-center gap-1 py-2" style={{ color: TEAL }}>
-                <ClipboardList size={21} />
-                <span className="text-[10px] font-medium">就诊记录</span>
-              </button>
-              <button type="button" onClick={openMine} className="flex flex-col items-center gap-1 py-2 text-slate-400">
-                <UserRound size={21} />
-                <span className="text-[10px]">我的</span>
-              </button>
-            </div>
-          </nav>
+          <PortalBottomNav
+            active="none"
+            onHome={() => setView('home')}
+            onHospital={() => setView('hospital')}
+            onMine={openMine}
+          />
         </div>
       </div>
     );
@@ -6269,19 +6375,12 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
             </section>
           </div>
         </div>
-        <nav className="fixed bottom-0 left-1/2 z-30 w-full max-w-[460px] -translate-x-1/2 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]">
-          <div className="grid grid-cols-3">
-            <button type="button" onClick={() => setView('home')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
-              <Home size={21} /><span className="text-[10px]">首页</span>
-            </button>
-            <button type="button" onClick={openVisitRecords} className="flex flex-col items-center gap-1 py-2 text-slate-400">
-              <ClipboardList size={21} /><span className="text-[10px]">就诊记录</span>
-            </button>
-            <button type="button" onClick={openMine} className="flex flex-col items-center gap-1 py-2 text-slate-400">
-              <UserRound size={21} /><span className="text-[10px]">我的</span>
-            </button>
-          </div>
-        </nav>
+        <PortalBottomNav
+          active="hospital"
+          onHome={() => setView('home')}
+          onHospital={() => setView('hospital')}
+          onMine={openMine}
+        />
         {toastNode}
       </div>
     );
@@ -6467,19 +6566,12 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
             ))}
           </div>
         </div>
-        <nav className="fixed bottom-0 left-1/2 z-30 w-full max-w-[460px] -translate-x-1/2 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-          <div className="grid grid-cols-3">
-            <button type="button" onClick={() => setView('home')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
-              <Hospital size={21} /><span className="text-[10px]">首页</span>
-            </button>
-            <button type="button" onClick={openVisitRecords} className="flex flex-col items-center gap-1 py-2 text-slate-400">
-              <ClipboardList size={21} /><span className="text-[10px]">就诊记录</span>
-            </button>
-            <button type="button" className="flex flex-col items-center gap-1 py-2" style={{ color: TEAL }}>
-              <UserRound size={21} /><span className="text-[10px] font-medium">我的</span>
-            </button>
-          </div>
-        </nav>
+        <PortalBottomNav
+          active="person"
+          onHome={() => setView('home')}
+          onHospital={() => setView('hospital')}
+          onMine={openMine}
+        />
       </div>
       {toastNode}
     </div>

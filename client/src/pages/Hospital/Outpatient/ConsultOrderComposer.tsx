@@ -130,6 +130,7 @@ export default function ConsultOrderComposer({
   const [examUrgent, setExamUrgent] = useState(false);
   const [examNote, setExamNote] = useState('');
   /* 住院证 */
+  const [certName, setCertName] = useState(patient.name || '');
   const [certGender, setCertGender] = useState(patient.gender || '');
   const [certAge, setCertAge] = useState(patient.age || '');
   const [certPhone, setCertPhone] = useState(patient.phone || '');
@@ -299,11 +300,43 @@ export default function ConsultOrderComposer({
     onSubmit(text, {
       kind,
       adviseType: kind === 'advice' ? adviceType : undefined,
-      drugs: kind === 'drug' ? drugs.map((row) => ({ ...row, drug: row.drug ? { id: row.drug.id, name: row.drug.genericName, spec: row.drug.spec } : null })) : undefined,
-      exams: kind === 'exam' ? examItems.map((item) => ({ id: item.id, name: item.name })) : undefined,
+      drugs:
+        kind === 'drug'
+          ? drugs
+              .filter((row) => row.drug)
+              .map((row) => ({
+                ...row,
+                drug: row.drug
+                  ? {
+                      id: row.drug.id,
+                      name: row.drug.genericName,
+                      genericName: row.drug.genericName,
+                      brandName: row.drug.brandName,
+                      spec: row.drug.spec,
+                      packageSpec: row.drug.packageSpec,
+                      manufacturer: row.drug.manufacturer,
+                      unit: row.drug.unit,
+                      price: row.drug.price,
+                    }
+                  : null,
+              }))
+          : undefined,
+      exams: kind === 'exam' ? examItems.map((item) => ({ id: item.id, name: item.name, price: (item as { price?: number }).price })) : undefined,
+      examPart: kind === 'exam' ? examPart : undefined,
+      examDiagnosis: kind === 'exam' ? examDiagnosis : undefined,
+      examUrgent: kind === 'exam' ? examUrgent : undefined,
+      treats:
+        kind === 'treat'
+          ? treats.map((row) => {
+              const hit = TREATMENT_ITEMS.find((item) => item.id === row.itemId || item.code === row.itemId);
+              return { id: row.itemId, name: row.name, times: row.times, freq: row.freq, note: row.note, price: hit?.price, unit: hit?.unit };
+            })
+          : undefined,
+      surgery: kind === 'surgery' ? { name: surgeryName, date: surgeryDate, anesthesia, surgeon, note: surgeryNote } : undefined,
       cert:
         kind === 'cert'
           ? {
+              name: certName,
               gender: certGender,
               age: certAge,
               phone: certPhone,
@@ -596,7 +629,7 @@ export default function ConsultOrderComposer({
             <div className="grid grid-cols-2 gap-2.5">
               <label>
                 <span className={labelCls}>姓名</span>
-                <input className={`${fieldCls} bg-slate-50`} value={patient.name || ''} readOnly />
+                <input className={fieldCls} value={certName} onChange={(e) => setCertName(e.target.value)} placeholder="请输入住院人姓名" />
               </label>
               <label>
                 <span className={labelCls}>登记号</span>
