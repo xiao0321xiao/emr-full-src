@@ -2927,25 +2927,31 @@ export default function PatientPortalPage() {
   }
 
   if (view === 'departments') {
-    /* 默认只显示主诊医生（乐可、黄昕柔、小乖）；患者挂过谁的号，再把那位医生加进来 */
+    /* 科室与医生全量：主诊医生（乐可/黄昕柔/小乖）置顶，其余医生（含演示档案）同样列出 */
     const PINNED_DOCTOR_NAMES = ['乐可', '黄昕柔', '小乖'];
-    const visitedDoctors = doctors.filter(
+    const sortPinned = <T extends { name?: string }>(list: T[]) => list.slice().sort((a, b) => {
+      const ai = PINNED_DOCTOR_NAMES.indexOf(String(a.name || '').trim());
+      const bi = PINNED_DOCTOR_NAMES.indexOf(String(b.name || '').trim());
+      if (ai >= 0 || bi >= 0) return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
+      return 0;
+    });
+    const allDeptDoctors = sortPinned(doctors);
+    const visitedDoctors = sortPinned(doctors.filter(
       (doctor) => PINNED_DOCTOR_NAMES.includes(String(doctor.name || '').trim()) || historyDoctorNames.includes(String(doctor.name || '').trim()),
-    );
+    ));
     const keyword = departmentKeyword.trim();
     /* 搜索框支持按医生姓名/工号直接找人（只按科室名过滤会搜不到自己熟悉的医生） */
     const keywordUpper = keyword.toUpperCase();
     const matchedDoctors = keyword
-      ? visitedDoctors.filter((doctor) => String(doctor.name || '').includes(keyword)
+      ? allDeptDoctors.filter((doctor) => String(doctor.name || '').includes(keyword)
         || String(doctor.empNo || '').toUpperCase().includes(keywordUpper))
       : [];
     const groupedDepartments = new Map<string, PortalDepartment>();
     departments.forEach((dept) => {
       const rawName = String(dept.name || '').trim();
-      /* 本院只开设精神心理专科：其余科室（合成医生带来的内科、普外科等）一律不进科室列表 */
-      if (!/精神|心理/.test(rawName)) return;
-      /* 精神科各亚专科与各病区统一归并到「精神病学科」一个入口（含儿童/老年精神科、临床心理各病区） */
-      const name = '精神病学科';
+      if (!rawName) return;
+      /* 精神科各亚专科与各病区统一归并到「精神病学科」一个入口；其余科室按原名全部保留 */
+      const name = /精神|心理/.test(rawName) ? '精神病学科' : rawName;
       if (!groupedDepartments.has(name)) groupedDepartments.set(name, { ...dept, name });
     });
     const allDepartments = Array.from(groupedDepartments.values());
@@ -4399,6 +4405,60 @@ export default function PatientPortalPage() {
     const reportGender = exam ? (patient?.gender || '') : (assessPick(['gender']) || patient?.gender || '');
     const reportAge = exam ? (patient?.age ? String(patient.age) : '') : (assessPick(['age']) || (patient?.age ? String(patient.age) : ''));
     const resultText = exam ? plainText(exam.result) : '';
+    /* 三联风险量表（vsr_risk）：患者端报告要与打印件口径一致，逐项列出暴力/自杀/外走三个维度的得分与结论 */
+    const riskRows = (() => {
+      if (!assess || assess.scaleKey !== 'vsr_risk') return null;
+      const scores = (assess.factorScores || {}) as Record<string, number>;
+      const dims: Array<{ label: string; keys: string[] }> = [
+        { label: '暴力风险', keys: ['暴力攻击风险', '暴力风险'] },
+        { label: '自杀风险', keys: ['自杀自伤风险', '自杀风险'] },
+        { label: '外走风险', keys: ['外走风险', '擅自离院风险'] },
+      ];
+      const adviceMap: Record<string, Record<string, string>> = {
+        暴力风险: {
+          低: '患者目前无明显暴力风险，需继续观察。',
+          中: '患者存在中等暴力风险，需采取防范措施，关注情绪变化与冲动控制。',
+          高: '患者存在高暴力风险，需采取防范措施，并做出应对攻击的计划。',
+          极高: '患者存在极高暴力风险，需采取防范措施，加强监护并评估保护性约束，并做出应对暴力事件的预案。',
+        },
+        自杀风险: {
+          低: '患者目前无明显自杀风险，需继续观察。',
+          中: '患者存在中等自杀风险，需采取防范措施，加强危险物品管理。',
+          高: '患者存在高自杀风险，需采取防范措施，清除危险物品并加强监护。',
+          极高: '患者存在极高自杀风险，需采取防范措施，加强监护，并做出应对相关风险事件的预案。',
+        },
+        外走风险: {
+          低: '患者目前无明显外走风险，需继续观察。',
+          中: '患者为外走中等风险，需采取防范措施。',
+          高: '患者存在高外走风险，需采取防范措施，加强门禁与陪护管理。',
+          极高: '患者存在极高外走风险，需采取防范措施，加强监护，并做出应对擅自离院事件的预案。',
+        },
+      };
+      const gradeOf = (score: number): '低' | '中' | '高' | '极高' => {
+        if (score <= 0) return '低';
+        const ratio = score / 15;
+        if (ratio >= 0.67) return '极高';
+        if (ratio >= 0.4) return '高';
+        if (ratio >= 0.2) return '中';
+        return '低';
+      };
+      const items = dims.map((dim) => {
+        let score = 0;
+        dim.keys.forEach((key) => {
+          const value = scores[key];
+          if (typeof value === 'number' && !Number.isNaN(value) && score === 0) score = value;
+        });
+        const grade = gradeOf(score);
+        return {
+          label: dim.label,
+          score,
+          grade,
+          gradeText: grade === '中' ? '中等风险' : `${grade}风险`,
+          advice: adviceMap[dim.label][grade],
+        };
+      });
+      return { total: Number(assess.totalScore) || 0, items };
+    })();
     /* 检验报告：一行写完一个字段（标签不被折断），短字段两两并排，与院内纸质/微信端报告一致 */
     const labRow = (label: string, value: string) => (
       <div className="flex items-start gap-1 text-[15px] leading-[1.95]">
@@ -4492,8 +4552,8 @@ export default function PatientPortalPage() {
           ) : (
           <div className="m-3 rounded-[4px] bg-white px-4 py-5 shadow-[0_1px_3px_rgba(0,0,0,0.03)]">
             <div
-              className="whitespace-nowrap text-center font-semibold leading-[1.45] text-[#222]"
-              style={{ fontSize: titleText.length > 17 ? 15 : titleText.length > 13 ? 17 : 20 }}
+              className="break-words text-center font-semibold leading-[1.45] text-[#222]"
+              style={{ fontSize: titleText.length > 26 ? 14 : titleText.length > 20 ? 15 : titleText.length > 15 ? 17 : 20 }}
             >
               {titleText}
             </div>
@@ -4509,11 +4569,41 @@ export default function PatientPortalPage() {
             {assess ? (
               <>
                 <div className="mt-1 text-[17px] font-semibold text-[#222]">测评结果</div>
-                <div className="mt-1 text-[14.5px] leading-[1.9] text-[#666]">总分 {assess.totalScore} 分{assess.resultLevel ? `，结果等级：${assess.resultLevel}` : ''}</div>
+                {riskRows ? (
+                  <>
+                    <div className="mt-2 overflow-hidden rounded-[4px] border border-[#e3e7ec]">
+                      <div className="flex items-center justify-between bg-[#f5f7f9] px-3 py-2 text-[14px] font-medium text-[#444]">
+                        <span>项目</span>
+                        <span>项目得分</span>
+                      </div>
+                      <div className="flex items-center justify-between border-t border-[#eef1f4] px-3 py-2 text-[14.5px] text-[#333]">
+                        <span>总分</span>
+                        <span className="font-medium">{riskRows.total}</span>
+                      </div>
+                      {riskRows.items.map((item) => (
+                        <div key={item.label} className="flex items-center justify-between border-t border-[#eef1f4] px-3 py-2 text-[14.5px] text-[#333]">
+                          <span>{item.label}</span>
+                          <span className="font-medium">{item.score}</span>
+                        </div>
+                      ))}
+                    </div>
+                    <div className="mt-3 text-[14.5px] leading-[1.9] text-[#666]">总分：{riskRows.total}。</div>
+                    {riskRows.items.map((item) => (
+                      <div key={`${item.label}-text`} className="mt-3">
+                        <div className="text-[15px] font-semibold text-[#222]">{item.label}</div>
+                        <div className="mt-1 text-[14.5px] leading-[1.9] text-[#666]">
+                          {item.score} 分（{item.gradeText}）：{item.advice}
+                        </div>
+                      </div>
+                    ))}
+                  </>
+                ) : (
+                  <div className="mt-1 text-[14.5px] leading-[1.9] text-[#666]">总分 {assess.totalScore} 分{assess.resultLevel ? `，结果等级：${assess.resultLevel}` : ''}</div>
+                )}
                 <div className="mt-4 text-[17px] font-semibold text-[#222]">诊断意见</div>
                 <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{assess.resultDiagnosis || '—'}</div>
                 <div className="mt-4 text-[17px] font-semibold text-[#222]">建议</div>
-                <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{assess.resultSuggestion || '—'}</div>
+                <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{riskRows ? (assess.resultSuggestion || riskRows.items.map((item) => item.advice).join(' ')) : (assess.resultSuggestion || '—')}</div>
                 <div className="mt-5 border-t border-dashed border-[#d9dde3] pt-4">
                   <button
                     type="button"
@@ -5513,7 +5603,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
   if (view === 'internet-hospital') {
     return (
       <InternetHospitalPage
-        patient={patient ? { name: patient.name, patientNo: patient.patientNo, gender: patient.gender, age: patient.age } : null}
+        patient={patient ? { name: patient.name, patientNo: patient.patientNo, gender: patient.gender, age: patient.age, phone: patient.phone } : null}
         onBack={() => goBack('home')}
         onOpenReports={() => openReports('internet-hospital')}
         onOpenPrescriptions={() => openPrescriptions('internet-hospital')}

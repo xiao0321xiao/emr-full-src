@@ -6,6 +6,7 @@ import {
   Building2,
   Inbox,
   Loader2,
+  MessageCircle,
   MessageSquareMore,
   RefreshCw,
   Send,
@@ -21,12 +22,18 @@ import {
 import PortalConfigPage from '@client/src/pages/Hospital/Appointment/PortalConfigPage';
 import { portalFieldLabel } from '@client/src/utils/portal-field-labels';
 import PortalAccountsPage from '@client/src/pages/Hospital/Appointment/PortalAccountsPage';
+import {
+  listConsultThreads,
+  sendConsultMessage,
+  type ConsultThread,
+} from '@client/src/api/portalConsult';
 
 const STATUS_FILTERS = ['全部', '待处理', '已回复'] as const;
 
-type TabKey = 'consult' | 'portal-config' | 'portal-accounts';
+type TabKey = 'chat' | 'consult' | 'portal-config' | 'portal-accounts';
 
 const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
+  { key: 'chat', label: '图文咨询（患者会话）', icon: <MessageCircle size={18} /> },
   { key: 'consult', label: '在线咨询 / 服务申请', icon: <MessageSquareMore size={18} /> },
   { key: 'portal-config', label: '挂号端配置', icon: <Settings2 size={18} /> },
   { key: 'portal-accounts', label: '挂号端账号管理', icon: <UserCog size={18} /> },
@@ -43,6 +50,54 @@ export default function OutpatientWorkstationPage() {
   const [active, setActive] = useState<PortalServiceRequestRecord | null>(null);
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
+
+  /* 图文咨询会话（患者端互联网医院发起，医生在此直接对话回复） */
+  const [threads, setThreads] = useState<ConsultThread[]>([]);
+  const [threadLoading, setThreadLoading] = useState(false);
+  const [activeThread, setActiveThread] = useState<ConsultThread | null>(null);
+  const [chatInput, setChatInput] = useState('');
+  const [chatSending, setChatSending] = useState(false);
+
+  const loadThreads = useCallback(async () => {
+    setThreadLoading(true);
+    try {
+      const list = await listConsultThreads();
+      setThreads(list);
+      setActiveThread((prev) => (prev ? list.find((item) => item.id === prev.id) || prev : prev));
+    } catch {
+      toast.error('加载患者会话失败，请确认服务已启动');
+    } finally {
+      setThreadLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab !== 'chat') return undefined;
+    void loadThreads();
+    const timer = window.setInterval(() => { void loadThreads(); }, 5000);
+    return () => window.clearInterval(timer);
+  }, [tab, loadThreads]);
+
+  const sendChatReply = async () => {
+    if (!activeThread) return;
+    const text = chatInput.trim();
+    if (!text) {
+      toast.error('请输入回复内容');
+      return;
+    }
+    setChatSending(true);
+    try {
+      const updated = await sendConsultMessage(activeThread.id, { sender: 'doctor', text });
+      if (updated) setActiveThread(updated);
+      setChatInput('');
+      await loadThreads();
+      toast.success('已发送，患者端「就诊记录 → 线上问诊」可见');
+    } catch {
+      toast.error('发送失败，请稍后重试');
+    } finally {
+      setChatSending(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -303,6 +358,116 @@ export default function OutpatientWorkstationPage() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {tab === 'chat' && (
+          <div className="flex h-[calc(100vh-150px)] min-h-[520px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <aside className="flex w-[292px] shrink-0 flex-col border-r border-slate-200">
+              <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2.5">
+                <span className="text-[13.5px] font-semibold text-slate-800">患者会话（{threads.length}）</span>
+                <button onClick={() => void loadThreads()} className="flex items-center gap-1 text-[12.5px] text-teal-600 hover:underline">
+                  <RefreshCw className={`h-3.5 w-3.5 ${threadLoading ? 'animate-spin' : ''}`} />刷新
+                </button>
+              </div>
+              <div className="hide-scrollbar flex-1 overflow-y-auto">
+                {threads.length === 0 && (
+                  <div className="px-4 py-10 text-center text-[13px] text-slate-400">
+                    <Inbox className="mx-auto mb-2 h-5 w-5" />暂无患者图文咨询
+                  </div>
+                )}
+                {threads.map((thread) => {
+                  const last = thread.messages && thread.messages.length ? thread.messages[thread.messages.length - 1] : null;
+                  const current = activeThread?.id === thread.id;
+                  return (
+                    <button
+                      key={thread.id}
+                      onClick={() => { setActiveThread(thread); setChatInput(''); }}
+                      className={`block w-full border-b border-slate-100 px-3 py-2.5 text-left transition ${current ? 'bg-teal-50' : 'hover:bg-slate-50'}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate text-[13.5px] font-medium text-slate-800">{thread.patientName || '患者'}</span>
+                        <span
+                          className="shrink-0 rounded-full px-2 py-[1px] text-[11px]"
+                          style={thread.status === '已回复' ? { backgroundColor: '#e8f8f4', color: '#2a8f80' } : { backgroundColor: '#fff5e6', color: '#b7791f' }}
+                        >
+                          {thread.status || '待回复'}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 truncate text-[12px] text-slate-500">{thread.subject || thread.dept || '图文咨询'}</div>
+                      {last && <div className="mt-0.5 truncate text-[12px] text-slate-400">{last.sender === 'doctor' ? '医生：' : ''}{last.text}</div>}
+                    </button>
+                  );
+                })}
+              </div>
+            </aside>
+
+            <section className="flex min-w-0 flex-1 flex-col">
+              {activeThread ? (
+                <>
+                  <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                    <div className="min-w-0">
+                      <div className="truncate text-[15px] font-semibold text-slate-800">
+                        {activeThread.patientName || '患者'}
+                        <span className="ml-2 text-[12.5px] font-normal text-slate-500">{activeThread.patientNo || ''}</span>
+                      </div>
+                      <div className="mt-0.5 text-[12px] text-slate-500">
+                        {activeThread.subject || '图文咨询'} · {activeThread.dept || '精神病学科'} · {formatTime(activeThread.createdAt)}
+                      </div>
+                    </div>
+                    <span className="rounded-full bg-slate-100 px-2.5 py-[2px] text-[12px] text-slate-600">{activeThread.status || '待回复'}</span>
+                  </div>
+                  <div className="hide-scrollbar flex-1 space-y-3 overflow-y-auto bg-[#f7f9fb] px-4 py-4">
+                    {(activeThread.messages || []).length === 0 && <div className="py-10 text-center text-[13px] text-slate-400">暂无消息</div>}
+                    {(activeThread.messages || []).map((msg) => {
+                      const mine = msg.sender === 'doctor';
+                      return (
+                        <div key={msg.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                          <div style={{ maxWidth: '72%' }}>
+                            <div className={`mb-1 text-[11px] text-slate-400 ${mine ? 'text-right' : ''}`}>
+                              {mine ? '我' : (msg.senderName || activeThread.patientName || '患者')} · {String(msg.at || '').slice(5, 16).replace('T', ' ')}
+                            </div>
+                            <div
+                              className="whitespace-pre-wrap break-words px-3 py-2 text-[13.5px] leading-[1.75]"
+                              style={{ borderRadius: 10, background: mine ? '#0d9488' : '#ffffff', color: mine ? '#ffffff' : '#1f2937', border: mine ? 'none' : '1px solid #e8edf2' }}
+                            >
+                              {msg.text}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div className="border-t border-slate-200 px-3 py-2">
+                    <textarea
+                      value={chatInput}
+                      onChange={(event) => setChatInput(event.target.value)}
+                      rows={3}
+                      placeholder="输入回复内容，患者端「就诊记录 → 线上问诊」实时可见（Ctrl+Enter 发送）"
+                      onKeyDown={(event) => {
+                        if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') void sendChatReply();
+                      }}
+                      className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13.5px] outline-none focus:border-teal-500"
+                    />
+                    <div className="mt-2 flex items-center justify-end gap-2">
+                      <button onClick={() => setChatInput('')} className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] text-slate-600 hover:border-slate-400">清空</button>
+                      <button
+                        onClick={() => void sendChatReply()}
+                        disabled={chatSending}
+                        className="flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-1.5 text-[13.5px] text-white hover:bg-teal-700 disabled:opacity-60"
+                      >
+                        {chatSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}发送回复
+                      </button>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-1 flex-col items-center justify-center text-slate-400">
+                  <MessageCircle className="mb-2 h-8 w-8" />
+                  <div className="text-[13.5px]">左侧选择一条患者图文咨询，直接在右侧对话回复</div>
+                </div>
+              )}
+            </section>
           </div>
         )}
 

@@ -14,6 +14,7 @@ import {
   Edit3,
   Download,
   Eye,
+  RefreshCw,
   Search,
   ArrowDown,
   Shield,
@@ -150,8 +151,7 @@ const ClinicListPage = () => {
   }, [loading, page, pageSize]);
 
   const loadRecords = async () => {
-    setLoading(true);
-    setError(null);
+    setLoading(true);    setError(null);
     setIsUnauthorized(false);
 
     try {
@@ -204,8 +204,49 @@ const ClinicListPage = () => {
       setLoading(false);
     }
   };
+  /* 本地部署版：网页端新建的病历要能立刻拉下来。打开列表先自动拉一次云端增量，
+     再给一个显式“刷新”按钮，点一下强制同步并重载列表。 */
+  const isLocalRuntime =
+    typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
+  const [syncingCloud, setSyncingCloud] = useState(false);
+
+  const pullFromCloud = async (): Promise<number> => {
+    if (!isLocalRuntime) return 0;
+    try {
+      const res = await fetch('/api/sync/pull-now', { method: 'GET' });
+      const data = (await res.json()) as { applied?: Record<string, number> };
+      const applied = data && data.applied ? Object.values(data.applied) : [];
+      return applied.reduce((sum, n) => sum + Number(n || 0), 0);
+    } catch (err) {
+      logger.warn('云端增量拉取失败', err);
+      return 0;
+    }
+  };
+
+  const handleRefresh = async () => {
+    if (syncingCloud) return;
+    setSyncingCloud(true);
+    try {
+      const changed = await pullFromCloud();
+      await loadRecords();
+      if (!isLocalRuntime) {
+        toast.success('已刷新');
+        return;
+      }
+      toast.success(changed > 0 ? `已从云端同步 ${changed} 条数据` : '已是最新，云端没有新增病历');
+    } finally {
+      setSyncingCloud(false);
+    }
+  };
+
+  const loadRecordsRef = useRef(loadRecords);
+  loadRecordsRef.current = loadRecords;
+
   useEffect(() => {
-    loadRecords();
+    (async () => {
+      if (isLocalRuntime) await pullFromCloud();
+      await loadRecordsRef.current();
+    })();
   }, []);
 
   // 导出病历为 Word 文档（复用打印 DOM，保证 Word 与打印一致）
@@ -916,6 +957,15 @@ const ClinicListPage = () => {
                 </div>
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
+                <button
+                  onClick={handleRefresh}
+                  disabled={syncingCloud}
+                  title="从云端重新拉取最新病历"
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#2b6cb0] bg-[#ebf8ff] border border-[#bee3f8] rounded-[3px] hover:bg-[#bee3f8] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
+                >
+                  <RefreshCw className={`w-3.5 h-3.5 ${syncingCloud ? 'animate-spin' : ''}`} />
+                  {syncingCloud ? '同步中...' : '刷新'}
+                </button>
                 <button
                   onClick={handleSyncSelected}
                   disabled={syncingSelected || selectedIds.size === 0}

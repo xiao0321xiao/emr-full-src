@@ -10,7 +10,7 @@ import DoctorSignature from './DoctorSignature';
 /* ------------------------------------------------------------------ */
 /* 风险评估表（暴力、自杀、外走）测试报告                                  */
 /* 版式对齐湘雅二院打印件：抬头 + 患者信息行 + 项目/项目得分表               */
-/* + 评估结果（总分 + 暴力/自杀/外走 三段）+ 双签 + 病案复印专用章            */
+/* + 评估结果（总分 + 暴力/自杀/外走 三段）+ 双签                              */
 /* ------------------------------------------------------------------ */
 
 interface RiskDimension {
@@ -155,6 +155,8 @@ const RiskAssessmentReport: React.FC<RiskAssessmentReportProps> = ({
   const gender = record.gender || '-';
   const ageText = formatAgeText(record.age);
   const dept = (department || '').trim() || '-';
+  /* 后端有的记录把科室存成英文代码（如 psycho-psychology），报告里统一显示中文归口 */
+  const deptText = /psycho|psycholog/i.test(dept) ? '精神病学科' : dept;
   const inpatientNo = (record.inpatientNo || '').trim() || '-';
 
   const reportStyles: React.CSSProperties = {
@@ -217,7 +219,6 @@ const RiskAssessmentReport: React.FC<RiskAssessmentReportProps> = ({
         @media print {
           html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
           .risk-report { box-shadow: none !important; margin: 0 !important; width: 100% !important; padding: 0 !important; min-height: auto !important; }
-          .risk-report .risk-seal { print-color-adjust: exact; -webkit-print-color-adjust: exact; }
         }
         @media screen and (max-width: 768px) {
           .risk-report { width: 210mm !important; min-width: 210mm !important; max-width: none !important; }
@@ -311,7 +312,7 @@ const RiskAssessmentReport: React.FC<RiskAssessmentReportProps> = ({
             <div style={infoItemStyle}>姓名：{name}</div>
             <div style={infoItemStyle}>性别：{gender}</div>
             <div style={infoItemStyle}>年龄：{ageText}</div>
-            <div style={infoItemStyle}>科室：{dept}</div>
+            <div style={infoItemStyle}>科室：{deptText}</div>
             <div style={infoItemStyle}>住院号：{inpatientNo}</div>
           </div>
         </>
@@ -415,42 +416,6 @@ const RiskAssessmentReport: React.FC<RiskAssessmentReportProps> = ({
 
             <div style={{ whiteSpace: 'nowrap' }}>
               执行时间：{formatDay(createdAt)}
-            </div>
-          </div>
-
-          {/* 病案复印专用章：压在落款文字上方 */}
-          <div
-            className="risk-seal"
-            style={{
-              position: 'absolute',
-              right: 6,
-              bottom: -14,
-              width: 118,
-              height: 118,
-              borderRadius: '50%',
-              border: '2.5px solid rgba(200, 36, 36, 0.78)',
-              color: 'rgba(200, 36, 36, 0.85)',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              justifyContent: 'center',
-              transform: 'rotate(-9deg)',
-              pointerEvents: 'none',
-              userSelect: 'none',
-              background: 'transparent',
-            }}
-          >
-            <div style={{ fontSize: 8, letterSpacing: 0.3, lineHeight: 1.15, textAlign: 'center' }}>
-              奶龙国奶蛙市
-            </div>
-            <div style={{ fontSize: 8, letterSpacing: 0.3, lineHeight: 1.15, textAlign: 'center', marginBottom: 3 }}>
-              第一人民医院
-            </div>
-            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, lineHeight: 1.28, textAlign: 'center' }}>
-              病案复印
-            </div>
-            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, lineHeight: 1.28, textAlign: 'center' }}>
-              专用章
             </div>
           </div>
         </div>

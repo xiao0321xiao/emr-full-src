@@ -7,7 +7,7 @@
  * 图文复诊、视频诊复用同一条链路，只是入口文案与提示不同。
  * 提交记录落到本机 localStorage，刷新后「我的问诊」仍能看到。
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ArrowLeft,
   ChevronRight,
@@ -28,6 +28,12 @@ import {
   ChevronDown,
 } from 'lucide-react';
 import { useDoctors } from '@client/src/hooks/useDoctors';
+import {
+  createConsultThread,
+  listConsultThreads,
+  sendConsultMessage,
+  type ConsultThread,
+} from '@client/src/api/portalConsult';
 /* 首页图标全部取自患者端录屏截图裁切（720px 原图 1:1 裁出），保证图案与录屏一致 */
 import ihBanner from '@client/src/assets/patient-portal/ih/banner_manual.jpg';
 import ihPsychBanner from '@client/src/assets/patient-portal/ih/banner_psych.jpg';
@@ -63,6 +69,16 @@ import ihBDzpj from '@client/src/assets/patient-portal/ih/b_dzpj.jpg';
 import ihBYjfk from '@client/src/assets/patient-portal/ih/b_yjfk.jpg';
 import ihBGxly from '@client/src/assets/patient-portal/ih/b_gxly.jpg';
 import ihBTcc from '@client/src/assets/patient-portal/ih/b_tcc.jpg';
+/* 「就诊记录」「我的」两页图片：直接从录屏截图上 1:1 裁出（图标 54-66px 原尺寸，显示时等比缩小） */
+import ihRecEmpty from '@client/src/assets/patient-portal/ih/rec_empty.png';
+import ihMineAvatar from '@client/src/assets/patient-portal/ih/m_avatar.png';
+import ihMPay from '@client/src/assets/patient-portal/ih/m_pay.png';
+import ihMPatient from '@client/src/assets/patient-portal/ih/m_patient.png';
+import ihMRx from '@client/src/assets/patient-portal/ih/m_rx.png';
+import ihMFav from '@client/src/assets/patient-portal/ih/m_fav.png';
+import ihMAddr from '@client/src/assets/patient-portal/ih/m_addr.png';
+import ihMFeedback from '@client/src/assets/patient-portal/ih/m_feedback.png';
+import ihMClear from '@client/src/assets/patient-portal/ih/m_clear.png';
 
 const TEAL = '#18b7ad';
 const TEAL_DARK = '#0f9c93';
@@ -75,6 +91,7 @@ interface IhPatient {
   patientNo?: string;
   gender?: string;
   age?: number | string;
+  phone?: string;
 }
 
 interface IhDoctor {
@@ -97,7 +114,7 @@ interface InternetHospitalProps {
   initialService?: IhService;
 }
 
-type IhView = 'home' | 'dept' | 'deptIntro' | 'notice' | 'doctors' | 'doctor' | 'quick' | 'form' | 'done';
+type IhView = 'home' | 'dept' | 'deptIntro' | 'notice' | 'doctors' | 'doctor' | 'quick' | 'form' | 'done' | 'records' | 'mine' | 'chat';
 
 interface ConsultRecord {
   id: string;
@@ -107,6 +124,7 @@ interface ConsultRecord {
   patientName: string;
   symptom: string;
   createdAt: string;
+  threadId?: string;
 }
 
 const CONSULT_STORE_KEY = 'ih_consult_records';
@@ -217,7 +235,7 @@ const IH_EXTRA_DEPARTMENTS = [
 
 export default function InternetHospitalPage({ patient, onBack, onOpenReports, onOpenPrescriptions, initialService }: InternetHospitalProps) {
   const { doctors: rawDoctors } = useDoctors();
-  const IH_VIEW_KEYS: IhView[] = ['home', 'dept', 'deptIntro', 'notice', 'doctors', 'doctor', 'quick', 'form', 'done'];
+  const IH_VIEW_KEYS: IhView[] = ['home', 'dept', 'deptIntro', 'notice', 'doctors', 'doctor', 'quick', 'form', 'done', 'records', 'mine', 'chat'];
   const [view, setViewRaw] = useState<IhView>(() => {
     try {
       const seg = (window.location.hash || '').match(/#\/patient\/internet-hospital\/([a-zA-Z]+)/)?.[1] as IhView | undefined;
@@ -234,7 +252,13 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const [keyword, setKeyword] = useState('');
   const [toast, setToast] = useState('');
   const [records, setRecords] = useState<ConsultRecord[]>(() => loadConsultRecords());
-  const [recordsOpen, setRecordsOpen] = useState(false);
+  /* 图文咨询会话：与门诊工作站共用后端线程，医生回复后在患者端「就诊记录 → 线上问诊」里直接看对话 */
+  const [threads, setThreads] = useState<ConsultThread[]>([]);
+  const [activeThread, setActiveThread] = useState<ConsultThread | null>(null);
+  const [chatText, setChatText] = useState('');
+  const [chatSending, setChatSending] = useState(false);
+  /* 「就诊记录」页四个 tab 与「我的」页共用的界面状态 */
+  const [recordsTab, setRecordsTab] = useState<'consult' | 'video' | 'team' | 'refund'>('consult');
   /* 护理服务 / 自助开单：先选项目，再填预约信息 */
   const [quickItem, setQuickItem] = useState('');
   const [quickNote, setQuickNote] = useState('');
@@ -285,17 +309,32 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   }, []);
 
 
-  /* 互联网医院只展示本院真实在岗医生（与挂号端白名单一致），屏蔽接口里的合成医生 */
-  const doctors = useMemo(
-    () => (rawDoctors as unknown as IhDoctor[]).filter((doctor) => ['乐可', '黄昕柔', '小乖'].includes(doctor.name)),
-    [rawDoctors],
-  );
+  /* 科室与医生全量展示：除本院 3 位主诊医生外，接口里的其余医生（含演示用合成医生）也要出现在科室列表与医生列表 */
+  const doctors = useMemo(() => rawDoctors as unknown as IhDoctor[], [rawDoctors]);
 
-  /* 科室聚合：本院为精神专科医院，科室列表统一收敛为「精神病学科」 */
+  /* 科室聚合：湘雅式 17 个大类为主，按医生实际科室回填每个大类下的医生数量 */
   const departments = useMemo(() => {
-    const count = doctors.filter((doctor) => /精神|心理/.test(normalizeDeptName(doctor.department))).length;
-    const own = [{ name: '精神病学科', count }];
-    return own.concat(IH_EXTRA_DEPARTMENTS.map((name) => ({ name, count: 0 })));
+    const groupCount = (group: { name: string; children: string[] }) => doctors.filter((doctor) => {
+      const raw = normalizeDeptName(doctor.department);
+      if (/精神|心理/.test(group.name)) return /精神|心理/.test(raw);
+      return raw === group.name || group.children.includes(raw);
+    }).length;
+    const own = IH_DEPT_GROUPS.map((group) => ({ name: group.name, count: groupCount(group) }));
+    /* 医生档案里存在、但不在 17 大类里的科室，追加在末尾，保证一个都不漏 */
+    const covered = new Set<string>();
+    IH_DEPT_GROUPS.forEach((group) => group.children.forEach((child) => covered.add(child)));
+    const extra = new Set<string>();
+    doctors.forEach((doctor) => {
+      const raw = normalizeDeptName(doctor.department);
+      if (!raw) return;
+      const inGroup = IH_DEPT_GROUPS.some((group) => group.name === raw || group.children.includes(raw) || (/精神|心理/.test(group.name) && /精神|心理/.test(raw)));
+      if (!inGroup) extra.add(raw);
+    });
+    const extraRows = Array.from(extra).map((name) => ({
+      name,
+      count: doctors.filter((doctor) => normalizeDeptName(doctor.department) === name).length,
+    }));
+    return own.concat(extraRows.length ? extraRows : IH_EXTRA_DEPARTMENTS.map((name) => ({ name, count: 0 })));
   }, [doctors]);
 
   const deptDoctors = useMemo(() => {
@@ -318,13 +357,67 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     );
   }, [doctors, activeDept, keyword]);
 
-  /* 名医推荐保持 useDoctors 的置顶顺序（乐可 → 黄昕柔 → 小乖），不再按擅长字数重排，避免把本院医生挤掉 */
-  const famousDoctors = useMemo(() => doctors.slice(0, 3), [doctors]);
+  /* 名医推荐：乐可 → 黄昕柔 → 小乖 置顶，其余医生顺延在后，保证名医区也看到全部医生 */
+  const famousDoctors = useMemo(() => {
+    const pinned = ['乐可', '黄昕柔', '小乖'];
+    return doctors.slice().sort((a, b) => {
+      const ai = pinned.indexOf(String(a.name || '').trim());
+      const bi = pinned.indexOf(String(b.name || '').trim());
+      if (ai >= 0 || bi >= 0) return (ai < 0 ? 99 : ai) - (bi < 0 ? 99 : bi);
+      return 0;
+    });
+  }, [doctors]);
 
   const showToast = (text: string) => {
     setToast(text);
     window.setTimeout(() => setToast(''), 2200);
   };
+
+  /* 就诊记录 / 对话页轮询会话：医生在门诊工作站回复后，患者端 5 秒内可见 */
+  useEffect(() => {
+    if (view !== 'records' && view !== 'chat') return undefined;
+    let cancelled = false;
+    const load = async () => {
+      try {
+        const list = await listConsultThreads(patient?.name ? { patientName: patient.name } : {});
+        if (cancelled) return;
+        setThreads(list);
+        if (view === 'chat' && activeThread) {
+          const fresh = list.find((item) => item.id === activeThread.id);
+          if (fresh) setActiveThread(fresh);
+        }
+      } catch {
+        /* 后端不可达时回退到本机记录，不影响页面使用 */
+      }
+    };
+    void load();
+    const timer = window.setInterval(load, 5000);
+    return () => { cancelled = true; window.clearInterval(timer); };
+  }, [view, patient?.name, activeThread?.id]);
+
+  /* 底部三栏导航（首页 / 就诊记录 / 我的），三页共用，高亮当前页 */
+  const ihNav = (active: 'home' | 'records' | 'mine') => (
+    <div className="fixed bottom-0 left-1/2 z-30 w-full -translate-x-1/2 border-t border-[#eceff2] bg-white" style={{ maxWidth: 460 }}>
+      <div className="grid grid-cols-3">
+        {([
+          { key: 'home', label: '首页', icon: <Home size={20} /> },
+          { key: 'records', label: '就诊记录', icon: <ClipboardList size={20} /> },
+          { key: 'mine', label: '我的', icon: <User size={20} /> },
+        ] as Array<{ key: 'home' | 'records' | 'mine'; label: string; icon: ReactNode }>).map((item) => (
+          <button
+            key={item.key}
+            type="button"
+            onClick={() => { if (active !== item.key) setView(item.key); }}
+            className="flex flex-col items-center gap-[3px] py-[6px] text-[10.5px]"
+            style={{ color: active === item.key ? TEAL : '#8a94a6' }}
+          >
+            {item.icon}
+            {item.label}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 
   const openService = (next: IhService) => {
     setService(next);
@@ -382,6 +475,21 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     };
     saveConsultRecord(record);
     setRecords(loadConsultRecords());
+    /* 同时建一条后端会话线程，门诊工作站的「图文咨询」里就能看到并回复 */
+    void createConsultThread({
+      patientName: patient?.name || '',
+      patientNo: patient?.patientNo || '',
+      phone: (patient as (IhPatient & { phone?: string }) | null)?.phone || '',
+      dept: activeDept,
+      service,
+      doctorName: activeDoctor?.name || '',
+      subject: `${SERVICE_META[service]?.label || '图文咨询'} · ${activeDept}`,
+      symptom: payload.symptom,
+    }).then((thread) => {
+      setThreads((prev) => [thread, ...prev.filter((item) => item.id !== thread.id)]);
+    }).catch(() => {
+      /* 后端不可用时仍保留本机记录 */
+    });
     setView('done');
   };
 
@@ -673,23 +781,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
           </p>
         </div>
 
-        {/* 底部导航（对齐录屏：首页 / 就诊记录 / 我的） */}
-        <div className="fixed bottom-0 left-1/2 z-30 w-full -translate-x-1/2 border-t border-[#eceff2] bg-white" style={{ maxWidth: 460 }}>
-          <div className="grid grid-cols-3">
-            <button type="button" className="flex flex-col items-center gap-[3px] py-[6px] text-[10.5px]" style={{ color: TEAL }}>
-              <Home size={20} />
-              首页
-            </button>
-            <button type="button" onClick={() => setRecordsOpen(true)} className="flex flex-col items-center gap-[3px] py-[6px] text-[10.5px] text-[#8a94a6]">
-              <ClipboardList size={20} />
-              就诊记录
-            </button>
-            <button type="button" onClick={onBack} className="flex flex-col items-center gap-[3px] py-[6px] text-[10.5px] text-[#8a94a6]">
-              <User size={20} />
-              我的
-            </button>
-          </div>
-        </div>
+        {ihNav('home')}
 
         {/* 客服助手悬浮按钮 */}
         <div className="pointer-events-none fixed bottom-[64px] left-1/2 z-30 w-full -translate-x-1/2 px-2" style={{ maxWidth: 460 }}>
@@ -729,32 +821,267 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
           </div>
         )}
 
-        {recordsOpen && (
-          <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40" onClick={() => setRecordsOpen(false)}>
-            <div
-              className="max-h-[70vh] w-full max-w-[460px] overflow-y-auto rounded-t-[16px] bg-white px-4 pb-6 pt-4"
-              onClick={(event) => event.stopPropagation()}
-            >
-              <div className="mb-3 text-center text-[15px] font-medium text-[#1f2937]">我的问诊记录</div>
-              {records.length === 0 ? (
-                <div className="py-10 text-center text-[12.5px] text-[#9aa4b2]">暂无问诊记录</div>
-              ) : (
-                <div className="space-y-2">
-                  {records.map((item) => (
-                    <div key={item.id} className="rounded-[10px] border border-[#eef1f4] px-3 py-2.5">
-                      <div className="flex items-center justify-between text-[13px] text-[#1f2937]">
-                        <span>{SERVICE_META[item.service]?.label || '图文咨询'} · {item.dept}</span>
-                        <span className="text-[11.5px] text-[#8a94a6]">{item.createdAt.slice(0, 10)}</span>
-                      </div>
-                      <div className="mt-1 text-[12px] text-[#5b6472]">接诊医生：{item.doctorName || '待分配'}</div>
-                      <div className="mt-1 line-clamp-2 text-[11.5px] text-[#8a94a6]">{item.symptom}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
+        {toast && (
+          <div className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 text-[12.5px] text-white">
+            {toast}
           </div>
         )}
+      </div>
+    );
+  }
+
+  /* ---------------- 就诊记录（底部导航第二个 tab，独立整页，不再用弹层） ---------------- */
+  if (view === 'records') {
+    const recordTabs: Array<{ key: 'consult' | 'video' | 'team' | 'refund'; label: string }> = [
+      { key: 'consult', label: '线上问诊' },
+      { key: 'video', label: '视频诊疗' },
+      { key: 'team', label: '团队问诊' },
+      { key: 'refund', label: '退号记录' },
+    ];
+    const list = recordsTab === 'consult' ? records : [];
+    const threadList = recordsTab === 'consult' ? threads : [];
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
+        <div className="mx-auto min-h-screen bg-[#f5f7f9] pb-[70px]" style={{ maxWidth: 460 }}>
+          <div className="flex items-center justify-center bg-white" style={{ height: 46, fontSize: 17, fontWeight: 500, color: '#1a1a1a' }}>
+            就诊记录
+          </div>
+
+          <div className="px-3" style={{ paddingTop: 12 }}>
+            <div className="flex items-center rounded-[10px] bg-white px-3" style={{ paddingTop: 14, paddingBottom: 14 }}>
+              <User size={16} style={{ color: '#2f3a45' }} />
+              <span className="ml-2 text-[15px] text-[#1f2937]">{patient?.name || '未选择就诊人'}</span>
+              <span className="ml-2 font-medium text-[#1f2937]" style={{ fontSize: 15 }}>{patient?.patientNo || resolveIhCardNo(patient)}</span>
+              <button
+                type="button"
+                onClick={() => showToast('切换就诊人：请在患者端「我的 → 就诊人管理」切换')}
+                className="ml-auto flex items-center gap-1"
+                style={{ color: '#2aa896', fontSize: 14 }}
+              >
+                切换就诊人
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+                  <path d="M21 12a9 9 0 1 1-3.5-7.1" />
+                  <path d="M21 3v6h-6" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-2 flex border-b border-[#f0f2f5] bg-white">
+            {recordTabs.map((tab) => (
+              <button
+                key={tab.key}
+                type="button"
+                onClick={() => setRecordsTab(tab.key)}
+                className="relative flex-1 text-center"
+                style={{
+                  paddingTop: 14,
+                  paddingBottom: 11,
+                  fontSize: 14.5,
+                  color: recordsTab === tab.key ? '#2aa896' : '#333333',
+                  fontWeight: recordsTab === tab.key ? 500 : 400,
+                }}
+              >
+                {tab.label}
+                {recordsTab === tab.key && (
+                  <span className="absolute left-1/2" style={{ bottom: 0, height: 3, width: 46, marginLeft: -23, borderRadius: 2, background: '#2aa896' }} />
+                )}
+              </button>
+            ))}
+          </div>
+
+          {threadList.length === 0 && list.length === 0 ? (
+            <div className="flex flex-col items-center" style={{ paddingTop: 92 }}>
+              <img src={ihRecEmpty} alt="" style={{ width: 172, height: 'auto' }} />
+              <div style={{ marginTop: 20, fontSize: 13.5, color: '#c2c8d0' }}>暂无就诊记录</div>
+            </div>
+          ) : (
+            <div className="space-y-2 px-3 pt-3">
+              {threadList.map((item) => {
+                const last = item.messages && item.messages.length ? item.messages[item.messages.length - 1] : null;
+                const replied = item.status === '已回复';
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => { setActiveThread(item); setView('chat'); }}
+                    className="w-full rounded-[10px] bg-white px-3 py-3 text-left"
+                  >
+                    <div className="flex items-center justify-between text-[13.5px] text-[#1f2937]">
+                      <span className="font-medium">{item.subject || '图文咨询'}</span>
+                      <span style={{ fontSize: 11.5, color: replied ? '#2aa896' : '#e0872b' }}>{item.status || '待回复'}</span>
+                    </div>
+                    <div className="mt-1 text-[12.5px] text-[#5b6472]">接诊医生：{item.doctorName || '待分配'} · {item.dept || '精神病学科'}</div>
+                    {last && <div className="mt-1 line-clamp-2 text-[12px] text-[#8a94a6]">{last.sender === 'doctor' ? '医生：' : ''}{last.text}</div>}
+                  </button>
+                );
+              })}
+              {list.map((item) => (
+                <div key={item.id} className="rounded-[10px] bg-white px-3 py-3">
+                  <div className="flex items-center justify-between text-[13.5px] text-[#1f2937]">
+                    <span className="font-medium">{SERVICE_META[item.service]?.label || '图文咨询'} · {item.dept}</span>
+                    <span className="text-[11.5px] text-[#8a94a6]">{item.createdAt.slice(0, 10)}</span>
+                  </div>
+                  <div className="mt-1 text-[12.5px] text-[#5b6472]">接诊医生：{item.doctorName || '待分配'}</div>
+                  <div className="mt-1 line-clamp-2 text-[12px] text-[#8a94a6]">{item.symptom}</div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {ihNav('records')}
+
+        {toast && (
+          <div className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 text-[12.5px] text-white">
+            {toast}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  /* ---------------- 图文咨询对话（患者端与门诊工作站同一条会话） ---------------- */
+  if (view === 'chat' && activeThread) {
+    const msgs = activeThread.messages || [];
+    const sendChat = async () => {
+      const text = chatText.trim();
+      if (!text || chatSending) return;
+      setChatSending(true);
+      try {
+        const updated = await sendConsultMessage(activeThread.id, { sender: 'patient', text, senderName: patient?.name || '' });
+        if (updated) setActiveThread(updated);
+        setChatText('');
+      } catch {
+        showToast('发送失败，请检查网络后重试');
+      } finally {
+        setChatSending(false);
+      }
+    };
+    return (
+      <div className="patient-portal flex min-h-screen flex-col bg-[#f0f2f5] text-slate-800">
+        <div className="mx-auto flex min-h-screen w-full flex-col" style={{ maxWidth: 460 }}>
+          <div className="sticky top-0 z-30 flex items-center bg-white" style={{ height: 46 }}>
+            <button type="button" onClick={() => setView('records')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#222' }}>
+              <ArrowLeft size={21} strokeWidth={1.8} />
+            </button>
+            <div className="flex-1 text-center" style={{ fontSize: 17, fontWeight: 500, color: '#1a1a1a' }}>{activeThread.doctorName || '图文咨询'}</div>
+            <div style={{ width: 44 }} />
+          </div>
+          <div className="bg-white px-4 py-2" style={{ borderBottom: '1px solid #f0f2f5', fontSize: 12, color: '#8a94a6' }}>
+            {activeThread.subject || '图文咨询'} · {activeThread.dept || '精神病学科'} · {activeThread.status || '待回复'}
+          </div>
+          <div className="flex-1 space-y-3 px-3 py-3">
+            {msgs.length === 0 && <div className="py-10 text-center" style={{ fontSize: 13, color: '#b3bac5' }}>暂无消息</div>}
+            {msgs.map((msg) => {
+              const mine = msg.sender === 'patient';
+              return (
+                <div key={msg.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                  <div style={{ maxWidth: '76%' }}>
+                    <div style={{ fontSize: 11, color: '#98a2b3', textAlign: mine ? 'right' : 'left', marginBottom: 3 }}>
+                      {mine ? '我' : (msg.senderName || activeThread.doctorName || '医生')} · {String(msg.at || '').slice(5, 16).replace('T', ' ')}
+                    </div>
+                    <div
+                      style={{
+                        padding: '9px 12px',
+                        borderRadius: 10,
+                        fontSize: 14,
+                        lineHeight: 1.6,
+                        background: mine ? '#2aa896' : '#ffffff',
+                        color: mine ? '#ffffff' : '#1f2937',
+                        whiteSpace: 'pre-wrap',
+                        wordBreak: 'break-word',
+                      }}
+                    >
+                      {msg.text}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="sticky bottom-0 flex items-end gap-2 bg-white px-3 py-2" style={{ borderTop: '1px solid #eceff2' }}>
+            <textarea
+              value={chatText}
+              onChange={(event) => setChatText(event.target.value)}
+              placeholder="继续描述病情或补充资料…"
+              rows={1}
+              className="flex-1 resize-none rounded-lg bg-[#f5f7f9] px-3 py-2 outline-none"
+              style={{ fontSize: 14, maxHeight: 96 }}
+            />
+            <button
+              type="button"
+              onClick={() => void sendChat()}
+              disabled={chatSending || !chatText.trim()}
+              className="rounded-lg px-4 py-2 text-white disabled:opacity-50"
+              style={{ background: TEAL, fontSize: 14 }}
+            >
+              发送
+            </button>
+          </div>
+        </div>
+        {toast && (
+          <div className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 text-[12.5px] text-white">
+            {toast}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  /* ---------------- 我的（底部导航第三个 tab，独立整页） ---------------- */
+  if (view === 'mine') {
+    const rawPhone = String((patient as (IhPatient & { phone?: string }) | null)?.phone || '').replace(/\s/g, '');
+    const accountText = /^\d{11}$/.test(rawPhone) ? `${rawPhone.slice(0, 3)}****${rawPhone.slice(7)}` : (patient?.patientNo || '未绑定手机号');
+    const mineRows: Array<{ key: string; label: string; img: string; onClick: () => void }> = [
+      { key: 'pay', label: '缴费记录', img: ihMPay, onClick: () => showToast('缴费记录请在患者端首页「缴费记录」查看') },
+      { key: 'patient', label: '就诊人管理', img: ihMPatient, onClick: () => showToast('请在患者端「我的 → 就诊人管理」维护就诊人') },
+      { key: 'rx', label: '我的处方', img: ihMRx, onClick: () => (onOpenPrescriptions ? onOpenPrescriptions() : showToast('暂无处方信息')) },
+      { key: 'fav', label: '我的关注', img: ihMFav, onClick: () => showToast('暂无关注的医生与科室') },
+      { key: 'addr', label: '我的地址', img: ihMAddr, onClick: () => showToast('暂无收货地址') },
+      { key: 'feedback', label: '问题反馈', img: ihMFeedback, onClick: () => showToast('问题反馈已记录，客服将尽快与您联系') },
+      {
+        key: 'clear',
+        label: '清除缓存',
+        img: ihMClear,
+        onClick: () => {
+          try { window.sessionStorage.clear(); } catch {}
+          showToast('缓存已清除');
+        },
+      },
+    ];
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
+        <div className="mx-auto min-h-screen bg-[#f5f7f9] pb-[70px]" style={{ maxWidth: 460 }}>
+          <div className="flex items-center justify-center bg-white" style={{ height: 46, fontSize: 17, fontWeight: 500, color: '#1a1a1a' }}>
+            我的
+          </div>
+
+          <div style={{ background: '#2aa79b' }} className="px-3 pb-3 pt-3">
+            <div className="rounded-[10px] bg-white pb-1">
+              <div className="flex flex-col items-center pt-4">
+                <img src={ihMineAvatar} alt="头像" className="h-[64px] w-[64px] rounded-full object-cover" />
+                <div className="mt-2 text-[19px] font-semibold tracking-wide text-[#1f2937]">{accountText}</div>
+              </div>
+              <div className="mt-2 flex items-center gap-4 border-t border-[#f2f4f7] px-4 py-[13px]">
+                <span className="text-[13.5px] text-[#8a94a6]">当前就诊人</span>
+                <span className="text-[14.5px] text-[#1f2937]">{patient?.name || '未选择'}</span>
+              </div>
+            </div>
+          </div>
+
+          <div className="mx-3 mt-4 rounded-[10px] bg-white px-4">
+            {mineRows.map((row) => (
+              <button key={row.key} type="button" onClick={row.onClick} className="flex w-full items-center py-4 text-left">
+                <img src={row.img} alt="" className="h-[24px] w-[24px] shrink-0 object-contain" />
+                <span className="ml-3 flex-1 text-[15px] text-[#1f2937]">{row.label}</span>
+                <ChevronRight size={16} className="text-[#c9ced6]" />
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {ihNav('mine')}
 
         {toast && (
           <div className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 text-[12.5px] text-white">
@@ -1462,7 +1789,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
           <div className="mt-8 space-y-3">
             <button
               type="button"
-              onClick={() => setRecordsOpen(true)}
+              onClick={() => setView('records')}
               className="h-[42px] w-full rounded-full text-[14px] text-white"
               style={{ background: TEAL }}
             >
@@ -1478,29 +1805,6 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
           </div>
         </div>
       </div>
-
-      {recordsOpen && (
-        <div className="fixed inset-0 z-40 flex items-end justify-center bg-black/40" onClick={() => setRecordsOpen(false)}>
-          <div
-            className="max-h-[70vh] w-full max-w-[460px] overflow-y-auto rounded-t-[16px] bg-white px-4 pb-6 pt-4"
-            onClick={(event) => event.stopPropagation()}
-          >
-            <div className="mb-3 text-center text-[15px] font-medium text-[#1f2937]">我的问诊记录</div>
-            <div className="space-y-2">
-              {records.map((item) => (
-                <div key={item.id} className="rounded-[10px] border border-[#eef1f4] px-3 py-2.5">
-                  <div className="flex items-center justify-between text-[13px] text-[#1f2937]">
-                    <span>{SERVICE_META[item.service]?.label || '图文咨询'} · {item.dept}</span>
-                    <span className="text-[11.5px] text-[#8a94a6]">{item.createdAt.slice(0, 10)}</span>
-                  </div>
-                  <div className="mt-1 text-[12px] text-[#5b6472]">接诊医生：{item.doctorName || '待分配'}</div>
-                  <div className="mt-1 line-clamp-2 text-[11.5px] text-[#8a94a6]">{item.symptom}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
