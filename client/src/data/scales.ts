@@ -22046,29 +22046,6 @@ const SCALE_ALIASES: Record<string, string[]> = {
   ],
 
   // ===== 性心理 =====
-  kinsey: [
-    '金赛性学调查', '金赛量表', '金赛', 'kinsey', '性取向测评', '性取向测试',
-    '金赛连续谱', '性倾向测评', 'Kinsey量表', 'Kinsey性学',
-    '金赛性学量表', '金赛性向量表', 'Kinsey性学报告量表',
-    '性取向量表',
-    'kinsey量表', 'Kinsey Scale', 'Kinsey量表',
-    '金赛量表kinsey', '金赛性取向量表', 'Kinsey性取向量表',
-    '金赛性倾向量表', 'Kinsey性倾向量表',
-    'Alfred Kinsey性学', 'Kinsey性学研究所量表',
-    '金赛量表0-6级', '金赛量表七级', '金赛性取向七级量表',
-    'Kinsey Scale 0-6', '金赛量表0级', '金赛量表6级',
-    '金赛异同性恋量表', '异性恋同性恋量表', '异性恋同性恋连续谱',
-    'Kinsey异同性恋量表', '金赛双性恋量表', '双性恋量表金赛',
-    '性取向连续谱量表', '性取向连续体量表', 'Kinsey continuum',
-    '金赛测评量表', '性取向测评量表金赛',
-    '金赛评估量表', '性取向评估量表金赛',
-    '金赛性学测试', '性学测试金赛', '金赛报告量表',
-    '性取向测试量表', '性倾向测试量表', '性取向测试问卷',
-    'Kinsey性学调查量表', '金赛性学调查量表',
-    '金赛性向量表Kinsey', 'Kinsey性向量表',
-    'kinsey性取向量表', '金赛量表性取向',
-    'Sexual Orientation量表', '性向测试量表',
-  ],
   sexualsatisfaction: [
     '性满意度量表', '性满意度', 'sexualsatisfaction', '性满足度量表',
     '性生活满意度', '性满意度测评', 'Sexual Satisfaction',
@@ -23190,7 +23167,6 @@ const SCALE_POPULARITY: Record<string, number> = {
   'pdq-4c': 44,
   raven: 43,          // 瑞文推理测验
   'raven-spm': 42,    // 瑞文标准推理测验
-  kinsey: 35,         // 金赛性学调查
   rorschach: 30,      // 罗夏墨迹测验（专科）
 };
 

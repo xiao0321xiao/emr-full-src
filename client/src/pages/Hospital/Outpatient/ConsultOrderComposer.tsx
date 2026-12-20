@@ -643,12 +643,12 @@ export default function ConsultOrderComposer({
                       )
                     }
                   />
-                  <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-5">
-                    <label>
+                  <div className="mt-2 grid grid-cols-2 gap-x-2 gap-y-2 md:grid-cols-[1.35fr_1fr_1fr_0.78fr_1.35fr]">
+                    <label className="min-w-0">
                       <span className={labelCls}>每次剂量</span>
-                      <div className="flex items-stretch gap-1">
+                      <div className="flex min-w-0 items-stretch gap-1">
                         <input
-                          className={`${fieldCls} flex-1`}
+                          className={`${fieldCls} min-w-0 flex-1`}
                           inputMode="decimal"
                           value={row.doseValue}
                           placeholder="数值"
@@ -660,7 +660,7 @@ export default function ConsultOrderComposer({
                           }}
                         />
                         <select
-                          className={`${fieldCls} w-[62px] shrink-0 px-1`}
+                          className="h-[32px] w-[56px] shrink-0 rounded-lg border border-slate-200 px-1 text-[12px] outline-none focus:border-teal-500"
                           value={row.doseUnit}
                           onChange={(e) => {
                             const doseUnit = e.target.value;
@@ -673,7 +673,7 @@ export default function ConsultOrderComposer({
                         </select>
                       </div>
                     </label>
-                    <label>
+                    <label className="min-w-0">
                       <span className={labelCls}>频次</span>
                       <select
                         className={fieldCls}
@@ -689,14 +689,14 @@ export default function ConsultOrderComposer({
                         {FREQ_OPTIONS.map((v) => <option key={v} value={v}>{v}</option>)}
                       </select>
                     </label>
-                    <label>
+                    <label className="min-w-0">
                       <span className={labelCls}>给药途径</span>
                       <select className={fieldCls} value={row.route} onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, route: e.target.value } : it)))}>
                         <option value="">请选择</option>
                         {ROUTE_OPTIONS.map((v) => <option key={v} value={v}>{v}</option>)}
                       </select>
                     </label>
-                    <label>
+                    <label className="min-w-0">
                       <span className={labelCls}>疗程（天）</span>
                       <input
                         className={fieldCls}
@@ -710,17 +710,17 @@ export default function ConsultOrderComposer({
                         }}
                       />
                     </label>
-                    <label>
+                    <label className="min-w-0">
                       <span className={labelCls}>数量</span>
-                      <div className="flex items-stretch gap-1">
+                      <div className="flex min-w-0 items-stretch gap-1">
                         <input
-                          className={`${fieldCls} flex-1`}
+                          className={`${fieldCls} min-w-0 flex-1`}
                           inputMode="numeric"
                           value={row.qty}
                           onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, qty: e.target.value.replace(/[^\d]/g, '') } : it)))}
                         />
                         <select
-                          className={`${fieldCls} w-[62px] shrink-0 px-1`}
+                          className="h-[32px] w-[56px] shrink-0 rounded-lg border border-slate-200 px-1 text-[12px] outline-none focus:border-teal-500"
                           value={row.qtyUnit}
                           onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, qtyUnit: e.target.value } : it)))}
                         >
@@ -1114,3 +1114,4 @@ export default function ConsultOrderComposer({
     </div>
   );
 }
+

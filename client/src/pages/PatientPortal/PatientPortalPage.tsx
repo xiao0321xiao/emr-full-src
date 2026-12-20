@@ -1502,6 +1502,9 @@ export default function PatientPortalPage() {
   const [paymentSeconds, setPaymentSeconds] = useState(471);
   const [toast, setToast] = useState('');
   const [records, setRecords] = useState<HisRegistrationRecord[]>([]);
+  /* 已缴费处方单独成一条缴费记录：不再借用挂号记录的位置，避免把大额挂号费顶掉 */
+  const [paidRxRecords, setPaidRxRecords] = useState<Array<HisRegistrationRecord & { source?: 'prescription'; prescriptionId?: string }>>([]);
+  const [paidRxLoading, setPaidRxLoading] = useState(false);
   const [historyDoctorNames, setHistoryDoctorNames] = useState<string[]>([]);
   const [recordsLoading, setRecordsLoading] = useState(false);
   const [cancelling, setCancelling] = useState(false);
@@ -2278,21 +2281,45 @@ export default function PatientPortalPage() {
     setPaymentsBackView(backTo);
     setView('payments');
     setRecordsLoading(true);
+    setPaidRxLoading(true);
     api.listRegistrations()
       .then((rows) => setRecords(rows || []))
       .catch(() => setRecords([]))
       .finally(() => setRecordsLoading(false));
+    /* 已缴处方按“一条处方 = 一条缴费记录”补进列表，和挂号费记录互不覆盖 */
+    api.listPrescriptions({ page: 1, pageSize: 200, patientName: patient?.name })
+      .then((res) => {
+        const rows = (res.items || [])
+          .filter((item) => {
+            if (patient && !samePortalName(item.patientName, patient.name)) return false;
+            const paid = String(item.status) === 'paid' || String(item.billingStatus) === 'paid';
+            return paid && (item.items || []).length > 0;
+          })
+          .map((item) => ({
+            id: `RX-${item.id}`,
+            patientName: item.patientName || patient?.name || '',
+            fee: portalPrescriptionAmount(item),
+            regTime: String((item as unknown as Record<string, unknown>).paidAt || (item as unknown as Record<string, unknown>).updatedAt || item.createdAt || '').replace('T', ' ').slice(0, 19),
+            status: '已缴费',
+            source: 'prescription' as const,
+            prescriptionId: item.id,
+          } as HisRegistrationRecord & { source?: 'prescription'; prescriptionId?: string }));
+        setPaidRxRecords(rows);
+      })
+      .catch(() => setPaidRxRecords([]))
+      .finally(() => setPaidRxLoading(false));
   };
 
   /* 缴费记录详情：进入时按姓名拉一次已缴费处方，金额与本次缴费一致的即视为该次缴费的处方明细 */
   const openPaymentDetail = (record: HisRegistrationRecord) => {
+    const rxRecord = record as HisRegistrationRecord & { source?: 'prescription'; prescriptionId?: string };
     setActivePaymentRecord(record);
     setPaymentRxItems([]);
     setPaymentRxOpen(true);
     setPaymentPayOpen(true);
     setView('payment-detail');
     const fee = Number(record.fee || 0);
-    api.listPrescriptions({ page: 1, pageSize: 50, patientName: patient?.name })
+    api.listPrescriptions({ page: 1, pageSize: 200, patientName: patient?.name })
       .then((res) => {
         const paid = (res.items || []).filter((item) => {
           if (patient && !samePortalName(item.patientName, patient.name)) return false;
@@ -2300,10 +2327,13 @@ export default function PatientPortalPage() {
           return isPaid && (item.items || []).length > 0;
         });
         if (paid.length === 0) return;
-        /* 金额最接近本次缴费金额的已缴处方，避免同患者多条处方串号 */
-        const hit = paid
-          .map((item) => ({ item, diff: Math.abs(portalPrescriptionAmount(item) - fee) }))
-          .sort((a, b) => a.diff - b.diff)[0].item;
+        /* 处方类缴费记录按 prescriptionId 精确取；挂号类才退化为按金额最接近匹配 */
+        const hit = rxRecord.source === 'prescription' && rxRecord.prescriptionId
+          ? paid.find((item) => item.id === rxRecord.prescriptionId)
+          : paid
+            .map((item) => ({ item, diff: Math.abs(portalPrescriptionAmount(item) - fee) }))
+            .sort((a, b) => a.diff - b.diff)[0].item;
+        if (!hit) return;
         const rows = (hit.items || []).map((item) => ({
           name: item.drugName,
           spec: [item.manufacturer, item.specLabel || item.spec].filter(Boolean).join(']['),
@@ -6304,7 +6334,10 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
     );
   }
   if (view === 'payments') {
-    const paidRecords = patientRecords.filter((record) => !/退|取消/.test(record.status || ''));
+    /* 挂号缴费记录 + 处方缴费记录各自独立成条，按时间倒序合并展示 */
+    const paidRecords = [...patientRecords, ...paidRxRecords]
+      .filter((record) => !/退|取消/.test(record.status || ''))
+      .sort((a, b) => String(b.appointmentDate || b.regTime || '').localeCompare(String(a.appointmentDate || a.regTime || '')));
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-white pb-16">

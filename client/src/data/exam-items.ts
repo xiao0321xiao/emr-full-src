@@ -30193,16 +30193,6 @@ export const EXAM_ITEMS: ExamItem[] = [
 
   // —— 性心理/性别类 ——
   {
-    id: 'psych_168',
-    name: '金赛性学调查表',
-    code: 'Kinsey',
-    category: '心理测评科',
-    type: 'imaging',
-    price: 80.0,
-    unit: '次',
-    description: '金赛性学调查，性取向与性行为综合评估',
-  },
-  {
     id: 'psych_169',
     name: 'BSRI 性别角色量表',
     code: 'BSRI',
