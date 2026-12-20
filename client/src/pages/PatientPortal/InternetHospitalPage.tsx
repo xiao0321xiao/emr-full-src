@@ -766,8 +766,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       .map((item) => ({ name: item.name, children: kw ? item.children.filter((child) => child.includes(kw) || item.name.includes(kw)) : item.children }));
     const currentGroup = groups.find((item) => item.name === activeDept) || groups[0];
     return (
-      <div className="patient-portal flex min-h-screen flex-col bg-white text-slate-800">
-        <div className="mx-auto flex min-h-screen w-full flex-col bg-white" style={{ maxWidth: 460, margin: '0 auto' }}>
+      <div className="patient-portal flex flex-col overflow-hidden bg-white text-slate-800" style={{ height: '100vh' }}>
+        <div className="mx-auto flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-white" style={{ maxWidth: 460, margin: '0 auto' }}>
           <div className="flex shrink-0 items-center bg-white" style={{ height: 46, borderBottom: '1px solid #f0f2f5' }}>
             <button type="button" onClick={() => ihGoBack('home')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#333' }}>
               <ArrowLeft size={20} />
@@ -794,7 +794,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
               <div className="flex shrink-0 items-center px-3" style={{ height: 46, background: '#fff' }}>
                 <span className="truncate" style={{ fontSize: 15.5, color: '#333' }}>{currentGroup?.name || '科室'}</span>
               </div>
-              <div className="min-h-0 flex-1 overflow-y-auto">
+              <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto">
                 {groups.map((item) => {
                   const selected = item.name === currentGroup?.name;
                   return (
@@ -820,29 +820,31 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
               </div>
             </div>
 
-            <div className="min-w-0 flex-1 bg-white">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-white">
               {currentGroup ? (
-                <div>
-                  <div className="flex w-full items-center justify-between px-4" style={{ height: 52 }}>
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <div className="flex w-full shrink-0 items-center justify-between px-4" style={{ height: 52 }}>
                     <span style={{ fontSize: 15.5, color: '#1a1a1a' }}>{currentGroup.children[0] || currentGroup.name}</span>
                     <ChevronDown size={17} style={{ color: '#c2cad4' }} />
                   </div>
-                  <div style={{ height: 1, background: '#eef1f4' }} />
-                  {currentGroup.children.map((child) => (
-                    <button
-                      key={child}
-                      type="button"
-                      onClick={() => pickDept(child)}
-                      className="flex w-full items-center justify-between px-4 py-4 text-left"
-                      style={{ borderBottom: '1px solid #f2f4f6' }}
-                    >
-                      <span className="min-w-0 flex-1 pr-2" style={{ fontSize: 15, lineHeight: 1.5, color: '#2bb3a8' }}>{child}</span>
-                      <ChevronRight size={16} style={{ color: '#c2cad4' }} />
-                    </button>
-                  ))}
-                  {currentGroup.children.length === 0 && (
-                    <div className="px-4 py-14 text-center" style={{ fontSize: 12.5, color: '#9aa4b2' }}>该大类暂未开通门诊</div>
-                  )}
+                  <div className="shrink-0" style={{ height: 1, background: '#eef1f4' }} />
+                  <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto">
+                    {currentGroup.children.map((child) => (
+                      <button
+                        key={child}
+                        type="button"
+                        onClick={() => pickDept(child)}
+                        className="flex w-full items-center justify-between px-4 py-4 text-left"
+                        style={{ borderBottom: '1px solid #f2f4f6' }}
+                      >
+                        <span className="min-w-0 flex-1 pr-2" style={{ fontSize: 15, lineHeight: 1.5, color: '#2bb3a8' }}>{child}</span>
+                        <ChevronRight size={16} style={{ color: '#c2cad4' }} />
+                      </button>
+                    ))}
+                    {currentGroup.children.length === 0 && (
+                      <div className="px-4 py-14 text-center" style={{ fontSize: 12.5, color: '#9aa4b2' }}>该大类暂未开通门诊</div>
+                    )}
+                  </div>
                 </div>
               ) : (
                 <div className="px-4 py-16 text-center" style={{ fontSize: 12.5, color: '#9aa4b2' }}>请选择科室</div>
