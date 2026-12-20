@@ -77,7 +77,7 @@ import { ADD_CARD_MASCOT_DATA_URI as addCardMascot } from '@client/src/assets/pa
 import { HEALTH_CARD_FACE_DATA_URI as healthCardFace } from '@client/src/assets/patient-portal/health-card-face-data';
 import { MedicalInvoice } from './InvoiceTemplates';
 import InvoiceVerifyPage from './InvoiceVerifyPage';
-import { buildPortalInvoices, type PortalInvoice } from './invoice-builder';
+import { buildPortalInvoices, encodeInvoicePayload, type PortalInvoice } from './invoice-builder';
 import labWatermark from '@client/src/assets/patient-portal/lab-watermark.png';
 import { buildAssessReportHtml } from '@client/src/utils/portalAssessReport';
 import { formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
@@ -2657,7 +2657,7 @@ export default function PatientPortalPage() {
     const checkedItem = invoiceList.find((item) => item.id === invoiceChecked) || null;
     const detailItem = invoiceList.find((item) => item.id === invoiceDetail) || checkedItem || invoiceList[0];
     // 扫码查验必须落到真实路由（BrowserRouter + 部署基路径），不能拼 # 片段，否则云端会 404
-    const verifyUrlOf = (no: string) => {
+    const verifyUrlOf = (invoice: (typeof invoiceList)[number]) => {
       let base = '';
       try {
         base = new URL('.', document.baseURI).pathname.replace(/\/$/, '');
@@ -2665,7 +2665,9 @@ export default function PatientPortalPage() {
       } catch {
         base = '';
       }
-      return `${window.location.origin}${base}/invoice-verify?no=${encodeURIComponent(no)}`;
+      // 票面要素随二维码带给查验页：扫码方无需登录也能看到核对信息
+      const payload = encodeInvoicePayload(invoice, invoiceName);
+      return `${window.location.origin}${base}/invoice-verify?no=${encodeURIComponent(invoice.no)}&d=${payload}`;
     };
     if (view === 'einvoice-detail' && detailItem) {
       return (
@@ -2688,7 +2690,7 @@ export default function PatientPortalPage() {
                   patientName={invoiceName}
                   payerIdMasked={payerIdMasked}
                   patientGender={patient?.gender}
-                  verifyUrl={verifyUrlOf(detailItem.no)}
+                  verifyUrl={verifyUrlOf(detailItem)}
                 />
               </div>
               <button
@@ -2716,7 +2718,7 @@ export default function PatientPortalPage() {
                       patientName={invoiceName}
                       payerIdMasked={payerIdMasked}
                       patientGender={patient?.gender}
-                      verifyUrl={verifyUrlOf(detailItem.no)}
+                      verifyUrl={verifyUrlOf(detailItem)}
                     />
                   </div>
                 </div>

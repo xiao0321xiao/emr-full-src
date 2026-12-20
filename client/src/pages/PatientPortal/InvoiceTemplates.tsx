@@ -173,7 +173,7 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
         }}
       >
         {/* 抬头 + 监制章 + 二维码 */}
-        <div style={{ position: 'relative', height: 78 }}>
+        <div style={{ position: 'relative', height: 116 }}>
           <div
             style={{
               textAlign: 'center',
@@ -182,15 +182,15 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
               letterSpacing: 5,
               color: TITLE_INK,
               fontFamily: SERIF,
-              paddingTop: 10,
+              paddingTop: 22,
               lineHeight: 1.25,
             }}
           >
             奶蛙市医疗门诊收费票据（电子）
           </div>
-          <MonitorSeal style={{ left: '50%', top: -2, transform: 'translateX(-50%)', zIndex: 2 }} />
-          <div style={{ position: 'absolute', right: 0, top: 2, width: 88, height: 88, background: '#ffffff' }}>
-            <QRCodeSVG value={verifyUrl} size={88} level="M" bgColor="#ffffff" fgColor="#111111" />
+          <MonitorSeal style={{ left: '50%', top: 10, transform: 'translateX(-50%)', zIndex: 2 }} />
+          <div style={{ position: 'absolute', right: 0, top: 0, width: 132, height: 132, background: '#ffffff' }}>
+            <QRCodeSVG value={verifyUrl} size={132} level="L" bgColor="#ffffff" fgColor="#111111" />
           </div>
         </div>
 

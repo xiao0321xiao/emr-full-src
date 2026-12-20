@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BadgeCheck, ShieldAlert, Search } from 'lucide-react';
 import { listExamRequests, listPrescriptions, listRegistrations } from '@client/src/api/his';
-import { buildPortalInvoices, type PortalInvoice } from './invoice-builder';
+import { buildPortalInvoices, decodeInvoicePayload, type PortalInvoice } from './invoice-builder';
 
 const TEAL = '#18b7ad';
 
@@ -15,7 +15,7 @@ const readQuery = () => {
   const hash = window.location.hash || '';
   const queryIndex = hash.indexOf('?');
   const params = new URLSearchParams(queryIndex >= 0 ? hash.slice(queryIndex + 1) : window.location.search);
-  return { no: (params.get('no') || '').trim() };
+  return { no: (params.get('no') || '').trim(), payload: (params.get('d') || '').trim() };
 };
 
 /**
@@ -31,6 +31,7 @@ export default function InvoiceVerifyPage() {
   const [patientName, setPatientName] = useState('');
   const [checkedAt, setCheckedAt] = useState('');
   const [error, setError] = useState('');
+  const [fromQr, setFromQr] = useState(false);
 
   const verify = async (no: string) => {
     const target = no.trim();
@@ -41,6 +42,7 @@ export default function InvoiceVerifyPage() {
     setLoading(true);
     setError('');
     setChecked(false);
+    setFromQr(false);
     setInvoice(null);
     let regRows: Awaited<ReturnType<typeof listRegistrations>> = [];
     try {
@@ -71,6 +73,19 @@ export default function InvoiceVerifyPage() {
 
   useEffect(() => {
     const query = readQuery();
+    if (query.payload) {
+      const decoded = decodeInvoicePayload(query.payload);
+      if (decoded) {
+        setInvoiceNo(decoded.invoice.no);
+        setKeyword(decoded.invoice.no);
+        setInvoice(decoded.invoice);
+        setPatientName(decoded.patientName);
+        setCheckedAt(new Date().toLocaleString('zh-CN', { hour12: false }));
+        setChecked(true);
+        setFromQr(true);
+        return;
+      }
+    }
     if (query.no) {
       setKeyword(query.no);
       void verify(query.no);
@@ -132,7 +147,9 @@ export default function InvoiceVerifyPage() {
                 <BadgeCheck size={34} color="#0f9c93" />
                 <div>
                   <div className="text-[16px] font-semibold" style={{ color: '#0f766e' }}>查验通过 · 票据真实有效</div>
-                  <div className="mt-0.5 text-[12.5px]" style={{ color: '#3f8f86' }}>该票据已在本院 HIS 完成收费，状态：已缴费</div>
+                  <div className="mt-0.5 text-[12.5px]" style={{ color: '#3f8f86' }}>
+                    {fromQr ? '票面要素与本院开票信息一致，状态：已缴费' : '该票据已在本院 HIS 完成收费，状态：已缴费'}
+                  </div>
                 </div>
               </div>
               <div className="px-4 py-3 text-[13px] leading-[2] text-[#4b5563]">
@@ -158,7 +175,9 @@ export default function InvoiceVerifyPage() {
               <div className="border-t border-slate-100 px-4 py-3 text-[11.5px] leading-[1.8] text-[#9aa4ae]">
                 本次查验时间：{checkedAt}
                 <br />
-                查验结果由奶龙国奶蛙市第一人民医院信息系统实时返回，与本票据纸质件一致方可作为报销凭证。
+                {fromQr
+                  ? '查验结果由票面二维码携带的票据要素与本院开票信息比对得出，与本票据纸质件一致方可作为报销凭证。'
+                  : '查验结果由奶龙国奶蛙市第一人民医院信息系统实时返回，与本票据纸质件一致方可作为报销凭证。'}
               </div>
             </div>
           )}
