@@ -109,19 +109,34 @@ export const SignatureEditor: React.FC<SignatureEditorProps> = ({
           });
         }
       }
+      /* 奶蛙为院内在用签名（真迹图），不受科室过滤影响，始终可选 */
+      if (!list.some((p) => p.name === '奶蛙')) {
+        const matched = doctors.find((d: Doctor) => d.name === '奶蛙');
+        list.push({
+          id: matched?.id || 'special-naiwa',
+          name: '奶蛙',
+          title: matched?.title || '主任医师',
+          department: matched?.department || '精神病学科',
+        });
+      }
     } else if (role === 'nurse') {
       list = nurseUsers;
     }
     return list;
   }, [role, doctors, nurseUsers, departmentFilter]);
 
-  const signImageList = useMemo<{ name: string; url: string }[]>(() => {
-    const results: { name: string; url: string }[] = [];
+  const signImageList = useMemo<{ name: string; url: string; department: string; title: string }[]>(() => {
+    const results: { name: string; url: string; department: string; title: string }[] = [];
     const seen = new Set<string>();
     personList.forEach((p) => {
       if (hasRealSignature(p.name, role) && !seen.has(p.name)) {
         seen.add(p.name);
-        results.push({ name: p.name, url: getSignatureByName(p.name, role) });
+        results.push({
+          name: p.name,
+          url: getSignatureByName(p.name, role),
+          department: p.department || '',
+          title: p.title || '',
+        });
       }
     });
     return results;
@@ -334,10 +349,10 @@ export const SignatureEditor: React.FC<SignatureEditorProps> = ({
                 <div
                   ref={imgListRef}
                   onScroll={() => handleScroll('image')}
-                  className="max-h-[240px] overflow-y-auto grid grid-cols-2 gap-1.5"
+                  className="max-h-[260px] overflow-y-auto space-y-0.5"
                 >
                   {visibleSignImages.length === 0 && (
-                    <div className="col-span-2 text-xs text-gray-400 text-center py-4">
+                    <div className="text-xs text-gray-400 text-center py-4">
                       无匹配签名
                     </div>
                   )}
@@ -346,24 +361,25 @@ export const SignatureEditor: React.FC<SignatureEditorProps> = ({
                       key={s.name}
                       type="button"
                       onClick={() => handleSelectSignImage(s.name)}
-                      className={`flex flex-col items-center gap-1 p-2 rounded border ${
-                        value.signImageKey === s.name
-                          ? 'border-blue-400 bg-blue-50'
-                          : 'border-gray-200 hover:border-blue-300'
+                      className={`flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-blue-50 ${
+                        value.signImageKey === s.name ? 'bg-blue-50 text-blue-600' : 'text-gray-700'
                       }`}
                     >
                       <Image
                         src={s.url}
                         alt={s.name}
-                        className="h-6 w-auto object-contain"
+                        className="h-6 w-auto max-w-[64px] shrink-0 object-contain"
                       />
-                      <span className="text-[10px] text-gray-600 truncate w-full text-center">
-                        {s.name}
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate text-xs font-medium">{s.name}</span>
+                        <span className="block truncate text-[10px] text-gray-400">
+                          {s.department || '—'}{s.title ? ` · ${s.title}` : ''}
+                        </span>
                       </span>
                     </button>
                   ))}
                   {hasMoreSignImages && (
-                    <div className="col-span-2 text-[10px] text-gray-400 text-center py-2">
+                    <div className="text-[10px] text-gray-400 text-center py-2">
                       向下滚动加载更多
                     </div>
                   )}

@@ -23,6 +23,7 @@ export interface PortalConsultMessage {
   sender: 'patient' | 'doctor';
   senderName?: string;
   text: string;
+  image?: string;
   at: string;
 }
 
@@ -235,24 +236,32 @@ export class PortalService {
 
   async appendConsultMessage(
     id: string,
-    dto: { sender?: string; text?: string; senderName?: string },
+    dto: { sender?: string; text?: string; senderName?: string; image?: string },
   ): Promise<PortalConsultThread | null> {
     const list = await this.readStore<PortalConsultThread>(CONSULT_KEY);
     const idx = list.findIndex((item) => String(item.id) === String(id));
     if (idx < 0) return null;
     const current = list[idx];
     const text = String(dto.text || '').trim();
-    if (!text) return current;
+    const image = String(dto.image || '').trim();
+    if (!text && !image) return current;
     const at = new Date().toISOString();
     const sender: 'patient' | 'doctor' = dto.sender === 'doctor' ? 'doctor' : 'patient';
     const messages = Array.isArray(current.messages) ? current.messages.slice() : [];
-    messages.push({ id: `msg_${Date.now()}_${messages.length + 1}`, sender, senderName: dto.senderName ? String(dto.senderName) : '', text, at });
+    messages.push({
+      id: `msg_${Date.now()}_${messages.length + 1}`,
+      sender,
+      senderName: dto.senderName ? String(dto.senderName) : '',
+      text,
+      ...(image ? { image } : {}),
+      at,
+    });
     const next: PortalConsultThread = {
       ...current,
       messages,
       updatedAt: at,
       status: sender === 'doctor' ? '已回复' : '待回复',
-      reply: sender === 'doctor' ? text : current.reply || '',
+      reply: sender === 'doctor' ? (text || '[图片]') : current.reply || '',
     };
     list[idx] = next;
     await this.writeStore(CONSULT_KEY, list);

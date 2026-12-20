@@ -257,6 +257,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const [activeThread, setActiveThread] = useState<ConsultThread | null>(null);
   const [chatText, setChatText] = useState('');
   const [chatSending, setChatSending] = useState(false);
+  const [chatImage, setChatImage] = useState('');
   /* 「就诊记录」页四个 tab 与「我的」页共用的界面状态 */
   const [recordsTab, setRecordsTab] = useState<'consult' | 'video' | 'team' | 'refund'>('consult');
   /* 护理服务 / 自助开单：先选项目，再填预约信息 */
@@ -954,17 +955,51 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     const msgs = activeThread.messages || [];
     const sendChat = async () => {
       const text = chatText.trim();
-      if (!text || chatSending) return;
+      if ((!text && !chatImage) || chatSending) return;
       setChatSending(true);
       try {
-        const updated = await sendConsultMessage(activeThread.id, { sender: 'patient', text, senderName: patient?.name || '' });
+        const updated = await sendConsultMessage(activeThread.id, { sender: 'patient', text, senderName: patient?.name || '', ...(chatImage ? { image: chatImage } : {}) });
         if (updated) setActiveThread(updated);
         setChatText('');
+        setChatImage('');
       } catch {
         showToast('发送失败，请检查网络后重试');
       } finally {
         setChatSending(false);
       }
+    };
+    const pickChatImage = (file: File | null) => {
+      if (!file) return;
+      if (!/^image\//.test(file.type)) {
+        showToast('请选择图片文件');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const raw = String(reader.result || '');
+        const img = new Image();
+        img.onload = () => {
+          const max = 900;
+          const scale = Math.min(1, max / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            setChatImage(raw);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          try {
+            setChatImage(canvas.toDataURL('image/jpeg', 0.72));
+          } catch {
+            setChatImage(raw);
+          }
+        };
+        img.onerror = () => setChatImage(raw);
+        img.src = raw;
+      };
+      reader.readAsDataURL(file);
     };
     return (
       <div className="patient-portal flex min-h-screen flex-col bg-[#f0f2f5] text-slate-800">
@@ -1001,31 +1036,67 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                         wordBreak: 'break-word',
                       }}
                     >
-                      {msg.text}
+                      {msg.image ? (
+                        <a href={msg.image} target="_blank" rel="noreferrer">
+                          <img src={msg.image} alt="病情图片" style={{ display: 'block', maxWidth: '100%', borderRadius: 6 }} />
+                        </a>
+                      ) : null}
+                      {msg.text ? <span style={{ display: msg.image ? 'block' : 'inline', marginTop: msg.image ? 6 : 0 }}>{msg.text}</span> : null}
                     </div>
                   </div>
                 </div>
               );
             })}
           </div>
-          <div className="sticky bottom-0 flex items-end gap-2 bg-white px-3 py-2" style={{ borderTop: '1px solid #eceff2' }}>
-            <textarea
-              value={chatText}
-              onChange={(event) => setChatText(event.target.value)}
-              placeholder="继续描述病情或补充资料…"
-              rows={1}
-              className="flex-1 resize-none rounded-lg bg-[#f5f7f9] px-3 py-2 outline-none"
-              style={{ fontSize: 14, maxHeight: 96 }}
-            />
-            <button
-              type="button"
-              onClick={() => void sendChat()}
-              disabled={chatSending || !chatText.trim()}
-              className="rounded-lg px-4 py-2 text-white disabled:opacity-50"
-              style={{ background: TEAL, fontSize: 14 }}
-            >
-              发送
-            </button>
+          <div className="sticky bottom-0 bg-white px-3 py-2" style={{ borderTop: '1px solid #eceff2' }}>
+            {chatImage ? (
+              <div className="relative mb-2 inline-block">
+                <img src={chatImage} alt="待发送图片" style={{ height: 64, borderRadius: 6, border: '1px solid #e6eaee' }} />
+                <button
+                  type="button"
+                  onClick={() => setChatImage('')}
+                  className="absolute flex items-center justify-center rounded-full bg-black/60 text-white"
+                  style={{ width: 18, height: 18, right: -6, top: -6, fontSize: 12, lineHeight: 1 }}
+                >
+                  ×
+                </button>
+              </div>
+            ) : null}
+            <div className="flex items-end gap-2">
+              <label
+                className="flex shrink-0 items-center justify-center rounded-lg border"
+                style={{ width: 40, height: 40, borderColor: '#dde3e9', color: '#5b6472' }}
+                title="发送图片"
+              >
+                <input
+                  type="file"
+                  accept="image/*"
+                  style={{ display: 'none' }}
+                  onChange={(event) => {
+                    pickChatImage(event.target.files && event.target.files[0] ? event.target.files[0] : null);
+                    event.target.value = '';
+                  }}
+                />
+                <span style={{ fontSize: 18, lineHeight: 1 }}>＋</span>
+              </label>
+              <textarea
+                value={chatText}
+                onChange={(event) => setChatText(event.target.value)}
+                placeholder="继续描述病情或补充资料…"
+                rows={1}
+                className="flex-1 resize-none rounded-lg bg-[#f5f7f9] px-3 py-2 outline-none"
+                style={{ fontSize: 14, maxHeight: 96 }}
+              />
+              <button
+                type="button"
+                onClick={() => void sendChat()}
+                disabled={chatSending || (!chatText.trim() && !chatImage)}
+                className="rounded-lg px-4 py-2 text-white disabled:opacity-50"
+                style={{ background: TEAL, fontSize: 14 }}
+              >
+                发送
+              </button>
+            </div>
           </div>
         </div>
         {toast && (

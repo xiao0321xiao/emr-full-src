@@ -1,0 +1,1 @@
+import{Gl as e,Zl as t}from"./index-NEIkKTGf.js";var n=t(e());function r(e,t){let r=e,[i,a]=n.useState(()=>{try{let e=localStorage.getItem(r);if(e)return JSON.parse(e)}catch{}return t});return n.useEffect(()=>{try{localStorage.setItem(r,JSON.stringify(i))}catch{}},[r,i]),[i,a]}export{r as t};

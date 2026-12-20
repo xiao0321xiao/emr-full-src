@@ -7,6 +7,7 @@ export interface ConsultMessage {
   sender: 'patient' | 'doctor';
   senderName?: string;
   text: string;
+  image?: string;
   at: string;
 }
 
@@ -52,7 +53,7 @@ export async function createConsultThread(payload: {
 
 export async function sendConsultMessage(
   id: string,
-  payload: { sender: 'patient' | 'doctor'; text: string; senderName?: string },
+  payload: { sender: 'patient' | 'doctor'; text: string; senderName?: string; image?: string },
 ): Promise<ConsultThread | null> {
   const res = await http.post(`/api/portal/consult-threads/${encodeURIComponent(id)}/messages`, payload);
   return res.data || null;

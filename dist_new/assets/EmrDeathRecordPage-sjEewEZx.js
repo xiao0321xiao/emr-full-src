@@ -1,0 +1,89 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/index-NEIkKTGf.js","assets/index-VCAYENJC.css"])))=>i.map(i=>d[i]);
+import{C as e,Ct as t,E as n,Gl as r,Hs as i,O as a,Ol as o,Pl as s,S as c,Zl as l,ac as u,cc as d,dc as f,ec as p,hc as ee,jc as m,jl as te,k as ne,ms as h,qn as re,r as ie,tn as ae,vn as g,w as oe,x as se,ys as ce,zs as le}from"./index-NEIkKTGf.js";import{t as ue}from"./save-DGxjny_L.js";import{t as de}from"./message-square-BQbnZmP6.js";import{t as et}from"./textarea-CG9dwFX8.js";import{t as tt}from"./SignatureSelect-B7sUIeKs.js";import{t as nt}from"./PatientSelect-Ge3dv3kN.js";import{t as rt}from"./AiDocWriterPanel-H5jMuMyC.js";import{t as it}from"./signature-utils-BMDM1tzU.js";import{t as at}from"./useHospitalName-Dja2mDCS.js";import{a as ot,n as _}from"./EmrDocumentHeader-BNiWu1C9.js";import{i as v,o as st}from"./print-utils-DHDXnsbj.js";import"./print-header-eyzA4bZv.js";import{r as ct,t as lt}from"./DocumentPrintHeader-B5mVVGu5.js";var ut=m(`skull`,[[`path`,{d:`m12.5 17-.5-1-.5 1h1z`,key:`3me087`}],[`path`,{d:`M15 22a1 1 0 0 0 1-1v-1a2 2 0 0 0 1.56-3.25 8 8 0 1 0-11.12 0A2 2 0 0 0 8 20v1a1 1 0 0 0 1 1z`,key:`1o5pge`}],[`circle`,{cx:`15`,cy:`12`,r:`1`,key:`1tmaij`}],[`circle`,{cx:`9`,cy:`12`,r:`1`,key:`1vctgf`}]]),y=l(r()),b=s();function x(){let{hospitalName:r,hospitalEnName:s}=at(),[l,m]=ie(),[x,S]=y.useState(``),[C,w]=y.useState(``),[T,E]=y.useState(``),[D,O]=y.useState(``),[k,A]=y.useState(``),[j,M]=y.useState(``),[N,P]=y.useState(``),[F,I]=y.useState(`record`),[L,R]=y.useState(!1),[z,dt]=y.useState(!1),B=y.useRef(null),[V,H]=y.useState(``),[U,W]=y.useState(``),[G,K]=y.useState(``),[q,J]=y.useState(``),[Y,X]=y.useState(`draft`),Z=`emr_death_record`;y.useEffect(()=>{if(!l)H(``),W(``),K(``),J(``),P(``),S(``),w(``),E(``),O(``),A(``),M(``),R(!1),X(`draft`);else{S(l.name),w(l.gender),E(String(l.age)),O(l.department),A(l.bedNo||``),M(l.patientNo||``);try{let e=`${Z}_${l.id}`,t=localStorage.getItem(e);if(t){let e=JSON.parse(t);H(e.recordContent||``),W(e.discussionContent||``),K(e.signingDoctor||``),J(e.hostDoctorName||``),P(e.deathTime||``),X(e.status||`draft`)}else H(``),W(``),K(``),J(``),P(``),X(`draft`);R(!1)}catch{H(``),W(``),K(``),J(``),P(``),X(`draft`)}}},[l]);let en=e=>{m(e),e?(S(e.name),w(e.gender),E(String(e.age)),O(e.department),A(e.bedNo),M(e.patientNo),I(`record`),R(!1)):(S(``),w(``),E(``),O(``),A(``),M(``),I(`record`),R(!1))},tn=()=>{if(!l)o.error(`请先选择患者`);else try{let e=`${Z}_${l.id}`;localStorage.setItem(e,JSON.stringify({recordContent:V,discussionContent:U,signingDoctor:G,hostDoctorName:q,deathTime:N,status:Y})),o.success(`记录已保存`),R(!1)}catch{o.error(`保存失败`)}},Q=()=>{let e=typeof window<`u`?new URL(ae,window.location.href).href:ae,n=new Date().toLocaleDateString(`zh-CN`),r=String(D||``),i=/病区$/.test(r)?`精神病学科`:r,a=String(l?.ward||``)||(/病区$/.test(r)?r:``),o=String(l?.admissionDate||``).replace(`T`,` `).slice(0,19),s=String(l?.dischargeDate||``).replace(`T`,` `).slice(0,19),c=o?`住院号`:re(j),u=F===`record`||V,d=F===`discussion`||U,f=``;if(u&&V){let e=it(G,`doctor`);f+=`
+        <div class="print-section-block">
+          <div class="print-meta-line">
+            <span>死亡时间：${N||``}</span>
+          </div>
+          <pre class="print-pre">${v(V)}</pre>
+          <div class="print-note-sign">
+            <div class="print-sign-block">
+              <div class="print-note-sign-row">
+                <span style="font-size:13px;color:#334155;margin-right:8px;">医师：${G||``}</span>
+                ${G?`<span class="print-note-sign-img"><img src="${e}" alt="签名" /></span>`:``}
+              </div>
+              <div class="print-sign-date">日期：${n}</div>
+            </div>
+          </div>
+        </div>
+      `}if(d&&U){let e=it(q,`doctor`);f+=`
+        <div class="print-section-block">
+          <h2 class="print-section-title">死亡病例讨论记录</h2>
+          <pre class="print-pre">${v(U)}</pre>
+          <div class="print-note-sign">
+            <div class="print-sign-block">
+              <div class="print-note-sign-row">
+                <span style="font-size:13px;color:#334155;margin-right:8px;">主持人：${q||``}</span>
+                ${q?`<span class="print-note-sign-img"><img src="${e}" alt="签名" /></span>`:``}
+              </div>
+              <div class="print-sign-date">日期：${n}</div>
+            </div>
+          </div>
+        </div>
+      `}return f||=`<p class="print-empty">暂无记录内容</p>`,`
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>死亡记录</title>
+<style>
+  @page { size: A4 portrait; margin: 15mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
+  ${lt}
+  .print-patient-info { font-size: 13px; line-height: 1.8; color: #000; margin: 2px 0 10px 0; font-family: "SimSun", "宋体", serif; }
+  .pi-row { display: flex; align-items: center; justify-content: space-between; }
+  .pi-row + .pi-row { margin-top: 2px; }
+  .pi-item { display: flex; align-items: center; white-space: nowrap; }
+  .pi-val { display: inline-block; flex: 1; padding: 0 2px; line-height: 1.4; text-align: center; overflow: hidden; text-overflow: ellipsis; }
+  .pi-sep { margin: 0 4px; flex-shrink: 0; }
+  .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
+  .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
+  .print-section-block { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px dashed #cbd5e1; }
+  .print-section-block:last-child { border-bottom: none; }
+  .print-section-title { font-size: 16px; font-weight: bold; text-align: center; color: #1e293b; margin: 0 0 12px 0; letter-spacing: 0.1em; }
+  .print-meta-line { font-size: 13px; color: #475569; margin-bottom: 12px; padding-bottom: 6px; border-bottom: 1px solid #e2e8f0; }
+  .print-note-sign { display: flex; justify-content: flex-end; margin-top: 14px; }
+  .print-sign-block { display: flex; flex-direction: column; gap: 4px; min-width: 240px; }
+  .print-note-sign-row { display: flex; align-items: center; gap: 8px; padding-bottom: 2px; }
+  .print-sign-date { font-size: 13px; color: #334155; text-align: left; }
+  .print-note-sign-img { display: flex; align-items: center; justify-content: center; width: 100px; height: 28px; overflow: hidden; flex-shrink: 0; }
+  .print-note-sign-img img { width: 100%; height: 100%; object-fit: contain; background: transparent; }
+  .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  img { max-width: 100%; }
+</style></head><body>
+  ${ct({title:`死亡记录`,titleEn:`DEATH RECORD`,emblemUrl:e})}
+  <div class="print-patient-info">
+    <div class="pi-row">
+      <div class="pi-item" style="flex:1;">姓名：<span class="pi-val" style="max-width:6em;">${v(x)||`—`}</span></div>
+      <span class="pi-sep">　</span>
+      <div class="pi-item" style="flex:1;">性别：<span class="pi-val" style="max-width:6em;">${v(C)||`—`}</span></div>
+      <span class="pi-sep">　</span>
+      <div class="pi-item" style="flex:1;">年龄：<span class="pi-val" style="max-width:6em;">${t(T)||`—`}</span></div>
+      <span class="pi-sep">　</span>
+      <div class="pi-item" style="flex:1.5;">科别：<span class="pi-val" style="min-width:5em;">${v(i)||`—`}</span></div>
+      <span class="pi-sep">　</span>
+      <div class="pi-item" style="flex:1.5;">病区：<span class="pi-val" style="min-width:5em;">${v(a)||`—`}</span></div>
+      <span class="pi-sep">　</span>
+      <div class="pi-item" style="flex:1;">床号：<span class="pi-val" style="max-width:6em;">${v(k)||`—`}</span></div>
+    </div>
+    <div class="pi-row">
+      <div class="pi-item" style="flex:2;">${c}：<span class="pi-val" style="min-width:8em;">${v(j)||`—`}</span></div>
+      <span class="pi-sep">　</span>
+      <div class="pi-item" style="flex:3;">入院日期：<span class="pi-val" style="min-width:12em;">${v(o)||`—`}</span></div>
+      <span class="pi-sep">　</span>
+      <div class="pi-item" style="flex:3;">出院日期：<span class="pi-val" style="min-width:12em;">${v(s)||`—`}</span></div>
+    </div>
+  </div>
+  <div class="print-body">${f}</div>
+</body></html>
+    `},nn=()=>{l?st(Q(),`死亡记录`):o.info(`请先选择患者`)},$=()=>{if(!l){o.info(`请先选择患者`);return}let e=Q(),t=document.createElement(`iframe`);t.style.cssText=`position:fixed;left:-9999px;top:0;width:794px;min-height:1123px;z-index:-1;`,document.body.appendChild(t);let n=t.contentDocument;if(!n){document.body.removeChild(t);return}n.open(),n.write(e),n.close();let r=()=>{if(!t.contentDocument||!t.contentDocument.body)return;let e=t.contentDocument.body;te(async()=>{let{exportA4PagedImages:e}=await import(`./index-NEIkKTGf.js`).then(e=>e.gt);return{exportA4PagedImages:e}},__vite__mapDeps([0,1])).then(({exportA4PagedImages:t})=>t(e,{fileName:`死亡记录`})).then(()=>{document.body.removeChild(t)}).catch(()=>{document.body.removeChild(t)})};t.onload=()=>{setTimeout(r,300)},setTimeout(()=>{t.contentDocument?.body&&r()},1e3)};return y.useEffect(()=>{if(!z||!B.current)return;let e=B.current.contentDocument;e&&(e.open(),e.write(Q()),e.close())},[z,F,V,U,G,q,x,C,T,D,k,j,N,r,s]),b.jsxs(`div`,{className:`space-y-4`,children:[b.jsxs(`div`,{className:`bg-slate-50 border border-slate-200 rounded-lg p-4 flex items-center justify-between`,children:[b.jsxs(`div`,{className:`flex items-center gap-3`,children:[b.jsx(`span`,{className:`text-sm font-medium text-slate-600`,children:`当前患者：`}),b.jsx(`div`,{className:`w-72`,children:b.jsx(nt,{value:l?.id||``,onChange:en,placeholder:`选择患者`})})]}),l&&b.jsxs(`div`,{className:`flex items-center gap-4 text-sm text-slate-500`,children:[b.jsxs(`span`,{children:[b.jsx(`span`,{className:`text-slate-400`,children:`科室：`}),b.jsx(`span`,{className:`text-slate-700`,children:l.department})]}),b.jsxs(`span`,{children:[b.jsx(`span`,{className:`text-slate-400`,children:`入院：`}),b.jsx(`span`,{className:`text-slate-700`,children:ot(l.admissionDate)})]}),b.jsxs(`span`,{children:[b.jsx(`span`,{className:`text-slate-400`,children:`床号：`}),b.jsx(`span`,{className:`text-slate-700`,children:l.bedNo})]}),b.jsxs(`span`,{children:[b.jsxs(`span`,{className:`text-slate-400`,children:[re(l.patientNo),`：`]}),b.jsx(`span`,{className:`text-slate-700`,children:l.patientNo})]})]})]}),b.jsx(c,{children:b.jsx(oe,{className:`py-3 px-4 border-b border-slate-200`,children:b.jsxs(`div`,{className:`flex flex-wrap items-center justify-between gap-y-2 gap-x-3`,children:[b.jsxs(`div`,{className:`flex items-center gap-4`,children:[b.jsx(`div`,{className:`w-12 h-12 rounded-full bg-slate-200 flex items-center justify-center`,children:b.jsx(ut,{className:`w-6 h-6 text-slate-600`})}),b.jsxs(`div`,{children:[b.jsxs(`div`,{className:`font-bold text-slate-800 text-lg flex items-center gap-2`,children:[b.jsx(g,{value:x,onChange:e=>S(e.target.value),className:`h-8 text-lg font-bold border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 w-32`}),b.jsxs(`span`,{className:`text-sm font-normal text-slate-500 flex items-center gap-1`,children:[b.jsx(g,{value:C,onChange:e=>w(e.target.value),className:`h-7 text-sm border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 w-12 text-center`}),b.jsx(`span`,{children:`·`}),b.jsx(g,{value:T,onChange:e=>E(e.target.value),className:`h-7 text-sm border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 w-12 text-center`}),b.jsx(`span`,{children:`岁`}),b.jsx(`span`,{children:`·`}),b.jsx(g,{value:D,onChange:e=>O(e.target.value),className:`h-7 text-sm border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 w-28`})]})]}),b.jsxs(`div`,{className:`text-sm text-slate-500 flex items-center gap-3`,children:[b.jsxs(`span`,{children:[b.jsx(f,{className:`w-3 h-3 inline mr-1`}),`死亡时间：`,b.jsx(g,{value:N,onChange:e=>P(e.target.value),className:`h-6 text-xs border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 w-40 inline`,placeholder:`请填写死亡时间`})]}),b.jsxs(`span`,{children:[`住院号：`,b.jsx(g,{value:j,onChange:e=>M(e.target.value),className:`h-6 text-xs border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 w-32 inline`})]}),b.jsxs(`span`,{children:[`床号：`,b.jsx(g,{value:k,onChange:e=>A(e.target.value),className:`h-6 text-xs border-0 border-b border-slate-200 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 w-16 inline`})]})]})]})]}),b.jsxs(`div`,{className:`flex flex-wrap items-center gap-2`,children:[b.jsx(se,{variant:`destructive`,children:`死亡记录`}),b.jsxs(h,{variant:`outline`,onClick:()=>dt(!0),children:[b.jsx(d,{className:`w-4 h-4 mr-1`}),`查看`]}),b.jsxs(h,{variant:`outline`,onClick:()=>R(!L),children:[L?b.jsx(d,{className:`w-4 h-4 mr-1`}):b.jsx(i,{className:`w-4 h-4 mr-1`}),L?`预览`:`编辑`]}),b.jsxs(h,{variant:`outline`,onClick:nn,children:[b.jsx(le,{className:`w-4 h-4 mr-1`}),`打印`]}),b.jsxs(h,{variant:`outline`,onClick:$,children:[b.jsx(p,{className:`w-4 h-4 mr-1`}),`导出图片`]}),b.jsxs(h,{variant:`default`,onClick:()=>{if(!l)o.error(`请先选择患者`);else try{let e=`${Z}_${l.id}`;localStorage.setItem(e,JSON.stringify({recordContent:V,discussionContent:U,signingDoctor:G,hostDoctorName:q,deathTime:N,status:`pending-review`})),X(`pending-review`),R(!1),o.success(`死亡记录已提交审核，等待质控`)}catch{o.error(`提交失败，请重试`)}},disabled:Y===`pending-review`||Y===`completed`,children:[b.jsx(ee,{className:`w-4 h-4 mr-1`}),Y===`pending-review`?`待质控中`:Y===`completed`?`已审核`:`提交审核`]}),b.jsxs(h,{variant:`default`,onClick:tn,children:[b.jsx(ue,{className:`w-4 h-4 mr-1`}),`保存`]})]})]})})}),b.jsxs(c,{className:`overflow-hidden`,children:[b.jsx(`div`,{className:`border-b border-slate-200 bg-white`,children:b.jsx(n,{value:F,onValueChange:I,children:b.jsxs(a,{className:`gap-1 bg-transparent h-auto py-0 px-4`,children:[b.jsxs(ne,{value:`record`,className:`data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none h-10`,children:[b.jsx(u,{className:`w-4 h-4 mr-1`}),`死亡记录`]}),b.jsxs(ne,{value:`discussion`,className:`data-[state=active]:bg-transparent data-[state=active]:text-blue-600 data-[state=active]:border-b-2 data-[state=active]:border-blue-600 data-[state=active]:shadow-none rounded-none h-10`,children:[b.jsx(de,{className:`w-4 h-4 mr-1`}),`死亡讨论`]})]})})}),b.jsxs(e,{className:`py-5`,children:[F===`record`&&b.jsxs(`div`,{className:`max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8`,children:[b.jsx(_,{title:`死亡记录`,patient:l}),L?b.jsx(et,{value:V,onChange:e=>H(e.target.value),className:`min-h-[600px] text-sm whitespace-pre-wrap font-sans leading-relaxed`,placeholder:`请填写死亡记录内容...`}):V?b.jsx(`pre`,{className:`whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans`,children:V}):b.jsx(`div`,{className:`min-h-[400px] flex items-center justify-center text-slate-400 text-sm`,children:`暂无死亡记录，请点击"编辑"填写`}),b.jsx(`div`,{className:`flex justify-end mt-8 pt-4 border-t border-slate-100`,children:b.jsxs(`div`,{children:[L&&b.jsx(`div`,{className:`text-xs text-blue-500 mb-1 text-right`,children:`（点击选择签名）`}),b.jsx(tt,{role:`doctor`,value:G||void 0,label:`医师签名`,editable:!0,variant:`text`,onSelect:e=>{K(e.name),o.success(`签名成功`)},onRevoke:()=>{K(``),o.info(`已撤销签名`)}})]})})]}),F===`discussion`&&b.jsxs(`div`,{className:`max-w-4xl mx-auto bg-white border border-slate-200 rounded-lg p-8`,children:[b.jsx(_,{title:`死亡病例讨论记录`,patient:l}),L?b.jsx(et,{value:U,onChange:e=>W(e.target.value),className:`min-h-[500px] text-sm whitespace-pre-wrap font-sans leading-relaxed`,placeholder:`请填写死亡病例讨论记录...`}):U?b.jsx(`pre`,{className:`whitespace-pre-wrap text-sm text-slate-700 leading-relaxed font-sans`,children:U}):b.jsx(`div`,{className:`min-h-[400px] flex items-center justify-center text-slate-400 text-sm`,children:`暂无死亡讨论记录，请点击"编辑"填写`}),b.jsx(`div`,{className:`flex justify-end mt-8 pt-4 border-t border-slate-100`,children:b.jsxs(`div`,{children:[L&&b.jsx(`div`,{className:`text-xs text-blue-500 mb-1 text-right`,children:`（点击选择签名）`}),b.jsx(tt,{role:`doctor`,value:q||void 0,label:`主持人签名`,editable:!0,variant:`text`,onSelect:e=>{J(e.name),o.success(`签名成功`)},onRevoke:()=>{J(``),o.info(`已撤销签名`)}})]})})]})]})]}),z&&b.jsx(`div`,{className:`fixed inset-0 z-50 bg-slate-900/70 flex items-center justify-center p-6 overflow-auto`,children:b.jsxs(`div`,{className:`relative w-full max-w-[840px]`,children:[b.jsxs(`div`,{className:`flex justify-between items-center mb-4`,children:[b.jsx(`h3`,{className:`text-white text-lg font-medium`,children:`A4 文档预览`}),b.jsxs(`div`,{className:`flex items-center gap-2`,children:[b.jsxs(h,{variant:`outline`,size:`sm`,onClick:nn,children:[b.jsx(le,{className:`w-4 h-4 mr-1`}),`打印`]}),b.jsxs(h,{variant:`outline`,size:`sm`,onClick:$,children:[b.jsx(p,{className:`w-4 h-4 mr-1`}),`导出图片`]}),b.jsxs(h,{variant:`default`,size:`sm`,onClick:()=>dt(!1),children:[b.jsx(ce,{className:`w-4 h-4 mr-1`}),`关闭`]})]})]}),b.jsx(`div`,{className:`bg-white rounded-lg shadow-2xl overflow-hidden`,style:{width:`794px`,margin:`0 auto`},children:b.jsx(`iframe`,{ref:B,title:`A4预览`,style:{width:`100%`,minHeight:`1123px`,border:`none`,display:`block`}})})]})}),b.jsx(rt,{docKey:`death_record`,docTitle:`死亡记录/死亡讨论`,patient:l,currentText:[V,U].filter(Boolean).join(`
+`),onApply:e=>{F===`discussion`?W(e):H(e)}})]})}export{x as default};

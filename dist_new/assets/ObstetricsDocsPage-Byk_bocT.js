@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-td-ng3Nc.js";import{Pl as t}from"./index-NEIkKTGf.js";var n=t();function r(){return n.jsx(e,{title:`产科医学文书`,docIds:[181,182,183,265],basePath:`/hospital/obstetrics/docs`,showCategoryTabs:!1})}export{r as default};
