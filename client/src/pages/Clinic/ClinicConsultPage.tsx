@@ -4,7 +4,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 
 import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospitalCertificate, listHospitalCertificatesByClinic } from '@client/src/api/clinic';
-import { createPrescription, sendPrescriptionsToPayment } from '@client/src/api/his';
+import { createPrescription, createExamRequest, listExamRequests, listPrescriptions, sendPrescriptionsToPayment } from '@client/src/api/his';
 import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { getAssessmentsByClinicRecordId, linkAssessmentToClinicRecord } from '@client/src/api';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem, ClinicAssessmentResult } from '@shared/api.interface';
@@ -194,6 +194,8 @@ import {
 } from '@client/src/data/prescription-meta';
 import { pickSpecByDose } from '@client/src/utils/ai-order-normalize';
 import DiagnosisQuickSearch, { type QuickDiagnosisResult } from './DiagnosisQuickSearch';
+import { getTreatmentDefaultPrice } from '@client/src/data/treatment-prices';
+import { EXAM_ITEMS } from '@client/src/data/exam-items';
 import {
   useCustomDiagnoses,
   useCustomDiagnosisActions,
@@ -6024,49 +6026,121 @@ const ClinicConsultPage = () => {
   // 再同步云端，同步失败保留本地记录并明确提示。
   // 编辑模式（有 editId）：走更新接口，保持原 id 不变
 
+  /* 门诊开出的辅助检查：按项目名反查检查价目；同时推断 HIS 检查申请类型 */
+  const lookupExamPrice = (name: string): number => {
+    const nm = String(name || '').trim();
+    if (!nm) return 0;
+    const exact = EXAM_ITEMS.find((it) => it.name === nm);
+    if (exact && typeof exact.price === 'number') return exact.price;
+    const fuzzy = EXAM_ITEMS.find((it) => nm.includes(it.name) || it.name.includes(nm));
+    return fuzzy && typeof fuzzy.price === 'number' ? fuzzy.price : 0;
+  };
+  const clinicExamRequestType = (category: string, name: string): 'lab' | 'radiology' | 'ultrasound' | 'ecg' | 'endoscopy' | 'pathology' => {
+    const text = `${category || ''}${name || ''}`;
+    if (/病理/.test(text)) return 'pathology';
+    if (/内镜|胃镜|肠镜|支气管镜/.test(text)) return 'endoscopy';
+    if (/心电|脑电|肌电|电图/.test(text)) return 'ecg';
+    if (/超声|彩超|B超/.test(text)) return 'ultrasound';
+    if (/放射|CT|MRI|磁共振|X线|DR|造影|核医学/.test(text)) return 'radiology';
+    return 'lab';
+  };
+
   /* 模拟门诊开出的药品/治疗/手术同步落到 HIS 收费：生成一条门诊处方并送入收费中心，
-     患者端「门诊缴费」才能看到并缴费。同一条病历只推一次，避免重复生成待缴单据。 */
-  const CLINIC_BILLED_KEY = 'clinic_orders_billed_records';
-  const pushClinicOrdersToBilling = async (target: ClinicRecord, recordId: string) => {
+     患者端「门诊缴费」才能看到并缴费。
+     关键点：
+     ① 与 HIS 里这张病历已存在的收费条目比对，只推「本次新增」的——编辑病历时补开的药也能推上去；
+     ② 重复保存不会重复开单（按药名/项目名去重）；
+     ③ 治疗、手术带默认单价（见 data/treatment-prices.ts），不再是 0 元。 */
+  const pushClinicOrdersToBilling = async (
+    target: ClinicRecord,
+    recordId: string,
+    examItems?: Array<{ name: string; category?: string; indication?: string }>,
+  ) => {
     try {
-      let billed: string[] = [];
-      try { billed = JSON.parse(localStorage.getItem(CLINIC_BILLED_KEY) || '[]') as string[]; } catch { billed = []; }
-      if (recordId && billed.includes(recordId)) return;
-      const items: Array<Record<string, unknown>> = [];
+      const entries: Array<{ name: string; item: Record<string, unknown> }> = [];
       (target.prescriptions || []).forEach((p) => {
         const spec = DRUG_SPEC_LIST.find((d) => d.id === p.drugKey);
         const name = p.drugName || p.customName || spec?.genericName || '';
         if (!name) return;
         const unitPrice = Number(spec?.price || 0);
         const qty = Math.max(1, Number(p.quantity || 1) || 1);
-        items.push({
-          drugKey: p.drugKey,
-          drugName: name,
-          specLabel: [p.specLabel || spec?.spec, p.manufacturer || spec?.manufacturer].filter(Boolean).join(' · '),
-          dosage: p.dosage || p.dosageAmount || spec?.defaultDosage,
-          frequency: p.frequency || spec?.defaultFrequency,
-          route: p.route || p.usage || spec?.defaultUsage,
-          quantity: qty,
-          unit: p.quantityUnit || spec?.unit || '盒',
-          unitPrice,
-          subtotal: Number((qty * unitPrice).toFixed(2)),
-          durationDays: Number(String(p.duration || '').replace(/[^\d]/g, '')) || undefined,
-          remark: p.remark,
+        entries.push({
+          name,
+          item: {
+            drugKey: p.drugKey,
+            drugName: name,
+            specLabel: [p.specLabel || spec?.spec, p.manufacturer || spec?.manufacturer].filter(Boolean).join(' · '),
+            dosage: p.dosage || p.dosageAmount || spec?.defaultDosage,
+            frequency: p.frequency || spec?.defaultFrequency,
+            route: p.route || p.usage || spec?.defaultUsage,
+            quantity: qty,
+            unit: p.quantityUnit || spec?.unit || '盒',
+            unitPrice,
+            subtotal: Number((qty * unitPrice).toFixed(2)),
+            durationDays: Number(String(p.duration || '').replace(/[^\d]/g, '')) || undefined,
+            remark: p.remark,
+          },
         });
       });
       (target.treatmentPlan || []).forEach((t) => {
         if (!t || !t.name) return;
         const isSurgery = t.type === 'surgery';
-        items.push({
-          drugName: `${isSurgery ? '【手术】' : '【治疗】'}${t.name}`,
-          quantity: 1,
-          unit: isSurgery ? '例' : '次',
-          unitPrice: 0,
-          subtotal: 0,
-          remark: [t.surgeryDate, t.anesthesia, t.surgeon, t.details].filter(Boolean).join(' · ') || undefined,
+        const priced = getTreatmentDefaultPrice(t.name, t.type);
+        const unitPrice = Number(t.price ?? priced.price ?? 0);
+        const label = `${isSurgery ? '【手术】' : '【治疗】'}${t.name}`;
+        entries.push({
+          name: label,
+          item: {
+            drugName: label,
+            quantity: 1,
+            unit: isSurgery ? '例' : (priced.unit || '次'),
+            unitPrice,
+            subtotal: Number(unitPrice.toFixed(2)),
+            remark: [t.surgeryDate, t.anesthesia, t.surgeon, t.details].filter(Boolean).join(' · ') || undefined,
+          },
         });
       });
-      if (!items.length) return;
+      (examItems || []).forEach((ex) => {
+        if (!ex || !ex.name) return;
+        const label = `【检查】${ex.name}`;
+        const price = lookupExamPrice(ex.name);
+        entries.push({
+          name: label,
+          item: {
+            drugName: label,
+            quantity: 1,
+            unit: '项',
+            unitPrice: price,
+            subtotal: Number(price.toFixed(2)),
+            remark: ex.category || undefined,
+          },
+        });
+      });
+      if (!entries.length) return;
+
+      /* 查这张病历在 HIS 里已经开过的条目（按 patientName 拉取后按 clinicRecordId 过滤） */
+      const billedNames = new Set<string>();
+      try {
+        const existing = await listPrescriptions({
+          page: 1,
+          pageSize: 100,
+          patientName: target.patientName || undefined,
+        });
+        (existing.items || [])
+          .filter((p) => String((p as { clinicRecordId?: string }).clinicRecordId || '') === recordId)
+          .forEach((p) => {
+            (p.items || []).forEach((it) => {
+              const nm = String((it as { drugName?: string }).drugName || '');
+              if (nm) billedNames.add(nm);
+            });
+          });
+      } catch {
+        /* 查不到就按全量推送（宁可多一次提示，也不漏收费） */
+      }
+
+      const fresh = entries.filter((e) => !billedNames.has(e.name));
+      if (!fresh.length) return;
+
       const created = await createPrescription({
         prescriptionType: 'outpatient',
         patientName: target.patientName,
@@ -6075,13 +6149,46 @@ const ClinicConsultPage = () => {
         diagnosis: (target.diagnoses || []).map((d) => d.displayName || d.diseaseKey).filter(Boolean).join('、') || undefined,
         prescribingDoctor: target.doctorName || '医生',
         clinicRecordId: recordId,
-        items,
+        items: fresh.map((e) => e.item),
       });
       if (created && created.id) await sendPrescriptionsToPayment([created.id]);
-      billed.push(recordId);
-      localStorage.setItem(CLINIC_BILLED_KEY, JSON.stringify(billed.slice(-500)));
     } catch {
       /* 收费推送失败不影响病历保存，医生可在收费窗口补录 */
+    }
+
+    /* 辅助检查推 HIS 检查申请：检查/检验科室工作站才能看到这张申请单 */
+    if (examItems && examItems.length) {
+      try {
+        const doneExams = new Set<string>();
+        try {
+          const allExams = await listExamRequests({});
+          (allExams || []).forEach((e) => {
+            if (String((e as { clinicRecordId?: string }).clinicRecordId || '') !== recordId) return;
+            const nm = String((e as { examItem?: string }).examItem || '');
+            if (nm) doneExams.add(nm);
+          });
+        } catch {
+          /* 拉不到已有申请就按全量推 */
+        }
+        for (const ex of examItems) {
+          if (!ex || !ex.name || doneExams.has(ex.name)) continue;
+          try {
+            await createExamRequest({
+              requestType: clinicExamRequestType(ex.category || '', ex.name),
+              clinicRecordId: recordId,
+              examItem: ex.name,
+              examCategory: ex.category || '辅助检查',
+              clinicalIndication: ex.indication || '',
+              orderingDoctor: target.doctorName || undefined,
+              departmentTo: target.department || undefined,
+            });
+          } catch {
+            /* 单条失败不影响其它检查 */
+          }
+        }
+      } catch {
+        /* 检查申请推送失败不影响病历保存 */
+      }
     }
   };
 
@@ -6094,6 +6201,14 @@ const ClinicConsultPage = () => {
     }
 
     const isEditMode = !!editId;
+
+    /* 本次病历里的辅助检查（排除量表）：保存时一并推 HIS 检查申请 + 计费 */
+    const examPushList = selectedAuxExamItemsWithCustom
+      .filter((it) => !it.isScale)
+      .map((it) => {
+        const cat = AUXILIARY_EXAM_CATEGORIES.find((c) => c.items.some((x) => x.key === it.key));
+        return { name: it.name, category: cat?.name || '辅助检查', indication: it.clinicalPurpose || '' };
+      });
 
     setIsSubmitting(true);
     try {
@@ -6118,6 +6233,8 @@ const ClinicConsultPage = () => {
           logger.warn('同步患者到全局存储失败', err);
         }
         logger.info('病历已更新到后端', record.id);
+        /* 编辑病历时补开的药品 / 治疗 / 手术同样要推收费，否则患者端缴费看不到 */
+        await pushClinicOrdersToBilling(record, record.id, examPushList);
         toast.success('保存成功，病历已更新');
         setRecord(record);
         navigate(`/clinic/record/${record.id}`, {
@@ -6144,7 +6261,7 @@ const ClinicConsultPage = () => {
         if (oldLocalId && oldLocalId !== result.id) {
           deleteRecord(oldLocalId);
         }
-        await pushClinicOrdersToBilling(updatedRecord, result.id);
+        await pushClinicOrdersToBilling(updatedRecord, result.id, examPushList);
         logger.info('病历已保存到后端', result.id);
         let fromPendingLink = false;
         try {

@@ -515,6 +515,8 @@ export interface TreatmentPlanItem {
   // 规格/厂家（用于显示）
   specLabel?: string;
   manufacturer?: string;
+  /** 手工指定单价（元）；不填时按默认价目表取价 */
+  price?: number;
 }
 
 export interface AuxExamState {
