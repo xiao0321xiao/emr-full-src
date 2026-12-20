@@ -158,8 +158,7 @@ export default function LoginPage() {
                   {hospitalEnName}
                 </div>
               </div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-600" style={{ margin: '18px 0 0', textAlign: 'center' }}>WELCOME BACK</p>
-              <h1 className="text-[27px] font-bold tracking-tight text-slate-900" style={{ margin: '8px 0 0', textAlign: 'center' }}>欢迎登录</h1>
+              <h1 className="text-[27px] font-bold tracking-tight text-slate-900" style={{ margin: '18px 0 0', textAlign: 'center' }}>欢迎登录</h1>
               <p className="text-[13px] leading-6 text-slate-500" style={{ margin: '8px 0 0', textAlign: 'center' }}>请使用院内工号与密码登录 HIS 系统</p>
             </div>
 
