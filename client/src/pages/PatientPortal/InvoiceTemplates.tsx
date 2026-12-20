@@ -65,15 +65,15 @@ const MonitorSeal = ({ style }: { style?: React.CSSProperties }) => (
     aria-hidden
   >
     <defs>
-      <path id="fiscal-seal-arc-top" d="M 18,44 A 64,20 0 0 1 146,44" fill="none" />
-      <path id="fiscal-seal-arc-bottom" d="M 18,44 A 64,29 0 0 0 146,44" fill="none" />
+      <path id="fiscal-seal-arc-top" d="M 16,44 A 66,24 0 0 1 148,44" fill="none" />
+      <path id="fiscal-seal-arc-bottom" d="M 16,44 A 66,33 0 0 0 148,44" fill="none" />
     </defs>
     <ellipse cx="82" cy="44" rx="79" ry="42.5" fill="none" stroke="#c8161d" strokeWidth="3.2" />
-    <ellipse cx="82" cy="44" rx="71.5" ry="35" fill="none" stroke="#c8161d" strokeWidth="2" />
+    <ellipse cx="82" cy="44" rx="74.5" ry="38" fill="none" stroke="#c8161d" strokeWidth="2.4" />
     <text
       fill="#c8161d"
-      fontSize="10.2"
-      letterSpacing="3"
+      fontSize="9.6"
+      letterSpacing="2.6"
       fontWeight="600"
       fontFamily='"SimHei","Microsoft YaHei",sans-serif'
     >
@@ -86,8 +86,8 @@ const MonitorSeal = ({ style }: { style?: React.CSSProperties }) => (
       y="52"
       textAnchor="middle"
       fill="#c8161d"
-      fontSize="15"
-      letterSpacing="3.2"
+      fontSize="14"
+      letterSpacing="3"
       fontWeight="700"
       fontFamily='"SimHei","Microsoft YaHei",sans-serif'
     >
@@ -95,8 +95,8 @@ const MonitorSeal = ({ style }: { style?: React.CSSProperties }) => (
     </text>
     <text
       fill="#c8161d"
-      fontSize="10"
-      letterSpacing="2.8"
+      fontSize="9.6"
+      letterSpacing="2.6"
       fontWeight="600"
       fontFamily='"SimHei","Microsoft YaHei",sans-serif'
     >
@@ -143,14 +143,17 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
     return () => observer.disconnect();
   }, []);
 
-  const verifyHost = (() => {
+  /* 票面印刷的查验地址：指向本站专门的电子票据查验页（带票据号码），不是站内首页 */
+  const verifyLink = (() => {
     try {
-      const u = new URL('.', document.baseURI);
-      let p = u.pathname.replace(/\/$/, '');
-      if (/\/patient$/.test(p)) p = p.replace(/\/patient$/, '');
-      return `${u.protocol}//${u.host}${p}`;
+      const no = invoice.no ? `?no=${encodeURIComponent(invoice.no)}` : '';
+      return `${new URL('.', document.baseURI).origin}${(() => {
+        let p = new URL('.', document.baseURI).pathname.replace(/\/$/, '');
+        if (/\/patient$/.test(p)) p = p.replace(/\/patient$/, '');
+        return p;
+      })()}/invoice-verify${no}`;
     } catch {
-      return window.location.host;
+      return verifyUrl;
     }
   })();
 
@@ -395,7 +398,7 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
           <span style={{ flex: '0 0 170px' }}>收款人：{invoice.payee}</span>
         </div>
         <div style={{ marginTop: 9, fontSize: 12, lineHeight: 1.7, color: '#4b463f' }}>
-          扫描右上角二维码或登录 {verifyHost} 查验票据真伪并核实电子票据实时状态，票据为真且实时状态与此打印件相同方可作为报销凭证。
+          扫描右上角二维码或登录 {verifyLink} 查验票据真伪并核实电子票据实时状态，票据为真且实时状态与此打印件相同方可作为报销凭证。
         </div>
 
         {/* 门诊收费专用章 */}
