@@ -2511,14 +2511,14 @@ export default function PatientPortalPage() {
             </div>
           </div>
           {invoiceFull ? (
-            <div className="fixed inset-0 z-[60] bg-[rgba(0,0,0,0.92)]" onClick={() => setInvoiceFull(false)} role="presentation">
-              <div className="flex h-full flex-col">
-                <div className="flex items-center justify-between px-4 py-3 text-[14px] text-white">
+            <div style={{ position: 'fixed', inset: 0, zIndex: 60, background: 'rgba(0,0,0,0.92)', overflowY: 'auto' }} onClick={() => setInvoiceFull(false)} role="presentation">
+              <div style={{ display: 'flex', height: '100%', flexDirection: 'column' }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '12px 16px', fontSize: 14, color: '#fff' }}>
                   <span>1/1</span>
-                  <span onClick={() => setInvoiceFull(false)} role="presentation" className="text-[20px] leading-none">×</span>
+                  <span onClick={() => setInvoiceFull(false)} role="presentation" style={{ fontSize: 22, lineHeight: 1 }}>×</span>
                 </div>
-                <div className="flex-1 overflow-auto px-2 pb-6" onClick={(event) => event.stopPropagation()} role="presentation">
-                  <div style={{ width: '100%', transform: 'scale(1)', background: '#fff' }}>
+                <div style={{ flex: 1, overflow: 'auto', padding: '0 8px 24px' }} onClick={(event) => event.stopPropagation()} role="presentation">
+                  <div style={{ width: '100%', background: '#fff' }}>
                     <MedicalInvoice
                       patientName={invoiceName}
                       cardNo={invoiceCard}
@@ -2562,14 +2562,17 @@ export default function PatientPortalPage() {
                   key={key}
                   type="button"
                   onClick={() => setInvoiceFilter(key)}
-                  className="flex items-center gap-1"
+                  className="flex items-center gap-[6px]"
                   style={{ color: invoiceFilter === key ? '#1f6fd0' : '#666' }}
                 >
                   <span
-                    className="flex h-[14px] w-[14px] items-center justify-center rounded-full border text-[9px] text-white"
-                    style={{ borderColor: invoiceFilter === key ? '#1f6fd0' : '#bbb', background: invoiceFilter === key ? '#1f6fd0' : 'transparent' }}
+                    className="flex h-[14px] w-[14px] shrink-0 items-center justify-center rounded-full border"
+                    style={{ borderColor: invoiceFilter === key ? '#1f6fd0' : '#bbb' }}
                   >
-                    ✓
+                    <span
+                      className="block rounded-full"
+                      style={{ width: 7, height: 7, background: invoiceFilter === key ? '#1f6fd0' : 'transparent' }}
+                    />
                   </span>
                   {key === 'all' ? '全部' : key === 'outpatient' ? '门诊' : '住院'}
                 </button>
@@ -6214,5 +6217,7 @@ function BedGlyph() {
     </svg>
   );
 }
+
+
 
 

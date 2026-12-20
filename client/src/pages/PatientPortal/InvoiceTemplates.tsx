@@ -259,9 +259,11 @@ export function MedicalInvoice({ patientName, cardNo, dateText, invoiceNo, payee
         <div style={{ marginTop: 2, color: '#8a8a8a', fontSize: 8.5 }}>
           注：本票据为财政电子票据，可在湖南省财政电子票据查验平台核验真伪，报销以原件为准。
         </div>
-        <InvoiceSeal style={{ right: 2, bottom: -2 }} />
       </div>
-      <div style={{ height: 44 }} />
+      <div style={{ position: 'absolute', right: 8, bottom: 6 }}>
+        <InvoiceSeal style={{ position: 'relative', right: 'auto', bottom: 'auto', opacity: 0.85 }} />
+      </div>
+      <div style={{ height: 34 }} />
     </div>
   );
 }
