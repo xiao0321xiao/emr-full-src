@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-td-ng3Nc.js";import{Pl as t}from"./index-NEIkKTGf.js";var n=t();function r(){return n.jsx(e,{title:`应急管理文书`,docIds:[260,261],basePath:`/hospital/emergency-mgmt/docs`,showCategoryTabs:!1})}export{r as default};

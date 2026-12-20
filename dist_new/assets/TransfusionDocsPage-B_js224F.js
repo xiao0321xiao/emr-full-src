@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-td-ng3Nc.js";import{Pl as t}from"./index-NEIkKTGf.js";var n=t();function r(){return n.jsx(e,{title:`输血管理文书`,categories:[`输血科`],basePath:`/hospital/transfusion/transfusion-docs`,showCategoryTabs:!1})}export{r as default};

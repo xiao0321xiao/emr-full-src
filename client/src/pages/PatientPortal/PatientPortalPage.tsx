@@ -114,11 +114,18 @@ function resolvePortalCardNo(patient: { id?: string; name?: string; idCard?: str
    这里再由前端按姓名兜底一次，避免医生明明开了证、患者端却显示“暂无电子住院证”。 */
 function filterPatientCertificates(
   rows: import('@shared/api.interface').HospitalCertificate[],
-  patient: { name?: string } | null,
+  patient: { name?: string; phone?: string } | null,
 ): import('@shared/api.interface').HospitalCertificate[] {
   const target = String(patient?.name || '').replace(/\s+/g, '').trim();
-  if (!target) return rows;
-  return rows.filter((row) => String(row.patientName || '').replace(/\s+/g, '').trim() === target);
+  const phone = String(patient?.phone || '').replace(/\D/g, '');
+  if (!target && !phone) return rows;
+  return rows.filter((row) => {
+    const rowName = String(row.patientName || '').replace(/\s+/g, '').trim();
+    if (target && rowName === target) return true;
+    /* 姓名口径不一致时（开证用了登记名、卡主是另一写法），再按预留手机号兜底匹配 */
+    const rowPhone = String(row.contactPhone || row.contactPersonPhone || '').replace(/\D/g, '');
+    return Boolean(phone && rowPhone && (rowPhone === phone || rowPhone.endsWith(phone.slice(-11)) || phone.endsWith(rowPhone.slice(-11))));
+  });
 }
 
 /* 精神心理专科固定条目：云端科室表里病区名带“精神病学科·”前缀、且没有单独的
@@ -588,6 +595,9 @@ type PortalView =
   | 'einvoice-detail'
   | 'prescriptions'
   | 'service-form'
+  | 'copy-notice'
+  | 'copy-form'
+  | 'copy-detail'
   | 'payment-center'
   | 'triage'
   | 'long-term'
@@ -1139,6 +1149,32 @@ export default function PatientPortalPage() {
   /* 从患者端各入口进互联网医院时指定的服务（在线咨询→图文咨询；home=进专区首页） */
   const [ihEntryService, setIhEntryService] = useState<'consult' | 'followup' | 'video' | 'home'>('home');
   const [serviceValues, setServiceValues] = useState<Record<string, string>>({});
+  /* 病历复印（按参考录屏：申请须知 → 复印申请单 → 预约详情/缴费） */
+  const [copyForm, setCopyForm] = useState({
+    applicantName: '',
+    idNo: '',
+    phone: '',
+    recordNo: '',
+    delivery: '到院自取' as '到院自取' | '快递邮寄',
+    receiver: '',
+    receiverPhone: '',
+    address: '',
+    zipCode: '',
+    remark: '',
+  });
+  const [copyItems, setCopyItems] = useState<string[]>(['住院病历']);
+  const [copyRequests, setCopyRequests] = useState<Array<{
+    id: string;
+    no: string;
+    createdAt: string;
+    items: string[];
+    delivery: string;
+    receiver: string;
+    address: string;
+    fee: number;
+    status: string;
+  }>>([]);
+  const [activeCopyId, setActiveCopyId] = useState<string | null>(null);
   const [serviceRequests, setServiceRequests] = useState<PortalServiceRequest[]>(() => {
     try {
       const raw = localStorage.getItem('portal_service_requests');
@@ -1792,6 +1828,22 @@ export default function PatientPortalPage() {
   };
 
   const openService = (key: string) => {
+    if (key === 'medical-copy') {
+      setCopyForm({
+        applicantName: patient?.name || '',
+        idNo: '',
+        phone: patient?.phone || '',
+        recordNo: patient?.patientNo || '',
+        delivery: '到院自取',
+        receiver: '',
+        receiverPhone: '',
+        address: '',
+        zipCode: '',
+        remark: '',
+      });
+      setView('copy-notice');
+      return;
+    }
     setActiveService(key);
     setServiceValues({});
     setView('service-form');
@@ -4306,6 +4358,244 @@ export default function PatientPortalPage() {
             onAdd={openAddPatient}
             onManage={() => { setPickerOpen(false); if (patient) setView('patients'); }}
         />
+      </div>
+    );
+  }
+
+  /* ===== 病历复印：申请须知（参考录屏 1:1） ===== */
+  if (view === 'copy-notice') {
+    const noticeItems = [
+      '申请人须为患者本人，或持有患者书面委托书及双方身份证原件的代办人。',
+      '请如实填写住院号/门诊号与复印内容，信息不一致将退回重新申请。',
+      '复印内容仅限客观病历资料（体温单、医嘱单、化验单、检查报告、手术记录、出院记录等），不含主观病程记录。',
+      '线上预审通过后，请在 7 日内完成缴费，逾期系统自动关闭申请。',
+      '到院自取请携带身份证原件到病案室领取；选择快递邮寄的按预留地址寄出，费用不含邮费。',
+    ];
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-10">
+          <PhoneHeader title="病历复印" onBack={() => goBack('home')} />
+          <div className="mx-3 mt-3 rounded-[6px] bg-white px-4 py-4">
+            <div className="text-[15px] font-semibold text-[#222]">申请须知</div>
+            <div className="mt-3 space-y-3">
+              {noticeItems.map((text, index) => (
+                <div key={text} className="flex gap-2 text-[12.8px] leading-[1.85] text-[#666]">
+                  <span className="mt-[2px] flex h-[17px] w-[17px] shrink-0 items-center justify-center rounded-full text-[11px] text-white" style={{ background: '#35c6b1' }}>{index + 1}</span>
+                  <span>{text}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+          <div className="mx-3 mt-3 rounded-[6px] bg-[#fff8e8] px-4 py-3 text-[12.5px] leading-[1.85] text-[#a9762a]">
+            依据《医疗机构病历管理规定》，病历复印每页 0.5 元，线上预审通过后按实际页数结算。
+          </div>
+          <div className="px-3 pt-5">
+            <button
+              type="button"
+              onClick={() => setView('copy-form')}
+              className="h-[44px] w-full rounded-full text-[15px] font-medium text-white"
+              style={{ background: '#35c6b1' }}
+            >
+              我已阅读并同意，去申请
+            </button>
+          </div>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  /* ===== 病历复印：复印申请单 ===== */
+  if (view === 'copy-form') {
+    const copyOptions = ['住院病历', '门诊病历', '检查报告', '检验报告', '手术记录', '出院记录', '病理报告', '影像资料'];
+    const fee = 6;
+    const toggleItem = (item: string) => {
+      setCopyItems((prev) => (prev.includes(item) ? prev.filter((one) => one !== item) : [...prev, item]));
+    };
+    const fieldCls = 'mt-2 h-[40px] w-full rounded-[3px] border border-[#e5e5e5] px-3 text-[13.5px] outline-none placeholder:text-[#bdbdbd] focus:border-[#35c6b1]';
+    const submitCopy = () => {
+      if (!copyForm.applicantName.trim()) { setToast('请填写申请人姓名'); return; }
+      if (!copyForm.phone.trim()) { setToast('请填写联系电话'); return; }
+      if (copyItems.length === 0) { setToast('请选择复印内容'); return; }
+      if (copyForm.delivery === '快递邮寄' && (!copyForm.receiver.trim() || !copyForm.address.trim())) {
+        setToast('请填写收件人与收件地址');
+        return;
+      }
+      const now = new Date();
+      const pad = (value: number) => String(value).padStart(2, '0');
+      const stamp = `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+      const record = {
+        id: `CP${stamp}`,
+        no: `MF${stamp.slice(2)}`,
+        createdAt: `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`,
+        items: copyItems,
+        delivery: copyForm.delivery,
+        receiver: copyForm.delivery === '快递邮寄'
+          ? `${copyForm.receiver} ${copyForm.receiverPhone} ${copyForm.address} ${copyForm.zipCode}`
+          : '本人到病案室自取',
+        fee,
+        status: '审核通过',
+      };
+      setCopyRequests((prev) => [record, ...prev]);
+      setActiveCopyId(record.id);
+      setView('copy-detail');
+    };
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-24">
+          <PhoneHeader title="病历复印申请" onBack={() => setView('copy-notice')} />
+          <div className="mx-3 mt-3 rounded-[6px] bg-white px-4 py-1">
+            <label className="block border-b border-[#f2f2f2] py-3">
+              <span className="text-[13.5px] text-[#333]">申请人姓名<span className="ml-0.5 text-[#e56b6f]">*</span></span>
+              <input value={copyForm.applicantName} onChange={(event) => setCopyForm((prev) => ({ ...prev, applicantName: event.target.value }))} className={fieldCls} placeholder="请输入姓名" />
+            </label>
+            <label className="block border-b border-[#f2f2f2] py-3">
+              <span className="text-[13.5px] text-[#333]">身份证号</span>
+              <input value={copyForm.idNo} onChange={(event) => setCopyForm((prev) => ({ ...prev, idNo: event.target.value }))} className={fieldCls} placeholder="请输入身份证号" />
+            </label>
+            <label className="block border-b border-[#f2f2f2] py-3">
+              <span className="text-[13.5px] text-[#333]">联系电话<span className="ml-0.5 text-[#e56b6f]">*</span></span>
+              <input value={copyForm.phone} onChange={(event) => setCopyForm((prev) => ({ ...prev, phone: event.target.value }))} className={fieldCls} placeholder="请输入手机号" />
+            </label>
+            <label className="block py-3">
+              <span className="text-[13.5px] text-[#333]">住院号 / 门诊号</span>
+              <input value={copyForm.recordNo} onChange={(event) => setCopyForm((prev) => ({ ...prev, recordNo: event.target.value }))} className={fieldCls} placeholder="请输入住院号或门诊号" />
+            </label>
+          </div>
+
+          <div className="mx-3 mt-3 rounded-[6px] bg-white px-4 py-4">
+            <div className="text-[13.5px] text-[#333]">复印内容<span className="ml-0.5 text-[#e56b6f]">*</span></div>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {copyOptions.map((item) => {
+                const active = copyItems.includes(item);
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    onClick={() => toggleItem(item)}
+                    className="rounded-full border px-3 py-[6px] text-[12.5px]"
+                    style={{ borderColor: active ? '#35c6b1' : '#e5e5e5', color: active ? '#1f9c8a' : '#666', background: active ? '#eafaf7' : '#fff' }}
+                  >
+                    {item}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="mx-3 mt-3 rounded-[6px] bg-white px-4 py-4">
+            <div className="text-[13.5px] text-[#333]">领取方式</div>
+            <div className="mt-3 flex gap-2">
+              {(['到院自取', '快递邮寄'] as const).map((mode) => (
+                <button
+                  key={mode}
+                  type="button"
+                  onClick={() => setCopyForm((prev) => ({ ...prev, delivery: mode }))}
+                  className="flex-1 rounded-[4px] border py-[9px] text-[13px]"
+                  style={{ borderColor: copyForm.delivery === mode ? '#35c6b1' : '#e5e5e5', color: copyForm.delivery === mode ? '#1f9c8a' : '#666', background: copyForm.delivery === mode ? '#eafaf7' : '#fff' }}
+                >
+                  {mode}
+                </button>
+              ))}
+            </div>
+            {copyForm.delivery === '快递邮寄' && (
+              <div className="mt-3 space-y-3">
+                <input value={copyForm.receiver} onChange={(event) => setCopyForm((prev) => ({ ...prev, receiver: event.target.value }))} className="h-[40px] w-full rounded-[3px] border border-[#e5e5e5] px-3 text-[13.5px] outline-none placeholder:text-[#bdbdbd] focus:border-[#35c6b1]" placeholder="收件人姓名" />
+                <input value={copyForm.receiverPhone} onChange={(event) => setCopyForm((prev) => ({ ...prev, receiverPhone: event.target.value }))} className="h-[40px] w-full rounded-[3px] border border-[#e5e5e5] px-3 text-[13.5px] outline-none placeholder:text-[#bdbdbd] focus:border-[#35c6b1]" placeholder="收件人电话" />
+                <input value={copyForm.address} onChange={(event) => setCopyForm((prev) => ({ ...prev, address: event.target.value }))} className="h-[40px] w-full rounded-[3px] border border-[#e5e5e5] px-3 text-[13.5px] outline-none placeholder:text-[#bdbdbd] focus:border-[#35c6b1]" placeholder="收件地址" />
+                <input value={copyForm.zipCode} onChange={(event) => setCopyForm((prev) => ({ ...prev, zipCode: event.target.value }))} className="h-[40px] w-full rounded-[3px] border border-[#e5e5e5] px-3 text-[13.5px] outline-none placeholder:text-[#bdbdbd] focus:border-[#35c6b1]" placeholder="邮政编码" />
+              </div>
+            )}
+          </div>
+
+          <div className="mx-3 mt-3 rounded-[6px] bg-white px-4 py-3">
+            <span className="text-[13.5px] text-[#333]">备注</span>
+            <textarea
+              value={copyForm.remark}
+              onChange={(event) => setCopyForm((prev) => ({ ...prev, remark: event.target.value }))}
+              rows={3}
+              placeholder="如需复印指定时间段的病历，请在此说明"
+              className="mt-2 w-full resize-none rounded-[3px] border border-[#e5e5e5] px-3 py-2 text-[13.5px] leading-[1.7] outline-none placeholder:text-[#bdbdbd] focus:border-[#35c6b1]"
+            />
+          </div>
+
+          <div className="fixed inset-x-0 bottom-0 z-20 mx-auto flex max-w-[460px] items-center gap-3 border-t border-[#eee] bg-white px-4 py-3">
+            <div className="flex-1 text-[12.5px] text-[#888]">
+              预交费用<span className="ml-2 text-[17px] font-semibold text-[#e56b6f]">¥ {fee.toFixed(2)}</span>
+            </div>
+            <button type="button" onClick={submitCopy} className="h-[40px] rounded-full px-7 text-[14.5px] font-medium text-white" style={{ background: '#35c6b1' }}>提交申请</button>
+          </div>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  /* ===== 病历复印：预约详情 / 待缴费 ===== */
+  if (view === 'copy-detail') {
+    const record = copyRequests.find((item) => item.id === activeCopyId) || copyRequests[0];
+    if (!record) {
+      return (
+        <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+          <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-10">
+            <PhoneHeader title="病历复印预约详情" onBack={() => setView('home')} />
+            <div className="mx-3 mt-4 rounded-[6px] bg-white px-4 py-10 text-center text-[13.5px] text-[#999]">
+              暂无复印申请记录
+              <button type="button" onClick={() => setView('copy-notice')} className="mt-4 block w-full text-[13.5px] text-[#1f9c8a]">去申请</button>
+            </div>
+          </div>
+          {toastNode}
+        </div>
+      );
+    }
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-10">
+          <PhoneHeader title="病历复印预约详情" onBack={() => setView('home')} />
+          <div className="mx-3 mt-3 rounded-[6px] bg-white px-4 py-4">
+            <div className="flex items-center gap-2">
+              <span className="flex h-[20px] w-[20px] items-center justify-center rounded-full bg-[#35c6b1] text-[12px] text-white">✓</span>
+              <span className="text-[15px] font-semibold text-[#222]">{record.status}</span>
+            </div>
+            <div className="mt-2 text-[12.5px] leading-[1.85] text-[#888]">您的病历复印申请已通过审核，请在 7 日内完成缴费并按要求领取复印件。</div>
+            <div className="mt-4 space-y-2 border-t border-[#f2f2f2] pt-3 text-[13px] text-[#555]">
+              <div className="flex justify-between"><span className="text-[#999]">预约单号</span><span>{record.no}</span></div>
+              <div className="flex justify-between"><span className="text-[#999]">申请人</span><span>{patient?.name || '—'}</span></div>
+              <div className="flex justify-between"><span className="text-[#999]">复印内容</span><span className="max-w-[62%] text-right">{record.items.join('、')}</span></div>
+              <div className="flex justify-between"><span className="text-[#999]">领取方式</span><span>{record.delivery}</span></div>
+              <div className="flex justify-between"><span className="text-[#999]">收件信息</span><span className="max-w-[62%] text-right">{record.receiver}</span></div>
+              <div className="flex justify-between"><span className="text-[#999]">提交时间</span><span>{record.createdAt}</span></div>
+            </div>
+          </div>
+
+          <div className="mx-3 mt-3 rounded-[6px] bg-white px-4 py-4">
+            <div className="flex items-center justify-between">
+              <span className="text-[13.5px] text-[#333]">支付金额</span>
+              <span className="text-[18px] font-semibold text-[#e56b6f]">¥ {record.fee.toFixed(2)}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setToast('缴费明细：病历复印工本费 6.00 元（每页 0.5 元 × 12 页）')}
+              className="mt-3 h-[36px] w-full rounded-full border text-[13.5px]"
+              style={{ borderColor: '#35c6b1', color: '#1f9c8a' }}
+            >
+              查看缴费明细
+            </button>
+          </div>
+
+          <div className="px-3 pt-5">
+            <button
+              type="button"
+              onClick={() => setToast('已唤起缴费，请选择支付方式')}
+              className="h-[44px] w-full rounded-full text-[15px] font-medium text-white"
+              style={{ background: '#35c6b1' }}
+            >
+              立即缴费 ¥ {record.fee.toFixed(2)}
+            </button>
+            <button type="button" onClick={() => setView('copy-form')} className="mt-3 h-[42px] w-full rounded-full border border-[#e0e0e0] text-[14px] text-[#666]">再申请一份</button>
+          </div>
+        </div>
+        {toastNode}
       </div>
     );
   }

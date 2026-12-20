@@ -1,0 +1,324 @@
+const __vite__mapDeps=(i,m=__vite__mapDeps,d=(m.f||(m.f=["assets/index-NEIkKTGf.js","assets/index-VCAYENJC.css"])))=>i.map(i=>d[i]);
+import{Ai as e,At as t,Bl as n,Bt as r,Cs as i,Ct as a,Dt as o,E as ee,Ec as s,Et as c,Gl as te,Ha as ne,Hl as re,O as ie,Oc as ae,Ol as l,Ot as u,Pa as oe,Pl as se,Ps as ce,R as le,Ra as ue,So as de,Zl as d,ac as et,bo as tt,cc as nt,cn as rt,eo as it,es as at,fc as ot,gc as st,in as ct,jl as lt,k as ut,kt as dt,li as en,ms as tn,nn,nt as rn,on as an,ra as on,sn,vl as f,vn as p,xi as cn,ys as ln,zs as un}from"./index-NEIkKTGf.js";import{t as dn}from"./ListLoader-D5-yMq-V.js";import{t as er}from"./trash-2-CQVS8Ylm.js";import{t as tr}from"./pencil-4paCuiYr.js";import{i as nr,r as rr}from"./icd-search-D7--2O08.js";import{t as ir}from"./selectors-BQ_ZcYB5.js";import{t as m}from"./patients-S8MBy3LC.js";import{t as ar}from"./SearchableDeptSelect-DM9Z6PmV.js";import{t as or}from"./PatientSelect-BpGhRQ_X.js";import{t as sr}from"./DoctorSelect-DK7AhfPQ.js";import{t as cr}from"./SearchableSelect-ChOisAZ-.js";import{t as lr}from"./HospitalCertificatePrint-C5EIEeZZ.js";import{t as h}from"./label-C23ctL4S.js";import{t as ur}from"./textarea-CG9dwFX8.js";import{a as dr,r as ei}from"./icd-diagnosis-map-Cf1tg2Uk.js";import{t as ti}from"./ward-name-CD4LpxNI.js";import{t as ni}from"./signature-utils-BMDM1tzU.js";import{t as ri}from"./hospital-stamp-CU14eggD.js";import{t as ii}from"./print-window-BJxt00F9.js";import{t as ai}from"./print-header-eyzA4bZv.js";var g=d(te()),_=se(),oi=[`门诊`,`急诊`,`转院`,`其他医疗机构转入`,`其他`];function v(e){return e?!!(e.startsWith(`伴`)||e.startsWith(`伴有`)||e.startsWith(`不伴`)||[`轻度`,`中度`,`重度`,`极重度`].includes(e)||e.endsWith(`起病`)||e.endsWith(`指向`)||e.startsWith(`以`)&&e.endsWith(`为主`)||[`发作性`,`持续性`,`间歇性`,`慢性`,`急性`,`亚急性`].includes(e)):!1}function si(e){if(!e||e.length===0)return[];let t=[];for(let n of e){let e=t[t.length-1];if(e&&v(n.name)){let r,i=e.name.endsWith(`（`),a=n.name.includes(`）`);if(i&&a){let t=n.name.startsWith(`（`)?n.name.slice(1):n.name;r=e.name+t}else if(e.name.includes(`（`)&&e.name.endsWith(`）`)){let t=e.name.lastIndexOf(`）`);r=e.name.slice(0,t)+`，`+n.name+e.name.slice(t)}else r=e.name+`（`+n.name+`）`;let o=e.code||n.code;t[t.length-1]={key:e.key,name:r,code:o}}else t.push({...n})}return t}var y=`his_admission_certificates`,ci=`his_pending_admissions`;function b(){let te=n(),{profile:se}=le(),[d]=re(),v=d.get(`bedId`),b=d.get(`deptId`),[li,ui]=g.useState(!1),[x,di]=g.useState([]),[S,ea]=g.useState([]),[ta,na]=g.useState([]),[C,ra]=g.useState([]),[ia,aa]=g.useState(!1),[oa,sa]=g.useState([]),[w,T]=g.useState(b||``),[E,D]=g.useState(``),[ca,la]=g.useState([]),[O,k]=g.useState(v||``),[ua,A]=g.useState(null),[j,M]=g.useState(null),[N,da]=g.useState(``),[eo,to]=g.useState(``),[no,ro]=g.useState(!0),[P,io]=g.useState(!1),[ao,oo]=g.useState(``),[so,F]=g.useState(``),[I,L]=g.useState([]),[co,lo]=g.useState([]),[uo,es]=g.useState(!1),ts=g.useRef(!1),[ns,rs]=g.useState(``),R=e=>{if(!e?.trim())return``;let t=e.split(/\n+/).map(e=>e.trim()).filter(Boolean);t=t.flatMap(e=>e.split(/[；;、]/).map(e=>e.trim()).filter(Boolean)),t=t.map(e=>e.replace(/^\d+\.\s*/,``).trim()).filter(Boolean);let n=new Set,r=t.filter(e=>{let t=e.replace(/^疑似：/,``).trim().toLowerCase();return!n.has(t)&&(n.add(t),!0)});if(r.length===0)return``;let i=r.length===1?`1. ${r[0]}`:r.map((e,t)=>`${t+1}. ${e}`).join(`
+`);return i.length>500?(f.warn(`诊断内容超过 500 字符，已截断`,{length:i.length}),i.slice(0,497)+`...`):i},is=e=>{let t=``;if(Array.isArray(e)?t=e.map(e=>{if(typeof e==`string`)return e;if(e&&typeof e==`object`){let t=e;return String(t.displayName||t.customName||t.diseaseKey||t.name||``)}return String(e??``)}).filter(Boolean).join(`
+`):typeof e==`string`?t=e:e!=null&&(t=String(e)),!t.trim())return{value:``,error:`请填写入院诊断`};let n=R(t);return n?n.length>500?{value:n,error:`入院诊断内容过长（${n.length} 字符），请精简至 500 字符以内`}:{value:n}:{value:``,error:`请填写入院诊断`}},as=e=>{if(!e?.trim())return``;let t=e.split(/\n+/).map(e=>e.trim()).filter(Boolean);t=t.flatMap(e=>e.split(/[；;、]/).map(e=>e.trim()).filter(Boolean)),t=t.map(e=>e.replace(/^\d+\.\s*/,``).trim()).filter(Boolean);let n=new Set;return t.filter(e=>{let t=e.toLowerCase();return!n.has(t)&&(n.add(t),!0)}).join(`； `)},[os,z]=g.useState(``),[ss,B]=g.useState(``),[cs,ls]=g.useState(``),us=os===`其他`,[ds,ec]=g.useState(null),[tc,nc]=g.useState(`二级`),[rc,ic]=g.useState(`门诊`),[ac,oc]=g.useState(``);g.useEffect(()=>{nr().then(()=>es(!0)).catch(()=>es(!0))},[]);let sc=g.useMemo(()=>{let e=rr().map(e=>({key:e.key,name:e.name,code:e.code})),t=new Map;for(let e of co)t.set(e.key,e);for(let n of e)t.has(n.key)||t.set(n.key,n);return Array.from(t.values())},[co,uo]),cc=e=>{let t=Array.isArray(e)?e:[e];ts.current=!0,L(t);let n=si(t).map((e,t)=>`${t+1}. ${e.name}`).join(`
+`);F(n),queueMicrotask(()=>{ts.current=!1})};g.useEffect(()=>{if(ts.current)return;if(!so.trim()){L([]);return}let e=so.split(`
+`).filter(e=>e.trim()),t=new Map;for(let e of rr())t.set(e.name,{key:e.key,name:e.name,code:e.code});let n=e.map((e,n)=>{let r=e.replace(/^\d+\.\s*/,``).trim();return t.get(r)||{key:`init-custom-${n}-${r}`,name:r,code:``}});L(si(n))},[so,uo]);let[lc,uc]=g.useState(!0),[dc,el]=g.useState(!1),[tl,V]=g.useState(``),[nl,rl]=g.useState(``),[H,U]=g.useState([]),[W,G]=g.useState([]),[il,al]=g.useState(!1),[ol,sl]=g.useState(``),[cl,ll]=g.useState(!1),[ul,K]=g.useState(null),[dl,eu]=g.useState(`pending`),[tu,nu]=g.useState(!1),[q,ru]=g.useState(null),[J,iu]=g.useState(!1),[au,ou]=g.useState(!1),[Y,su]=g.useState(null),[X,Z]=g.useState({diagnosis:``,targetDepartment:``,targetWard:``,admissionReason:``,doctorSuggestion:``,doctorName:``}),[cu,lu]=g.useState(!1),[uu,Q]=g.useState(!1),[du,ed]=g.useState(null),[td,nd]=g.useState(!1),[$,rd]=g.useState([]),[id,ad]=g.useState(null),od=async e=>{ed(e),Q(!0)},sd=async()=>{if(!du)return;let e=du.id;nd(!0);try{if(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(e))try{await on(e)}catch(e){f.warn(`后端删除住院证失败，继续本地删除`,e)}try{let t=JSON.parse(localStorage.getItem(y)||`[]`).filter(t=>t.id!==e);localStorage.setItem(y,JSON.stringify(t))}catch(e){f.error(`更新 localStorage 住院证失败`,e)}U(t=>t.filter(t=>t.id!==e)),l.success(`住院证已删除`),Q(!1),ed(null)}catch(e){f.error(`删除住院证失败`,e),l.error(`删除失败，请稍后重试`)}finally{nd(!1)}},cd=()=>{try{let e=JSON.parse(localStorage.getItem(y)||`[]`).filter(e=>e.status===`pending`);U(e)}catch(e){f.error(`加载住院证列表失败`,e),U([])}},ld=()=>{try{let e=JSON.parse(localStorage.getItem(ci)||`[]`).filter(e=>e.status===`pending`);rd(e)}catch(e){f.error(`加载转住院待入院列表失败`,e),rd([])}},ud=(e,t)=>{try{let n=JSON.parse(localStorage.getItem(ci)||`[]`).map(n=>n.patientId===e&&n.status===`pending`?{...n,status:t}:n);localStorage.setItem(ci,JSON.stringify(n)),rd(n.filter(e=>e.status===`pending`))}catch(e){f.error(`更新转住院状态失败`,e)}},dd=async()=>{try{al(!0);let e=await oe({status:`pending`,keyword:ol||void 0,page:1,pageSize:50});G(e.items||[])}catch(e){f.error(`加载入院申请列表失败`,e),G([])}finally{al(!1)}};g.useEffect(()=>{cd(),ld(),dd(),(async()=>{try{let e=await it({page:1,pageSize:100,status:`admitted`}).catch(()=>({items:[],total:0}));sa(e.items||[])}catch(e){f.error(`加载在院患者失败`,e)}})()},[]),g.useEffect(()=>{let e=setTimeout(()=>{dd()},300);return()=>clearTimeout(e)},[ol]),g.useEffect(()=>{(async()=>{try{uc(!0);let[e,t]=await Promise.all([ne(),ne()]);di(rn(e)),na(rn(t)),b&&T(b)}catch(e){f.error(`加载科室列表失败`,e),V(`加载科室列表失败`)}finally{uc(!1)}})()},[b]),g.useEffect(()=>{let e=d.get(`patientName`),t=d.get(`gender`),n=d.get(`age`),r=d.get(`patientId`),i=d.get(`patientNo`);if(!e)return;let a={id:r||`url_patient_${Date.now()}`,recordNo:i||``,patientName:e,gender:t||`男`,age:n||``,phone:``,department:``,departments:[],visitDate:new Date().toISOString(),chiefComplaint:``,presentIllness:``,pastHistory:``,personalHistory:``,familyHistory:``,physicalExam:{consciousness:[],orientation:[],perception:[],thinking:[],emotion:[],cognition:[],behavior:[],general:``,notes:``},auxiliaryExam:``,diagnoses:[],treatmentPlan:[],nonDrugTreatment:``,healthEducation:``,prescriptions:[],doctorName:``,signatureHidden:[],userId:``,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};M(a);let o=t||`男`;m.includes(o)?(z(o),B(``)):(z(`其他`),B(o)),to(r||e),K(null)},[d]),g.useEffect(()=>{let e=x.find(e=>e.id===w)?.name;if(e){let t=[];for(let n=1;n<=5;n++){let r=ti(e,n);t.push({id:`${e}-${n}`,name:r,totalBeds:0,availableBeds:0})}la(t)}else la([]),D(``)},[w,x]),g.useEffect(()=>{w?(async()=>{try{let e=await ue({deptId:w,pageSize:500,_t:Date.now()}),t=[...e.items],n=new Map;for(let t of e.items){let e=t.ward||``;if(!e)continue;let r=n.get(e)??{total:0,available:0};r.total+=1,t.status===`empty`&&(r.available+=1),n.set(e,r)}la(Array.from(n.entries()).sort(([e],[t])=>e.localeCompare(t,`zh-CN`)).map(([e,t])=>({id:e,name:e,totalBeds:t.total,availableBeds:t.available}))),E&&(t=t.filter(e=>e.ward===E)),ea(t),rl(``),v?t.find(e=>e.id===v)||(k(``),A(null)):k(``)}catch(e){f.error(`加载床位列表失败`,e),rl(`床位列表加载失败，请稍后重试`),ea([])}})():ea([])},[w,v,E]),g.useEffect(()=>{(async()=>{try{aa(!0);let e=await r({page:1,pageSize:200,department:N||void 0});ra(e.items)}catch(e){f.error(`加载门诊患者失败`,e),ra([])}finally{aa(!1)}})()},[N]);let ef=e=>{if(M(e),ls(e.age||``),e.diagnoses&&e.diagnoses.length>0){let t=ei(e.diagnoses).map(e=>e.name).join(`、`);F(R(t))}rs(e.chiefComplaint||``);let t=e.gender||`男`;if(m.includes(t)?(z(t),B(``)):(z(`其他`),B(t)),e.department){let t=x.find(t=>t.name===e.department||t.name.includes(e.department)||e.department.includes(t.name));t&&T(t.id)}K(null)},tf=g.useMemo(()=>S.map(e=>({id:e.id,bedNo:e.bedNo,department:e.deptName||``,ward:e.ward||``,roomNo:e.roomNo||``,bedType:e.bedType,status:e.status,price:0,patientName:e.patientName,patientId:e.patientId,reservedAt:e.reservedAt})),[S]),nf=g.useMemo(()=>{let e=C.map(e=>({id:e.id,patientNo:e.recordNo,name:e.patientName,gender:e.gender||`男`,age:e.age?Number(e.age):0,phone:e.phone||``,idCard:``,address:``,department:e.department||``,bedNo:``,patientType:`门诊`,diagnosis:ei(e.diagnoses).map(e=>e.name).join(`、`)||``})),t=$.map(e=>({id:`transfer_${e.patientId}`,patientNo:`ZZY${e.patientId.slice(-6).toUpperCase()}`,name:e.patientName,gender:e.gender||`男`,age:e.age,phone:``,idCard:``,address:``,department:e.fromDepartment,bedNo:``,patientType:`门诊`,diagnosis:e.diagnosis})),n=new Set,r=[],i=e=>{n.has(e.id)||(n.add(e.id),r.push(e))};return no&&oa.forEach(e=>{i({id:e.id,patientNo:e.inpatientNo||e.id,name:e.patientName,gender:e.gender||`男`,age:e.age?Number(e.age):0,phone:``,idCard:``,address:``,department:e.currentDeptName||e.admittingDeptName||``,bedNo:e.bedNo||``,patientType:`住院`,diagnosis:e.diagnosis||``})}),t.forEach(i),e.forEach(i),r},[C,$,oa,no]),rf=e=>{let t=C.find(t=>t.id===e.id);if(t){ef(t);return}if(e.id.startsWith(`transfer_`)){let t=e.id.replace(`transfer_`,``),n=$.find(e=>e.patientId===t);if(n){sf(n),to(e.id);return}}let n={id:`patient_${e.id}`,recordNo:e.id.startsWith(`custom_`)?`自定义`:e.id,patientName:e.name,gender:e.gender||`男`,age:String(e.age||``),phone:``,department:e.department||``,departments:e.department?[e.department]:[],visitDate:new Date().toISOString(),chiefComplaint:``,presentIllness:``,pastHistory:``,personalHistory:``,familyHistory:``,physicalExam:{consciousness:[],orientation:[],perception:[],thinking:[],emotion:[],cognition:[],behavior:[],general:``,notes:``},auxiliaryExam:``,diagnoses:[],treatmentPlan:[],nonDrugTreatment:``,healthEducation:``,prescriptions:[],doctorName:``,signatureHidden:[],userId:``,createdAt:new Date().toISOString(),updatedAt:new Date().toISOString()};M(n),ls(String(e.age||``)),e.diagnosis&&F(R(e.diagnosis));let r=e.gender||`男`;if(m.includes(r)?(z(r),B(``)):(z(`其他`),B(r)),e.department){let t=x.find(t=>t.name===e.department||t.name.includes(e.department)||e.department.includes(t.name));if(t&&(T(t.id),D(``),k(``),A(null),e.bedNo)){let t=S.find(t=>t.bedNo===e.bedNo||t.bedNo.includes(e.bedNo)||e.bedNo.includes(t.bedNo));t&&(k(t.id),A({id:t.id,bedNo:t.bedNo,department:t.deptName||``,ward:t.ward||``,roomNo:t.roomNo||``,bedType:t.bedType,status:t.status,price:0}))}}to(e.id),K(null)},af=e=>{A(e),k(e.id),e.ward&&D(e.ward)},of=e=>{let t=x.find(t=>t.name===e.targetDepartment);T(t?t.id:``),D(e.targetWard||``);let n={id:`cert_${e.id}`,recordNo:`ZZ${e.id.slice(-8).toUpperCase()}`,patientName:e.patientName,gender:e.gender,age:String(e.age),phone:``,department:e.targetDepartment,departments:[e.targetDepartment],visitDate:e.createdAt,chiefComplaint:e.admissionReason||``,presentIllness:``,pastHistory:``,personalHistory:``,familyHistory:``,physicalExam:{consciousness:[],orientation:[],perception:[],thinking:[],emotion:[],cognition:[],behavior:[],general:``,notes:``},auxiliaryExam:``,diagnoses:e.diagnosis?[{diseaseKey:``,displayName:e.diagnosis}]:[],treatmentPlan:[],nonDrugTreatment:``,healthEducation:``,prescriptions:[],doctorName:e.doctorName,signatureHidden:[],userId:``,createdAt:e.createdAt,updatedAt:e.createdAt};M(n),ls(String(e.age)||``),F(R(e.diagnosis||``)),rs(e.admissionReason||``);let r=e.gender||`男`;m.includes(r)?(z(r),B(``)):(z(`其他`),B(r)),K(e.id);let i=document.getElementById(`admission-form-section`);i&&i.scrollIntoView({behavior:`smooth`,block:`start`})},sf=e=>{let t=x.find(t=>t.name===e.fromDepartment||t.name.includes(e.fromDepartment));T(t?t.id:``);let n={id:`transfer_${e.patientId}`,recordNo:`ZZY${e.patientId.slice(-6).toUpperCase()}`,patientName:e.patientName,gender:e.gender,age:String(e.age),phone:``,department:e.fromDepartment,departments:[e.fromDepartment],visitDate:e.createdAt,chiefComplaint:e.diagnosis||``,presentIllness:``,pastHistory:``,personalHistory:``,familyHistory:``,physicalExam:{consciousness:[],orientation:[],perception:[],thinking:[],emotion:[],cognition:[],behavior:[],general:``,notes:``},auxiliaryExam:``,diagnoses:e.diagnosis?[{diseaseKey:``,displayName:e.diagnosis}]:[],treatmentPlan:[],nonDrugTreatment:``,healthEducation:``,prescriptions:[],doctorName:e.fromDoctor,signatureHidden:[],userId:``,createdAt:e.createdAt,updatedAt:e.createdAt};M(n),F(R(e.diagnosis||``)),ic(`门诊`);let r=e.gender||`男`;m.includes(r)?(z(r),B(``)):(z(`其他`),B(r)),ad(e.patientId),K(null);let i=document.getElementById(`admission-form-section`);i&&i.scrollIntoView({behavior:`smooth`,block:`start`})},cf=async e=>{try{await cn(e.id),l.success(`已确认入院，患者已加入在院列表`),G(t=>t.filter(t=>t.id!==e.id));try{let t=JSON.parse(localStorage.getItem(y)||`[]`).map(t=>t.patientId===e.patientId&&t.status===`pending`?{...t,status:`admitted`}:t);localStorage.setItem(y,JSON.stringify(t)),U(t.filter(e=>e.status===`pending`))}catch{}}catch(e){f.error(`确认入院失败`,e),l.error(`确认入院失败，请重试`)}},lf=async e=>{try{await de(e.id),l(`已拒绝该入院申请`),G(t=>t.filter(t=>t.id!==e.id))}catch(e){f.error(`拒绝入院申请失败`,e),l.error(`操作失败，请重试`)}},uf=e=>{let t={id:e.id,patientName:e.patientName,patientGender:e.gender,patientAge:String(e.age),preliminaryDiagnosis:e.diagnosis,appointmentDepartment:e.targetDepartment,appointmentWard:``,outpatientDate:e.admissionDate,applyDepartment:e.targetDepartment,prescribingDoctorName:e.doctorName,prescribingDoctorId:e.doctorId,registrationNo:`ZZ${e.id.slice(-8).toUpperCase()}`,createdAt:e.createdAt,updatedAt:e.createdAt,condition:`normal`,isDaycare:!1,depositAmount:0};ru(t),nu(!0)},df=e=>{su(e),Z({diagnosis:e.diagnosis||``,targetDepartment:e.targetDepartment||``,targetWard:e.targetWard||``,admissionReason:e.admissionReason||``,doctorSuggestion:e.doctorSuggestion||``,doctorName:e.doctorName||``}),ou(!0)},ep=async()=>{if(Y){lu(!0);try{let e=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(Y.id),t={...Y,diagnosis:X.diagnosis,targetDepartment:X.targetDepartment,targetWard:X.targetWard,admissionReason:X.admissionReason,doctorSuggestion:X.doctorSuggestion,doctorName:X.doctorName};if(e)try{await at(Y.id,{preliminaryDiagnosis:X.diagnosis,appointmentDepartment:X.targetDepartment,appointmentWard:X.targetWard,prescribingDoctorName:X.doctorName})}catch(e){f.warn(`后端更新住院证失败，继续本地更新`,e)}try{let e=JSON.parse(localStorage.getItem(y)||`[]`).map(e=>e.id===Y.id?{...t}:e);localStorage.setItem(y,JSON.stringify(e))}catch(e){f.error(`更新 localStorage 住院证失败`,e)}U(e=>e.map(e=>e.id===Y.id?{...t}:e));let n={id:t.id,patientName:t.patientName,patientGender:t.gender,patientAge:String(t.age),preliminaryDiagnosis:t.diagnosis,appointmentDepartment:t.targetDepartment,appointmentWard:t.targetWard||``,outpatientDate:t.admissionDate,applyDepartment:t.targetDepartment,prescribingDoctorName:t.doctorName,prescribingDoctorId:t.doctorId,registrationNo:`ZZ${t.id.slice(-8).toUpperCase()}`,createdAt:t.createdAt,updatedAt:new Date().toISOString(),condition:`normal`,isDaycare:!1,depositAmount:0};ru(n),l.success(`住院证已更新`),ou(!1),su(null)}catch(e){f.error(`保存住院证编辑失败`,e),l.error(`保存失败，请稍后重试`)}finally{lu(!1)}}},tp=()=>{if(!q)return`<!DOCTYPE html><html><body></body></html>`;let e=q,t=e.prescribingDoctorName||``,n=t?ni(t,`doctor`):``,r=e.outpatientDate?op(e.outpatientDate):``,i=as(e.preliminaryDiagnosis),o=e.condition===`urgent`?`紧急`:`普通`,ee=e.isDaycare?`是`:`否`,s=e.depositAmount==null?``:String(e.depositAmount),c=e.appointmentWard?`${e.appointmentWard}${e.appointmentBed?`  ${e.appointmentBed}床`:``}`:``,te=typeof window<`u`?new URL(ri,window.location.href).href:ri,ne=i.replace(/</g,`&lt;`).replace(/>/g,`&gt;`);return`
+<!DOCTYPE html>
+<html><head><meta charset="utf-8">
+<title>住院证 - ${e.registrationNo||``}</title>
+<style>
+  @page { size: A4 portrait; margin: 18mm 20mm; }
+  body {
+    font-family: "SimSun", "宋体", serif;
+    font-size: 22px;
+    line-height: 1.8;
+    color: #000;
+    margin: 0;
+    padding: 0;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
+  img { max-width: 100%; }
+
+  /* 表头：无院徽，中文名与英文名各占一行、都不许折行 */
+  .hc-header {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 16px;
+  }
+  .hc-cn-name {
+    font-family: SimHei, "微软雅黑", "黑体", sans-serif;
+    font-size: 30px;
+    font-weight: bold;
+    color: #000;
+    letter-spacing: 3px;
+    line-height: 1.25;
+    text-align: center;
+    white-space: nowrap;
+    word-break: keep-all;
+    width: max-content;
+    max-width: 100%;
+  }
+  .hc-en-name {
+    font-family: 'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
+    font-size: 13.5px;
+    font-weight: 500;
+    font-style: italic;
+    color: #000;
+    line-height: 1.4;
+    margin-top: 3px;
+    letter-spacing: 0.8px;
+    text-align: center;
+    white-space: nowrap;
+    word-break: keep-all;
+    width: max-content;
+    max-width: 100%;
+  }
+
+  /* 标题行 */
+  .hc-title-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-end;
+    margin-bottom: 8px;
+  }
+  .hc-title-spacer {
+    width: 200px;
+    visibility: hidden;
+  }
+  .hc-title {
+    font-family: SimHei, "微软雅黑", "黑体", sans-serif;
+    font-size: 30px;
+    font-weight: bold;
+    color: #000;
+    letter-spacing: 0.4em;
+    text-align: center;
+    line-height: 1.3;
+    flex: 1;
+  }
+  .hc-reg-no {
+    font-family: "SimSun", "宋体", serif;
+    font-size: 16px;
+    color: #000;
+    white-space: nowrap;
+    text-align: right;
+    padding-bottom: 4px;
+    width: 200px;
+  }
+
+  /* 横线 */
+  .hc-divider {
+    border-bottom: 2px solid #000;
+    margin-bottom: 20px;
+  }
+
+  /* 信息栏 */
+  .hc-body {
+    font-size: 22px;
+    font-family: "SimSun", "宋体", serif;
+    color: #000;
+    line-height: 1.8;
+  }
+  .hc-row {
+    margin-bottom: 14px;
+  }
+  .hc-label {
+    margin-right: 4px;
+  }
+  .hc-underline {
+    display: inline-block;
+    border-bottom: 1px solid #000;
+    text-align: center;
+    vertical-align: baseline;
+    padding-bottom: 1px;
+    line-height: 1.6;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .hc-underline-left {
+    text-align: left;
+  }
+  .hc-diagnosis-val {
+    display: inline-block;
+    width: 420px;
+    border-bottom: 1px solid #000;
+    text-align: left;
+    vertical-align: baseline;
+    padding-bottom: 1px;
+    line-height: 1.6;
+    min-height: 36px;
+    word-break: break-all;
+    white-space: normal;
+  }
+  .hc-space {
+    display: inline-block;
+    width: 24px;
+  }
+
+  /* 医生签字区 */
+  .hc-sign-area {
+    margin-top: 30px;
+    position: relative;
+    min-height: 55mm;
+    page-break-inside: avoid;
+  }
+  .hc-sign-row {
+    display: flex;
+    justify-content: flex-end;
+  }
+  .hc-sign-wrap {
+    display: flex;
+    align-items: flex-end;
+    position: relative;
+    z-index: 1;
+  }
+  .hc-sign-label {
+    font-family: "SimSun", "宋体", serif;
+    font-size: 22px;
+    font-weight: 500;
+    color: #000;
+    white-space: nowrap;
+    line-height: 1;
+    padding-bottom: 2px;
+  }
+  .hc-sign-line {
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    position: relative;
+    min-width: 200px;
+    height: 56px;
+    border-bottom: 1px solid #000;
+    margin-left: 4px;
+  }
+  .hc-doctor-printed {
+    font-family: "SimSun", "宋体", serif;
+    font-size: 18px;
+    color: #000;
+    position: absolute;
+    left: 4px;
+    bottom: 6px;
+    line-height: 1;
+  }
+  .hc-sign-img {
+    max-height: 40px;
+    height: 40px;
+    width: auto;
+    object-fit: contain;
+    background: transparent;
+    position: absolute;
+    bottom: 2px;
+    right: 8px;
+    z-index: 1;
+  }
+  .hc-sign-hand {
+    font-family: "KaiTi", "楷体", cursive;
+    font-size: 32px;
+    color: #000;
+    position: absolute;
+    bottom: 4px;
+    right: 12px;
+    line-height: 1;
+    z-index: 1;
+  }
+
+  /* 印章 */
+  .hc-stamp {
+    position: absolute;
+    right: 0;
+    bottom: -8mm;
+    width: 50mm;
+    height: 50mm;
+    z-index: 0;
+    opacity: 0.9;
+    pointer-events: none;
+    object-fit: contain;
+  }
+
+  /* 底部横线 */
+  .hc-bottom-line {
+    border-bottom: 3px solid #000;
+    margin-top: 20px;
+    page-break-inside: avoid;
+  }
+</style></head><body>
+  <div class="hc-header">
+    <div class="hc-cn-name">奶龙国奶蛙市第一人民医院</div>
+    <div class="hc-en-name">${ai}</div>
+  </div>
+
+  <div class="hc-title-row">
+    <div class="hc-title-spacer">&nbsp;</div>
+    <div class="hc-title">住　　院　　证</div>
+    <div class="hc-reg-no">登记号：${e.registrationNo||``}</div>
+  </div>
+
+  <div class="hc-divider"></div>
+
+  <div class="hc-body">
+    <div class="hc-row">
+      <span class="hc-label">姓　名：</span>
+      <span class="hc-underline" style="width:160px;">${e.patientName||`&amp;nbsp;`}</span>
+      <span class="hc-space"></span>
+      <span class="hc-label">性别：</span>
+      <span class="hc-underline" style="width:120px;">${e.patientGender||`&amp;nbsp;`}</span>
+      <span class="hc-space"></span>
+      <span class="hc-label">年龄：</span>
+      <span class="hc-underline" style="width:140px;">${a(e.patientAge)}</span>
+    </div>
+
+    <div class="hc-row">
+      <span class="hc-label">联系电话：</span>
+      <span class="hc-underline" style="width:400px;">${e.contactPhone||`&amp;nbsp;`}</span>
+    </div>
+
+    <div class="hc-row">
+      <span class="hc-label">联系人：</span>
+      <span class="hc-underline" style="width:160px;">${e.contactPerson||`&amp;nbsp;`}</span>
+      <span class="hc-space"></span>
+      <span class="hc-label">联系人电话：</span>
+      <span class="hc-underline" style="width:280px;">${e.contactPersonPhone||`&amp;nbsp;`}</span>
+    </div>
+
+    <div class="hc-row">
+      <span class="hc-label" style="vertical-align:baseline;">初步诊断：</span>
+      <span class="hc-diagnosis-val">${ne||`&amp;nbsp;`}</span>
+    </div>
+
+    <div class="hc-row">
+      <span class="hc-label">预约科室：</span>
+      <span class="hc-underline" style="width:420px;">${e.appointmentDepartment||`&amp;nbsp;`}</span>
+    </div>
+
+    <div class="hc-row">
+      <span class="hc-label">预约病区：</span>
+      <span class="hc-underline" style="width:420px;">${c||`&amp;nbsp;`}</span>
+    </div>
+
+    <div class="hc-row">
+      <span class="hc-label">门诊日期：</span>
+      <span class="hc-underline" style="width:180px;">${r||`&amp;nbsp;`}</span>
+      <span class="hc-space"></span>
+      <span class="hc-label">病情：</span>
+      <span class="hc-underline" style="width:120px;">${o}</span>
+      <span class="hc-space"></span>
+      <span class="hc-label">是否日间：</span>
+      <span class="hc-underline" style="width:120px;">${ee}</span>
+    </div>
+
+    <div class="hc-row">
+      <span class="hc-label">住院押金：</span>
+      <span class="hc-underline" style="width:180px;">${s||`&amp;nbsp;`}</span>
+      <span style="margin-left:4px;">元</span>
+    </div>
+
+    <div class="hc-row">
+      <span class="hc-label">申请科室：</span>
+      <span class="hc-underline" style="width:220px;">${e.applyDepartment||`&amp;nbsp;`}</span>
+      <span class="hc-space"></span>
+      <span class="hc-label">开证医师：</span>
+      <span class="hc-underline" style="width:220px;">${t||`&amp;nbsp;`}</span>
+    </div>
+  </div>
+
+  <div class="hc-sign-area">
+    <div class="hc-sign-row">
+      <div class="hc-sign-wrap">
+        <span class="hc-sign-label">医生签字：</span>
+        <div class="hc-sign-line">
+          <span class="hc-doctor-printed">${t||``}</span>
+          ${n?`<img src="${n}" class="hc-sign-img" alt="签名" />`:`<span class="hc-sign-hand">${t||``}</span>`}
+        </div>
+      </div>
+    </div>
+    ${J?`<img src="${te}" class="hc-stamp" alt="医院业务专用章" />`:``}
+  </div>
+
+  <div class="hc-bottom-line"></div>
+</body>
+</html>
+    `},np=()=>{if(!q)return;let e=tp();ii(e,`住院证`)},rp=async()=>{if(q)try{let e=document.getElementById(`admission-cert-paper`);if(!e){l.error(`导出 Word 失败：未找到内容`);return}let{exportNodeToDocx:t}=await lt(async()=>{let{exportNodeToDocx:e}=await import(`./index-NEIkKTGf.js`).then(e=>e.P);return{exportNodeToDocx:e}},__vite__mapDeps([0,1]));await t(e,{fileName:`住院证_${q.patientName||`未命名`}.docx`,margins:{top:1134,right:1134,bottom:1134,left:1134}})}catch(e){f.error(`住院证导出 Word 失败`,e)}},ip=(e,t)=>{try{let n=JSON.parse(localStorage.getItem(y)||`[]`).map(n=>n.id===e?{...n,status:t}:n);localStorage.setItem(y,JSON.stringify(n)),U(n.filter(e=>e.status===`pending`))}catch(e){f.error(`更新住院证状态失败`,e)}},ap=async()=>{let t=j||(P&&ao.trim()?{id:`direct_${Date.now()}`,recordNo:``,patientName:ao.trim(),gender:``,age:cs,department:``,diagnoses:[]}:null);if(!t){V(`请选择患者，或开启“新患者直接入院”并填写姓名`);return}if(!t.patientName?.trim()){V(`患者姓名不能为空`);return}if(!w){V(`请选择入院科室`);return}let n=us?ss.trim()||`其他`:os;if(!n||n.trim()===``){V(`请选择性别`);return}let r=Number(cs);if(!cs||isNaN(r)||r<0){V(`请填写有效的年龄`);return}let i=is(so);if(i.error){V(i.error);return}let a=i.value,o=``;if(typeof a==`string`?o=a:Array.isArray(a)?(f.warn(`入院诊断类型为数组，已转为字符串`,{type:typeof a,value:a}),o=a.map(e=>{if(typeof e==`string`)return e;if(e&&typeof e==`object`){let t=e;return String(t.displayName||t.name||t.diseaseKey||``)}return String(e??``)}).filter(Boolean).join(`；`)):a!=null&&(f.warn(`入院诊断类型异常，已强制转为字符串`,{type:typeof a,value:a}),o=String(a)),o.length>500&&(f.warn(`入院诊断超长，截断到 500 字符`,{length:o.length}),o=o.slice(0,497)+`...`),!o.trim()){V(`请填写入院诊断`);return}let ee=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;if(!ee.test(w)){V(`入院科室无效，请重新选择`);return}if(O&&S.length>0&&!S.some(e=>e.id===O)){V(`床位信息无效，请重新选择`);return}let s=ds?.name?.trim()||void 0;s&&s.length>50&&f.warn(`主治医师姓名过长，已截断`,{name:s});let c=t.id&&ee.test(t.id)?t.id:void 0;try{el(!0),V(``);let i=await en({patientName:t.patientName.trim(),gender:n.trim(),age:r,phone:t.phone||void 0,clinicRecordId:c,deptId:w,bedId:O||void 0,diagnosis:o,nursingGrade:tc||void 0,attendingDoctor:s}),a=Number(ac);if(a>0&&i.id)try{await e({inpatientId:i.id,amount:a,paymentMethod:`现金`,transactionType:`deposit`,cashierName:se.name||`未设置`,remark:`入院预交金`})}catch(e){f.error(`预交金登记失败`,e)}if(ul&&ip(ul,`admitted`),id&&ud(id,`admitted`),l(`入院登记成功，住院号：${i.inpatientNo}`),O&&i.id)try{await tt(O,{patientId:t.id,patientName:t.patientName,inpatientId:i.id})}catch(e){f.warn(`床位占用 API 调用失败`,e)}te(`/hospital/inpatient-station/beds`)}catch(e){f.error(`入院登记失败`,e);let t=`入院登记失败，请重试`;try{let n=e,r=n.response?.data?.error;if(r?.message&&r.message!==`服务器内部错误`)t=r.message;else if(r?.fieldErrors){let e=Object.entries(r.fieldErrors).map(([e,t])=>`${e}: ${t.join(`、`)}`).join(`；`);e&&(t=`字段校验失败：${e}`)}else if(r?.details)try{let e=JSON.parse(r.details);if(Array.isArray(e)&&e.length>0&&e[0]?.constraints){let n=e[0].constraints,r=Object.values(n)[0];r&&(t=`参数校验失败：${r}`)}else typeof e==`string`&&(t=e)}catch{t=r.details}else r?.code===`INTERNAL_ERROR`?t=`入院登记失败：服务器内部错误，请联系管理员或稍后重试`:r?.code===`NOT_FOUND`?t=`入院登记失败：关联的科室/床位信息不存在，请重新选择`:r?.message?t=r.message:n.response||(t=`网络异常，请检查网络连接后重试`)}catch{}V(t),l.error(t)}finally{el(!1)}},op=e=>{try{return new Date(e).toLocaleDateString(`zh-CN`,{year:`numeric`,month:`2-digit`,day:`2-digit`})}catch{return e}};if(W.length+H.length+$.length,lc)return _.jsx(`div`,{className:`bg-white rounded-lg p-6 shadow-sm`,children:_.jsx(dn,{})});let sp=W.length+H.length+$.length;return lc?_.jsx(`div`,{className:`bg-white rounded-lg p-6 shadow-sm`,children:_.jsx(dn,{})}):_.jsxs(`div`,{className:`space-y-4`,children:[_.jsxs(`div`,{className:`bg-white rounded-lg shadow-sm px-6 py-4 flex items-center justify-between`,children:[_.jsxs(`div`,{className:`flex items-center`,children:[_.jsx(ot,{className:`text-blue-600 mr-3`,size:22}),_.jsx(`h1`,{className:`text-xl font-bold text-slate-800`,children:`入院登记`})]}),_.jsx(`div`,{className:`flex items-center gap-4`,children:_.jsx(ee,{value:dl,onValueChange:eu,className:`w-auto`,children:_.jsxs(ie,{children:[_.jsxs(ut,{value:`pending`,className:`relative`,children:[`待入院申请`,sp>0&&_.jsx(`span`,{className:`ml-1.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1.5 bg-emerald-500 text-white text-[10px] font-medium rounded-full`,children:sp})]}),_.jsx(ut,{value:`admission`,children:`入院登记`})]})})})]}),tl&&_.jsx(`div`,{className:`bg-red-50 border border-red-200 text-red-700 px-4 py-2 rounded-lg text-sm`,children:tl}),sp>0&&_.jsxs(`div`,{className:`bg-amber-50 border border-amber-200 text-amber-800 px-4 py-3 rounded-lg text-sm flex items-center justify-between`,children:[_.jsxs(`div`,{className:`flex items-center gap-2`,children:[_.jsx(st,{size:18}),_.jsxs(`span`,{children:[`有 `,_.jsx(`span`,{className:`font-semibold`,children:sp}),` 位待入院患者待办理`,$.length>0&&_.jsxs(`span`,{className:`ml-2 text-amber-600`,children:[`（转住院 `,$.length,` 位）`]})]})]}),_.jsx(`button`,{type:`button`,onClick:()=>eu(`pending`),className:`text-amber-700 hover:text-amber-900 font-medium text-xs underline underline-offset-2`,children:`前往办理`})]}),dl===`pending`&&_.jsxs(`div`,{className:`bg-white rounded-lg shadow-sm overflow-hidden`,children:[_.jsxs(`div`,{className:`px-6 py-4 border-b border-slate-100 flex items-center justify-between`,children:[_.jsxs(`div`,{className:`flex items-center gap-2`,children:[_.jsx(et,{size:18,className:`text-emerald-600`}),_.jsx(`h2`,{className:`text-base font-semibold text-slate-800`,children:`待入院申请列表`})]}),_.jsx(`div`,{className:`flex items-center gap-2`,children:_.jsxs(`div`,{className:`relative`,children:[_.jsx(ce,{size:14,className:`absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400`}),_.jsx(p,{value:ol,onChange:e=>sl(e.target.value),placeholder:`搜索患者姓名`,className:`h-8 pl-8 w-56 text-sm`})]})})]}),_.jsx(`div`,{className:`px-6 py-4`,children:il?_.jsx(dn,{}):W.length===0&&H.length===0&&$.length===0?_.jsx(`div`,{className:`py-12 text-center text-slate-400 text-sm`,children:`暂无待入院申请`}):_.jsx(`div`,{className:`border border-slate-200 rounded-lg overflow-x-auto`,children:_.jsxs(`table`,{className:`w-full text-sm`,children:[_.jsx(`thead`,{className:`bg-slate-50`,children:_.jsxs(`tr`,{className:`text-slate-600`,children:[_.jsx(`th`,{className:`text-left px-3 py-2 font-medium`,children:`患者姓名`}),_.jsx(`th`,{className:`text-left px-3 py-2 font-medium`,children:`性别`}),_.jsx(`th`,{className:`text-left px-3 py-2 font-medium`,children:`年龄`}),_.jsx(`th`,{className:`text-left px-3 py-2 font-medium`,children:`申请科室`}),_.jsx(`th`,{className:`text-left px-3 py-2 font-medium`,children:`初步诊断`}),_.jsx(`th`,{className:`text-left px-3 py-2 font-medium`,children:`申请医生`}),_.jsx(`th`,{className:`text-left px-3 py-2 font-medium`,children:`申请时间`}),_.jsx(`th`,{className:`text-left px-3 py-2 font-medium`,children:`操作`})]})}),_.jsxs(`tbody`,{children:[W.map(e=>_.jsxs(`tr`,{className:`border-t border-slate-100 hover:bg-slate-50 transition-colors`,children:[_.jsx(`td`,{className:`px-3 py-2 text-slate-800 font-medium`,children:e.patientName}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600`,children:e.gender||`-`}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600`,children:a(e.age)}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600`,children:e.toDepartment||`-`}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600 max-w-[180px] truncate`,children:e.preliminaryDiagnosis||`-`}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600`,children:e.admittingDoctor||`-`}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600`,children:op(e.createdAt)}),_.jsx(`td`,{className:`px-3 py-2`,children:_.jsxs(`div`,{className:`flex items-center gap-2`,children:[_.jsx(`button`,{type:`button`,className:`px-3 py-1 bg-blue-600 text-white text-xs font-medium rounded hover:bg-blue-700 transition-colors`,onClick:()=>void cf(e),children:`办理入院`}),_.jsx(`button`,{type:`button`,className:`px-3 py-1 bg-white border border-slate-300 text-slate-600 text-xs font-medium rounded hover:bg-slate-50 transition-colors`,onClick:()=>void lf(e),children:`拒绝`})]})})]},e.id)),H.map(e=>_.jsxs(`tr`,{className:`border-t border-slate-100 hover:bg-slate-50 transition-colors bg-amber-50/30`,children:[_.jsxs(`td`,{className:`px-3 py-2 text-slate-800 font-medium`,children:[e.patientName,_.jsx(`span`,{className:`ml-1.5 text-[10px] text-amber-600 bg-amber-100 px-1.5 py-0.5 rounded`,children:`本地`})]}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600`,children:e.gender}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600`,children:a(e.age)}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600`,children:e.targetDepartment}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600 max-w-[180px] truncate`,children:e.diagnosis?dr(e.diagnosis):`-`}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600`,children:e.doctorName}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600`,children:op(e.createdAt)}),_.jsx(`td`,{className:`px-3 py-2`,children:_.jsxs(`div`,{className:`flex items-center gap-2`,children:[_.jsx(`button`,{type:`button`,className:`px-3 py-1 bg-blue-600 text-white text-xs font-medium rounded hover:bg-blue-700 transition-colors`,onClick:()=>{of(e),eu(`admission`)},children:`办理入院`}),_.jsxs(`button`,{type:`button`,className:`px-3 py-1 bg-white border border-slate-300 text-slate-600 text-xs font-medium rounded hover:bg-slate-50 transition-colors flex items-center gap-1`,onClick:()=>uf(e),children:[_.jsx(un,{size:12}),`打印`]}),_.jsxs(`button`,{type:`button`,className:`px-3 py-1 bg-white border border-red-300 text-red-600 text-xs font-medium rounded hover:bg-red-50 transition-colors flex items-center gap-1`,onClick:()=>od(e),"aria-label":`删除住院证`,children:[_.jsx(er,{size:12}),`删除`]})]})})]},e.id)),$.map(e=>_.jsxs(`tr`,{className:`border-t border-slate-100 hover:bg-slate-50 transition-colors bg-orange-50/30`,children:[_.jsxs(`td`,{className:`px-3 py-2 text-slate-800 font-medium`,children:[e.patientName,_.jsx(`span`,{className:`ml-1.5 text-[10px] text-orange-600 bg-orange-100 px-1.5 py-0.5 rounded`,children:`转住院`})]}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600`,children:e.gender}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600`,children:a(e.age)}),_.jsxs(`td`,{className:`px-3 py-2 text-slate-600`,children:[`来自：`,e.fromDepartment]}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600 max-w-[180px] truncate`,children:e.diagnosis?dr(e.diagnosis):`-`}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600`,children:e.fromDoctor}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600`,children:op(e.createdAt)}),_.jsx(`td`,{className:`px-3 py-2`,children:_.jsx(`button`,{type:`button`,className:`px-3 py-1 bg-blue-600 text-white text-xs font-medium rounded hover:bg-blue-700 transition-colors`,onClick:()=>{sf(e),eu(`admission`)},children:`办理入院`})})]},`transfer_${e.patientId}`))]})]})})})]}),dl===`admission`&&_.jsxs(`div`,{id:`admission-form-section`,className:`grid grid-cols-12 gap-4`,children:[_.jsxs(`div`,{className:`col-span-5 bg-white rounded-lg shadow-sm p-5`,children:[_.jsxs(`h2`,{className:`text-base font-semibold text-slate-800 mb-4 flex items-center`,children:[_.jsx(i,{size:18,className:`mr-2 text-blue-600`}),`选择门诊患者`]}),_.jsxs(`div`,{className:`mb-4`,children:[_.jsxs(`div`,{className:`flex items-center justify-between mb-1`,children:[_.jsx(`label`,{className:`text-sm text-slate-600`,children:`搜索患者`}),_.jsxs(`label`,{className:`text-xs text-slate-500 flex items-center gap-1 cursor-pointer`,children:[_.jsx(`input`,{type:`checkbox`,checked:no,onChange:e=>ro(e.target.checked),className:`w-3 h-3`}),`包含在院患者`]})]}),_.jsx(or,{value:eo,onChange:rf,items:nf,placeholder:`搜索患者姓名/病历号`})]}),_.jsxs(`div`,{className:`mb-4`,children:[_.jsx(`label`,{className:`block text-sm text-slate-600 mb-1`,children:`门诊科室`}),_.jsx(ar,{value:N,onChange:e=>da(e),placeholder:`请选择科室`,source:ta,allowCreate:!0})]}),ia?_.jsx(dn,{}):C.length===0?_.jsx(`div`,{className:`text-slate-400 text-center py-8 text-sm`,children:N?`暂无门诊患者`:`请先选择科室`}):_.jsx(`div`,{className:`border border-slate-200 rounded-lg overflow-hidden max-h-[480px] overflow-y-auto`,children:_.jsxs(`table`,{className:`w-full text-sm`,children:[_.jsx(`thead`,{className:`bg-slate-50 sticky top-0`,children:_.jsxs(`tr`,{className:`text-slate-600`,children:[_.jsx(`th`,{className:`text-left px-3 py-2 font-medium`,children:`姓名`}),_.jsx(`th`,{className:`text-left px-3 py-2 font-medium`,children:`性别`}),_.jsx(`th`,{className:`text-left px-3 py-2 font-medium`,children:`年龄`}),_.jsx(`th`,{className:`text-left px-3 py-2 font-medium`,children:`病历号`})]})}),_.jsx(`tbody`,{children:C.map(e=>_.jsxs(`tr`,{className:`border-t border-slate-100 cursor-pointer transition-colors ${j?.id===e.id?`bg-blue-50`:`hover:bg-slate-50`}`,onClick:()=>ef(e),children:[_.jsx(`td`,{className:`px-3 py-2 text-slate-800`,children:e.patientName}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600`,children:e.gender}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600`,children:e.age}),_.jsx(`td`,{className:`px-3 py-2 text-slate-600 font-mono text-xs`,children:e.recordNo})]},e.id))})]})})]}),_.jsxs(`div`,{className:`col-span-7 bg-white rounded-lg shadow-sm p-5`,children:[_.jsxs(`h2`,{className:`text-base font-semibold text-slate-800 mb-4 flex items-center`,children:[_.jsx(s,{size:18,className:`mr-2 text-blue-600`}),`入院信息`]}),_.jsxs(`div`,{className:`mb-5`,children:[_.jsxs(`div`,{className:`flex items-center justify-between mb-3 pb-2 border-b border-slate-100`,children:[_.jsx(`h3`,{className:`text-sm font-medium text-slate-700`,children:`患者基本信息`}),_.jsx(`button`,{type:`button`,className:`text-xs px-2 py-1 rounded border ${P?`border-blue-500 bg-blue-50 text-blue-700`:`border-slate-300 text-slate-600 hover:bg-slate-50`}`,onClick:()=>{let e=!P;io(e),e&&(M(null),to(``)),oo(``)},children:P?`已开启：新患者直接入院`:`＋ 新患者直接入院（免住院证）`})]}),_.jsxs(`div`,{className:`grid grid-cols-2 gap-4`,children:[_.jsxs(`div`,{children:[_.jsx(`label`,{className:`block text-sm text-slate-600 mb-1`,children:`姓名`}),_.jsx(`input`,{type:`text`,className:`w-full border border-slate-300 rounded-md px-3 py-2 text-sm ${P?`bg-white text-slate-900`:`bg-slate-50 text-slate-700`}`,value:P?ao:j?.patientName||``,onChange:e=>{P&&oo(e.target.value)},readOnly:!P,placeholder:P?`请输入患者姓名`:`从左侧选择患者`})]}),_.jsxs(`div`,{children:[_.jsx(`label`,{className:`block text-sm text-slate-600 mb-1`,children:`性别`}),_.jsxs(c,{value:os,onValueChange:z,children:[_.jsx(dt,{children:_.jsx(t,{placeholder:`请选择性别`})}),_.jsx(o,{children:m.map(e=>_.jsx(u,{value:e,children:e},e))})]}),us&&_.jsx(`div`,{className:`mt-2`,children:_.jsx(p,{value:ss,onChange:e=>B(e.target.value),placeholder:`请输入自定义性别描述`,className:`text-sm`})})]}),_.jsxs(`div`,{children:[_.jsx(`label`,{className:`block text-sm text-slate-600 mb-1`,children:`年龄`}),_.jsx(p,{type:`text`,value:cs,onChange:e=>ls(e.target.value),placeholder:`请输入年龄`,className:`text-sm`})]}),_.jsxs(`div`,{children:[_.jsx(`label`,{className:`block text-sm text-slate-600 mb-1`,children:`门诊号`}),_.jsx(`input`,{type:`text`,className:`w-full border border-slate-300 rounded-md px-3 py-2 text-sm bg-slate-50 text-slate-700 font-mono`,value:j?.recordNo||``,readOnly:!0})]})]})]}),_.jsxs(`div`,{className:`mb-5`,children:[_.jsx(`h3`,{className:`text-sm font-medium text-slate-700 mb-3 pb-2 border-b border-slate-100`,children:`入院信息`}),_.jsxs(`div`,{className:`grid grid-cols-2 gap-4`,children:[_.jsxs(`div`,{children:[_.jsxs(`label`,{className:`block text-sm text-slate-600 mb-1`,children:[`入院科室 `,_.jsx(`span`,{className:`text-red-500`,children:`*`})]}),_.jsx(ar,{value:w,onChange:e=>T(e),placeholder:`请选择科室`,source:`clinical`,allowCreate:!0})]}),_.jsxs(`div`,{children:[_.jsx(`label`,{className:`block text-sm text-slate-600 mb-1`,children:`病区`}),_.jsx(cr,{items:ca,value:E,onChange:e=>{D(e?.name||``),k(``),A(null)},searchKeys:[`name`],labelKey:`name`,valueKey:`name`,placeholder:w?`请选择病区`:`请先选择科室`,allowCreate:!0,onCreate:e=>{D(e),k(``),A(null)},renderItem:e=>{let t=e;return _.jsxs(`div`,{className:`flex items-center justify-between w-full`,children:[_.jsx(`span`,{children:t.name}),_.jsxs(`span`,{className:`text-xs text-slate-400`,children:[`床位：`,t.availableBeds,`/`,t.totalBeds]})]})},disabled:!w})]}),_.jsxs(`div`,{children:[_.jsx(`label`,{className:`block text-sm text-slate-600 mb-1`,children:`床位`}),_.jsx(ir,{value:O,onChange:af,department:x.find(e=>e.id===w)?.name,items:tf,selfPatientId:j?.id,onlyEmpty:!1,placeholder:E?`请选择床位`:`请先选择病区`,allowCreate:!0,disabled:!E}),nl&&_.jsxs(`div`,{className:`text-xs text-red-600 mt-1 flex items-center gap-1`,children:[_.jsx(st,{size:12}),nl]}),w&&!nl&&tf.length===0&&_.jsx(`div`,{className:`text-xs text-slate-500 mt-1`,children:`该病区暂无可用空床`})]}),_.jsxs(`div`,{children:[_.jsx(`label`,{className:`block text-sm text-slate-600 mb-1`,children:`入院途径`}),_.jsxs(c,{value:rc,onValueChange:ic,children:[_.jsx(dt,{children:_.jsx(t,{placeholder:`请选择入院途径`})}),_.jsx(o,{children:oi.map(e=>_.jsx(u,{value:e,children:e},e))})]})]}),_.jsxs(`div`,{children:[_.jsx(`label`,{className:`block text-sm text-slate-600 mb-1`,children:`主治医师`}),_.jsx(sr,{value:ds?.id||``,onChange:ec,deptFilter:`全部科室`,preferredDept:x.find(e=>e.id===w)?.name,placeholder:w?`搜索并选择医师（默认全院医师库）`:`请先选择科室`,disabled:!w,allowCreate:!0})]}),_.jsxs(`div`,{children:[_.jsx(`label`,{className:`block text-sm text-slate-600 mb-1`,children:`护理级别`}),_.jsxs(c,{value:tc,onValueChange:nc,children:[_.jsx(dt,{children:_.jsx(t,{})}),_.jsxs(o,{children:[_.jsx(u,{value:`特级`,children:`特级护理`}),_.jsx(u,{value:`一级`,children:`一级护理`}),_.jsx(u,{value:`二级`,children:`二级护理`}),_.jsx(u,{value:`三级`,children:`三级护理`})]})]})]}),id&&(()=>{let e=$.find(e=>e.patientId===id);return e?.diagnosis?_.jsx(`div`,{className:`col-span-2`,children:_.jsxs(`div`,{className:`bg-blue-50 border border-blue-200 rounded-md px-3 py-2 mb-2 flex items-start gap-2`,children:[_.jsx(et,{size:14,className:`text-blue-600 mt-0.5 flex-shrink-0`}),_.jsxs(`div`,{className:`text-xs text-blue-800`,children:[_.jsx(`span`,{className:`font-medium`,children:`门诊诊断：`}),_.jsx(`span`,{children:e.diagnosis}),_.jsxs(`span`,{className:`ml-2 text-blue-500`,children:[`（来自 `,e.fromDepartment,` / `,e.fromDoctor,`）`]})]})]})}):null})(),_.jsxs(`div`,{className:`col-span-2`,children:[_.jsxs(`label`,{className:`mb-1 flex items-center justify-between text-sm text-slate-600`,children:[_.jsx(`span`,{children:`入院诊断`}),_.jsx(`span`,{className:`text-[11px] text-slate-400`,children:`第1条作为主要诊断，其余为其他诊断；第1条决定病案首页「主要诊断」`})]}),_.jsx(cr,{items:sc,value:I.map(e=>e.key),onChange:cc,searchKeys:[`name`,`code`],labelKey:`name`,valueKey:`key`,subLabelKey:`code`,placeholder:`搜索诊断名称或ICD编码，如：高血压、糖尿病、F32、I10`,multiple:!0,showChips:!0,allowCreate:!0,onCreate:e=>{let t={key:`custom-${Date.now()}-${e}`,name:e,code:``};lo(e=>[...e,t]),L(e=>[...e,t])},renderItem:(e,t)=>_.jsx(`span`,{className:`text-sm font-medium text-slate-800 truncate`,children:e.name})}),I.length>0&&_.jsxs(`div`,{className:`mt-2 rounded-md border border-slate-200 bg-slate-50 px-3 py-2 text-xs leading-relaxed`,children:[_.jsxs(`div`,{children:[_.jsx(`span`,{className:`text-slate-500`,children:`主要诊断：`}),_.jsx(`span`,{className:`font-medium text-orange-700`,children:I[0]?.name})]}),_.jsxs(`div`,{className:`mt-0.5`,children:[_.jsx(`span`,{className:`text-slate-500`,children:`其他诊断：`}),_.jsx(`span`,{className:`text-slate-700`,children:I.slice(1).map(e=>e.name).join(`、`)||`无`})]})]})]}),_.jsxs(`div`,{className:`col-span-2`,children:[_.jsx(`label`,{className:`block text-sm text-slate-600 mb-1`,children:`住院原因`}),_.jsx(ur,{value:ns,onChange:e=>rs(e.target.value),placeholder:`请输入住院原因`})]}),_.jsxs(`div`,{children:[_.jsx(`label`,{className:`block text-sm text-slate-600 mb-1`,children:`预交金（元）`}),_.jsx(`input`,{type:`number`,className:`w-full border border-slate-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500`,value:ac,onChange:e=>oc(e.target.value),placeholder:`0.00`})]})]})]}),_.jsx(`div`,{className:`flex justify-end pt-3 border-t border-slate-100 overflow-x-auto no-scrollbar`,children:_.jsxs(`button`,{type:`button`,className:`px-6 py-2 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center whitespace-nowrap flex-shrink-0`,onClick:()=>void ap(),disabled:dc,children:[dc?`提交中...`:`确认入院登记`,_.jsx(ae,{size:16,className:`ml-2`})]})})]})]}),_.jsx(nn,{open:tu,onOpenChange:nu,children:_.jsxs(ct,{className:`sm:max-w-3xl max-h-[90vh] overflow-y-auto`,children:[_.jsx(sn,{children:_.jsxs(rt,{className:`text-lg text-center flex items-center justify-center gap-2`,children:[_.jsx(un,{size:18}),`打印住院证`]})}),_.jsxs(`div`,{className:`py-2`,style:{paddingBottom:`96px`},children:[_.jsxs(`div`,{className:`flex items-center justify-end gap-2 mb-3 pr-2`,children:[_.jsx(`label`,{className:`text-sm text-slate-600 cursor-pointer select-none`,htmlFor:`cert-stamp-toggle`,children:`是否盖章`}),_.jsx(`button`,{type:`button`,id:`cert-stamp-toggle`,role:`switch`,"aria-checked":J,onClick:()=>iu(!J),className:`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${J?`bg-blue-600`:`bg-slate-300`}`,children:_.jsx(`span`,{className:`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${J?`translate-x-5`:`translate-x-0.5`}`})})]}),q&&_.jsx(`div`,{id:`hospital-cert-print-area`,"data-no-export-padding":!0,style:{width:`210mm`,padding:`18mm 20mm`,margin:`0 auto`,boxSizing:`border-box`,background:`#fff`},children:_.jsx(lr,{data:q,embedded:!0,stamped:J})})]}),_.jsxs(an,{className:`flex-nowrap overflow-x-auto no-scrollbar`,children:[_.jsx(`button`,{type:`button`,onClick:()=>nu(!1),className:`px-4 py-2 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors whitespace-nowrap flex-shrink-0`,children:`关闭`}),_.jsxs(`button`,{type:`button`,onClick:()=>{let e=H.find(e=>e.id===q?.id);e&&df(e)},className:`px-4 py-2 text-sm bg-slate-500 text-white rounded hover:bg-slate-600 transition-colors flex items-center gap-1.5 whitespace-nowrap flex-shrink-0`,children:[_.jsx(tr,{size:16}),`编辑`]}),_.jsxs(`button`,{type:`button`,onClick:()=>ui(!0),className:`px-4 py-2 text-sm bg-slate-600 text-white rounded hover:bg-slate-700 transition-colors flex items-center gap-1.5 whitespace-nowrap flex-shrink-0`,children:[_.jsx(nt,{size:16}),`查看`]}),_.jsxs(`button`,{type:`button`,onClick:rp,className:`px-4 py-2 text-sm bg-emerald-600 text-white rounded hover:bg-emerald-700 transition-colors flex items-center gap-1.5 whitespace-nowrap flex-shrink-0`,children:[_.jsx(et,{size:16}),`导出Word`]}),_.jsxs(`button`,{type:`button`,onClick:np,className:`px-4 py-2 text-sm bg-blue-600 text-white rounded hover:bg-blue-700 transition-colors flex items-center gap-1.5 whitespace-nowrap flex-shrink-0`,children:[_.jsx(un,{size:16}),`打印住院证`]})]})]})}),_.jsx(nn,{open:au,onOpenChange:ou,children:_.jsxs(ct,{className:`sm:max-w-3xl max-h-[90vh] overflow-y-auto`,children:[_.jsx(sn,{children:_.jsxs(rt,{className:`text-lg flex items-center gap-2`,children:[_.jsx(tr,{size:18,className:`text-blue-600`}),`编辑住院证`]})}),_.jsxs(`div`,{className:`space-y-4 py-2`,children:[_.jsxs(`div`,{className:`grid grid-cols-2 gap-3`,children:[_.jsxs(`div`,{children:[_.jsx(h,{className:`text-xs`,children:`患者姓名`}),_.jsx(p,{className:`h-9 text-sm bg-slate-50`,value:Y?.patientName||``,readOnly:!0})]}),_.jsxs(`div`,{children:[_.jsx(h,{className:`text-xs`,children:`性别 / 年龄`}),_.jsx(p,{className:`h-9 text-sm bg-slate-50`,value:`${Y?.gender||``} / ${a(Y?.age)}`,readOnly:!0})]})]}),_.jsxs(`div`,{children:[_.jsx(h,{className:`text-sm text-slate-700 mb-1.5 block`,children:`入院诊断`}),_.jsx(ur,{value:X.diagnosis,onChange:e=>Z(t=>({...t,diagnosis:e.target.value})),rows:2,placeholder:`请输入入院诊断`,className:`text-sm`})]}),_.jsxs(`div`,{className:`grid grid-cols-2 gap-3`,children:[_.jsxs(`div`,{children:[_.jsx(h,{className:`text-sm text-slate-700 mb-1.5 block`,children:`拟收科室`}),_.jsx(p,{className:`h-9 text-sm`,value:X.targetDepartment,onChange:e=>Z(t=>({...t,targetDepartment:e.target.value})),placeholder:`请输入拟收科室`})]}),_.jsxs(`div`,{children:[_.jsx(h,{className:`text-sm text-slate-700 mb-1.5 block`,children:`病区`}),_.jsx(p,{className:`h-9 text-sm`,value:X.targetWard,onChange:e=>Z(t=>({...t,targetWard:e.target.value})),placeholder:`请输入病区名称`})]})]}),_.jsxs(`div`,{children:[_.jsx(h,{className:`text-sm text-slate-700 mb-1.5 block`,children:`入院原因`}),_.jsx(ur,{value:X.admissionReason,onChange:e=>Z(t=>({...t,admissionReason:e.target.value})),rows:2,placeholder:`请输入入院原因`,className:`text-sm`})]}),_.jsxs(`div`,{children:[_.jsx(h,{className:`text-sm text-slate-700 mb-1.5 block`,children:`医师意见`}),_.jsx(ur,{value:X.doctorSuggestion,onChange:e=>Z(t=>({...t,doctorSuggestion:e.target.value})),rows:3,placeholder:`请输入医师意见`,className:`text-sm`})]}),_.jsxs(`div`,{children:[_.jsx(h,{className:`text-sm text-slate-700 mb-1.5 block`,children:`开单医师`}),_.jsx(p,{className:`h-9 text-sm`,value:X.doctorName,onChange:e=>Z(t=>({...t,doctorName:e.target.value})),placeholder:`请输入医师姓名`})]})]}),_.jsxs(an,{className:`flex-nowrap overflow-x-auto no-scrollbar`,children:[_.jsx(tn,{variant:`outline`,onClick:()=>ou(!1),className:`btn-nowrap`,children:`取消`}),_.jsx(tn,{onClick:()=>void ep(),disabled:cu,className:`btn-nowrap`,children:cu?`保存中...`:`保存修改`})]})]})}),_.jsx(nn,{open:uu,onOpenChange:Q,children:_.jsxs(ct,{className:`max-w-md`,children:[_.jsx(sn,{children:_.jsxs(rt,{className:`flex items-center gap-2`,children:[_.jsx(st,{className:`w-5 h-5 text-red-500`}),`确认删除`]})}),_.jsxs(`div`,{className:`py-2`,children:[_.jsxs(`p`,{className:`text-sm text-slate-600`,children:[`确认删除患者`,` `,_.jsx(`span`,{className:`font-medium text-slate-900`,children:du?.patientName}),` `,`的住院证？`]}),_.jsxs(`p`,{className:`text-xs text-slate-400 mt-2`,children:[`拟收科室：`,du?.targetDepartment]}),_.jsx(`p`,{className:`text-xs text-red-500 mt-3`,children:`删除后无法恢复。`})]}),_.jsxs(an,{className:`flex-nowrap overflow-x-auto no-scrollbar`,children:[_.jsx(`button`,{type:`button`,onClick:()=>Q(!1),disabled:td,className:`px-4 py-2 text-sm border border-slate-300 text-slate-700 rounded hover:bg-slate-50 transition-colors disabled:opacity-50 whitespace-nowrap flex-shrink-0`,children:`取消`}),_.jsxs(`button`,{type:`button`,onClick:()=>void sd(),disabled:td,className:`px-4 py-2 text-sm bg-red-600 text-white rounded hover:bg-red-700 transition-colors disabled:opacity-50 flex items-center gap-1.5 whitespace-nowrap flex-shrink-0`,children:[_.jsx(er,{size:14}),td?`删除中...`:`确认删除`]})]})]})}),li&&_.jsxs(`div`,{className:`fixed inset-0 z-50 bg-slate-900/80 flex flex-col items-center justify-center p-4`,children:[_.jsx(`div`,{className:`w-full max-w-4xl flex justify-end mb-2`,children:_.jsxs(`button`,{type:`button`,onClick:()=>ui(!1),className:`inline-flex items-center gap-1.5 px-3 py-1.5 bg-white/10 text-white text-sm rounded-md hover:bg-white/20 transition-colors`,children:[_.jsx(ln,{size:14}),`关闭`]})}),_.jsx(`div`,{className:`flex-1 w-full max-w-4xl bg-white rounded-lg shadow-2xl overflow-hidden`,children:_.jsx(`iframe`,{title:`住院证预览`,className:`w-full h-full border-0`,style:{minHeight:`calc(100vh - 120px)`},srcDoc:tp()})})]})]})}export{b as default};

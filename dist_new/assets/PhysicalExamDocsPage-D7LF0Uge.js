@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-td-ng3Nc.js";import{Pl as t}from"./index-NEIkKTGf.js";var n=t();function r(){return n.jsx(e,{title:`健康体检文书`,docIds:[200,201],basePath:`/hospital/physical-exam/docs`,showCategoryTabs:!1})}export{r as default};

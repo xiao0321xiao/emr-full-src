@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-td-ng3Nc.js";import{Pl as t}from"./index-NEIkKTGf.js";var n=t();function r(){return n.jsx(e,{title:`病案信息文书`,categories:[`信息病案`],basePath:`/hospital/medical-records/docs`,showCategoryTabs:!1})}export{r as default};

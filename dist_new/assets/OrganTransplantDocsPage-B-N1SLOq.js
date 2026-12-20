@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-td-ng3Nc.js";import{Pl as t}from"./index-NEIkKTGf.js";var n=t();function r(){return n.jsx(e,{title:`器官移植文书`,docIds:[216,217],basePath:`/hospital/organ-transplant/docs`,showCategoryTabs:!1})}export{r as default};

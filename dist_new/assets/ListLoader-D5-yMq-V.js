@@ -1,0 +1,1 @@
+import{An as e,Pl as t}from"./index-NEIkKTGf.js";var n=t(),r=({text:t=`加载中...`})=>n.jsxs(`div`,{className:`py-12 flex flex-col items-center gap-2`,children:[n.jsx(e,{className:`w-6 h-6 text-blue-500`}),n.jsx(`span`,{className:`text-sm text-slate-400`,children:t})]});export{r as t};
