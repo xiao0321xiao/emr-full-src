@@ -58,21 +58,21 @@ const MonitorSeal = ({ style }: { style?: React.CSSProperties }) => (
   <div
     style={{
       position: 'absolute',
-      width: 78,
-      height: 44,
+      width: 86,
+      height: 48,
       borderRadius: '50%',
-      border: `1.4px solid ${RED}`,
+      border: `1.5px solid ${RED}`,
       display: 'flex',
       alignItems: 'center',
       justifyContent: 'center',
       color: RED,
-      opacity: 0.88,
+      opacity: 0.8,
       transform: 'rotate(-6deg)',
       ...style,
     }}
   >
     <div style={{ position: 'absolute', inset: 3, borderRadius: '50%', border: `0.7px solid ${RED}`, opacity: 0.7 }} />
-    <div style={{ fontSize: 7.4, letterSpacing: 0.6, lineHeight: 1.35, textAlign: 'center' }}>
+    <div style={{ fontSize: 8, letterSpacing: 0.4, lineHeight: 1.3, textAlign: 'center' }}>
       财政部
       <br />
       监制
@@ -86,10 +86,10 @@ const ChargeSeal = ({ style, id }: { style?: React.CSSProperties; id: string }) 
   return (
     <svg width={98} height={98} viewBox="0 0 100 100" style={{ position: 'absolute', opacity: 0.72, transform: 'rotate(-8deg)', ...style }}>
       <defs>
-        <path id={arcId} d="M 50,50 m -37,0 a 37,37 0 1,1 74,0" fill="none" />
+        <path id={arcId} d="M 50,50 m -39,0 a 39,39 0 1,1 78,0" fill="none" />
       </defs>
       <circle cx="50" cy="50" r="48" fill="none" stroke={RED} strokeWidth="2.2" />
-      <text fill={RED} fontSize="6.4" letterSpacing="0.2" fontFamily='"SimHei","Microsoft YaHei",sans-serif'>
+      <text fill={RED} fontSize="5.8" letterSpacing="0" fontFamily='"SimHei","Microsoft YaHei",sans-serif'>
         <textPath href={`#${arcId}`} startOffset="50%" textAnchor="middle">奶龙国奶蛙市第一人民医院</textPath>
       </text>
       <text x="50" y="53" textAnchor="middle" fill={RED} fontSize="8.6" letterSpacing="0.5" fontFamily='"SimHei","Microsoft YaHei",sans-serif'>
@@ -160,15 +160,19 @@ export function MedicalInvoice({ patientName, dateText, invoiceNo, payee, items 
   const right = rows.slice(half);
   const cell = (extra?: React.CSSProperties): React.CSSProperties => ({
     borderRight: LINE,
-    padding: '3px 5px',
-    fontSize: 9.2,
-    lineHeight: 1.55,
+    padding: '3px 4px',
+    fontSize: 9,
+    lineHeight: 1.6,
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
     ...extra,
   });
   const lastCell = (extra?: React.CSSProperties): React.CSSProperties => ({
-    padding: '3px 5px',
-    fontSize: 9.2,
-    lineHeight: 1.55,
+    padding: '3px 4px',
+    fontSize: 9,
+    lineHeight: 1.6,
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
     ...extra,
   });
   return (
@@ -209,13 +213,13 @@ export function MedicalInvoice({ patientName, dateText, invoiceNo, payee, items 
         <thead>
           <tr style={{ borderTop: LINE, borderBottom: LINE }}>
             <td style={{ ...cell() }}>项目名称</td>
-            <td style={{ ...cell(), textAlign: 'center' }}>数量/单位</td>
-            <td style={{ ...cell(), textAlign: 'center' }}>金额（元）</td>
-            <td style={{ ...cell({ textAlign: 'center', fontSize: 7.6, padding: '3px 0', whiteSpace: 'nowrap' }) }}>备注</td>
+            <td style={{ ...cell({ textAlign: 'center', fontSize: 8, padding: '3px 1px' }) }}>数量/单位</td>
+            <td style={{ ...cell({ textAlign: 'center', fontSize: 8, padding: '3px 1px' }) }}>金额（元）</td>
+            <td style={{ ...cell({ textAlign: 'center', fontSize: 7.6, padding: '3px 0' }) }}>备注</td>
             <td style={{ ...cell() }}>项目名称</td>
-            <td style={{ ...cell(), textAlign: 'center' }}>数量/单位</td>
-            <td style={{ ...cell(), textAlign: 'center' }}>金额（元）</td>
-            <td style={lastCell({ textAlign: 'center', fontSize: 7.6, whiteSpace: 'nowrap' })}>备注</td>
+            <td style={{ ...cell({ textAlign: 'center', fontSize: 8, padding: '3px 1px' }) }}>数量/单位</td>
+            <td style={{ ...cell({ textAlign: 'center', fontSize: 8, padding: '3px 1px' }) }}>金额（元）</td>
+            <td style={lastCell({ textAlign: 'center', fontSize: 7.6, padding: '3px 0' })}>备注</td>
           </tr>
         </thead>
         <tbody>
@@ -294,7 +298,7 @@ export function MedicalInvoice({ patientName, dateText, invoiceNo, payee, items 
         </div>
       </div>
 
-      <ChargeSeal id="medical" style={{ left: 2, bottom: 24 }} />
+      <ChargeSeal id="medical" style={{ left: 2, bottom: 8 }} />
     </div>
   );
 }
