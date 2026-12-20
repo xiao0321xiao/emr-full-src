@@ -56,6 +56,7 @@ function entryToItem(entry: SurgeryEntry): SurgeryItem {
     chapterCode: '',
     system: entry.system,
     grade: (entry.grade as '一级' | '二级' | '三级' | '四级') || '一级',
+    price: entry.price,
     aliases: [],
   };
 }

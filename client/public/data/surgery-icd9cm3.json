@@ -153200,6 +153200,17 @@
 "source": "main"
 },
 {
+"code": "94.2703",
+"name": "无抽搐电休克治疗[MECT]",
+"chapter": "与精神有关的操作",
+"chapterCode": "87-99",
+"level": "细目",
+"class": "操作",
+"pinyin": "wccdxkzl",
+"source": "main",
+"price": 1200
+},
+{
 "code": "94.29",
 "name": "其他精神病学躯体疗法",
 "chapter": "与精神有关的操作",
