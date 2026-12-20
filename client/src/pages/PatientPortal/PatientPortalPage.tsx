@@ -2307,7 +2307,9 @@ export default function PatientPortalPage() {
             id: `RX-${item.id}`,
             patientName: item.patientName || patient?.name || '',
             fee: portalPrescriptionAmount(item),
-            regTime: String((item as unknown as Record<string, unknown>).paidAt || (item as unknown as Record<string, unknown>).updatedAt || item.createdAt || '').replace('T', ' ').slice(0, 19),
+            /* 保留完整 ISO 时间（含 Z/时区），交给 formatPaymentTime 转本地时区；
+               之前截成 "YYYY-MM-DD HH:mm:ss" 会丢掉时区，凌晨缴费被显示成前一天 */
+            regTime: String((item as unknown as Record<string, unknown>).paidAt || (item as unknown as Record<string, unknown>).updatedAt || item.createdAt || ''),
             status: '已缴费',
             source: 'prescription' as const,
             prescriptionId: item.id,
