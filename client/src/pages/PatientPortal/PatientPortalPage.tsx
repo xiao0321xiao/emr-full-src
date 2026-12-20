@@ -1149,6 +1149,14 @@ export default function PatientPortalPage() {
   const [activeService, setActiveService] = useState<string | null>(null);
   /* 从患者端各入口进互联网医院时指定的服务（在线咨询→图文咨询；home=进专区首页） */
   const [ihEntryService, setIhEntryService] = useState<'consult' | 'followup' | 'video' | 'home'>('home');
+  /* 底部「就诊记录」直接进互联网医院的就诊记录整页，其它入口保持各自默认页 */
+  const [ihEntryView, setIhEntryView] = useState<'records' | undefined>(undefined);
+  /* 底部「就诊记录」统一落到互联网医院的就诊记录整页（线上问诊/视频诊疗/团队问诊/退号记录） */
+  const openVisitRecords = () => {
+    setIhEntryView('records');
+    setIhEntryService('home');
+    setView('internet-hospital');
+  };
   const [serviceValues, setServiceValues] = useState<Record<string, string>>({});
   /* 病历复印（按参考录屏：申请须知 → 复印申请单 → 预约详情/缴费） */
   const [copyForm, setCopyForm] = useState({
@@ -2973,22 +2981,18 @@ export default function PatientPortalPage() {
           </main>
 
           <nav className="fixed bottom-0 left-1/2 z-30 w-full max-w-[460px] -translate-x-1/2 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-            <div className="grid grid-cols-4">
+            <div className="grid grid-cols-3">
               <button type="button" className="flex flex-col items-center gap-1 py-2" style={{ color: TEAL }}>
                 <Home size={22} />
                 <span className="text-[11px] font-medium">首页</span>
               </button>
-              <button type="button" onClick={() => setView('visits')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
+              <button type="button" onClick={openVisitRecords} className="flex flex-col items-center gap-1 py-2 text-slate-400">
                 <ClipboardList size={22} />
-                <span className="text-[11px]">就诊查询</span>
-              </button>
-              <button type="button" onClick={() => setView('hospital')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
-                <Building2 size={22} />
-                <span className="text-[11px]">医院信息</span>
+                <span className="text-[11px]">就诊记录</span>
               </button>
               <button type="button" onClick={() => setView('profile')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
                 <UserRound size={22} />
-                <span className="text-[11px]">个人中心</span>
+                <span className="text-[11px]">我的</span>
               </button>
             </div>
           </nav>
@@ -6181,22 +6185,18 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
             </section>
           </main>
           <nav className="fixed bottom-0 left-1/2 z-30 w-full max-w-[460px] -translate-x-1/2 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-            <div className="grid grid-cols-4">
+            <div className="grid grid-cols-3">
               <button type="button" onClick={() => setView('home')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
                 <Home size={21} />
                 <span className="text-[10px]">首页</span>
               </button>
               <button type="button" className="flex flex-col items-center gap-1 py-2" style={{ color: TEAL }}>
                 <ClipboardList size={21} />
-                <span className="text-[10px] font-medium">就诊查询</span>
-              </button>
-              <button type="button" onClick={() => setView('hospital')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
-                <MapPin size={21} />
-                <span className="text-[10px]">医院信息</span>
+                <span className="text-[10px] font-medium">就诊记录</span>
               </button>
               <button type="button" onClick={() => setView('profile')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
                 <UserRound size={21} />
-                <span className="text-[10px]">个人中心</span>
+                <span className="text-[10px]">我的</span>
               </button>
             </div>
           </nav>
@@ -6213,6 +6213,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
         onOpenReports={() => openReports('internet-hospital')}
         onOpenPrescriptions={() => openPrescriptions('internet-hospital')}
         initialService={ihEntryService === 'home' ? undefined : ihEntryService}
+        initialView={ihEntryView}
       />
     );
   }
@@ -6267,18 +6268,15 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
           </div>
         </div>
         <nav className="fixed bottom-0 left-1/2 z-30 w-full max-w-[460px] -translate-x-1/2 border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)]">
-          <div className="grid grid-cols-4">
+          <div className="grid grid-cols-3">
             <button type="button" onClick={() => setView('home')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
               <Home size={21} /><span className="text-[10px]">首页</span>
             </button>
-            <button type="button" onClick={() => setView('visits')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
-              <ClipboardList size={21} /><span className="text-[10px]">就诊查询</span>
-            </button>
-            <button type="button" onClick={() => setView('hospital')} className="flex flex-col items-center gap-1 py-2" style={{ color: TEAL }}>
-              <MapPin size={21} /><span className="text-[10px] font-medium">医院信息</span>
+            <button type="button" onClick={openVisitRecords} className="flex flex-col items-center gap-1 py-2 text-slate-400">
+              <ClipboardList size={21} /><span className="text-[10px]">就诊记录</span>
             </button>
             <button type="button" onClick={() => setView('profile')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
-              <UserRound size={21} /><span className="text-[10px]">个人中心</span>
+              <UserRound size={21} /><span className="text-[10px]">我的</span>
             </button>
           </div>
         </nav>
@@ -6468,18 +6466,15 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
           </div>
         </div>
         <nav className="fixed bottom-0 left-1/2 z-30 w-full max-w-[460px] -translate-x-1/2 border-t border-slate-200 bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur">
-          <div className="grid grid-cols-4">
+          <div className="grid grid-cols-3">
             <button type="button" onClick={() => setView('home')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
               <Hospital size={21} /><span className="text-[10px]">首页</span>
             </button>
-            <button type="button" onClick={() => setView('visits')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
-              <ClipboardList size={21} /><span className="text-[10px]">就诊查询</span>
-            </button>
-            <button type="button" onClick={() => setView('hospital')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
-              <MapPin size={21} /><span className="text-[10px]">医院信息</span>
+            <button type="button" onClick={openVisitRecords} className="flex flex-col items-center gap-1 py-2 text-slate-400">
+              <ClipboardList size={21} /><span className="text-[10px]">就诊记录</span>
             </button>
             <button type="button" className="flex flex-col items-center gap-1 py-2" style={{ color: TEAL }}>
-              <UserRound size={21} /><span className="text-[10px] font-medium">个人中心</span>
+              <UserRound size={21} /><span className="text-[10px] font-medium">我的</span>
             </button>
           </div>
         </nav>
