@@ -75,7 +75,7 @@ import icPathology from '@client/src/assets/patient-portal/ic-pathology.png';
 import icPrescription from '@client/src/assets/patient-portal/ic-prescription.png';
 import { ADD_CARD_MASCOT_DATA_URI as addCardMascot } from '@client/src/assets/patient-portal/add-card-mascot-data';
 import { HEALTH_CARD_FACE_DATA_URI as healthCardFace } from '@client/src/assets/patient-portal/health-card-face-data';
-import { MedicalInvoice } from './InvoiceTemplates';
+import { InvoiceImageCard } from './InvoiceImageCard';
 import InvoiceVerifyPage from './InvoiceVerifyPage';
 import { buildPortalInvoices, encodeInvoicePayload, type PortalInvoice } from './invoice-builder';
 import labWatermark from '@client/src/assets/patient-portal/lab-watermark.png';
@@ -2687,7 +2687,7 @@ export default function PatientPortalPage() {
                 tabIndex={0}
                 onKeyDown={() => undefined}
               >
-                <MedicalInvoice
+                <InvoiceImageCard
                   invoice={detailItem}
                   patientName={invoiceName}
                   payerIdMasked={payerIdMasked}
@@ -2715,7 +2715,7 @@ export default function PatientPortalPage() {
                 </div>
                 <div style={{ flex: 1, overflow: 'auto', padding: '0 8px 24px' }} onClick={(event) => event.stopPropagation()} role="presentation">
                   <div style={{ width: '100%', background: '#fff' }}>
-                    <MedicalInvoice
+                    <InvoiceImageCard
                       invoice={detailItem}
                       patientName={invoiceName}
                       payerIdMasked={payerIdMasked}

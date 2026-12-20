@@ -69,7 +69,7 @@ const MonitorSeal = ({ style }: { style?: React.CSSProperties }) => (
       <path id="fiscal-seal-arc-bottom" d="M 16,44 A 66,33 0 0 0 148,44" fill="none" />
     </defs>
     <ellipse cx="82" cy="44" rx="79" ry="42.5" fill="none" stroke="#c8161d" strokeWidth="3.2" />
-    <ellipse cx="82" cy="44" rx="74.5" ry="38" fill="none" stroke="#c8161d" strokeWidth="2.4" />
+    <ellipse cx="82" cy="44" rx="75" ry="38.5" fill="none" stroke="#c8161d" strokeWidth="2.8" />
     <text
       fill="#c8161d"
       fontSize="9.6"
@@ -83,11 +83,11 @@ const MonitorSeal = ({ style }: { style?: React.CSSProperties }) => (
     </text>
     <text
       x="82"
-      y="52"
+      y="53"
       textAnchor="middle"
       fill="#c8161d"
-      fontSize="14"
-      letterSpacing="3"
+      fontSize="15"
+      letterSpacing="2"
       fontWeight="700"
       fontFamily='"SimHei","Microsoft YaHei",sans-serif'
     >
@@ -217,7 +217,7 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
           >
             奶蛙市医疗门诊收费票据（电子）
           </div>
-          <MonitorSeal style={{ left: '50%', top: 4, transform: 'translateX(-50%)', zIndex: 2 }} />
+          <MonitorSeal style={{ left: 368, top: 4, zIndex: 2 }} />
           <div style={{ position: 'absolute', right: 0, top: 0, width: 132, height: 132, background: '#ffffff' }}>
             <QRCodeSVG value={verifyUrl} size={132} level="L" bgColor="#ffffff" fgColor="#111111" />
           </div>
