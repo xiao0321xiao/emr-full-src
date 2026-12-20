@@ -267,8 +267,9 @@ export function defaultRecordHomeValues(p?: RecordHomePatientLike | null): Recor
     const w = wardRaw || deptRaw;
     if (!w) return '';
     const wp = wardPart(w);
-    if (wp) return deptOnlyName(w) ? w : `${deptName}${wp}`;
-    return deptName || w;
+    /* 病房栏只写病区名（如「临床心理一病区」），科别已单独记在入院/出院科别栏，不再重复拼接 */
+    if (wp) return wp;
+    return deptOnlyName(w) ? '' : w;
   })();
   const diagnosisSource = String(
     p?.dischargeDiagnosis || p?.admissionDiagnosis || p?.outpatientDiagnosis || p?.diagnosis || '',

@@ -1070,6 +1070,9 @@ export default function PatientPortalPage() {
   const [doctorBackView, setDoctorBackView] = useState<'doctors' | 'doctor-intro' | 'departments' | 'schedule-query'>('doctors');
   /* 缴费记录从哪个页面点进来，返回就回到那个页面（首页常驻入口 / 个人中心） */
   const [paymentsBackView, setPaymentsBackView] = useState<PortalView>('profile');
+  /* 报告查询 / 我的处方同理：从互联网医院进来，返回就回互联网医院首页，不跳回患者端首页 */
+  const [reportsBackView, setReportsBackView] = useState<PortalView>('home');
+  const [prescriptionsBackView, setPrescriptionsBackView] = useState<PortalView>('home');
   const [introDept, setIntroDept] = useState<PortalDepartment | null>(null);
   const [introDoctor, setIntroDoctor] = useState<Doctor | null>(null);
   const [deptMapBuilding, setDeptMapBuilding] = useState(DEPT_MAP_BUILDINGS[0].name);
@@ -1769,7 +1772,8 @@ export default function PatientPortalPage() {
     }
   };
 
-  const openReports = () => {
+  const openReports = (backTo: PortalView = 'home') => {
+    setReportsBackView(backTo);
     setView('reports');
     setReportsLoading(true);
     setReportQuery('');
@@ -1853,7 +1857,8 @@ export default function PatientPortalPage() {
     setReportQuery('');
   };
 
-  const openPrescriptions = () => {
+  const openPrescriptions = (backTo: PortalView = 'home') => {
+    setPrescriptionsBackView(backTo);
     setView('prescriptions');
     setPrescriptionsLoading(true);
     api.listPrescriptions({ page: 1, pageSize: 100, patientName: patient?.name })
@@ -2492,7 +2497,7 @@ export default function PatientPortalPage() {
               {[
                 { label: '预约挂号', image: icAppoint, action: openRegistration },
                 { label: '门诊缴费', image: icPay, action: openPaymentCenter },
-                { label: '报告查询', image: icReport, action: openReports },
+                { label: '报告查询', image: icReport, action: () => openReports('home') },
                 { label: '互联网医院', image: icInternet, action: () => setIhJumpConfirm('hospital') },
               ].filter((item) => portalConfig.quickFunctions.includes(item.label)).map((item) => (
                 <button key={item.label} type="button" onClick={item.action} className="flex flex-col items-center gap-2 py-1">
@@ -2539,7 +2544,7 @@ export default function PatientPortalPage() {
             </section>
 
             <section className="mt-2 bg-white px-4 py-4">
-              <button type="button" onClick={openPrescriptions} className="flex w-[25%] flex-col items-center gap-2 text-left">
+              <button type="button" onClick={() => openPrescriptions('home')} className="flex w-[25%] flex-col items-center gap-2 text-left">
                 <img src={icPrescription} alt="" className="h-[52px] w-[52px] object-contain" />
                 <span className="text-[11px] leading-tight text-[#333]">我的处方</span>
               </button>
@@ -4055,7 +4060,7 @@ export default function PatientPortalPage() {
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
-          <PhoneHeader title="报告查询" onBack={() => setView('home')} />
+          <PhoneHeader title="报告查询" onBack={() => setView(reportsBackView)} />
           <div className="mb-2 bg-white px-4 py-3.5">
             <div className="text-[14px] font-medium text-[#333]">找不到报告？用申请单号绑定</div>
             <div className="mt-1 text-[12px] leading-[1.6] text-[#8b95a1]">输入检查单 / 申请单号后点击搜索，即可把结果报告绑定到当前账号</div>
@@ -4597,7 +4602,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
-          <PhoneHeader title="我的处方" onBack={() => setView('home')} />
+          <PhoneHeader title="我的处方" onBack={() => setView(prescriptionsBackView)} />
           {prescriptionsLoading ? (
             <div className="flex items-center justify-center gap-2 py-20 text-[13px] text-[#999]">
               <Loader2 size={16} className="animate-spin" /> 正在加载处方…
@@ -4820,13 +4825,13 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
             {prescriptions.filter((item) => (item.items || []).length > 0).slice(0, 3).map((item) => (
               <div key={item.id} className="mt-2 flex items-center justify-between border-b border-[#f2f2f2] pb-2 last:border-b-0">
                 <span className="min-w-0 flex-1 truncate text-[13px] text-[#555]">{(item.items || []).map((drug) => drug.drugName).join('、')}</span>
-                <button type="button" onClick={openPrescriptions} className="ml-2 shrink-0 text-[12px]" style={{ color: '#2aa896' }}>查看</button>
+                <button type="button" onClick={() => openPrescriptions('long-term')} className="ml-2 shrink-0 text-[12px]" style={{ color: '#2aa896' }}>查看</button>
               </div>
             ))}
             {prescriptions.length === 0 && (
               <div className="mt-2 text-[13px] text-[#999]">
                 暂无长期处方
-                <button type="button" onClick={openPrescriptions} className="ml-2 text-[12.5px]" style={{ color: '#2aa896' }}>查看我的处方</button>
+                <button type="button" onClick={() => openPrescriptions('long-term')} className="ml-2 text-[12.5px]" style={{ color: '#2aa896' }}>查看我的处方</button>
               </div>
             )}
           </div>
@@ -5415,8 +5420,8 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
       <InternetHospitalPage
         patient={patient ? { name: patient.name, patientNo: patient.patientNo, gender: patient.gender, age: patient.age } : null}
         onBack={() => setView('home')}
-        onOpenReports={openReports}
-        onOpenPrescriptions={openPrescriptions}
+        onOpenReports={() => openReports('internet-hospital')}
+        onOpenPrescriptions={() => openPrescriptions('internet-hospital')}
         initialService={ihEntryService === 'home' ? undefined : ihEntryService}
       />
     );
@@ -5658,7 +5663,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
             {[
               { label: '挂号记录', icon: <ClipboardList size={20} />, color: '#2bbf94', action: openRecords },
               { label: '门诊缴费记录', icon: <Wallet size={20} />, color: '#3f8ef0', action: () => openPayments('profile') },
-              { label: '我的报告', icon: <FileText size={20} />, color: '#35b9d8', action: openReports },
+              { label: '我的报告', icon: <FileText size={20} />, color: '#35b9d8', action: () => openReports('profile') },
               { label: '我的收藏', icon: <Star size={20} />, color: '#2bbf94', action: () => setView('favorites') },
               { label: '消息列表', icon: <MessageCircle size={20} />, color: '#3f8ef0', action: () => setView('messages') },
               { label: '服务协议', icon: <ShieldCheck size={20} />, color: '#3f8ef0', action: () => { setActiveAgreement('service'); setView('agreement'); } },
