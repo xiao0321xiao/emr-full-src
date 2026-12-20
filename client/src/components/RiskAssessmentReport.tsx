@@ -414,13 +414,16 @@ const RiskAssessmentReport: React.FC<RiskAssessmentReportProps> = ({
               background: 'transparent',
             }}
           >
-            <div style={{ fontSize: 8.5, letterSpacing: 0.5, lineHeight: 1.2, textAlign: 'center', padding: '0 12px' }}>
-              奶龙国奶蛙市第一人民医院
+            <div style={{ fontSize: 8, letterSpacing: 0.3, lineHeight: 1.15, textAlign: 'center' }}>
+              奶龙国奶蛙市
             </div>
-            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, marginTop: 4, lineHeight: 1.3, textAlign: 'center' }}>
+            <div style={{ fontSize: 8, letterSpacing: 0.3, lineHeight: 1.15, textAlign: 'center', marginBottom: 3 }}>
+              第一人民医院
+            </div>
+            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, lineHeight: 1.28, textAlign: 'center' }}>
               病案复印
             </div>
-            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, lineHeight: 1.3, textAlign: 'center' }}>
+            <div style={{ fontSize: 12, fontWeight: 700, letterSpacing: 1, lineHeight: 1.28, textAlign: 'center' }}>
               专用章
             </div>
           </div>
