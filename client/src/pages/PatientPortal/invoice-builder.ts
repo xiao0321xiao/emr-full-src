@@ -223,3 +223,91 @@ export const buildPortalInvoices = (
 /** 票据真伪查验用的稳定编号（与票夹中的票据一一对应） */
 export const findInvoiceByNo = (invoices: PortalInvoice[], no: string): PortalInvoice | undefined =>
   invoices.find((invoice) => invoice.no === no);
+
+/* ---------------------------------------------------------------
+ * 二维码核验载荷：把票面要素随二维码带出，扫码方无需登录即可看到核对页，
+ * 不再依赖接口鉴权（云端匿名访问接口会被平台拦成 403 → 空结果）。
+ * --------------------------------------------------------------- */
+const toBase64Url = (text: string): string => {
+  const bytes = new TextEncoder().encode(text);
+  let binary = '';
+  bytes.forEach((byte) => {
+    binary += String.fromCharCode(byte);
+  });
+  return btoa(binary).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+};
+
+const fromBase64Url = (raw: string): string => {
+  const normalized = raw.replace(/-/g, '+').replace(/_/g, '/');
+  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
+  const binary = atob(padded);
+  const bytes = Uint8Array.from(binary, (char) => char.charCodeAt(0));
+  return new TextDecoder().decode(bytes);
+};
+
+export const encodeInvoicePayload = (invoice: PortalInvoice, patientName?: string): string =>
+  toBase64Url(
+    JSON.stringify({
+      n: invoice.no,
+      c: invoice.code,
+      k: invoice.checkCode,
+      s: invoice.serial,
+      d: invoice.date,
+      t: invoice.type,
+      a: invoice.amount,
+      p: patientName || '',
+      l: (invoice.clinicNo || '').trim(),
+      i: invoice.items.map((item) => [item.name, item.spec, item.qty, item.unit, item.amount]),
+    }),
+  );
+
+export type DecodedInvoicePayload = {
+  invoice: PortalInvoice;
+  patientName: string;
+};
+
+export const decodeInvoicePayload = (raw: string): DecodedInvoicePayload | null => {
+  try {
+    const data = JSON.parse(fromBase64Url(raw)) as {
+      n?: string;
+      c?: string;
+      k?: string;
+      s?: string;
+      d?: string;
+      t?: string;
+      a?: number;
+      p?: string;
+      l?: string;
+      i?: unknown[];
+    };
+    if (!data?.n) return null;
+    const items = Array.isArray(data.i) ? data.i : [];
+    const invoice: PortalInvoice = {
+      id: `verify-${data.n}`,
+      type: data.t === '住院' ? '住院' : '门诊',
+      code: String(data.c || INVOICE_CODE),
+      no: String(data.n),
+      checkCode: String(data.k || ''),
+      serial: String(data.s || ''),
+      clinicNo: String(data.l || ''),
+      date: String(data.d || ''),
+      dateText: formatInvoiceDateCn(String(data.d || '')),
+      payee: '微信',
+      amount: Number(data.a) || 0,
+      items: items.map((row) => {
+        const tuple = Array.isArray(row) ? row : [];
+        return {
+          name: String(tuple[0] || ''),
+          spec: String(tuple[1] || ''),
+          qty: Number(tuple[2]) || 1,
+          unit: String(tuple[3] || ''),
+          price: Number(tuple[4]) || 0,
+          amount: Number(tuple[4]) || 0,
+        };
+      }),
+    };
+    return { invoice, patientName: String(data.p || '') };
+  } catch {
+    return null;
+  }
+};
