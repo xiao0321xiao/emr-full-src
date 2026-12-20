@@ -117,6 +117,8 @@ const ClinicRecordPage = () => {
   const [certViewing, setCertViewing] = useState<import('@shared/api.interface').HospitalCertificate | null>(null);
   const [certSubmitting, setCertSubmitting] = useState(false);
   const certPrintRef = useRef<HTMLDivElement | null>(null);
+  const certPreviewBoxRef = useRef<HTMLDivElement | null>(null);
+  const [certPreviewScale, setCertPreviewScale] = useState(0.72);
   const [certForm, setCertForm] = useState({
     patientName: '',
     patientGender: '',
@@ -153,6 +155,20 @@ const ClinicRecordPage = () => {
       window.clearTimeout(timer);
     };
   }, []);
+  /* 住院证预览按容器宽度自适应缩放，手机/窄窗口不再左右被裁 */
+  useEffect(() => {
+    if (!certListOpen) return undefined;
+    const el = certPreviewBoxRef.current;
+    if (!el) return undefined;
+    const fit = () => {
+      const available = Math.max(180, el.clientWidth - 16);
+      setCertPreviewScale(Math.min(0.85, Math.max(0.35, available / 794)));
+    };
+    fit();
+    const observer = new ResizeObserver(fit);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [certListOpen, certViewing]);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [signatureVisible, setSignatureVisible] = useState<Record<string, boolean>>({});
@@ -3458,15 +3474,19 @@ const RX_CHECK_SIGNER = '奶蛙';
       {certListOpen && (
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/40 p-4" onClick={() => setCertListOpen(false)}>
           <div className="w-full max-w-[900px] overflow-hidden rounded-lg bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between border-b border-slate-200 bg-[#f7fbff] px-5 py-3">
-              <div className="text-[15px] font-semibold text-[#1f4e79]">
+            <div className="flex items-center justify-between gap-2 border-b border-slate-200 bg-[#f7fbff] px-3 py-2.5 md:px-5 md:py-3">
+              <div className="min-w-0 truncate text-[13px] font-semibold text-[#1f4e79] md:text-[15px]">
                 本病历住院证（共 {certList.length} 份）
                 {certList.length > 0 && certViewing ? ` · 当前第 ${certList.findIndex((c) => c.id === certViewing.id) + 1} 份` : ''}
               </div>
-              <button type="button" className="text-slate-400 hover:text-slate-600" onClick={() => setCertListOpen(false)}>✕</button>
+              <div className="flex items-center gap-2">
+                <button type="button" onClick={() => void handlePrintCert()} disabled={!certViewing} className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-[12px] text-slate-700 disabled:opacity-50"><Printer size={13} />打印</button>
+                <button type="button" onClick={() => void handleExportCertImage()} disabled={!certViewing} className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-2.5 py-1 text-[12px] text-slate-700 disabled:opacity-50"><Download size={13} />导出图片</button>
+                <button type="button" className="ml-1 text-slate-400 hover:text-slate-600" onClick={() => setCertListOpen(false)}>✕</button>
+              </div>
             </div>
-            <div className="flex max-h-[76vh] min-h-[360px]">
-              <div className="w-[230px] shrink-0 overflow-y-auto border-r border-slate-200 bg-slate-50">
+            <div className="flex max-h-[76vh] min-h-[360px] flex-col md:flex-row">
+              <div className="flex w-full shrink-0 overflow-x-auto border-b border-slate-200 bg-slate-50 md:block md:w-[230px] md:overflow-y-auto md:border-b-0 md:border-r">
                 {certListLoading ? (
                   <div className="p-4 text-center text-[12px] text-slate-500">加载中…</div>
                 ) : certList.length === 0 ? (
@@ -3479,7 +3499,7 @@ const RX_CHECK_SIGNER = '奶蛙';
                         key={cert.id || idx}
                         type="button"
                         onClick={() => setCertViewing(cert)}
-                        className={`w-full border-b border-slate-200 px-3 py-2 text-left text-[12px] ${active ? 'bg-white' : 'hover:bg-white/70'}`}
+                        className={`min-w-[160px] border-b border-slate-200 px-3 py-2 text-left text-[12px] md:min-w-0 md:w-full ${active ? 'bg-white' : 'hover:bg-white/70'}`}
                       >
                         <div className="font-medium text-slate-800">第 {idx + 1} 份 · {cert.registrationNo || '—'}</div>
                         <div className="mt-0.5 text-slate-500">{(cert.createdAt || '').replace('T', ' ').slice(0, 16) || '—'}</div>
@@ -3489,12 +3509,12 @@ const RX_CHECK_SIGNER = '奶蛙';
                   })
                 )}
               </div>
-              <div className="flex-1 overflow-auto bg-[#f3f4f6] p-4">
+              <div ref={certPreviewBoxRef} className="min-h-0 flex-1 overflow-auto bg-[#f3f4f6] p-2 md:p-4">
                 {certViewing ? (
                   <div
                     ref={certPrintRef}
                     className="mx-auto bg-white shadow"
-                    style={{ width: 794, zoom: 0.72 }}
+                    style={{ width: 794, zoom: certPreviewScale }}
                   >
                     <HospitalCertificatePrint data={certViewing} embedded stamped />
                   </div>
@@ -3503,9 +3523,9 @@ const RX_CHECK_SIGNER = '奶蛙';
                 )}
               </div>
             </div>
-            <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-2.5">
-              <span className="text-[12px] text-slate-500">一份病历可开多份住院证，此处全部列出，均可查看。</span>
-              <div className="flex gap-2">
+            <div className="flex flex-col gap-2 border-t border-slate-200 bg-slate-50 px-3 py-2.5 md:flex-row md:items-center md:justify-between md:px-5">
+              <span className="hidden text-[12px] text-slate-500 md:inline">一份病历可开多份住院证，此处全部列出，均可查看。</span>
+              <div className="flex flex-wrap justify-end gap-2">
                 <button type="button" onClick={() => void handlePrintCert()} disabled={!certViewing} className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-3 py-1.5 text-[12px] text-slate-700 disabled:opacity-50"><Printer size={13} />打印</button>
                 <button type="button" onClick={() => void handleExportCertImage()} disabled={!certViewing} className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-3 py-1.5 text-[12px] text-slate-700 disabled:opacity-50"><Download size={13} />导出图片</button>
                 <button type="button" onClick={() => { setCertListOpen(false); openCertDialog(); }} className="rounded border border-[#f6c988] bg-[#fffaf0] px-3 py-1.5 text-[12px] text-[#b7791f]">再开一份</button>
