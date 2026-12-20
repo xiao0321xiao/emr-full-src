@@ -530,7 +530,10 @@ export default function OutpatientWorkstationPage() {
 
         {tab === 'chat' && (
           <div className="flex h-[calc(100vh-150px)] min-h-[520px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
-            <aside className="flex w-[208px] min-w-[208px] max-w-[208px] shrink-0 flex-col overflow-hidden border-r border-slate-200">
+            <aside
+              className="flex shrink-0 flex-col overflow-hidden border-r border-slate-200"
+              style={{ width: 208, minWidth: 208, maxWidth: 208 }}
+            >
               <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2.5">
                 <span className="text-[13.5px] font-semibold text-slate-800">患者会话（{threads.length}）</span>
                 <button onClick={() => void loadThreads()} className="flex items-center gap-1 text-[12.5px] text-teal-600 hover:underline">

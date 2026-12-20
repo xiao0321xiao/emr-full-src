@@ -298,7 +298,8 @@ export default function HospitalNavPage() {
       en.style.display = prevDisplay;
       en.style.width = prevWidth;
       if (!natural) return;
-      const next = Math.max(8, Math.min(22, (target / natural) * 20));
+      // 留出 10% 给 justify-between 撑开的词间距，避免英文单词挤成一串
+      const next = Math.max(8, Math.min(22, (target / natural) * 20 * 0.9));
       setEnTitleFont((old) => (Math.abs(old - next) > 0.2 ? next : old));
     };
     fit();
@@ -403,13 +404,14 @@ export default function HospitalNavPage() {
                 <div className="inline-grid max-w-full grid-cols-[min-content]" ref={titleBoxRef}>
                   <h1
                     ref={titleRef}
-                    className="whitespace-normal font-bold leading-tight tracking-normal text-slate-900 text-[clamp(15px,2.1vw,30px)] md:whitespace-nowrap"
+                    className="font-bold leading-tight tracking-normal text-slate-900"
+                    style={{ fontSize: 'clamp(15px, 2.1vw, 30px)', whiteSpace: 'nowrap' }}
                   >
                     奶龙国奶蛙市第一人民医院HIS系统
                   </h1>
                   <p
                     ref={enTitleRef}
-                    className="mt-2 flex w-full flex-wrap items-baseline justify-between gap-x-2 whitespace-nowrap font-extrabold uppercase leading-snug text-[#0b1220] md:flex-nowrap"
+                    className="mt-2 flex w-full items-baseline justify-between whitespace-nowrap font-extrabold uppercase leading-snug text-[#0b1220]"
                     style={{
                       fontSize: enTitleFont ? `${enTitleFont}px` : 'max(11px, calc(clamp(20px, 2.5vw, 31px) * 0.47))',
                       letterSpacing: '-0.02em',
