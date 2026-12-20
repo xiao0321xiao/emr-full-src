@@ -206,12 +206,13 @@ export default function ConsultOrderComposer({
 
   useEffect(() => {
     if (!open) return;
+    setCertName((prev) => prev || patient.name || '');
     setCertGender(patient.gender || '');
     setCertAge(patient.age || '');
     setCertPhone(patient.phone || '');
     setCertDoctor(patient.doctorName || '');
     void loadWards(patient.dept || '精神病学科');
-  }, [open, patient.gender, patient.age, patient.phone, patient.doctorName, patient.dept]);
+  }, [open, patient.name, patient.gender, patient.age, patient.phone, patient.doctorName, patient.dept]);
 
   const nowText = () => {
     const d = new Date();

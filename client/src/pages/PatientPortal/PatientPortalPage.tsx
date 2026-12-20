@@ -1243,16 +1243,20 @@ export default function PatientPortalPage() {
   const [ihEntryService, setIhEntryService] = useState<'consult' | 'followup' | 'video' | 'home'>('home');
   /* 底部「就诊记录」直接进互联网医院的就诊记录整页，其它入口保持各自默认页 */
   const [ihEntryView, setIhEntryView] = useState<'records' | 'mine' | undefined>(undefined);
+  /* 每次从患者端入口进入互联网医院时递增，用于重置专区内页（否则会停在上次停留的「我的」） */
+  const [ihEntrySeq, setIhEntrySeq] = useState(0);
   /* 底部「就诊记录」统一落到互联网医院的就诊记录整页（线上问诊/视频诊疗/团队问诊/退号记录） */
   const openVisitRecords = () => {
     setIhEntryView('records');
     setIhEntryService('home');
+    setIhEntrySeq((n) => n + 1);
     setView('internet-hospital');
   };
   /* 底部「我的」落到互联网医院的“我的”页（青绿头图+白卡+图标列表） */
   const openMine = () => {
     setIhEntryView('mine');
     setIhEntryService('home');
+    setIhEntrySeq((n) => n + 1);
     setView('internet-hospital');
   };
   const [serviceValues, setServiceValues] = useState<Record<string, string>>({});
@@ -2300,7 +2304,16 @@ export default function PatientPortalPage() {
                 type="button"
                 onClick={() => {
                   setIhEntryService(ihJumpConfirm === 'consult' ? 'consult' : 'home');
+                  setIhEntryView(undefined);
+                  setIhEntrySeq((n) => n + 1);
                   setIhJumpConfirm('none');
+                  try {
+                    window.history.replaceState(
+                      null,
+                      '',
+                      ihJumpConfirm === 'consult' ? '#/patient/internet-hospital/dept' : '#/patient/internet-hospital/home',
+                    );
+                  } catch {}
                   setView('internet-hospital');
                 }}
                 className="flex-1 py-3 text-center text-[16px] text-[#576b95]"
@@ -6335,6 +6348,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
   if (view === 'internet-hospital') {
     return (
       <InternetHospitalPage
+        key={`ih-${ihEntrySeq}`}
         patient={patient ? { name: patient.name, patientNo: patient.patientNo, gender: patient.gender, age: patient.age, phone: patient.phone } : null}
         onBack={() => goBack('home')}
         onOpenReports={() => openReports('internet-hospital')}
