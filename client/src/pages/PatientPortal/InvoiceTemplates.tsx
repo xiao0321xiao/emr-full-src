@@ -221,7 +221,9 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
           {/* 二维码用 SVG 单独栅格化成 PNG，固定 200×200 正方形，避免截图/缩放时被拉长或发虚 */}
           <div style={{ position: 'absolute', right: 0, top: 0, width: 200, height: 200, background: '#ffffff' }}>
             <QRCodeSVG
-              value={verifyUrl}
+              /* 二维码只放「查验页 + 票据号码」的短地址：之前把整张票的明细都编码进去，
+                 字符数过多导致二维码过密、打印后扫不出来 */
+              value={verifyLink || verifyUrl}
               size={200}
               level="M"
               marginSize={4}
