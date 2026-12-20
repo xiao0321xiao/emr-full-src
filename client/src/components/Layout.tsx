@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { Settings, LogOut, FileText, User, Building2, AlertTriangle, Home } from 'lucide-react';
 import { useUserAuth } from '@client/src/hooks/useUserAuth';
 import { getUserProfile } from '@client/src/api';
@@ -13,6 +13,9 @@ const DEFAULT_AVATAR = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/20
 
 const Layout = () => {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  /* 票据查验是扫码对外页，不挂心理测评导航栏 */
+  const hideHeader = /^\/invoice-verify\/?$/.test(pathname);
   const { isLoggedIn, username, logout: userLogout } = useUserAuth();
   const [avatarUrl, setAvatarUrl] = useState<string>('');
 
@@ -56,7 +59,11 @@ const Layout = () => {
 
   return (
     <div className="min-h-screen bg-[#f7fafc] flex flex-col">
-      <header className="bg-white border-b border-gray-200 sticky top-0 z-20 print:hidden" data-print="hide">
+      <header
+        className="bg-white border-b border-gray-200 sticky top-0 z-20 print:hidden"
+        data-print="hide"
+        style={hideHeader ? { display: 'none' } : undefined}
+      >
         <div className="max-w-[960px] mx-auto px-2 sm:px-4 md:px-6 h-14 flex items-center justify-between gap-2">
           <Link to="/" className="flex min-w-0 items-center gap-2 flex-shrink-0">
             <div className="w-8 h-8 rounded-lg bg-[#3182ce] flex items-center justify-center">

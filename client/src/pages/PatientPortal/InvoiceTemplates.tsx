@@ -55,25 +55,25 @@ const upper = (value: number) => {
   return `${result}元${jiao ? `${digits[jiao]}角` : '零角'}${fen ? `${digits[fen]}分` : '零分'}`;
 };
 
-/** 票据监制椭圆章：外粗内细双圈 + 上弧「财政票据监制」+ 中间横排「奶蛙市」+ 下弧「财政部监制」 */
+/** 票据监制椭圆章：外粗内细双圈 + 上弧「财政票据监制」+ 中间横排「奶蛙市」+ 下弧「财政部监制」，整章正放不倾斜 */
 const MonitorSeal = ({ style }: { style?: React.CSSProperties }) => (
   <svg
-    width={152}
-    height={84}
-    viewBox="0 0 152 84"
-    style={{ position: 'absolute', transform: 'rotate(-7deg)', ...style }}
+    width={164}
+    height={88}
+    viewBox="0 0 164 88"
+    style={{ position: 'absolute', ...style }}
     aria-hidden
   >
     <defs>
-      <path id="fiscal-seal-arc-top" d="M 26,38 A 50,26 0 0 1 126,38" fill="none" />
-      <path id="fiscal-seal-arc-bottom" d="M 28,46 A 48,24 0 0 0 124,46" fill="none" />
+      <path id="fiscal-seal-arc-top" d="M 20,44 A 62,18 0 0 1 144,44" fill="none" />
+      <path id="fiscal-seal-arc-bottom" d="M 20,44 A 62,26 0 0 0 144,44" fill="none" />
     </defs>
-    <ellipse cx="76" cy="42" rx="73" ry="38" fill="none" stroke="#c8161d" strokeWidth="3.1" />
-    <ellipse cx="76" cy="42" rx="67" ry="32" fill="none" stroke="#c8161d" strokeWidth="0.9" />
+    <ellipse cx="82" cy="44" rx="79" ry="42.5" fill="none" stroke="#c8161d" strokeWidth="3.2" />
+    <ellipse cx="82" cy="44" rx="67" ry="28" fill="none" stroke="#c8161d" strokeWidth="0.9" />
     <text
       fill="#c8161d"
-      fontSize="9.4"
-      letterSpacing="1.6"
+      fontSize="10.2"
+      letterSpacing="3"
       fontWeight="600"
       fontFamily='"SimHei","Microsoft YaHei",sans-serif'
     >
@@ -82,12 +82,12 @@ const MonitorSeal = ({ style }: { style?: React.CSSProperties }) => (
       </textPath>
     </text>
     <text
-      x="76"
-      y="52"
+      x="82"
+      y="53"
       textAnchor="middle"
       fill="#c8161d"
-      fontSize="14"
-      letterSpacing="2.6"
+      fontSize="15"
+      letterSpacing="3.2"
       fontWeight="700"
       fontFamily='"SimHei","Microsoft YaHei",sans-serif'
     >
@@ -95,8 +95,8 @@ const MonitorSeal = ({ style }: { style?: React.CSSProperties }) => (
     </text>
     <text
       fill="#c8161d"
-      fontSize="9.4"
-      letterSpacing="1.6"
+      fontSize="10"
+      letterSpacing="2.8"
       fontWeight="600"
       fontFamily='"SimHei","Microsoft YaHei",sans-serif'
     >
@@ -145,9 +145,12 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
 
   const verifyHost = (() => {
     try {
-      return window.location.host;
+      const u = new URL('.', document.baseURI);
+      let p = u.pathname.replace(/\/$/, '');
+      if (/\/patient$/.test(p)) p = p.replace(/\/patient$/, '');
+      return `${u.protocol}//${u.host}${p}`;
     } catch {
-      return '';
+      return window.location.host;
     }
   })();
 
@@ -211,7 +214,7 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
           >
             奶蛙市医疗门诊收费票据（电子）
           </div>
-          <MonitorSeal style={{ left: '50%', top: 4, transform: 'translateX(-50%) rotate(-8deg)', zIndex: 2 }} />
+          <MonitorSeal style={{ left: '50%', top: 4, transform: 'translateX(-50%)', zIndex: 2 }} />
           <div style={{ position: 'absolute', right: 0, top: 0, width: 132, height: 132, background: '#ffffff' }}>
             <QRCodeSVG value={verifyUrl} size={132} level="L" bgColor="#ffffff" fgColor="#111111" />
           </div>
@@ -327,6 +330,7 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
                     letterSpacing: 2,
                     color: BROWN,
                     padding: '4px 0',
+                    borderRight: LINE,
                   }}
                 >
                   其他信息
