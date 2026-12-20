@@ -344,6 +344,30 @@ const ClinicRecordPage = () => {
     return map;
   }, [doctorList]);
 
+  /* 开住院证选择器数据源：科室取全院标准科室 + 本病历科室；病区按精神心理病区编制。
+     必须放在所有 early return 之前，避免 Hook 数量随渲染分支变化 */
+  const certDeptOptions = useMemo(() => {
+    const names = [
+      ...DEPARTMENTS.map((item) => item.name),
+      ...((record?.departments || []).map((item) => getClinicDepartmentDisplay(String(item), record?.departments)).filter(Boolean) as string[]),
+      getClinicDepartmentDisplay(record?.department || '', record?.departments),
+    ];
+    return Array.from(new Set(names.filter(Boolean)));
+  }, [record?.department, record?.departments]);
+  const certWardOptions = useMemo(() => ([
+    '精神科一病区', '精神科二病区', '精神科三病区', '精神科四病区', '精神科五病区', '精神科六病区',
+    '临床心理一病区', '临床心理二病区', '临床心理三病区', '临床心理四病区',
+  ]), []);
+  const certDiagnosisOptions = useMemo(() => Array.from(new Set([
+    ...(record?.diagnoses || []).map((item) => String(item?.displayName || item?.customName || '').trim()),
+    ...(record?.preliminaryDiagnoses || []).map((item) => String(item?.displayName || item?.customName || '').trim()),
+    ...(record?.preliminaryImpressions || []).map((item) => String(item?.diseaseName || '').trim()),
+  ].filter(Boolean))), [record?.diagnoses, record?.preliminaryDiagnoses, record?.preliminaryImpressions]);
+  const certDoctorOptions = useMemo(() => Array.from(new Set([
+    ...doctorList.map((doctor) => String(doctor.name || '').trim()).filter(Boolean),
+    getCurrentDoctorName(), record?.doctorName || '',
+  ].filter(Boolean))), [doctorList, record?.doctorName]);
+
   const resolveSignatureUrl = (doctorName: string): string => {
     if (!doctorName) return '';
     const localSig = getDoctorSignature(doctorName);
@@ -1197,6 +1221,7 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
         outpatientDate: certForm.outpatientDate || (record.visitDate || '').split(' ')[0] || new Date().toISOString().split('T')[0],
         condition: certForm.condition === '紧急' ? 'urgent' : 'normal',
         isDaycare: certForm.isDaycare === '是',
+        greenChannel: certForm.greenChannel === '是',
         depositAmount: Number(certForm.depositAmount) || 0,
         applyDepartment: leaf(certForm.applyDepartment || certForm.appointmentDepartment) || undefined,
         prescribingDoctorName: certForm.prescribingDoctorName || undefined,
@@ -1253,19 +1278,20 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
   const handleExportCertImage = async (): Promise<void> => {
     const node = certPrintRef.current;
     if (!node || !certViewing) return;
+    const prevZoom = node.style.zoom;
+    const prevWidth = node.style.width;
     try {
       const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
-      const prevZoom = node.style.zoom;
-      const prevWidth = node.style.width;
       node.style.zoom = '1';
       node.style.width = '794px';
       await exportA4PagedImages(node, { fileName: `住院证_${resolveCertificateRegNo(certViewing)}` });
-      node.style.zoom = prevZoom;
-      node.style.width = prevWidth;
       toast.success('图片已导出');
     } catch (err) {
       logger.error('导出住院证图片失败', err);
       toast.error('导出住院证图片失败');
+    } finally {
+      node.style.zoom = prevZoom;
+      node.style.width = prevWidth;
     }
   };
 
@@ -1936,28 +1962,6 @@ const RX_CHECK_SIGNER = '奶蛙';
 
 
   const recordDeptText = getClinicDepartmentDisplay(record?.department || '', record?.departments);
-  /* 开住院证选择器数据源：科室取全院标准科室 + 本病历科室；病区按精神心理病区编制 */
-  const certDeptOptions = useMemo(() => {
-    const names = [
-      ...DEPARTMENTS.map((item) => item.name),
-      ...((record?.departments || []).map((item) => getClinicDepartmentDisplay(String(item), record?.departments)).filter(Boolean) as string[]),
-      getClinicDepartmentDisplay(record?.department || '', record?.departments),
-    ];
-    return Array.from(new Set(names.filter(Boolean)));
-  }, [record?.department, record?.departments]);
-  const certWardOptions = useMemo(() => ([
-    '精神科一病区', '精神科二病区', '精神科三病区', '精神科四病区', '精神科五病区', '精神科六病区',
-    '临床心理一病区', '临床心理二病区', '临床心理三病区', '临床心理四病区',
-  ]), []);
-  const certDiagnosisOptions = useMemo(() => Array.from(new Set(
-    (record?.diagnoses || [])
-      .map((item) => String(item?.displayName || item?.customName || '').trim())
-      .filter(Boolean),
-  )), [record?.diagnoses]);
-  const certDoctorOptions = useMemo(() => Array.from(new Set([
-    ...doctorList.map((doctor) => String(doctor.name || '').trim()).filter(Boolean),
-    getCurrentDoctorName(), record?.doctorName || '',
-  ].filter(Boolean))), [doctorList, record?.doctorName]);
   const recordVisitDateText = (record?.visitDate || '').slice(0, 10).replace(/-/g, '.');
   const recordCreatedText = record?.createdAt
     ? new Date(record.createdAt).toLocaleString('zh-CN', {
@@ -3327,7 +3331,7 @@ const RX_CHECK_SIGNER = '奶蛙';
             </div>
             <div className="max-h-[70vh] overflow-y-auto px-5 py-4">
               <div className="mb-3 rounded border border-slate-200 bg-slate-50 px-3 py-2 text-[12px] text-slate-600">
-                关联病历：{record?.patientName || ''}（{record?.department || ''}）· 病历创建 {(record?.visitDate || '').slice(0, 10) || '—'}
+                关联病历：{record?.patientName || ''}（{recordDeptText}）· 病历创建 {(record?.visitDate || '').slice(0, 10) || '—'}
               </div>
               <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-[13px]">
                 <label className="block">

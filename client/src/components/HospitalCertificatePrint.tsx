@@ -249,8 +249,12 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
               是否日间：{data.isDaycare ? '是' : '否'}
             </span>
           </div>
+          {data.greenChannel ? (
+            <div style={{ marginBottom: 18, lineHeight: LINE_HEIGHT }}>
+              绿色通道：是
+            </div>
+          ) : null}
 
-          {/* 第8行：住院押金（有下划线，值在横线上） */}
           <div style={{ marginBottom: 18, lineHeight: LINE_HEIGHT }}>
             <span style={{ display: 'inline-block', verticalAlign: 'bottom' }}>住院押金：</span>
             <span

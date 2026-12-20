@@ -643,8 +643,8 @@ export default function ConsultOrderComposer({
                       )
                     }
                   />
-                  <div className="mt-2 grid grid-cols-2 gap-x-2 gap-y-2 md:grid-cols-[1.35fr_1fr_1fr_0.78fr_1.35fr]">
-                    <label className="min-w-0">
+                  <div className="mt-2 grid grid-cols-2 gap-x-2 gap-y-2">
+                    <label className="col-span-2 min-w-0">
                       <span className={labelCls}>每次剂量</span>
                       <div className="flex min-w-0 items-stretch gap-1">
                         <input
@@ -660,7 +660,7 @@ export default function ConsultOrderComposer({
                           }}
                         />
                         <select
-                          className="h-[32px] w-[56px] shrink-0 rounded-lg border border-slate-200 px-1 text-[12px] outline-none focus:border-teal-500"
+                          className="h-[32px] w-[64px] shrink-0 rounded-lg border border-slate-200 px-1 text-[12px] outline-none focus:border-teal-500"
                           value={row.doseUnit}
                           onChange={(e) => {
                             const doseUnit = e.target.value;
@@ -720,7 +720,7 @@ export default function ConsultOrderComposer({
                           onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, qty: e.target.value.replace(/[^\d]/g, '') } : it)))}
                         />
                         <select
-                          className="h-[32px] w-[56px] shrink-0 rounded-lg border border-slate-200 px-1 text-[12px] outline-none focus:border-teal-500"
+                          className="h-[32px] w-[64px] shrink-0 rounded-lg border border-slate-200 px-1 text-[12px] outline-none focus:border-teal-500"
                           value={row.qtyUnit}
                           onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, qtyUnit: e.target.value } : it)))}
                         >
