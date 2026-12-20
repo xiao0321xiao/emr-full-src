@@ -70,6 +70,9 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
 
   const outerStyle: React.CSSProperties = {
     width: '100%',
+    maxWidth: '210mm',
+    minHeight: '297mm',
+    padding: '20mm 18mm',
     boxSizing: 'border-box',
     color: '#000',
     fontFamily: FONT,

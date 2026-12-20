@@ -2318,21 +2318,16 @@ export default function PatientPortalPage() {
     setPaymentRxOpen(true);
     setPaymentPayOpen(true);
     setView('payment-detail');
-    const fee = Number(record.fee || 0);
+    /* 只有「处方缴费记录」才去取处方明细；挂号费记录必须保持挂号本身的内容，
+       不能因为金额相近就把别人的处方单塞进这条历史记录里 */
+    if (rxRecord.source !== 'prescription' || !rxRecord.prescriptionId) {
+      setPaymentRxItems([]);
+      return;
+    }
+    const targetId = rxRecord.prescriptionId;
     api.listPrescriptions({ page: 1, pageSize: 200, patientName: patient?.name })
       .then((res) => {
-        const paid = (res.items || []).filter((item) => {
-          if (patient && !samePortalName(item.patientName, patient.name)) return false;
-          const isPaid = String(item.status) === 'paid' || String(item.billingStatus) === 'paid';
-          return isPaid && (item.items || []).length > 0;
-        });
-        if (paid.length === 0) return;
-        /* 处方类缴费记录按 prescriptionId 精确取；挂号类才退化为按金额最接近匹配 */
-        const hit = rxRecord.source === 'prescription' && rxRecord.prescriptionId
-          ? paid.find((item) => item.id === rxRecord.prescriptionId)
-          : paid
-            .map((item) => ({ item, diff: Math.abs(portalPrescriptionAmount(item) - fee) }))
-            .sort((a, b) => a.diff - b.diff)[0].item;
+        const hit = (res.items || []).find((item) => item.id === targetId);
         if (!hit) return;
         const rows = (hit.items || []).map((item) => ({
           name: item.drugName,

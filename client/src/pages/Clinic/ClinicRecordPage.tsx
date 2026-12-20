@@ -9,7 +9,7 @@ import { QRCodeCanvas } from 'qrcode.react';
 import { useParams, useNavigate, Link, useLocation } from 'react-router-dom';
 import { ArrowLeft, Printer, Download, AlertCircle, AlertTriangle, LogIn, Edit3, Stamp, Search, UserPen, FileText, RefreshCw, Link2, Trash2, Brain, Mail } from 'lucide-react';
 
-import { getRecordById, saveRecord, deleteRecord, readScaleSelfKeys, applyScaleSelfKeys, type ClinicRecord, type TreatmentPlanItem, migrateSpecialtyExamsToAuxiliary, decodeAuxExamScalesFromText, extractScaleKeysFromText } from '@client/src/data/clinic';
+import { getRecordById, saveRecord, deleteRecord, readScaleSelfKeys, applyScaleSelfKeys, DEPARTMENTS, type ClinicRecord, type TreatmentPlanItem, migrateSpecialtyExamsToAuxiliary, decodeAuxExamScalesFromText, extractScaleKeysFromText } from '@client/src/data/clinic';
 import { scales, SCALE_LIST_FOR_EXAM, getScaleAssessor, SCALE_ASSESSOR_LABEL } from '@client/src/data/scales';
 import { calculateScore } from '@client/src/utils/scoring';
 import { generateDocText } from '@client/src/utils/ai-doc-writer';
@@ -20,6 +20,7 @@ import { toast } from 'sonner';
 import { getClinicRecord, updateClinicRecord, listHospitalCertificatesByClinic, createHospitalCertificate } from '@client/src/api/clinic';
 import { listHospitalCertificates } from '@client/src/api/his';
 import HospitalCertificatePrint from '@client/src/components/HospitalCertificatePrint';
+import { resolveCertificateRegNo } from '@client/src/utils/certificate-constants';
 import { createAssessment, getAssessment, getAssessmentsByClinicRecordId, searchAssessments, deleteClinicAssessmentForRedo, listUnlinkedAssessments, linkAssessmentToClinicRecord, unlinkAssessmentFromClinicRecord } from '@client/src/api';
 import { getDoctorSignature, hasDoctorSignature, getSignatureDataUrl, preloadSignatures } from '@client/src/utils/doctor-signature';
 import { buildPrintHtml as buildClinicPrintHtml, preloadSignatureDataUrls, stripAuxScaleAnnotations } from '@client/src/utils/clinic-print';
@@ -115,16 +116,24 @@ const ClinicRecordPage = () => {
   const [certList, setCertList] = useState<import('@shared/api.interface').HospitalCertificate[]>([]);
   const [certViewing, setCertViewing] = useState<import('@shared/api.interface').HospitalCertificate | null>(null);
   const [certSubmitting, setCertSubmitting] = useState(false);
+  const certPrintRef = useRef<HTMLDivElement | null>(null);
   const [certForm, setCertForm] = useState({
     patientName: '',
     patientGender: '',
     patientAge: '',
     contactPhone: '',
+    contactPerson: '',
+    contactPersonPhone: '',
     appointmentDepartment: '',
     appointmentWard: '',
     preliminaryDiagnosis: '',
     prescribingDoctorName: '',
     depositAmount: '2000',
+    outpatientDate: '',
+    condition: '普通',
+    isDaycare: '否',
+    applyDepartment: '',
+    greenChannel: '否',
   });
   /* 记录页外壳高度按实际顶栏高度动态计算，避免窗口变矮时右侧卡片被截断 */
   const shellRef = useRef<HTMLDivElement | null>(null);
@@ -1139,11 +1148,18 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
       patientGender: record.gender || '',
       patientAge: String(record.age ?? ''),
       contactPhone: record.phone || '',
+      contactPerson: '',
+      contactPersonPhone: '',
       appointmentDepartment: deptLeaf,
       appointmentWard: '',
       preliminaryDiagnosis: diagnosisText,
       prescribingDoctorName: getCurrentDoctorName() || record.doctorName || '',
       depositAmount: '2000',
+      outpatientDate: (record.visitDate || '').split(' ')[0] || new Date().toISOString().split('T')[0],
+      condition: '普通',
+      isDaycare: '否',
+      applyDepartment: deptLeaf,
+      greenChannel: '否',
     });
     setCertDialogOpen(true);
   };
@@ -1173,14 +1189,16 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
         patientGender: certForm.patientGender || undefined,
         patientAge: certForm.patientAge || undefined,
         contactPhone: certForm.contactPhone || undefined,
+        contactPerson: certForm.contactPerson || undefined,
+        contactPersonPhone: certForm.contactPersonPhone || undefined,
         preliminaryDiagnosis: certForm.preliminaryDiagnosis || undefined,
         appointmentDepartment: leaf(certForm.appointmentDepartment) || undefined,
         appointmentWard: leaf(certForm.appointmentWard) || undefined,
-        outpatientDate: (record.visitDate || '').split(' ')[0] || new Date().toISOString().split('T')[0],
-        condition: 'normal',
-        isDaycare: false,
+        outpatientDate: certForm.outpatientDate || (record.visitDate || '').split(' ')[0] || new Date().toISOString().split('T')[0],
+        condition: certForm.condition === '紧急' ? 'urgent' : 'normal',
+        isDaycare: certForm.isDaycare === '是',
         depositAmount: Number(certForm.depositAmount) || 0,
-        applyDepartment: leaf(certForm.appointmentDepartment) || undefined,
+        applyDepartment: leaf(certForm.applyDepartment || certForm.appointmentDepartment) || undefined,
         prescribingDoctorName: certForm.prescribingDoctorName || undefined,
       });
       const regNo = result.registrationNo || `ZZ${String(result.id || '').slice(-8).toUpperCase()}`;
@@ -1194,6 +1212,60 @@ const convertApiToLocal = (apiRecordInput: import('@shared/api.interface').Clini
       toast.error(msg ? `开具住院证失败：${msg}` : '开具住院证失败，请重试');
     } finally {
       setCertSubmitting(false);
+    }
+  };
+
+  const handlePrintCert = async (): Promise<void> => {
+    if (!certViewing) return;
+    try {
+      const [{ default: CertPrint }, { renderToStaticMarkup }] = await Promise.all([
+        import('@client/src/components/HospitalCertificatePrint'),
+        import('react-dom/server'),
+      ]);
+      const printData = { ...certViewing };
+      if (printData.doctorSignature && !printData.doctorSignature.startsWith('data:') && !printData.doctorSignature.startsWith('http')) {
+        printData.doctorSignature = new URL(printData.doctorSignature, window.location.href).href;
+      }
+      const html = renderToStaticMarkup(
+        <html>
+          <head>
+            <meta charSet="UTF-8" />
+            <title>住院证 - {resolveCertificateRegNo(certViewing)}</title>
+            <style>{`
+              @page { size: A4; margin: 0; }
+              html, body { margin: 0; padding: 0; background: #fff; }
+              * { box-sizing: border-box; }
+              #admission-cert-paper { width: 210mm !important; min-height: 297mm; margin: 0 auto; }
+            `}</style>
+          </head>
+          <body>
+            <CertPrint data={printData} stamped />
+          </body>
+        </html>,
+      );
+      openPrintWindow(`<!DOCTYPE html>${html}`, `住院证 - ${resolveCertificateRegNo(certViewing)}`);
+    } catch (err) {
+      logger.error('打印住院证失败', err);
+      toast.error('打印住院证失败');
+    }
+  };
+
+  const handleExportCertImage = async (): Promise<void> => {
+    const node = certPrintRef.current;
+    if (!node || !certViewing) return;
+    try {
+      const { exportA4PagedImages } = await import('@client/src/utils/export-a4-image');
+      const prevZoom = node.style.zoom;
+      const prevWidth = node.style.width;
+      node.style.zoom = '1';
+      node.style.width = '794px';
+      await exportA4PagedImages(node, { fileName: `住院证_${resolveCertificateRegNo(certViewing)}` });
+      node.style.zoom = prevZoom;
+      node.style.width = prevWidth;
+      toast.success('图片已导出');
+    } catch (err) {
+      logger.error('导出住院证图片失败', err);
+      toast.error('导出住院证图片失败');
     }
   };
 
@@ -1864,6 +1936,28 @@ const RX_CHECK_SIGNER = '奶蛙';
 
 
   const recordDeptText = getClinicDepartmentDisplay(record?.department || '', record?.departments);
+  /* 开住院证选择器数据源：科室取全院标准科室 + 本病历科室；病区按精神心理病区编制 */
+  const certDeptOptions = useMemo(() => {
+    const names = [
+      ...DEPARTMENTS.map((item) => item.name),
+      ...((record?.departments || []).map((item) => getClinicDepartmentDisplay(String(item), record?.departments)).filter(Boolean) as string[]),
+      getClinicDepartmentDisplay(record?.department || '', record?.departments),
+    ];
+    return Array.from(new Set(names.filter(Boolean)));
+  }, [record?.department, record?.departments]);
+  const certWardOptions = useMemo(() => ([
+    '精神科一病区', '精神科二病区', '精神科三病区', '精神科四病区', '精神科五病区', '精神科六病区',
+    '临床心理一病区', '临床心理二病区', '临床心理三病区', '临床心理四病区',
+  ]), []);
+  const certDiagnosisOptions = useMemo(() => Array.from(new Set(
+    (record?.diagnoses || [])
+      .map((item) => String(item?.displayName || item?.customName || '').trim())
+      .filter(Boolean),
+  )), [record?.diagnoses]);
+  const certDoctorOptions = useMemo(() => Array.from(new Set([
+    ...doctorList.map((doctor) => String(doctor.name || '').trim()).filter(Boolean),
+    getCurrentDoctorName(), record?.doctorName || '',
+  ].filter(Boolean))), [doctorList, record?.doctorName]);
   const recordVisitDateText = (record?.visitDate || '').slice(0, 10).replace(/-/g, '.');
   const recordCreatedText = record?.createdAt
     ? new Date(record.createdAt).toLocaleString('zh-CN', {
@@ -3236,30 +3330,110 @@ const RX_CHECK_SIGNER = '奶蛙';
                 关联病历：{record?.patientName || ''}（{record?.department || ''}）· 病历创建 {(record?.visitDate || '').slice(0, 10) || '—'}
               </div>
               <div className="grid grid-cols-2 gap-x-4 gap-y-3 text-[13px]">
-                {([
-                  ['patientName', '患者姓名', 'text'],
-                  ['patientGender', '性别', 'text'],
-                  ['patientAge', '年龄', 'text'],
-                  ['contactPhone', '联系电话', 'text'],
-                  ['appointmentDepartment', '预约科室', 'text'],
-                  ['appointmentWard', '预约病区', 'text'],
-                  ['prescribingDoctorName', '开证医师', 'text'],
-                  ['depositAmount', '预交押金（元）', 'number'],
-                ] as Array<[keyof typeof certForm, string, string]>).map(([key, label, type]) => (
-                  <label key={key} className="block">
-                    <span className="mb-1 block text-slate-600">{label}</span>
-                    <input
-                      type={type}
-                      value={certForm[key]}
-                      onChange={(e) => setCertForm((prev) => ({ ...prev, [key]: e.target.value }))}
-                      className="w-full rounded border border-slate-300 px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none"
-                    />
-                  </label>
-                ))}
+                <label className="block">
+                  <span className="mb-1 block text-slate-600">患者姓名</span>
+                  <input value={certForm.patientName} onChange={(e) => setCertForm((prev) => ({ ...prev, patientName: e.target.value }))} className="w-full rounded border border-slate-300 px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none" />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-slate-600">性别</span>
+                  <select value={certForm.patientGender} onChange={(e) => setCertForm((prev) => ({ ...prev, patientGender: e.target.value }))} className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none">
+                    <option value="">请选择</option>
+                    <option value="男">男</option>
+                    <option value="女">女</option>
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-slate-600">年龄</span>
+                  <input value={certForm.patientAge} onChange={(e) => setCertForm((prev) => ({ ...prev, patientAge: e.target.value }))} className="w-full rounded border border-slate-300 px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none" />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-slate-600">联系电话</span>
+                  <input value={certForm.contactPhone} onChange={(e) => setCertForm((prev) => ({ ...prev, contactPhone: e.target.value }))} className="w-full rounded border border-slate-300 px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none" />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-slate-600">联系人</span>
+                  <input value={certForm.contactPerson} onChange={(e) => setCertForm((prev) => ({ ...prev, contactPerson: e.target.value }))} className="w-full rounded border border-slate-300 px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none" />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-slate-600">联系人电话</span>
+                  <input value={certForm.contactPersonPhone} onChange={(e) => setCertForm((prev) => ({ ...prev, contactPersonPhone: e.target.value }))} className="w-full rounded border border-slate-300 px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none" />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-slate-600">预约科室</span>
+                  <select value={certForm.appointmentDepartment} onChange={(e) => setCertForm((prev) => ({ ...prev, appointmentDepartment: e.target.value, applyDepartment: prev.applyDepartment || e.target.value }))} className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none">
+                    <option value="">请选择科室</option>
+                    {certDeptOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-slate-600">预约病区</span>
+                  <select value={certForm.appointmentWard} onChange={(e) => setCertForm((prev) => ({ ...prev, appointmentWard: e.target.value }))} className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none">
+                    <option value="">请选择病区</option>
+                    {certWardOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-slate-600">申请科室</span>
+                  <select value={certForm.applyDepartment} onChange={(e) => setCertForm((prev) => ({ ...prev, applyDepartment: e.target.value }))} className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none">
+                    <option value="">请选择申请科室</option>
+                    {certDeptOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-slate-600">开证医师</span>
+                  <select value={certForm.prescribingDoctorName} onChange={(e) => setCertForm((prev) => ({ ...prev, prescribingDoctorName: e.target.value }))} className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none">
+                    <option value="">请选择开证医师</option>
+                    {certDoctorOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-slate-600">门诊日期</span>
+                  <input type="date" value={certForm.outpatientDate} onChange={(e) => setCertForm((prev) => ({ ...prev, outpatientDate: e.target.value }))} className="w-full rounded border border-slate-300 px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none" />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-slate-600">预交押金（元）</span>
+                  <input type="number" value={certForm.depositAmount} onChange={(e) => setCertForm((prev) => ({ ...prev, depositAmount: e.target.value }))} className="w-full rounded border border-slate-300 px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none" />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-slate-600">病情</span>
+                  <select value={certForm.condition} onChange={(e) => setCertForm((prev) => ({ ...prev, condition: e.target.value }))} className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none">
+                    <option value="普通">普通</option>
+                    <option value="紧急">紧急</option>
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-slate-600">是否日间</span>
+                  <select value={certForm.isDaycare} onChange={(e) => setCertForm((prev) => ({ ...prev, isDaycare: e.target.value }))} className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none">
+                    <option value="否">否</option>
+                    <option value="是">是</option>
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-slate-600">绿色通道</span>
+                  <select value={certForm.greenChannel} onChange={(e) => setCertForm((prev) => ({ ...prev, greenChannel: e.target.value, condition: e.target.value === '是' ? '紧急' : prev.condition }))} className="w-full rounded border border-slate-300 bg-white px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none">
+                    <option value="否">否</option>
+                    <option value="是">是</option>
+                  </select>
+                </label>
                 <label className="col-span-2 block">
-                  <span className="mb-1 block text-slate-600">初步诊断</span>
+                  <span className="mb-1 block text-slate-600">初步诊断（可选病历诊断快速带入，也可直接修改）</span>
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      const picked = e.target.value;
+                      if (!picked) return;
+                      setCertForm((prev) => ({
+                        ...prev,
+                        preliminaryDiagnosis: [prev.preliminaryDiagnosis, picked].filter(Boolean).join('；'),
+                      }));
+                    }}
+                    className="mb-2 w-full rounded border border-slate-300 bg-white px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none"
+                  >
+                    <option value="">从病历诊断中选择…</option>
+                    {certDiagnosisOptions.map((name) => <option key={name} value={name}>{name}</option>)}
+                  </select>
                   <textarea
-                    rows={2}
+                    rows={3}
                     value={certForm.preliminaryDiagnosis}
                     onChange={(e) => setCertForm((prev) => ({ ...prev, preliminaryDiagnosis: e.target.value }))}
                     className="w-full rounded border border-slate-300 px-3 py-2 text-[13px] focus:border-[#2b6cb0] focus:outline-none"
@@ -3312,7 +3486,11 @@ const RX_CHECK_SIGNER = '奶蛙';
               </div>
               <div className="flex-1 overflow-auto bg-[#f3f4f6] p-4">
                 {certViewing ? (
-                  <div className="mx-auto w-full max-w-[720px] bg-white shadow">
+                  <div
+                    ref={certPrintRef}
+                    className="mx-auto bg-white shadow"
+                    style={{ width: 794, zoom: 0.72 }}
+                  >
                     <HospitalCertificatePrint data={certViewing} embedded stamped />
                   </div>
                 ) : (
@@ -3323,6 +3501,8 @@ const RX_CHECK_SIGNER = '奶蛙';
             <div className="flex items-center justify-between border-t border-slate-200 bg-slate-50 px-5 py-2.5">
               <span className="text-[12px] text-slate-500">一份病历可开多份住院证，此处全部列出，均可查看。</span>
               <div className="flex gap-2">
+                <button type="button" onClick={() => void handlePrintCert()} disabled={!certViewing} className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-3 py-1.5 text-[12px] text-slate-700 disabled:opacity-50"><Printer size={13} />打印</button>
+                <button type="button" onClick={() => void handleExportCertImage()} disabled={!certViewing} className="inline-flex items-center gap-1 rounded border border-slate-300 bg-white px-3 py-1.5 text-[12px] text-slate-700 disabled:opacity-50"><Download size={13} />导出图片</button>
                 <button type="button" onClick={() => { setCertListOpen(false); openCertDialog(); }} className="rounded border border-[#f6c988] bg-[#fffaf0] px-3 py-1.5 text-[12px] text-[#b7791f]">再开一份</button>
                 <button type="button" onClick={() => setCertListOpen(false)} className="rounded border border-slate-300 bg-white px-3 py-1.5 text-[12px] text-slate-700">关闭</button>
               </div>
