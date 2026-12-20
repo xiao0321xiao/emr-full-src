@@ -220,6 +220,30 @@ function samePortalName(a?: string | null, b?: string | null): boolean {
 
 /* 待缴金额兜底：处方 totalAmount 可能未落库（历史数据/旧接口为 0），
    此时按明细行 subtotal（缺失则 单价×数量）汇总，避免患者端显示 ¥0.00 且无法缴费 */
+/** 缴费时间统一成 2026-12-16 08:44:58，兼容「2026-12-20 上午 10:00」这类本地化字符串 */
+function formatPaymentTime(raw?: string | null): string {
+  const text = String(raw || '').trim();
+  if (!text) return '—';
+  const iso = text.replace('T', ' ');
+  const plain = iso.match(/^(\d{4})-(\d{2})-(\d{2})[ ]?(\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (plain) {
+    return `${plain[1]}-${plain[2]}-${plain[3]} ${plain[4]}:${plain[5]}:${plain[6] || '00'}`;
+  }
+  const localized = iso.match(/^(\d{4})-(\d{2})-(\d{2})\s*(上午|下午)?\s*(\d{1,2}):(\d{2})(?::(\d{2}))?/);
+  if (localized) {
+    let hour = Number(localized[5]);
+    if (localized[4] === '下午' && hour < 12) hour += 12;
+    if (localized[4] === '上午' && hour === 12) hour = 0;
+    return `${localized[1]}-${localized[2]}-${localized[3]} ${String(hour).padStart(2, '0')}:${localized[6]}:${localized[7] || '00'}`;
+  }
+  const date = new Date(text.replace(' ', 'T'));
+  if (!Number.isNaN(date.getTime())) {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())} ${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}`;
+  }
+  return text;
+}
+
 function portalPrescriptionAmount(item: { totalAmount?: number | string | null; items?: Array<{ subtotal?: number | string | null; unitPrice?: number | string | null; quantity?: number | string | null }> | null }): number {
   const total = Number(item.totalAmount || 0);
   if (total > 0) return total;
@@ -6137,7 +6161,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
       platformOrderNo?: string;
     };
     const cardNo = resolvePortalCardNo(patient) || record.outpatientNo || '';
-    const payTime = (record.payTime || record.regTime || '').slice(0, 19).replace('T', ' ');
+    const payTime = formatPaymentTime(record.payTime || record.regTime || record.appointmentDate);
     const fee = Number(record.fee || 0);
     const seed = String(record.id || record.regNo || '').replace(/\D/g, '') || '0';
     const hospitalOrderNo = record.hospitalOrderNo || record.regNo || '—';
@@ -6302,7 +6326,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
                     </span>
                     <span className="mt-1.5 flex items-baseline justify-between gap-2">
                       <span className="truncate text-[15px] text-[#999]">{record.patientName || patient.name}</span>
-                      <span className="shrink-0 text-[14px] text-[#999]">{rawDate.slice(0, 19).replace('T', ' ')}</span>
+                      <span className="shrink-0 text-[14px] text-[#999]">{formatPaymentTime(rawDate)}</span>
                     </span>
                   </span>
                 </button>
