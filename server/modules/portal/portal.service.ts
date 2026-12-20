@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq } from 'drizzle-orm';
 import { appSettings } from '@server/database/schema';
@@ -248,6 +248,17 @@ export class PortalService {
     const at = new Date().toISOString();
     const sender: 'patient' | 'doctor' = dto.sender === 'doctor' ? 'doctor' : 'patient';
     const messages = Array.isArray(current.messages) ? current.messages.slice() : [];
+    /* 图文咨询对话规则在服务端强制：医生首次回复后 24 小时内有效，患者侧最多 20 条 */
+    if (sender === 'patient') {
+      const patientSent = messages.filter((msg) => msg.sender === 'patient').length;
+      if (patientSent >= 20) {
+        throw new BadRequestException('本次图文咨询已发送 20 条消息，对话已结束，如需继续请重新发起咨询');
+      }
+      const firstDoctor = messages.find((msg) => msg.sender === 'doctor');
+      if (firstDoctor && Date.now() - new Date(firstDoctor.at).getTime() > 24 * 3600 * 1000) {
+        throw new BadRequestException('本次图文咨询已超过 24 小时有效期，对话已结束，如需继续请重新发起咨询');
+      }
+    }
     messages.push({
       id: `msg_${Date.now()}_${messages.length + 1}`,
       sender,

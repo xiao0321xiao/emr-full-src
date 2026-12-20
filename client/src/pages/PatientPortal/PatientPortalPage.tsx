@@ -16,7 +16,6 @@ import {
   FileCheck2,
   FileText,
   FlaskConical,
-  Folder,
   Headphones,
   HeartPulse,
   Home,
@@ -1150,10 +1149,16 @@ export default function PatientPortalPage() {
   /* 从患者端各入口进互联网医院时指定的服务（在线咨询→图文咨询；home=进专区首页） */
   const [ihEntryService, setIhEntryService] = useState<'consult' | 'followup' | 'video' | 'home'>('home');
   /* 底部「就诊记录」直接进互联网医院的就诊记录整页，其它入口保持各自默认页 */
-  const [ihEntryView, setIhEntryView] = useState<'records' | undefined>(undefined);
+  const [ihEntryView, setIhEntryView] = useState<'records' | 'mine' | undefined>(undefined);
   /* 底部「就诊记录」统一落到互联网医院的就诊记录整页（线上问诊/视频诊疗/团队问诊/退号记录） */
   const openVisitRecords = () => {
     setIhEntryView('records');
+    setIhEntryService('home');
+    setView('internet-hospital');
+  };
+  /* 底部「我的」落到互联网医院的“我的”页（青绿头图+白卡+图标列表） */
+  const openMine = () => {
+    setIhEntryView('mine');
     setIhEntryService('home');
     setView('internet-hospital');
   };
@@ -2990,7 +2995,7 @@ export default function PatientPortalPage() {
                 <ClipboardList size={22} />
                 <span className="text-[11px]">就诊记录</span>
               </button>
-              <button type="button" onClick={() => setView('profile')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
+              <button type="button" onClick={openMine} className="flex flex-col items-center gap-1 py-2 text-slate-400">
                 <UserRound size={22} />
                 <span className="text-[11px]">我的</span>
               </button>
@@ -3467,12 +3472,14 @@ export default function PatientPortalPage() {
     } else if (activeDept) {
       folders.push({ title: `${activeDept}门诊`, items: [`${activeDept}门诊`] });
     }
+    /* null = 还没手动操作过，默认展开第一个文件夹；一旦操作过就以数组为准，
+       否则第一个文件夹折叠后又被“默认展开第一个”覆盖，表现为收不起来 */
     const folderOpen = (title: string, index: number) => (
-      scheduleFolderOpen.length === 0 ? index === 0 : scheduleFolderOpen.includes(title)
+      scheduleFolderOpen === null ? index === 0 : scheduleFolderOpen.includes(title)
     );
     const toggleFolder = (title: string) => {
       setScheduleFolderOpen((prev) => {
-        const base = prev.length === 0 && folders[0] ? [folders[0].title] : prev;
+        const base = prev === null && folders[0] ? [folders[0].title] : (prev || []);
         return base.includes(title) ? base.filter((item) => item !== title) : [...base, title];
       });
     };
@@ -3524,12 +3531,6 @@ export default function PatientPortalPage() {
                       className="flex w-full items-center gap-2"
                       style={{ padding: '16px 14px', borderBottom: '1px solid #eeeeee', textAlign: 'left', background: '#fff' }}
                     >
-                      <Folder
-                        size={16}
-                        strokeWidth={1.8}
-                        className="shrink-0"
-                        style={{ color: open ? '#37a37c' : '#bdbdbd' }}
-                      />
                       <span className="min-w-0 flex-1 truncate" style={{ fontSize: 15.5, lineHeight: 1.45, color: '#222' }}>
                         {folder.title}
                       </span>
@@ -6194,7 +6195,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
                 <ClipboardList size={21} />
                 <span className="text-[10px] font-medium">就诊记录</span>
               </button>
-              <button type="button" onClick={() => setView('profile')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
+              <button type="button" onClick={openMine} className="flex flex-col items-center gap-1 py-2 text-slate-400">
                 <UserRound size={21} />
                 <span className="text-[10px]">我的</span>
               </button>
@@ -6214,6 +6215,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
         onOpenPrescriptions={() => openPrescriptions('internet-hospital')}
         initialService={ihEntryService === 'home' ? undefined : ihEntryService}
         initialView={ihEntryView}
+        onOpenHome={() => setView('home')}
       />
     );
   }
@@ -6275,7 +6277,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
             <button type="button" onClick={openVisitRecords} className="flex flex-col items-center gap-1 py-2 text-slate-400">
               <ClipboardList size={21} /><span className="text-[10px]">就诊记录</span>
             </button>
-            <button type="button" onClick={() => setView('profile')} className="flex flex-col items-center gap-1 py-2 text-slate-400">
+            <button type="button" onClick={openMine} className="flex flex-col items-center gap-1 py-2 text-slate-400">
               <UserRound size={21} /><span className="text-[10px]">我的</span>
             </button>
           </div>
