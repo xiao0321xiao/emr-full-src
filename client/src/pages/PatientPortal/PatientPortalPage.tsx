@@ -48,6 +48,7 @@ import type { PortalAccount } from '@client/src/api/patientPortal';
 import { invalidateDoctorsCache, useDoctors } from '@client/src/hooks/useDoctors';
 import { loadPortalConfig } from '@client/src/data/patient-portal-config';
 import type { Doctor } from '@client/src/data/doctors';
+import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { searchAssessments } from '@client/src/api';
 import { useNavigate } from 'react-router-dom';
 import { SCALE_LIST_FOR_EXAM, SCALE_CATEGORIES, SCALE_ASSESSOR_LABEL, scales as scaleLibrary, getScaleAssessor } from '@client/src/data/scales';
@@ -244,14 +245,26 @@ function formatPaymentTime(raw?: string | null): string {
   return text;
 }
 
-function portalPrescriptionAmount(item: { totalAmount?: number | string | null; items?: Array<{ subtotal?: number | string | null; unitPrice?: number | string | null; quantity?: number | string | null }> | null }): number {
+/* 历史处方的明细单价可能是 0（早前用医保目录选药时未回填价格），
+   阅读时按药品通用名回本院规格库取价，避免患者端一直显示 ¥0.00 无法缴费 */
+function resolvePortalListedPrice(drugName?: string | null): number {
+  const name = String(drugName || '').replace(/^【[^】]*】/, '').trim();
+  if (!name) return 0;
+  const candidates = DRUG_SPEC_LIST.filter((row) => String(row.genericName || '').trim() === name);
+  const picked = candidates.find((row) => Number(row.price) > 0);
+  return Number(picked?.price) || 0;
+}
+
+function portalPrescriptionAmount(item: { totalAmount?: number | string | null; items?: Array<{ drugName?: string | null; subtotal?: number | string | null; unitPrice?: number | string | null; quantity?: number | string | null }> | null }): number {
   const total = Number(item.totalAmount || 0);
   if (total > 0) return total;
   const rows = item.items || [];
   const sum = rows.reduce((acc, row) => {
     const subtotal = Number(row.subtotal || 0);
     if (subtotal > 0) return acc + subtotal;
-    return acc + Number(row.unitPrice || 0) * Number(row.quantity || 0);
+    const qty = Number(row.quantity || 0);
+    const price = Number(row.unitPrice || 0) || resolvePortalListedPrice(row.drugName);
+    return acc + price * qty;
   }, 0);
   return Number(sum.toFixed(2));
 }
@@ -5757,7 +5770,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
                           const sameDept = String(other.department || '') === String(item.department || '');
                           const sameDoctor = String(other.prescribingDoctor || '') === String(item.prescribingDoctor || '');
                           const time = new Date(other.createdAt || 0).getTime();
-                          return sameDept && sameDoctor && Math.abs(time - base) <= 6 * 60 * 60 * 1000;
+                          return sameDept && sameDoctor && Math.abs(time - base) <= 3 * 60 * 60 * 1000;
                         });
                         setActiveUnpaidRx(item);
                         setActiveUnpaidRxGroup(group.length ? group : [item]);
