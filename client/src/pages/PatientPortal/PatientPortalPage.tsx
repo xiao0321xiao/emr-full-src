@@ -1252,12 +1252,9 @@ export default function PatientPortalPage() {
     setIhEntrySeq((n) => n + 1);
     setView('internet-hospital');
   };
-  /* 底部「我的」落到互联网医院的“我的”页（青绿头图+白卡+图标列表） */
+  /* 底部「个人中心」落到患者端自己的个人中心（就诊卡+挂号/缴费/报告/收藏/消息/协议） */
   const openMine = () => {
-    setIhEntryView('mine');
-    setIhEntryService('home');
-    setIhEntrySeq((n) => n + 1);
-    setView('internet-hospital');
+    setView('profile');
   };
   const [serviceValues, setServiceValues] = useState<Record<string, string>>({});
   /* 病历复印（按参考录屏：申请须知 → 复印申请单 → 预约详情/缴费） */

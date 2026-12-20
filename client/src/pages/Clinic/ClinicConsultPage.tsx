@@ -193,6 +193,7 @@ import {
   extractDoseUnitFromStrength,
 } from '@client/src/data/prescription-meta';
 import { pickSpecByDose } from '@client/src/utils/ai-order-normalize';
+import DiagnosisQuickSearch, { type QuickDiagnosisResult } from './DiagnosisQuickSearch';
 import {
   useCustomDiagnoses,
   useCustomDiagnosisActions,
@@ -826,7 +827,6 @@ const ClinicConsultPage = () => {
   // 诊断选择弹窗：控制显隐、当前 Tab（精神科/全科）、搜索关键词、展开的分类
   const [diagnosisDialogOpen, setDiagnosisDialogOpen] = useState(false);
   const [diagnosisDialogTab, setDiagnosisDialogTab] = useState<'psych' | 'general'>('psych');
-  const [diagnosisQuery, setDiagnosisQuery] = useState('');
   const [expandedDiagnosisCatKey, setExpandedDiagnosisCatKey] = useState<string | null>(null);
   // 诊断弹窗目标：'preliminary'=加到初步印象，'final'=加到诊断
   const [diagnosisTarget, setDiagnosisTarget] = useState<'preliminary' | 'final'>('final');
@@ -4013,139 +4013,29 @@ const ClinicConsultPage = () => {
     [],
   );
 
-  /* 诊断搜索的小写索引：原来每敲一个字都要把每条诊断的 name/icd10/icd11/别名现算 toLowerCase，
-     几千条目叠加 ICD 全库检索会让输入框明显卡顿；这里预先算好一次。 */
-  const allSearchableIndex = useMemo(
-    () => allSearchableDiagnoses.map((d) => ({
-      nameLower: d.name.toLowerCase(),
-      icd10Lower: d.icd10 ? d.icd10.toLowerCase() : '',
-      icd11Lower: d.icd11 ? d.icd11.toLowerCase() : '',
-      aliasLower: (d.aliases ?? []).map((a: string) => a.toLowerCase()),
-    })),
-    [allSearchableDiagnoses],
-  );
-
-  /* 输入框用即时值，检索用延迟值：敲字不卡，列表稍后跟上 */
-  const deferredDiagnosisQuery = useDeferredValue(diagnosisQuery);
-
   // 全科按科室浏览分类
   const generalDepartments = useMemo(
     () => getDiagnosisDepartmentsForBrowse(),
     [],
   );
 
-  // 搜索疾病（精神科诊断组合 + 全科疾病 + ICD-10/ICD-11 编码库）
-  const diseaseResults = useMemo(() => {
-    const q = deferredDiagnosisQuery.trim().toLowerCase();
-    if (!q) return [];
-     const targetDiags = diagnosisTarget === 'preliminary'
-       ? (record?.preliminaryDiagnoses ?? [])
-       : (record?.diagnoses ?? []);
-     const selectedKeys = new Set(
-       targetDiags.map((di: DiagnosisItem) => di.diseaseKey),
-     );
-     // 自定义诊断按名称去重（因为每次添加都会生成新 key）
-     const selectedCustomNames = new Set(
-       targetDiags
-         .filter((di: DiagnosisItem) => di.diseaseKey.startsWith('cust:') || di.diseaseKey.startsWith('custom-user-'))
-         .map((di: DiagnosisItem) => (di.customName || '').toLowerCase()),
-     );
-    type ResultItem = {
-      key: string;
-      baseName: string;
-      icd10?: string;
-      icd11?: string;
-      source: 'combo' | 'general' | 'icd10' | 'icd11' | 'custom';
-       combo?: DiagnosisCombo;
-       selected: boolean;
-       icdVersion?: 'ICD-10' | 'ICD-11';
-       icdCode?: string;
-       isCustom?: boolean;
-    };
-    const results: ResultItem[] = [];
-    let comboCount = 0;
-    for (let i = 0; i < allSearchableDiagnoses.length; i++) {
-      if (comboCount >= 8) break;
-      const d = allSearchableDiagnoses[i];
-      const lower = allSearchableIndex[i];
-      if (!lower) continue;
-      const selected = selectedKeys.has(d.key);
-      const nameMatch = lower.nameLower.includes(q);
-      const icd10Match = lower.icd10Lower.includes(q);
-      const icd11Match = lower.icd11Lower.includes(q);
-      const aliasMatch = lower.aliasLower.some((a: string) => a.includes(q));
-      // 精神科组合额外字段搜索
-      let extraMatch = false;
-      if (d.source === 'combo') {
-        const combo = DIAGNOSIS_COMBO_OPTIONS[d.key];
-        if (combo) {
-          extraMatch =
-            (combo.subtypes?.some((s: string) => s.toLowerCase().includes(q)) ?? false) ||
-            (combo.episodeTypes?.some((s: string) => s.toLowerCase().includes(q)) ?? false) ||
-            (combo.severity?.some((s: string) => s.toLowerCase().includes(q)) ?? false) ||
-            (combo.specifiers?.some((s: string) => s.toLowerCase().includes(q)) ?? false) ||
-            (combo.courses?.some((s: string) => s.toLowerCase().includes(q)) ?? false);
-        }
-      }
-      if (nameMatch || icd10Match || icd11Match || aliasMatch || extraMatch) {
-        results.push({
-          key: d.key,
-          baseName: d.name,
-          icd10: d.icd10,
-          icd11: d.icd11,
-          source: d.source,
-          combo: d.source === 'combo' ? DIAGNOSIS_COMBO_OPTIONS[d.key] : undefined,
-          selected,
-        });
-        comboCount++;
-      }
-    }
-    // ICD 编码库搜索（按诊断名分组，同时携带ICD-10和ICD-11双码，总结果上限 30）
-    const icdLimit = Math.max(0, 30 - results.length);
-    if (icdLimit > 0) {
-      const icdHits = searchIcdGrouped(deferredDiagnosisQuery.trim(), { limit: icdLimit + 10, version: 'all' });
-      for (const entry of icdHits) {
-        if (results.length >= 30) break;
-        // 避免与已有结果重复（按名称和编码近似判断）
-        const dup = results.some(
-          (r) =>
-            (entry.icd10Code && r.icd10 === entry.icd10Code) ||
-            (entry.icd11Code && r.icd11 === entry.icd11Code) ||
-            r.baseName === entry.name,
-        );
-        if (dup) continue;
-        const selected = selectedKeys.has(entry.key);
-        results.push({
-          key: entry.key,
-          baseName: entry.name,
-          icd10: entry.icd10Code,
-          icd11: entry.icd11Code,
-          source: entry.version === 'both' || entry.version === 'ICD-10' ? 'icd10' : 'icd11',
-          selected,
-          icdVersion: entry.version === 'both' ? 'ICD-10' : entry.version,
-          icdCode: entry.icd10Code || entry.icd11Code || '',
-        });
-      }
-    }
-     // 自定义诊断（排在官方数据之后）
-     const keyword = q;
-     const customHits = keyword
-       ? (customDiagnosisList?.filter((d) => d.name.toLowerCase().includes(keyword)) ?? [])
-       : (customDiagnosisList ?? []);
-     for (const cd of customHits) {
-       if (results.length >= 30) break;
-       const diseaseKey = customDiagnosisIdToKey(cd.id);
-       const selected = selectedKeys.has(diseaseKey) || selectedCustomNames.has(cd.name.toLowerCase());
-       results.push({
-         key: diseaseKey,
-         baseName: cd.name,
-         source: 'custom',
-         selected,
-         isCustom: true,
-       });
-     }
-     return results;
-   }, [deferredDiagnosisQuery, record?.diagnoses, record?.preliminaryDiagnoses, diagnosisTarget, allSearchableDiagnoses, allSearchableIndex, customDiagnosisList]);
+  /* 诊断搜索框与结果列表已拆成独立组件 DiagnosisQuickSearch：
+     原来搜索词挂在门诊页上，每敲一个字都会重渲染这张上万行的页面（实测单次约 720ms 长任务）。
+     这里只保留"已选"集合，交给子组件判断高亮。 */
+  const targetDiagnosisList = useMemo(
+    () => (diagnosisTarget === 'preliminary' ? (record?.preliminaryDiagnoses ?? []) : (record?.diagnoses ?? [])),
+    [diagnosisTarget, record?.preliminaryDiagnoses, record?.diagnoses],
+  );
+  const selectedDiagnosisKeys = useMemo(
+    () => targetDiagnosisList.map((di: DiagnosisItem) => di.diseaseKey),
+    [targetDiagnosisList],
+  );
+  const selectedCustomDiagnosisNames = useMemo(
+    () => targetDiagnosisList
+      .filter((di: DiagnosisItem) => di.diseaseKey.startsWith('cust:') || di.diseaseKey.startsWith('custom-user-'))
+      .map((di: DiagnosisItem) => (di.customName || '').toLowerCase()),
+    [targetDiagnosisList],
+  );
 
   const hasComboOptions = (combo: DiagnosisCombo | undefined): boolean => {
     if (!combo) return false;
@@ -4325,6 +4215,50 @@ const ClinicConsultPage = () => {
     const newArr = [...record.preliminaryDiagnoses];
     newArr.splice(index, 1);
     setRecord({ ...record, preliminaryDiagnoses: newArr });
+  };
+
+  // 选择诊断（来自 DiagnosisQuickSearch 的搜索结果）
+  const handlePickDisease = (d: QuickDiagnosisResult) => {
+    if (!record) return;
+    if (d.source === 'custom') {
+      const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
+      const existingIndex = targetArr.findIndex((diag: DiagnosisItem) => diag.customName === d.baseName);
+      if (existingIndex >= 0) {
+        if (diagnosisTarget === 'preliminary') {
+          removePreliminaryDiagnosis(existingIndex);
+        } else {
+          removeDiagnosis(existingIndex);
+        }
+        return;
+      }
+      const item: DiagnosisItem = {
+        diseaseKey: d.key,
+        customName: d.baseName,
+        customIcd10: d.icd10,
+      };
+      if (diagnosisTarget === 'preliminary') {
+        setRecord({
+          ...record,
+          preliminaryDiagnoses: [...record.preliminaryDiagnoses, item],
+        });
+      } else {
+        setRecord({
+          ...record,
+          diagnoses: [...record.diagnoses, item],
+        });
+      }
+      return;
+    }
+    if (d.source === 'icd10' || d.source === 'icd11') {
+      addIcdDiagnosis({
+        key: d.key,
+        name: d.baseName,
+        icd10Code: d.icd10,
+        icd11Code: d.icd11,
+      });
+      return;
+    }
+    addDiagnosis(d.key);
   };
 
   // 切换诊断的"疑似"标记：用于表示该诊断为疑似诊断而非确诊
@@ -7818,93 +7752,14 @@ const ClinicConsultPage = () => {
                 </button>
               </DialogHeader>
               <div className="flex-1 overflow-y-auto px-5 py-3 space-y-3">
-                <DiagnosisSearchInput
-                  value={diagnosisQuery}
-                  onCommit={setDiagnosisQuery}
-                  placeholder="搜索疾病名称、ICD编码、别名..."
-                  className={inputClass}
-                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                />
-
-                {diagnosisQuery.trim() && diseaseResults.length > 0 ? (
-                   <div className="space-y-1 max-h-[58vh] overflow-y-auto border border-[#e2e8f0] rounded-[2px]">
-                    {diseaseResults.map((d) => {
-                      const isIcd = d.source === 'icd10' || d.source === 'icd11';
-                      const isCustom = d.source === 'custom';
-                      return (
-                        <button
-                          key={d.key}
-                          type="button"
-                          onClick={() => {
-                            if (isCustom) {
-                              if (!record) return;
-                              const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
-                              const existingIndex = targetArr.findIndex(
-                                (diag: DiagnosisItem) => diag.customName === d.baseName,
-                              );
-                              if (existingIndex >= 0) {
-                                if (diagnosisTarget === 'preliminary') {
-                                  removePreliminaryDiagnosis(existingIndex);
-                                } else {
-                                  removeDiagnosis(existingIndex);
-                                }
-                                return;
-                              }
-                              const item: DiagnosisItem = {
-                                diseaseKey: d.key,
-                                customName: d.baseName,
-                                customIcd10: d.icd10,
-                              };
-                              if (diagnosisTarget === 'preliminary') {
-                                setRecord({
-                                  ...record,
-                                  preliminaryDiagnoses: [...record.preliminaryDiagnoses, item],
-                                });
-                              } else {
-                                setRecord({
-                                  ...record,
-                                  diagnoses: [...record.diagnoses, item],
-                                });
-                              }
-                            } else if (isIcd) {
-                              addIcdDiagnosis({
-                                key: d.key,
-                                name: d.baseName,
-                                icd10Code: d.icd10,
-                                icd11Code: d.icd11,
-                              });
-                            } else {
-                              addDiagnosis(d.key);
-                            }
-                          }}
-                          className={`w-full px-2 py-1.5 text-left text-sm flex items-center gap-2 border-b border-[#e2e8f0] last:border-b-0 transition-colors ${
-                            d.selected
-                              ? 'bg-[#eff6ff] text-[#2563eb] border-l-[3px] border-l-[#2563eb]'
-                              : 'hover:bg-[#f7fafc] text-[#1a202c]'
-                          }`}
-                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                        >
-                          {d.selected ? (
-                            <Check className="w-3.5 h-3.5 text-[#38a169] flex-shrink-0" />
-                          ) : (
-                            <Plus className="w-3.5 h-3.5 text-[#3182ce] flex-shrink-0" />
-                          )}
-                          <span className="flex-1 truncate">
-                            {d.baseName}
-                          </span>
-                          <span className="flex items-center gap-1 flex-shrink-0">
-                            {isCustom && (
-                              <span className="text-[10px] px-1 py-0.5 rounded-sm bg-[#fef3c7] text-[#92400e] flex-shrink-0">
-                                自定义
-                              </span>
-                            )}
-
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
+                <DiagnosisQuickSearch
+                  diagnoses={allSearchableDiagnoses}
+                  selectedKeys={selectedDiagnosisKeys}
+                  selectedCustomNames={selectedCustomDiagnosisNames}
+                  customDiagnoses={customDiagnosisList}
+                  inputClass={inputClass}
+                  onPick={handlePickDisease}
+                >
                   <Tabs value={diagnosisDialogTab} onValueChange={(v) => setDiagnosisDialogTab(v as 'psych' | 'general')}>
                     <TabsList className="mb-3 bg-[#f7fafc] p-0 rounded-[2px] border border-[#e2e8f0]">
                       <TabsTrigger
@@ -8039,7 +7894,7 @@ const ClinicConsultPage = () => {
                       </div>
                     </TabsContent>
                   </Tabs>
-                )}
+                </DiagnosisQuickSearch>
               </div>
               {/* 自定义诊断输入区 */}
               <div className="px-5 py-3 border-t border-dashed border-[#e2e8f0]">
