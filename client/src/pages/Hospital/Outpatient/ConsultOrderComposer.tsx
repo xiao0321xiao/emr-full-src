@@ -1,0 +1,685 @@
+import { useEffect, useMemo, useState } from 'react';
+import { X, Plus, Trash2, Pill, ClipboardList, Activity, Scissors, FlaskConical, BedDouble, Send } from 'lucide-react';
+import { DrugSelect } from '@client/src/components/selectors/DrugSelect';
+import { ExamItemSelect } from '@client/src/components/selectors/ExamItemSelect';
+import { SurgerySelect } from '@client/src/components/selectors/SurgerySelect';
+import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
+import { TREATMENT_ITEMS, TREATMENT_CATEGORIES } from '@client/src/data/treatment-items';
+import { ANESTHESIA_OPTIONS } from '@client/src/data/anesthesia-options';
+import type { DrugSpecItem } from '@client/src/data/drugs';
+import type { ExamItem } from '@client/src/data/exam-items';
+import type { SurgeryItem } from '@client/src/data/surgery-catalog';
+
+export type OrderKind = 'drug' | 'advice' | 'treat' | 'surgery' | 'exam' | 'cert';
+
+export interface ComposerPatient {
+  name?: string;
+  patientNo?: string;
+  dept?: string;
+  doctorName?: string;
+  phone?: string;
+  gender?: string;
+  age?: string;
+}
+
+const KINDS: { key: OrderKind; label: string; icon: React.ReactNode }[] = [
+  { key: 'drug', label: '开药', icon: <Pill size={15} /> },
+  { key: 'advice', label: '开医嘱', icon: <ClipboardList size={15} /> },
+  { key: 'treat', label: '开治疗', icon: <Activity size={15} /> },
+  { key: 'surgery', label: '开手术', icon: <Scissors size={15} /> },
+  { key: 'exam', label: '开检查', icon: <FlaskConical size={15} /> },
+  { key: 'cert', label: '开住院证', icon: <BedDouble size={15} /> },
+];
+
+const FREQ_OPTIONS = ['每日1次', '每日2次', '每日3次', '每日4次', '隔日1次', '每周1次', '每晚1次', '必要时'];
+const ROUTE_OPTIONS = ['口服', '舌下含服', '静脉滴注', '静脉注射', '肌内注射', '皮下注射', '外用', '吸入', '直肠给药'];
+const ADVICE_TYPES = ['长期医嘱', '临时医嘱'] as const;
+const CONDITIONS = [
+  { value: 'normal', label: '一般' },
+  { value: 'urgent', label: '急诊' },
+  { value: 'critical', label: '危重' },
+] as const;
+
+interface DrugRow {
+  key: string;
+  drug: DrugSpecItem | null;
+  dose: string;
+  freq: string;
+  route: string;
+  days: string;
+  qty: string;
+  note: string;
+}
+
+const emptyDrugRow = (): DrugRow => ({
+  key: `r_${Math.random().toString(36).slice(2, 9)}`,
+  drug: null,
+  dose: '',
+  freq: '',
+  route: '',
+  days: '7',
+  qty: '',
+  note: '',
+});
+
+interface AdviceRow {
+  key: string;
+  text: string;
+  freq: string;
+}
+
+const emptyAdviceRow = (): AdviceRow => ({ key: `a_${Math.random().toString(36).slice(2, 9)}`, text: '', freq: '' });
+
+interface TreatRow {
+  key: string;
+  itemId: string;
+  name: string;
+  times: string;
+  freq: string;
+  note: string;
+}
+
+export interface ConsultOrderComposerProps {
+  open: boolean;
+  kind: OrderKind;
+  patient: ComposerPatient;
+  submitting?: boolean;
+  onClose: () => void;
+  onKindChange: (kind: OrderKind) => void;
+  onSubmit: (text: string, payload: Record<string, unknown>) => void;
+}
+
+const fieldCls = 'w-full rounded-lg border border-slate-200 px-2.5 py-1.5 text-[13px] outline-none focus:border-teal-500';
+const labelCls = 'mb-1 block text-[12px] text-slate-500';
+
+/**
+ * 图文咨询开单面板：开药 / 开医嘱 / 开治疗 / 开手术 / 开检查 / 开住院证
+ * 字段与「模拟门诊（ClinicConsultPage）」保持一致，复用同一套药品库、检查项目库、手术目录、治疗项目字典。
+ */
+export default function ConsultOrderComposer({
+  open,
+  kind,
+  patient,
+  submitting = false,
+  onClose,
+  onKindChange,
+  onSubmit,
+}: ConsultOrderComposerProps) {
+  /* 开药 */
+  const [drugs, setDrugs] = useState<DrugRow[]>([emptyDrugRow()]);
+  const [drugNote, setDrugNote] = useState('');
+  /* 医嘱 */
+  const [adviceType, setAdviceType] = useState<(typeof ADVICE_TYPES)[number]>('长期医嘱');
+  const [advices, setAdvices] = useState<AdviceRow[]>([emptyAdviceRow()]);
+  /* 治疗 */
+  const [treatCat, setTreatCat] = useState<string>('');
+  const [treatKw, setTreatKw] = useState('');
+  const [treats, setTreats] = useState<TreatRow[]>([]);
+  const [treatNote, setTreatNote] = useState('');
+  /* 手术 */
+  const [surgeryName, setSurgeryName] = useState('');
+  const [surgeryDate, setSurgeryDate] = useState('');
+  const [anesthesia, setAnesthesia] = useState('');
+  const [surgeon, setSurgeon] = useState('');
+  const [surgeryNote, setSurgeryNote] = useState('');
+  /* 检查 */
+  const [examIds, setExamIds] = useState<string[]>([]);
+  const [examItems, setExamItems] = useState<ExamItem[]>([]);
+  const [examPart, setExamPart] = useState('');
+  const [examDiagnosis, setExamDiagnosis] = useState('');
+  const [examUrgent, setExamUrgent] = useState(false);
+  const [examNote, setExamNote] = useState('');
+  /* 住院证 */
+  const [certGender, setCertGender] = useState(patient.gender || '');
+  const [certAge, setCertAge] = useState(patient.age || '');
+  const [certPhone, setCertPhone] = useState(patient.phone || '');
+  const [certDept, setCertDept] = useState(patient.dept || '精神病学科');
+  const [certWard, setCertWard] = useState('');
+  const [certBed, setCertBed] = useState('');
+  const [certDiagnosis, setCertDiagnosis] = useState('');
+  const [certCondition, setCertCondition] = useState<'normal' | 'urgent' | 'critical'>('normal');
+  const [certDaycare, setCertDaycare] = useState(false);
+  const [certDeposit, setCertDeposit] = useState('2000');
+  const [certDoctor, setCertDoctor] = useState(patient.doctorName || '');
+  const [certVisitDate, setCertVisitDate] = useState('');
+  const [certNote, setCertNote] = useState('');
+
+  useEffect(() => {
+    if (!open) return;
+    setCertGender(patient.gender || '');
+    setCertAge(patient.age || '');
+    setCertPhone(patient.phone || '');
+    setCertDoctor(patient.doctorName || '');
+  }, [open, patient.gender, patient.age, patient.phone, patient.doctorName]);
+
+  const nowText = () => {
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  };
+
+  const treatList = useMemo(() => {
+    const kw = treatKw.trim();
+    return TREATMENT_ITEMS.filter((item) => {
+      if (treatCat && item.category !== treatCat) return false;
+      if (!kw) return true;
+      return `${item.name}${item.key}${item.code}${item.category}`.toLowerCase().includes(kw.toLowerCase());
+    }).slice(0, 30);
+  }, [treatCat, treatKw]);
+
+  const buildText = (): string => {
+    const head = [
+      `就诊人：${patient.name || '—'}`,
+      patient.patientNo ? `就诊号：${patient.patientNo}` : '',
+      `科室：${patient.dept || '精神病学科'}`,
+    ].filter(Boolean);
+
+    if (kind === 'drug') {
+      const lines = drugs
+        .filter((row) => row.drug || row.dose || row.note)
+        .map((row, index) => {
+          const d = row.drug;
+          const title = d ? `${d.genericName}${d.dose === d.genericName ? '' : ''}（${d.brandName}） ${d.spec}×${d.packageSpec}` : '自定义用药';
+          const usage = [row.route, row.dose, row.freq, row.days ? `共${row.days}天` : '', row.qty ? `数量${row.qty}${d?.unit || ''}` : '']
+            .filter(Boolean)
+            .join(' / ');
+          return `${index + 1}. ${title}${usage ? `\n   用法：${usage}` : ''}${row.note ? `\n   备注：${row.note}` : ''}`;
+        });
+      if (lines.length === 0) return '';
+      return [
+        '【电子处方】奶龙国奶蛙市第一人民医院 · 互联网医院',
+        ...head,
+        `开方医师：${patient.doctorName || '医生'}`,
+        '————————————',
+        ...lines,
+        drugNote.trim() ? `\n用药提示：${drugNote.trim()}` : '',
+        `开方时间：${nowText()}`,
+        '请凭此处方到院取药，或按提示在线支付后配送。',
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
+
+    if (kind === 'advice') {
+      const rows = advices.filter((row) => row.text.trim());
+      if (rows.length === 0) return '';
+      return [
+        '【医嘱】奶龙国奶蛙市第一人民医院 · 互联网医院',
+        ...head,
+        `医嘱类型：${adviceType}`,
+        `开具医师：${patient.doctorName || '医生'}`,
+        '————————————',
+        ...rows.map((row, index) => `${index + 1}. ${row.text.trim()}${row.freq ? `（${row.freq}）` : ''}`),
+        `开具时间：${nowText()}`,
+      ].join('\n');
+    }
+
+    if (kind === 'treat') {
+      if (treats.length === 0) return '';
+      return [
+        '【治疗单】奶龙国奶蛙市第一人民医院 · 互联网医院',
+        ...head,
+        `开单医师：${patient.doctorName || '医生'}`,
+        '————————————',
+        ...treats.map(
+          (row, index) =>
+            `${index + 1}. ${row.name}${row.freq ? ` ${row.freq}` : ''}${row.times ? ` 共${row.times}次` : ''}${row.note ? `\n   备注：${row.note}` : ''}`,
+        ),
+        treatNote.trim() ? `治疗提示：${treatNote.trim()}` : '',
+        `开单时间：${nowText()}`,
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
+
+    if (kind === 'surgery') {
+      if (!surgeryName.trim()) return '';
+      return [
+        '【手术/操作申请单】奶龙国奶蛙市第一人民医院 · 互联网医院',
+        ...head,
+        '————————————',
+        `拟施手术/操作：${surgeryName.trim()}`,
+        surgeryDate ? `拟手术日期：${surgeryDate}` : '',
+        anesthesia ? `麻醉方式：${anesthesia}` : '',
+        surgeon.trim() ? `术者：${surgeon.trim()}` : '',
+        surgeryNote.trim() ? `备注：${surgeryNote.trim()}` : '',
+        `申请医师：${patient.doctorName || '医生'}`,
+        `申请时间：${nowText()}`,
+        '请到院完成术前评估、签署手术知情同意书后实施。',
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
+
+    if (kind === 'exam') {
+      if (examItems.length === 0) return '';
+      return [
+        '【检查/检验申请单】奶龙国奶蛙市第一人民医院 · 互联网医院',
+        ...head,
+        examDiagnosis.trim() ? `临床诊断：${examDiagnosis.trim()}` : '',
+        examPart.trim() ? `检查部位：${examPart.trim()}` : '',
+        examUrgent ? '加急：是' : '',
+        '————————————',
+        ...examItems.map((item, index) => `${index + 1}. ${item.name}${item.category ? `（${item.category}）` : ''}`),
+        examNote.trim() ? `\n检查提示：${examNote.trim()}` : '',
+        `申请医师：${patient.doctorName || '医生'}`,
+        `申请时间：${nowText()}`,
+        '请到院完成检查，报告出具后可在「报告查询」中查看。',
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }
+
+    /* 住院证 */
+    if (!certDiagnosis.trim()) return '';
+    return [
+      '【电子住院证】已为您开具，可在就诊记录 → 电子住院证中查看',
+      ...head,
+      certGender ? `性别：${certGender}` : '',
+      certAge ? `年龄：${certAge}` : '',
+      certPhone ? `联系电话：${certPhone}` : '',
+      `初步诊断：${certDiagnosis.trim()}`,
+      `入院科室：${certDept || '—'}${certWard ? ` / ${certWard}` : ''}`,
+      certBed ? `床位：${certBed}` : '',
+      `病情：${CONDITIONS.find((item) => item.value === certCondition)?.label || '一般'}`,
+      `日间手术：${certDaycare ? '是' : '否'}`,
+      certVisitDate ? `门诊日期：${certVisitDate}` : '',
+      `预交金：¥ ${(Number(certDeposit) || 0).toFixed(2)}`,
+      certNote.trim() ? `备注：${certNote.trim()}` : '',
+      `开证医师：${certDoctor || patient.doctorName || '医生'}`,
+      `开证时间：${nowText()}`,
+    ]
+      .filter(Boolean)
+      .join('\n');
+  };
+
+  const submit = () => {
+    const text = buildText();
+    if (!text) return;
+    onSubmit(text, {
+      kind,
+      adviseType: kind === 'advice' ? adviceType : undefined,
+      drugs: kind === 'drug' ? drugs.map((row) => ({ ...row, drug: row.drug ? { id: row.drug.id, name: row.drug.genericName, spec: row.drug.spec } : null })) : undefined,
+      exams: kind === 'exam' ? examItems.map((item) => ({ id: item.id, name: item.name })) : undefined,
+      cert:
+        kind === 'cert'
+          ? {
+              gender: certGender,
+              age: certAge,
+              phone: certPhone,
+              dept: certDept,
+              ward: certWard,
+              bed: certBed,
+              diagnosis: certDiagnosis,
+              condition: certCondition,
+              daycare: certDaycare,
+              deposit: Number(certDeposit) || 0,
+              doctor: certDoctor,
+              visitDate: certVisitDate,
+              note: certNote,
+            }
+          : undefined,
+    });
+  };
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 py-6">
+      <div className="flex max-h-full w-full max-w-[760px] flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
+        <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+          <div className="flex items-center gap-2">
+            <span className="text-[15px] font-semibold text-slate-800">开单</span>
+            <span className="text-[12.5px] text-slate-500">{patient.name || '患者'}{patient.patientNo ? ` · ${patient.patientNo}` : ''}</span>
+          </div>
+          <button onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="关闭">
+            <X className="h-4 w-4" />
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-1.5 border-b border-slate-100 px-4 py-2">
+          {KINDS.map((item) => {
+            const active = item.key === kind;
+            return (
+              <button
+                key={item.key}
+                onClick={() => onKindChange(item.key)}
+                className="flex items-center gap-1 rounded-lg border px-2.5 py-1 text-[12.5px]"
+                style={
+                  active
+                    ? { borderColor: '#0d9488', background: '#e6f7f4', color: '#0f766e' }
+                    : { borderColor: '#e2e8f0', background: '#fff', color: '#475569' }
+                }
+              >
+                {item.icon}
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="min-h-[240px] flex-1 overflow-y-auto px-4 py-3">
+          {kind === 'drug' && (
+            <div className="space-y-3">
+              {drugs.map((row, index) => (
+                <div key={row.key} className="rounded-xl border border-slate-200 p-3">
+                  <div className="mb-2 flex items-center justify-between">
+                    <span className="text-[13px] font-medium text-slate-700">用药 {index + 1}</span>
+                    {drugs.length > 1 && (
+                      <button
+                        onClick={() => setDrugs((prev) => prev.filter((item) => item.key !== row.key))}
+                        className="flex items-center gap-1 text-[12px] text-rose-500"
+                      >
+                        <Trash2 size={13} />删除
+                      </button>
+                    )}
+                  </div>
+                  <DrugSelect
+                    value={row.drug?.id || ''}
+                    onChange={(drug) =>
+                      setDrugs((prev) =>
+                        prev.map((item) =>
+                          item.key === row.key
+                            ? {
+                                ...item,
+                                drug,
+                                dose: item.dose || drug.defaultDosage || '',
+                                freq: item.freq || drug.defaultFrequency || '',
+                                route: item.route || drug.defaultUsage || '',
+                                qty: item.qty || String(drug.unit === '盒' ? 1 : 1),
+                              }
+                            : item,
+                        ),
+                      )
+                    }
+                  />
+                  <div className="mt-2 grid grid-cols-2 gap-2 md:grid-cols-5">
+                    <label>
+                      <span className={labelCls}>单次剂量</span>
+                      <input className={fieldCls} value={row.dose} onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, dose: e.target.value } : it)))} placeholder="如 0.2g / 1片" />
+                    </label>
+                    <label>
+                      <span className={labelCls}>频次</span>
+                      <select className={fieldCls} value={row.freq} onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, freq: e.target.value } : it)))}>
+                        <option value="">请选择</option>
+                        {FREQ_OPTIONS.map((v) => <option key={v} value={v}>{v}</option>)}
+                      </select>
+                    </label>
+                    <label>
+                      <span className={labelCls}>给药途径</span>
+                      <select className={fieldCls} value={row.route} onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, route: e.target.value } : it)))}>
+                        <option value="">请选择</option>
+                        {ROUTE_OPTIONS.map((v) => <option key={v} value={v}>{v}</option>)}
+                      </select>
+                    </label>
+                    <label>
+                      <span className={labelCls}>疗程（天）</span>
+                      <input className={fieldCls} value={row.days} onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, days: e.target.value } : it)))} />
+                    </label>
+                    <label>
+                      <span className={labelCls}>数量{row.drug ? `（${row.drug.unit}）` : ''}</span>
+                      <input className={fieldCls} value={row.qty} onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, qty: e.target.value } : it)))} />
+                    </label>
+                  </div>
+                  <label className="mt-2 block">
+                    <span className={labelCls}>该药备注</span>
+                    <input className={fieldCls} value={row.note} onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, note: e.target.value } : it)))} placeholder="如 饭后服 / 监测血药浓度" />
+                  </label>
+                  {row.drug && (
+                    <div className="mt-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11.5px] leading-[1.7] text-slate-500">
+                      规格：{row.drug.spec} · {row.drug.packageSpec} · {row.drug.manufacturer} · 单价 ¥{row.drug.price}
+                    </div>
+                  )}
+                </div>
+              ))}
+              <button onClick={() => setDrugs((prev) => [...prev, emptyDrugRow()])} className="flex items-center gap-1 rounded-lg border border-dashed border-teal-300 px-3 py-1.5 text-[12.5px] text-teal-600">
+                <Plus size={14} />继续加药
+              </button>
+              <label className="block">
+                <span className={labelCls}>用药提示（选填）</span>
+                <textarea className={`${fieldCls} resize-none`} rows={2} value={drugNote} onChange={(e) => setDrugNote(e.target.value)} placeholder="服药注意事项、复诊/查血药浓度时间等" />
+              </label>
+            </div>
+          )}
+
+          {kind === 'advice' && (
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <span className="text-[12.5px] text-slate-500">医嘱类型</span>
+                <select className={`${fieldCls} w-[160px]`} value={adviceType} onChange={(e) => setAdviceType(e.target.value as (typeof ADVICE_TYPES)[number])}>
+                  {ADVICE_TYPES.map((v) => <option key={v} value={v}>{v}</option>)}
+                </select>
+              </div>
+              {advices.map((row, index) => (
+                <div key={row.key} className="flex items-end gap-2">
+                  <label className="flex-1">
+                    <span className={labelCls}>医嘱内容 {index + 1}</span>
+                    <input className={fieldCls} value={row.text} onChange={(e) => setAdvices((prev) => prev.map((it) => (it.key === row.key ? { ...it, text: e.target.value } : it)))} placeholder="如 精神科护理常规 / 防跌倒防自杀风险评估 / 血常规+肝肾功能" />
+                  </label>
+                  <label className="w-[130px]">
+                    <span className={labelCls}>频次</span>
+                    <input className={fieldCls} value={row.freq} onChange={(e) => setAdvices((prev) => prev.map((it) => (it.key === row.key ? { ...it, freq: e.target.value } : it)))} placeholder="如 每日1次" />
+                  </label>
+                  <button onClick={() => setAdvices((prev) => prev.filter((it) => it.key !== row.key))} className="mb-1 text-rose-500" aria-label="删除">
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              ))}
+              <button onClick={() => setAdvices((prev) => [...prev, emptyAdviceRow()])} className="flex items-center gap-1 rounded-lg border border-dashed border-teal-300 px-3 py-1.5 text-[12.5px] text-teal-600">
+                <Plus size={14} />添加医嘱
+              </button>
+            </div>
+          )}
+
+          {kind === 'treat' && (
+            <div className="space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                <select className={fieldCls} value={treatCat} onChange={(e) => setTreatCat(e.target.value)}>
+                  <option value="">全部治疗类别</option>
+                  {TREATMENT_CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <input className={fieldCls} value={treatKw} onChange={(e) => setTreatKw(e.target.value)} placeholder="搜索治疗项目（如 CBT / rTMS / MECT）" />
+              </div>
+              <div className="max-h-[190px] overflow-y-auto rounded-lg border border-slate-200">
+                {treatList.map((item) => {
+                  const picked = treats.some((row) => row.itemId === item.id);
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() =>
+                        setTreats((prev) =>
+                          picked ? prev.filter((row) => row.itemId !== item.id) : [...prev, { key: `t_${item.id}`, itemId: item.id, name: item.name, times: '8', freq: '每周1次', note: '' }],
+                        )
+                      }
+                      className="flex w-full items-center justify-between border-b border-slate-100 px-3 py-1.5 text-left text-[12.5px] last:border-0"
+                      style={picked ? { background: '#e6f7f4', color: '#0f766e' } : undefined}
+                    >
+                      <span>{item.name}</span>
+                      <span className="ml-2 shrink-0 text-[11.5px] text-slate-400">{item.category} · ¥{item.price}</span>
+                    </button>
+                  );
+                })}
+                {treatList.length === 0 && <div className="px-3 py-6 text-center text-[12.5px] text-slate-400">未找到治疗项目</div>}
+              </div>
+              {treats.map((row) => (
+                <div key={row.key} className="grid grid-cols-[1fr_90px_110px_1fr_28px] items-end gap-2">
+                  <div className="truncate text-[12.5px] text-slate-700">{row.name}</div>
+                  <label>
+                    <span className={labelCls}>次数</span>
+                    <input className={fieldCls} value={row.times} onChange={(e) => setTreats((prev) => prev.map((it) => (it.key === row.key ? { ...it, times: e.target.value } : it)))} />
+                  </label>
+                  <label>
+                    <span className={labelCls}>频次</span>
+                    <input className={fieldCls} value={row.freq} onChange={(e) => setTreats((prev) => prev.map((it) => (it.key === row.key ? { ...it, freq: e.target.value } : it)))} />
+                  </label>
+                  <label>
+                    <span className={labelCls}>备注</span>
+                    <input className={fieldCls} value={row.note} onChange={(e) => setTreats((prev) => prev.map((it) => (it.key === row.key ? { ...it, note: e.target.value } : it)))} />
+                  </label>
+                  <button onClick={() => setTreats((prev) => prev.filter((it) => it.key !== row.key))} className="mb-1.5 text-rose-500" aria-label="删除">
+                    <Trash2 size={15} />
+                  </button>
+                </div>
+              ))}
+              <label className="block">
+                <span className={labelCls}>治疗提示（选填）</span>
+                <textarea className={`${fieldCls} resize-none`} rows={2} value={treatNote} onChange={(e) => setTreatNote(e.target.value)} />
+              </label>
+            </div>
+          )}
+
+          {kind === 'surgery' && (
+            <div className="space-y-2.5">
+              <label className="block">
+                <span className={labelCls}>拟施手术/操作<span className="ml-0.5 text-rose-500">*</span></span>
+                <SurgerySelect value={surgeryName} onChange={(item) => setSurgeryName((item as SurgeryItem).name || '')} enableModal allowCreate />
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <label>
+                  <span className={labelCls}>拟手术日期</span>
+                  <input type="date" className={fieldCls} value={surgeryDate} onChange={(e) => setSurgeryDate(e.target.value)} />
+                </label>
+                <label>
+                  <span className={labelCls}>麻醉方式</span>
+                  <select className={fieldCls} value={anesthesia} onChange={(e) => setAnesthesia(e.target.value)}>
+                    <option value="">请选择</option>
+                    {ANESTHESIA_OPTIONS.map((opt) => <option key={opt.code} value={opt.name}>{opt.category} / {opt.name}</option>)}
+                  </select>
+                </label>
+              </div>
+              <label className="block">
+                <span className={labelCls}>术者</span>
+                <input className={fieldCls} value={surgeon} onChange={(e) => setSurgeon(e.target.value)} placeholder="主刀医师" />
+              </label>
+              <label className="block">
+                <span className={labelCls}>备注</span>
+                <textarea className={`${fieldCls} resize-none`} rows={2} value={surgeryNote} onChange={(e) => setSurgeryNote(e.target.value)} placeholder="术前评估要求、禁食禁饮时间等" />
+              </label>
+            </div>
+          )}
+
+          {kind === 'exam' && (
+            <div className="space-y-2.5">
+              <label className="block">
+                <span className={labelCls}>检查/检验项目<span className="ml-0.5 text-rose-500">*</span></span>
+                <ExamItemSelect
+                  value={examIds}
+                  onChange={(items) => {
+                    setExamItems(items);
+                    setExamIds(items.map((item) => item.id));
+                  }}
+                  enableModal
+                  allowCreate
+                />
+              </label>
+              <div className="grid grid-cols-2 gap-2">
+                <label>
+                  <span className={labelCls}>检查部位</span>
+                  <input className={fieldCls} value={examPart} onChange={(e) => setExamPart(e.target.value)} placeholder="如 头颅 / 胸部" />
+                </label>
+                <label>
+                  <span className={labelCls}>临床诊断</span>
+                  <input className={fieldCls} value={examDiagnosis} onChange={(e) => setExamDiagnosis(e.target.value)} />
+                </label>
+              </div>
+              <label className="flex items-center gap-2 text-[12.5px] text-slate-600">
+                <input type="checkbox" checked={examUrgent} onChange={(e) => setExamUrgent(e.target.checked)} />加急
+              </label>
+              <label className="block">
+                <span className={labelCls}>检查提示（选填）</span>
+                <textarea className={`${fieldCls} resize-none`} rows={2} value={examNote} onChange={(e) => setExamNote(e.target.value)} />
+              </label>
+            </div>
+          )}
+
+          {kind === 'cert' && (
+            <div className="grid grid-cols-2 gap-2.5">
+              <label>
+                <span className={labelCls}>姓名</span>
+                <input className={`${fieldCls} bg-slate-50`} value={patient.name || ''} readOnly />
+              </label>
+              <label>
+                <span className={labelCls}>登记号</span>
+                <input className={`${fieldCls} bg-slate-50`} value={patient.patientNo || ''} readOnly />
+              </label>
+              <label>
+                <span className={labelCls}>性别</span>
+                <select className={fieldCls} value={certGender} onChange={(e) => setCertGender(e.target.value)}>
+                  <option value="">请选择</option>
+                  <option value="男">男</option>
+                  <option value="女">女</option>
+                </select>
+              </label>
+              <label>
+                <span className={labelCls}>年龄</span>
+                <input className={fieldCls} value={certAge} onChange={(e) => setCertAge(e.target.value)} />
+              </label>
+              <label>
+                <span className={labelCls}>联系电话</span>
+                <input className={fieldCls} value={certPhone} onChange={(e) => setCertPhone(e.target.value)} />
+              </label>
+              <label>
+                <span className={labelCls}>门诊日期</span>
+                <input type="date" className={fieldCls} value={certVisitDate} onChange={(e) => setCertVisitDate(e.target.value)} />
+              </label>
+              <label className="col-span-2">
+                <span className={labelCls}>初步诊断<span className="ml-0.5 text-rose-500">*</span></span>
+                <input className={fieldCls} value={certDiagnosis} onChange={(e) => setCertDiagnosis(e.target.value)} placeholder="如 抑郁障碍" />
+              </label>
+              <label>
+                <span className={labelCls}>入院科室</span>
+                <DepartmentSelect value={certDept} onChange={(dept) => setCertDept(dept.name)} includeWards />
+              </label>
+              <label>
+                <span className={labelCls}>预约病区</span>
+                <input className={fieldCls} value={certWard} onChange={(e) => setCertWard(e.target.value)} placeholder="如 精神科二病区" />
+              </label>
+              <label>
+                <span className={labelCls}>床位</span>
+                <input className={fieldCls} value={certBed} onChange={(e) => setCertBed(e.target.value)} placeholder="如 12" />
+              </label>
+              <label>
+                <span className={labelCls}>预交金（元）</span>
+                <input className={fieldCls} value={certDeposit} onChange={(e) => setCertDeposit(e.target.value)} />
+              </label>
+              <label>
+                <span className={labelCls}>病情</span>
+                <select className={fieldCls} value={certCondition} onChange={(e) => setCertCondition(e.target.value as 'normal' | 'urgent' | 'critical')}>
+                  {CONDITIONS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                </select>
+              </label>
+              <label>
+                <span className={labelCls}>开证医师</span>
+                <input className={fieldCls} value={certDoctor} onChange={(e) => setCertDoctor(e.target.value)} />
+              </label>
+              <label className="col-span-2 flex items-center gap-2 text-[12.5px] text-slate-600">
+                <input type="checkbox" checked={certDaycare} onChange={(e) => setCertDaycare(e.target.checked)} />日间手术
+              </label>
+              <label className="col-span-2">
+                <span className={labelCls}>备注（选填）</span>
+                <textarea className={`${fieldCls} resize-none`} rows={2} value={certNote} onChange={(e) => setCertNote(e.target.value)} />
+              </label>
+              <div className="col-span-2 rounded-lg bg-slate-50 px-3 py-2 text-[11.5px] leading-[1.8] text-slate-500">
+                住院证开具后写入住院证库，患者端「就诊记录 → 电子住院证」可查看并导出 PDF。
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="flex items-center justify-between border-t border-slate-100 px-4 py-3">
+          <span className="text-[11.5px] text-slate-400">内容与模拟门诊一致，开具后以消息形式发送到患者端</span>
+          <div className="flex items-center gap-2">
+            <button onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-1.5 text-[13px] text-slate-600">取消</button>
+            <button
+              onClick={submit}
+              disabled={submitting}
+              className="flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-1.5 text-[13.5px] text-white hover:bg-teal-700 disabled:opacity-60"
+            >
+              <Send size={14} />开具并发送
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
