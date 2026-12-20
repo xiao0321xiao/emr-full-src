@@ -2147,6 +2147,26 @@ export default function PatientPortalPage() {
     try { localStorage.setItem('portal_med_reminder', JSON.stringify(next)); } catch { /* ignore */ }
   };
 
+  /* 下载票据整图：详情页的发票是 <img>（整图渲染结果），直接落成本地 PNG；
+     拿不到图（仍在校验/渲染）时返回 false，由调用方回退到全屏预览让用户长按保存 */
+  const downloadInvoiceImage = (fileName: string): boolean => {
+    const img = document.querySelector('img[alt="医疗电子票据"]') as HTMLImageElement | null;
+    const src = img?.src || '';
+    if (!src) return false;
+    try {
+      const link = document.createElement('a');
+      link.href = src;
+      link.download = fileName;
+      link.rel = 'noopener';
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      return true;
+    } catch {
+      return false;
+    }
+  };
+
   const openPaymentCenter = () => {
     setView('payment-center');
     setPaymentCenterLoading(true);
@@ -2710,7 +2730,13 @@ export default function PatientPortalPage() {
               <button
                 type="button"
                 onClick={() => {
-                  setInvoiceFull(true);
+                  const name = `医疗电子票据_${detailItem.no}.png`;
+                  if (downloadInvoiceImage(name)) {
+                    setToast('发票已保存到下载目录');
+                  } else {
+                    setToast('发票图仍在生成，请稍后点击或长按图片保存');
+                    setInvoiceFull(true);
+                  }
                 }}
                 style={{ marginTop: 22, height: 58, width: '100%', borderRadius: 8, background: '#1a56d6', color: '#fff', fontSize: 21, letterSpacing: 1 }}
               >
