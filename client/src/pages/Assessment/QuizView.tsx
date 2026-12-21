@@ -235,12 +235,20 @@ export const QuizView: React.FC<QuizViewProps> = ({
           <span className="mr-2 font-bold text-[#3182ce]">
             {currentIndex + 1}.
           </span>
-          {scale.optionType === 'item' && scale.items?.[currentIndex]
-            ? `${scale.items[currentIndex].name || ''}${scale.items[currentIndex].desc && scale.items[currentIndex].desc !== scale.items[currentIndex].name ? `：${scale.items[currentIndex].desc}` : ''}`
-            : scale.questions?.[currentIndex] ??
-              scale.items?.[currentIndex]?.desc ??
-              scale.items?.[currentIndex]?.name ??
-              '题目加载中...'}
+          {(() => {
+            /* 题干取值优先级：items[i].name（非空）> questions[i] > items[i].desc > items[i].name
+               部分量表（如 MDQ）items 只带 options、题干写在 questions 里，
+               旧逻辑在 optionType==='item' 时只看 items.name，会把题干渲染成空白。 */
+            const item = scale.items?.[currentIndex];
+            const itemName = String(item?.name ?? '').trim();
+            const itemDesc = String(item?.desc ?? '').trim();
+            const questionText = String(scale.questions?.[currentIndex] ?? '').trim();
+            if (itemName && itemDesc && itemDesc !== itemName) return `${itemName}：${itemDesc}`;
+            if (itemName) return itemName;
+            if (questionText) return questionText;
+            if (itemDesc) return itemDesc;
+            return '题目加载中...';
+          })()}
         </h2>
 
         {/* 选项列表 */}
