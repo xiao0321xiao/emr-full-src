@@ -442,6 +442,14 @@ export async function generateDocText(params: GenerateDocParams): Promise<string
     messages.push({ role: 'assistant', content: part });
 
     const han = countHan(cleaned);
+    if (targetWords > 0 && han < targetWords && round < 3) {
+      /* 只回灌 assistant 时模型常把上一段当成完整答复直接收尾（空回复），
+         必须再给一条明确的续写指令，才能把字数补到目标。 */
+      messages.push({
+        role: 'user',
+        content: `请从断点处继续补写，不要重复前文，不要重新开头，不要总结。当前正文约 ${han} 个汉字，还差约 ${Math.max(targetWords - han, 1)} 个汉字，请继续写满。`,
+      });
+    }
     if (targetWords <= 0 || han >= targetWords || round === 3) break;
     messages.push({
       role: 'user',
