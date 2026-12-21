@@ -206,9 +206,9 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
           <div
             style={{
               textAlign: 'center',
-              fontSize: 25,
+              fontSize: 24,
               fontWeight: 700,
-              letterSpacing: 4,
+              letterSpacing: 3,
               color: TITLE_INK,
               fontFamily: SERIF,
               paddingTop: 10,
