@@ -381,7 +381,7 @@ export async function generateDocText(params: GenerateDocParams): Promise<string
 
   // 输出额度：显式传入优先；否则按目标字数预留中文正文与模型推理额度，封顶 32768，默认 16384
   const resolvedMaxTokens = maxTokens
-    ?? (targetWords > 0 ? Math.min(Math.ceil(targetWords * 2.5), 32768) : 16384);
+    ?? (targetWords > 0 ? Math.min(Math.ceil(targetWords * 2), 8192) : 8192);
 
   const userLines: string[] = [`请撰写《${docTitle}》。`];
   let clinicalContext = '';

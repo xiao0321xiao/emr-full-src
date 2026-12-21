@@ -181,19 +181,27 @@ function readPatientStorage(prefix: string, patient: Patient): unknown[] {
 
 function readDailyNotes(patient: Patient): Array<{ label: string; text: string; date?: string }> {
   const out: Array<{ label: string; text: string; date?: string }> = [];
-  for (const raw of readPatientStorage('emr_daily_course', patient)) {
-    const notes = Array.isArray(raw) ? raw : (isObject(raw) && Array.isArray(raw.notes) ? raw.notes : []);
-    for (const note of notes) {
-      if (!isObject(note)) continue;
-      const text = normalizeContent(note.content ?? note.text ?? note);
-      if (!text) continue;
-      const date = String(note.date || note.noteTime || '').trim();
-      const type = String(note.type || note.noteType || '病程记录').trim();
-      out.push({
-        label: `${date ? date + ' ' : ''}${type}${note.doctor ? `（${String(note.doctor)}）` : ''}`,
-        text,
-        date,
-      });
+  /* 首次病程与日常病程分开存两个键，这里都要读，否则首程永远进不了 AI 上下文 */
+  const sources: Array<[string, string]> = [
+    ['emr_daily_course', '病程记录'],
+    ['emr_first_course', '首次病程记录'],
+  ];
+  for (const [prefix, fallbackLabel] of sources) {
+    for (const raw of readPatientStorage(prefix, patient)) {
+      const notes = Array.isArray(raw) ? raw : (isObject(raw) && Array.isArray(raw.notes) ? raw.notes : []);
+      for (const note of notes) {
+        if (!isObject(note)) continue;
+        const text = normalizeContent(note.content ?? note.text ?? note);
+        if (!text) continue;
+        const date = String(note.date || note.noteTime || '').trim();
+        const rawType = String(note.type || note.noteType || '').trim();
+        const type = rawType && !/^[a-z-]+$/i.test(rawType) ? rawType : fallbackLabel;
+        out.push({
+          label: `${date ? date + ' ' : ''}${type}${note.doctor ? `（${String(note.doctor)}）` : ''}`,
+          text,
+          date,
+        });
+      }
     }
   }
   return out;
@@ -262,19 +270,27 @@ async function readBackendProgressNotes(patient: Patient): Promise<Array<{ label
         : Array.isArray(listRes.data)
           ? listRes.data
           : [];
-    const inpatientIds = rows
+    const idCandidates = new Set<string>();
+    if (id) idCandidates.add(id);
+    rows
       .filter((row) => {
         if (!isObject(row)) return false;
         const rowPatientId = String(row.patientId || row.patient_id || '').trim();
         const rowName = String(row.patientName || row.patient_name || '').trim();
         return (id && rowPatientId === id) || (name && rowName === name);
       })
-      .map((row) => String(row.inpatientId || row.id || '').trim())
-      .filter(Boolean);
-    if (!inpatientIds.length) return [];
+      .forEach((row) => {
+        /* 病程记录历史上有的挂在住院流水号，有的直接挂在患者主档 ID，
+           全部作为候选键查一遍，避免只认 inpatientId 时读不到已保存病程。 */
+        [row.inpatientId, row.id, row.patientId, row.patient_id, row.patientKey, row.patient_key]
+          .map((v) => String(v || '').trim())
+          .filter(Boolean)
+          .forEach((v) => idCandidates.add(v));
+      });
+    if (!idCandidates.size) return [];
     const out: Array<{ label: string; text: string; date?: string }> = [];
     const seen = new Set<string>();
-    for (const inpatientId of inpatientIds) {
+    for (const inpatientId of idCandidates) {
       try {
         const res = await axiosForBackend.get('/api/his/progress-notes', { params: { inpatientId } });
         const noteRows = Array.isArray(res.data) ? res.data : (Array.isArray(res.data?.items) ? res.data.items : []);
@@ -366,6 +382,35 @@ async function readCloudDocRecords(patient: Patient): Promise<Array<{ label: str
   }
 }
 
+/** 读取文书中心（编辑器保存）的本地缓存：doc_center_record_* */
+function readDocCenterRecords(patient: Patient): Array<{ label: string; text: string }> {
+  const out: Array<{ label: string; text: string }> = [];
+  const name = String(patient.name || '').trim();
+  const ids = patientKeyCandidates(patient);
+  try {
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const key = window.localStorage.key(i) || '';
+      if (!key.startsWith('doc_center_record_')) continue;
+      const raw = window.localStorage.getItem(key);
+      const rec = safeParse(raw);
+      if (!isObject(rec)) continue;
+      const recPatientId = String(rec.patientId || '').trim();
+      const recPatientName = String(rec.patientName || '').trim();
+      const belongs = (recPatientId && ids.includes(recPatientId))
+        || (name && recPatientName === name)
+        || (name && raw && raw.includes(name));
+      if (!belongs) continue;
+      const text = normalizeContent(rec.richHtml || rec.formData || '');
+      if (!text) continue;
+      const docName = String(rec.docName || rec.doc_name || rec.title || '电子文书').trim();
+      const updated = String(rec.updatedAt || rec.createdAt || '').slice(0, 10);
+      out.push({ label: `${docName}${updated ? ` ${updated}` : ''}`, text });
+    }
+  } catch {
+    // localStorage 不可用时忽略
+  }
+  return out;
+}
 export async function buildPatientClinicalContext(
   patient: Patient | null | undefined,
   options?: { includeCloudDocs?: boolean },
@@ -392,14 +437,20 @@ export async function buildPatientClinicalContext(
     return true;
   });
 
-  const docs = readSavedDocs(patient);
+  const docs = [...readSavedDocs(patient), ...readDocCenterRecords(patient)];
   const cloudDocs = options?.includeCloudDocs === false ? [] : await readCloudDocRecords(patient);
-  const seenDoc = new Set(docs.map((d) => d.text.slice(0, 120)));
+  const seenDoc = new Set<string>();
+  const uniqueDocs = docs.filter((doc) => {
+    const key = doc.text.slice(0, 120);
+    if (!key || seenDoc.has(key)) return false;
+    seenDoc.add(key);
+    return true;
+  });
   for (const doc of cloudDocs) {
     const key = doc.text.slice(0, 120);
-    if (seenDoc.has(key)) continue;
+    if (!key || seenDoc.has(key)) continue;
     seenDoc.add(key);
-    docs.push(doc);
+    uniqueDocs.push(doc);
   }
   const prescriptions = readPrescriptions(patient);
   const consents = readConsents(patient);
@@ -420,7 +471,7 @@ export async function buildPatientClinicalContext(
 
   pushSection('该患者已保存的病程记录（按时间先后）', notes, 2400);
   pushSection('该患者在院患者信息与诊断（HIS）', inpatientRecords, 1600);
-  pushSection('该患者已保存的住院文书', docs, 2400);
+  pushSection('该患者已保存的住院文书', uniqueDocs, 2400);
   pushSection('该患者已保存的处方', prescriptions, 1600);
   pushSection('该患者已保存的知情同意书', consents, 1200);
 
@@ -428,7 +479,7 @@ export async function buildPatientClinicalContext(
     docCount: notes.length + docs.length + prescriptions.length + consents.length + inpatientRecords.length,
     charCount,
     progressCount: notes.length,
-    documentCount: docs.length,
+    documentCount: uniqueDocs.length,
     consentCount: consents.length,
     prescriptionCount: prescriptions.length,
     inpatientCount: inpatientRecords.length,
@@ -437,7 +488,7 @@ export async function buildPatientClinicalContext(
   let text = sections.join('\n\n').trim();
   /* 控制总长度，给模型留出推理与输出空间；16K 上下文下正文最多约 1.2 万字，
      超出按顺序截断，避免把系统提示词挤出上下文导致答非所问 */
-  const MAX_CHARS = 12000;
+  const MAX_CHARS = 10000;
   if (text.length > MAX_CHARS) text = text.slice(0, MAX_CHARS) + '\n……（上下文过长，后续内容已截断）';
 
   return { text, stats };
