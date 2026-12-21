@@ -1,5 +1,6 @@
 import { aiChat } from '@client/src/api/ai';
 import { stripThink, cleanDocMarkdown } from '@client/src/utils/ai-parse';
+import { buildPatientClinicalContext, formatContextNotice, type PatientContextStats } from '@client/src/utils/ai-patient-context';
 import type { Patient } from '@client/src/data/patients';
 import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 
@@ -347,6 +348,8 @@ export interface GenerateDocParams {
   minimumWords?: number;
   /** 当前字段标题；用于去掉模型回吐的字段名/章节名前缀 */
   fieldLabel?: string;
+  /** 已读取的病历上下文统计回调，供撰写窗口提示“读了几份、多少字” */
+  onContextLoaded?: (stats: PatientContextStats, notice: string) => void;
 }
 
 /**
@@ -365,6 +368,7 @@ export async function generateDocText(params: GenerateDocParams): Promise<string
     excludePatientContext = false,
     minimumWords = 0,
     fieldLabel = '',
+    onContextLoaded,
   } = params;
 
   const baseSystem = DOC_SYSTEM[DOC_ALIAS[docType] || docType] || DOC_SYSTEM.default;
@@ -380,8 +384,21 @@ export async function generateDocText(params: GenerateDocParams): Promise<string
     ?? (targetWords > 0 ? Math.min(Math.ceil(targetWords * 2.5), 32768) : 16384);
 
   const userLines: string[] = [`请撰写《${docTitle}》。`];
+  let clinicalContext = '';
+  if (!excludePatientContext && patient) {
+    try {
+      const ctx = await buildPatientClinicalContext(patient);
+      clinicalContext = ctx.text;
+      onContextLoaded?.(ctx.stats, formatContextNotice(ctx.stats));
+    } catch {
+      onContextLoaded?.({ docCount: 0, charCount: 0, progressCount: 0, documentCount: 0, consentCount: 0, prescriptionCount: 0, inpatientCount: 0 }, '读取历史病历时出错，本次仅按当前文书内容撰写。');
+    }
+  }
   if (!excludePatientContext) {
     userLines.push(`患者信息（仅供理解病情背景，禁止原样复述到当前字段）：${patientContextLine(patient)}`);
+  }
+  if (clinicalContext) {
+    userLines.push(`该患者已保存的病历资料（撰写时必须与这些资料保持一致，可引用其中的症状演变、用药调整、检查结果和诊断依据；不要重复抄写无关段落）：\n${clinicalContext}`);
   }
   if (extraContext) userLines.push(`补充资料：${extraContext}`);
   if (draft && draft.trim()) {

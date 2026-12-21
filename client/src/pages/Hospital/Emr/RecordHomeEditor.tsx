@@ -24,6 +24,7 @@ import type {
   RecordHomeSurgery,
   RecordHomeOtherDiag,
 } from '@client/src/data/record-home-form';
+import { normalizeSurgeryLevel } from '@client/src/data/record-home-form';
 
 const PAY_TYPES = [
   '1.城镇职工基本医疗保险',
@@ -72,7 +73,7 @@ const LEAVE_TYPES = ['1.医嘱离院', '2.医嘱转院', '3.医嘱转社区/乡�
 const RE_ADMIT = ['1.无', '2.有'];
 const CUT_GRADES = ['0类', 'Ⅰ/甲', 'Ⅰ/乙', 'Ⅰ/丙', 'Ⅰ/其他', 'Ⅱ/甲', 'Ⅱ/乙', 'Ⅱ/丙', 'Ⅱ/其他', 'Ⅲ/甲', 'Ⅲ/乙', 'Ⅲ/丙', 'Ⅲ/其他'];
 const ANESTHESIA = ['全麻', '局麻', '硬膜外麻', '腰麻', '椎管内麻醉', '静脉麻醉', '其他'];
-const SURGERY_LEVELS = ['1.一级', '2.二级', '3.三级', '4.四级'];
+const SURGERY_LEVELS = ['一级', '二级', '三级', '四级'];
 
 const selectCls =
   'h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring';
@@ -109,7 +110,14 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
 
   useEffect(() => {
     /* 打开弹窗时按父页最新的回填结果初始化；父页异步回填完成后再同步一次 */
-    if (open) setDraft(JSON.parse(JSON.stringify(valuesRef.current)) as RecordHomeValues);
+    if (open) {
+      const next = JSON.parse(JSON.stringify(valuesRef.current)) as RecordHomeValues;
+      next.surgeries = (next.surgeries || []).map((s) => ({
+        ...s,
+        level: normalizeSurgeryLevel(s?.level),
+      }));
+      setDraft(next);
+    }
   }, [open, values]);
 
   const set = (k: keyof RecordHomeValues, v: string) =>

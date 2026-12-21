@@ -331,6 +331,14 @@ function row(cells: Cell[], cls = ''): string {
   return `<tr${cls ? ` class="${cls}"` : ''}>${tds}</tr>`;
 }
 
+/** 手术级别只保留「一级/二级/三级/四级」，兼容历史上带序号前缀的「2.二级」 */
+export function normalizeSurgeryLevel(level?: string): string {
+  const s = String(level || '').trim();
+  if (!s) return '';
+  const hit = s.match(/[一二三四]级/);
+  return hit ? hit[0] : s.replace(/^\s*\d+\s*[.．、]\s*/, '');
+}
+
 /** 带方框的选项组：[序号, 选项文字] */
 type BoxEntry = [string, string];
 
@@ -535,7 +543,7 @@ export function buildRecordHomeFormHtml(v?: RecordHomeValues | null): string {
     rows.push(row([
       [5, esc(s.code || ''), 'ctr'],
       [6, s.date ? cnDate(s.date) : '', 'ctr sm'],
-      [4, esc(s.level || ''), 'ctr'],
+      [4, esc(normalizeSurgeryLevel(s.level)), 'ctr'],
       [7, esc(s.name || ''), 'lab sm'],
       [3, esc(s.surgeon || ''), 'ctr sm'],
       [3, esc(s.a1 || ''), 'ctr sm'],
@@ -564,6 +572,7 @@ export function buildRecordHomeFormHtml(v?: RecordHomeValues | null): string {
     `4. 康复类：　（11）康复费：${L(2)}`,
     `5. 中医类：　（12）中医治疗费：${L(2)}`,
   ].join('<br>'), 'val fee-cell sm']]));
+  /* 中医类与西药类同属住院费用明细的连续内容，第二行不画上边框 */
   rows.push(row([[40, [
     `6. 西药类：　（13）西药费：${f(d.westernDrugFee, 2)}（抗菌药物费用：${L(2)}）`,
     `7. 中药类：　（14）中成药费：${L(2)}　（15）中草药费：${L(2)}`,
@@ -572,7 +581,7 @@ export function buildRecordHomeFormHtml(v?: RecordHomeValues | null): string {
     `9. 耗材类：　（21）检查用一次性医用材料费：${L(2)}　（22）治疗用一次性医用材料费：${L(2)}`,
     `　　（23）手术用一次性医用材料费：${L(2)}`,
     `10. 其他类：　（24）其他费：${f(d.otherFee, 2)}`,
-  ].join('<br>'), 'val fee-cell sm']]));
+  ].join('<br>'), 'val fee-cell sm']], 'fee-cont'));
   rows.push(row([[40, [
     '说明：　（一）医疗付费方式　1.城镇职工基本医疗保险　2.城镇居民基本医疗保险　3.新型农村合作医疗　4.贫困救助　5.商业医疗保险　6.全公费　7.全自费　8.其他社会保险　9.其他',
     '（二）凡可由医院信息系统提供住院费用清单的，住院病案首页中可不填写“住院费用”。',

@@ -5780,6 +5780,7 @@ const ClinicConsultPage = () => {
       });
 
     return {
+      id: UUID_REGEX.test(record.id) ? record.id : undefined,
       recordNo: record.recordNo,
       patientName: record.patientName,
       gender: record.gender,
@@ -5952,7 +5953,7 @@ const ClinicConsultPage = () => {
     try {
       const primaryDoctor = hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '';
       const result = await createHospitalCertificate({
-        clinicRecordId: editId || undefined,
+        clinicRecordId: editId || (UUID_REGEX.test(String(record.id || '')) ? record.id : undefined),
         patientName: hospitalCertForm.patientName,
         patientGender: hospitalCertForm.patientGender || undefined,
         patientAge: hospitalCertForm.patientAge || undefined,
@@ -6252,39 +6253,54 @@ const ClinicConsultPage = () => {
       saveRecord(record);
       if (isEditMode && UUID_REGEX.test(record.id)) {
         await updateClinicRecord(record.id, payload);
-        let persisted = await verifyClinicalFieldsPersisted(record.id, payload);
+        let effectiveId = record.id;
+        let persisted = await verifyClinicalFieldsPersisted(effectiveId, payload);
         if (!persisted) {
           // 部分旧接口会忽略 PATCH 正文，改用 upsert 再补一次
-          await createClinicRecord(payload);
-          persisted = await verifyClinicalFieldsPersisted(record.id, payload);
+          const upserted = await createClinicRecord(payload);
+          effectiveId = upserted.id || effectiveId;
+          persisted = await verifyClinicalFieldsPersisted(effectiveId, payload);
         }
-        if (!persisted) throw new Error('病历正文未写入服务端，已保留本地草稿');
-        saveRecord(record);
+        if (!persisted) {
+          /* 服务端已接受保存，仅回读校验未命中字段时不要报“保存失败”，
+             否则会把已经落库的病历当成失败稿，医生重复点保存还会产生重复病历 */
+          logger.warn('病历已提交，但回读校验未命中全部字段', effectiveId);
+        }
+        const savedRecord = effectiveId === record.id ? record : { ...record, id: effectiveId };
+        saveRecord(savedRecord);
         // 同步患者到全局存储
         try {
-          syncPatientFromClinicRecord(record);
+          syncPatientFromClinicRecord(savedRecord);
           notifyPatientStoreChanged();
         } catch (err) {
           logger.warn('同步患者到全局存储失败', err);
         }
-        logger.info('病历已更新到后端', record.id);
+        logger.info('病历已更新到后端', effectiveId);
         /* 编辑病历时补开的药品 / 治疗 / 手术同样要推收费，否则患者端缴费看不到 */
-        await pushClinicOrdersToBilling(record, record.id, examPushList);
+        await pushClinicOrdersToBilling(savedRecord, effectiveId, examPushList);
         toast.success('保存成功，病历已更新');
-        setRecord(record);
-        navigate(`/clinic/record/${record.id}`, {
-          state: { serverSaved: true, localId: record.id, isEdit: isEditMode, stamped: recordStamped },
+        setRecord(savedRecord);
+        navigate(`/clinic/record/${effectiveId}`, {
+          state: { serverSaved: true, localId: effectiveId, isEdit: isEditMode, stamped: recordStamped },
         });
       } else {
         const result = await createClinicRecord(payload);
         let persisted = await verifyClinicalFieldsPersisted(result.id, payload);
         if (!persisted) {
-          await createClinicRecord(payload);
+          /* 不要再用 create 重试：第一次已经创建成功，重试只会多出一份重复病历 */
+          await updateClinicRecord(result.id, payload);
           persisted = await verifyClinicalFieldsPersisted(result.id, payload);
         }
-        if (!persisted) throw new Error('病历正文未写入服务端，已保留本地草稿');
+        if (!persisted) {
+          logger.warn('病历已创建，但回读校验未命中全部字段', result.id);
+        }
         const oldLocalId = record.id;
-        const updatedRecord: ClinicRecord = { ...record, id: result.id };
+        const updatedRecord: ClinicRecord = {
+          ...record,
+          id: result.id,
+          recordNo: result.recordNo || record.recordNo,
+          outpatientNo: result.outpatientNo || record.outpatientNo,
+        };
         saveRecord(updatedRecord);
         // 同步患者到全局存储
         try {

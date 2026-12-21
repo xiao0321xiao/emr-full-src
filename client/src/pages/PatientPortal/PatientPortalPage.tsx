@@ -1527,6 +1527,7 @@ export default function PatientPortalPage() {
   const [loginPassword, setLoginPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loginSubmitting, setLoginSubmitting] = useState(false);
+  const [switchingAccount, setSwitchingAccount] = useState(false);
   const [patients, setPatients] = useState<PortalPatient[]>([]);
   const [deptSideMode, setDeptSideMode] = useState<'dept' | 'history'>('history');
   const [favoriteDoctorIds, setFavoriteDoctorIds] = useState<string[]>(() => {
@@ -1688,9 +1689,9 @@ export default function PatientPortalPage() {
   }, [favoriteDoctorIds]);
 
   useEffect(() => {
-    /* 已登录状态下不允许再进入登录页，避免同一浏览器会话切换到其他患者账号 */
-    if (patient && view === 'login') setView('home');
-  }, [patient, view]);
+    /* 正常情况下已登录不再进登录页；只有用户主动点“登录已有账号”切换账号时才放行 */
+    if (patient && view === 'login' && !switchingAccount) setView('home');
+  }, [patient, view, switchingAccount]);
 
   useEffect(() => {
     if (view !== 'payment') return;
@@ -1997,10 +1998,18 @@ export default function PatientPortalPage() {
           void reloadBoundPatients(result.account.id, next);
         }
       } else {
+        /* 切换到未绑定就诊人的账号：清掉上一个账号的患者，避免首页继续显示前一个账号的人 */
+        setPatient(null);
+        setBoundPatients([]);
+        try {
+          localStorage.removeItem('portal_current_patient');
+          localStorage.removeItem('portal_bound_patients');
+        } catch { /* ignore */ }
         void reloadBoundPatients(result.account.id);
       }
       setView('home');
-      setToast('登录成功');
+      setSwitchingAccount(false);
+      setToast('登录成功，已切换到该账号');
     } catch (error) {
       setLoginError(portalErrorMessage(error, '登录失败，请检查邮箱和密码'));
     } finally {
@@ -2658,10 +2667,10 @@ export default function PatientPortalPage() {
         <div className="mx-auto min-h-screen max-w-[460px] bg-white">
           <header className="sticky top-0 z-20 bg-white">
             <div className="flex h-[54px] items-center justify-between px-3">
-              <button type="button" onClick={() => setView('home')} className="flex h-9 w-9 items-center justify-center text-slate-700">
+              <button type="button" onClick={() => { setSwitchingAccount(false); setView('home'); }} className="flex h-9 w-9 items-center justify-center text-slate-700">
                 <ArrowLeft size={22} strokeWidth={1.8} />
               </button>
-              <div className="text-[18px] font-medium">患者登录</div>
+              <div className="text-[18px] font-medium">{switchingAccount ? '切换账号' : '患者登录'}</div>
               <span className="h-9 w-9" />
             </div>
           </header>
@@ -2875,7 +2884,11 @@ export default function PatientPortalPage() {
             </button>
             <button
               type="button"
-              onClick={() => { setView('login'); setToast('请登录已有账号，登录后可在“我的就诊人”切换'); }}
+              onClick={() => {
+                setSwitchingAccount(true);
+                setLoginError('');
+                setView('login');
+              }}
               className="mt-3 flex h-[52px] w-full items-center justify-center rounded-[3px] border text-[16px]"
               style={{ borderColor: '#38cbb5', color: '#1f9e8c' }}
             >

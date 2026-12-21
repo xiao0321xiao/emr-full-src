@@ -779,6 +779,8 @@ export interface ClinicRecord {
 }
 
 export interface CreateClinicRecordRequest {
+  /** 服务端主键；新建时不传，更新时传原 id，避免按病历号匹配不到时新建重复记录 */
+  id?: string;
   recordNo: string;
   patientId?: string;
   patientKey?: string;
