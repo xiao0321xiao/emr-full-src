@@ -349,41 +349,41 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
                 >
                   其他信息
                 </td>
-                <td style={{ ...subCell, borderBottom: LINE }} colSpan={5}>
+                <td style={subCell} colSpan={5}>
                   业务流水号：{invoice.serial}
                 </td>
-                <td style={{ ...subCell, borderBottom: LINE }} colSpan={4}>
+                <td style={subCell} colSpan={4}>
                   门诊号：{invoice.clinicNo}
                 </td>
-                <td style={{ ...subCellLast, borderBottom: LINE }} colSpan={3}>
+                <td style={subCellLast} colSpan={3}>
                   就诊日期：{invoice.date}
                 </td>
               </tr>
               <tr>
-                <td style={{ ...subCell, borderBottom: LINE }} colSpan={3}>
+                <td style={subCell} colSpan={3}>
                   医疗机构类型：综合医院
                 </td>
-                <td style={{ ...subCell, borderBottom: LINE }} colSpan={3}>
+                <td style={subCell} colSpan={3}>
                   医保类型：全自费
                 </td>
-                <td style={{ ...subCell, borderBottom: LINE }} colSpan={3}>
+                <td style={subCell} colSpan={3}>
                   医保编号：
                 </td>
-                <td style={{ ...subCellLast, borderBottom: LINE }} colSpan={3}>
+                <td style={subCellLast} colSpan={3}>
                   性别：{patientGender || '—'}
                 </td>
               </tr>
               <tr>
-                <td style={{ ...subCell, borderBottom: LINE }} colSpan={3}>
+                <td style={subCell} colSpan={3}>
                   医保统筹基金支付：0.00
                 </td>
-                <td style={{ ...subCell, borderBottom: LINE }} colSpan={3}>
+                <td style={subCell} colSpan={3}>
                   其他支付：0.00
                 </td>
-                <td style={{ ...subCell, borderBottom: LINE }} colSpan={3}>
+                <td style={subCell} colSpan={3}>
                   个人账户支付：0.00
                 </td>
-                <td style={{ ...subCellLast, borderBottom: LINE }} colSpan={3}>
+                <td style={subCellLast} colSpan={3}>
                   个人现金支付：{money(total)}
                 </td>
               </tr>
@@ -402,14 +402,20 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
           </table>
         </div>
 
-        {/* 落款：整行与表格框线同色 */}
-        <div style={{ display: 'flex', alignItems: 'center', marginTop: 8, fontSize: 15.5, color: GOLD }}>
-          <span style={{ flex: '1 1 0', paddingLeft: 118 }}>
-            <span style={{ marginRight: 10 }}>收款单位（章）：</span>
-            奶龙国奶蛙市第一人民医院
+        {/* 落款：字段名用框线金色，填写内容用黑色；整体左移，由收费专用章压住左侧 */}
+        <div style={{ display: 'flex', alignItems: 'center', marginTop: 8, fontSize: 15.5, color: '#000' }}>
+          <span style={{ flex: '1 1 0', paddingLeft: 20 }}>
+            <span style={{ color: GOLD, marginRight: 10 }}>收款单位（章）：</span>
+            <span style={{ color: '#000' }}>奶龙国奶蛙市第一人民医院</span>
           </span>
-          <span style={{ flex: '0 0 190px' }}>复核人：微信</span>
-          <span style={{ flex: '0 0 170px' }}>收款人：{invoice.payee}</span>
+          <span style={{ flex: '0 0 190px' }}>
+            <span style={{ color: GOLD }}>复核人：</span>
+            <span style={{ color: '#000' }}>微信</span>
+          </span>
+          <span style={{ flex: '0 0 170px' }}>
+            <span style={{ color: GOLD }}>收款人：</span>
+            <span style={{ color: '#000' }}>{invoice.payee}</span>
+          </span>
         </div>
         <div style={{ marginTop: 9, fontSize: 12, lineHeight: 1.7, color: '#4b463f' }}>
           扫描右上角二维码或登录 {verifyLink} 查验票据真伪并核实电子票据实时状态，票据为真且实时状态与此打印件相同方可作为报销凭证。
