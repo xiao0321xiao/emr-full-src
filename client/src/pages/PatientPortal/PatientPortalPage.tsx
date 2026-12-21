@@ -735,6 +735,7 @@ type PortalView =
   | 'patient-detail'
   | 'health-card-auth'
   | 'checkup-center'
+  | 'checkup-orders'
   | 'einvoice'
   | 'departments'
   | 'dept-intro'
@@ -1404,6 +1405,8 @@ export default function PatientPortalPage() {
   const [paymentCenterLoading, setPaymentCenterLoading] = useState(false);
   const [triageSymptom, setTriageSymptom] = useState('');
   const [activeAgreement, setActiveAgreement] = useState<'service' | 'privacy'>('service');
+  /* 体检订单：待预约 / 已预约 / 已完成 / 已取消 */
+  const [checkupOrderTab, setCheckupOrderTab] = useState<'all' | 'pending' | 'booked' | 'completed' | 'canceled'>('all');
   const [medReminder, setMedReminder] = useState<{ enabled: boolean; time: string }>(() => {
     try {
       const raw = localStorage.getItem('portal_med_reminder');
@@ -2778,6 +2781,114 @@ export default function PatientPortalPage() {
     );
   }
 
+  if (view === 'checkup-orders') {
+    const tabs: Array<{ key: 'all' | 'pending' | 'booked' | 'completed' | 'canceled'; label: string }> = [
+      { key: 'all', label: '全部' },
+      { key: 'pending', label: '待预约' },
+      { key: 'booked', label: '已预约' },
+      { key: 'completed', label: '已完成' },
+      { key: 'canceled', label: '已取消' },
+    ];
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const statusOf = (row: PortalServiceRequest): 'pending' | 'booked' | 'completed' | 'canceled' => {
+      if (row.status === 'canceled' || row.status === 'cancelled') return 'canceled';
+      const date = String(row.values?.date || '').slice(0, 10);
+      if (!date) return 'pending';
+      if (date >= today) return 'booked';
+      return 'completed';
+    };
+    const statusMeta = {
+      pending: { label: '待预约', color: '#b26a00', bg: '#fff4e5' },
+      booked: { label: '已预约', color: '#0f7b6c', bg: '#e8f8f5' },
+      completed: { label: '已完成', color: '#4b5563', bg: '#f1f3f5' },
+      canceled: { label: '已取消', color: '#9aa4ae', bg: '#f5f6f8' },
+    } as const;
+    const orders = serviceRequests.filter((row) => row.serviceKey === 'checkup');
+    const visibleOrders = checkupOrderTab === 'all' ? orders : orders.filter((row) => statusOf(row) === checkupOrderTab);
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-[#333]">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-10">
+          <PhoneHeader title="我的订单" onBack={() => setView('checkup-center')} />
+          <div className="sticky top-0 z-20 flex gap-2 overflow-x-auto bg-white px-4 py-3">
+            {tabs.map((tab) => {
+              const active = checkupOrderTab === tab.key;
+              const count = tab.key === 'all' ? orders.length : orders.filter((row) => statusOf(row) === tab.key).length;
+              return (
+                <button
+                  key={tab.key}
+                  type="button"
+                  onClick={() => setCheckupOrderTab(tab.key)}
+                  className="shrink-0 rounded-full px-3 py-1.5 text-[13px]"
+                  style={active ? { background: TEAL, color: '#fff' } : { background: '#f2f4f6', color: '#5f6b76' }}
+                >
+                  {tab.label}{count ? ` ${count}` : ''}
+                </button>
+              );
+            })}
+          </div>
+          {visibleOrders.length === 0 ? (
+            <div className="mx-4 mt-8 rounded-[10px] bg-white px-5 py-10 text-center">
+              <ClipboardList size={42} className="mx-auto text-[#c9d2db]" />
+              <div className="mt-3 text-[15px] text-[#6b7280]">暂无{checkupOrderTab === 'all' ? '' : statusMeta[checkupOrderTab].label}体检订单</div>
+              <button
+                type="button"
+                onClick={() => openService('checkup')}
+                className="mt-5 rounded-full px-6 py-2.5 text-[14px] font-medium text-white"
+                style={{ background: TEAL }}
+              >
+                去预约体检
+              </button>
+            </div>
+          ) : (
+            <div className="space-y-3 px-4 pt-3">
+              {visibleOrders.map((row) => {
+                const status = statusOf(row);
+                const meta = statusMeta[status];
+                return (
+                  <div key={row.id} className="rounded-[10px] bg-white px-4 py-3.5">
+                    <div className="flex items-start gap-3">
+                      <span className="flex h-[42px] w-[42px] shrink-0 items-center justify-center rounded-[9px]" style={{ background: '#e8f8f5', color: TEAL }}>
+                        <HeartPulse size={21} />
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="truncate text-[15px] font-medium text-[#222]">{row.values?.package || row.serviceTitle || '健康体检'}</div>
+                          <span className="shrink-0 rounded-full px-2 py-0.5 text-[11px]" style={{ color: meta.color, background: meta.bg }}>{meta.label}</span>
+                        </div>
+                        <div className="mt-1 truncate text-[12px] text-[#9aa4ae]">订单号：{row.requestNo || row.id}</div>
+                        <div className="mt-2 space-y-1 text-[13px] text-[#5f6b76]">
+                          <div className="flex justify-between gap-3"><span className="text-[#9aa4ae]">预约日期</span><span>{row.values?.date || '待选择'}</span></div>
+                          <div className="flex justify-between gap-3"><span className="text-[#9aa4ae]">体检人</span><span>{patient?.name || '—'}</span></div>
+                          {row.values?.remark ? <div className="truncate text-[12px] text-[#9aa4ae]">备注：{row.values.remark}</div> : null}
+                        </div>
+                      </div>
+                    </div>
+                    <div className="mt-3 flex justify-end gap-2 border-t border-[#f2f3f5] pt-3">
+                      {status === 'pending' ? (
+                        <button type="button" onClick={() => openService('checkup')} className="rounded-full px-4 py-1.5 text-[13px] text-white" style={{ background: TEAL }}>去预约</button>
+                      ) : null}
+                      {status === 'booked' ? (
+                        <button type="button" onClick={() => setToast(`已预约 ${row.values?.date || ''}，请空腹到体检中心前台报到`)} className="rounded-full border px-4 py-1.5 text-[13px]" style={{ borderColor: '#d7dde3', color: '#5f6b76' }}>查看预约</button>
+                      ) : null}
+                      {status === 'completed' ? (
+                        <button type="button" onClick={() => openReports('home')} className="rounded-full px-4 py-1.5 text-[13px] text-white" style={{ background: TEAL }}>查看报告</button>
+                      ) : null}
+                      {status === 'canceled' ? (
+                        <button type="button" onClick={() => openService('checkup')} className="rounded-full px-4 py-1.5 text-[13px] text-white" style={{ background: TEAL }}>重新预约</button>
+                      ) : null}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
   if (view === 'checkup-center') {
     const checkupRows = [
       { label: '个检预约', remark: '个人体检套餐预约' },
@@ -2804,6 +2915,8 @@ export default function PatientPortalPage() {
                 type="button"
                 onClick={() => {
                   if (row.label === '我的报告') { openReports('home'); return; }
+                  if (row.label === '个检预约' || row.label === '团体预约') { openService('checkup'); return; }
+                  if (row.label === '订单查询') { setCheckupOrderTab('all'); setView('checkup-orders'); return; }
                   setToast(`${row.label}：请到体检中心前台或电话预约`);
                 }}
                 className="flex w-full items-center gap-3 px-4 py-4 text-left"

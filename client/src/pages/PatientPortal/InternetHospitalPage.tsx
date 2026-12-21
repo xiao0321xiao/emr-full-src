@@ -276,11 +276,14 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const IH_VIEW_KEYS: IhView[] = ['home', 'dept', 'deptIntro', 'notice', 'doctors', 'doctor', 'quick', 'form', 'done', 'records', 'mine', 'chat'];
   const [view, setViewRaw] = useState<IhView>(() => {
     if (initialView) return initialView;
+    /* 只恢复可回看的浏览页；「提交成功」「病情描述」「聊天」属于过程页，
+       缓存恢复会把用户重新带回上一次的提交成功页 */
+    const restorable: IhView[] = ['home', 'dept', 'deptIntro', 'doctors', 'doctor', 'quick', 'records', 'mine'];
     try {
       const seg = (window.location.hash || '').match(/#\/patient\/internet-hospital\/([a-zA-Z]+)/)?.[1] as IhView | undefined;
-      if (seg && IH_VIEW_KEYS.includes(seg)) return seg;
+      if (seg && restorable.includes(seg)) return seg;
       const cached = window.sessionStorage.getItem('ih_last_view') as IhView | null;
-      if (cached && IH_VIEW_KEYS.includes(cached)) return cached;
+      if (cached && restorable.includes(cached)) return cached;
     } catch {}
     return initialService === 'consult' || initialService === 'followup' || initialService === 'video' ? 'dept' : 'home';
   });
