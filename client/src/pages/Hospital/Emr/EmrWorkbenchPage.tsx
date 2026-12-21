@@ -78,6 +78,7 @@ import { listDocRecords, deleteDocRecord } from '@client/src/api/emr-docs';
 import { searchAssessments } from '@client/src/api';
 import { aiChat, getAiHealth, type AiMessage } from '@client/src/api/ai';
 import { sanitizeNarrativeIdentity, dedupeNarrativeBlocks, localizeMedicalTerms } from '@client/src/utils/ai-doc-writer';
+import { buildPatientClinicalContext } from '@client/src/utils/ai-patient-context';
 import { splitDiagnosisNames, joinDiagnosisNames } from '@client/src/utils/diagnosis-split';
 import { stripThink, cleanDocMarkdown } from '@client/src/utils/ai-parse';
 import { docTemplates } from '@client/src/data/doc-templates';
@@ -465,7 +466,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
   /** 该患者全部已保存病历 + 测评结果，AI 撰写时作为既往资料一并送入 */
   const aiPatientHistoryRef = useRef('');
   const [aiHistoryLoading, setAiHistoryLoading] = useState(false);
-  const [aiHistoryStats, setAiHistoryStats] = useState({ docs: 0, assessments: 0 });
+  const [aiHistoryStats, setAiHistoryStats] = useState({ docs: 0, assessments: 0, chars: 0 });
   const nativeDocRef = useRef<{ id: string | number; name: string } | null>(null);
   const topBarHeight = 56;
 
@@ -1270,13 +1271,14 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
     const p = currentPatient;
     if (!p) {
       aiPatientHistoryRef.current = '';
-      setAiHistoryStats({ docs: 0, assessments: 0 });
+      setAiHistoryStats({ docs: 0, assessments: 0, chars: 0 });
       return;
     }
     setAiHistoryLoading(true);
     const blocks: string[] = [];
     let docCount = 0;
     let assessmentCount = 0;
+    let charCount = 0;
     try {
       const res = await listDocRecords({ patientId: p.id });
       const items = [...(res?.items || [])].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
@@ -1294,10 +1296,22 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
         const date = String(rec.updatedAt || item.updatedAt || '').slice(0, 10);
         blocks.push(`【${rec.docName || item.docName || '病历文书'}｜${date}】\n${text.slice(0, 1400)}`);
         docCount += 1;
+        charCount += (text.match(/[\u4e00-\u9fff]/g) || []).length;
         if (blocks.join('\n\n').length > 18000) break;
       }
     } catch (error) {
       logger.warn('[AI] 读取历史病历失败', error);
+    }
+    /* 病程记录、知情同意书、处方、编辑器保存的文书：统一补进上下文 */
+    try {
+      const ctx = await buildPatientClinicalContext(p as unknown as import('@client/src/data/patients').Patient, { includeCloudDocs: false });
+      if (ctx.text) {
+        blocks.push(ctx.text);
+        docCount += ctx.stats.docCount;
+        charCount += ctx.stats.charCount;
+      }
+    } catch (error) {
+      logger.warn('[AI] 读取病程/同意书/处方失败', error);
     }
     try {
       const res = await searchAssessments({ userName: p.name, pageSize: 20 });
@@ -1311,12 +1325,13 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
           `【量表测评｜${date}】${a.scaleName}：总分 ${a.totalScore ?? '—'}，分级 ${a.resultLevel || '—'}，结论 ${a.resultDiagnosis || '—'}，建议 ${a.resultSuggestion || '—'}${factorText}`
         );
         assessmentCount += 1;
+        charCount += 80;
       }
     } catch (error) {
       logger.warn('[AI] 读取历史测评失败', error);
     }
     aiPatientHistoryRef.current = blocks.join('\n\n').slice(0, 20000);
-    setAiHistoryStats({ docs: docCount, assessments: assessmentCount });
+    setAiHistoryStats({ docs: docCount, assessments: assessmentCount, chars: charCount });
     setAiHistoryLoading(false);
   };
 
@@ -2326,8 +2341,8 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
                                     textAlign: 'left',
                                   }}
                                 >
-                                  <FileText size={12} style={{ flexShrink: 0, color: '#a0aec0' }} />
-                                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  <FileText size={12} style={{ flexShrink: 0, color: '#a0aec0', marginTop: 2 }} />
+                                  <span style={{ flex: 1, minWidth: 0, whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.45 }}>
                                     {tpl.name}
                                   </span>
                                 </button>
@@ -2359,8 +2374,8 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
                                     ) : (
                                       <ChevronRight size={12} style={{ color: '#909399' }} />
                                     )}
-                                    <FolderOpen size={13} style={{ flexShrink: 0, color: '#c58b2a' }} />
-                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    <FolderOpen size={13} style={{ flexShrink: 0, color: '#c58b2a', marginTop: 2 }} />
+                                    <span style={{ flex: 1, minWidth: 0, whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.45 }}>
                                       {folder.cat}
                                     </span>
                                     <span
@@ -2397,8 +2412,8 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
                                             textAlign: 'left',
                                           }}
                                         >
-                                          <FileText size={12} style={{ flexShrink: 0, color: '#a0aec0' }} />
-                                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                          <FileText size={12} style={{ flexShrink: 0, color: '#a0aec0', marginTop: 2 }} />
+                                          <span style={{ flex: 1, minWidth: 0, whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.45 }}>
                                             {tpl.name}
                                           </span>
                                         </button>
@@ -2522,12 +2537,14 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
                                   e.currentTarget.style.transform = 'none';
                                 }}
                               >
-                                <File size={12} style={{ flexShrink: 0 }} />
+                                <File size={12} style={{ flexShrink: 0, marginTop: 2 }} />
                                 <span
                                   style={{
-                                    overflow: 'hidden',
-                                    textOverflow: 'ellipsis',
-                                    whiteSpace: 'nowrap',
+                                    flex: 1,
+                                    minWidth: 0,
+                                    whiteSpace: 'normal',
+                                    wordBreak: 'break-word',
+                                    lineHeight: 1.45,
                                   }}
                                 >
                                   {tpl.name}
@@ -3108,7 +3125,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
             >
               {aiHistoryLoading
                 ? '正在读取该患者全部历史病历与测评资料…'
-                : `已载入该患者历史病历 ${aiHistoryStats.docs} 份 · 测评 ${aiHistoryStats.assessments} 项`}
+                : `已读取到 ${aiHistoryStats.docs} 份文书、约 ${aiHistoryStats.chars} 字（含测评 ${aiHistoryStats.assessments} 项），已作为本次撰写依据`}
             </div>
 
             <div

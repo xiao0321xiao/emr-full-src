@@ -13,7 +13,7 @@ import type { Patient } from '@client/src/data/patients';
 
 export async function createClinicRecord(
   data: CreateClinicRecordRequest,
-): Promise<{ id: string }> {
+): Promise<{ id: string; recordNo?: string; outpatientNo?: string }> {
   const token = localStorage.getItem('his_token') || localStorage.getItem('admin_token') || '';
   const res = await axiosForBackend.post('/api/clinic/records', data, {
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,

@@ -45,6 +45,7 @@ export default function AiDocWriterPanel({
   const [open, setOpen] = useState(false);
   const [instruction, setInstruction] = useState('');
   const [result, setResult] = useState('');
+  const [contextNotice, setContextNotice] = useState('');
   const [loading, setLoading] = useState(false);
 
   const WIN_STORAGE_KEY = 'aidoc-writer-win';
@@ -142,6 +143,7 @@ export default function AiDocWriterPanel({
     if (loading) return;
     setLoading(true);
     setResult('');
+    setContextNotice('正在读取该患者已保存的病程、文书、知情同意书和处方…');
     try {
       const text = await generateDocText({
         docType: docType || docKey,
@@ -150,6 +152,7 @@ export default function AiDocWriterPanel({
         draft: currentText,
         extraContext,
         instruction: instruction.trim(),
+        onContextLoaded: (_stats, notice) => setContextNotice(notice),
       });
       if (!text) throw new Error('AI 未返回内容');
       setResult(text);
@@ -254,6 +257,21 @@ export default function AiDocWriterPanel({
               gap: 12,
             }}
           >
+            {contextNotice && (
+              <div
+                style={{
+                  padding: '9px 12px',
+                  borderRadius: 8,
+                  fontSize: 12.5,
+                  lineHeight: 1.6,
+                  color: '#166534',
+                  background: '#f0fdf4',
+                  border: '1px solid #bbf7d0',
+                }}
+              >
+                {contextNotice}
+              </div>
+            )}
             {loading && (
               <div style={{ color: '#64748b', fontSize: 13 }}>AI 正在撰写…</div>
             )}

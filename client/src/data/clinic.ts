@@ -1570,7 +1570,7 @@ const UPLOADED_STORAGE_KEY = 'clinic_uploaded_records';
 const PENDING_KEY = 'clinic_pending_registration';
 
 /* 门诊病历测试记录隔离：只按患者姓名/患者记录 ID 过滤；doctorName 等署名字段不在此列。 */
-const TEST_CLINIC_PATIENT_NAMES = new Set(['猫猫头', '小乖', '乐可', '乐乐可可', 'LEKE', '李依晗', '啊文']);
+const TEST_CLINIC_PATIENT_NAMES = new Set(['猫猫头', '乐乐可可', 'LEKE', '李依晗', '啊文']);
 const TEST_CLINIC_PATIENT_IDS = new Set([
   '676427aa-f662-4cf7-afcd-9cade385afc2',
   'd3389dba-b418-4978-9aa8-644f89345b13',

@@ -37,6 +37,27 @@ const wardOrder = (name: string): number => {
 interface DeptOption { id: string; name: string; }
 interface WardOption { id: string; name: string; fullName: string; }
 
+/* 同一患者可能因重复入院留下多条 admitted 记录，列表只保留最新一条，
+   否则同名患者会出现“有床/无床”两行，转到错误的病区。 */
+const dedupeInpatients = (items: HisInpatient[]): HisInpatient[] => {
+  const byPatient = new Map<string, HisInpatient>();
+  for (const item of items) {
+    const row = item as HisInpatient & { patient_id?: string; createdAt?: string; admissionDate?: string };
+    const key = String(row.patientId || row.patient_id || row.patientName || row.id);
+    const current = byPatient.get(key);
+    if (!current) {
+      byPatient.set(key, item);
+      continue;
+    }
+    const time = (value: HisInpatient) => {
+      const r = value as HisInpatient & { createdAt?: string; admissionDate?: string };
+      return String(r.createdAt || r.admissionDate || '');
+    };
+    if (time(item) > time(current)) byPatient.set(key, item);
+  }
+  return Array.from(byPatient.values());
+};
+
 export default function TransferPage() {
   const [inpatients, setInpatients] = useState<HisInpatient[]>([]);
   const [departments, setDepartments] = useState<HisDepartment[]>([]);
@@ -70,7 +91,7 @@ export default function TransferPage() {
         status: 'admitted',
         keyword: kw || undefined,
       });
-      setInpatients(res.items);
+      setInpatients(dedupeInpatients(res.items));
     } catch (e: unknown) {
       logger.error('加载患者列表失败', e);
     }
@@ -88,7 +109,7 @@ export default function TransferPage() {
           }),
           api.his.listDepartments(),
         ]);
-        setInpatients(inpatientRes.items);
+        setInpatients(dedupeInpatients(inpatientRes.items));
         // departments 仅用于解析科室名称；下拉由组件 source="clinical" 自行过滤
         setDepartments(depts);
       } catch (e: unknown) {
@@ -252,10 +273,9 @@ export default function TransferPage() {
     const load = async () => {
       try {
         setBedsLoading(true);
-        let beds = await queryBeds({ deptId: deptForBeds, status: 'empty' });
-        if (beds.length === 0) beds = await queryBeds({ deptId: deptForBeds });
+        let beds = await queryBeds({ deptId: deptForBeds });
         if (beds.length === 0 && toWardId && toDeptId) {
-          beds = await queryBeds({ deptId: toDeptId, status: 'empty' });
+          beds = await queryBeds({ deptId: toDeptId });
         }
         if (cancelled) return;
         if (!toWardId && wardOptions.length === 0) {
@@ -374,7 +394,7 @@ export default function TransferPage() {
         status: 'admitted',
         keyword: keyword || undefined,
       });
-      setInpatients(res.items);
+      setInpatients(dedupeInpatients(res.items));
 
       // Reset selected (patient may have changed dept/bed)
       const updated = res.items.find((ip) => ip.id === selectedInpatient.id);
@@ -564,21 +584,22 @@ export default function TransferPage() {
                   <label className="block text-sm text-slate-600 mb-1">
                     目标病区 <span className="text-red-500">*</span>
                   </label>
-                  <SearchableSelect
-                    items={wardOptions}
+                  <select
                     value={toWardId}
-                    onChange={(item) => {
-                      const ward = item as WardOption;
+                    onChange={(event) => {
+                      const ward = wardOptions.find((item) => item.id === event.target.value);
                       setToWard(ward?.name || '');
                       setToWardId(ward?.id || '');
                       setToBedId('');
                     }}
-                    searchKeys={['name']}
-                    labelKey="name"
-                    valueKey="id"
-                    placeholder="请选择病区"
-                    emptyText="该科室暂无病区"
-                  />
+                    className="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus:border-blue-500 disabled:bg-slate-50 disabled:text-slate-400"
+                    disabled={wardOptions.length === 0}
+                  >
+                    <option value="">{wardOptions.length === 0 ? '该科室暂无病区' : '请选择病区'}</option>
+                    {wardOptions.map((ward) => (
+                      <option key={ward.id} value={ward.id}>{ward.name}</option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-sm text-slate-600 mb-1">
@@ -594,7 +615,7 @@ export default function TransferPage() {
                       value={toBedId}
                       onChange={handleBedChange}
                       items={targetBedItems}
-                      onlyEmpty={true}
+                      onlyEmpty={false}
                       placeholder={toWard ? '请选择床位' : '请先选择病区'}
                       disabled={!toWard}
                     />

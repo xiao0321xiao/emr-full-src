@@ -23,17 +23,12 @@ import { lookupDiagnosisCode } from '@client/src/utils/diagnosis-split';
 
 /* 住院病案首页：院名抬头 + 三行抬头信息 + 首页表格（两页 A4），不含填写说明 */
 const SHEET_CSS = `
-/* 整表外框：用外层容器画四边 1px 实线（不再依赖单元格折叠边框，避免右/下边被页面边界裁半条），
-   表格自身只画内部线，边线由 .rh-frame 提供，四边与内部线粗细一致 */
-.rh-frame { width: 100%; box-sizing: border-box; overflow: hidden; border: 1px solid #000; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
+/* 表格外框由每行首/末单元格的边框合并而成：跨页后每页片段都有完整左右边线，
+   也避免外层容器画边线时在分页处多出左右延伸的小横线 */
+.rh-frame { width: 100%; box-sizing: border-box; }
 .rh-form { width: 100%; border-collapse: collapse; table-layout: fixed; }
 .rh-u { text-decoration: underline; text-decoration-thickness: 0.5px; text-underline-offset: 3px; }
 .rh-form td { border: 0.75pt solid #000; padding: 1pt 2.5pt; font-family: "SimSun", "宋体", serif; font-size: 10.5pt; line-height: 1.3; vertical-align: middle; overflow: hidden; word-break: break-all; }
-/* 外边线交给 .rh-frame，去掉最外圈单元格的边线，防止出现双线/粗细不一 */
-.rh-form td:first-child { border-left: 0; }
-.rh-form td:last-child { border-right: 0; }
-.rh-form tr:first-child td { border-top: 0; }
-.rh-form tr:last-child td { border-bottom: 0; }
 .rh-form td.ctr { text-align: center; height: 28px; }
 .rh-form td.lab { text-align: left; white-space: nowrap; height: 28px; }
 .rh-form td.val { text-align: left; }
@@ -47,6 +42,8 @@ const SHEET_CSS = `
 .rh-form td.hdr { vertical-align: middle; }
 .rh-form td.fee-cell { vertical-align: top; padding: 2pt 5pt; height: auto; white-space: normal; }
 .rh-form tr { page-break-inside: avoid; break-inside: avoid; }
+/* 中医类与西药类同属费用明细的连续内容：第二行不画上边框，避免中间多一条横线 */
+.rh-form tr.fee-cont td { border-top: 0; }
 /* 「□」内填序号：有选择值时用带框数字替换空框 */
 .rh-box { display: inline-block; width: 1.15em; height: 1.15em; line-height: 1.15em; border: 0.75pt solid #000; text-align: center; vertical-align: -1px; font-size: 9.5pt; }
 .rh-form td.wrap { white-space: normal; }
@@ -97,8 +94,6 @@ function buildPrintHtml(values: RecordHomeValues | null): string {
   ${SHEET_CSS}
   /* 打印时把纸张内容宽度固定为偶数像素，左右外框相位一致、粗细相同 */
   .rh-sheet { width: 718px; margin: 0 auto; }
-  /* 跨页时外框不复制到每页页脚，避免页面底部多出一小截外框线 */
-  .rh-frame { box-decoration-break: slice; -webkit-box-decoration-break: slice; }
 </style></head><body>
 <div class="rh-sheet">${buildDocumentHeaderHtml({ title: '住院病案首页', emblemUrl: nailongEmblem, showDivider: false })}${buildRecordHomeFormHtml(values)}</div>
 </body></html>`;

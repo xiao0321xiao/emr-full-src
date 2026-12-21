@@ -30,6 +30,16 @@ export class PatientPortalController {
     return this.service.create(body || {});
   }
 
+  @Get('accounts/:id/patients')
+  listPatients(@Param('id') id: string) {
+    return this.service.listPatients(id);
+  }
+
+  @Post('accounts/:id/patients')
+  bindPatient(@Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.service.bindPatient(id, body || {});
+  }
+
   @Patch('accounts/:id')
   update(@Param('id') id: string, @Body() body: Record<string, unknown>) {
     return this.service.update(id, body || {});
