@@ -17,6 +17,7 @@ const Layout = () => {
   /* 票据查验是扫码对外页，不挂心理测评导航栏；
      患者端「自助量表检查」进入填表/作答页时同样不显示顶部「心理测评」栏 */
   const hideHeader = /^\/invoice-verify\/?$/.test(pathname)
+    || /^\/clinic\/assessment-task\/?$/.test(pathname)
     || (/^\/assessment\/[^/]+$/.test(pathname) && new URLSearchParams(search).get('from') === 'portal');
   const { isLoggedIn, username, logout: userLogout } = useUserAuth();
   const [avatarUrl, setAvatarUrl] = useState<string>('');

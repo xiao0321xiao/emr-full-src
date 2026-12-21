@@ -570,15 +570,17 @@ const ClinicAssessmentTaskInner: React.FC = () => {
   const submittingRef = useRef(false);
   /* 正在作答的量表快照：待答清单会随「已完成」刷新变短，currentScale 可能瞬间为 undefined */
   const activeScaleRef = useRef<ScaleConfig | null>(null);
-  useEffect(() => {
-    if (currentScale) activeScaleRef.current = currentScale;
-  }, [currentScale]);
 
   // 当前量表的答案与时间戳（关键：必须由父组件维护并传入 QuizView）
   const [answers, setAnswers] = useState<number[]>([]);
   const [answerTimestamps, setAnswerTimestamps] = useState<number[]>([]);
 
   const currentScale = validScales[currentIndex];
+  /* 该 effect 必须放在 currentScale 声明之后：
+     依赖数组在渲染期求值，写在声明前会触发 TDZ（Cannot access 'x' before initialization）。 */
+  useEffect(() => {
+    if (currentScale) activeScaleRef.current = currentScale;
+  }, [currentScale]);
   const isLast = currentIndex === validScales.length - 1;
   const totalScales = pendingScaleItems.length;
 
