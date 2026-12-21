@@ -1216,6 +1216,16 @@ function SwitchPatientSheet({
     </div>
   );
 }
+const inputDateText = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+
+const defaultInvoiceRange = (): { from: string; to: string } => {
+  const to = new Date();
+  const from = new Date(to);
+  from.setMonth(from.getMonth() - 3);
+  return { from: inputDateText(from), to: inputDateText(to) };
+};
+
 export default function PatientPortalPage() {
   /* 刷新后停留在原来的页面，而不是被打回首页 */
   const [view, setViewRaw] = useState<PortalView>(() => {
@@ -1498,6 +1508,8 @@ export default function PatientPortalPage() {
   const [invoiceLoading, setInvoiceLoading] = useState(false);
   const [invoiceChecked, setInvoiceChecked] = useState('');
   const [invoiceDetail, setInvoiceDetail] = useState('');
+  const [invoiceFrom, setInvoiceFrom] = useState(() => defaultInvoiceRange().from);
+  const [invoiceTo, setInvoiceTo] = useState(() => defaultInvoiceRange().to);
   const [invoiceFull, setInvoiceFull] = useState(false);
   const [scheduleQueryLoading, setScheduleQueryLoading] = useState(false);
   const [dateStripOpen, setDateStripOpen] = useState(false);
@@ -2951,9 +2963,17 @@ export default function PatientPortalPage() {
         ? maskIdCard(resolvePortalCardNo(patient))
         : '—';
     const invoiceList = invoiceRows;
+    const rangeFrom = invoiceFrom && invoiceTo && invoiceFrom > invoiceTo ? invoiceTo : invoiceFrom;
+    const rangeTo = invoiceFrom && invoiceTo && invoiceFrom > invoiceTo ? invoiceFrom : invoiceTo;
+    const dateFiltered = invoiceList.filter((item) => {
+      const date = (item.date || '').slice(0, 10);
+      if (rangeFrom && date && date < rangeFrom) return false;
+      if (rangeTo && date && date > rangeTo) return false;
+      return true;
+    });
     const shown = invoiceFilter === 'all'
-      ? invoiceList
-      : invoiceList.filter((item) => (invoiceFilter === 'outpatient' ? item.type === '门诊' : item.type === '住院'));
+      ? dateFiltered
+      : dateFiltered.filter((item) => (invoiceFilter === 'outpatient' ? item.type === '门诊' : item.type === '住院'));
     const checkedItem = invoiceList.find((item) => item.id === invoiceChecked) || null;
     const detailItem = invoiceList.find((item) => item.id === invoiceDetail) || checkedItem || invoiceList[0];
     // 扫码查验必须落到真实路由（BrowserRouter + 部署基路径），不能拼 # 片段，否则云端会 404
@@ -3040,21 +3060,55 @@ export default function PatientPortalPage() {
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-10">
           <PhoneHeader title="我的票夹" onBack={() => goBack('home')} />
-          <div className="pt-3">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 12px' }}>
-              <span style={{ fontSize: 15, color: '#333' }}>日期：</span>
-              <span style={{ height: 32, minWidth: 104, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #cfcfcf', fontSize: 14.5, color: '#333', background: '#fff' }}>2026-09-20</span>
-              <span style={{ fontSize: 14, color: '#666', margin: '0 2px' }}>-</span>
-              <span style={{ height: 32, minWidth: 104, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #cfcfcf', fontSize: 14.5, color: '#333', background: '#fff' }}>2026-12-20</span>
+          <div>
+          <div style={{ background: '#fff', padding: '10px 12px 9px' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <span style={{ fontSize: 15, color: '#333', flex: '0 0 auto' }}>日期：</span>
+              <div style={{ flex: '1 1 0', minWidth: 0, height: 38, position: 'relative' }}>
+                <input
+                  type="date"
+                  aria-label="开始日期"
+                  value={invoiceFrom}
+                  max={invoiceTo || undefined}
+                  onChange={(event) => setInvoiceFrom(event.target.value)}
+                  onClick={(event) => {
+                    try { event.currentTarget.showPicker?.(); } catch { /* 浏览器不支持时保留原生输入 */ }
+                  }}
+                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', zIndex: 2 }}
+                />
+                <div aria-hidden="true" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #c4c4c4', borderRadius: 3, background: '#fff', color: '#333', fontSize: 14.5, pointerEvents: 'none' }}>{invoiceFrom}</div>
+              </div>
+              <span style={{ fontSize: 14, color: '#666', margin: '0 1px', flex: '0 0 auto' }}>-</span>
+              <div style={{ flex: '1 1 0', minWidth: 0, height: 38, position: 'relative' }}>
+                <input
+                  type="date"
+                  aria-label="结束日期"
+                  value={invoiceTo}
+                  min={invoiceFrom || undefined}
+                  onChange={(event) => setInvoiceTo(event.target.value)}
+                  onClick={(event) => {
+                    try { event.currentTarget.showPicker?.(); } catch { /* 浏览器不支持时保留原生输入 */ }
+                  }}
+                  style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', opacity: 0, cursor: 'pointer', zIndex: 2 }}
+                />
+                <div aria-hidden="true" style={{ position: 'absolute', inset: 0, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px solid #c4c4c4', borderRadius: 3, background: '#fff', color: '#333', fontSize: 14.5, pointerEvents: 'none' }}>{invoiceTo}</div>
+              </div>
               <button
                 type="button"
-                onClick={() => setToast('已按所选日期重新查询')}
-                style={{ marginLeft: 'auto', height: 32, padding: '0 14px', borderRadius: 3, background: '#1a56d6', color: '#fff', fontSize: 14.5 }}
+                onClick={() => {
+                  if (invoiceFrom && invoiceTo && invoiceFrom > invoiceTo) {
+                    setInvoiceFrom(invoiceTo);
+                    setInvoiceTo(invoiceFrom);
+                  }
+                  setToast('已按所选日期重新查询');
+                }}
+                style={{ flex: '0 0 92px', height: 38, borderRadius: 3, background: '#2661c4', color: '#fff', fontSize: 14.5 }}
               >
                 查询
               </button>
             </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 18, padding: '14px 12px 10px', fontSize: 15, color: '#333' }}>
+          </div>
+            <div style={{ background: '#fff', display: 'flex', alignItems: 'center', gap: 18, padding: '5px 12px 12px', fontSize: 15, color: '#333' }}>
               {(['all', 'outpatient', 'inpatient'] as const).map((key) => {
                 const active = invoiceFilter === key;
                 return (
@@ -3090,9 +3144,9 @@ export default function PatientPortalPage() {
               )}
               {!invoiceLoading && shown.length === 0 && (
                 <div style={{ margin: '0 10px 10px', background: '#fff', borderRadius: 5, padding: '26px 16px', textAlign: 'center', fontSize: 13.5, color: '#9aa4ae', lineHeight: 1.9 }}>
-                  该账号暂无已缴费的电子票据
+                  {invoiceList.length === 0 ? '该账号暂无已缴费的电子票据' : '所选日期范围内没有票据'}
                   <br />
-                  完成门诊缴费后，票据会自动出现在这里
+                  {invoiceList.length === 0 ? '完成门诊缴费后，票据会自动出现在这里' : '可调整日期范围后重新查询'}
                 </div>
               )}
               {shown.map((item) => (
