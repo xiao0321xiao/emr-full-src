@@ -2,7 +2,7 @@ import type { HospitalCertificate } from '@shared/api.interface';
 import stampImg from '@client/src/assets/hospital-stamp.png';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
-import { CERT_STAMP_SIZE_MM, resolveCertificateRegNo, stripDeptHierarchyPrefix } from '@client/src/utils/certificate-constants';
+import { CERT_STAMP_SIZE_MM, resolveCertificateRegNo, resolveWardName, stripDeptHierarchyPrefix } from '@client/src/utils/certificate-constants';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 
 // docx 库按需加载（首次导出住院证 Word 时才引入，约 300KB+）
@@ -328,7 +328,7 @@ export async function exportHospitalCertificateToDocx(
     new Paragraph({
       children: [
         new TextRun({ text: '预约病区：', size: BODY_SIZE, font: FONT_SONG }),
-        new TextRun({ text: stripDeptHierarchyPrefix(data.appointmentWard), size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: resolveWardName(data.appointmentWard, data.appointmentDepartment), size: BODY_SIZE, font: FONT_SONG }),
         // 与网页预览一致：有床位时同一行补「床位：xxx床」
         ...(data.appointmentBed
           ? [new TextRun({ text: `\u3000\u3000床位：${data.appointmentBed}床`, size: BODY_SIZE, font: FONT_SONG })]
