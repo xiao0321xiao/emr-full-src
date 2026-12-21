@@ -4241,6 +4241,18 @@ const PSY_WARD_ALIASES_ = {
   临床心理四病区: '临床心理四病区',
 };
 const PSY_PARENT_DEPT_ID_ = 'f3c0a6d2-8e4b-4f6a-9c1d-2b7e5a8c0d31';
+/* 病区床位ID必须只由病区本身决定：科室台账同步后顺序一旦变化，
+   若沿用“第一个派生该病区的科室ID”，床位ID会整体变化，在院患者和预约就会掉床。 */
+const PSY_WARD_DEPT_ID_ = {
+  精神病学科一病区: '2c8c904a-3c41-4dab-be8a-154df4bb4e7e',
+  精神科一病区: '2c8c904a-3c41-4dab-be8a-154df4bb4e7e',
+  精神病学科二病区: '5acbc9a3-b3b0-4a24-b011-8c4825eb0d47',
+  精神科二病区: '5acbc9a3-b3b0-4a24-b011-8c4825eb0d47',
+  临床心理一病区: '78909288-1fc6-4945-b163-de4dd9cabaab',
+  临床心理二病区: '4bae7a90-d5e4-4c1b-8a2b-73a445cb0b75',
+  临床心理三病区: '305fa373-40ee-4a02-8aba-a50731bd9bcd',
+  临床心理四病区: '5dceab06-b0a6-4cd1-983c-afebb21459c2',
+};
 
 function normalizeWardBase_(deptName) {
   return pmText_(deptName).replace(/^精神病学科\s*[·•.、\-]\s*/, '').trim();
@@ -4269,10 +4281,11 @@ function buildPlannedBeds_() {
       const isPsyWard = PSY_WARD_NAME_SET_.has(wardName);
       const deptId = isPsyWard ? PSY_PARENT_DEPT_ID_ : pmText_(dept.id);
       const deptName = isPsyWard ? '精神病学科' : normalizeWardBase_(rawName);
+      const bedOwnerId = isPsyWard ? (PSY_WARD_DEPT_ID_[wardName] || deptId) : pmText_(dept.id);
       for (let b = 1; b <= 100; b++) {
         const roomNo = String(Math.floor((b - 1) / 4) + 1).padStart(3, '0');
         beds.push({
-          id: `bed_${pmText_(dept.id)}_${wardName}_${String(b).padStart(3, '0')}`,
+          id: `bed_${bedOwnerId}_${wardName}_${String(b).padStart(3, '0')}`,
           deptId,
           deptName,
           bedNo: String(b).padStart(3, '0'),
