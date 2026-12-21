@@ -13,8 +13,15 @@ export async function replaceSvgWithPng(
     try {
       let w = 0;
       let h = 0;
+      /* 优先按页面实际渲染尺寸栅格化：二维码/图表的 viewBox 往往只是模块网格
+         （例如 33×33），若直接拿 viewBox 当输出尺寸，200px 的二维码会被压成 33px */
+      const rect = svg.getBoundingClientRect();
+      if (rect.width >= 2 && rect.height >= 2) {
+        w = Math.round(rect.width);
+        h = Math.round(rect.height);
+      }
       const vb = svg.getAttribute('viewBox');
-      if (vb) {
+      if ((!w || !h) && vb) {
         const parts = vb.trim().split(/[\s,]+/).map(Number);
         if (parts.length === 4 && parts[2] > 0 && parts[3] > 0) {
           w = parts[2];
