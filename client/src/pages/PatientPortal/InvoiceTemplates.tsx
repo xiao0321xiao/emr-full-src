@@ -201,8 +201,8 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
           boxSizing: 'border-box',
         }}
       >
-        {/* 抬头 + 监制章 + 二维码：二维码贴右上角，票面信息紧接标题，避免中间大片留白 */}
-        <div style={{ position: 'relative', height: 212 }}>
+        {/* 抬头 + 监制章 + 二维码：二维码右上，票面信息压到表格线上方 */}
+        <div style={{ position: 'relative', height: 196 }}>
           <div
             style={{
               textAlign: 'center',
@@ -211,30 +211,30 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
               letterSpacing: 3,
               color: TITLE_INK,
               fontFamily: SERIF,
-              paddingTop: 10,
+              paddingTop: 8,
               lineHeight: 1.25,
             }}
           >
             奶蛙市医疗门诊收费票据（电子）
           </div>
-          <MonitorSeal style={{ left: 372, top: -2, zIndex: 2 }} />
-          {/* 二维码用 SVG 单独栅格化成 PNG，固定正方形，避免截图/缩放时被拉长或发虚 */}
-          <div style={{ position: 'absolute', right: 4, top: 4, width: 204, height: 204, background: '#ffffff' }}>
+          <MonitorSeal style={{ left: 372, top: -4, zIndex: 2 }} />
+          {/* 二维码按实际渲染尺寸栅格化，贴右上角，大小与参考票据一致 */}
+          <div style={{ position: 'absolute', right: 10, top: 50, width: 120, height: 120, background: '#ffffff' }}>
             <QRCodeSVG
               /* 二维码只放「查验页 + 票据号码」的短地址：之前把整张票的明细都编码进去，
                  字符数过多导致二维码过密、打印后扫不出来 */
               value={verifyLink || verifyUrl}
-              size={204}
+              size={120}
               level="M"
               marginSize={2}
               bgColor="#ffffff"
               fgColor="#111111"
-              style={{ width: 204, height: 204, display: 'block' }}
+              style={{ width: 120, height: 120, display: 'block' }}
             />
           </div>
 
-          {/* 票面基础信息：放在标题下方、二维码左侧，和表头之间不再留大段空白 */}
-          <div style={{ display: 'flex', gap: 10, marginTop: 4, paddingRight: 216 }}>
+          {/* 票面基础信息：压到表格线上方，左右两栏，右侧给二维码留位 */}
+          <div style={{ position: 'absolute', left: 0, right: 0, bottom: 4, display: 'flex', gap: 10, paddingRight: 142 }}>
             <div style={{ flex: '1 1 0', minWidth: 0 }}>
               <div style={{ ...infoLine, overflow: 'hidden', textOverflow: 'ellipsis' }}>票据代码：{invoice.code}</div>
               <div style={{ ...infoLine, overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -251,7 +251,7 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
         </div>
 
         {/* 收费明细 */}
-        <div style={{ marginTop: 6, border: LINE }}>
+        <div style={{ marginTop: 0, border: LINE }}>
           <table style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, tableLayout: 'fixed' }}>
             <colgroup>
               <col style={{ width: '20%' }} />
