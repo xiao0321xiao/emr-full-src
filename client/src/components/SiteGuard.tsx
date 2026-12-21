@@ -9,7 +9,22 @@ interface SiteGuardProps {
 }
 
 /** 仅患者端、互联网医院与票据查验等对外入口免登录；其余页面（含管理端）统一要求工号登录。 */
-const PUBLIC_PATH_PREFIXES = ['/patient', '/portal', '/user', '/invoice-verify', '/his/login', '/admin/login'];
+const PUBLIC_PATH_PREFIXES = ['/patient', '/portal', '/user', '/assessment/', '/report/', '/task/'];
+/** 患者扫码/自助链路的具体路由（精确匹配，避免把 /assessment-home 等院内页面放行） */
+const PUBLIC_EXACT_PATHS = [
+  '/portal',
+  '/invoice-verify',
+  '/his/login',
+  '/admin/login',
+  '/clinic/assessment-task',
+  '/clinic/self-check',
+  '/doctor-intro',
+];
+
+const isPublicPathname = (pathname: string): boolean => {
+  if (PUBLIC_EXACT_PATHS.includes(pathname)) return true;
+  return PUBLIC_PATH_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(prefix));
+};
 
 export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
   const location = useLocation();
@@ -18,9 +33,7 @@ export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
   const [siteClosed, setSiteClosed] = useState(false);
 
   const isAdminPath = location.pathname.startsWith('/admin');
-  const isPublicPath = PUBLIC_PATH_PREFIXES.some(
-    (prefix) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`),
-  );
+  const isPublicPath = isPublicPathname(location.pathname);
   const requiresStaffAuth = !isPublicPath;
 
   useEffect(() => {
