@@ -21,6 +21,8 @@ export interface PortalAccountRecord {
   password: string;
   relation?: string;
   patientId?: string;
+  /** 一个账号可绑定多张电子健康卡；patientId 始终是当前主卡 */
+  patientIds?: string[];
   patientNo?: string;
   status: 'active' | 'disabled';
   createdAt: string;
@@ -37,6 +39,8 @@ interface PortalPatientPayload {
   inpatientNo: string;
   idCard: string;
   phone: string;
+  address?: string;
+  relation?: string;
   department: string;
   bedNo: string;
 }
@@ -187,6 +191,8 @@ export class PatientPortalService {
       inpatientNo: String(inpatientNos[0] || ''),
       idCard: String(row.idCard || ''),
       phone: String(row.phone || ''),
+      address: String(extra.address || ''),
+      relation: String(extra.relation || ''),
       department: String(extra.department || ''),
       bedNo: String(extra.bedNo || ''),
     };
@@ -279,6 +285,112 @@ export class PatientPortalService {
     return (created as unknown as Record<string, unknown>) || null;
   }
 
+  private boundIds(account: PortalAccountRecord): string[] {
+    const ids: string[] = [];
+    [account.patientId, ...(account.patientIds || [])].forEach((id) => {
+      const value = String(id || '').trim();
+      if (value && !ids.includes(value)) ids.push(value);
+    });
+    return ids;
+  }
+
+  private async boundPatients(account: PortalAccountRecord): Promise<PortalPatientPayload[]> {
+    const items: PortalPatientPayload[] = [];
+    for (const id of this.boundIds(account)) {
+      const row = await this.findPatientById(id);
+      const payload = this.toPatientPayload(row);
+      if (payload) items.push(payload);
+    }
+    return items;
+  }
+
+  /** 身份证号校验：18 位并校验末位，避免只凭姓名就绑定到他人档案 */
+  private validIdCard(value: string): boolean {
+    const id = String(value || '').replace(/\s/g, '').toUpperCase();
+    if (!/^\d{17}[\dX]$/.test(id)) return false;
+    const weights = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2];
+    const codes = '10X98765432';
+    let sum = 0;
+    for (let i = 0; i < 17; i += 1) sum += Number(id[i]) * weights[i];
+    return codes[sum % 11] === id[17];
+  }
+
+  async listPatients(accountId: string) {
+    const accounts = await this.readAll();
+    const account = accounts.find((item) => String(item.id) === String(accountId));
+    if (!account) throw new NotFoundException('账号不存在');
+    if (account.status === 'disabled') throw new ForbiddenException('该账号已被停用');
+    const items = await this.boundPatients(account);
+    return { success: true, items, total: items.length };
+  }
+
+  /** 实名申领电子健康卡：按身份证号+姓名核验，绑定到已有账号，最多 5 张 */
+  async bindPatient(accountId: string, body: Record<string, unknown>) {
+    const accounts = await this.readAll();
+    const account = accounts.find((item) => String(item.id) === String(accountId));
+    if (!account) throw new NotFoundException('账号不存在');
+    if (account.status === 'disabled') throw new ForbiddenException('该账号已被停用，请联系医院管理员');
+    const name = String(body?.name || '').trim();
+    const idCard = String(body?.idCard || '').replace(/\s/g, '').toUpperCase();
+    const phone = String(body?.phone || '').trim();
+    const address = String(body?.address || '').trim();
+    const relation = String(body?.relation || '本人').trim() || '本人';
+    const noId = body?.noId === true;
+    if (!name) throw new BadRequestException('请填写就诊人姓名');
+    if (!noId) {
+      if (!idCard) throw new BadRequestException('请填写身份证号');
+      if (!this.validIdCard(idCard)) throw new BadRequestException('身份证号格式不正确，请核对后重试');
+    }
+    if (phone && !/^1\d{10}$/.test(phone)) throw new BadRequestException('手机号码格式不正确');
+    if (this.boundIds(account).length >= 5) throw new BadRequestException('每个账号最多可绑定五张就诊卡');
+
+    let patient = noId ? null : await this.findPatient(idCard, undefined);
+    if (patient) {
+      const storedName = String(patient.name || '').trim();
+      if (storedName && storedName !== name) throw new ConflictException('姓名与身份证号不一致，请核对后重试');
+    }
+    if (!patient) {
+      const cleanId = noId ? '' : idCard;
+      const gender = !noId && cleanId.length === 18 ? (Number(cleanId.slice(16, 17)) % 2 === 1 ? '男' : '女') : null;
+      const age = !noId && cleanId.length === 18
+        ? String(Math.max(0, new Date().getFullYear() - Number(cleanId.slice(6, 10))))
+        : null;
+      const [created] = await this.db
+        .insert(patientMaster)
+        .values({
+          patientKey: `PA${Date.now()}${Math.floor(Math.random() * 900 + 100)}`,
+          name,
+          gender,
+          age,
+          idCard: cleanId || null,
+          phone: phone || null,
+          extra: { address, relation },
+        })
+        .returning();
+      patient = (created as unknown as Record<string, unknown>) || null;
+    } else if (phone || address || relation) {
+      const extra = ((patient.extra || {}) as Record<string, unknown>);
+      const [updated] = await this.db
+        .update(patientMaster)
+        .set({
+          phone: phone || (patient.phone as string) || null,
+          extra: { ...extra, address: address || extra.address || '', relation: relation || extra.relation || '本人' },
+        })
+        .where(eq(patientMaster.id, String(patient.id)))
+        .returning();
+      patient = (updated as unknown as Record<string, unknown>) || patient;
+    }
+    if (!patient) throw new BadRequestException('申领失败，请稍后重试');
+
+    const ids = this.boundIds(account);
+    if (!ids.includes(String(patient.id))) ids.push(String(patient.id));
+    account.patientIds = ids;
+    if (!account.patientId) account.patientId = String(patient.id);
+    await this.writeAll(accounts);
+    const items = await this.boundPatients(account);
+    return { success: true, patient: this.toPatientPayload(patient), items, total: items.length };
+  }
+
   async sendCode(email: string, name: string) {
     const clean = String(email || '').trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(clean)) throw new BadRequestException('请输入正确的邮箱地址');
@@ -339,6 +451,7 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
       password,
       relation: String(body?.relation || '本人'),
       patientId: patient ? String(patient.id) : undefined,
+      patientIds: patient ? [String(patient.id)] : [],
       patientNo,
       status: 'active',
       createdAt: new Date().toISOString(),
@@ -361,7 +474,7 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
     account.lastLoginAt = new Date().toISOString();
     await this.writeAll(accounts);
     const patient = (await this.findPatientById(account.patientId)) || (await this.findPatient(account.idCard, account.name));
-    return { success: true, account: this.mask(account), patient: this.toPatientPayload(patient) };
+    return { success: true, account: this.mask(account), patient: this.toPatientPayload(patient), patients: await this.boundPatients(account) };
   }
 
   async list() {
@@ -407,6 +520,7 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
       password,
       relation: String(body?.relation || '本人'),
       patientId: patient ? String(patient.id) : undefined,
+      patientIds: patient ? [String(patient.id)] : [],
       patientNo,
       status: body?.status === 'disabled' ? 'disabled' : 'active',
       createdAt: new Date().toISOString(),

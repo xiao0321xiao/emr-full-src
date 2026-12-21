@@ -121,15 +121,28 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
           >
             NAILONGGUO NAIWA CITY FIRST PEOPLE&apos;S HOSPITAL
           </div>
-          {/* 住院证标题行：包含居中的住院证 + 右侧登记号 */}
+          {/* 住院证标题行：登记号单独占一行靠右，避免与居中标题重叠 */}
           <div
             style={{
               position: 'relative',
-              marginTop: 8,
-              minHeight: 51,
+              marginTop: 6,
             }}
           >
-            {/* 住院证：绝对居中 */}
+            <div
+              style={{
+                fontFamily: FONT,
+                fontSize: 13,
+                fontWeight: 'normal',
+                color: '#000',
+                lineHeight: 1.2,
+                textAlign: 'right',
+                whiteSpace: 'nowrap',
+                marginBottom: 2,
+              }}
+            >
+              登记号：{regNo}
+            </div>
+            {/* 住院证：居中 */}
             <div
               style={{
                 fontFamily: FONT,
@@ -140,30 +153,10 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                 lineHeight: 1.5,
                 paddingLeft: '0.8em',
                 textAlign: 'center',
-                position: 'absolute',
-                left: '50%',
-                transform: 'translateX(-50%)',
-                bottom: 0,
                 whiteSpace: 'nowrap',
               }}
             >
               住&nbsp;院&nbsp;证
-            </div>
-            {/* 登记号：右侧小字号，不影响标题居中 */}
-            <div
-              style={{
-                position: 'absolute',
-                right: 0,
-                bottom: 6,
-                fontFamily: FONT,
-                fontSize: 14,
-                fontWeight: 'normal',
-                color: '#000',
-                whiteSpace: 'nowrap',
-                textAlign: 'right',
-              }}
-            >
-              登记号：{regNo}
             </div>
           </div>
         </div>
@@ -186,15 +179,15 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
 
         {/* 内容区：逐行字段，大部分无下划线 */}
         <div style={{ color: '#000', fontSize: FONT_SIZE, fontFamily: FONT }}>
-          {/* 第1行：姓名 / 性别 / 年龄（无下划线） */}
+          {/* 第1行：姓名 / 性别 / 年龄（无下划线，姓名单行不折行） */}
           <div style={{ marginBottom: 18, lineHeight: LINE_HEIGHT }}>
-            <span style={{ display: 'inline-block', width: '34%' }}>
+            <span style={{ display: 'inline-block', width: '42%', whiteSpace: 'nowrap' }}>
               姓{'　'}{'　'}名：{data.patientName || ''}
             </span>
-            <span style={{ display: 'inline-block', width: '30%', paddingLeft: '1em' }}>
+            <span style={{ display: 'inline-block', width: '27%', paddingLeft: '1em', whiteSpace: 'nowrap' }}>
               性别：{data.patientGender || ''}
             </span>
-            <span style={{ display: 'inline-block', width: '30%', paddingLeft: '1em' }}>
+            <span style={{ display: 'inline-block', width: '27%', paddingLeft: '1em', whiteSpace: 'nowrap' }}>
               年龄：{data.patientAge || ''}岁
             </span>
           </div>

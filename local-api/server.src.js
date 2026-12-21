@@ -2530,6 +2530,8 @@ function portalFindPatient_(idCard, name) {
 }
 function portalPatientPayload_(p) {
   if (!p) return null;
+  let extra = {};
+  try { extra = typeof p.extra === 'string' ? JSON.parse(p.extra) : (p.extra || {}); } catch (e) { extra = {}; }
   return {
     id: p.id,
     name: pmText_(p.name),
@@ -2539,10 +2541,41 @@ function portalPatientPayload_(p) {
     inpatientNo: pmText_(p.inpatientNo || (p.inpatient_nos || [])[0]),
     idCard: pmText_(p.idCard || p.id_card),
     phone: pmText_(p.phone),
+    address: pmText_(extra.address),
+    relation: pmText_(extra.relation),
     department: pmText_(p.department),
     bedNo: pmText_(p.bedNo || p.bed_no),
   };
 }
+
+/* 身份证号校验：18 位并校验最后一位，防止只凭姓名就能绑到别人档案 */
+function portalValidIdCard_(value) {
+  const id = String(value || '').replace(/\s/g, '').toUpperCase();
+  if (!/^\d{17}[\dX]$/.test(id)) return false;
+  const weights = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2];
+  const codes = '10X98765432';
+  let sum = 0;
+  for (let i = 0; i < 17; i += 1) sum += Number(id[i]) * weights[i];
+  return codes[sum % 11] === id[17];
+}
+
+function portalBoundPatientIds_(account) {
+  const ids = [];
+  [account && account.patientId, ...((account && account.patientIds) || [])].forEach((id) => {
+    const v = String(id || '').trim();
+    if (v && !ids.includes(v)) ids.push(v);
+  });
+  return ids;
+}
+
+function portalBoundPatients_(account) {
+  const rows = pmLoad_();
+  return portalBoundPatientIds_(account)
+    .map((id) => rows.find((p) => String(p.id) === id))
+    .filter(Boolean)
+    .map((p) => portalPatientPayload_(p));
+}
+
 async function portalSendMail_(to, subject, text) {
   const cfg = portalEmailCfg_();
   if (!cfg.user || !cfg.pass) throw new Error('院内邮箱未配置发件账号或授权码');
@@ -2625,6 +2658,7 @@ app.post('/api/patient-portal/auth/register', (req, res) => {
     password,
     relation: String(body.relation || '本人'),
     patientId: patient.id,
+    patientIds: [String(patient.id)],
     patientNo: portalLekeCardNo_(patient, accounts, true),
     status: 'active',
     createdAt: new Date().toISOString(),
@@ -2651,8 +2685,91 @@ app.post('/api/patient-portal/auth/login', (req, res) => {
   account.lastLoginAt = new Date().toISOString();
   writePortalAccounts_(accounts);
   const patient = pmLoad_().find((x) => String(x.id) === String(account.patientId)) || portalFindPatient_(account.idCard, account.name);
-  return res.json({ success: true, account: portalAccountView_(account), patient: patient ? portalPatientPayload_(patient) : null });
+  return res.json({
+    success: true,
+    account: portalAccountView_(account),
+    patient: patient ? portalPatientPayload_(patient) : null,
+    patients: portalBoundPatients_(account),
+  });
 });
+
+/* 我的就诊人：只返回当前账号已绑定的就诊人，不能按姓名搜索其他患者 */
+app.get('/api/patient-portal/accounts/:id/patients', (req, res) => {
+  const accounts = readPortalAccounts_();
+  const account = accounts.find((a) => String(a.id) === String(req.params.id));
+  if (!account) return res.status(404).json({ success: false, error: '账号不存在' });
+  if (account.status === 'disabled') return res.status(403).json({ success: false, error: '该账号已被停用' });
+  const items = portalBoundPatients_(account);
+  return res.json({ success: true, items, total: items.length });
+});
+
+/* 实名申领电子健康卡：按身份证号+姓名核验后绑定，最多 5 张 */
+app.post('/api/patient-portal/accounts/:id/patients', (req, res) => {
+  const body = req.body || {};
+  const accounts = readPortalAccounts_();
+  const account = accounts.find((a) => String(a.id) === String(req.params.id));
+  if (!account) return res.status(404).json({ success: false, error: '账号不存在' });
+  if (account.status === 'disabled') return res.status(403).json({ success: false, error: '该账号已被停用，请联系医院管理员' });
+  const name = String(body.name || '').trim();
+  const idCard = String(body.idCard || '').replace(/\s/g, '').toUpperCase();
+  const phone = String(body.phone || '').trim();
+  const address = String(body.address || '').trim();
+  const relation = String(body.relation || '本人').trim() || '本人';
+  const noId = body.noId === true;
+  if (!name) return res.status(400).json({ success: false, error: '请填写就诊人姓名' });
+  if (!noId) {
+    if (!idCard) return res.status(400).json({ success: false, error: '请填写身份证号' });
+    if (!portalValidIdCard_(idCard)) return res.status(400).json({ success: false, error: '身份证号格式不正确，请核对后重试' });
+  }
+  if (phone && !/^1\d{10}$/.test(phone)) return res.status(400).json({ success: false, error: '手机号码格式不正确' });
+  const currentIds = portalBoundPatientIds_(account);
+  if (currentIds.length >= 5) return res.status(400).json({ success: false, error: '每个账号最多可绑定五张就诊卡' });
+
+  let patient = null;
+  if (!noId) {
+    patient = portalFindPatient_(idCard, '');
+    if (patient) {
+      const storedName = String(patient.name || '').trim();
+      if (storedName && storedName !== name) {
+        return res.status(409).json({ success: false, error: '姓名与身份证号不一致，请核对后重试' });
+      }
+    }
+  }
+  if (!patient) {
+    patient = pmCreate_({
+      name,
+      idCard: noId ? '' : idCard,
+      phone,
+      gender: !noId && idCard.length === 18 ? (Number(idCard.slice(16, 17)) % 2 === 1 ? '男' : '女') : '',
+      age: !noId && idCard.length === 18 ? String(Math.max(0, new Date().getFullYear() - Number(idCard.slice(6, 10)))) : '',
+      extra: { address, relation },
+    }, { autoOutpatient: true });
+  } else if (phone || address || relation) {
+    let oldExtra = {};
+    try { oldExtra = typeof patient.extra === 'string' ? JSON.parse(patient.extra) : (patient.extra || {}); } catch (e) { oldExtra = {}; }
+    patient = pmUpdate_(patient.id, {
+      phone: phone || patient.phone,
+      extra: Object.assign({}, oldExtra, {
+        address: address || oldExtra.address || '',
+        relation: relation || oldExtra.relation || '本人',
+      }),
+    }) || patient;
+  }
+  const boundIds = portalBoundPatientIds_(account);
+  if (!boundIds.includes(String(patient.id))) boundIds.push(String(patient.id));
+  account.patientIds = boundIds;
+  if (!account.patientId) account.patientId = String(patient.id);
+  writePortalAccounts_(accounts);
+  sync.flush().catch(() => {});
+  const items = portalBoundPatients_(account);
+  return res.status(201).json({
+    success: true,
+    patient: portalPatientPayload_(patient),
+    items,
+    total: items.length,
+  });
+});
+
 
 app.get('/api/patient-portal/accounts', (req, res) => {
   const accounts = readPortalAccounts_();
@@ -2682,6 +2799,7 @@ app.post('/api/patient-portal/accounts', (req, res) => {
   const account = {
     id: 'PA' + Date.now(), name: body.name, idCard: String(body.idCard || ''), email,
     password: String(body.password), relation: body.relation || '本人', patientId: patient.id,
+    patientIds: [String(patient.id)],
     patientNo: portalLekeCardNo_(patient, accounts, true),
     status: body.status === 'disabled' ? 'disabled' : 'active',
     createdAt: new Date().toISOString(), createdBy: 'admin',

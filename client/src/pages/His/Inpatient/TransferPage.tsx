@@ -564,21 +564,22 @@ export default function TransferPage() {
                   <label className="block text-sm text-slate-600 mb-1">
                     目标病区 <span className="text-red-500">*</span>
                   </label>
-                  <SearchableSelect
-                    items={wardOptions}
+                  <select
                     value={toWardId}
-                    onChange={(item) => {
-                      const ward = item as WardOption;
+                    onChange={(event) => {
+                      const ward = wardOptions.find((item) => item.id === event.target.value);
                       setToWard(ward?.name || '');
                       setToWardId(ward?.id || '');
                       setToBedId('');
                     }}
-                    searchKeys={['name']}
-                    labelKey="name"
-                    valueKey="id"
-                    placeholder="请选择病区"
-                    emptyText="该科室暂无病区"
-                  />
+                    className="h-10 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none focus:border-blue-500 disabled:bg-slate-50 disabled:text-slate-400"
+                    disabled={wardOptions.length === 0}
+                  >
+                    <option value="">{wardOptions.length === 0 ? '该科室暂无病区' : '请选择病区'}</option>
+                    {wardOptions.map((ward) => (
+                      <option key={ward.id} value={ward.id}>{ward.name}</option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <label className="block text-sm text-slate-600 mb-1">

@@ -138,7 +138,7 @@ const DiagnosisQuickSearch = ({
     for (const cd of customHits) {
       if (list.length >= 30) break;
       list.push({
-        key: `custom:${cd.id}`,
+        key: `cust:${cd.id}`,
         baseName: cd.name,
         source: 'custom',
         selected: selectedNameSet.has(cd.name.toLowerCase()),

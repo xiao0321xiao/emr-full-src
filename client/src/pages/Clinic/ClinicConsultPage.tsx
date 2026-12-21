@@ -4062,7 +4062,7 @@ const ClinicConsultPage = () => {
   );
   const selectedCustomDiagnosisNames = useMemo(
     () => targetDiagnosisList
-      .filter((di: DiagnosisItem) => di.diseaseKey.startsWith('cust:') || di.diseaseKey.startsWith('custom-user-'))
+      .filter((di: DiagnosisItem) => di.diseaseKey.startsWith('cust:') || di.diseaseKey.startsWith('custom:') || di.diseaseKey.startsWith('custom-user-'))
       .map((di: DiagnosisItem) => (di.customName || '').toLowerCase()),
     [targetDiagnosisList],
   );
@@ -4144,7 +4144,7 @@ const ClinicConsultPage = () => {
     if (!record) return;
     const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
     const existingIndex = targetArr.findIndex(
-      (d: DiagnosisItem) => d.diseaseKey === entry.key,
+      (d: DiagnosisItem) => d.diseaseKey === entry.key || (!!entry.name && d.customName === entry.name),
     );
     if (existingIndex >= 0) {
       if (diagnosisTarget === 'preliminary') {
@@ -4251,18 +4251,25 @@ const ClinicConsultPage = () => {
   const handlePickDisease = (d: QuickDiagnosisResult) => {
     if (!record) return;
     if (d.source === 'custom') {
+      // 自定义诊断统一使用 cust:<id> 作为 diseaseKey；兼容旧数据的 custom:<id> 写法
+      const customKey = d.key.startsWith('custom:')
+        ? `cust:${d.key.slice('custom:'.length)}`
+        : d.key;
       const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
-      const existingIndex = targetArr.findIndex((diag: DiagnosisItem) => diag.customName === d.baseName);
+      const existingIndex = targetArr.findIndex(
+        (diag: DiagnosisItem) => diag.diseaseKey === customKey || diag.customName === d.baseName,
+      );
       if (existingIndex >= 0) {
         if (diagnosisTarget === 'preliminary') {
           removePreliminaryDiagnosis(existingIndex);
         } else {
           removeDiagnosis(existingIndex);
         }
+        toast.info(`已取消诊断：${d.baseName}`);
         return;
       }
       const item: DiagnosisItem = {
-        diseaseKey: d.key,
+        diseaseKey: customKey,
         customName: d.baseName,
         customIcd10: d.icd10,
       };
@@ -4277,6 +4284,7 @@ const ClinicConsultPage = () => {
           diagnoses: [...record.diagnoses, item],
         });
       }
+      toast.success(`已添加诊断：${d.baseName}`);
       return;
     }
     if (d.source === 'icd10' || d.source === 'icd11') {
@@ -8095,7 +8103,8 @@ const ClinicConsultPage = () => {
                           const selected = (diagnosisTarget === 'preliminary'
                             ? record?.preliminaryDiagnoses
                             : record?.diagnoses)?.some(
-                            (d: DiagnosisItem) => d.diseaseKey === savedKey,
+                            (d: DiagnosisItem) =>
+                              d.diseaseKey === savedKey || d.customName === item.name,
                           );
                           return (
                             <div

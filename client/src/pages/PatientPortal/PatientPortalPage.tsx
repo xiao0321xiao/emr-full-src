@@ -43,7 +43,7 @@ import {
 import * as api from '@client/src/api/his';
 import type { HisRegistrationRecord } from '@client/src/api/his';
 import InternetHospitalPage from '@client/src/pages/PatientPortal/InternetHospitalPage';
-import { loginPortalAccount, registerPortalAccount, sendRegisterCode, listPortalServiceRequests, createPortalServiceRequest, portalErrorMessage } from '@client/src/api/patientPortal';
+import { loginPortalAccount, registerPortalAccount, sendRegisterCode, listPortalServiceRequests, createPortalServiceRequest, portalErrorMessage, listPortalAccountPatients, bindPortalPatient } from '@client/src/api/patientPortal';
 import type { PortalAccount } from '@client/src/api/patientPortal';
 import { invalidateDoctorsCache, useDoctors } from '@client/src/hooks/useDoctors';
 import { loadPortalConfig } from '@client/src/data/patient-portal-config';
@@ -1501,10 +1501,16 @@ export default function PatientPortalPage() {
       return Array.isArray(parsed) ? parsed.filter((item) => item && item.name) : [];
     } catch { return []; }
   });
-  const [addKeyword, setAddKeyword] = useState('');
-  const [addResults, setAddResults] = useState<PortalPatient[]>([]);
-  const [addLoading, setAddLoading] = useState(false);
-  const [addSearched, setAddSearched] = useState(false);
+  /* 添加就诊人：实名申领电子健康卡，不再按姓名搜索院内档案 */
+  const [addName, setAddName] = useState('');
+  const [addIdCard, setAddIdCard] = useState('');
+  const [addPhone, setAddPhone] = useState('');
+  const [addAddress, setAddAddress] = useState('');
+  const [addRelation, setAddRelation] = useState('本人');
+  const [addAgreed, setAddAgreed] = useState(false);
+  const [addError, setAddError] = useState('');
+  const [addSubmitting, setAddSubmitting] = useState(false);
+  const [addNoId, setAddNoId] = useState(false);
   const [bindName, setBindName] = useState('');
   const [bindIdCard, setBindIdCard] = useState('');
   const [bindEmail, setBindEmail] = useState('');
@@ -1780,8 +1786,37 @@ export default function PatientPortalPage() {
     setToast('已退出当前账号');
   };
 
-  const openAddPatient = () => {
-    if (!patient) {
+  const toBoundPortalPatient = (item: {
+    id: string; name: string; gender?: string; age?: string; patientNo?: string;
+    inpatientNo?: string; idCard?: string; phone?: string; department?: string; bedNo?: string;
+  }): PortalPatient => ({
+    id: item.id,
+    name: item.name,
+    gender: item.gender || '—',
+    age: item.age ? (/岁$/.test(String(item.age)) ? String(item.age) : `${item.age}岁`) : '—',
+    patientNo: item.patientNo || '',
+    inpatientNo: item.inpatientNo || '',
+    idCard: item.idCard || '',
+    phone: item.phone || '',
+    department: item.department || '',
+    bedNo: item.bedNo || '',
+  });
+
+  const reloadBoundPatients = async (accountId: string, seed?: PortalPatient | null) => {
+    try {
+      const res = await listPortalAccountPatients(accountId);
+      const list = (res.items || []).map(toBoundPortalPatient);
+      if (seed && !list.some((item) => item.id === seed.id)) list.unshift(seed);
+      setBoundPatients(list);
+      try { localStorage.setItem('portal_bound_patients', JSON.stringify(list)); } catch { /* ignore */ }
+      return list;
+    } catch {
+      return null;
+    }
+  };
+
+  const openAddPatient = (noId = false) => {
+    if (!account) {
       setView('login');
       setToast('请先登录账号后添加就诊人');
       return;
@@ -1790,39 +1825,60 @@ export default function PatientPortalPage() {
       setToast('每个账号最多可绑定五张就诊卡');
       return;
     }
-    setAddKeyword('');
-    setAddResults([]);
-    setAddSearched(false);
+    setAddName('');
+    setAddIdCard('');
+    setAddPhone('');
+    setAddAddress('');
+    setAddRelation('本人');
+    setAddAgreed(false);
+    setAddError('');
+    setAddNoId(noId);
     setView('add-patient');
   };
 
-  const searchAddPatient = async () => {
-    const keyword = addKeyword.trim();
-    if (!keyword) { setToast('请输入就诊人姓名或就诊卡号'); return; }
-    setAddLoading(true);
-    setAddSearched(false);
+  const submitAddPatient = async () => {
+    if (!account) { setView('login'); return; }
+    const name = addName.trim();
+    const idCard = addIdCard.replace(/\s/g, '').toUpperCase();
+    const phone = addPhone.trim();
+    if (!name) { setAddError('请填写就诊人姓名'); return; }
+    if (!addNoId && !/^\d{17}[\dX]$/i.test(idCard)) { setAddError('请填写 18 位身份证号'); return; }
+    if (!addNoId && !/^1\d{10}$/.test(phone)) { setAddError('请填写正确的手机号码'); return; }
+    if (!addAgreed) { setAddError('请先阅读并同意服务协议与隐私授权协议'); return; }
+    if (boundPatients.length >= 5) { setAddError('每个账号最多可绑定五张就诊卡'); return; }
+    setAddSubmitting(true);
+    setAddError('');
     try {
-      const res = await api.searchPatients({ keyword, page: 1, pageSize: 10 });
-      const rows = (res.items || []).map((item) => toPortalPatient(item as PatientSearchItem));
-      const deduped = rows.filter((item) => !boundPatients.some((bound) => (item.id && bound.id === item.id) || (item.patientNo && bound.patientNo === item.patientNo)));
-      setAddResults(deduped);
-      setAddSearched(true);
-    } catch {
-      setAddResults([]);
-      setAddSearched(true);
+      const result = await bindPortalPatient(account.id, {
+        name,
+        idCard: addNoId ? '' : idCard,
+        phone,
+        address: addAddress.trim(),
+        relation: addRelation,
+        noId: addNoId,
+      });
+      if (!result.success) throw new Error(result.error || '绑定失败');
+      const next = toBoundPortalPatient(result.patient);
+      setPatient(next);
+      const list = result.items?.map(toBoundPortalPatient) || [...boundPatients, next];
+      setBoundPatients(list);
+      try {
+        localStorage.setItem('portal_bound_patients', JSON.stringify(list));
+        localStorage.setItem('portal_current_patient', JSON.stringify(next));
+      } catch { /* ignore */ }
+      setView('patients');
+      setToast(`电子健康卡绑定成功：${next.name}`);
+    } catch (error) {
+      setAddError(portalErrorMessage(error, '绑定失败，请核对信息后重试'));
     } finally {
-      setAddLoading(false);
+      setAddSubmitting(false);
     }
   };
 
-  const confirmAddPatient = (next: PortalPatient) => {
-    if (boundPatients.length >= 5) { setToast('每个账号最多可绑定五张就诊卡'); return; }
-    removedPatientKeys.current.delete(`${next.id || ''}|${next.patientNo || ''}`);
-    setBoundPatients((prev) => (prev.some((item) => (item.id && item.id === next.id) || (item.patientNo && item.patientNo === next.patientNo)) ? prev : [...prev, next]));
-    setPatient(next);
-    setView('patients');
-    setToast(`已添加就诊人：${next.name}`);
-  };
+  useEffect(() => {
+    if (!account?.id) return;
+    void reloadBoundPatients(account.id, patient);
+  }, [account?.id]);
 
   const removeBoundPatient = (target: PortalPatient) => {
     const targetKey = `${target.id || ''}|${target.patientNo || ''}`;
@@ -1933,6 +1989,15 @@ export default function PatientPortalPage() {
         };
         setPatient(next);
         localStorage.setItem('portal_current_patient', JSON.stringify(next));
+        const loginPatients = (result.patients || []).map(toBoundPortalPatient);
+        if (loginPatients.length) {
+          setBoundPatients(loginPatients);
+          try { localStorage.setItem('portal_bound_patients', JSON.stringify(loginPatients)); } catch { /* ignore */ }
+        } else {
+          void reloadBoundPatients(result.account.id, next);
+        }
+      } else {
+        void reloadBoundPatients(result.account.id);
       }
       setView('home');
       setToast('登录成功');
@@ -2723,41 +2788,100 @@ export default function PatientPortalPage() {
   if (view === 'add-patient') {
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-[#333]">
-        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-9">
-          <PhoneHeader title="添加就诊人" onBack={() => goBack('patients')} />
-          <div className="bg-white px-4 py-4">
-            <div className="text-[13px] leading-[1.8] text-[#999]">请输入就诊人姓名或院内就诊卡号，搜索到院内档案后即可绑定，最多绑定五张就诊卡。</div>
-            <div className="mt-3 flex items-center gap-2">
-              <input
-                value={addKeyword}
-                onChange={(event) => { setAddKeyword(event.target.value); setAddSearched(false); }}
-                onKeyDown={(event) => { if (event.key === 'Enter') void searchAddPatient(); }}
-                placeholder="姓名 / 就诊卡号"
-                className="h-[44px] flex-1 rounded-[3px] border border-[#e5e5e5] px-3 text-[15px] outline-none placeholder:text-[#c9c9c9]"
-              />
-              <button type="button" onClick={() => void searchAddPatient()} disabled={addLoading} className="h-[44px] rounded-[3px] px-5 text-[15px] text-white disabled:opacity-60" style={{ background: '#38cbb5' }}>
-                {addLoading ? <Loader2 size={18} className="animate-spin" /> : '搜索'}
+        <div className="mx-auto min-h-screen max-w-[460px] bg-white">
+          <header className="sticky top-0 z-20 bg-white">
+            <div className="flex h-[54px] items-center justify-between px-3">
+              <button type="button" onClick={() => goBack('patients')} className="flex h-9 w-9 items-center justify-center text-slate-700">
+                <ArrowLeft size={22} strokeWidth={1.8} />
               </button>
+              <div className="text-[18px] font-medium">申领电子健康卡</div>
+              <span className="h-9 w-9" />
             </div>
+          </header>
+          <div className="bg-[#f3fbf9] px-5 py-4 text-[14px] leading-[1.75] text-[#2f8f80]">
+            请填写就诊人本人真实信息，系统将按身份证号核验院内档案。未建档的患者将自动新建档案，每个账号最多绑定五张电子健康卡。
           </div>
-          <div className="mt-2 bg-white">
-            {addLoading ? (
-              <div className="flex items-center justify-center gap-2 py-10 text-[13px] text-[#999]"><Loader2 size={15} className="animate-spin" /> 正在搜索…</div>
-            ) : addResults.length > 0 ? (
-              addResults.map((item) => (
-                <div key={item.id || item.patientNo} className="flex items-center justify-between gap-3 border-b border-[#f2f2f2] px-4 py-3.5">
-                  <div className="min-w-0">
-                    <div className="text-[16px] text-[#222]">{item.name}<span className="ml-2 text-[13px] text-[#999]">{item.gender} {item.age}</span></div>
-                    <div className="mt-1 truncate text-[12.5px] text-[#999]">就诊卡：{item.patientNo || '—'}</div>
-                  </div>
-                  <button type="button" onClick={() => confirmAddPatient(item)} className="h-[34px] shrink-0 rounded-[3px] border px-4 text-[14px]" style={{ borderColor: '#38cbb5', color: '#1f9e8c' }}>绑定</button>
-                </div>
-              ))
-            ) : addSearched ? (
-              <div className="py-12 text-center text-[13px] text-[#999]">未找到可绑定的院内档案，请核对姓名或就诊卡号</div>
-            ) : (
-              <div className="py-12 text-center text-[13px] text-[#bbb]">输入姓名或就诊卡号后搜索</div>
-            )}
+          <div className="px-5 pb-10 pt-1">
+            <label className="flex h-[62px] items-center border-b border-[#ececec]">
+              <span className="w-[92px] shrink-0 text-[17px]">姓名 <span className="text-[#ee4d4d]">*</span></span>
+              <input
+                value={addName}
+                onChange={(event) => { setAddName(event.target.value); setAddError(''); }}
+                placeholder="请输入就诊人姓名"
+                className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]"
+              />
+            </label>
+            <div className="border-b border-[#ececec]">
+              <label className="flex h-[62px] items-center">
+                <span className="w-[92px] shrink-0 text-[17px]">身份证 <span className="text-[#ee4d4d]">*</span></span>
+                <input
+                  value={addIdCard}
+                  onChange={(event) => { setAddIdCard(event.target.value.toUpperCase()); setAddError(''); }}
+                  placeholder={addNoId ? '儿童无证件可不填' : '请输入 18 位身份证号'}
+                  inputMode="text"
+                  maxLength={18}
+                  className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]"
+                />
+              </label>
+              <div className="pb-3 text-[13px] text-[#9aa4ae]">身份证号用于实名核验，不会展示给其他患者</div>
+            </div>
+            <label className="flex h-[62px] items-center border-b border-[#ececec]">
+              <span className="w-[92px] shrink-0 text-[17px]">住址</span>
+              <input
+                value={addAddress}
+                onChange={(event) => { setAddAddress(event.target.value); setAddError(''); }}
+                placeholder="请输入住址"
+                className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]"
+              />
+            </label>
+            <label className="flex h-[62px] items-center border-b border-[#ececec]">
+              <span className="w-[92px] shrink-0 text-[17px]">手机号码 <span className="text-[#ee4d4d]">*</span></span>
+              <input
+                value={addPhone}
+                onChange={(event) => { setAddPhone(event.target.value.replace(/[^\d]/g, '')); setAddError(''); }}
+                placeholder="请输入手机号码"
+                inputMode="numeric"
+                maxLength={11}
+                className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]"
+              />
+            </label>
+            <label className="flex h-[62px] items-center border-b border-[#ececec]">
+              <span className="w-[92px] shrink-0 text-[17px]">关系</span>
+              <select
+                value={addRelation}
+                onChange={(event) => setAddRelation(event.target.value)}
+                className="h-full flex-1 bg-transparent text-[17px] outline-none"
+              >
+                {['本人', '配偶', '子女', '父母', '其他'].map((item) => <option key={item}>{item}</option>)}
+              </select>
+            </label>
+            <button type="button" onClick={() => setAddAgreed(!addAgreed)} className="mt-5 flex w-full items-start gap-2 text-left">
+              <span className={`mt-1 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full border ${addAgreed ? 'border-transparent' : 'border-[#20c7b2]'}`} style={{ background: addAgreed ? TEAL : '#fff' }}>
+                {addAgreed && <CheckCircle2 size={15} className="text-white" />}
+              </span>
+              <span className="text-[13px] leading-[1.75] text-[#777]">
+                我已阅读并同意<span className="text-[#20c7b2]">《服务协议》</span>和<span className="text-[#20c7b2]">《隐私授权协议》</span>，授权医院核验本人身份信息并用于就医服务。
+              </span>
+            </button>
+            {addError && <div className="mt-3 rounded bg-red-50 px-3 py-2 text-[13px] text-red-500">{addError}</div>}
+            <button
+              type="button"
+              disabled={addSubmitting}
+              onClick={() => void submitAddPatient()}
+              className="mt-6 flex h-[56px] w-full items-center justify-center rounded-[3px] text-[21px] text-white disabled:opacity-50"
+              style={{ background: '#38cbb5' }}
+            >
+              {addSubmitting ? <Loader2 size={20} className="animate-spin" /> : '立即绑定'}
+            </button>
+            <button
+              type="button"
+              onClick={() => { setView('login'); setToast('请登录已有账号，登录后可在“我的就诊人”切换'); }}
+              className="mt-3 flex h-[52px] w-full items-center justify-center rounded-[3px] border text-[16px]"
+              style={{ borderColor: '#38cbb5', color: '#1f9e8c' }}
+            >
+              登录已有账号
+            </button>
+            <div className="mt-4 text-center text-[12px] leading-[1.7] text-[#aaa]">一人一码 · 实名就医 · 绑定后可在“我的就诊人”切换</div>
           </div>
         </div>
         {toastNode}
@@ -2801,8 +2925,8 @@ export default function PatientPortalPage() {
             <div className="text-center text-[38px] font-light leading-none text-[#35c6b1]">+</div>
             <div className="mt-3 text-center text-[15px] text-[#888]">还可添加 <span className="text-[#f0a33a]">{Math.max(0, 5 - Math.max(boundPatients.length, 1))}</span> 张</div>
             <div className="mt-4 flex justify-center gap-4">
-              <button type="button" onClick={openAddPatient} className="h-[42px] rounded-[3px] px-8 text-[17px] text-white" style={{ background: '#38cbb5' }}>添加健康卡</button>
-              <button type="button" onClick={openAddPatient} className="h-[42px] rounded-[3px] px-6 text-[17px] text-white" style={{ background: '#38cbb5' }}>儿童无证件绑卡</button>
+              <button type="button" onClick={() => openAddPatient()} className="h-[42px] rounded-[3px] px-8 text-[17px] text-white" style={{ background: '#38cbb5' }}>添加健康卡</button>
+              <button type="button" onClick={() => openAddPatient(true)} className="h-[42px] rounded-[3px] px-6 text-[17px] text-white" style={{ background: '#38cbb5' }}>儿童无证件绑卡</button>
             </div>
           </div>
           <div className="mt-5 text-center text-[14px] text-[#999]">每个账号最多可绑定五张就诊卡</div>
@@ -4834,7 +4958,7 @@ export default function PatientPortalPage() {
                       </div>
                     );
                   })}
-                  <button type="button" onClick={openAddPatient} className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-full border border-[#49cbbb] text-[28px] font-light leading-none" style={{ color: TEAL }}>+</button>
+                  <button type="button" onClick={() => openAddPatient()} className="flex h-[58px] w-[58px] shrink-0 items-center justify-center rounded-full border border-[#49cbbb] text-[28px] font-light leading-none" style={{ color: TEAL }}>+</button>
                 </div>
               </div>
               <div>
