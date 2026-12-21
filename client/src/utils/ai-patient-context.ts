@@ -237,6 +237,58 @@ function readPrescriptions(patient: Patient): Array<{ label: string; text: strin
   return out;
 }
 
+/** 读取 HIS 处方台账（门诊/住院处方都按患者姓名归档，本地保存与云端同步都在这里） */
+async function readBackendPrescriptions(patient: Patient): Promise<Array<{ label: string; text: string }>> {
+  const name = String(patient.name || '').trim();
+  if (!name) return [];
+  try {
+    const res = await axiosForBackend.get('/api/his/prescriptions', {
+      params: { page: 1, pageSize: 200, patientName: name },
+    });
+    const rows = Array.isArray(res.data?.items)
+      ? res.data.items
+      : Array.isArray(res.data?.data)
+        ? res.data.data
+        : Array.isArray(res.data)
+          ? res.data
+          : [];
+    const out: Array<{ label: string; text: string }> = [];
+    for (const row of rows) {
+      if (!isObject(row)) continue;
+      if (String(row.patientName || row.patient_name || '').trim() !== name) continue;
+      const items = Array.isArray(row.items) ? row.items : [];
+      const drugLines: string[] = [];
+      items.forEach((it) => {
+        if (!isObject(it)) return;
+        const parts = [
+          String(it.drugName || it.drug_name || '').trim(),
+          it.specLabel ? `（${String(it.specLabel)}）` : '',
+          String(it.dosage || '').trim(),
+          String(it.frequency || '').trim(),
+          it.durationDays ? `×${it.durationDays}天` : '',
+          it.quantity ? `数量${it.quantity}${String(it.unit || '')}` : '',
+        ].filter(Boolean);
+        const line = parts.join(' ').trim();
+        if (line) drugLines.push(`- ${line}${it.remark ? `；备注：${String(it.remark)}` : ''}`);
+      });
+      const head = [
+        `处方号：${String(row.prescriptionNo || row.prescription_no || '—')}`,
+        `日期：${String(row.createdAt || row.created_at || '').slice(0, 16)}`,
+        `类型：${String(row.prescriptionType || row.prescription_type || '—')}`,
+        `诊断：${String(row.diagnosis || '—')}`,
+        `开方医生：${String(row.prescribingDoctor || row.prescribing_doctor || '—')}`,
+        `状态：${String(row.status || '—')}`,
+      ].join('；');
+      out.push({
+        label: `处方 ${String(row.createdAt || row.created_at || '').slice(0, 10)}`,
+        text: `${head}${drugLines.length ? '\n' + drugLines.join('\n') : ''}`,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
 function readConsents(patient: Patient): Array<{ label: string; text: string }> {
   const out: Array<{ label: string; text: string }> = [];
   const name = String(patient.name || '').trim();
@@ -452,7 +504,15 @@ export async function buildPatientClinicalContext(
     seenDoc.add(key);
     uniqueDocs.push(doc);
   }
-  const prescriptions = readPrescriptions(patient);
+  const localPrescriptions = readPrescriptions(patient);
+  const backendPrescriptions = await readBackendPrescriptions(patient);
+  const seenRx = new Set<string>();
+  const prescriptions = [...localPrescriptions, ...backendPrescriptions].filter((rx) => {
+    const key = rx.text.slice(0, 120);
+    if (!key || seenRx.has(key)) return false;
+    seenRx.add(key);
+    return true;
+  });
   const consents = readConsents(patient);
   const inpatientRecords = await readInpatientRecords(patient);
 
