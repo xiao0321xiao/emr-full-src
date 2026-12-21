@@ -8,3 +8,12 @@ export function resolveCertificateRegNo(data: { registrationNo?: string; id?: st
   if (data.id) return `ZZ${data.id.slice(-8).toUpperCase()}`;
   return '';
 }
+
+/** 科室/病区只保留末级名称：历史数据存成「精神病学科·精神病学科·…·精神科一病区」，打印只印「精神科一病区」 */
+export function stripDeptHierarchyPrefix(raw?: string): string {
+  const text = String(raw || '').trim();
+  if (!text) return '';
+  const segments = text.split(/[·・]/).map((s) => s.trim()).filter(Boolean);
+  if (segments.length <= 1) return text;
+  return segments[segments.length - 1];
+}
