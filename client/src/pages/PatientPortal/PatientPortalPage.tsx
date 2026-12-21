@@ -529,6 +529,11 @@ const DEPT_MAP_BUILDINGS: PortalBuildingGuide[] = [
   },
 ];
 
+interface ClinicalTrialSection {
+  title: string;
+  paragraphs: string[];
+}
+
 interface ClinicalTrialItem {
   title: string;
   indication: string;
@@ -537,35 +542,82 @@ interface ClinicalTrialItem {
   productLabel: string;
   product: string;
   department: string;
+  summary?: string[];
+  sections?: ClinicalTrialSection[];
 }
 
 const CLINICAL_TRIALS: ClinicalTrialItem[] = [
   {
-    title: '评价经皮可扩张心室辅助系统用于高危经皮冠状动脉介入治疗辅助治疗安全性和有效性的前瞻性、多中心、随机对照、非劣效设计临床试验',
-    indication: '高危经皮冠状动脉介入治疗（HR-PCI）期间血流动力学不稳定患者',
-    type: '医疗器械/诊断试剂临床试验',
-    phase: 'III期',
-    productLabel: '器械产品名称',
-    product: '经皮可扩张心室辅助系统',
-    department: '心血管内科（器械）',
-  },
-  {
-    title: '注射用QLC5508联合QL2107对比替雷利珠单抗联合含铂化疗一线治疗广泛期小细胞肺癌的随机、开放、多中心III期临床研究',
-    indication: '广泛期小细胞肺癌',
-    type: '药物临床试验',
-    phase: 'III期',
-    productLabel: '试验药物名称',
-    product: '注射用QLC5508、QL2107注射液',
-    department: '肿瘤科',
-  },
-  {
-    title: 'JS203联合化疗对比利妥昔单抗联合化疗在复发/难治性弥漫大B细胞淋巴瘤患者中的随机、开放性、多中心III期临床研究',
-    indication: '复发/难治性弥漫大B细胞淋巴瘤',
-    type: '药物临床试验',
-    phase: 'III期',
-    productLabel: '试验药物名称',
-    product: 'JS203注射液、利妥昔单抗注射液',
-    department: '血液内科',
+    title: '评价经皮纳米诱导转化剂用于高危人体奶蛙化诱导的安全性、耐受性与有效性的前瞻性、多中心、随机对照、平行分组注册临床试验',
+    indication: '自愿接受人体奶蛙化诱导、经评估符合转化耐受条件的成年受试者',
+    type: '治疗用生物制品注册临床试验',
+    phase: 'Ⅲ期',
+    productLabel: '试验产品名称',
+    product: '经皮纳米诱导奶蛙化转化剂（代号：MilkFrog-T1）',
+    department: '转化医学科（生物诱导组）',
+    summary: [
+      '本研究为Ⅲ期治疗用生物制品注册临床试验，研究对象为自愿接受人体奶蛙化诱导、经临床评估符合转化耐受条件的成年受试者。研究用产品为经皮纳米诱导奶蛙化转化剂，由转化医学科（生物诱导组）牵头开展。试验主要观察受试者在给药后皮肤乳白化、蛙蹼肢体分化、两栖代谢节律重塑等指标的完成度，以及体温调节、呼吸模式、肢体活动和心理适应情况。',
+      '是否适合参加本研究，需由研究医生结合您的基础体征、既往病史、过敏史及检查结果综合评估后确定。',
+      '参加临床试验前，研究医生会向您详细说明研究目的、给药流程、可能的风险与获益，并签署知情同意书；您可在任何阶段自愿退出，退出后不会影响您的常规医疗权益。',
+    ],
+    sections: [
+      {
+        title: '一、试验目的',
+        paragraphs: [
+          '1. 主要目的：评价高危人群使用 MilkFrog-T1 后达到稳定奶蛙表型（乳白皮肤、指蹼形成、水陆两栖代谢）的成功率，确证转化有效性。',
+          '2. 次要目的：评估产品经皮给药后的安全性、耐受性，记录转化过程中的不良反应、可逆性恢复情况及长期表型稳定性。',
+        ],
+      },
+      {
+        title: '二、主要入选标准（摘要）',
+        paragraphs: [
+          '1. 年龄 18 至 60 周岁，知情同意书签署自愿；',
+          '2. 心肺、肝肾功能基线检查无严重异常；',
+          '3. 无皮肤严重过敏史、无自身免疫性疾病；',
+          '4. 自愿配合完成全部随访与表型评估。',
+        ],
+      },
+      {
+        title: '三、主要排除标准（摘要）',
+        paragraphs: [
+          '1. 妊娠、哺乳期女性；',
+          '2. 有严重心肺疾病、皮肤破损或感染未愈；',
+          '3. 既往有精神类疾病史，无法配合随访；',
+          '4. 过敏体质或对试验成分已知过敏。',
+        ],
+      },
+      {
+        title: '四、主要观察指标',
+        paragraphs: [
+          '有效性指标：皮肤乳白变率、指/趾蹼分化完成度、两栖代谢转换达标率、表型维持周期。',
+          '安全性指标：生命体征、实验室检查、不良事件发生率与严重程度、停药后可逆性。',
+        ],
+      },
+      {
+        title: '五、随访安排',
+        paragraphs: [
+          '筛选期：知情同意、基线体检、实验室检查、既往病史核对。',
+          '给药期：经皮给药、即时体征观察、早期转化反应记录。',
+          '短期随访（1 周、2 周、4 周）：表型进度、不良反应、心理适应评估。',
+          '长期随访（3 个月、6 个月）：表型稳定性、代谢指标、可逆性追踪。',
+        ],
+      },
+      {
+        title: '六、风险提示',
+        paragraphs: [
+          '转化过程中可能出现局部皮肤刺激、蹼部肿胀、体温波动、呼吸节律短暂异常等反应；严重情况下可能出现转化不完全、表型退化或过敏反应。所有不良事件均会由研究团队及时记录与处理，必要时启动解救恢复方案。',
+        ],
+      },
+      {
+        title: '七、受试者权益',
+        paragraphs: [
+          '1. 试验全程免费接受相关检查与试验用产品；',
+          '2. 个人信息严格保密，仅用于本研究注册申报与统计分析；',
+          '3. 可随时无理由退出，不影响后续常规诊疗；',
+          '4. 如发生与试验相关的损害，可按方案及相关规定获得相应医疗保障。',
+        ],
+      },
+    ],
   },
 ];
 
@@ -3539,12 +3591,22 @@ export default function PatientPortalPage() {
           </div>
           <div className="mt-2 bg-white px-4 py-4">
             <div className="text-[14px] font-medium text-[#333]">项目说明</div>
-            <p className="mt-2 text-justify text-[13px] leading-[1.9] text-[#666]">
-              本研究为{trial.phase}{trial.type}，研究对象为{trial.indication}患者，研究用{trial.productLabel}为{trial.product}，由{trial.department}开展。是否适合参加本研究，需由研究医生结合您的病情、既往治疗及检查结果综合评估后确定。
-            </p>
-            <div className="mt-4 rounded-[4px] bg-[#f7fbfa] px-3 py-3 text-[12.5px] leading-[1.85] text-[#5c8f88]">
-              参加临床试验前，研究医生会向您详细说明研究目的、流程、可能的风险与获益，并签署知情同意书；您可在任何阶段自愿退出。
-            </div>
+            {(trial.summary || [`本研究为${trial.phase}${trial.type}，研究对象为${trial.indication}患者，研究用${trial.productLabel}为${trial.product}，由${trial.department}开展。是否适合参加本研究，需由研究医生结合您的病情、既往治疗及检查结果综合评估后确定。`]).map((paragraph, index) => (
+              <p key={`summary-${index}`} className="mt-2 text-justify text-[13px] leading-[1.9] text-[#666]">{paragraph}</p>
+            ))}
+            {!trial.sections?.length && (
+              <div className="mt-4 rounded-[4px] bg-[#f7fbfa] px-3 py-3 text-[12.5px] leading-[1.85] text-[#5c8f88]">
+                参加临床试验前，研究医生会向您详细说明研究目的、流程、可能的风险与获益，并签署知情同意书；您可在任何阶段自愿退出。
+              </div>
+            )}
+            {trial.sections?.map((section) => (
+              <div key={section.title} className="mt-5">
+                <div className="text-[13.5px] font-semibold leading-[1.7] text-[#444]">{section.title}</div>
+                {section.paragraphs.map((paragraph, index) => (
+                  <p key={`${section.title}-${index}`} className="mt-1.5 text-justify text-[13px] leading-[1.9] text-[#666]">{paragraph}</p>
+                ))}
+              </div>
+            ))}
           </div>
           <div className="mt-2 bg-white px-4 py-4">
             <div className="flex items-center justify-between">
@@ -3570,12 +3632,15 @@ export default function PatientPortalPage() {
       const matchDept = clinicalDept === '全部' || trial.department.includes(clinicalDept);
       return matchKeyword && matchType && matchPhase && matchDept;
     });
+    const trialTypeOptions = ['全部', ...Array.from(new Set(CLINICAL_TRIALS.map((trial) => trial.type)))];
+    const trialPhaseOptions = ['全部', ...Array.from(new Set(CLINICAL_TRIALS.map((trial) => trial.phase)))];
+    const trialDeptOptions = ['全部', ...Array.from(new Set(CLINICAL_TRIALS.map((trial) => trial.department.replace(/（.*$/, ''))))];
     const filterConfig = clinicalFilter === 'type'
-      ? { title: '试验类型', options: ['全部', '药物临床试验', '医疗器械/诊断试剂临床试验', '特殊医学用途配方食品临床试验'], value: clinicalType, set: setClinicalType }
+      ? { title: '试验类型', options: trialTypeOptions, value: clinicalType, set: setClinicalType }
       : clinicalFilter === 'phase'
-        ? { title: '期别', options: ['全部', 'I期', 'II期', 'III期', 'IV期'], value: clinicalPhase, set: setClinicalPhase }
+        ? { title: '期别', options: trialPhaseOptions, value: clinicalPhase, set: setClinicalPhase }
         : clinicalFilter === 'dept'
-          ? { title: '试验科室', options: ['全部', '心血管内科', '肿瘤科', '血液内科', '精神病学科'], value: clinicalDept, set: setClinicalDept }
+          ? { title: '试验科室', options: trialDeptOptions, value: clinicalDept, set: setClinicalDept }
           : null;
     return (
       <div className="patient-portal min-h-screen bg-[#f5f5f5] text-slate-800">
