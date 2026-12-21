@@ -240,17 +240,6 @@ function daysBetween(a?: string, b?: string): string {
   return n >= 0 ? String(n) : '';
 }
 
-/** 把「精神心理科一病区」这类带病区的名称拆成科室名（去掉末尾病区） */
-function deptOnlyName(s: string): string {
-  return String(s || '').replace(/([一二三四五六七八九十百0-9]+病区|病区)\s*$/, '').trim();
-}
-
-/** 病区部分（如「一病区」），没有则空串 */
-function wardPart(s: string): string {
-  const m = String(s || '').match(/([一二三四五六七八九十百0-9]+病区|病区)\s*$/);
-  return m ? m[0].trim() : '';
-}
-
 /** 由患者信息生成默认值（可在编辑面板里再改） */
 export function defaultRecordHomeValues(p?: RecordHomePatientLike | null): RecordHomeValues {
   const admission = String(p?.admissionDate || '');
@@ -259,17 +248,23 @@ export function defaultRecordHomeValues(p?: RecordHomePatientLike | null): Recor
   const out = discharge.match(/(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
   const iso = (m: RegExpMatchArray | null) =>
     m ? `${m[1]}-${String(Number(m[2])).padStart(2, '0')}-${String(Number(m[3])).padStart(2, '0')}` : '';
-  /* 科别统一为父科室“精神病学科”，病房保留六个病区原名 */
+  /* 科别统一为父科室“精神病学科”，病房写完整病区名（如「临床心理一病区」） */
   const deptRaw = String(p?.department || '').trim();
   const wardRaw = String(p?.ward || '').trim();
   const deptName = normalizeDepartmentName(deptRaw) || normalizeDepartmentName(wardRaw) || deptRaw || wardRaw;
+  const stripHierarchy = (value: string): string => {
+    const parts = String(value || '').split(/[·・]/).map((item) => item.trim()).filter(Boolean);
+    return parts.length > 1 ? parts[parts.length - 1] : String(value || '').trim();
+  };
   const wardName = (() => {
-    const w = wardRaw || deptRaw;
+    const w = stripHierarchy(wardRaw || deptRaw);
     if (!w) return '';
-    const wp = wardPart(w);
-    /* 病房栏只写病区名（如「临床心理一病区」），科别已单独记在入院/出院科别栏，不再重复拼接 */
-    if (wp) return wp;
-    return deptOnlyName(w) ? '' : w;
+    /* 历史数据只存了裸「一病区」时无法判断属于哪个病区，改用科别全称（科别本身是病区名） */
+    if (/^[一二三四五六七八九十百0-9]*病区$/.test(w)) {
+      const d = stripHierarchy(deptRaw);
+      if (d && d !== w && /病区$/.test(d)) return d;
+    }
+    return w;
   })();
   const diagnosisSource = String(
     p?.dischargeDiagnosis || p?.admissionDiagnosis || p?.outpatientDiagnosis || p?.diagnosis || '',

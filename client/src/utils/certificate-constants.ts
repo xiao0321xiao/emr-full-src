@@ -17,3 +17,12 @@ export function stripDeptHierarchyPrefix(raw?: string): string {
   if (segments.length <= 1) return text;
   return segments[segments.length - 1];
 }
+
+/** 病区名：历史数据只存了裸「一病区」时用科室全称（科室本身是病区名）补全，避免打印成「一病区」 */
+export function resolveWardName(ward?: string, dept?: string): string {
+  const w = stripDeptHierarchyPrefix(ward);
+  const d = stripDeptHierarchyPrefix(dept);
+  if (w && !/^[一二三四五六七八九十百0-9]*病区$/.test(w)) return w;
+  if (d && /病区$/.test(d)) return d;
+  return w;
+}

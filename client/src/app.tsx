@@ -626,10 +626,10 @@ const RoutesComponent = () => {
         <Routes>
       <Route path="portal" element={<PortalPage />} />
       <Route element={<Layout />}>
-        <Route index element={<HomePage />} />
+        <Route index element={<HisAuthGuard><HomePage /></HisAuthGuard>} />
         <Route path="doctor-intro" element={<DoctorIntroPage />} />
-        <Route path="assessment-home" element={<HomePage />} />
-        <Route path="assessment-batch/:batchId" element={<AssessmentBatchPage />} />
+        <Route path="assessment-home" element={<HisAuthGuard><HomePage /></HisAuthGuard>} />
+        <Route path="assessment-batch/:batchId" element={<HisAuthGuard><AssessmentBatchPage /></HisAuthGuard>} />
         <Route path="invoice-verify" element={<InvoiceVerifyPage />} />
       <Route path="assessment/:scaleKey" element={<AssessmentPage />} />
         <Route path="report/:recordId" element={<ReportPage />} />
@@ -657,20 +657,20 @@ const RoutesComponent = () => {
       </Route>
         <Route path="task/:taskId" element={<TaskPage />} />
         <Route path="task/:taskId/report" element={<TaskReportPage />} />
-        <Route path="encyclopedia" element={<EncyclopediaPage />} />
-        <Route path="encyclopedia/:diseaseKey" element={<DiseaseDetailPage />} />
-        <Route path="medication" element={<MedicationPage />} />
-        <Route path="medication/:drugKey" element={<MedicationDetailPage />} />
-        <Route path="smart-select" element={<SmartSelectPage />} />
-        <Route path="smart-assess" element={<SmartAssessPage />} />
-        <Route path="smart-report" element={<SmartReportPage />} />
-        <Route path="clinic" element={<ClinicHomePage />} />
-        <Route path="clinic/consult" element={<ClinicConsultPage />} />
-        <Route path="clinic/consult/:editId" element={<ClinicConsultPage />} />
-        <Route path="clinic/record/:id" element={<ClinicRecordPage />} />
-        <Route path="clinic/my-records" element={<ClinicListPage />} />
-        <Route path="clinic/assessment-task" element={<ClinicAssessmentTaskPage />} />
-        <Route path="clinic/report-mail" element={<ClinicReportMailPage />} />
+        <Route path="encyclopedia" element={<HisAuthGuard><EncyclopediaPage /></HisAuthGuard>} />
+        <Route path="encyclopedia/:diseaseKey" element={<HisAuthGuard><DiseaseDetailPage /></HisAuthGuard>} />
+        <Route path="medication" element={<HisAuthGuard><MedicationPage /></HisAuthGuard>} />
+        <Route path="medication/:drugKey" element={<HisAuthGuard><MedicationDetailPage /></HisAuthGuard>} />
+        <Route path="smart-select" element={<HisAuthGuard><SmartSelectPage /></HisAuthGuard>} />
+        <Route path="smart-assess" element={<HisAuthGuard><SmartAssessPage /></HisAuthGuard>} />
+        <Route path="smart-report" element={<HisAuthGuard><SmartReportPage /></HisAuthGuard>} />
+        <Route path="clinic" element={<HisAuthGuard><ClinicHomePage /></HisAuthGuard>} />
+        <Route path="clinic/consult" element={<HisAuthGuard><ClinicConsultPage /></HisAuthGuard>} />
+        <Route path="clinic/consult/:editId" element={<HisAuthGuard><ClinicConsultPage /></HisAuthGuard>} />
+        <Route path="clinic/record/:id" element={<HisAuthGuard><ClinicRecordPage /></HisAuthGuard>} />
+        <Route path="clinic/my-records" element={<HisAuthGuard><ClinicListPage /></HisAuthGuard>} />
+        <Route path="clinic/assessment-task" element={<HisAuthGuard><ClinicAssessmentTaskPage /></HisAuthGuard>} />
+        <Route path="clinic/report-mail" element={<HisAuthGuard><ClinicReportMailPage /></HisAuthGuard>} />
         <Route path="clinic/self-check" element={<SelfCheckPage />} />
         <Route path="patient/*" element={<PatientPortalPage />} />
         <Route path="his/login" element={<HisLoginPage />} />

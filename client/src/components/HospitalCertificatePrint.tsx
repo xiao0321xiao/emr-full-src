@@ -3,7 +3,7 @@ import type { HospitalCertificate } from '@shared/api.interface';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import stampImg from '@client/src/assets/hospital-stamp.png';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
-import { CERT_STAMP_SIZE_MM, resolveCertificateRegNo, stripDeptHierarchyPrefix } from '@client/src/utils/certificate-constants';
+import { CERT_STAMP_SIZE_MM, resolveCertificateRegNo, resolveWardName, stripDeptHierarchyPrefix } from '@client/src/utils/certificate-constants';
 
 interface HospitalCertificatePrintProps {
   data: HospitalCertificate;
@@ -233,7 +233,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
 
           {/* 第6行：预约病区（无下划线） */}
           <div style={{ marginBottom: 18, lineHeight: LINE_HEIGHT }}>
-            预约病区：{stripDeptPrefix(data.appointmentWard)}
+            预约病区：{resolveWardName(data.appointmentWard, data.appointmentDepartment)}
             {data.appointmentBed ? `  床位：${data.appointmentBed}床` : ''}
           </div>
 

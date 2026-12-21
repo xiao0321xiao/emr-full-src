@@ -8143,13 +8143,30 @@ const ClinicConsultPage = () => {
                                 aria-label={`${selected ? '取消选择' : '选择'} ${item.name}`}
                               >
                                 <span
-                                  className={`flex-shrink-0 w-3.5 h-3.5 rounded-[2px] border flex items-center justify-center ${
-                                    selected
-                                      ? 'bg-[#2563eb] border-[#2563eb] text-white'
-                                      : 'border-[#cbd5e0] bg-white text-transparent'
-                                  }`}
+                                  style={{
+                                    flexShrink: 0,
+                                    width: 14,
+                                    height: 14,
+                                    borderRadius: 2,
+                                    border: `1px solid ${selected ? '#2563eb' : '#cbd5e0'}`,
+                                    background: selected ? '#2563eb' : '#ffffff',
+                                    display: 'inline-flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                  }}
                                 >
-                                  <Check className="w-3 h-3" />
+                                  <svg
+                                    width="10"
+                                    height="10"
+                                    viewBox="0 0 24 24"
+                                    fill="none"
+                                    stroke={selected ? '#ffffff' : 'transparent'}
+                                    strokeWidth={4}
+                                    strokeLinecap="round"
+                                    strokeLinejoin="round"
+                                  >
+                                    <polyline points="20 6 9 17 4 12" />
+                                  </svg>
                                 </span>
                                 <span
                                   className={`flex-1 truncate ${
