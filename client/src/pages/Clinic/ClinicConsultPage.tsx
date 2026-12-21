@@ -8083,42 +8083,80 @@ const ClinicConsultPage = () => {
                           </button>
                         )}
                       </div>
+                      <div
+                        className="text-[11px] text-[#718096] mb-2"
+                        style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                      >
+                        点击诊断名称可直接选择或取消，无需重新输入
+                      </div>
                       <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
-                        {customDiagnosisList!.map((item) => (
-                          <div
-                            key={item.id}
-                            className={`flex items-center gap-2 px-2 py-1.5 rounded-sm text-xs transition-colors ${
-                              editingCustomId === item.id
-                                ? 'bg-[#eff6ff] border border-[#3182ce]'
-                                : 'hover:bg-[#f7fafc] border border-transparent'
-                            }`}
-                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                          >
-                            <span className="flex-1 truncate text-[#1a202c]">
-                              {item.name}
-                            </span>
-                            <span className="text-[10px] px-1 py-0.5 rounded-sm bg-[#fef3c7] text-[#92400e] flex-shrink-0">
-                              自定义
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => handleEditCustomDiagnosis(item.id)}
-                              className="flex-shrink-0 w-6 h-6 flex items-center justify-center text-[#4a5568] hover:text-[#3182ce] hover:bg-[#ebf8ff] rounded-sm"
-                              aria-label={`编辑 ${item.name}`}
+                        {customDiagnosisList!.map((item) => {
+                          const savedKey = customDiagnosisIdToKey(item.id);
+                          const selected = (diagnosisTarget === 'preliminary'
+                            ? record?.preliminaryDiagnoses
+                            : record?.diagnoses)?.some(
+                            (d: DiagnosisItem) => d.diseaseKey === savedKey,
+                          );
+                          return (
+                            <div
+                              key={item.id}
+                              className={`flex items-center gap-2 px-2 py-1.5 rounded-sm text-xs transition-colors ${
+                                editingCustomId === item.id
+                                  ? 'bg-[#eff6ff] border border-[#3182ce]'
+                                  : selected
+                                    ? 'bg-[#eff6ff] border border-[#3182ce]'
+                                    : 'hover:bg-[#f7fafc] border border-transparent'
+                              }`}
+                              style={{ fontFamily: '"SimSun", "宋体", serif' }}
                             >
-                              <Pencil className="w-3.5 h-3.5" />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteCustomDiagnosis(item.id)}
-                              disabled={customDiagActions.remove.isPending}
-                              className="flex-shrink-0 w-6 h-6 flex items-center justify-center text-[#718096] hover:text-[#c53030] hover:bg-[#fff5f5] rounded-sm disabled:opacity-50"
-                              aria-label={`删除 ${item.name}`}
-                            >
-                              <Trash2 className="w-3.5 h-3.5" />
-                            </button>
-                          </div>
-                        ))}
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  addIcdDiagnosis({ key: savedKey, name: item.name })
+                                }
+                                className="flex-1 min-w-0 flex items-center gap-2 text-left"
+                                aria-label={`${selected ? '取消选择' : '选择'} ${item.name}`}
+                              >
+                                <span
+                                  className={`flex-shrink-0 w-3.5 h-3.5 rounded-[2px] border flex items-center justify-center ${
+                                    selected
+                                      ? 'bg-[#2563eb] border-[#2563eb] text-white'
+                                      : 'border-[#cbd5e0] bg-white text-transparent'
+                                  }`}
+                                >
+                                  <Check className="w-3 h-3" />
+                                </span>
+                                <span
+                                  className={`flex-1 truncate ${
+                                    selected ? 'text-[#2563eb]' : 'text-[#1a202c]'
+                                  }`}
+                                >
+                                  {item.name}
+                                </span>
+                              </button>
+                              <span className="text-[10px] px-1 py-0.5 rounded-sm bg-[#fef3c7] text-[#92400e] flex-shrink-0">
+                                自定义
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => handleEditCustomDiagnosis(item.id)}
+                                className="flex-shrink-0 w-6 h-6 flex items-center justify-center text-[#4a5568] hover:text-[#3182ce] hover:bg-[#ebf8ff] rounded-sm"
+                                aria-label={`编辑 ${item.name}`}
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteCustomDiagnosis(item.id)}
+                                disabled={customDiagActions.remove.isPending}
+                                className="flex-shrink-0 w-6 h-6 flex items-center justify-center text-[#718096] hover:text-[#c53030] hover:bg-[#fff5f5] rounded-sm disabled:opacity-50"
+                                aria-label={`删除 ${item.name}`}
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                              </button>
+                            </div>
+                          );
+                        })}
                       </div>
                     </div>
                   )}
