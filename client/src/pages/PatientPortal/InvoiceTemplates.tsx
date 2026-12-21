@@ -108,7 +108,8 @@ const MonitorSeal = ({ style }: { style?: React.CSSProperties }) => (
 );
 
 const SERIF = '"SimSun","Songti SC","STSong",serif';
-const LINE = '1px solid #c9a87c';
+const GOLD = '#c9a87c';
+const LINE = `1px solid ${GOLD}`;
 const INK = '#3f3a33';
 const BROWN = '#6b4a24';
 const TITLE_INK = '#8d3a1e';
@@ -344,7 +345,6 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
                     letterSpacing: 2,
                     color: BROWN,
                     padding: '4px 0',
-                    borderRight: LINE,
                   }}
                 >
                   其他信息
@@ -402,10 +402,10 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
           </table>
         </div>
 
-        {/* 落款 */}
-        <div style={{ display: 'flex', alignItems: 'center', marginTop: 8, fontSize: 15.5, color: '#3b352d' }}>
+        {/* 落款：整行与表格框线同色 */}
+        <div style={{ display: 'flex', alignItems: 'center', marginTop: 8, fontSize: 15.5, color: GOLD }}>
           <span style={{ flex: '1 1 0', paddingLeft: 118 }}>
-            <span style={{ color: LINE }}>收款单位（章）：</span>
+            <span style={{ marginRight: 10 }}>收款单位（章）：</span>
             奶龙国奶蛙市第一人民医院
           </span>
           <span style={{ flex: '0 0 190px' }}>复核人：微信</span>
@@ -421,7 +421,7 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
           alt=""
           style={{
             position: 'absolute',
-            left: 12,
+            left: 0,
             bottom: 20,
             width: 112,
             height: 112,
