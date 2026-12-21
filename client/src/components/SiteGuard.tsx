@@ -8,8 +8,8 @@ interface SiteGuardProps {
   children: React.ReactNode;
 }
 
-/** 仅患者端与互联网医院等对外入口免登录；其余院内页面统一要求工号登录。 */
-const PUBLIC_PATH_PREFIXES = ['/patient', '/portal', '/user', '/invoice-verify', '/admin', '/his/login'];
+/** 仅患者端、互联网医院与票据查验等对外入口免登录；其余页面（含管理端）统一要求工号登录。 */
+const PUBLIC_PATH_PREFIXES = ['/patient', '/portal', '/user', '/invoice-verify', '/his/login', '/admin/login'];
 
 export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
   const location = useLocation();
@@ -21,7 +21,7 @@ export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
   const isPublicPath = PUBLIC_PATH_PREFIXES.some(
     (prefix) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`),
   );
-  const requiresStaffAuth = !isAdminPath && !isPublicPath;
+  const requiresStaffAuth = !isPublicPath;
 
   useEffect(() => {
     if (isAdminPath) {
