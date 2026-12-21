@@ -96,15 +96,33 @@ export const GlobalAppBar: React.FC = () => {
     return () => window.clearInterval(timer);
   }, []);
 
+  /* 患者侧页面（挂号端、患者端、专属码作答、自助量表、报告/任务查询、发票查验、登录页）
+     一律不显示院内员工工号状态条 */
+  const isPatientFacing = (pathname: string): boolean =>
+    pathname === '/portal'
+    || pathname.startsWith('/portal/')
+    || pathname === '/patient'
+    || pathname.startsWith('/patient/')
+    || pathname === '/clinic/assessment-task'
+    || pathname.startsWith('/clinic/assessment-task/')
+    || pathname === '/clinic/self-check'
+    || /^\/assessment\/[^/]+$/.test(pathname)
+    || /^\/report\//.test(pathname)
+    || /^\/task\//.test(pathname)
+    || pathname === '/invoice-verify'
+    || pathname.startsWith('/user/')
+    || pathname === '/his/login'
+    || pathname === '/admin/login';
+
+  const hidden = !isAuthenticated || !user || isPatientFacing(location.pathname);
+
   useEffect(() => {
-    if (!isAuthenticated) return undefined;
+    if (hidden) return undefined;
     document.body.classList.add('has-appbar');
     return () => document.body.classList.remove('has-appbar');
-  }, [isAuthenticated]);
+  }, [hidden]);
 
-  if (!isAuthenticated || !user) return null;
-  /* 患者端是面向患者的服务界面，不显示院内员工账号/工号/职级状态条 */
-  if (location.pathname === '/patient' || location.pathname.startsWith('/patient/')) return null;
+  if (hidden) return null;
 
   const timeText = `${now.getFullYear()}年${pad(now.getMonth() + 1)}月${pad(now.getDate())}日 ${WEEKDAYS[now.getDay()]} ${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
   const roles = (user.roles || []).map((r) => ({ admin: '管理员', doctor: '医师', nurse: '护士', pharmacist: '药师' })[r] || r);

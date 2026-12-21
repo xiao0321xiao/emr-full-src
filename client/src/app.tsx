@@ -669,7 +669,7 @@ const RoutesComponent = () => {
         <Route path="clinic/consult/:editId" element={<HisAuthGuard><ClinicConsultPage /></HisAuthGuard>} />
         <Route path="clinic/record/:id" element={<HisAuthGuard><ClinicRecordPage /></HisAuthGuard>} />
         <Route path="clinic/my-records" element={<HisAuthGuard><ClinicListPage /></HisAuthGuard>} />
-        <Route path="clinic/assessment-task" element={<HisAuthGuard><ClinicAssessmentTaskPage /></HisAuthGuard>} />
+        <Route path="clinic/assessment-task" element={<ClinicAssessmentTaskPage />} />
         <Route path="clinic/report-mail" element={<HisAuthGuard><ClinicReportMailPage /></HisAuthGuard>} />
         <Route path="clinic/self-check" element={<SelfCheckPage />} />
         <Route path="patient/*" element={<PatientPortalPage />} />
