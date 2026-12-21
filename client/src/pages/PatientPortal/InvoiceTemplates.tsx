@@ -404,7 +404,10 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
 
         {/* 落款 */}
         <div style={{ display: 'flex', alignItems: 'center', marginTop: 8, fontSize: 15.5, color: '#3b352d' }}>
-          <span style={{ flex: '1 1 0', paddingLeft: 118 }}>医疗机构：奶龙国奶蛙市第一人民医院</span>
+          <span style={{ flex: '1 1 0', paddingLeft: 118 }}>
+            <span style={{ color: LINE }}>收款单位（章）：</span>
+            奶龙国奶蛙市第一人民医院
+          </span>
           <span style={{ flex: '0 0 190px' }}>复核人：微信</span>
           <span style={{ flex: '0 0 170px' }}>收款人：{invoice.payee}</span>
         </div>
