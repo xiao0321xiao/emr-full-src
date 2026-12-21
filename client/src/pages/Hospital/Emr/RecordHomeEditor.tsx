@@ -75,6 +75,17 @@ const CUT_GRADES = ['0类', 'Ⅰ/甲', 'Ⅰ/乙', 'Ⅰ/丙', 'Ⅰ/其他', 'Ⅱ/
 const ANESTHESIA = ['全麻', '局麻', '硬膜外麻', '腰麻', '椎管内麻醉', '静脉麻醉', '其他'];
 const SURGERY_LEVELS = ['一级', '二级', '三级', '四级'];
 
+/** 手术目录里的级别可能是 1/2/3/4、'2.二级' 或 '二级'，统一成下拉选项值 */
+function normalizeGrade(grade?: string | number): string {
+  const raw = String(grade ?? '').trim();
+  if (!raw) return '';
+  const cn = raw.match(/[一二三四]级/);
+  if (cn) return cn[0];
+  const digit = raw.match(/^[1-4](?![0-9])/);
+  if (digit) return SURGERY_LEVELS[Number(digit[0]) - 1] || '';
+  return '';
+}
+
 const selectCls =
   'h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring';
 
@@ -447,7 +458,7 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
                         const it = Array.isArray(item) ? item[0] : item;
                         setSurgery(i, 'name', it?.name || '');
                         setSurgery(i, 'code', it?.icd9Code || '');
-                        if (it?.grade) setSurgery(i, 'level', `${it.grade}`);
+                        if (it?.grade) setSurgery(i, 'level', normalizeGrade(it.grade));
                       }}
                       placeholder={`手术及操作名称 ${i + 1}`}
                       width="100%"

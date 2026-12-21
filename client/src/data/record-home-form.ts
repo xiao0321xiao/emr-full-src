@@ -331,12 +331,15 @@ function row(cells: Cell[], cls = ''): string {
   return `<tr${cls ? ` class="${cls}"` : ''}>${tds}</tr>`;
 }
 
-/** 手术级别只保留「一级/二级/三级/四级」，兼容历史上带序号前缀的「2.二级」 */
+/** 手术级别只保留「一级/二级/三级/四级」，兼容历史上带序号前缀的「2.二级」或纯数字「2」 */
 export function normalizeSurgeryLevel(level?: string): string {
   const s = String(level || '').trim();
   if (!s) return '';
   const hit = s.match(/[一二三四]级/);
-  return hit ? hit[0] : s.replace(/^\s*\d+\s*[.．、]\s*/, '');
+  if (hit) return hit[0];
+  const digit = s.match(/^[1-4](?![0-9])/);
+  if (digit) return ['', '一级', '二级', '三级', '四级'][Number(digit[0])] || '';
+  return s.replace(/^\s*\d+\s*[.．、]\s*/, '');
 }
 
 /** 带方框的选项组：[序号, 选项文字] */

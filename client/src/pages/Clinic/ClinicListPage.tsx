@@ -73,6 +73,24 @@ const compareByVisitDateDesc = (a: MergedRecord, b: MergedRecord): number => {
   return bCreated - aCreated;
 };
 
+/** 合并本地草稿：服务端已存在的按 id/病历号去重，剩下的是云端暂未收到的本地保存记录。 */
+const mergeLocalDrafts = (serverItems: ClinicRecord[]): MergedRecord[] => {
+  const serverIds = new Set(serverItems.map((r) => String(r.id || '')).filter(Boolean));
+  const serverNos = new Set(serverItems.map((r) => String(r.recordNo || '')).filter(Boolean));
+  let localRecords: LocalClinicRecord[] = [];
+  try {
+    localRecords = getLocalRecords() || [];
+  } catch {
+    localRecords = [];
+  }
+  const drafts = localRecords
+    .filter((r) => r && r.id)
+    .filter((r) => !serverIds.has(String(r.id)))
+    .filter((r) => !r.recordNo || !serverNos.has(String(r.recordNo)))
+    .map((r) => ({ ...(r as unknown as ClinicRecord), _isLocal: true }));
+  return [...serverItems, ...drafts];
+};
+
 const formatVisitDate = (value?: string): string => {
   if (!value) return '日期未填';
   const datePart = value.slice(0, 10);
@@ -172,7 +190,9 @@ const ClinicListPage = () => {
           allServerItems.push(...(more.items || []));
         }
       }
-      setAllRecords(allServerItems);
+      /* 服务端只返回已落库病历；本地刚保存但云端暂不可用/尚未推送的草稿必须一起显示，
+         否则医生退出再进来就看不到刚写的病历，误以为“保存不了”。 */
+      setAllRecords(mergeLocalDrafts(allServerItems));
     } catch (err: unknown) {
       const axiosErr = err as {
         response?: { status?: number; data?: { error?: { message?: string } } };
@@ -190,7 +210,7 @@ const ClinicListPage = () => {
           /* 仍失败则走下面的错误提示 */
         }
       }
-      setAllRecords([]);
+      setAllRecords(mergeLocalDrafts([]));
       if (axiosErr.response?.status === 401) {
         setIsUnauthorized(true);
       } else {
