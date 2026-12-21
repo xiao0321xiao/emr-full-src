@@ -417,7 +417,35 @@ const buildCombined = (options: PortalReportOptions): string => {
 
 export const buildAssessReportHtml = (options: PortalReportOptions): string => {
   const isCombined = options.items.length > 1;
-  const body = isCombined ? buildCombined(options) : buildSingleScale(options);
+  const isRiskName = (name: string) => /暴力|自杀|自伤|外走/.test(name);
+  /* 暴力/自杀/外走拆成三条独立量表时，也要合并成一张新版风险报告，
+     不能落进通用综合报告模板 */
+  const riskGroup = isCombined && options.items.every((item) => isRiskName(String(item.scaleName || '')));
+  let body: string;
+  if (riskGroup) {
+    const factorScores: Record<string, number> = {};
+    let total = 0;
+    options.items.forEach((item) => {
+      const name = String(item.scaleName || '');
+      const score = Number(item.totalScore ?? 0) || 0;
+      total += score;
+      if (/暴力/.test(name)) factorScores['暴力攻击风险'] = score;
+      else if (/自杀|自伤/.test(name)) factorScores['自杀自伤风险'] = score;
+      else if (/外走/.test(name)) factorScores['外走风险'] = score;
+    });
+    body = buildRiskScale({
+      ...options,
+      items: [{
+        ...options.items[0],
+        scaleKey: 'vsr_risk',
+        scaleName: '暴力、自杀、外走风险评估',
+        factorScores,
+        totalScore: total,
+      }],
+    });
+  } else {
+    body = isCombined ? buildCombined(options) : buildSingleScale(options);
+  }
   const css = `
   *{box-sizing:border-box}
   html,body{margin:0;padding:0;background:#fff}
