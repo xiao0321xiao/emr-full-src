@@ -1,18 +1,27 @@
 import React, { useState, useEffect } from 'react';
-import { useLocation, Link } from 'react-router-dom';
+import { useLocation, Link, Navigate } from 'react-router-dom';
 import { getPublicSettings } from '@client/src/api';
 import { AlertTriangle } from 'lucide-react';
+import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 
 interface SiteGuardProps {
   children: React.ReactNode;
 }
 
+/** 仅患者端与互联网医院等对外入口免登录；其余院内页面统一要求工号登录。 */
+const PUBLIC_PATH_PREFIXES = ['/patient', '/portal', '/user', '/invoice-verify', '/admin', '/his/login'];
+
 export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
   const location = useLocation();
+  const { isAuthenticated, loading: authLoading } = useHisAuth();
   const [checking, setChecking] = useState(true);
   const [siteClosed, setSiteClosed] = useState(false);
 
   const isAdminPath = location.pathname.startsWith('/admin');
+  const isPublicPath = PUBLIC_PATH_PREFIXES.some(
+    (prefix) => location.pathname === prefix || location.pathname.startsWith(`${prefix}/`),
+  );
+  const requiresStaffAuth = !isAdminPath && !isPublicPath;
 
   useEffect(() => {
     if (isAdminPath) {
@@ -37,11 +46,21 @@ export const SiteGuard: React.FC<SiteGuardProps> = ({ children }) => {
     };
   }, [location.pathname, isAdminPath]);
 
-  if (checking) {
+  if (checking || (requiresStaffAuth && authLoading)) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-[#f7fafc]">
         <div className="w-8 h-8 border-4 border-blue-200 border-t-[#3182ce] rounded-full animate-spin" />
       </div>
+    );
+  }
+
+  if (requiresStaffAuth && !isAuthenticated) {
+    return (
+      <Navigate
+        to="/his/login"
+        replace
+        state={{ from: `${location.pathname}${location.search}${location.hash}` }}
+      />
     );
   }
 

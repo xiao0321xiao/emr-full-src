@@ -1,11 +1,11 @@
-; 奶龙国奶蛙市第一人民医院 · 心理测评 —— 安装包脚本
+﻿; 奶龙国奶蛙市第一人民医院 · 心理测评 —— 安装包脚本
 ; 编译：ISCC.exe installer.iss
 
 [Setup]
 AppId={{7C4B1E62-9D35-4F18-8A27-3E5B90C1D64A}
 AppName=奶龙国奶蛙市第一人民医院
 AppVerName=奶龙国奶蛙市第一人民医院 · 心理测评
-AppVersion=2.4.2
+AppVersion=2.4.3
 AppPublisher=奶龙国奶蛙市第一人民医院
 AppPublisherURL=http://127.0.0.1:5080/hospital
 DefaultDirName={code:GetDefaultDir}
@@ -13,7 +13,7 @@ DefaultGroupName=奶龙国奶蛙市第一人民医院
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
 OutputDir=D:\EMR\installer
-OutputBaseFilename=NailongGuoEMR_2.4.2_setup
+OutputBaseFilename=NailongGuoEMR_2.4.3_setup
 SetupIconFile=D:\EMR\app-shell\app.ico
 UninstallDisplayIcon={app}\NailongguoHospital.exe
 UninstallDisplayName=奶龙国奶蛙市第一人民医院 · 心理测评
