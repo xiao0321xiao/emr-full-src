@@ -404,7 +404,7 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
 
         {/* 落款：字段名用框线金色，填写内容用黑色；整体左移，由收费专用章压住左侧 */}
         <div style={{ display: 'flex', alignItems: 'center', marginTop: 8, fontSize: 15.5, color: '#000' }}>
-          <span style={{ flex: '1 1 0', paddingLeft: 20 }}>
+          <span style={{ flex: '1 1 0', paddingLeft: 60, textAlign: 'left' }}>
             <span style={{ color: GOLD, marginRight: 10 }}>收款单位（章）：</span>
             <span style={{ color: '#000' }}>奶龙国奶蛙市第一人民医院</span>
           </span>
