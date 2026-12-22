@@ -908,8 +908,14 @@ app.get('/api/local-network', (req, res) => {
 
 /* 本地大模型代理：转发本机 Ollama，供前端各 AI 功能统一调用（不依赖模型原生工具调用） */
 const LLM_BASE = process.env.LLM_API_URL || 'http://127.0.0.1:11434/v1';
-const LLM_MODEL = process.env.LLM_MODEL || 'deepseek-r1:14b';
+const LLM_MODEL = process.env.LLM_MODEL || 'qwen2.5:14b';
 const LLM_API_KEY = process.env.LLM_API_KEY || 'ollama';
+/* Ollama 默认上下文只有 4096，门诊/住院 AI 一读病史就会超限直接报错；
+   统一放大到 16K（14B 模型在 16G 显存内可全量上 GPU），并允许环境变量覆盖。 */
+const LLM_NUM_CTX = Math.max(4096, Number(process.env.LLM_NUM_CTX) || 24576);
+const LLM_TIMEOUT_MS = Math.max(60000, Number(process.env.LLM_TIMEOUT_MS) || 600000);
+const LLM_IS_OLLAMA = /(^|\/\/)(127\.0\.0\.1|localhost|\[::1\]):11434(\/|$)/.test(LLM_BASE);
+const LLM_OLLAMA_ROOT = LLM_BASE.replace(/\/v1\/?$/, '').replace(/\/+$/, '');
 const stripThink = (t) => {
   let s = String(t == null ? '' : t);
   s = s.replace(/<think>[\s\S]*?<\/think>/g, '');
@@ -1218,6 +1224,91 @@ app.post('/api/ai/search', async (req, res) => {
   res.json(await webSearch(body.query || '', body.count));
 });
 
+async function callLocalLlm_(messages, maxTokens, temperature) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), LLM_TIMEOUT_MS);
+  try {
+    let content = '';
+    if (LLM_IS_OLLAMA) {
+      /* 直连 Ollama 原生接口，才能显式指定 num_ctx；OpenAI 兼容层不认这个参数 */
+      /* 必须用流式：ollama 非流式要等整段生成完才回响应头，
+         Node/undici 默认 headersTimeout 300s 会直接断开，前端就表现为 502。
+         流式下响应头立即返回，逐块读取再累加，长文也不会被超时掐断。 */
+      const r = await fetch(LLM_OLLAMA_ROOT + '/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          model: LLM_MODEL,
+          messages,
+          stream: true,
+          keep_alive: '30m',
+          options: {
+            temperature,
+            num_ctx: LLM_NUM_CTX,
+            num_predict: maxTokens,
+          },
+        }),
+        signal: controller.signal,
+      });
+      if (!r.ok) {
+        const data = await r.json().catch(() => ({}));
+        const msg = (data && (data.error || data.message)) || ('Ollama 返回 ' + r.status);
+        throw new Error(String(msg));
+      }
+      if (r.body) {
+        const reader = r.body.getReader();
+        const decoder = new TextDecoder();
+        let pending = '';
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          pending += decoder.decode(value, { stream: true });
+          const lines = pending.split('\n');
+          pending = lines.pop() || '';
+          for (const line of lines) {
+            const text = line.trim();
+            if (!text) continue;
+            let chunk = null;
+            try { chunk = JSON.parse(text); } catch { continue; }
+            if (chunk && chunk.error) throw new Error(String(chunk.error));
+            if (chunk && chunk.message && chunk.message.content) content += chunk.message.content;
+          }
+        }
+        const tail = pending.trim();
+        if (tail) {
+          try {
+            const chunk = JSON.parse(tail);
+            if (chunk && chunk.error) throw new Error(String(chunk.error));
+            if (chunk && chunk.message && chunk.message.content) content += chunk.message.content;
+          } catch { /* 末尾残片忽略 */ }
+        }
+      }
+    } else {
+      const upstream = await fetch(LLM_BASE + '/chat/completions', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + LLM_API_KEY },
+        body: JSON.stringify({
+          model: LLM_MODEL,
+          messages,
+          temperature,
+          max_tokens: maxTokens,
+          stream: false,
+        }),
+        signal: controller.signal,
+      });
+      const data = await upstream.json().catch(() => ({}));
+      if (!upstream.ok) {
+        const msg = (data && (data.error?.message || data.error || data.message)) || ('模型服务返回 ' + upstream.status);
+        throw new Error(String(msg));
+      }
+      content = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
+    }
+    return stripThink(content);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 app.post('/api/ai/chat', async (req, res) => {
   try {
     const body = req.body || {};
@@ -1245,27 +1336,31 @@ app.post('/api/ai/chat', async (req, res) => {
     if (system && !messages.some((m) => m.role === 'system')) {
       messages.unshift({ role: 'system', content: system });
     }
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), 180000);
-    const maxTokens = Math.min(Math.max(Number(body.maxTokens) > 0 ? Number(body.maxTokens) : 16384, 256), 32768);
-    const upstream = await fetch(LLM_BASE + '/chat/completions', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + LLM_API_KEY },
-      body: JSON.stringify({
-        model: LLM_MODEL,
-        messages,
-        temperature: body.temperature ?? 0.3,
-        max_tokens: maxTokens,
-        stream: false,
-      }),
-      signal: controller.signal,
-    });
-    clearTimeout(timer);
-    const data = await upstream.json();
-    const content = (data && data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) || '';
-    res.json({ reply: stripThink(content), model: LLM_MODEL, searchRefs, searchNote });
+    const requestedMaxTokens = Math.min(Math.max(Number(body.maxTokens) > 0 ? Number(body.maxTokens) : 16384, 512), 32768);
+    /* 输入 + 输出必须落在 num_ctx 内，否则 Ollama 会报上下文超限/截断系统提示词，
+       前端表现为长文撰写失败或 502。中文按 1 字≈1 token 保守估算。 */
+    const promptChars = messages.reduce((n, m) => n + String((m && m.content) || '').length, 0);
+    const tokenBudget = Math.max(512, LLM_NUM_CTX - promptChars - 512);
+    const maxTokens = Math.min(requestedMaxTokens, tokenBudget);
+    if (maxTokens < requestedMaxTokens) {
+      console.warn(`[ai] 上下文接近上限，输出额度 ${requestedMaxTokens} → ${maxTokens}（prompt ${promptChars} 字，num_ctx ${LLM_NUM_CTX}）`);
+    }
+    let reply = await callLocalLlm_(messages, maxTokens, body.temperature ?? 0.3);
+    /* 推理型模型可能把额度全用在思考上、正文为空：翻倍额度重试一次，避免前端只看到“未返回内容” */
+    if (!reply) {
+      const retryTokens = Math.min(maxTokens * 2, 32768);
+      if (retryTokens > maxTokens) {
+        reply = await callLocalLlm_(messages, retryTokens, body.temperature ?? 0.3);
+      }
+    }
+    res.json({ reply, model: LLM_MODEL, searchRefs, searchNote });
   } catch (e) {
-    res.status(503).json({ error: '本地大模型暂不可用', detail: String((e && e.message) || e) });
+    const detail = String((e && e.message) || e);
+    const timeout = /abort|timeout/i.test(detail);
+    res.status(503).json({
+      error: timeout ? '本地大模型响应超时，请缩短篇幅要求后重试' : '本地大模型暂不可用',
+      detail,
+    });
   }
 });
 
@@ -3306,15 +3401,24 @@ app.delete('/api/his/users/:id', (req, res) => {
    新建门诊病历时把患者绑定到全站患者主档，并分配本次门诊号。 */
 app.post(['/api/clinic/records', '/api/admin/clinic/records'], (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
-  if (!body.id && !body.recordNo) return res.status(400).json({ message: 'id 或 recordNo 必填' });
+  /* 新建模拟门诊病历时前端还没有病历号，不能因此拒绝保存；
+     只要带患者姓名就先建档，病历号在下面统一补发。 */
+  if (!body.id && !pmText_(body.recordNo) && !pmText_(body.patientName || body.patient_name)) {
+    return res.status(400).json({ message: 'id、recordNo 或患者姓名至少填一项' });
+  }
   if (isTestBusinessRow_(body)) return res.status(400).json({ message: '测试病历/测试人员不能保存到业务台账' });
   const list = readStore('clinic/records');
   const idx = list.findIndex((it) => (body.id && String(it.id) === String(body.id)) ||
                                     (body.recordNo && String(it.recordNo) === String(body.recordNo)));
-  /* 新建病历必须有主键，前端保存后才能用 result.id 回跳 */
-  if (!pmText_(body.id)) body.id = newId();
+  /* 新建病历必须有主键，前端保存后才能用 result.id 回跳；更新时沿用原主键，避免每次保存换 id */
+  if (!pmText_(body.id)) body.id = idx >= 0 ? pmText_(list[idx].id) : newId();
   /* 已存在的病历只更新字段，不再新增门诊号；新建病历才绑定患者并分配新门诊号 */
   pmAttachRecord_(body, 'outpatient', { newVisit: idx < 0 });
+  /* 新病历补发病历号：优先复用本次门诊号，保证列表/详情/打印都有号可查 */
+  if (!pmText_(body.recordNo)) {
+    body.recordNo = pmText_(body.outpatientNo) || pmText_(body.outpatient_no) || pmGenNo_('MZ', pmLoad_());
+  }
+  body.record_no = body.recordNo;
   if (idx >= 0) {
     list[idx] = Object.assign({}, list[idx], body, { updatedAt: new Date().toISOString() });
     writeStore('clinic/records', list);
@@ -4037,11 +4141,51 @@ function hisVerifyPassword_(row, password) {
   }
   return pwd.length > 0 && pwd === emp;
 }
+/* 云端统一鉴权：账号是否存在、密码是否正确、是否被停用，都以云端 app_users 为准。
+   管理员在云端停用/改密后，本机（电脑端/平板端）下一次登录立刻跟着生效；
+   云端不可达时退化为本地校验，保证断网也能开门。
+   鉴权接口要 CSRF：先访问登录页拿 suda-csrf-token Cookie，再带上 x-suda-csrf-token 头。 */
+async function hisCloudVerify_(account, password) {
+  const base = process.env.ONLINE_BASE || 'https://4m9azbudyy6c0.doubaoapps.com/app/app_17g2wq2fxk3';
+  try {
+    const page = await fetch(base + '/his/login', { signal: AbortSignal.timeout(6000) });
+    const raw = typeof page.headers.getSetCookie === 'function'
+      ? page.headers.getSetCookie()
+      : [page.headers.get('set-cookie') || ''];
+    const cookie = raw.map((c) => String(c || '').split(';')[0]).filter(Boolean).join('; ');
+    const csrf = (cookie.match(/suda-csrf-token=([^;]+)/) || [])[1] || '';
+    const r = await fetch(base + '/api/his/auth/login', {
+      method: 'POST',
+      headers: Object.assign(
+        { 'content-type': 'application/json', cookie },
+        csrf ? { 'x-suda-csrf-token': csrf } : {},
+      ),
+      body: JSON.stringify({ username: account, employeeNo: account, password }),
+      signal: AbortSignal.timeout(8000),
+    });
+    const text = await r.text();
+    let j = null;
+    try { j = JSON.parse(text); } catch (e) { j = null; }
+    const msg = (j && (j.message || (j.error && (j.error.message || j.error)))) || '';
+    if (r.ok && j && (j.token || j.user)) return { ok: true, user: j.user || null };
+    if (r.status === 401) return { ok: false, reason: 'rejected', message: String(msg || '工号或密码错误') };
+    if (r.status === 403) return { ok: false, reason: 'rejected', message: String(msg || '账号已被停用，请联系管理员') };
+    if (r.status === 400) return { ok: false, reason: 'rejected', message: String(msg || '请输入工号和密码') };
+    return { ok: false, reason: 'unavailable', status: r.status };
+  } catch (e) {
+    return { ok: false, reason: 'offline', message: String((e && e.message) || e) };
+  }
+}
+
 app.post('/api/his/auth/login', async (req, res) => {
   const body = req.body && typeof req.body === 'object' ? req.body : {};
   const account = String(body.username || '').trim();
   const password = String(body.password == null ? '' : body.password);
   if (!account) return res.status(400).json({ message: '请输入工号' });
+  /* 先问云端：云端明确拒绝（密码错/账号停用）就直接拒绝，云端不可达才回落到本地校验 */
+  const cloud = await hisCloudVerify_(account, password);
+  if (cloud.reason === 'rejected') return res.status(401).json({ message: cloud.message });
+  const cloudTrusted = cloud.ok;
   const rows = loadRosterUsers_();
   /* 工号展示层会给医生加 Y、护士加 H；登录时同时接受带前缀和不带前缀两种写法 */
   const altAccount = account.replace(/^[YH]/i, '');
@@ -4060,7 +4204,7 @@ app.post('/api/his/auth/login', async (req, res) => {
   if (row.is_active === false || row.is_active === 0 || row.isActive === false) {
     return res.status(403).json({ message: '账号已被停用，请联系管理员' });
   }
-  if (!hisVerifyPassword_(row, password)) return res.status(401).json({ message: '工号或密码错误' });
+  if (!cloudTrusted && !hisVerifyPassword_(row, password)) return res.status(401).json({ message: '工号或密码错误' });
   const token = 'his-' + String(row.id) + '-' + Date.now().toString(36);
   HIS_SESSIONS.set(token, String(row.id));
   hisSaveSessions_();
@@ -4088,6 +4232,60 @@ app.get('/api/his/auth/me', (req, res) => {
     return res.status(403).json({ message: '账号已被停用，请联系管理员' });
   }
   res.json(mapRosterUser_(hit));
+});
+
+/* ===== 登录态心跳：账号被云端停用/删除后，正在使用的这台机器会被立刻踢下线 =====
+   判据：①本地花名册 is_active；②云端 app_users 的账号状态（20 秒缓存，避免频繁打云端）。
+   云端不可达时按“仍然有效”处理，保证断网不影响正在使用的电脑/平板。 */
+const HIS_ACCOUNT_STATUS_TTL = 20000;
+const HIS_ACCOUNT_STATUS_CACHE = new Map();
+async function hisCloudAccountStatus_(account) {
+  const acc = String(account || '').trim();
+  if (!acc) return { known: false, active: null };
+  const cached = HIS_ACCOUNT_STATUS_CACHE.get(acc);
+  if (cached && Date.now() - cached.ts < HIS_ACCOUNT_STATUS_TTL) return cached.value;
+  const base = process.env.ONLINE_BASE || 'https://4m9azbudyy6c0.doubaoapps.com/app/app_17g2wq2fxk3';
+  let value = { known: false, active: null };
+  try {
+    const r = await fetch(base + '/api/his/auth/account-status?username=' + encodeURIComponent(acc), {
+      signal: AbortSignal.timeout(5000),
+    });
+    if (r.ok) {
+      const j = await r.json();
+      value = { known: true, active: j && j.active === true, exists: !!(j && j.exists) };
+    }
+  } catch (e) { /* 云端不可达：按未知处理，不踢人 */ }
+  HIS_ACCOUNT_STATUS_CACHE.set(acc, { ts: Date.now(), value });
+  return value;
+}
+app.get('/api/his/auth/heartbeat', async (req, res) => {
+  const tk = String(req.headers['x-his-token'] || '');
+  const uid = tk ? HIS_SESSIONS.get(tk) : '';
+  if (!uid) return res.status(401).json({ valid: false, code: 'NO_TOKEN', message: '登录已失效，请重新登录' });
+  const rows = loadRosterUsers_();
+  const hit = rows.find((it) => String(it.id) === uid);
+  if (!hit) {
+    HIS_SESSIONS.delete(tk);
+    hisSaveSessions_();
+    return res.status(401).json({ valid: false, code: 'ACCOUNT_DELETED', message: '账号已被删除，请联系管理员' });
+  }
+  if (hit.is_active === false || hit.is_active === 0 || hit.isActive === false) {
+    HIS_SESSIONS.delete(tk);
+    hisSaveSessions_();
+    return res.status(403).json({ valid: false, code: 'ACCOUNT_DISABLED', message: '账号已被停用，请联系管理员' });
+  }
+  const account = String(hit.emp_no || hit.employeeNo || hit.username || '').trim();
+  const cloud = await hisCloudAccountStatus_(account);
+  if (cloud.known && cloud.active === false) {
+    HIS_SESSIONS.delete(tk);
+    hisSaveSessions_();
+    return res.status(403).json({
+      valid: false,
+      code: cloud.exists ? 'ACCOUNT_DISABLED' : 'ACCOUNT_DELETED',
+      message: cloud.exists ? '账号已被停用，请联系管理员' : '账号已被删除，请联系管理员',
+    });
+  }
+  res.json({ valid: true, cloudChecked: !!cloud.known, at: new Date().toISOString() });
 });
 
 /* ===== 系统字典：本地未维护字典项，返回空列表，前端按空态渲染 ===== */
@@ -4307,10 +4505,14 @@ function occupiedBeds_() {
     if (pmText_(row.status) && row.status !== 'admitted') return;
     const bedNo = pmText_(row.bedNo);
     if (!bedNo) return;
+    const ward = pmText_(row.ward || row.currentWard || row.currentDeptName);
     rows.push({
       bedId: pmText_(row.bedId),
       bedNo,
-      ward: pmText_(row.ward || row.currentWard || row.currentDeptName),
+      ward,
+      /* 云端病区名可能是「精神科一病区」，本地编制床位写的是「精神病学科一病区」，
+         直接用原串比对会永远匹配不上，床位显示空白。这里统一归一后再比。 */
+      wardKey: PSY_WARD_ALIASES_[ward] || ward,
       deptName: pmText_(row.currentDeptName || row.deptName || row.department || row.admittingDeptName),
       patientName: pmText_(row.patientName || row.patient_name),
       patientId: pmText_(row.patientId || row.patient_id),
@@ -4340,7 +4542,7 @@ app.get('/api/his/beds', (req, res) => {
   list = list.map((bed) => {
     const hit = occRows.find((r) => {
       if (r.bedId && r.bedId === bed.id) return true;
-      if (r.ward && r.ward === bed.ward && r.bedNo === bed.bedNo) return true;
+      if (r.ward && (r.wardKey || r.ward) === bed.ward && r.bedNo === bed.bedNo) return true;
       return !r.ward && r.deptName === bed.deptName && r.bedNo === bed.bedNo;
     });
     if (!hit) return bed;
@@ -4372,10 +4574,16 @@ app.get('/api/his/beds', (req, res) => {
     // 台账存在同名科室重复记录时，按 deptId 或同名归并命中，避免选到非保留记录时床位为空
     // 同时兼容前端直接传科室名/病区名（非 uuid）查询：按 deptName、ward 命中
     const deptNameById = DEPT_NAME_BY_ID.get(deptId) || '';
+    /* 病区科室名可能带「精神病学科·」前缀，床位 ward 只存短名（如“临床心理一病区”），
+       两边都归一后再比，避免选具体病区时床位为空。 */
+    const deptShortName = deptNameById.replace(/^精神病学科[·.．]/, '').trim();
     list = list.filter((b) => b.deptId === deptId
       || (deptNameById && b.deptName === deptNameById)
       || b.deptName === deptId
       || b.ward === deptId
+      || (deptShortName && (b.ward === deptShortName || b.deptName === deptShortName))
+      /* 编制床位 id 形如 bed_<病区科室id>_<病区名>_<床号>，可按病区科室 id 直接命中 */
+      || String(b.id || '').startsWith(`bed_${deptId}_`)
       || (b.deptName && b.deptName.startsWith(deptId))
       /* 父科室「精神病学科」聚合 6 个病区 */
       || (deptId === '精神病学科' && (b.deptId === PSY_PARENT_DEPT_ID_ || PSY_WARD_NAME_SET_.has(b.ward))));
@@ -4592,10 +4800,21 @@ app.get(/^\/api\/([^/]+(?:\/[^/]+)?)$/, (req, res, next) => {
        避免医护人员在列表里看到不属于任何患者的住院证；按病历号或姓名查询时放开。 */
     if (String(resource) === 'his/hospital-certificates') {
       const linked = (item) => pmText_(item.clinicRecordId || item.clinic_record_id);
+      /* 旧版本开证时没带 clinicRecordId，证已落库但按病历查不到。
+         这里按当前病历的患者姓名把这类“无主证”补回来，避免医生以为没保存成功。 */
+      let currentRecordName = '';
+      if (pmText_(q.clinicRecordId)) {
+        const rec = readStore('clinic/records').find((r) => String(r && r.id) === pmText_(q.clinicRecordId));
+        currentRecordName = pmText_(rec && (rec.patientName || rec.patient_name));
+      }
       if (!pmText_(q.clinicRecordId) && !pmText_(q.patientName)) {
         /* “归属”必须是现存病历：病历已被删除、只剩住院证的历史孤儿证同样不显示 */
         const recordIds = new Set(readStore('clinic/records').map((r) => pmText_(r && r.id)).filter(Boolean));
         list = list.filter((item) => recordIds.has(linked(item)));
+      }
+      if (pmText_(q.clinicRecordId) && currentRecordName) {
+        list = list.filter((item) => linked(item) === pmText_(q.clinicRecordId)
+          || (!linked(item) && pmText_(item.patientName || item.patient_name) === currentRecordName));
       }
       if (!pmText_(q.patientName)) {
         list = list.filter((item) => pmText_(item.patientName || item.patient_name).indexOf('自测') < 0);

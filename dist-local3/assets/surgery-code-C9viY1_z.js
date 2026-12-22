@@ -1,0 +1,1 @@
+function e(e){return e||``}function t(e){return!e||e.length===0?``:e.filter(e=>e.trim()).join(`、`)}export{e as n,t};

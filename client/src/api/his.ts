@@ -552,6 +552,23 @@ export async function getMe(): Promise<HisUser> {
   return res.data;
 }
 
+/** 心跳：账号是否仍可用（被停用/删除时 valid=false），用于把在线端强制下线 */
+export async function heartbeat(): Promise<{ valid: boolean; code?: string; message?: string }> {
+  const token = sessionStorage.getItem('his_token') || '';
+  if (!token) return { valid: false, code: 'NO_TOKEN', message: '登录已失效，请重新登录' };
+  const res = await axiosForBackend.get('/api/his/auth/heartbeat', {
+    headers: { 'x-his-token': token },
+    validateStatus: () => true,
+  });
+  const data = (res.data && typeof res.data === 'object') ? res.data : {};
+  if (res.status === 200 && data.valid !== false) return { valid: true };
+  return {
+    valid: false,
+    code: data.code || (res.status === 403 ? 'ACCOUNT_DISABLED' : 'NO_TOKEN'),
+    message: data.message || '登录已失效，请重新登录',
+  };
+}
+
 // ========== 用户管理 ==========
 
 export async function listUsers(params?: {

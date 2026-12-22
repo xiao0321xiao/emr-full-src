@@ -34,6 +34,15 @@ export default function LoginPage() {
     document.title = `登录 - ${hospitalName} HIS 系统`;
   }, [hospitalName]);
 
+  /* 被云端强行下线（账号停用/删除）后回到登录页，明确告诉本人原因 */
+  useEffect(() => {
+    const reason = sessionStorage.getItem('his_kick_reason');
+    if (!reason) return;
+    sessionStorage.removeItem('his_kick_reason');
+    setError(reason);
+    toast.error(reason);
+  }, []);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');

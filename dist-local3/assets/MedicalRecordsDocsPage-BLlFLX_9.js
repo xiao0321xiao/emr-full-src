@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-4otQZAqA.js";import{Jl as t}from"./index-hGoa_DS4.js";var n=t();function r(){return n.jsx(e,{title:`病案信息文书`,categories:[`信息病案`],basePath:`/hospital/medical-records/docs`,showCategoryTabs:!1})}export{r as default};

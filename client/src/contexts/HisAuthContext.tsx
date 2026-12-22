@@ -114,6 +114,38 @@ export function HisAuthProvider({ children }: { children: ReactNode }) {
     sessionStorage.removeItem(USER_KEY);
   }, []);
 
+  /* 定时心跳：管理员在云端停用/删除账号后，正在使用的这台机器会被立刻踢下线。
+     45 秒一次；云端不可达（断网）不踢人，只在明确返回无效时下线。 */
+  useEffect(() => {
+    if (!token) return;
+    let stopped = false;
+    const tick = async () => {
+      if (stopped) return;
+      try {
+        const result = await hisApi.heartbeat();
+        if (!result.valid) {
+          sessionStorage.removeItem(TOKEN_KEY);
+          sessionStorage.removeItem(USER_KEY);
+          sessionStorage.setItem('his_kick_reason', result.message || '账号已被停用，请联系管理员');
+          setToken(null);
+          setUser(null);
+          if (window.location.pathname !== '/his/login') {
+            window.location.replace('/his/login?kicked=1');
+          }
+        }
+      } catch {
+        /* 网络异常：视为仍然有效，不打断正在使用的人 */
+      }
+    };
+    const timer = window.setInterval(tick, 45000);
+    const firstRun = window.setTimeout(tick, 8000);
+    return () => {
+      stopped = true;
+      window.clearInterval(timer);
+      window.clearTimeout(firstRun);
+    };
+  }, [token]);
+
   return (
     <HisAuthContext.Provider
       value={{

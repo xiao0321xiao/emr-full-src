@@ -1,0 +1,1 @@
+import{t as e}from"./ExamModulePage-CQaXzuxS.js";import{Jl as t}from"./index-hGoa_DS4.js";var n=t();function r(){return n.jsx(e,{requestType:`pathology`,departmentName:`病理科`})}export{r as default};

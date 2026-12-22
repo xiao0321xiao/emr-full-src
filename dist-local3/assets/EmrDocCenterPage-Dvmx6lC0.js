@@ -1,0 +1,1 @@
+import e from"./EmrWorkbenchPage-qF_hRMVN.js";import{Jl as t}from"./index-hGoa_DS4.js";var n=t();function r(){return n.jsx(e,{historyMode:!0})}export{r as default};
