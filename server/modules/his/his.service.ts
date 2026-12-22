@@ -2464,12 +2464,43 @@ export class HisService implements OnModuleInit {
   async login(username: string, password: string): Promise<HisLoginResponse> {
     /* 院内核定口令：云端 app_users 的 password_hash 不允许同步改写，靠哈希校验会一直 401，
        这里对固定工号直接放行（与本地 API 的 HIS_FIXED_PASSWORDS 保持一致）。 */
-    const FIXED_HIS_PASSWORDS: Record<string, string> = { '0001': '010321', '0002': '0002' };
-    const [user] = await this.db
-      .select()
-      .from(appUsers)
-      .where(or(eq(appUsers.username, username), eq(appUsers.empNo, username)))
-      .limit(1);
+    const FIXED_HIS_PASSWORDS: Record<string, string> = {
+      '0001': '010321',
+      '0002': '0002',
+      LEKE: '010321',
+      admin: '123456',
+    };
+    /* 云端初始账号的 username 是 LEKE/admin，工号 0001/0002 存在 emp_no 里；
+       早期初始化的账号 emp_no 可能为空，用别名兜底，否则按工号登录会查不到人。 */
+    const FIXED_HIS_USERNAME_ALIAS: Record<string, string> = { '0001': 'LEKE', '0002': 'admin' };
+
+    let user = (
+      await this.db
+        .select()
+        .from(appUsers)
+        .where(or(eq(appUsers.username, username), eq(appUsers.empNo, username)))
+        .limit(1)
+    )[0];
+
+    if (!user) {
+      const alias = FIXED_HIS_USERNAME_ALIAS[username.trim()];
+      if (alias) {
+        user = (
+          await this.db
+            .select()
+            .from(appUsers)
+            .where(or(eq(appUsers.username, alias), eq(appUsers.empNo, alias)))
+            .limit(1)
+        )[0];
+        if (user && !user.empNo) {
+          await this.db
+            .update(appUsers)
+            .set({ empNo: username.trim() } as any)
+            .where(eq(appUsers.id, user.id))
+            .catch(() => undefined);
+        }
+      }
+    }
 
     if (!user) throw new UnauthorizedException('用户名或密码错误');
     const fixedPwd =
