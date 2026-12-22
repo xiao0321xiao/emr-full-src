@@ -1519,12 +1519,13 @@ export class HisService implements OnModuleInit {
         .update(hisBeds)
         .set({ status: 'occupied' })
         .where(eq(hisBeds.id, dto.bedId));
-      // 更新患者床位信息
+      /* 科室以床位所属科室为准：床位在「精神病学科一病区」，患者科室就必须是精神病学科，
+         否则住院工作台按科室取病区/床位时会取不到（转床后显示的还是旧床位）。 */
       await tx
         .update(hisInpatients)
         .set({
           bedId: dto.bedId,
-          currentDeptId: dto.deptId,
+          currentDeptId: newBed.deptId || dto.deptId,
         })
         .where(eq(hisInpatients.id, inpatientId));
     });
@@ -1707,6 +1708,27 @@ export class HisService implements OnModuleInit {
       throw new BadRequestException('入院科室无效，请提供有效的科室ID或科室名称');
     }
 
+    /* 同一患者重复办理入院会在住院列表/工作台出现两条在院记录：一条有床位、一条没床位，
+       表现出来就是“转了床还显示旧床、工作台点开没有病区床位”。这里直接拦住重复入院。 */
+    const dupName = dto.patientName.trim();
+    const dupIdCard = (dto.idCard || '').trim();
+    const dupPhone = (dto.phone || '').trim();
+    if (dupName && (dupIdCard || dupPhone)) {
+      const dupConds = [eq(hisInpatients.patientName, dupName), eq(hisInpatients.status, 'admitted')];
+      if (dupIdCard) dupConds.push(eq(hisInpatients.idCard, dupIdCard));
+      if (dupPhone) dupConds.push(eq(hisInpatients.phone, dupPhone));
+      const [dup] = await this.db
+        .select({ inpatientNo: hisInpatients.inpatientNo })
+        .from(hisInpatients)
+        .where(and(...dupConds))
+        .limit(1);
+      if (dup) {
+        throw new ConflictException(
+          `该患者已在院（住院号 ${dup.inpatientNo}），请勿重复办理入院；换床请走转床/转科`,
+        );
+      }
+    }
+
     // 床位 ID：优先用 UUID，否则按床号 + 科室查找（兼容前端传床号的情况）
     const rawBedId = dto.bedId;
     let safeBedId: string | undefined = safeUuid(rawBedId);
@@ -1815,7 +1837,16 @@ export class HisService implements OnModuleInit {
           await tx.update(hisBeds).set({ status: 'empty' }).where(eq(hisBeds.id, ip.bedId));
         }
         await tx.update(hisBeds).set({ status: 'occupied' }).where(eq(hisBeds.id, dto.toBedId));
-        await tx.update(hisInpatients).set({ bedId: dto.toBedId }).where(eq(hisInpatients.id, id));
+        /* 床位换了科室，患者科室也要跟着走，否则工作台按科室取床位会取不到 */
+        const [targetBed] = await tx
+          .select({ deptId: hisBeds.deptId })
+          .from(hisBeds)
+          .where(eq(hisBeds.id, dto.toBedId))
+          .limit(1);
+        await tx
+          .update(hisInpatients)
+          .set({ bedId: dto.toBedId, ...(targetBed?.deptId ? { currentDeptId: targetBed.deptId } : {}) })
+          .where(eq(hisInpatients.id, id));
       }
       await tx.insert(hisTransfers).values({
         inpatientId: id,
@@ -2558,6 +2589,41 @@ export class HisService implements OnModuleInit {
     if (!row) return null;
     if (row.expiresAt.getTime() < Date.now()) return null;
     return row.adminUsername;
+  }
+
+  /** 心跳校验：token 对应的账号是否仍然存在且未被停用。
+   *  本地端/平板端定时调用，管理员在云端停用账号后，正在使用的那台机器会被立刻踢下线。 */
+  async checkSessionAlive(
+    token: string,
+  ): Promise<{ valid: boolean; code?: string; message?: string }> {
+    if (!token) return { valid: false, code: 'NO_TOKEN', message: '登录已失效，请重新登录' };
+    const username = await this.verifyHisToken(token);
+    if (!username) return { valid: false, code: 'NO_TOKEN', message: '登录已失效，请重新登录' };
+    const [user] = await this.db
+      .select({ isActive: appUsers.isActive })
+      .from(appUsers)
+      .where(or(eq(appUsers.username, username), eq(appUsers.empNo, username)))
+      .limit(1);
+    if (!user) return { valid: false, code: 'ACCOUNT_DELETED', message: '账号已被删除，请联系管理员' };
+    if (user.isActive === false) {
+      return { valid: false, code: 'ACCOUNT_DISABLED', message: '账号已被停用，请联系管理员' };
+    }
+    return { valid: true };
+  }
+
+  /** 按账号（用户名或工号）查询账号可用状态，供本地端心跳使用（本地 token 与云端 token 不同源）。 */
+  async checkAccountStatus(
+    account: string,
+  ): Promise<{ exists: boolean; active: boolean }> {
+    const account0 = String(account || '').trim();
+    if (!account0) return { exists: false, active: false };
+    const [user] = await this.db
+      .select({ isActive: appUsers.isActive })
+      .from(appUsers)
+      .where(or(eq(appUsers.username, account0), eq(appUsers.empNo, account0)))
+      .limit(1);
+    if (!user) return { exists: false, active: false };
+    return { exists: true, active: user.isActive !== false };
   }
 
   // 根据 token 获取当前登录用户信息（用于 auth/me）
@@ -6389,6 +6455,8 @@ export class HisService implements OnModuleInit {
       .limit(safePageSize)
       .offset(offset);
 
+    const extraMap = await this.loadPatientExtras(rows.map((row) => row.patientNo || ''));
+
     const items: PatientItem[] = rows.map((row) => ({
       id: row.id,
       patientNo: row.patientNo || '',
@@ -6404,7 +6472,8 @@ export class HisService implements OnModuleInit {
       patientType: row.patientType ?? undefined,
       status: row.status ?? undefined,
       createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : undefined,
-    }));
+      ...(extraMap.get(row.patientNo || '') || {}),
+    } as PatientItem));
 
     return {
       items,
@@ -6424,6 +6493,7 @@ export class HisService implements OnModuleInit {
     if (!row) {
       throw new NotFoundException('患者不存在');
     }
+    const extraMap = await this.loadPatientExtras([row.patientNo || '']);
     return {
       id: row.id,
       patientNo: row.patientNo || '',
@@ -6439,7 +6509,8 @@ export class HisService implements OnModuleInit {
       patientType: row.patientType ?? undefined,
       status: row.status ?? undefined,
       createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : undefined,
-    };
+      ...(extraMap.get(row.patientNo || '') || {}),
+    } as PatientItem;
   }
 
   // 新增患者
@@ -6492,6 +6563,19 @@ export class HisService implements OnModuleInit {
       );
     }
 
+    /* 医疗组、床位、入院日期等扩展字段 his_patients 没有列，落到 patient_master.extra */
+    const createExtra = this.buildPatientExtra(dto as Record<string, any>);
+    if (Object.keys(createExtra).length > 0) {
+      try {
+        await this.mergePatientExtra(row.patientNo || '', row.name || '', createExtra);
+      } catch (extraErr: unknown) {
+        this.logger.warn(
+          `保存患者扩展信息失败 (patientNo=${row.patientNo}): ` +
+          (extraErr instanceof Error ? extraErr.message : String(extraErr)),
+        );
+      }
+    }
+
     return {
       id: row.id,
       patientNo: row.patientNo || '',
@@ -6507,7 +6591,8 @@ export class HisService implements OnModuleInit {
       patientType: row.patientType ?? undefined,
       status: row.status ?? undefined,
       createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : undefined,
-    };
+      ...createExtra,
+    } as PatientItem;
   }
 
   /**
@@ -6516,6 +6601,72 @@ export class HisService implements OnModuleInit {
    * - 存在则更新基础字段，不存在则插入
    * - 门诊号追加到 outpatientNos 数组（去重）
    */
+  /**
+   * 患者扩展信息（医疗组、床位、入院日期、责任护士等）在云端 his_patients 表里没有对应列，
+   * 统一落到 patient_master.extra（jsonb）。不落这里的直接后果就是：
+   * 前端点保存返回成功，重新加载又变回旧值。
+   */
+  private buildPatientExtra(patch: Record<string, any>): Record<string, any> {
+    const extra: Record<string, any> = {};
+    const keys = [
+      'superiorDoctor', 'attendingDoctor', 'primaryDoctor', 'director', 'primaryNurse',
+      'admissionDate', 'bedNo', 'ward', 'department', 'diagnosis', 'outpatientNo', 'inpatientNo',
+      'patientType', 'idCard', 'birthDate', 'address',
+    ];
+    for (const key of keys) {
+      if (patch[key] !== undefined) extra[key] = patch[key];
+    }
+    const rawExtra = patch.extra;
+    if (rawExtra && typeof rawExtra === 'object') {
+      Object.assign(extra, rawExtra as Record<string, any>);
+    } else if (typeof rawExtra === 'string' && rawExtra.trim()) {
+      try {
+        Object.assign(extra, JSON.parse(rawExtra));
+      } catch {
+        /* 非法 JSON 忽略 */
+      }
+    }
+    return extra;
+  }
+
+  /** 把患者扩展信息浅合并写入 patient_master.extra（保留其它历史字段） */
+  private async mergePatientExtra(patientNo: string, name: string, extra: Record<string, any>): Promise<void> {
+    if (!patientNo || !extra || Object.keys(extra).length === 0) return;
+    const patientKey = `PM_${patientNo}`;
+    const payload = JSON.stringify(extra);
+    await this.db.execute(sql`
+      INSERT INTO patient_master (patient_key, name, outpatient_nos, extra, _updated_at)
+      VALUES (
+        ${patientKey}::varchar,
+        ${name || ''}::varchar,
+        ARRAY[${patientNo}]::text[],
+        ${payload}::jsonb,
+        CURRENT_TIMESTAMP
+      )
+      ON CONFLICT (patient_key) DO UPDATE SET
+        extra = COALESCE(patient_master.extra, '{}'::jsonb) || ${payload}::jsonb,
+        _updated_at = CURRENT_TIMESTAMP
+    `);
+  }
+
+  /** 批量读取患者扩展信息，按 patientNo 归集 */
+  private async loadPatientExtras(patientNos: string[]): Promise<Map<string, Record<string, any>>> {
+    const map = new Map<string, Record<string, any>>();
+    const keys = patientNos.filter(Boolean).map((no) => `PM_${no}`);
+    if (keys.length === 0) return map;
+    const rows = await this.db
+      .select({ patientKey: patientMaster.patientKey, extra: patientMaster.extra })
+      .from(patientMaster)
+      .where(inArray(patientMaster.patientKey, keys));
+    for (const row of rows) {
+      const no = String(row.patientKey || '').replace(/^PM_/, '');
+      if (row.extra && typeof row.extra === 'object') {
+        map.set(no, row.extra as Record<string, any>);
+      }
+    }
+    return map;
+  }
+
   private async syncPatientToMaster(params: {
     patientNo: string;
     name: string;
@@ -6580,18 +6731,41 @@ export class HisService implements OnModuleInit {
     if (patch.patientType !== undefined) updateData.patientType = patch.patientType;
     if (patch.status !== undefined) updateData.status = patch.status;
 
-    if (Object.keys(updateData).length === 0) {
+    const extraPatch = this.buildPatientExtra(patch as Record<string, any>);
+    if (Object.keys(updateData).length === 0 && Object.keys(extraPatch).length === 0) {
       throw new BadRequestException('未提供可更新字段');
     }
 
-    const [row] = await this.db
-      .update(hisPatients)
-      .set(updateData)
-      .where(eq(hisPatients.id, id))
-      .returning();
+    let row: typeof hisPatients.$inferSelect | undefined;
+    if (Object.keys(updateData).length > 0) {
+      [row] = await this.db
+        .update(hisPatients)
+        .set(updateData)
+        .where(eq(hisPatients.id, id))
+        .returning();
+    } else {
+      [row] = await this.db
+        .select()
+        .from(hisPatients)
+        .where(eq(hisPatients.id, id))
+        .limit(1);
+    }
 
     if (!row) {
       throw new NotFoundException('患者不存在');
+    }
+
+    /* 医疗组/床位/入院日期这类字段 his_patients 没有列，落到 patient_master.extra，
+       否则页面保存成功、重新加载又变回旧值。 */
+    if (Object.keys(extraPatch).length > 0) {
+      try {
+        await this.mergePatientExtra(row.patientNo || '', row.name || '', extraPatch);
+      } catch (extraErr: unknown) {
+        this.logger.warn(
+          `保存患者扩展信息失败 (patientNo=${row.patientNo}): ` +
+          (extraErr instanceof Error ? extraErr.message : String(extraErr)),
+        );
+      }
     }
 
     // 同步到 patient_master（失败不影响主流程）
@@ -6628,7 +6802,8 @@ export class HisService implements OnModuleInit {
       patientType: row.patientType ?? undefined,
       status: row.status ?? undefined,
       createdAt: row.createdAt ? new Date(row.createdAt).toISOString() : undefined,
-    };
+      ...extraPatch,
+    } as PatientItem;
   }
 
   // 删除患者（级联删除所有关联数据，事务内完成）
