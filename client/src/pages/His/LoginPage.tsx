@@ -8,14 +8,16 @@ import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { toast } from 'sonner';
 import { Image } from '@client/src/components/ui/image';
+import { loadLastLogin, saveLastLogin } from '@client/src/utils/lastLogin';
 
 export default function LoginPage() {
   const { login, isAuthenticated } = useHisAuth();
   const { hospitalName, hospitalEnName } = useHospitalName();
   const navigate = useNavigate();
   const location = useLocation();
-  const [employeeNo, setEmployeeNo] = useState('');
-  const [password, setPassword] = useState('');
+  /* 上次登录过的账号密码自动填好（只是填写，仍需本人点登录） */
+  const [employeeNo, setEmployeeNo] = useState(() => loadLastLogin().employeeNo);
+  const [password, setPassword] = useState(() => loadLastLogin().password);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -49,6 +51,7 @@ export default function LoginPage() {
     try {
       const success = await login(employeeNo.trim(), password);
       if (success) {
+        saveLastLogin(employeeNo.trim(), password);
         toast.success('登录成功');
         navigate(from, { replace: true });
       } else {

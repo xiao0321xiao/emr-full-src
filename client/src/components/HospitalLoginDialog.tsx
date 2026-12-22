@@ -10,6 +10,7 @@ import {
   DialogDescription,
 } from '@client/src/components/ui/dialog';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
+import { loadLastLogin, saveLastLogin } from '@client/src/utils/lastLogin';
 
 interface HospitalLoginDialogProps {
   open: boolean;
@@ -23,17 +24,19 @@ export default function HospitalLoginDialog({
   onSuccess,
 }: HospitalLoginDialogProps) {
   const { login } = useHisAuth();
-  const [employeeNo, setEmployeeNo] = useState('');
-  const [password, setPassword] = useState('');
+  /* 上次登录过的账号密码自动填好（只是填写，仍需本人点登录） */
+  const [employeeNo, setEmployeeNo] = useState(() => loadLastLogin().employeeNo);
+  const [password, setPassword] = useState(() => loadLastLogin().password);
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // 弹窗关闭时重置表单
+  // 弹窗关闭后回到「上次登录账号密码」的预填状态
   useEffect(() => {
     if (!open) {
-      setEmployeeNo('');
-      setPassword('');
+      const last = loadLastLogin();
+      setEmployeeNo(last.employeeNo);
+      setPassword(last.password);
       setError('');
       setLoading(false);
     }
@@ -56,6 +59,7 @@ export default function HospitalLoginDialog({
     try {
       const success = await login(employeeNo.trim(), password);
       if (success) {
+        saveLastLogin(employeeNo.trim(), password);
         onOpenChange(false);
         onSuccess?.();
       } else {
