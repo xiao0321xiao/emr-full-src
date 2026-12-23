@@ -435,6 +435,8 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
   const [patients, setPatients] = useState<GlobalPatient[]>([]);
   /* 在院住院记录（直接来自 /api/his/inpatients），作为住院患者面板的权威名单 */
   const [admittedRoster, setAdmittedRoster] = useState<GlobalPatient[]>([]);
+  /* 在院名单刷新信号：切回页面/窗口重新聚焦时再拉一次，刚收的患者不用手动刷新页面 */
+  const [rosterTick, setRosterTick] = useState(0);
 
   const iframeRef = useRef<HTMLIFrameElement>(null);
   /* 首页在切换回旧版 HM 编辑器时 iframe 才挂载，首帧消息会丢；先存起来等 onLoad 再发 */
@@ -478,10 +480,13 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
        只按主档筛选会出现「在院患者列表里有人、工作台里未找到匹配患者」。 */
     const loadAdmittedRoster = async () => {
       let mapped: GlobalPatient[] = [];
-      try {
-        const res = await listInpatients({ page: 1, pageSize: 500, status: 'admitted' });
-        const items = (res?.items || []) as Array<Record<string, any>>;
-        mapped = items
+      /* 云端首帧 token/csrf 未就绪时该接口会 401/403 直接抛错，之前只拉一次且吞掉异常，
+         结果住院名单空着不再重试，表现就是「住院 tab 搜不到刚收的患者」。这里退避重试。 */
+      for (let attempt = 0; attempt < 3; attempt += 1) {
+        try {
+          const res = await listInpatients({ page: 1, pageSize: 500, status: 'admitted' });
+          const items = (res?.items || []) as Array<Record<string, any>>;
+          mapped = items
           .filter((it) => it && (it.patientName || it.name))
           .map((it) => {
             const name = String(it.patientName || it.name || '');
@@ -511,13 +516,30 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
               source: 'his' as const,
             } as GlobalPatient;
           });
-      } catch {
-        mapped = [];
+          if (mapped.length > 0 || !alive) break;
+        } catch {
+          mapped = [];
+        }
+        if (!alive) break;
+        await new Promise((resolve) => setTimeout(resolve, 600 * (attempt + 1)));
       }
       if (alive) setAdmittedRoster(mapped);
     };
     void loadAdmittedRoster();
     return () => { alive = false; };
+  }, [rosterTick]);
+
+  /* 回到本页（窗口重新聚焦/可见）时刷新在院名单：刚办理住院的患者立刻能选到 */
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState === 'visible') setRosterTick((t) => t + 1);
+    };
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
   }, []);
 
   useEffect(() => {
@@ -534,18 +556,18 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
         seenIds.add(p.id);
         return true;
       });
-      /* 把「在院住院记录」并进住院名单，避免主档 patientType 为空时住院面板查不到人 */
-      const merged = [...deduped];
-      for (const rp of admittedRoster) {
+      /* 在院患者永远排在前面，且不参与 50 条截断，避免主档人多时住院患者被切掉看不到 */
+      const merged: GlobalPatient[] = [...admittedRoster];
+      for (const p of deduped) {
         const existed = merged.some(
-          (p) =>
-            p.id === rp.id ||
-            (Boolean(rp.inpatientNo) && p.inpatientNo === rp.inpatientNo) ||
-            (p.name === rp.name && String(p.age ?? '') === String(rp.age ?? '')),
+          (rp) =>
+            rp.id === p.id ||
+            (Boolean(p.inpatientNo) && rp.inpatientNo === p.inpatientNo) ||
+            (rp.name === p.name && String(rp.age ?? '') === String(p.age ?? '')),
         );
-        if (!existed) merged.push(rp);
+        if (!existed) merged.push(p);
       }
-      setPatients(merged.slice(0, 50));
+      setPatients(merged.slice(0, 200));
     };
     applyPatients();
     void syncGlobalPatientsFromApi().catch(() => undefined).then(applyPatients);
@@ -1086,7 +1108,24 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
 
   const filteredPatients = useMemo(() => {
     const kw = searchKeyword.trim().toLowerCase();
-    const list = patients.filter((p) => {
+    /* 住院 tab 直接并入「在院住院记录」：即便主档 patientType 缺失、或名单刷新晚到，
+       在院患者也不会从选择面板里消失 */
+    const pool: GlobalPatient[] = patientScope === 'inpatient'
+      ? (() => {
+        const union: GlobalPatient[] = [...admittedRoster];
+        for (const p of patients) {
+          const dup = union.some(
+            (rp) =>
+              rp.id === p.id ||
+              (Boolean(p.inpatientNo) && rp.inpatientNo === p.inpatientNo) ||
+              (rp.name === p.name && String(rp.age ?? '') === String(p.age ?? '')),
+          );
+          if (!dup) union.push(p);
+        }
+        return union;
+      })()
+      : patients;
+    const list = pool.filter((p) => {
       if (patientScope === 'inpatient' && p.patientType !== '住院') return false;
       if (patientScope === 'outpatient' && p.patientType === '住院') return false;
       if (!kw) return true;
@@ -1109,7 +1148,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
       if (cmp !== 0) return cmp;
       return a.name.localeCompare(b.name, 'zh-CN');
     });
-  }, [patients, searchKeyword, patientScope]);
+  }, [patients, admittedRoster, searchKeyword, patientScope]);
 
   /* 右侧列表读的是“编辑器保存”的文书库（emr-docs），与保存动作同一套数据源；
      之前读的是另一套病历接口，所以保存完在列表里永远看不到 */
