@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-Dh_2i4HS.js";import{Jl as t}from"./index-tHgThelw.js";var n=t();function r(){return n.jsx(e,{title:`病理科文书`,docIds:[144,145,146,147],basePath:`/hospital/pacs/pathology-docs`,showCategoryTabs:!1})}export{r as default};

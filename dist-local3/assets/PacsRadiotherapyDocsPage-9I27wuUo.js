@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-Dh_2i4HS.js";import{Jl as t}from"./index-tHgThelw.js";var n=t();function r(){return n.jsx(e,{title:`放疗科文书`,docIds:[158,159,160],basePath:`/hospital/pacs/radiotherapy-docs`,showCategoryTabs:!1})}export{r as default};

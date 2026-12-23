@@ -1,0 +1,1 @@
+import{t as e}from"./ExamModulePage-CPE3ETE2.js";import{Jl as t}from"./index-tHgThelw.js";var n=t();function r(){return n.jsx(e,{requestType:`lab`,departmentName:`检验科`})}export{r as default};

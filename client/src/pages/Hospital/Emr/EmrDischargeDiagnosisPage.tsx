@@ -407,7 +407,7 @@ export default function EmrDischargeDiagnosisPage() {
   .dx-issue-inner { position: relative; z-index: 2; display: inline-block; }
   .dx-doctor-sign { position: relative; z-index: 2; display: flex; align-items: center; width: 100%; }
   .dx-doctor-text { position: relative; z-index: 2; }
-  .dx-seal { position: absolute; width: 42mm !important; height: 42mm !important; max-width: none !important; max-height: none !important; left: 85%; right: auto; top: auto; bottom: -12mm; margin-top: 0; transform: translateX(-50%); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 0; }
+  .dx-seal { position: absolute; width: 42mm !important; height: 42mm !important; max-width: none !important; max-height: none !important; left: 85%; right: auto; top: auto; bottom: -16mm; margin-top: 0; transform: translateX(-50%); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 0; }
   .dx-foot { margin-top: auto; padding-top: 6mm; text-align: center; font-size: 12px; color: #333; letter-spacing: 0.25em; }
 </style></head><body>
 <div class="dx-sheet">
@@ -896,7 +896,7 @@ export default function EmrDischargeDiagnosisPage() {
                 objectFit: 'contain',
                 left: '85%',
                 top: 'auto',
-                bottom: '-12mm',
+                bottom: '-16mm',
                 transform: 'translateX(-50%)',
                 opacity: 0.92,
                 pointerEvents: 'none',

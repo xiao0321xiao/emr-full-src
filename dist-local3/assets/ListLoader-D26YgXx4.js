@@ -1,1 +1,0 @@
-import{Jl as e,Un as t}from"./index-BxhBeTGx.js";var n=e(),r=({text:e=`加载中...`})=>n.jsxs(`div`,{className:`py-12 flex flex-col items-center gap-2`,children:[n.jsx(t,{className:`w-6 h-6 text-blue-500`}),n.jsx(`span`,{className:`text-sm text-slate-400`,children:e})]});export{r as t};

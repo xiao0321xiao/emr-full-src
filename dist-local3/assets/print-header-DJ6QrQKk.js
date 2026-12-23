@@ -1,0 +1,1 @@
+import{r as e,t}from"./DocumentPrintHeader-BGkg88sU.js";var n=`奶龙国奶蛙市第一人民医院`,r=`NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL`,i=t,a=t;function o(t){let{emblemUrl:i,hospitalName:a=n,hospitalEn:o=r,title:s,showDivider:c=!0}=t;return e({emblemUrl:i,hospitalName:a,hospitalEnName:o,title:s,showDivider:c})}export{o as a,i,n,a as r,r as t};

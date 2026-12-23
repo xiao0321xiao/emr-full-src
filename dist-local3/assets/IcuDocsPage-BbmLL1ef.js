@@ -1,1 +1,0 @@
-import{t as e}from"./CategoryDocList-BDsN9h_L.js";import{Jl as t}from"./index-BxhBeTGx.js";var n=t();function r(){return n.jsx(e,{title:`重症监护文书`,docIds:[168,169,170,171,172,173],basePath:`/hospital/icu/docs`,showCategoryTabs:!1})}export{r as default};

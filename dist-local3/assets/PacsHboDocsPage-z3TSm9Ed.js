@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-Dh_2i4HS.js";import{Jl as t}from"./index-tHgThelw.js";var n=t();function r(){return n.jsx(e,{title:`高压氧文书`,docIds:[167],basePath:`/hospital/pacs/hbo-docs`,showCategoryTabs:!1})}export{r as default};
