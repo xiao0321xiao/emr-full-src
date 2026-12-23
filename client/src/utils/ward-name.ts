@@ -11,6 +11,8 @@
  * 注意：门诊科室不加病区后缀
  */
 
+import { PSY_WARD_ORDER } from '@client/src/utils/ward-order';
+
 /** 中文数字 0-99 */
 const CN_NUMBERS = [
   '零', '一', '二', '三', '四', '五', '六', '七', '八', '九',
@@ -118,7 +120,7 @@ const DEPT_WARD_MAP: Record<string, number> = {
 export function generateWardName(deptName: string, wardIndex: number): string {
   if (!deptName) return '';
   if (deptName === '精神病学科') {
-    const psyWards = ['临床心理一病区', '临床心理二病区', '临床心理三病区', '临床心理四病区', '精神病学科一病区', '精神病学科二病区'];
+    const psyWards = PSY_WARD_ORDER;
     return psyWards[wardIndex - 1] || '';
   }
   const cnNum = numberToChinese(wardIndex);

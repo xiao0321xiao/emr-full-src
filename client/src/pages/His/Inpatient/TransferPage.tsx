@@ -10,6 +10,7 @@ import { BedSelect } from '@client/src/components/selectors';
 import type { BedItem } from '@client/src/data/beds';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { Textarea } from '@client/src/components/ui/textarea';
+import { wardRank } from '@client/src/utils/ward-order';
 
 /* 云端科室表把病区也建成科室，命名形如“精神病学科·临床心理一病区”。
    页面按三段取值：科室 = “·”前的父级名；病区 = “·”后的病区名；床位 = 挂在该病区科室下的床位。 */
@@ -27,12 +28,6 @@ const splitDeptName = (name: string): { parent: string; sub: string } => {
   return { parent: raw, sub: '' };
 };
 const CN_NUM = ['一', '二', '三', '四', '五', '六', '七', '八', '九', '十'];
-const wardOrder = (name: string): number => {
-  for (let i = 0; i < CN_NUM.length; i++) {
-    if (name.includes(`${CN_NUM[i]}病区`)) return i;
-  }
-  return 99;
-};
 
 interface DeptOption { id: string; name: string; }
 interface WardOption { id: string; name: string; fullName: string; }
@@ -175,7 +170,7 @@ export default function TransferPage() {
         name: parts.sub || String(dept.name),
         fullName: String(dept.name),
       }))
-      .sort((a, b) => wardOrder(a.name) - wardOrder(b.name));
+      .sort((a, b) => wardRank(a.name) - wardRank(b.name));
 
   const matchWardForPatient = (ip: HisInpatient, parentName: string): WardOption | undefined => {
     const list = buildWardOptions(parentName);
@@ -242,7 +237,7 @@ export default function TransferPage() {
         name: parts.sub || String(dept.name),
         fullName: String(dept.name),
       }))
-      .sort((a, b) => wardOrder(a.name) - wardOrder(b.name));
+      .sort((a, b) => wardRank(a.name) - wardRank(b.name));
     setWardOptions(list);
   }, [departments, selectedDeptName]);
 
@@ -282,7 +277,7 @@ export default function TransferPage() {
           const names = Array.from(new Set(beds.map((b) => String(b.ward || '').trim()).filter(Boolean)));
           setWardOptions(
             names
-              .sort((a, b) => wardOrder(a) - wardOrder(b))
+              .sort((a, b) => wardRank(a) - wardRank(b))
               .map((w) => ({ id: toDeptId, name: w, fullName: w })),
           );
         }

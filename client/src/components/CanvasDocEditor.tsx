@@ -1034,6 +1034,52 @@ function replaceControlTokens(instance: Editor) {
   return changed;
 }
 
+/** 文书里剩下的单个空心方框（□ / ☐ / ▢）统一换成编辑器原生复选框：
+    点击即打勾、再点取消，打印和导出图片都带勾，与工具栏「插入复选框」完全同一种元素。 */
+function convertSquaresToCheckbox(instance: Editor): boolean {
+  let changed = false;
+  const data = instance.command.getValue().data;
+  const walk = (list: any[]) => {
+    for (let i = 0; i < list.length; i += 1) {
+      const el: any = list[i];
+      if (!el) continue;
+      if (Array.isArray(el.trList)) {
+        for (const tr of el.trList) {
+          for (const td of tr.tdList || []) {
+            if (Array.isArray(td.valueList)) walk(td.valueList);
+          }
+        }
+        continue;
+      }
+      if (Array.isArray(el.valueList)) {
+        walk(el.valueList);
+        continue;
+      }
+      /* 只处理纯文本元素，控件/图片/表格/已有复选框一律跳过 */
+      if (el.type && el.type !== ElementType.TEXT) continue;
+      const text = String(el.value || '');
+      if (!/[□☐▢]/.test(text)) continue;
+      const parts = text.split(/([□☐▢])/);
+      const repl: any[] = [];
+      for (const part of parts) {
+        if (!part) continue;
+        if (/^[□☐▢]$/.test(part)) {
+          repl.push({ value: '', type: ElementType.CHECKBOX, checkbox: { value: false } });
+        } else {
+          repl.push({ ...el, value: part });
+        }
+      }
+      if (!repl.length) continue;
+      list.splice(i, 1, ...repl);
+      i += repl.length - 1;
+      changed = true;
+    }
+  };
+  walk(data.main || []);
+  if (changed) instance.command.executeSetValue({ main: data.main });
+  return changed;
+}
+
 /** 诊断证明公章：canvas-editor 不支持 HTML 绝对定位，改用图片浮动到日期文字中心。 */
 function floatHospitalStamp(instance: Editor) {
   let tries = 0;
@@ -1073,6 +1119,8 @@ function injectMeasureControls(instance: Editor) {
     tries += 1;
     try {
       const changed = replaceControlTokens(instance);
+      /* 单个 □ / ☐ 小方框同样换成原生可勾选复选框（点一下打勾，再点取消） */
+      convertSquaresToCheckbox(instance);
       if (!changed && tries < 12) window.setTimeout(run, 120);
     } catch (err) {
       if (tries < 12) window.setTimeout(run, 150);

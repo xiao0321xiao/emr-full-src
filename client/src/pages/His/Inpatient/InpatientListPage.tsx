@@ -48,6 +48,7 @@ import { DoctorSelect, DepartmentSelect, BedSelect } from '@client/src/component
 import type { Doctor } from '@client/src/data/doctors';
 import { enrichDiagnosisText } from '@client/src/data/icd-search';
 import { generateWardName } from '@client/src/utils/ward-name';
+import { wardRank } from '@client/src/utils/ward-order';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 
 const getGenderDisplay = (g: string | undefined): string => {
@@ -444,10 +445,12 @@ export default function InpatientListPage() {
     const deptName = departments.find((d) => d.id === assignDeptId)?.name;
     if (deptName) {
       const wards: { id: string; name: string }[] = [];
-      for (let i = 1; i <= 5; i++) {
+      for (let i = 1; i <= 6; i++) {
         const wardName = generateWardName(deptName, i);
+        if (!wardName) continue;
         wards.push({ id: wardName, name: wardName });
       }
+      wards.sort((a, b) => wardRank(a.name) - wardRank(b.name));
       setAssignWardOptions(wards);
     } else {
       setAssignWardOptions([]);

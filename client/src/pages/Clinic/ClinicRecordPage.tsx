@@ -12,6 +12,7 @@ import { ArrowLeft, Printer, Download, AlertCircle, AlertTriangle, LogIn, Edit3,
 import { getRecordById, saveRecord, deleteRecord, readScaleSelfKeys, applyScaleSelfKeys, DEPARTMENTS, type ClinicRecord, type TreatmentPlanItem, migrateSpecialtyExamsToAuxiliary, decodeAuxExamScalesFromText, extractScaleKeysFromText } from '@client/src/data/clinic';
 import { scales, SCALE_LIST_FOR_EXAM, getScaleAssessor, SCALE_ASSESSOR_LABEL } from '@client/src/data/scales';
 import { calculateScore } from '@client/src/utils/scoring';
+import { PSY_WARD_ORDER } from '@client/src/utils/ward-order';
 import { generateDocText } from '@client/src/utils/ai-doc-writer';
 import { useCustomDiagnoses } from '@client/src/hooks/use-custom-diagnoses';
 import type { ClinicAssessmentResult } from '@shared/api.interface';
@@ -371,8 +372,7 @@ const ClinicRecordPage = () => {
     return Array.from(new Set(names.filter(Boolean)));
   }, [record?.department, record?.departments]);
   const certWardOptions = useMemo(() => ([
-    '精神科一病区', '精神科二病区', '精神科三病区', '精神科四病区', '精神科五病区', '精神科六病区',
-    '临床心理一病区', '临床心理二病区', '临床心理三病区', '临床心理四病区',
+    ...PSY_WARD_ORDER,
   ]), []);
   const certDiagnosisOptions = useMemo(() => Array.from(new Set([
     ...(record?.diagnoses || []).map((item) => String(item?.displayName || item?.customName || '').trim()),
