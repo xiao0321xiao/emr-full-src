@@ -1,1 +1,0 @@
-import{t as e}from"./CategoryDocList-BDsN9h_L.js";import{Jl as t}from"./index-BxhBeTGx.js";var n=t();function r(){return n.jsx(e,{title:`内镜中心文书`,docIds:[161,162],basePath:`/hospital/pacs/endoscopy-docs`,showCategoryTabs:!1})}export{r as default};

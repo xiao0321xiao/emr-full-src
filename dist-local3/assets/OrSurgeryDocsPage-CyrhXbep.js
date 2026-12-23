@@ -1,1 +1,0 @@
-import{t as e}from"./CategoryDocList-BDsN9h_L.js";import{Jl as t}from"./index-BxhBeTGx.js";var n=t();function r(){return n.jsx(e,{title:`手术麻醉文书`,categories:[`手术麻醉`],basePath:`/hospital/or/surgery-docs`,showCategoryTabs:!1})}export{r as default};
