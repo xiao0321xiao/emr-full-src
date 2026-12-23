@@ -38,6 +38,7 @@ import {
   DOCUMENT_HEADER_CSS,
 } from '@client/src/components/print/DocumentPrintHeader';
 import { escapePrintHtml, printDocument } from './utils/print-utils';
+import { formatDiagnosisNumbered } from '@client/src/utils/diagnosis-text';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import hospitalSeal from '@client/src/assets/business-seal.png';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -160,7 +161,7 @@ function buildEmpty(patient: Patient | null): DiagnosisData {
     inpatientNo: patient?.inpatientNo || '',
     admissionAt: patient?.admissionDate || '',
     dischargeAt: patient?.dischargeDate || '',
-    diagnosis: patient?.diagnosis || '',
+    diagnosis: formatDiagnosisNumbered(patient?.diagnosis),
     advice: DEFAULT_ADVICE,
     doctorName: '',
     issueDate: formatIssueDate(),
@@ -179,13 +180,21 @@ function cleanDxText(value?: string): string {
     .trim();
 }
 
-/** 出院诊断、出院医嘱逐行加「1. 2. 3.」序号；已有旧序号先去掉，避免重复。 */
+/** 出院医嘱等自由文本逐行加「1. 2. 3.」序号；已有旧序号先去掉，避免重复。 */
 function withSerialNumbers(value?: string): string {
   const lines = cleanDxText(value)
     .split('\n')
     .map((line) => line.replace(/^\s*\d+\s*[.、)]\s*/, '').trim())
     .filter(Boolean);
   return lines.map((line, i) => `${i + 1}. ${line}`).join('\n');
+}
+
+/**
+ * 出院诊断：每个疾病单独一行并加序号。
+ * 历史上多个疾病可能用顿号串成一行（如 A、B、C），这里一并拆开逐条编号。
+ */
+function numberedDiagnosis(value?: string): string {
+  return formatDiagnosisNumbered(cleanDxText(value));
 }
 
 export default function EmrDischargeDiagnosisPage() {
@@ -288,10 +297,11 @@ export default function EmrDischargeDiagnosisPage() {
         inpatientNo: pickSaved('inpatientNo'),
         admissionAt: pickSaved('admissionAt'),
         dischargeAt: pickSaved('dischargeAt'),
-        diagnosis:
+        diagnosis: formatDiagnosisNumbered(
           (typeof savedRaw.diagnosis === 'string' && savedRaw.diagnosis.trim()) ||
-          (typeof savedRaw.content === 'string' && savedRaw.content.trim()) ||
-          base.diagnosis,
+            (typeof savedRaw.content === 'string' && savedRaw.content.trim()) ||
+            base.diagnosis
+        ),
         advice: pickSaved('advice') || base.advice,
         doctorName: pickSaved('doctorName') || currentDoctorName,
         issueDate: pickSaved('issueDate') || base.issueDate,
@@ -397,7 +407,7 @@ export default function EmrDischargeDiagnosisPage() {
   .dx-issue-inner { position: relative; z-index: 2; display: inline-block; }
   .dx-doctor-sign { position: relative; z-index: 2; display: flex; align-items: center; width: 100%; }
   .dx-doctor-text { position: relative; z-index: 2; }
-  .dx-seal { position: absolute; width: 42mm !important; height: 42mm !important; max-width: none !important; max-height: none !important; left: 85%; right: auto; top: 100%; bottom: auto; margin-top: 3mm; transform: translateX(-50%); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 0; }
+  .dx-seal { position: absolute; width: 42mm !important; height: 42mm !important; max-width: none !important; max-height: none !important; left: 85%; right: auto; top: auto; bottom: -12mm; margin-top: 0; transform: translateX(-50%); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 0; }
   .dx-foot { margin-top: auto; padding-top: 6mm; text-align: center; font-size: 12px; color: #333; letter-spacing: 0.25em; }
 </style></head><body>
 <div class="dx-sheet">
@@ -426,7 +436,7 @@ export default function EmrDischargeDiagnosisPage() {
     </tr>
     <tr>
       <td colspan="10" class="dx-body-cell">
-        <div class="dx-line">出院诊断：${escapePrintHtml(withSerialNumbers(form.diagnosis))}</div>
+        <div class="dx-line">出院诊断：${escapePrintHtml(numberedDiagnosis(form.diagnosis))}</div>
         <div class="dx-line" style="margin-top:5mm;">出院医嘱：${escapePrintHtml(withSerialNumbers(form.advice))}</div>
       </td>
     </tr>
@@ -683,7 +693,7 @@ export default function EmrDischargeDiagnosisPage() {
                     <div className="flex items-start gap-0">
                       <div className="shrink-0 pt-[1px]">出院诊断：</div>
                       {preview ? (
-                        <span className="min-w-0 flex-1 whitespace-pre-wrap">{withSerialNumbers(form.diagnosis)}</span>
+                        <span className="min-w-0 flex-1 whitespace-pre-wrap">{numberedDiagnosis(form.diagnosis)}</span>
                       ) : (
                         <>
                           <textarea value={form.diagnosis} onChange={(e) => update('diagnosis', e.target.value)} rows={5} placeholder="在冒号后直接输入，或点右侧“选诊断”" className="min-h-[110px] min-w-0 flex-1 resize-y bg-transparent px-1 text-[14px] leading-[2] outline-none" />
@@ -871,7 +881,7 @@ export default function EmrDischargeDiagnosisPage() {
               </tr>
             </tbody>
           </table>
-          {/* 印章：挂在整张表格上定位，居中于「签发日期」列（列宽 70%→100%，中线 85%），落在表格下方 */}
+          {/* 印章：水平居中于「签发日期」列（列宽 70%→100%，中线 85%），垂直压在签发日期这一行上 */}
           {sealOn && (
             <img
               src={hospitalSeal}
@@ -885,8 +895,8 @@ export default function EmrDischargeDiagnosisPage() {
                 maxHeight: 'none',
                 objectFit: 'contain',
                 left: '85%',
-                top: '100%',
-                marginTop: '3mm',
+                top: 'auto',
+                bottom: '-12mm',
                 transform: 'translateX(-50%)',
                 opacity: 0.92,
                 pointerEvents: 'none',

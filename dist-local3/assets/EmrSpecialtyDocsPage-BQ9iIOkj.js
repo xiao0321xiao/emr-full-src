@@ -1,1 +1,0 @@
-import{t as e}from"./CategoryDocList-4otQZAqA.js";import{Jl as t}from"./index-hGoa_DS4.js";var n=t();function r(){return n.jsx(e,{title:`专科记录`,categories:[`专科记录`],basePath:`/hospital/emr/specialty-docs`,showCategoryTabs:!1})}export{r as default};

@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-BDsN9h_L.js";import{Jl as t}from"./index-BxhBeTGx.js";var n=t();function r(){return n.jsx(e,{title:`住院病案文书`,categories:[`住院病案`],basePath:`/hospital/emr/inpatient-docs`,showCategoryTabs:!1})}export{r as default};

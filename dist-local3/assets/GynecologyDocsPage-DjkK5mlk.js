@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-BDsN9h_L.js";import{Jl as t}from"./index-BxhBeTGx.js";var n=t();function r(){return n.jsx(e,{title:`妇产科文书`,docIds:[264],basePath:`/hospital/gynecology/docs`,showCategoryTabs:!1})}export{r as default};

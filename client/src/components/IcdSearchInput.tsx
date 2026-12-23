@@ -2,6 +2,7 @@ import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Search, X, ChevronUp, ChevronDown, Star, Trash2, Edit3, Check } from 'lucide-react';
 import { searchIcd, loadIcd10, loadIcd11, getIcd10Entries, getIcd11Entries, type IcdEntry } from '@client/src/data/icd-search';
+import { splitDiagnosisEntries } from '@client/src/utils/diagnosis-text';
 
 // ICD-10/11 编码搜索选择器组件
 // 用途：在诊断录入时，通过疾病名或 ICD 编码快速检索并选择诊断条目
@@ -29,7 +30,8 @@ interface DiagnosisItem {
 // 主诊断规则：第一条（编号 1. 开头）被标记为 isPrimary=true，用于列表高亮和排序时的位置保持
 function parseDiagnosisText(text: string): DiagnosisItem[] {
   if (!text.trim()) return [];
-  const lines = text.split('\n').filter((line) => line.trim().length > 0);
+  // 兼容旧数据：多个诊断曾被顿号/分号串成一行，这里先拆成独立条目
+  const lines = splitDiagnosisEntries(text);
   const seen = new Set<string>();
   const items: DiagnosisItem[] = [];
   for (let i = 0; i < lines.length; i++) {
