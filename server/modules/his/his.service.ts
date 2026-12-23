@@ -1826,12 +1826,18 @@ export class HisService implements OnModuleInit {
     const ip = await this.getInpatient(id);
     await this.db.transaction(async (tx) => {
       if (dto.type === 'dept_transfer' && dto.toDeptId) {
+        /* 转科同时选了目标床位时，必须把床位一起落库：
+           旧逻辑无条件把 bedId 置空，导致云端住院记录科室有了、床位一直为空，
+           住院工作台/病案首页显示不出病区与床号 */
         await tx.update(hisInpatients).set({
           currentDeptId: dto.toDeptId,
-          bedId: null,
+          bedId: dto.toBedId || null,
         }).where(eq(hisInpatients.id, id));
         if (ip.bedId) {
           await tx.update(hisBeds).set({ status: 'empty' }).where(eq(hisBeds.id, ip.bedId));
+        }
+        if (dto.toBedId && dto.toBedId !== ip.bedId) {
+          await tx.update(hisBeds).set({ status: 'occupied' }).where(eq(hisBeds.id, dto.toBedId));
         }
       }
       if (dto.type === 'bed_transfer' && dto.toBedId) {
