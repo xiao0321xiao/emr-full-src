@@ -73,7 +73,7 @@ import {
   type GlobalPatient,
 } from '@client/src/utils/patient-store';
 import { toast } from 'sonner';
-import { listDocumentRecords, listUsers } from '@client/src/api/his';
+import { listDocumentRecords, listUsers, listInpatients } from '@client/src/api/his';
 import { listDocRecords, deleteDocRecord } from '@client/src/api/emr-docs';
 import { searchAssessments } from '@client/src/api';
 import { aiChat, getAiHealth, type AiMessage } from '@client/src/api/ai';
@@ -433,6 +433,8 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
     new Set(['inpatient', 'admission', 'course', 'surgery', 'discharge', 'nursing'])
   );
   const [patients, setPatients] = useState<GlobalPatient[]>([]);
+  /* 在院住院记录（直接来自 /api/his/inpatients），作为住院患者面板的权威名单 */
+  const [admittedRoster, setAdmittedRoster] = useState<GlobalPatient[]>([]);
 
   const iframeRef = useRef<HTMLIFrameElement>(null);
   /* 首页在切换回旧版 HM 编辑器时 iframe 才挂载，首帧消息会丢；先存起来等 onLoad 再发 */
@@ -471,6 +473,54 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
   const topBarHeight = 56;
 
   useEffect(() => {
+    let alive = true;
+    /* 住院面板改为以「在院住院记录」为准：患者主档的 patientType 在云端可能为空，
+       只按主档筛选会出现「在院患者列表里有人、工作台里未找到匹配患者」。 */
+    const loadAdmittedRoster = async () => {
+      let mapped: GlobalPatient[] = [];
+      try {
+        const res = await listInpatients({ page: 1, pageSize: 500, status: 'admitted' });
+        const items = (res?.items || []) as Array<Record<string, any>>;
+        mapped = items
+          .filter((it) => it && (it.patientName || it.name))
+          .map((it) => {
+            const name = String(it.patientName || it.name || '');
+            const pid = String(it.patientId || it.patient_id || '');
+            const ward = String(it.ward || it.currentDeptName || it.department || '');
+            return {
+              id: pid || `ip_${String(it.id || name)}`,
+              patientNo: String(it.patientNo || ''),
+              inpatientNo: String(it.inpatientNo || ''),
+              inpatientNos: [String(it.inpatientNo || '')].filter(Boolean),
+              outpatientNo: '',
+              outpatientNos: [],
+              admissions: [],
+              name,
+              gender: String(it.gender || ''),
+              age: it.age ?? '',
+              phone: String(it.phone || ''),
+              idCard: String(it.idCard || it.id_card || ''),
+              address: String(it.address || ''),
+              department: String(it.currentDeptName || it.department || ''),
+              ward,
+              bedNo: String(it.bedNo || ''),
+              patientType: '住院' as const,
+              diagnosis: String(it.diagnosis || ''),
+              status: it.status,
+              admissionDate: String(it.admissionDate || ''),
+              source: 'his' as const,
+            } as GlobalPatient;
+          });
+      } catch {
+        mapped = [];
+      }
+      if (alive) setAdmittedRoster(mapped);
+    };
+    void loadAdmittedRoster();
+    return () => { alive = false; };
+  }, []);
+
+  useEffect(() => {
     const applyPatients = () => {
       const pts = readPatients();
       const ipPts = pts.filter((p) => p.patientType === '住院');
@@ -484,11 +534,22 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
         seenIds.add(p.id);
         return true;
       });
-      setPatients(deduped.slice(0, 20));
+      /* 把「在院住院记录」并进住院名单，避免主档 patientType 为空时住院面板查不到人 */
+      const merged = [...deduped];
+      for (const rp of admittedRoster) {
+        const existed = merged.some(
+          (p) =>
+            p.id === rp.id ||
+            (Boolean(rp.inpatientNo) && p.inpatientNo === rp.inpatientNo) ||
+            (p.name === rp.name && String(p.age ?? '') === String(rp.age ?? '')),
+        );
+        if (!existed) merged.push(rp);
+      }
+      setPatients(merged.slice(0, 50));
     };
     applyPatients();
     void syncGlobalPatientsFromApi().catch(() => undefined).then(applyPatients);
-  }, []);
+  }, [admittedRoster]);
 
   useEffect(() => {
     let alive = true;
