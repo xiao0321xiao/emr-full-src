@@ -63,6 +63,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { stripIcdCodeFromText, normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
 import { formatAge } from '@shared/utils/age';
 import { generateWardName } from '@client/src/utils/ward-name';
+import { wardRank } from '@client/src/utils/ward-order';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import stampImg from '@client/src/assets/hospital-stamp.png';
 import { Image } from '@client/src/components/ui/image';
@@ -648,8 +649,9 @@ export default function AdmissionPage() {
     const deptName = departments.find((d) => d.id === selectedDeptId)?.name;
     if (deptName) {
       const wards: { id: string; name: string; totalBeds: number; availableBeds: number }[] = [];
-      for (let i = 1; i <= 5; i++) {
+      for (let i = 1; i <= 6; i++) {
         const wardName = generateWardName(deptName, i);
+        if (!wardName) continue;
         wards.push({
           id: `${deptName}-${i}`,
           name: wardName,
@@ -657,6 +659,8 @@ export default function AdmissionPage() {
           availableBeds: 0,
         });
       }
+      /* 病区顺序统一：精神病学科一、二病区 → 临床心理一~四病区 → 其他按名称 */
+      wards.sort((a, b) => wardRank(a.name) - wardRank(b.name));
       setWardOptions(wards);
     } else {
       setWardOptions([]);
@@ -686,7 +690,7 @@ export default function AdmissionPage() {
         }
         setWardOptions(
           Array.from(wardMap.entries())
-            .sort(([a], [b]) => a.localeCompare(b, 'zh-CN'))
+            .sort(([a], [b]) => wardRank(a) - wardRank(b) || a.localeCompare(b, 'zh-CN'))
             .map(([name, stat]) => ({
               id: name,
               name,

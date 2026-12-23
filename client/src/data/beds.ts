@@ -2,6 +2,8 @@
 // 床位数据统一由 HIS 后端提供；本文件只定义类型与科室→病区命名规则
 // 命名规则：科室 → 科室全名 + 中文数字 + 病区（如精神科 → 精神科一病区、精神科二病区...）
 
+import { PSY_WARD_ORDER } from '@client/src/utils/ward-order';
+
 export type BedStatus = 'empty' | 'occupied' | 'reserved' | 'cleaning' | 'maintenance';
 export type BedType = 'general' | 'icu' | 'vip' | 'isolation' | 'single' | 'double';
 
@@ -224,7 +226,8 @@ function numberToChinese(num: number): string {
  */
 export function getWardsByDepartment(department: string): string[] {
   if (department === '精神病学科') {
-    return ['临床心理一病区', '临床心理二病区', '临床心理三病区', '临床心理四病区', '精神病学科一病区', '精神病学科二病区'];
+    /* 统一顺序：精神病学科一病区、二病区 → 临床心理一~四病区 */
+    return [...PSY_WARD_ORDER];
   }
   const dept = INPATIENT_DEPARTMENTS.find((d) => d.name === department);
   if (!dept || dept.wards <= 0) return [];

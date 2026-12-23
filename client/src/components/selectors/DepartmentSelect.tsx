@@ -6,6 +6,7 @@ import {
   DEPT_ALIAS_GROUPS,
 } from '@client/src/data/departments-extra';
 import { useDepartmentSearch } from '@client/src/hooks/useHospitalData';
+import { sortWardList } from '@client/src/utils/ward-order';
 import type { HisDepartment } from '@shared/api.interface';
 
 interface DepartmentSelectBaseProps {
@@ -76,10 +77,12 @@ export function DepartmentSelect(props: DepartmentSelectProps) {
         seenNames.add(name);
       }
       const psyIndex = list.findIndex((d) => d.name === '精神病学科' || d.code === 'PSYCH');
+      /* 病区顺序统一：精神病学科一病区、二病区 → 临床心理一~四病区 → 其他病区 */
+      const sortedWards = sortWardList(extraWards);
       if (psyIndex >= 0) {
-        list = [...list.slice(0, psyIndex + 1), ...extraWards, ...list.slice(psyIndex + 1)];
+        list = [...list.slice(0, psyIndex + 1), ...sortedWards, ...list.slice(psyIndex + 1)];
       } else {
-        list = [...extraWards, ...list];
+        list = [...sortedWards, ...list];
       }
       return list;
     }
