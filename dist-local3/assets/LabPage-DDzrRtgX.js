@@ -1,1 +1,0 @@
-import{t as e}from"./ExamModulePage-CQaXzuxS.js";import{Jl as t}from"./index-hGoa_DS4.js";var n=t();function r(){return n.jsx(e,{requestType:`lab`,departmentName:`检验科`})}export{r as default};

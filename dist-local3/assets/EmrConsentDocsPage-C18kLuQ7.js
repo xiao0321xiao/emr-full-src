@@ -1,1 +1,0 @@
-import{t as e}from"./CategoryDocList-4otQZAqA.js";import{Jl as t}from"./index-hGoa_DS4.js";var n=t();function r(){return n.jsx(e,{title:`知情同意书`,categories:[`知情同意书`],basePath:`/hospital/emr/consent-docs`,showCategoryTabs:!1})}export{r as default};

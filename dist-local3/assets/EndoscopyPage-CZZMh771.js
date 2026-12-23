@@ -1,0 +1,1 @@
+import{t as e}from"./ExamModulePage-CBHzT89q.js";import{Jl as t}from"./index-BxhBeTGx.js";var n=t();function r(){return n.jsx(e,{requestType:`endoscopy`,departmentName:`内镜室`})}export{r as default};

@@ -11,6 +11,7 @@ import type { BedItem } from '@client/src/data/beds';
 import SearchableSelect from '@client/src/components/SearchableSelect';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { wardRank } from '@client/src/utils/ward-order';
+import { formatDiagnosisNumbered } from '@client/src/utils/diagnosis-text';
 
 /* 云端科室表把病区也建成科室，命名形如“精神病学科·临床心理一病区”。
    页面按三段取值：科室 = “·”前的父级名；病区 = “·”后的病区名；床位 = 挂在该病区科室下的床位。 */
@@ -204,7 +205,7 @@ export default function TransferPage() {
     setSelectedInpatient(ip);
     applyCurrentLocation(ip);
     setReason('');
-    setDiagnosis(ip.diagnosis || '');
+    setDiagnosis(formatDiagnosisNumbered(ip.diagnosis || ''));
     setHandoverRecord('');
     setError('');
     setSuccessMsg('');
