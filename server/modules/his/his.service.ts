@@ -1609,7 +1609,9 @@ export class HisService implements OnModuleInit {
           currentDeptName: row.deptName ?? '',
           admittingDeptName: row.deptName ?? '',
           bedNo: row.bedNo ?? '',
-          ward: row.ward ?? '',
+          /* 未指定床位时病区退回当前科室名：云端住院记录常没有 bed_id，
+             只靠 beds.ward 会得到空病区，住院工作台/病案首页就不显示病区 */
+          ward: row.ward ?? row.deptName ?? '',
         } as HisInpatient;
       }),
       total: Number(total),
