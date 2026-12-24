@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, desc, and, or, ilike, count, inArray, sql, isNull } from 'drizzle-orm';
-import { clinicRecords, hisPatients, hisExaminationRequests, customDiagnoses, appSettings } from '@server/database/schema';
+import { clinicRecords, hisPatients, hisExaminationRequests, customDiagnoses, appSettings, appUsers } from '@server/database/schema';
 import type {
   CreateClinicRecordRequest,
   UpdateClinicRecordRequest,
@@ -1207,6 +1207,48 @@ export class ClinicService {
   /** 自定义诊断的 ICD 编码存在 app_settings 的 JSON 里（id -> 编码），避免改表结构 */
   private static readonly CUSTOM_DIAG_CODE_KEY = 'clinic_custom_diagnosis_codes';
 
+  /** 本院常用自定义诊断（首次访问自动补进字典，已有同名则不重复） */
+  private static readonly PRESET_CUSTOM_DIAGNOSES: Array<{ name: string; code: string }> = [
+    { name: '欠操综合症', code: 'JB9178' },
+  ];
+
+  private async ensurePresetCustomDiagnoses(): Promise<void> {
+    for (const preset of ClinicService.PRESET_CUSTOM_DIAGNOSES) {
+      try {
+        const existed = await this.db
+          .select()
+          .from(customDiagnoses)
+          .where(and(eq(customDiagnoses.name, preset.name), isNull(customDiagnoses.deletedAt)))
+          .limit(1);
+        if (existed.length === 0) {
+          const [row] = await this.db
+            .insert(customDiagnoses)
+            .values({
+              name: preset.name,
+              department: null,
+              createdBy: 'system',
+              updatedBy: 'system',
+            } as typeof customDiagnoses.$inferInsert)
+            .returning();
+          const codes = await this.readCodeMap();
+          codes[row.id] = preset.code;
+          await this.writeCodeMap(codes);
+        } else {
+          const row = existed[0];
+          const codes = await this.readCodeMap();
+          /* 预设诊断的编码以代码里的为准：用户改过编码后这里会覆盖回去，
+             保证 "欠操综合症 = JB9178" 在所有端一致 */
+          if (codes[row.id] !== preset.code) {
+            codes[row.id] = preset.code;
+            await this.writeCodeMap(codes);
+          }
+        }
+      } catch {
+        /* 预设补录失败不影响主流程 */
+      }
+    }
+  }
+
   private async readCodeMap(): Promise<Record<string, string>> {
     try {
       const rows = await this.db
@@ -1242,6 +1284,7 @@ export class ClinicService {
   }
 
   async listCustomDiagnoses(department?: string): Promise<CustomDiagnosis[]> {
+    await this.ensurePresetCustomDiagnoses();
     const conditions = [isNull(customDiagnoses.deletedAt)];
     if (department) {
       conditions.push(eq(customDiagnoses.department, department));
@@ -1252,14 +1295,37 @@ export class ClinicService {
       .where(and(...conditions))
       .orderBy(desc(customDiagnoses.updatedAt));
     const codes = await this.readCodeMap();
+    const creatorNames = await this.resolveUserNames(rows.map((r) => r.createdBy));
     return rows.map((row: typeof customDiagnoses.$inferSelect): CustomDiagnosis => ({
       id: row.id,
       name: row.name,
       department: row.department ?? undefined,
       code: codes[row.id] || undefined,
+      createdBy: row.createdBy ?? undefined,
+      createdByName: row.createdBy ? creatorNames[row.createdBy] : undefined,
       createdAt: row.createdAt ? row.createdAt.toISOString() : '',
       updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
     }));
+  }
+
+  /** 自定义诊断添加人 id -> 姓名（用于后台数据管理显示"哪位医生添加的"） */
+  private async resolveUserNames(ids: Array<string | null | undefined>): Promise<Record<string, string>> {
+    const uniq = Array.from(new Set((ids || []).filter((v): v is string => !!v))).slice(0, 500);
+    if (uniq.length === 0) return {};
+    try {
+      const rows = await this.db
+        .select({ id: appUsers.id, realName: appUsers.realName, username: appUsers.username })
+        .from(appUsers)
+        .where(inArray(appUsers.id, uniq));
+      const map: Record<string, string> = {};
+      rows.forEach((r) => {
+        const nm = String(r.realName || r.username || '').trim();
+        if (nm) map[r.id] = nm;
+      });
+      return map;
+    } catch {
+      return {};
+    }
   }
 
   async createCustomDiagnosis(
