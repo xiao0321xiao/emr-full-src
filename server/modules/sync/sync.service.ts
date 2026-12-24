@@ -170,7 +170,8 @@ export class SyncService {
 
     for (const [key, cfg] of Object.entries(CATEGORIES)) {
       const result = await this.db.execute(cfg.buildQuery());
-      const rows = this.extractRows(result);
+      let rows = this.extractRows(result);
+      if (key === 'icd') rows = await this.decorateDiagnoses(rows);
       tables[key] = { table: cfg.tableLabel, rows };
     }
 
@@ -263,7 +264,8 @@ export class SyncService {
       if (!cfg.importTableName && key !== 'nurses' && key !== 'signatures') continue;
 
       const result = await this.db.execute(cfg.buildQuery(sinceIso));
-      const rows = this.extractRows(result);
+      let rows = this.extractRows(result);
+      if (key === 'icd') rows = await this.decorateDiagnoses(rows);
       if (rows.length > 0) {
         changes.push({
           table: cfg.tableLabel,
@@ -318,35 +320,145 @@ export class SyncService {
    * - 批量插入新记录
    */
   private async upsertDiagnoses(rows: Record<string, unknown>[]): Promise<number> {
-    const uniqueNames = new Set<string>();
+    type DiagMeta = { code: string; createdByName: string; department: string | null };
+    const byName = new Map<string, DiagMeta>();
     for (const row of rows) {
-      const name = row.name;
-      if (typeof name === 'string' && name.trim().length > 0) {
-        uniqueNames.add(name.trim());
-      }
+      const rawName = row.name;
+      if (typeof rawName !== 'string') continue;
+      const name = rawName.trim();
+      if (!name) continue;
+      const prev = byName.get(name);
+      const code = row.code != null ? String(row.code).trim() : '';
+      const byRaw = row.created_by_name != null ? row.created_by_name : row.createdByName;
+      const byNameValue = byRaw != null ? String(byRaw).trim() : '';
+      const deptRaw = row.department != null ? String(row.department).trim() : '';
+      byName.set(name, {
+        code: code || (prev ? prev.code : ''),
+        createdByName: byNameValue || (prev ? prev.createdByName : ''),
+        department: deptRaw || (prev ? prev.department : null),
+      });
     }
-    const names = Array.from(uniqueNames);
+    const names = Array.from(byName.keys());
     if (names.length === 0) return 0;
 
     const nameElements = names.map((n: string) => sql`${n}`);
     const nameArraySql = sql`ARRAY[${sql.join(nameElements, sql`, `)}]::text[]`;
 
     const existingResult = await this.db.execute(
-      sql`SELECT name FROM custom_diagnoses WHERE name = ANY(${nameArraySql})`,
+      sql`SELECT id, name FROM custom_diagnoses WHERE name = ANY(${nameArraySql})`,
     );
-    const existingRows = this.extractRows(existingResult) as Array<{ name: string }>;
+    const existingRows = this.extractRows(existingResult) as Array<{ id: string; name: string }>;
     const existingNames = new Set(existingRows.map((r: { name: string }) => r.name));
 
     const newNames = names.filter((n: string) => !existingNames.has(n));
-    if (newNames.length === 0) return 0;
+    if (newNames.length > 0) {
+      const valueSqls = newNames.map((n: string) => {
+        const meta = byName.get(n);
+        const dept = meta && meta.department ? sql`${meta.department}` : sql`NULL`;
+        /* 本地部署版同步上来的诊断没有云端账号：不写 _created_by（列类型是账号 uuid），
+           添加医生姓名统一记在 app_settings 覆盖表里 */
+        return sql`(${sql`${n}`}, ${dept})`;
+      });
+      await this.db.execute(sql`
+        INSERT INTO custom_diagnoses (name, department)
+        VALUES ${sql.join(valueSqls, sql`, `)}
+      `);
+    }
 
-    const valueSqls = newNames.map((n: string) => sql`(${sql`${n}`})`);
-    await this.db.execute(sql`
-      INSERT INTO custom_diagnoses (name)
-      VALUES ${sql.join(valueSqls, sql`, `)}
+    /* 编码与添加医生姓名重新按 name 回查 id 后写入 app_settings（custom_diagnoses 没有这两列） */
+    const idResult = await this.db.execute(
+      sql`SELECT id, name FROM custom_diagnoses WHERE name = ANY(${nameArraySql})`,
+    );
+    const idRows = this.extractRows(idResult) as Array<{ id: string; name: string }>;
+    if (idRows.length === 0) return names.length;
+
+    const codes = await this.readSettingJson('clinic_custom_diagnosis_codes');
+    const metaMap = await this.readSettingJson('clinic_custom_diagnosis_meta');
+    let codeChanged = false;
+    let metaChanged = false;
+    for (const item of idRows) {
+      const meta = byName.get(item.name);
+      if (!meta) continue;
+      if (meta.code && codes[item.id] !== meta.code) {
+        codes[item.id] = meta.code;
+        codeChanged = true;
+      }
+      if (meta.createdByName) {
+        const prev = (metaMap[item.id] && typeof metaMap[item.id] === 'object') ? metaMap[item.id] : {};
+        if (prev.createdByName !== meta.createdByName) {
+          metaMap[item.id] = Object.assign({}, prev, { createdByName: meta.createdByName });
+          metaChanged = true;
+        }
+      }
+    }
+    if (codeChanged) await this.writeSettingJson('clinic_custom_diagnosis_codes', codes);
+    if (metaChanged) await this.writeSettingJson('clinic_custom_diagnosis_meta', metaMap);
+
+    return names.length;
+  }
+
+  /** 读取 app_settings 里某个 JSON 配置（自定义诊断的编码表 / 添加医生表都放这里） */
+  private async readSettingJson(key: string): Promise<Record<string, any>> {
+    try {
+      const result = await this.db.execute(
+        sql`SELECT setting_value FROM app_settings WHERE setting_key = ${key} LIMIT 1`,
+      );
+      const rows = this.extractRows(result) as Array<{ setting_value?: string }>;
+      if (!rows.length) return {};
+      const parsed = JSON.parse(rows[0].setting_value || '{}');
+      return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private async writeSettingJson(key: string, value: Record<string, any>): Promise<void> {
+    const text = JSON.stringify(value || {});
+    const updated = await this.db.execute(sql`
+      UPDATE app_settings SET setting_value = ${text}, _updated_at = CURRENT_TIMESTAMP
+      WHERE setting_key = ${key}
+      RETURNING id
     `);
+    const touched = this.extractRows(updated);
+    if (touched.length > 0) return;
+    await this.db.execute(sql`
+      INSERT INTO app_settings (setting_key, setting_value) VALUES (${key}, ${text})
+    `);
+  }
 
-    return newNames.length;
+  /** 导出诊断时把编码和添加医生姓名拼回行里，本地端才能显示「编码」和「哪位医生添加的」 */
+  private async decorateDiagnoses(rows: unknown[]): Promise<unknown[]> {
+    const list = Array.isArray(rows) ? (rows as Array<Record<string, unknown>>) : [];
+    if (!list.length) return list;
+    const codes = await this.readSettingJson('clinic_custom_diagnosis_codes');
+    const metaMap = await this.readSettingJson('clinic_custom_diagnosis_meta');
+    const creatorIds = Array.from(
+      new Set(list.map((r) => String(r._created_by || '')).filter((id) => id && id !== 'system')),
+    );
+    const nameById = new Map<string, string>();
+    if (creatorIds.length) {
+      try {
+        const elems = creatorIds.map((id) => sql`${id}`);
+        const res = await this.db.execute(sql`
+          SELECT id, real_name, username FROM app_users WHERE id = ANY(ARRAY[${sql.join(elems, sql`, `)}]::uuid[])
+        `);
+        (this.extractRows(res) as Array<{ id: string; real_name?: string; username?: string }>).forEach((u) => {
+          const nm = String(u.real_name || u.username || '').trim();
+          if (nm) nameById.set(u.id, nm);
+        });
+      } catch {
+        /* 解析不到名字不影响导出 */
+      }
+    }
+    return list.map((row) => {
+      const id = String(row.id || '');
+      const meta = (metaMap[id] && typeof metaMap[id] === 'object') ? metaMap[id] : {};
+      const creatorName = String(meta.createdByName || nameById.get(String(row._created_by || '')) || '').trim();
+      return Object.assign({}, row, {
+        code: codes[id] || '',
+        created_by_name: creatorName,
+      });
+    });
   }
 
   /**
