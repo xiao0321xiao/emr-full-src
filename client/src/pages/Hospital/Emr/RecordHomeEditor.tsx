@@ -64,8 +64,15 @@ const RELATIONS = [
   '7.兄、弟、姐、妹',
   '8.其他',
 ];
-/* 入院病情按国标只填数字编码：1 有 / 2 临床未确定 / 3 情况不明 / 4 无（界面只显示数字） */
+/* 入院病情按国标存数字编码：1 有 / 2 临床未确定 / 3 情况不明 / 4 无
+   编辑页下拉显示「编码.中文」方便认，纸质首页/打印只印编码 */
 const DIAG_STATUS = ['1', '2', '3', '4'];
+const DIAG_STATUS_LABEL: Record<string, string> = {
+  '1': '有',
+  '2': '临床未确定',
+  '3': '情况不明',
+  '4': '无',
+};
 /* 历史数据里可能存成 “1.有”“2.临床未确定”，统一收敛成数字编码 */
 function diagStatusCode(v?: string): string {
   const raw = String(v ?? '').trim();
@@ -377,7 +384,7 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
             <Field label="入院病情">
               <select className={selectCls} value={diagStatusCode(draft.mainStatus) || ''} onChange={(e) => set('mainStatus', e.target.value)}>
                 <option value="">未填写</option>
-                {DIAG_STATUS.map((o) => <option key={o} value={o}>{o}</option>)}
+                {DIAG_STATUS.map((o) => <option key={o} value={o}>{o}.{DIAG_STATUS_LABEL[o]}</option>)}
               </select>
             </Field>
             <Field label="损伤、中毒外部原因">
@@ -450,7 +457,7 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
                     onChange={(e) => setOther(i, 'status', e.target.value)}
                   >
                     <option value="">入院病情</option>
-                    {DIAG_STATUS.map((o) => <option key={o} value={o}>{o}</option>)}
+                    {DIAG_STATUS.map((o) => <option key={o} value={o}>{o}.{DIAG_STATUS_LABEL[o]}</option>)}
                   </select>
                 </div>
               ))}
