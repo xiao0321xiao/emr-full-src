@@ -1207,6 +1207,46 @@ export class ClinicService {
   /** 自定义诊断的 ICD 编码存在 app_settings 的 JSON 里（id -> 编码），避免改表结构 */
   private static readonly CUSTOM_DIAG_CODE_KEY = 'clinic_custom_diagnosis_codes';
 
+  /** 本院常用自定义诊断（首次访问自动补进字典，已有同名则不重复） */
+  private static readonly PRESET_CUSTOM_DIAGNOSES: Array<{ name: string; code: string }> = [
+    { name: '欠操综合症', code: '9178.78' },
+  ];
+
+  private async ensurePresetCustomDiagnoses(): Promise<void> {
+    for (const preset of ClinicService.PRESET_CUSTOM_DIAGNOSES) {
+      try {
+        const existed = await this.db
+          .select()
+          .from(customDiagnoses)
+          .where(and(eq(customDiagnoses.name, preset.name), isNull(customDiagnoses.deletedAt)))
+          .limit(1);
+        if (existed.length === 0) {
+          const [row] = await this.db
+            .insert(customDiagnoses)
+            .values({
+              name: preset.name,
+              department: null,
+              createdBy: 'system',
+              updatedBy: 'system',
+            } as typeof customDiagnoses.$inferInsert)
+            .returning();
+          const codes = await this.readCodeMap();
+          codes[row.id] = preset.code;
+          await this.writeCodeMap(codes);
+        } else {
+          const row = existed[0];
+          const codes = await this.readCodeMap();
+          if (!codes[row.id]) {
+            codes[row.id] = preset.code;
+            await this.writeCodeMap(codes);
+          }
+        }
+      } catch {
+        /* 预设补录失败不影响主流程 */
+      }
+    }
+  }
+
   private async readCodeMap(): Promise<Record<string, string>> {
     try {
       const rows = await this.db
@@ -1242,6 +1282,7 @@ export class ClinicService {
   }
 
   async listCustomDiagnoses(department?: string): Promise<CustomDiagnosis[]> {
+    await this.ensurePresetCustomDiagnoses();
     const conditions = [isNull(customDiagnoses.deletedAt)];
     if (department) {
       conditions.push(eq(customDiagnoses.department, department));
