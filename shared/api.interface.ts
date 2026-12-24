@@ -3221,6 +3221,10 @@ export interface CustomDiagnosis {
   department?: string;
   /** 自定义诊断的 ICD 编码（可空，由基础数据-诊断字典维护） */
   code?: string;
+  /** 添加人（医生）账号 id；后台数据管理里据此显示"谁加的" */
+  createdBy?: string;
+  /** 添加人姓名（服务端按账号解析后的中文名） */
+  createdByName?: string;
   createdAt: string;
   updatedAt: string;
 }
