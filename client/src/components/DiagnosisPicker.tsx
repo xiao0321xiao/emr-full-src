@@ -20,6 +20,15 @@ import {
   getChapterItems,
   type DiagnosisEntry,
 } from '@client/src/data/diagnosis-loader';
+import { addCustomDiagnosis, getAllCustomDiagnoses } from '@client/src/utils/custom-diagnosis-store';
+import type { CustomDiagnosis } from '@shared/api.interface';
+
+/** 本院自定义诊断（门诊/住院共用同一诊断库）转成选择器条目，编码留空，只按名称检索 */
+function mapCustomDiagnoses(list: CustomDiagnosis[]): DiagnosisEntry[] {
+  return list
+    .filter((it) => it && String(it.name || '').trim())
+    .map((it) => ({ code: '', name: String(it.name).trim(), chapter: '自定义诊断', level: '自定义' }));
+}
 
 function getDiagnosisItemKey(item: DiagnosisEntry): string {
   return `${item.code}|${item.name}`;
@@ -95,7 +104,12 @@ export function DiagnosisPicker({
       setLoading(true);
       setError(null);
       try {
-        const result = await loadDiagnosisData();
+        const [icd, customs] = await Promise.all([
+          loadDiagnosisData().catch(() => [] as DiagnosisEntry[]),
+          getAllCustomDiagnoses().catch(() => [] as CustomDiagnosis[]),
+        ]);
+        const result = [...mapCustomDiagnoses(customs), ...icd];
+        if (result.length === 0) throw new Error('医院诊断库为空');
         if (!cancelled) {
           setData(result);
           setActiveChapter('');
@@ -193,7 +207,7 @@ export function DiagnosisPicker({
   const handleAddCustom = useCallback(() => {
     const name = customName.trim();
     if (!name) return;
-    const item: DiagnosisEntry = { code: '自定义', name, chapter: '自定义诊断', level: '自定义' };
+    const item: DiagnosisEntry = { code: '', name, chapter: '自定义诊断', level: '自定义' };
     const key = `custom|${name}`;
     setSelected((prev) => {
       const next = new Map(prev);
@@ -201,6 +215,13 @@ export function DiagnosisPicker({
       return next;
     });
     setCustomName('');
+    /* 输入的自定义诊断同时存进本院自定义诊断库，下次搜索能直接搜到 */
+    void addCustomDiagnosis(name)
+      .then((saved) => {
+        if (!saved) return;
+        setData((prev) => (prev.some((d) => d.name === name) ? prev : [item, ...prev]));
+      })
+      .catch(() => undefined);
   }, [customName]);
 
   const handleConfirm = useCallback(() => {
