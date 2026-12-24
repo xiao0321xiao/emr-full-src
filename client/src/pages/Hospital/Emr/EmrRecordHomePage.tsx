@@ -42,9 +42,10 @@ const SHEET_CSS = `
 .rh-form td.hdr { vertical-align: middle; }
 .rh-form td.fee-cell { vertical-align: top; padding: 2pt 5pt; height: auto; white-space: normal; }
 .rh-form tr { page-break-inside: avoid; break-inside: avoid; }
-/* 中医类与西药类同属费用明细的连续内容：两行之间不画横线（上行的下边框、下行的上边框都真删） */
-.rh-form tr.fee-head td { border-bottom: 0; }
-.rh-form tr.fee-cont td { border-top: 0; }
+/* 中医类与西药类同属费用明细的连续内容：两行之间不画横线（上行的下边框、下行的上边框都真删），
+   并把两行之间的内边距一并归零，让上下文字贴紧、不留出横线位置的空白 */
+.rh-form tr.fee-head td { border-bottom: 0; padding-bottom: 0; }
+.rh-form tr.fee-cont td { border-top: 0; padding-top: 0; }
 /* 「□」内填序号：有选择值时用带框数字替换空框 */
 .rh-box { display: inline-block; width: 1.15em; height: 1.15em; line-height: 1.15em; border: 0.75pt solid #000; text-align: center; vertical-align: -1px; font-size: 9.5pt; }
 .rh-form td.wrap { white-space: normal; }
@@ -206,10 +207,28 @@ export default function EmrRecordHomePage() {
         const outpatient = String(row.outpatientDiagnosis || '').trim();
         /* 病房按住院记录的床位病区回填：患者主档里往往没有 ward，导致科别有值、病房空白 */
         const wardSource = String(row.ward || row.wardName || '').trim();
-        const wardName = wardSource
-          ? (wardSource.split(/[·・]/).map((s) => s.trim()).filter(Boolean).pop() || wardSource)
-          : '';
-        const deptName = String(row.department || row.deptName || '').trim();
+        const statusDeptName = String(
+          (row as { currentDeptName?: string; admittingDeptName?: string }).currentDeptName
+          || (row as { currentDeptName?: string; admittingDeptName?: string }).admittingDeptName
+          || '',
+        ).trim();
+        const masterWard = String(
+          (patientLike as unknown as { ward?: string; wardName?: string })?.ward
+          || (patientLike as unknown as { ward?: string; wardName?: string })?.wardName
+          || '',
+        ).trim();
+        const wardName = [wardSource, masterWard]
+          .map((raw) => (raw ? (raw.split(/[·・]/).map((s) => s.trim()).filter(Boolean).pop() || raw) : ''))
+          .find((name) => name && /病区|病房/.test(name))
+          || (wardSource ? (wardSource.split(/[·・]/).map((s) => s.trim()).filter(Boolean).pop() || wardSource) : '')
+          || '';
+        const deptName = String(
+          row.department
+          || row.deptName
+          || statusDeptName
+          || (patientLike as unknown as { department?: string })?.department
+          || '',
+        ).trim();
         if (!outpatient && !wardName && !deptName) return;
         setValues((prev) => {
           const next: RecordHomeValues = { ...prev };
@@ -217,8 +236,15 @@ export default function EmrRecordHomePage() {
             next.visitDiag = outpatient;
             next.visitDiagCode = lookupDiagnosisCode(outpatient.split(/[、，]/)[0].trim());
           }
-          if (!String(next.admitWard || '').trim() && wardName) next.admitWard = wardName;
-          if (!String(next.dischargeWard || '').trim() && wardName) next.dischargeWard = wardName;
+          /* 病房必须是病区名：空着、或之前存的是科别/床号（不含「病区/病房」）时都用住院记录覆盖，
+             医生自己填过含「病区」的病房则保留，不覆盖人工修改 */
+          const currentWard = String(next.admitWard || '').trim();
+          const shouldSetWard = Boolean(wardName) && currentWard !== wardName && (!currentWard || !/病区|病房/.test(currentWard));
+          if (shouldSetWard) next.admitWard = wardName;
+          const currentDischargeWard = String(next.dischargeWard || '').trim();
+          if (wardName && currentDischargeWard !== wardName && (!currentDischargeWard || !/病区|病房/.test(currentDischargeWard))) {
+            next.dischargeWard = wardName;
+          }
           if (!String(next.admitDept || '').trim() && (deptName || wardName)) next.admitDept = deptName || wardName;
           if (!String(next.dischargeDept || '').trim() && (deptName || wardName)) next.dischargeDept = deptName || wardName;
           try {
