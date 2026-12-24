@@ -38,7 +38,8 @@ interface UnifiedCourseNote {
     | 'director-rounds'
     | 'postop'
     | 'preop'
-    | 'discussion';
+    | 'discussion'
+    | 'consultation';
   typeLabel: string;
   datetime: string;
   content: string;
@@ -208,7 +209,7 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
       const deduped: UnifiedCourseNote[] = [];
       const keyIndex = new Map<string, number>();
       for (const note of result) {
-        const key = `${note.type}|${String(note.datetime || '').slice(0, 10)}`;
+        const key = `${note.typeLabel}|${String(note.datetime || '').slice(0, 10)}`;
         const existing = keyIndex.get(key);
         if (existing === undefined) {
           keyIndex.set(key, deduped.length);
@@ -261,6 +262,9 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
             } else if (n.noteType === 'senior_rounding') {
               noteType = 'director-rounds';
               noteLabel = '主任医师查房记录';
+            } else if (n.noteType === 'consultation') {
+              noteType = 'consultation';
+              noteLabel = '会诊记录';
             } else if (n.noteType === 'admission') {
               continue;  // 入院记录单独页面展示
             }
@@ -283,7 +287,7 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
             const backendDeduped: UnifiedCourseNote[] = [];
             const backendKeyIndex = new Map<string, number>();
             for (const note of backendResult) {
-              const key = `${note.type}|${String(note.datetime || '').slice(0, 10)}`;
+              const key = `${note.typeLabel}|${String(note.datetime || '').slice(0, 10)}`;
               const existing = backendKeyIndex.get(key);
               if (existing === undefined) {
                 backendKeyIndex.set(key, backendDeduped.length);
@@ -344,14 +348,13 @@ function buildFirstCourseStructureHtml(note: UnifiedCourseNote): string {
     .join('');
 }
 
-function buildSignersHtml(signers: UnifiedCourseNote['signers'], datetime = ''): string {
+function buildSignersHtml(signers: UnifiedCourseNote['signers']): string {
   const names = (signers || [])
     .flatMap((s) => String(s.name || '').split(/[\/、,，]/))
     .map((s) => s.trim())
     .filter(Boolean);
   if (names.length === 0) return '';
-  // 签名日期必须带时分秒，多个医师用 / 分隔，整体靠右
-  const dateTime = formatCourseDateTime(datetime);
+  // 记录时间已在标题行给出，签名区只保留医师签名，不再重复打印日期
   const nameHtml = names
     .map((name) => {
       const img = getSignatureByName(name, 'doctor');
@@ -363,10 +366,6 @@ function buildSignersHtml(signers: UnifiedCourseNote['signers'], datetime = ''):
       <div class="print-sign-row">
         <span class="print-sign-label">医师签名：</span>
         <span class="print-sign-value print-sign-multi">${nameHtml}</span>
-      </div>
-      <div class="print-sign-row">
-        <span class="print-sign-label">日　　期：</span>
-        <span class="print-sign-value">${escapeHtml(dateTime)}</span>
       </div>
     </div>
   `;
@@ -416,7 +415,7 @@ function buildNoteItemHtml(note: UnifiedCourseNote, index: number): string {
       <div class="cr-note-body">
         ${bodyHtml}
       </div>
-      ${buildSignersHtml(note.signers, note.datetime)}
+      ${buildSignersHtml(note.signers)}
     </div>
   `;
 }
