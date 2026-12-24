@@ -25,7 +25,7 @@ import type { CustomDiagnosis } from '@shared/api.interface';
 import { listCustomDiagnoses, createCustomDiagnosis, updateCustomDiagnosis, deleteCustomDiagnosis } from '@client/src/api/clinic-custom-diagnoses';
 import { invalidateCustomDiagnosesCache } from '@client/src/utils/custom-diagnosis-store';
 import { loadIcd10, loadIcd11, type IcdEntry } from '@client/src/data/icd-search';
-import { useHisAuth } from '@client/src/hooks/useHisAuth';
+import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 
 type TabKey = 'custom' | 'icd10' | 'icd11';
 
@@ -38,8 +38,8 @@ const TABS: { key: TabKey; label: string }[] = [
 const PAGE_SIZE = 50;
 
 export default function DiagnosisDictPage() {
-  const { currentUser } = useHisAuth();
-  const operatorName = String(currentUser?.realName || currentUser?.username || '').trim();
+  const { user } = useHisAuth();
+  const operatorName = String(user?.realName || user?.username || '').trim();
   const [tab, setTab] = useState<TabKey>('custom');
   const [keyword, setKeyword] = useState('');
   const [customs, setCustoms] = useState<CustomDiagnosis[]>([]);
