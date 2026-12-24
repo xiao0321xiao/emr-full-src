@@ -43,6 +43,13 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import PatientSelect from '@client/src/components/PatientSelect';
+import ComboBox from '@client/src/components/ui/combo-box';
+import { useDoctors } from '@client/src/hooks/useDoctors';
+import {
+  BODY_SITES, SURGERY_SITES, SPECIMEN_TYPES, COMMON_DIAGNOSES, ANESTHESIA_TYPES,
+  PREP_NOTES, NURSING_LEVELS, DIET_TYPES, MEAL_TIMES, ASSESS_ROLES, ASSESS_FREQS,
+  MONITOR_DURATIONS, URGENCY_LEVELS, SURGERY_URGENCY, INSURANCE_TYPES, SKIN_TESTS,
+} from '@client/src/data/order-field-options';
 import { type Patient } from '@client/src/data/patients';
 import { Checkbox } from '@client/src/components/ui/checkbox';
 import {
@@ -558,6 +565,12 @@ export default function EmrOrdersPage() {
   const [orderFormPicked, setOrderFormPicked] = useState<string[]>([]);
   const [orderBatchBusy, setOrderBatchBusy] = useState(false);
   const [orderForm, setOrderForm] = useState<OrderFormState>(() => emptyOrderForm());
+
+  /* 术者/助手/麻醉医师这些格子直接给医生下拉，别再让医生手打姓名 */
+  const { doctors } = useDoctors();
+  const doctorOptions = (doctors || [])
+    .map((doc) => String(doc?.name || '').trim())
+    .filter((name) => Boolean(name));
 
   const allOrders = [...longTermOrders, ...tempOrders];
   const currentOrders = activeTab === 'temp' ? tempOrders : longTermOrders;
@@ -1701,31 +1714,57 @@ export default function EmrOrdersPage() {
       </div>
     );
 
+    /* 可输入的下拉：候选是标准值（部位、诊断、医生、常用说明），也能直接手打补充 */
+    const comboField = (label: string, key: keyof OrderFormState, options: string[], placeholder: string) => (
+      <div key={key}>
+        <label className="text-xs text-slate-500">{label}</label>
+        <ComboBox
+          className="mt-1 h-9"
+          placeholder={placeholder}
+          options={options}
+          value={String(orderForm[key] ?? '')}
+          onChange={(v) => setOrderForm((prev) => ({ ...prev, [key]: v }))}
+        />
+      </div>
+    );
+    /* 日期直接给日期控件，带日历可选，不再让人猜格式 */
+    const dateField = (label: string, key: keyof OrderFormState) => (
+      <div key={key}>
+        <label className="text-xs text-slate-500">{label}</label>
+        <Input
+          type="date"
+          className="mt-1 h-9"
+          value={String(orderForm[key] ?? '')}
+          onChange={(e) => setOrderForm((prev) => ({ ...prev, [key]: e.target.value }))}
+        />
+      </div>
+    );
+
     if (orderForm.type === '检查') {
       return (
         <div className="grid grid-cols-2 gap-3">
-          {textField('检查部位', 'bodyPart', '如 头颅 / 胸部 / 腹部')}
-          {selectField('加急', 'urgency', ['否', '加急', '危急'])}
-          {textField('临床诊断 / 申请理由', 'clinicalDiag', '如 抑郁状态，排除器质性病变')}
-          {selectField('医保类别', 'insurance', ['甲类', '乙类', '丙类', '自费'])}
+          {comboField('检查部位', 'bodyPart', BODY_SITES, '点选部位，或直接输入')}
+          {selectField('加急', 'urgency', URGENCY_LEVELS)}
+          {comboField('临床诊断 / 申请理由', 'clinicalDiag', COMMON_DIAGNOSES, '点选诊断，或写申请理由')}
+          {selectField('医保类别', 'insurance', INSURANCE_TYPES)}
         </div>
       );
     }
     if (orderForm.type === '检验') {
       return (
         <div className="grid grid-cols-2 gap-3">
-          {selectField('标本类型', 'specimen', ['静脉血', '末梢血', '动脉血', '尿液', '粪便', '痰液', '脑脊液', '分泌物', '其他'])}
-          {selectField('加急', 'urgency', ['否', '加急', '危急'])}
-          {textField('临床诊断 / 申请理由', 'clinicalDiag', '如 复查血常规、肝功能')}
-          {selectField('医保类别', 'insurance', ['甲类', '乙类', '丙类', '自费'])}
+          {selectField('标本类型', 'specimen', SPECIMEN_TYPES)}
+          {selectField('加急', 'urgency', URGENCY_LEVELS)}
+          {comboField('临床诊断 / 申请理由', 'clinicalDiag', COMMON_DIAGNOSES, '点选诊断，或写申请理由')}
+          {selectField('医保类别', 'insurance', INSURANCE_TYPES)}
         </div>
       );
     }
     if (orderForm.type === '量表') {
       return (
         <div className="grid grid-cols-2 gap-3">
-          {selectField('评定方式', 'assessRole', ['自评', '他评（医师）', '他评（护士）', '他评（家属）'])}
-          {selectField('评定频次', 'assessFreq', ['入院一次', '每周1次', '每周2次', '出院前1次', '按需复评'])}
+          {selectField('评定方式', 'assessRole', ASSESS_ROLES)}
+          {selectField('评定频次', 'assessFreq', ASSESS_FREQS)}
           {textField('测评说明', 'note', '如 用于基线评估，治疗 2 周后复评')}
         </div>
       );
@@ -1733,7 +1772,7 @@ export default function EmrOrdersPage() {
     if (orderForm.type === '护理') {
       return (
         <div className="grid grid-cols-2 gap-3">
-          {selectField('护理级别', 'nursingLevel', ['特级护理', '一级护理', '二级护理', '三级护理'])}
+          {selectField('护理级别', 'nursingLevel', NURSING_LEVELS)}
           {textField('护理说明', 'note', '如 每班巡视，防跌倒坠床')}
         </div>
       );
@@ -1741,7 +1780,7 @@ export default function EmrOrdersPage() {
     if (orderForm.type === '监护') {
       return (
         <div className="grid grid-cols-2 gap-3">
-          {selectField('监护时长', 'monitorDuration', ['持续', '24小时', '12小时', '每次30分钟'])}
+          {selectField('监护时长', 'monitorDuration', MONITOR_DURATIONS)}
           {textField('监护说明', 'note', '如 持续心电血氧监护，异常即报')}
         </div>
       );
@@ -1749,8 +1788,8 @@ export default function EmrOrdersPage() {
     if (orderForm.type === '饮食') {
       return (
         <div className="grid grid-cols-2 gap-3">
-          {selectField('饮食类型', 'dietType', ['普食', '软食', '半流质', '流质', '糖尿病饮食', '低盐低脂饮食', '高蛋白饮食', '鼻饲流食', '禁食'])}
-          {selectField('餐次', 'mealTimes', ['三餐', '三餐加餐', '少量多餐', '每日六餐', '禁食'])}
+          {selectField('饮食类型', 'dietType', DIET_TYPES)}
+          {selectField('餐次', 'mealTimes', MEAL_TIMES)}
           {textField('饮食说明', 'note', '如 糖尿病饮食，忌甜食')}
         </div>
       );
@@ -1758,8 +1797,8 @@ export default function EmrOrdersPage() {
     if (orderForm.type === '治疗') {
       return (
         <div className="grid grid-cols-2 gap-3">
-          {textField('治疗部位', 'bodyPart', '如 双上肢 / 腰部')}
-          {textField('临床诊断 / 申请理由', 'clinicalDiag', '如 双相情感障碍，物理治疗')}
+          {comboField('治疗部位', 'bodyPart', BODY_SITES, '点选部位，或直接输入')}
+          {comboField('临床诊断 / 申请理由', 'clinicalDiag', COMMON_DIAGNOSES, '点选诊断，或写申请理由')}
           {textField('治疗说明', 'note', '如 每日一次，10 次一疗程')}
         </div>
       );
@@ -1767,22 +1806,22 @@ export default function EmrOrdersPage() {
     if (orderForm.type === '手术') {
       return (
         <div className="grid grid-cols-2 gap-3">
-          {textField('手术部位', 'bodyPart', '如 胸部 / 会阴部')}
-          {textField('术者', 'surgeon', '主刀医师姓名')}
-          {textField('助手', 'assistant', '助手医师姓名')}
-          {selectField('麻醉方式', 'anesthesia', ['局部麻醉', '椎管内麻醉', '全身麻醉', '静脉镇静', '表面麻醉'])}
-          {textField('拟手术日期', 'surgeryDate', '如 2026-12-30')}
-          {selectField('加急', 'urgency', ['否', '加急', '危急手术'])}
-          {textField('临床诊断', 'clinicalDiag', '如 易性症')}
-          {textField('术前说明', 'note', '如 术前禁食 8 小时、备血')}
+          {comboField('手术部位', 'bodyPart', SURGERY_SITES, '点选术区，或直接输入')}
+          {comboField('术者', 'surgeon', doctorOptions, '点选主刀医师')}
+          {comboField('助手', 'assistant', doctorOptions, '点选助手医师')}
+          {selectField('麻醉方式', 'anesthesia', ANESTHESIA_TYPES)}
+          {dateField('拟手术日期', 'surgeryDate')}
+          {selectField('加急', 'urgency', SURGERY_URGENCY)}
+          {comboField('临床诊断', 'clinicalDiag', COMMON_DIAGNOSES, '点选诊断，或直接输入')}
+          {comboField('术前说明', 'note', PREP_NOTES, '点选常用术前准备，或补充说明')}
         </div>
       );
     }
     if (orderForm.type === '药品') {
       return (
         <div className="grid grid-cols-2 gap-3">
-          {selectField('皮试', 'skinTest', ['不需要', '需要，待结果', '已皮试阴性', '已皮试阳性'])}
-          {selectField('医保类别', 'insurance', ['甲类', '乙类', '丙类', '自费'])}
+          {selectField('皮试', 'skinTest', SKIN_TESTS)}
+          {selectField('医保类别', 'insurance', INSURANCE_TYPES)}
           {textField('用药说明', 'note', '如 与餐同服，注意监测血常规')}
         </div>
       );
