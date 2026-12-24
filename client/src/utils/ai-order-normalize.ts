@@ -17,10 +17,32 @@ import { resolveOrderPrice } from './order-pricing';
 const AI_CATEGORY_TO_ORDER_TYPE: Record<string, string> = {
   药物治疗: '药品',
   护理常规: '护理',
+  护理: '护理',
   饮食: '饮食',
   检查化验: '检查',
+  检查: '检查',
+  检验: '检验',
+  化验: '检验',
+  量表: '量表',
+  心理量表: '量表',
+  心理测评: '量表',
   手术相关: '手术',
+  手术: '手术',
+  术前准备: '手术',
+  监护: '监护',
+  治疗: '治疗',
   其他: '其他',
+};
+
+/** 「检查化验」这一类里同时混着检查、检验和心理量表：按项目名细分，避免量表被标成药品 */
+export const classifyAiOrderType = (category: string, content: string): string => {
+  const mapped = AI_CATEGORY_TO_ORDER_TYPE[String(category || '').trim()];
+  if (mapped && mapped !== '检查') return mapped;
+  const text = String(content || '');
+  if (/量表|问卷|自评|他评|测评|心理测查|评定表|筛查表/.test(text)) return '量表';
+  if (/血|尿|便|粪|痰|生化|常规|培养|涂片|抗体|抗原|免疫|凝血|肝肾功|电解质|血糖|血脂|甲功|激素|微生物|PCR/.test(text)) return '检验';
+  if (/CT|核磁|MRI|B超|彩超|超声|X线|胸片|DR|心电|脑电|肌电|内镜|胃镜|肠镜|造影|影像|放射|X光/.test(text)) return '检查';
+  return mapped || '其他';
 };
 
 interface Amount {
@@ -197,7 +219,7 @@ export function pickSpecByDose<T extends { strength: string }>(items: T[], dosag
 }
 
 export function normalizeAiDrugSuggestion(s: AiOrderSuggestion): AiOrderSuggestion {
-  const orderType = AI_CATEGORY_TO_ORDER_TYPE[s.category] || '其他';
+  const orderType = classifyAiOrderType(s.category, s.content);
   const price = resolveOrderPrice(s.content, orderType, s.price);
   if (s.category !== '药物治疗') {
     return { ...s, price };
