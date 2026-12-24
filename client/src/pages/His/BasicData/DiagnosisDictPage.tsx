@@ -258,6 +258,7 @@ export default function DiagnosisDictPage() {
                 <TableRow>
                   <TableHead className="w-40">ICD 编码</TableHead>
                   <TableHead>诊断名称</TableHead>
+                  {tab === 'custom' && <TableHead className="w-32">添加医生</TableHead>}
                   {tab === 'custom' ? <TableHead className="w-40">更新时间</TableHead> : <TableHead className="w-56">所属章节</TableHead>}
                   {tab === 'custom' && <TableHead className="w-32 text-center">操作</TableHead>}
                 </TableRow>
@@ -266,7 +267,7 @@ export default function DiagnosisDictPage() {
                 {tab === 'custom' ? (
                   filteredCustoms.length === 0 ? (
                     <TableRow>
-                      <TableCell colSpan={4} className="text-center text-sm text-slate-400 py-10">
+                      <TableCell colSpan={5} className="text-center text-sm text-slate-400 py-10">
                         {loadingCustom ? '加载中…' : '暂无自定义诊断，点击右上角「新增自定义诊断」添加'}
                       </TableCell>
                     </TableRow>
@@ -281,6 +282,15 @@ export default function DiagnosisDictPage() {
                           )}
                         </TableCell>
                         <TableCell className="font-medium text-slate-700">{item.name}</TableCell>
+                        <TableCell className="text-xs text-slate-600">
+                          {item.createdByName ? (
+                            item.createdByName
+                          ) : item.createdBy && item.createdBy !== 'system' ? (
+                            <span className="text-slate-400">{item.createdBy}</span>
+                          ) : (
+                            <span className="text-slate-400">系统预设</span>
+                          )}
+                        </TableCell>
                         <TableCell className="text-xs text-slate-500">
                           {(item.updatedAt || item.createdAt || '').slice(0, 16).replace('T', ' ')}
                         </TableCell>
