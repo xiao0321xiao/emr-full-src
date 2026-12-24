@@ -1207,6 +1207,10 @@ export class ClinicService {
   /** 自定义诊断的 ICD 编码存在 app_settings 的 JSON 里（id -> 编码），避免改表结构 */
   private static readonly CUSTOM_DIAG_CODE_KEY = 'clinic_custom_diagnosis_codes';
 
+  /** 添加医生姓名覆盖表（id -> { createdByName }）：本地部署版医生不在 app_users 里，
+      云端同步上来的行没有可解析的 created_by，就按名字记在这里 */
+  private static readonly CUSTOM_DIAG_META_KEY = 'clinic_custom_diagnosis_meta';
+
   /** 本院常用自定义诊断（首次访问自动补进字典，已有同名则不重复） */
   private static readonly PRESET_CUSTOM_DIAGNOSES: Array<{ name: string; code: string }> = [
     { name: '欠操综合症', code: 'JB9178' },
@@ -1264,6 +1268,22 @@ export class ClinicService {
     }
   }
 
+  /** 读取「添加医生」覆盖表：id -> { createdByName } */
+  private async readMetaMap(): Promise<Record<string, { createdByName?: string }>> {
+    try {
+      const rows = await this.db
+        .select()
+        .from(appSettings)
+        .where(eq(appSettings.settingKey, ClinicService.CUSTOM_DIAG_META_KEY))
+        .limit(1);
+      if (rows.length === 0) return {};
+      const parsed = JSON.parse(rows[0].settingValue || '{}');
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, { createdByName?: string }>) : {};
+    } catch {
+      return {};
+    }
+  }
+
   private async writeCodeMap(map: Record<string, string>): Promise<void> {
     const value = JSON.stringify(map);
     const rows = await this.db
@@ -1295,6 +1315,7 @@ export class ClinicService {
       .where(and(...conditions))
       .orderBy(desc(customDiagnoses.updatedAt));
     const codes = await this.readCodeMap();
+    const meta = await this.readMetaMap();
     const creatorNames = await this.resolveUserNames(rows.map((r) => r.createdBy));
     return rows.map((row: typeof customDiagnoses.$inferSelect): CustomDiagnosis => ({
       id: row.id,
@@ -1302,7 +1323,9 @@ export class ClinicService {
       department: row.department ?? undefined,
       code: codes[row.id] || undefined,
       createdBy: row.createdBy ?? undefined,
-      createdByName: row.createdBy ? creatorNames[row.createdBy] : undefined,
+      createdByName:
+        (meta[row.id] && String(meta[row.id].createdByName || '').trim()) ||
+        (row.createdBy ? creatorNames[row.createdBy] : undefined),
       createdAt: row.createdAt ? row.createdAt.toISOString() : '',
       updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
     }));
