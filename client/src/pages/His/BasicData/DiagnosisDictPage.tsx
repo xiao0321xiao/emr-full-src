@@ -92,10 +92,17 @@ export default function DiagnosisDictPage() {
 
   const filteredCustoms = useMemo(() => {
     const kw = keyword.trim().toLowerCase();
-    if (!kw) return customs;
-    return customs.filter(
-      (it) => it.name.toLowerCase().includes(kw) || String(it.code || '').toLowerCase().includes(kw),
-    );
+    const base = kw
+      ? customs.filter(
+          (it) => it.name.toLowerCase().includes(kw) || String(it.code || '').toLowerCase().includes(kw),
+        )
+      : customs;
+    // 本院真正自建/最近改过的排前面，历史批量导入的沉底
+    return base.slice().sort((a, b) => {
+      const ta = String(a.updatedAt || a.createdAt || '');
+      const tb = String(b.updatedAt || b.createdAt || '');
+      return tb.localeCompare(ta);
+    });
   }, [customs, keyword]);
 
   const filteredIcd = useMemo(() => {
