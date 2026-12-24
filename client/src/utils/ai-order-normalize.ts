@@ -74,6 +74,26 @@ function fmt(value: number, base: string): string {
 
 const FREQ_KNOWN = /每日[一二三四1-4]次|每日一次|每日二次|每日三次|每日四次|每晚|睡前|qhs|qd|bid|tid|qid|每[0-9]+小时|每[一二三四]?[0-9]*小时|必要时|prn|每周|顿服|一次|持续|st\.?|qn|q8h|q12h|q6h|静脉滴注|静滴|静注|肌注|皮下/i;
 
+/** 每日给药次数对应的标准频次写法（与药品库默认频次同一格式） */
+const FREQ_BY_TIMES: Record<number, string> = {
+  1: '每日1次(QD)',
+  2: '每日2次(BID)',
+  3: '每日3次(TID)',
+  4: '每日4次(QID)',
+};
+
+/** 模型常把频次写成纯数字（1/2/3/4 或 一/二/三/四，可能带「次」「每日」前缀），
+ *  这里按每日给药次数还原成标准写法，避免被当成无法识别而回落到药品库默认值。 */
+function freqFromTimes(raw: string): string | null {
+  const s = String(raw || '').trim().replace(/[（(].*?[)）]/g, '').replace(/\s+/g, '');
+  if (!s) return null;
+  const m = s.match(/^(?:每日|每天|1日)?([1-4一二三四])(?:次|\/日|\/d)?$/i);
+  if (!m) return null;
+  const cn: Record<string, number> = { 一: 1, 二: 2, 三: 3, 四: 4 };
+  const n = cn[m[1]] ?? Number(m[1]);
+  return FREQ_BY_TIMES[n] || null;
+}
+
 const SALT_PREFIX = /^(盐酸|硫酸|枸橼酸|马来酸|琥珀酸|氢溴酸|醋酸|甲磺酸|富马酸|苯磺酸|酒石酸|葡萄糖酸|乳酸|氯化|碳酸)/;
 const FORM_SUFFIX = /(缓释片|控释片|分散片|肠溶片|薄膜衣片|片|胶囊|注射液|注射剂|颗粒|口服液|糖浆|乳膏|凝胶|喷雾剂|滴剂|贴剂|栓|混悬液|滴眼液)$/;
 
@@ -233,11 +253,16 @@ export function normalizeAiDrugSuggestion(s: AiOrderSuggestion): AiOrderSuggesti
       frequency = drug.defaultFrequency;
       notes.push(`AI 未给频次，已按药品库默认频次补为 ${frequency}`);
     }
-  } else if (!FREQ_KNOWN.test(frequency)) {
-    const fallback = drug.defaultFrequency;
-    if (fallback) {
-      notes.push(`频次「${s.frequency}」无法识别，已按药品库默认频次改为 ${fallback}`);
-      frequency = fallback;
+  } else {
+    const byTimes = freqFromTimes(frequency);
+    if (byTimes) {
+      frequency = byTimes;
+    } else if (!FREQ_KNOWN.test(frequency)) {
+      const fallback = drug.defaultFrequency;
+      if (fallback) {
+        notes.push(`频次「${s.frequency}」无法识别，已按药品库默认频次改为 ${fallback}`);
+        frequency = fallback;
+      }
     }
   }
 
