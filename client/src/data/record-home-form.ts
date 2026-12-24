@@ -590,7 +590,7 @@ export function buildRecordHomeFormHtml(v?: RecordHomeValues | null): string {
     `　　（10）手术治疗费：${f(d.surgeryFee, 2)}（麻醉费：${L(2)}　手术费：${L(2)}）`,
     `4. 康复类：　（11）康复费：${L(2)}`,
     `5. 中医类：　（12）中医治疗费：${L(2)}`,
-  ].join('<br>'), 'val fee-cell sm']]));
+  ].join('<br>'), 'val fee-cell sm']], 'fee-head'));
   /* 中医类与西药类同属住院费用明细的连续内容，第二行不画上边框 */
   rows.push(row([[40, [
     `6. 西药类：　（13）西药费：${f(d.westernDrugFee, 2)}（抗菌药物费用：${L(2)}）`,

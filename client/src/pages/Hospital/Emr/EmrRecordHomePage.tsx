@@ -42,7 +42,8 @@ const SHEET_CSS = `
 .rh-form td.hdr { vertical-align: middle; }
 .rh-form td.fee-cell { vertical-align: top; padding: 2pt 5pt; height: auto; white-space: normal; }
 .rh-form tr { page-break-inside: avoid; break-inside: avoid; }
-/* 中医类与西药类同属费用明细的连续内容：第二行不画上边框，避免中间多一条横线 */
+/* 中医类与西药类同属费用明细的连续内容：两行之间不画横线（上行的下边框、下行的上边框都真删） */
+.rh-form tr.fee-head td { border-bottom: 0; }
 .rh-form tr.fee-cont td { border-top: 0; }
 /* 「□」内填序号：有选择值时用带框数字替换空框 */
 .rh-box { display: inline-block; width: 1.15em; height: 1.15em; line-height: 1.15em; border: 0.75pt solid #000; text-align: center; vertical-align: -1px; font-size: 9.5pt; }
@@ -100,6 +101,8 @@ function buildPrintHtml(values: RecordHomeValues | null): string {
 }
 
 const STORAGE_PREFIX = 'emr_record_home_v1_';
+/** 病案首页在 emr_doc_records 里的固定文书编号，用于云端持久化 */
+const RECORD_HOME_DOC_ID = 'record-home';
 
 export default function EmrRecordHomePage() {
   const [ctxPatient, setPatient] = useEmrPatientSafe();
@@ -109,6 +112,8 @@ export default function EmrRecordHomePage() {
   const patient = ctxPatient;
   const patientLike = useMemo(() => toPatientLike(patient), [patient]);
   const patientId = (patient as { id?: string } | null)?.id;
+  /* 云端病案首页记录的 id，有值时后续保存走更新而不是新建 */
+  const docRecordIdRef = useRef<string | null>(null);
 
   useEffect(() => {
     const base = defaultRecordHomeValues(patientLike);
@@ -125,31 +130,58 @@ export default function EmrRecordHomePage() {
       }
     }
     if (saved) {
-      /* 在院患者设置是权威来源：姓名、时间、科室、诊断每次按患者资料刷新，
-         其余手工填写内容（费用、手术等）保留上次草稿 */
-      const merged = {
-        ...base,
-        ...saved,
-        surgeries: saved.surgeries && saved.surgeries.length ? saved.surgeries : base.surgeries,
-        otherDiags: saved.otherDiags && saved.otherDiags.length ? saved.otherDiags : base.otherDiags,
-      } as Record<string, any>;
-      const authoritative = [
-        'name', 'gender', 'age', 'recordNo', 'idCard', 'birthDate',
-        'nativePlace', 'nation', 'occupation', 'marriage',
-        'address', 'phone', 'workUnit', 'contactName', 'contactPhone', 'contactRelation',
-        'admitDate', 'admitHour', 'admitDept', 'admitWard',
-        'dischargeDate', 'dischargeHour', 'dischargeDept', 'dischargeWard', 'stayDays',
-        'visitDiag', 'visitDiagCode', 'mainDiag', 'mainDiagCode',
-      ];
-      for (const key of authoritative) {
-        merged[key] = base[key as keyof RecordHomeValues];
+      /* 以医生保存过的内容为准，患者主档只用来补空字段：
+         以前用主档反向覆盖科别/病房/联系人/诊断等，医生改完一刷新就被还原，看起来像“保存没生效”。 */
+      const merged = { ...base } as Record<string, any>;
+      for (const [key, value] of Object.entries(saved as unknown as Record<string, any>)) {
+        const isEmpty = value === undefined || value === null || value === ''
+          || (Array.isArray(value) && value.length === 0);
+        if (!isEmpty) merged[key] = value;
       }
-      merged.otherDiags = base.otherDiags;
+      /* 身份字段仍以患者主档为准，避免不同患者之间串档 */
+      const baseAny = base as unknown as Record<string, unknown>;
+      for (const key of ['name', 'gender', 'age', 'recordNo', 'idCard']) {
+        merged[key] = baseAny[key];
+      }
       setValues(merged as RecordHomeValues);
     } else {
       setValues(base);
     }
   }, [patientLike, patientId]);
+
+  /* 换浏览器或清了缓存时本地草稿为空，改从云端文书恢复一份，避免“保存过的东西不见” */
+  useEffect(() => {
+    if (!patientId) return;
+    let alive = true;
+    void (async () => {
+      try {
+        const res = await api.emrDocs.listDocRecords({ patientId, docId: RECORD_HOME_DOC_ID });
+        if (!alive) return;
+        const row = (res?.items || [])[0];
+        if (!row) return;
+        docRecordIdRef.current = row.id;
+        let localRaw: string | null = null;
+        try {
+          localRaw = localStorage.getItem(`${STORAGE_PREFIX}${patientId}`);
+        } catch {
+          localRaw = null;
+        }
+        if (localRaw) return;
+        const raw = (row.formData as Record<string, unknown> | undefined)?.__json;
+        if (typeof raw !== 'string' || !raw.trim()) return;
+        const remote = JSON.parse(raw) as RecordHomeValues;
+        if (!remote || !String(remote.name || '').trim()) return;
+        if (String(remote.name).trim() !== String(patientLike?.name || '').trim()) return;
+        setValues(remote);
+        try {
+          localStorage.setItem(`${STORAGE_PREFIX}${patientId}`, JSON.stringify(remote));
+        } catch { /* 存储失败忽略 */ }
+      } catch {
+        /* 云端不可用时只用本地草稿 */
+      }
+    })();
+    return () => { alive = false; };
+  }, [patientId, patientLike?.name]);
 
   /* 门（急）诊诊断单独从住院记录取 outpatientDiagnosis：
      患者主档只有笼统 diagnosis（可能已并入入院后诊断），直接拿它会把住院期间新增的人格障碍等
@@ -168,15 +200,26 @@ export default function EmrRecordHomePage() {
         if (!alive) return;
         const row = (res?.items || []).find(
           (it) => String((it as { patientId?: string }).patientId || '') === String(patientId),
-        ) as { outpatientDiagnosis?: string } | undefined;
-        const outpatient = String(row?.outpatientDiagnosis || '').trim();
-        if (!outpatient) return;
+        ) as { outpatientDiagnosis?: string; ward?: string; wardName?: string; department?: string; deptName?: string } | undefined;
+        if (!row) return;
+        const outpatient = String(row.outpatientDiagnosis || '').trim();
+        /* 病房按住院记录的床位病区回填：患者主档里往往没有 ward，导致科别有值、病房空白 */
+        const wardSource = String(row.ward || row.wardName || '').trim();
+        const wardName = wardSource
+          ? (wardSource.split(/[·・]/).map((s) => s.trim()).filter(Boolean).pop() || wardSource)
+          : '';
+        const deptName = String(row.department || row.deptName || '').trim();
+        if (!outpatient && !wardName && !deptName) return;
         setValues((prev) => {
-          const next: RecordHomeValues = {
-            ...prev,
-            visitDiag: outpatient,
-            visitDiagCode: lookupDiagnosisCode(outpatient.split(/[、，]/)[0].trim()),
-          };
+          const next: RecordHomeValues = { ...prev };
+          if (outpatient) {
+            next.visitDiag = outpatient;
+            next.visitDiagCode = lookupDiagnosisCode(outpatient.split(/[、，]/)[0].trim());
+          }
+          if (!String(next.admitWard || '').trim() && wardName) next.admitWard = wardName;
+          if (!String(next.dischargeWard || '').trim() && wardName) next.dischargeWard = wardName;
+          if (!String(next.admitDept || '').trim() && (deptName || wardName)) next.admitDept = deptName || wardName;
+          if (!String(next.dischargeDept || '').trim() && (deptName || wardName)) next.dischargeDept = deptName || wardName;
           try {
             localStorage.setItem(`${STORAGE_PREFIX}${patientId}`, JSON.stringify(next));
           } catch { /* 存储失败忽略 */ }
@@ -232,6 +275,30 @@ export default function EmrRecordHomePage() {
 
   const formHtml = useMemo(() => buildRecordHomeFormHtml(values), [values]);
 
+  /* 病案首页同时落云端（emr_doc_records，docId=record-home）：
+     只写 localStorage 时换浏览器/清缓存就整份消失，云端留一份兜底。 */
+  const saveRemote = (v: RecordHomeValues) => {
+    if (!patientId) return;
+    const formData = { __json: JSON.stringify(v) } as unknown as Record<string, string>;
+    const payload = { docName: '住院病案首页', patientName: String(v.name || ''), formData };
+    void (async () => {
+      try {
+        if (docRecordIdRef.current) {
+          await api.emrDocs.updateDocRecord(docRecordIdRef.current, payload);
+        } else {
+          const created = await api.emrDocs.createDocRecord({
+            docId: RECORD_HOME_DOC_ID,
+            patientId,
+            ...payload,
+          });
+          docRecordIdRef.current = created?.id || null;
+        }
+      } catch {
+        /* 云端不可用时保留本地保存，不打断医生操作 */
+      }
+    })();
+  };
+
   const persist = (v: RecordHomeValues) => {
     setValues(v);
     if (patientId) {
@@ -241,6 +308,7 @@ export default function EmrRecordHomePage() {
         /* 存储失败忽略 */
       }
     }
+    saveRemote(v);
   };
 
   const handlePrint = () => {

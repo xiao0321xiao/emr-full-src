@@ -373,6 +373,8 @@ export default function EmrOrdersPage() {
   /* 单条医嘱录入弹窗（原「添加医嘱」只是占位提示，改为真落库开具） */
   const [orderFormOpen, setOrderFormOpen] = useState(false);
   const [orderFormBusy, setOrderFormBusy] = useState(false);
+  /* 弹窗内直接选「长期医嘱 / 临时医嘱」：null 表示跟随当前页签 */
+  const [orderTermOverride, setOrderTermOverride] = useState<'long-term' | 'temp' | null>(null);
   const [orderFormPickType, setOrderFormPickType] = useState('药品');
   const [orderFormPickSearch, setOrderFormPickSearch] = useState('');
   /* 项目库多选：一次勾多条一起开，不必一条条录 */
@@ -426,6 +428,9 @@ export default function EmrOrdersPage() {
     .reduce((sum, o) => sum + orderFee(o), 0);
   /* 「全部医嘱」视图下新增/落库默认归入长期医嘱 */
   const actingIsLongTerm = activeTab !== 'temp';
+  /* 弹窗内选择的医嘱性质优先于页签，默认跟随当前页签 */
+  const formIsLongTerm = (orderTermOverride ?? (actingIsLongTerm ? 'long-term' : 'temp')) === 'long-term';
+  const formOrderType: 'long_term' | 'temporary' = formIsLongTerm ? 'long_term' : 'temporary';
 
   useEffect(() => {
     let cancelled = false;
@@ -726,6 +731,7 @@ export default function EmrOrdersPage() {
     setOrderFormPickType(categoryLabel(orderCategory));
     setOrderFormPickSearch('');
     setOrderFormPicked([]);
+    setOrderTermOverride(null);
     setOrderFormOpen(true);
   };
 
@@ -767,6 +773,7 @@ export default function EmrOrdersPage() {
     });
     setOrderFormPickType(target.type);
     setOrderFormPickSearch('');
+    setOrderTermOverride(null);
     setOrderFormOpen(true);
     toast.info('已带入该条医嘱，保存后作为新医嘱开具；原医嘱请用「作废」处理');
   };
@@ -817,7 +824,7 @@ export default function EmrOrdersPage() {
       toast.error('该医嘱未匹配到医院预设价格，请填写单价（元）');
       return;
     }
-    const orderType: 'long_term' | 'temporary' = actingIsLongTerm ? 'long_term' : 'temporary';
+    const orderType: 'long_term' | 'temporary' = formOrderType;
     const dash = (v: string) => (v.trim() ? v.trim() : '-');
     setOrderFormBusy(true);
     let item: OrderItem | null = null;
@@ -872,7 +879,7 @@ export default function EmrOrdersPage() {
         doctor: currentDoctorName,
       };
     }
-    if (actingIsLongTerm) {
+    if (formIsLongTerm) {
       const next = [...longTermOrders, item];
       setLongTermOrders(next);
       persistWorkbenchDrafts(patientMasterId, next, tempOrders);
@@ -895,7 +902,7 @@ export default function EmrOrdersPage() {
       toast.error('请先勾选要开具的项目');
       return;
     }
-    const orderType: 'long_term' | 'temporary' = actingIsLongTerm ? 'long_term' : 'temporary';
+    const orderType: 'long_term' | 'temporary' = formOrderType;
     const dash = (v: string) => (v && v !== '-' ? v : '-');
     setOrderBatchBusy(true);
     const createdList: OrderItem[] = [];
@@ -938,7 +945,7 @@ export default function EmrOrdersPage() {
         });
       }
       if (createdList.length > 0) {
-        if (actingIsLongTerm) {
+        if (formIsLongTerm) {
           const next = [...longTermOrders, ...createdList];
           setLongTermOrders(next);
           persistWorkbenchDrafts(patientMasterId, next, tempOrders);
@@ -2048,6 +2055,30 @@ export default function EmrOrdersPage() {
               {activeTab === 'long-term' ? '长期医嘱' : activeTab === 'temp' ? '临时医嘱' : '全部医嘱'} · {selectedPatient?.name || '未选择患者'}
             </DialogDescription>
           </DialogHeader>
+
+          {/* 医嘱性质：在弹窗里直接选长期 / 临时，不必退回页签再开 */}
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-xs text-slate-500">医嘱性质</span>
+            <div className="inline-flex overflow-hidden rounded-md border border-slate-300">
+              {([['long-term', '长期医嘱'], ['temp', '临时医嘱']] as const).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setOrderTermOverride(key)}
+                  className={`px-4 py-1.5 text-[13px] transition ${
+                    (formIsLongTerm ? 'long-term' : 'temp') === key
+                      ? 'bg-blue-600 text-white'
+                      : 'bg-white text-slate-600 hover:bg-slate-50'
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+            <span className="text-[11px] text-slate-400">
+              {formIsLongTerm ? '按长期医嘱落库，长期医嘱单可见' : '按临时医嘱落库，临时医嘱单可见'}
+            </span>
+          </div>
 
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
             {/* 医院预设项目库：直接点选，自动带出规格、剂量、频次、用法和单价 */}
