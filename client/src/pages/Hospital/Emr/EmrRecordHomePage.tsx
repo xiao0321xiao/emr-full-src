@@ -200,13 +200,26 @@ export default function EmrRecordHomePage() {
           status: 'admitted',
         });
         if (!alive) return;
-        const row = (res?.items || []).find(
-          (it) => String((it as { patientId?: string }).patientId || '') === String(patientId),
-        ) as { outpatientDiagnosis?: string; ward?: string; wardName?: string; department?: string; deptName?: string } | undefined;
+        /* 住院记录不一定按 patient.id 对得上（门诊档案 id 与住院 patient_id 可能是两套），
+           依次按患者 id、住院号、姓名兜底匹配，避免匹配不到就整段回填失效 */
+        const rows = (res?.items || []) as Array<Record<string, any>>;
+        const patientNo = String((patientLike as { inpatientNo?: string } | null)?.inpatientNo || '').trim();
+        type Row = {
+          outpatientDiagnosis?: string; ward?: string; wardName?: string; department?: string;
+          deptName?: string; bedId?: string; currentDeptName?: string; admittingDeptName?: string;
+          patientId?: string; patient_id?: string; inpatientNo?: string; inpatient_no?: string;
+          patientName?: string; patient_name?: string;
+        };
+        const matched = rows.find((it) => String(it.patientId || it.patient_id || '') === String(patientId))
+          || (patientNo ? rows.find((it) => String(it.inpatientNo || it.inpatient_no || '') === patientNo) : undefined)
+          || rows.find((it) => String(it.patientName || it.patient_name || '') === String(patientLike?.name || '').trim());
+        const row = matched as Row | undefined;
         if (!row) return;
         const outpatient = String(row.outpatientDiagnosis || '').trim();
-        /* 病房按住院记录的床位病区回填：患者主档里往往没有 ward，导致科别有值、病房空白 */
-        const wardSource = String(row.ward || row.wardName || '').trim();
+        /* 病房按住院记录的床位病区回填：患者主档里往往没有 ward，导致科别有值、病房空白。
+           住院记录没存 ward 时，从床号串（bed_科室id_精神病学科一病区_001）里取病区名 */
+        const bedWard = String(row.bedId || '').split('_').map((seg) => seg.trim()).find((seg) => /病区|病房/.test(seg)) || '';
+        const wardSource = String(row.ward || row.wardName || bedWard || '').trim();
         const statusDeptName = String(
           (row as { currentDeptName?: string; admittingDeptName?: string }).currentDeptName
           || (row as { currentDeptName?: string; admittingDeptName?: string }).admittingDeptName
