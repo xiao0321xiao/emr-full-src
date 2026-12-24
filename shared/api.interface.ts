@@ -3237,6 +3237,8 @@ export interface CreateCustomDiagnosisRequest {
   name: string;
   department?: string;
   code?: string;
+  /** 添加医生姓名（前端当前登录医生，写入「添加医生」列） */
+  createdByName?: string;
 }
 
 export interface UpdateCustomDiagnosisRequest {

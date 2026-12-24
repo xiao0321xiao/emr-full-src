@@ -16,8 +16,25 @@ export async function listCustomDiagnoses(department?: string): Promise<CustomDi
   return Array.isArray(raw) ? raw : raw.items;
 }
 
+/** 当前登录医生的姓名（来自 HIS 登录态），用于「添加医生」列 */
+function currentOperatorName(): string | undefined {
+  try {
+    const raw = localStorage.getItem('his_user');
+    if (!raw) return undefined;
+    const u = JSON.parse(raw) as { realName?: string; username?: string; name?: string };
+    const nm = String(u.realName || u.name || u.username || '').trim();
+    return nm || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 export async function createCustomDiagnosis(data: CreateCustomDiagnosisRequest): Promise<CustomDiagnosis> {
-  const res = await axiosForBackend.post<CustomDiagnosis>(BASE, data);
+  const payload: CreateCustomDiagnosisRequest = {
+    ...data,
+    createdByName: data.createdByName || currentOperatorName(),
+  };
+  const res = await axiosForBackend.post<CustomDiagnosis>(BASE, payload);
   return res.data;
 }
 

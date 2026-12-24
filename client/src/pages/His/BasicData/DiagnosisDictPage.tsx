@@ -25,6 +25,7 @@ import type { CustomDiagnosis } from '@shared/api.interface';
 import { listCustomDiagnoses, createCustomDiagnosis, updateCustomDiagnosis, deleteCustomDiagnosis } from '@client/src/api/clinic-custom-diagnoses';
 import { invalidateCustomDiagnosesCache } from '@client/src/utils/custom-diagnosis-store';
 import { loadIcd10, loadIcd11, type IcdEntry } from '@client/src/data/icd-search';
+import { useHisAuth } from '@client/src/hooks/useHisAuth';
 
 type TabKey = 'custom' | 'icd10' | 'icd11';
 
@@ -37,6 +38,8 @@ const TABS: { key: TabKey; label: string }[] = [
 const PAGE_SIZE = 50;
 
 export default function DiagnosisDictPage() {
+  const { currentUser } = useHisAuth();
+  const operatorName = String(currentUser?.realName || currentUser?.username || '').trim();
   const [tab, setTab] = useState<TabKey>('custom');
   const [keyword, setKeyword] = useState('');
   const [customs, setCustoms] = useState<CustomDiagnosis[]>([]);
@@ -152,7 +155,11 @@ export default function DiagnosisDictPage() {
         await updateCustomDiagnosis(editing.id, { name, code: form.code.trim() });
         toast.success('已保存修改');
       } else {
-        await createCustomDiagnosis({ name, code: form.code.trim() || undefined });
+        await createCustomDiagnosis({
+          name,
+          code: form.code.trim() || undefined,
+          createdByName: operatorName || undefined,
+        });
         toast.success('已新增自定义诊断');
       }
       invalidateCustomDiagnosesCache();
@@ -285,7 +292,7 @@ export default function DiagnosisDictPage() {
                         <TableCell className="text-xs text-slate-600">
                           {item.createdByName ? (
                             item.createdByName
-                          ) : item.createdBy && item.createdBy !== 'system' ? (
+                          ) : item.createdBy && item.createdBy !== 'system' && !/^\d{8,}$/.test(item.createdBy) ? (
                             <span className="text-slate-400">{item.createdBy}</span>
                           ) : (
                             <span className="text-slate-400">系统预设</span>
