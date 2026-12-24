@@ -87,7 +87,7 @@ const FREQ_BY_TIMES: Record<number, string> = {
 function freqFromTimes(raw: string): string | null {
   const s = String(raw || '').trim().replace(/[（(].*?[)）]/g, '').replace(/\s+/g, '');
   if (!s) return null;
-  const m = s.match(/^(?:每日|每天|1日)?([1-4一二三四])(?:次|\/日|\/d)?$/i);
+  const m = s.match(/^(?:每(?:日|天)|一(?:日|天)|1日)?([1-4一二三四])(?:次)?(?:\/(?:日|天|d))?$/i);
   if (!m) return null;
   const cn: Record<string, number> = { 一: 1, 二: 2, 三: 3, 四: 4 };
   const n = cn[m[1]] ?? Number(m[1]);
