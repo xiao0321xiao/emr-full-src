@@ -64,7 +64,21 @@ const RELATIONS = [
   '7.兄、弟、姐、妹',
   '8.其他',
 ];
-const DIAG_STATUS = ['1.有', '2.临床未确定', '3.情况不明', '4.无'];
+/* 入院病情按国标只填数字编码：1 有 / 2 临床未确定 / 3 情况不明 / 4 无 */
+const DIAG_STATUS = ['1', '2', '3', '4'];
+const DIAG_STATUS_LABELS: Record<string, string> = {
+  '1': '1 有',
+  '2': '2 临床未确定',
+  '3': '3 情况不明',
+  '4': '4 无',
+};
+/* 历史数据里可能存成 “1.有”“2.临床未确定”，统一收敛成数字编码 */
+function diagStatusCode(v?: string): string {
+  const raw = String(v ?? '').trim();
+  if (!raw) return '';
+  const m = raw.match(/^[1-4]/);
+  return m ? m[0] : raw;
+}
 const BLOOD_TYPES = ['1.A', '2.B', '3.O', '4.AB', '5.不详', '6.未查'];
 const RH_TYPES = ['1.阴', '2.阳', '3.不详', '4.未查'];
 const AUTopsy = ['1.是', '2.否'];
@@ -127,6 +141,9 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
         ...s,
         level: normalizeSurgeryLevel(s?.level),
       }));
+      /* 入院病情统一成数字编码 */
+      next.mainStatus = diagStatusCode(next.mainStatus);
+      next.otherDiags = (next.otherDiags || []).map((d) => ({ ...d, status: diagStatusCode(d?.status) }));
       setDraft(next);
     }
   }, [open, values]);
@@ -364,9 +381,9 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
               <Input value={draft.mainDiagCode || ''} onChange={(e) => set('mainDiagCode', e.target.value)} />
             </Field>
             <Field label="入院病情">
-              <select className={selectCls} value={draft.mainStatus || ''} onChange={(e) => set('mainStatus', e.target.value)}>
+              <select className={selectCls} value={diagStatusCode(draft.mainStatus) || ''} onChange={(e) => set('mainStatus', e.target.value)}>
                 <option value="">未填写</option>
-                {DIAG_STATUS.map((o) => <option key={o} value={o}>{o}</option>)}
+                {DIAG_STATUS.map((o) => <option key={o} value={o}>{DIAG_STATUS_LABELS[o] || o}</option>)}
               </select>
             </Field>
             <Field label="损伤、中毒外部原因">
@@ -435,11 +452,11 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
                   />
                   <select
                     className={selectCls}
-                    value={others[i]?.status || ''}
+                    value={diagStatusCode(others[i]?.status) || ''}
                     onChange={(e) => setOther(i, 'status', e.target.value)}
                   >
                     <option value="">入院病情</option>
-                    {DIAG_STATUS.map((o) => <option key={o} value={o}>{o}</option>)}
+                    {DIAG_STATUS.map((o) => <option key={o} value={o}>{DIAG_STATUS_LABELS[o] || o}</option>)}
                   </select>
                 </div>
               ))}

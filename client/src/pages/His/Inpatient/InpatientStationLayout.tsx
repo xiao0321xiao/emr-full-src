@@ -124,6 +124,15 @@ class StationErrorBoundary extends React.Component<
 }
 
 export default function InpatientStationLayout() {
+  /* 兜底：子目录点下去 6 秒还没换页（分包卡住/页面挂在 Suspense），直接整页跳转，避免“点了没反应” */
+  const guardNav = (to: string) => {
+    const from = window.location.pathname;
+    window.setTimeout(() => {
+      if (window.location.pathname === from) {
+        window.location.assign(to);
+      }
+    }, 6000);
+  };
   return (
     <div className="flex h-screen overflow-hidden bg-slate-50">
       {/* 左侧目录树单独滚动，右侧病案子页单独滚动；两者互不带着对方上下跑 */}
@@ -152,6 +161,7 @@ export default function InpatientStationLayout() {
                     key={item.to}
                     to={item.to}
                     end={item.end}
+                    onClick={() => guardNav(item.to)}
                     className={({ isActive }) =>
                       `flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] transition ${
                         isActive
