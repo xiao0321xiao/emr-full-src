@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   Save,
@@ -38,7 +38,8 @@ import {
   DOCUMENT_HEADER_CSS,
 } from '@client/src/components/print/DocumentPrintHeader';
 import { escapePrintHtml, printDocument } from './utils/print-utils';
-import { formatDiagnosisNumbered } from '@client/src/utils/diagnosis-text';
+import { formatDiagnosisNumbered, splitDiagnosisEntries } from '@client/src/utils/diagnosis-text';
+import { useCustomDiagnoses } from '@client/src/hooks/use-custom-diagnoses';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import hospitalSeal from '@client/src/assets/business-seal.png';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -193,8 +194,22 @@ function withSerialNumbers(value?: string): string {
  * 出院诊断：每个疾病单独一行并加序号。
  * 历史上多个疾病可能用顿号串成一行（如 A、B、C），这里一并拆开逐条编号。
  */
-function numberedDiagnosis(value?: string): string {
-  return formatDiagnosisNumbered(cleanDxText(value));
+/**
+ * 出院诊断逐条编号；withIcd 为真时在每条诊断后面用括号带出疾病 ICD 编码，
+ * 例如「1. 欠操综合症（JB9178）」。
+ */
+function numberedDiagnosisWithIcd(
+  value: string | undefined,
+  codes: Map<string, string>,
+  withIcd: boolean,
+): string {
+  const entries = splitDiagnosisEntries(cleanDxText(value));
+  return entries
+    .map((item, i) => {
+      const code = withIcd ? codes.get(item.replace(/\s+/g, '')) : undefined;
+      return `${i + 1}. ${item}${code ? `（${code}）` : ''}`;
+    })
+    .join('\n');
 }
 
 export default function EmrDischargeDiagnosisPage() {
@@ -216,6 +231,19 @@ export default function EmrDischargeDiagnosisPage() {
   const [form, setForm] = useState<DiagnosisData>(() => buildEmpty(null));
   const [preview, setPreview] = useState(true);
   const [sealOn, setSealOn] = useState(true);
+  /* 诊断后面是否带疾病 ICD 编码（括号形式），按钮控制 */
+  const [showIcd, setShowIcd] = useState(false);
+  /* 诊断名称 → ICD 编码：取自自定义诊断字典（内置 ICD 只读库不在其中） */
+  const { data: customDiagnoses } = useCustomDiagnoses();
+  const icdCodeMap = useMemo(() => {
+    const map = new Map<string, string>();
+    (customDiagnoses || []).forEach((d) => {
+      const name = String(d.name || '').replace(/\s+/g, '');
+      const code = String(d.code || '').trim();
+      if (name && code) map.set(name, code);
+    });
+    return map;
+  }, [customDiagnoses]);
   const [rangeOpen, setRangeOpen] = useState(false);
   const [rangeAdm, setRangeAdm] = useState('');
   const [rangeDis, setRangeDis] = useState('');
@@ -407,7 +435,7 @@ export default function EmrDischargeDiagnosisPage() {
   .dx-issue-inner { position: relative; z-index: 2; display: inline-block; }
   .dx-doctor-sign { position: relative; z-index: 2; display: flex; align-items: center; width: 100%; }
   .dx-doctor-text { position: relative; z-index: 2; }
-  .dx-seal { position: absolute; width: 40mm !important; height: 40mm !important; max-width: none !important; max-height: none !important; left: 84%; right: auto; top: auto; bottom: -10mm; margin-top: 0; transform: translateX(-50%); opacity: 0.9; pointer-events: none; object-fit: contain; z-index: 0; }
+  .dx-seal { position: absolute; width: 40mm !important; height: 40mm !important; max-width: none !important; max-height: none !important; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; opacity: 0.9; pointer-events: none; object-fit: contain; z-index: 0; }
   .dx-foot { margin-top: auto; padding-top: 6mm; text-align: center; font-size: 12px; color: #333; letter-spacing: 0.25em; }
 </style></head><body>
 <div class="dx-sheet">
@@ -436,18 +464,20 @@ export default function EmrDischargeDiagnosisPage() {
     </tr>
     <tr>
       <td colspan="10" class="dx-body-cell">
-        <div class="dx-line">出院诊断：${escapePrintHtml(numberedDiagnosis(form.diagnosis))}</div>
+        <div class="dx-line">出院诊断：${escapePrintHtml(numberedDiagnosisWithIcd(form.diagnosis, icdCodeMap, showIcd))}</div>
         <div class="dx-line" style="margin-top:5mm;">出院医嘱：${escapePrintHtml(withSerialNumbers(form.advice))}</div>
       </td>
     </tr>
     <tr class="dx-sign-row">
       <td colspan="10" style="padding:0;position:relative;">
-        ${sealOn ? `<img class="dx-seal" src="${sealUrl}" alt="业务专用章" />` : ''}
         <div style="position:relative;z-index:2;display:grid;grid-template-columns:20% 30% 20% 30%;min-height:36px;line-height:1.55;">
           <div style="border-right:1.5px solid #000;display:flex;align-items:center;justify-content:center;padding:2.35mm 2mm;">科医生</div>
           <div class="dx-doctor-cell" style="border-right:1.5px solid #000;display:flex;align-items:center;padding:2.35mm 3mm;"><span class="dx-doctor-sign"><span class="dx-doctor-text">${escapePrintHtml(form.doctorName)}</span></span></div>
           <div style="border-right:1.5px solid #000;display:flex;align-items:center;justify-content:center;padding:2.35mm 2mm;">签发日期</div>
-          <div class="dx-issue-cell" style="display:flex;align-items:center;justify-content:center;padding:2.35mm 2mm;"><span class="dx-issue-inner">${escapePrintHtml(dateOnlyCn(form.issueDate))}</span></div>
+          <div class="dx-issue-cell" style="display:flex;align-items:center;justify-content:center;padding:2.35mm 2mm;">
+            ${sealOn ? `<img class="dx-seal" src="${sealUrl}" alt="业务专用章" />` : ''}
+            <span class="dx-issue-inner">${escapePrintHtml(dateOnlyCn(form.issueDate))}</span>
+          </div>
         </div>
       </td>
     </tr>
@@ -538,6 +568,15 @@ export default function EmrDischargeDiagnosisPage() {
                 title="控制预览和打印时是否加盖业务专用章"
               >
                 {sealOn ? '盖章：开' : '盖章：关'}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setShowIcd((v) => !v)}
+                className={showIcd ? 'border-sky-300 text-sky-600' : 'text-slate-500'}
+                title="打开后出院诊断后面用括号显示疾病 ICD 编码，预览、打印、导出图片同步"
+              >
+                {showIcd ? 'ICD编码：显示' : 'ICD编码：隐藏'}
               </Button>
               <Button variant="outline" size="sm" onClick={save}>
                 <Save className="w-4 h-4 mr-1" />保存
@@ -693,7 +732,7 @@ export default function EmrDischargeDiagnosisPage() {
                     <div className="flex items-start gap-0">
                       <div className="shrink-0 pt-[1px]">出院诊断：</div>
                       {preview ? (
-                        <span className="min-w-0 flex-1 whitespace-pre-wrap">{numberedDiagnosis(form.diagnosis)}</span>
+                        <span className="min-w-0 flex-1 whitespace-pre-wrap">{numberedDiagnosisWithIcd(form.diagnosis, icdCodeMap, showIcd)}</span>
                       ) : (
                         <>
                           <textarea value={form.diagnosis} onChange={(e) => update('diagnosis', e.target.value)} rows={5} placeholder="在冒号后直接输入，或点右侧“选诊断”" className="min-h-[110px] min-w-0 flex-1 resize-y bg-transparent px-1 text-[14px] leading-[2] outline-none" />
@@ -865,6 +904,29 @@ export default function EmrDischargeDiagnosisPage() {
                 </td>
                 <td colSpan={2} className="text-center align-middle" style={{ height: 40, padding: '2px 6px', fontSize: 15 }}>签发日期</td>
                 <td colSpan={2} className="relative text-center align-middle" style={{ height: 40, padding: '2px 6px', fontSize: 15, overflow: 'visible' }}>
+                  {/* 印章：正盖在这一栏的正中央（水平、垂直都居中） */}
+                  {sealOn && (
+                    <img
+                      src={hospitalSeal}
+                      alt="业务专用章"
+                      aria-hidden="true"
+                      style={{
+                        position: 'absolute',
+                        width: '40mm',
+                        height: '40mm',
+                        maxWidth: 'none',
+                        maxHeight: 'none',
+                        objectFit: 'contain',
+                        left: '50%',
+                        top: '50%',
+                        transform: 'translate(-50%, -50%)',
+                        opacity: 0.9,
+                        pointerEvents: 'none',
+                        zIndex: 0,
+                        display: 'block',
+                      }}
+                    />
+                  )}
                   <span className="relative z-10 inline-block w-full">
                     {preview ? (
                       <span className="whitespace-nowrap">{dateOnlyCn(form.issueDate)}</span>
@@ -881,30 +943,6 @@ export default function EmrDischargeDiagnosisPage() {
               </tr>
             </tbody>
           </table>
-          {/* 印章：压在「签发日期」栏上，与表格右下角连成一体（不能飘在表格下方的空白里） */}
-          {sealOn && (
-            <img
-              src={hospitalSeal}
-              alt="业务专用章"
-              aria-hidden="true"
-              style={{
-                position: 'absolute',
-                width: '40mm',
-                height: '40mm',
-                maxWidth: 'none',
-                maxHeight: 'none',
-                objectFit: 'contain',
-                left: '84%',
-                top: 'auto',
-                bottom: '-10mm',
-                transform: 'translateX(-50%)',
-                opacity: 0.9,
-                pointerEvents: 'none',
-                zIndex: 0,
-                display: 'block',
-              }}
-            />
-          )}
           </div>
           <div className="mt-auto pt-4 text-center text-[12px] tracking-[0.25em] text-slate-700">第 1 页</div>
         </div>
