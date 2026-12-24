@@ -134,9 +134,10 @@ export default function EmrRecordHomePage() {
          以前用主档反向覆盖科别/病房/联系人/诊断等，医生改完一刷新就被还原，看起来像“保存没生效”。 */
       const merged = { ...base } as Record<string, any>;
       for (const [key, value] of Object.entries(saved as unknown as Record<string, any>)) {
-        const isEmpty = value === undefined || value === null || value === ''
-          || (Array.isArray(value) && value.length === 0);
-        if (!isEmpty) merged[key] = value;
+        /* 只跳过 undefined/null：医生把某格清空后保存，这个“空”也要存住，
+           否则一刷新又被主档旧值填回来，看起来还是“保存没生效”。 */
+        if (value === undefined || value === null) continue;
+        merged[key] = value;
       }
       /* 身份字段仍以患者主档为准，避免不同患者之间串档 */
       const baseAny = base as unknown as Record<string, unknown>;
