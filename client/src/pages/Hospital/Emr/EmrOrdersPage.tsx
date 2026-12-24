@@ -44,6 +44,7 @@ import {
 } from '@client/src/components/ui/table';
 import PatientSelect from '@client/src/components/PatientSelect';
 import SearchSelect, { type SelectOption } from '@client/src/components/ui/search-select';
+import DiagnosisPicker from '@client/src/components/ui/diagnosis-picker';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import {
   BODY_SITES, SURGERY_SITES, SPECIMEN_TYPES, COMMON_DIAGNOSES, ANESTHESIA_TYPES,
@@ -1732,6 +1733,18 @@ export default function EmrOrdersPage() {
         />
       </div>
     );
+    /* 临床诊断走本院诊断库（ICD-10/ICD-11/自定义诊断），不再用固定几个候选 */
+    const diagnosisField = (label: string, placeholder = '点选诊断（诊断库），或直接输入') => (
+      <div key="clinicalDiag">
+        <label className="text-xs text-slate-500">{label}</label>
+        <DiagnosisPicker
+          className="mt-1"
+          placeholder={placeholder}
+          value={String(orderForm.clinicalDiag ?? '')}
+          onChange={(v) => setOrderForm((prev) => ({ ...prev, clinicalDiag: v }))}
+        />
+      </div>
+    );
     /* 医生下拉：带科室和职称，选人不用记名字 */
     const staffField = (label: string, key: keyof OrderFormState, placeholder: string) => (
       <div key={key}>
@@ -1763,7 +1776,7 @@ export default function EmrOrdersPage() {
         <div className="grid grid-cols-2 gap-3">
           {comboField('检查部位', 'bodyPart', BODY_SITES, '点选部位，或直接输入')}
           {selectField('加急', 'urgency', URGENCY_LEVELS)}
-          {comboField('临床诊断 / 申请理由', 'clinicalDiag', COMMON_DIAGNOSES, '点选诊断，或写申请理由')}
+          {diagnosisField('临床诊断 / 申请理由', '点选诊断，或写申请理由')}
           {selectField('医保类别', 'insurance', INSURANCE_TYPES)}
         </div>
       );
@@ -1773,7 +1786,7 @@ export default function EmrOrdersPage() {
         <div className="grid grid-cols-2 gap-3">
           {selectField('标本类型', 'specimen', SPECIMEN_TYPES)}
           {selectField('加急', 'urgency', URGENCY_LEVELS)}
-          {comboField('临床诊断 / 申请理由', 'clinicalDiag', COMMON_DIAGNOSES, '点选诊断，或写申请理由')}
+          {diagnosisField('临床诊断 / 申请理由', '点选诊断，或写申请理由')}
           {selectField('医保类别', 'insurance', INSURANCE_TYPES)}
         </div>
       );
@@ -1816,7 +1829,7 @@ export default function EmrOrdersPage() {
       return (
         <div className="grid grid-cols-2 gap-3">
           {comboField('治疗部位', 'bodyPart', BODY_SITES, '点选部位，或直接输入')}
-          {comboField('临床诊断 / 申请理由', 'clinicalDiag', COMMON_DIAGNOSES, '点选诊断，或写申请理由')}
+          {diagnosisField('临床诊断 / 申请理由', '点选诊断，或写申请理由')}
           {textField('治疗说明', 'note', '如 每日一次，10 次一疗程')}
         </div>
       );
@@ -1830,7 +1843,7 @@ export default function EmrOrdersPage() {
           {selectField('麻醉方式', 'anesthesia', ANESTHESIA_TYPES)}
           {dateField('拟手术日期', 'surgeryDate')}
           {selectField('加急', 'urgency', SURGERY_URGENCY)}
-          {comboField('临床诊断', 'clinicalDiag', COMMON_DIAGNOSES, '点选诊断，或直接输入')}
+          {diagnosisField('临床诊断')}
           {comboField('术前说明', 'note', PREP_NOTES, '点选常用术前准备，或补充说明')}
         </div>
       );
