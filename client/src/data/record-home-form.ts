@@ -3,6 +3,7 @@
    三行是表格外的普通文字（与原件一致）；表格本体采用 40 列 × 2.5% 固定栅格。 */
 import { splitDiagnosisNames, joinDiagnosisNames, lookupDiagnosisCode } from '@client/src/utils/diagnosis-split';
 import { normalizeDepartmentName } from '@client/src/utils/patient-info';
+import { canonicalWardName } from '@client/src/utils/ward-order';
 
 export interface RecordHomePatientLike {
   name?: string;
@@ -470,13 +471,13 @@ export function buildRecordHomeFormHtml(v?: RecordHomeValues | null): string {
   rows.push(row([
     [14, `入院时间　${f(cnDate(d.admitDate, d.admitHour), 0) || `${L(4)}年${L(2)}月${L(2)}日${L(2)}时`}`, 'lab sm'],
     [8, `入院科别　${f(d.admitDept, 4)}`, 'lab sm'],
-    [10, `病房　${f(d.admitWard && d.admitWard !== d.admitDept ? d.admitWard : '', 4)}`, 'lab sm'],
+    [10, `病房　${f(canonicalWardName(d.admitWard) && canonicalWardName(d.admitWard) !== d.admitDept ? canonicalWardName(d.admitWard) : '', 4)}`, 'lab sm'],
     [8, `转科科别　${f(d.transferDept, 3)}`, 'lab sm'],
   ]));
   rows.push(row([
     [14, `出院时间　${f(cnDate(d.dischargeDate, d.dischargeHour), 0) || `${L(4)}年${L(2)}月${L(2)}日${L(2)}时`}`, 'lab sm'],
     [8, `出院科别　${f(d.dischargeDept, 4)}`, 'lab sm'],
-    [10, `病房　${f(d.dischargeWard && d.dischargeWard !== d.dischargeDept ? d.dischargeWard : '', 4)}`, 'lab sm'],
+    [10, `病房　${f(canonicalWardName(d.dischargeWard) && canonicalWardName(d.dischargeWard) !== d.dischargeDept ? canonicalWardName(d.dischargeWard) : '', 4)}`, 'lab sm'],
     [8, `实际住院　${f(d.stayDays, 2)}天`, 'lab sm'],
   ]));
   rows.push(row([
