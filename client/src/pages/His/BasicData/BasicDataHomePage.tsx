@@ -6,11 +6,13 @@ import {
   Stethoscope,
   ChevronRight,
   Database,
+  BookMarked,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
 import { useNavigate } from 'react-router-dom';
 import { listDepartments, listBeds, listDrugInventory, listDictItems } from '@client/src/api/his';
+import { listCustomDiagnoses } from '@client/src/api/clinic-custom-diagnoses';
 
 const dataModules = [
   {
@@ -45,34 +47,45 @@ const dataModules = [
     color: 'text-amber-600 bg-amber-50',
     statKey: 'treatments',
   },
+  {
+    icon: BookMarked,
+    title: '诊断字典',
+    desc: 'ICD-10 / ICD-11 诊断库与自定义诊断编码维护',
+    path: '/his/basic/diagnosis-dict',
+    color: 'text-rose-600 bg-rose-50',
+    statKey: 'diagnoses',
+  },
 ];
 
 export default function BasicDataHomePage() {
   const navigate = useNavigate();
-  const [counts, setCounts] = useState<{ depts: number; drugs: number; beds: number; treatments: number }>({
+  const [counts, setCounts] = useState<{ depts: number; drugs: number; beds: number; treatments: number; diagnoses: number }>({
     depts: 0,
     drugs: 0,
     beds: 0,
     treatments: 0,
+    diagnoses: 0,
   });
 
   useEffect(() => {
     const loadCounts = async () => {
       try {
-        const [depts, drugs, beds, treatments] = await Promise.allSettled([
+        const [depts, drugs, beds, treatments, diagnoses] = await Promise.allSettled([
           listDepartments(),
           listDrugInventory(),
           listBeds({ page: 1, pageSize: 1 }),
           listDictItems('treatment'),
+          listCustomDiagnoses(),
         ]);
         setCounts({
           depts: depts.status === 'fulfilled' && Array.isArray(depts.value) ? depts.value.length : 0,
           drugs: drugs.status === 'fulfilled' && Array.isArray(drugs.value) ? drugs.value.length : 0,
           beds: beds.status === 'fulfilled' ? Number(beds.value?.total ?? 0) : 0,
           treatments: treatments.status === 'fulfilled' ? Number(treatments.value?.total ?? 0) : 0,
+          diagnoses: diagnoses.status === 'fulfilled' && Array.isArray(diagnoses.value) ? diagnoses.value.length : 0,
         });
       } catch {
-        setCounts({ depts: 0, drugs: 0, beds: 0, treatments: 0 });
+        setCounts({ depts: 0, drugs: 0, beds: 0, treatments: 0, diagnoses: 0 });
       }
     };
     void loadCounts();
@@ -83,6 +96,7 @@ export default function BasicDataHomePage() {
     drugs: `${counts.drugs} 种药品`,
     beds: `${counts.beds} 张床位`,
     treatments: counts.treatments > 0 ? `${counts.treatments} 个项目` : '项目字典待维护',
+    diagnoses: counts.diagnoses > 0 ? `${counts.diagnoses} 条自定义诊断` : '自定义诊断待维护',
   };
 
   return (

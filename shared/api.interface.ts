@@ -3219,6 +3219,8 @@ export interface CustomDiagnosis {
   id: string;
   name: string;
   department?: string;
+  /** 自定义诊断的 ICD 编码（可空，由基础数据-诊断字典维护） */
+  code?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -3230,11 +3232,13 @@ export interface ListCustomDiagnosesResponse {
 export interface CreateCustomDiagnosisRequest {
   name: string;
   department?: string;
+  code?: string;
 }
 
 export interface UpdateCustomDiagnosisRequest {
   name?: string;
   department?: string;
+  code?: string;
 }
 
 // ========== 双端同步（shared）实体类型 ==========
