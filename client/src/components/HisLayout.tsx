@@ -175,6 +175,7 @@ const menuItems: MenuItem[] = [
       { key: 'basic-drug', label: '药品字典', path: '/his/basic/drug-dict' },
       { key: 'basic-treatment', label: '诊疗项目字典', path: '/his/basic/treatment' },
       { key: 'basic-bed', label: '床位字典', path: '/his/basic/bed-dict' },
+      { key: 'basic-diagnosis-dict', label: '诊断字典', path: '/his/basic/diagnosis-dict' },
     ],
   },
   // 三、门诊

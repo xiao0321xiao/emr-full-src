@@ -23,11 +23,16 @@ import {
 import { addCustomDiagnosis, getAllCustomDiagnoses } from '@client/src/utils/custom-diagnosis-store';
 import type { CustomDiagnosis } from '@shared/api.interface';
 
-/** 本院自定义诊断（门诊/住院共用同一诊断库）转成选择器条目，编码留空，只按名称检索 */
+/** 本院自定义诊断（门诊/住院共用同一诊断库）转成选择器条目，带自定义 ICD 编码 */
 function mapCustomDiagnoses(list: CustomDiagnosis[]): DiagnosisEntry[] {
   return list
     .filter((it) => it && String(it.name || '').trim())
-    .map((it) => ({ code: '', name: String(it.name).trim(), chapter: '自定义诊断', level: '自定义' }));
+    .map((it) => ({
+      code: String(it.code || '').trim(),
+      name: String(it.name).trim(),
+      chapter: '自定义诊断',
+      level: '自定义',
+    }));
 }
 
 function getDiagnosisItemKey(item: DiagnosisEntry): string {

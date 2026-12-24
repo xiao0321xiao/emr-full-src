@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, desc, and, or, ilike, count, inArray, sql, isNull } from 'drizzle-orm';
-import { clinicRecords, hisPatients, hisExaminationRequests, customDiagnoses } from '@server/database/schema';
+import { clinicRecords, hisPatients, hisExaminationRequests, customDiagnoses, appSettings } from '@server/database/schema';
 import type {
   CreateClinicRecordRequest,
   UpdateClinicRecordRequest,
@@ -1204,6 +1204,43 @@ export class ClinicService {
 
   // ========== 自定义诊断 ==========
 
+  /** 自定义诊断的 ICD 编码存在 app_settings 的 JSON 里（id -> 编码），避免改表结构 */
+  private static readonly CUSTOM_DIAG_CODE_KEY = 'clinic_custom_diagnosis_codes';
+
+  private async readCodeMap(): Promise<Record<string, string>> {
+    try {
+      const rows = await this.db
+        .select()
+        .from(appSettings)
+        .where(eq(appSettings.settingKey, ClinicService.CUSTOM_DIAG_CODE_KEY))
+        .limit(1);
+      if (rows.length === 0) return {};
+      const parsed = JSON.parse(rows[0].settingValue || '{}');
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  private async writeCodeMap(map: Record<string, string>): Promise<void> {
+    const value = JSON.stringify(map);
+    const rows = await this.db
+      .select({ id: appSettings.id })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, ClinicService.CUSTOM_DIAG_CODE_KEY))
+      .limit(1);
+    if (rows.length > 0) {
+      await this.db
+        .update(appSettings)
+        .set({ settingValue: value, updatedAt: new Date() })
+        .where(eq(appSettings.settingKey, ClinicService.CUSTOM_DIAG_CODE_KEY));
+    } else {
+      await this.db
+        .insert(appSettings)
+        .values({ settingKey: ClinicService.CUSTOM_DIAG_CODE_KEY, settingValue: value });
+    }
+  }
+
   async listCustomDiagnoses(department?: string): Promise<CustomDiagnosis[]> {
     const conditions = [isNull(customDiagnoses.deletedAt)];
     if (department) {
@@ -1214,10 +1251,12 @@ export class ClinicService {
       .from(customDiagnoses)
       .where(and(...conditions))
       .orderBy(desc(customDiagnoses.updatedAt));
+    const codes = await this.readCodeMap();
     return rows.map((row: typeof customDiagnoses.$inferSelect): CustomDiagnosis => ({
       id: row.id,
       name: row.name,
       department: row.department ?? undefined,
+      code: codes[row.id] || undefined,
       createdAt: row.createdAt ? row.createdAt.toISOString() : '',
       updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
     }));
@@ -1244,10 +1283,12 @@ export class ClinicService {
 
     if (existing.length > 0) {
       const row = existing[0];
+      const codes = await this.readCodeMap();
       return {
         id: row.id,
         name: row.name,
         department: row.department ?? undefined,
+        code: codes[row.id] || undefined,
         createdAt: row.createdAt ? row.createdAt.toISOString() : '',
         updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
       };
@@ -1262,10 +1303,16 @@ export class ClinicService {
         updatedBy: userId,
       } as typeof customDiagnoses.$inferInsert)
       .returning();
+    if (dto.code !== undefined) {
+      const codes = await this.readCodeMap();
+      codes[row.id] = String(dto.code || '');
+      await this.writeCodeMap(codes);
+    }
     return {
       id: row.id,
       name: row.name,
       department: row.department ?? undefined,
+      code: dto.code !== undefined ? String(dto.code || '') || undefined : undefined,
       createdAt: row.createdAt ? row.createdAt.toISOString() : '',
       updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
     };
@@ -1279,11 +1326,38 @@ export class ClinicService {
     const patch: Partial<typeof customDiagnoses.$inferInsert> = {};
     if (dto.name !== undefined) patch.name = dto.name;
     if (dto.department !== undefined) patch.department = dto.department;
-    if (Object.keys(patch).length === 0) {
+    if (Object.keys(patch).length === 0 && dto.code === undefined) {
       throw new BadRequestException('未提供可更新字段');
     }
     patch.updatedAt = new Date();
     patch.updatedBy = userId;
+
+    if (dto.code !== undefined) {
+      const codes = await this.readCodeMap();
+      const code = String(dto.code || '').trim();
+      if (code) codes[id] = code;
+      else delete codes[id];
+      await this.writeCodeMap(codes);
+    }
+    if (Object.keys(patch).length === 2) {
+      // 只改编码时不必更新主表
+      const codes = await this.readCodeMap();
+      const rows = await this.db
+        .select()
+        .from(customDiagnoses)
+        .where(and(eq(customDiagnoses.id, id), isNull(customDiagnoses.deletedAt)))
+        .limit(1);
+      if (rows.length === 0) throw new NotFoundException('自定义诊断不存在');
+      const row = rows[0];
+      return {
+        id: row.id,
+        name: row.name,
+        department: row.department ?? undefined,
+        code: codes[row.id] || undefined,
+        createdAt: row.createdAt ? row.createdAt.toISOString() : '',
+        updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
+      };
+    }
 
     const [row] = await this.db
       .update(customDiagnoses)
@@ -1292,10 +1366,12 @@ export class ClinicService {
       .returning();
     if (!row) throw new NotFoundException('自定义诊断不存在');
 
+    const codes = dto.code !== undefined ? await this.readCodeMap() : null;
     return {
       id: row.id,
       name: row.name,
       department: row.department ?? undefined,
+      code: codes ? codes[row.id] || undefined : undefined,
       createdAt: row.createdAt ? row.createdAt.toISOString() : '',
       updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
     };
@@ -1312,5 +1388,10 @@ export class ClinicService {
       .where(and(eq(customDiagnoses.id, id), isNull(customDiagnoses.deletedAt)))
       .returning({ id: customDiagnoses.id });
     if (updated.length === 0) throw new NotFoundException('自定义诊断不存在');
+    const codes = await this.readCodeMap();
+    if (codes[id] !== undefined) {
+      delete codes[id];
+      await this.writeCodeMap(codes);
+    }
   }
 }

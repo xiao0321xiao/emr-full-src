@@ -119,6 +119,7 @@ const DepartmentPage = lazyWithRetry(() => import('./pages/His/BasicData/Departm
 const DrugDictPage = lazyWithRetry(() => import('./pages/His/BasicData/DrugDictPage'));
 const TreatmentPage = lazyWithRetry(() => import('./pages/His/BasicData/TreatmentPage'));
 const BedDictPage = lazyWithRetry(() => import('./pages/His/BasicData/BedDictPage'));
+const DiagnosisDictPage = lazyWithRetry(() => import('./pages/His/BasicData/DiagnosisDictPage'));
 const TriagePage = lazyWithRetry(() => import('./pages/His/Outpatient/TriagePage'));
 const WarehousePage = lazyWithRetry(() => import('./pages/His/Pharmacy/WarehousePage'));
 const WarehouseHomePage = lazyWithRetry(() => import('./pages/His/Pharmacy/WarehouseHomePage'));
@@ -483,6 +484,7 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/his\/basic\/drug-dict$/, title: '基础数据 - 药品字典' },
   { pattern: /^\/his\/basic\/treatment$/, title: '基础数据 - 诊疗项目' },
   { pattern: /^\/his\/basic\/bed-dict$/, title: '基础数据 - 床位字典' },
+  { pattern: /^\/his\/basic\/diagnosis-dict$/, title: '基础数据 - 诊断字典' },
   { pattern: /^\/his\/basic\//, title: '基础数据' },
   { pattern: /^\/his\/emergency\/triage$/, title: '急诊分诊' },
   { pattern: /^\/his\/emergency\//, title: '急诊管理' },
@@ -721,6 +723,7 @@ const RoutesComponent = () => {
           <Route path="basic/drug-dict" element={<DrugDictPage />} />
           <Route path="basic/treatment" element={<TreatmentPage />} />
           <Route path="basic/bed-dict" element={<BedDictPage />} />
+          <Route path="basic/diagnosis-dict" element={<DiagnosisDictPage />} />
           {/* 门诊 */}
           <Route path="outpatient/triage" element={<TriagePage />} />
           <Route path="outpatient/prescription" element={<OutpatientPrescriptionHisPage />} />
