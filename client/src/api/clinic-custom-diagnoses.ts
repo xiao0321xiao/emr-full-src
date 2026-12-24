@@ -16,14 +16,26 @@ export async function listCustomDiagnoses(department?: string): Promise<CustomDi
   return Array.isArray(raw) ? raw : raw.items;
 }
 
-/** 当前登录医生的姓名（来自 HIS 登录态），用于「添加医生」列 */
+/** 当前登录医生的姓名（HIS 登录态存在 sessionStorage，旧版存在 localStorage） */
 function currentOperatorName(): string | undefined {
-  try {
-    const raw = localStorage.getItem('his_user');
+  const read = (raw: string | null): string | undefined => {
     if (!raw) return undefined;
-    const u = JSON.parse(raw) as { realName?: string; username?: string; name?: string };
-    const nm = String(u.realName || u.name || u.username || '').trim();
-    return nm || undefined;
+    try {
+      const u = JSON.parse(raw) as { realName?: string; username?: string; name?: string };
+      const nm = String(u.realName || u.name || u.username || '').trim();
+      return nm || undefined;
+    } catch {
+      return undefined;
+    }
+  };
+  try {
+    const fromSession = read(sessionStorage.getItem('his_user'));
+    if (fromSession) return fromSession;
+  } catch {
+    /* 忽略 */
+  }
+  try {
+    return read(localStorage.getItem('his_user'));
   } catch {
     return undefined;
   }

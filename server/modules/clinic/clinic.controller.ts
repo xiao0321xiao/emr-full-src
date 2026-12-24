@@ -492,6 +492,12 @@ class CreateCustomDiagnosisDto implements CreateCustomDiagnosisRequest {
   @IsOptional()
   @IsString()
   department?: string;
+
+  /** 添加医生姓名（前端当前登录医生） */
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  createdByName?: string;
 }
 
 class UpdateCustomDiagnosisDto implements UpdateCustomDiagnosisRequest {
