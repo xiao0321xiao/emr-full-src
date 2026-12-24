@@ -407,7 +407,7 @@ export default function EmrDischargeDiagnosisPage() {
   .dx-issue-inner { position: relative; z-index: 2; display: inline-block; }
   .dx-doctor-sign { position: relative; z-index: 2; display: flex; align-items: center; width: 100%; }
   .dx-doctor-text { position: relative; z-index: 2; }
-  .dx-seal { position: absolute; width: 42mm !important; height: 42mm !important; max-width: none !important; max-height: none !important; left: 85%; right: auto; top: auto; bottom: -16mm; margin-top: 0; transform: translateX(-50%); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 0; }
+  .dx-seal { position: absolute; width: 40mm !important; height: 40mm !important; max-width: none !important; max-height: none !important; left: 84%; right: auto; top: auto; bottom: -10mm; margin-top: 0; transform: translateX(-50%); opacity: 0.9; pointer-events: none; object-fit: contain; z-index: 0; }
   .dx-foot { margin-top: auto; padding-top: 6mm; text-align: center; font-size: 12px; color: #333; letter-spacing: 0.25em; }
 </style></head><body>
 <div class="dx-sheet">
@@ -881,7 +881,7 @@ export default function EmrDischargeDiagnosisPage() {
               </tr>
             </tbody>
           </table>
-          {/* 印章：水平居中于「签发日期」列（列宽 70%→100%，中线 85%），垂直压在签发日期这一行上 */}
+          {/* 印章：压在「签发日期」栏上，与表格右下角连成一体（不能飘在表格下方的空白里） */}
           {sealOn && (
             <img
               src={hospitalSeal}
@@ -894,11 +894,11 @@ export default function EmrDischargeDiagnosisPage() {
                 maxWidth: 'none',
                 maxHeight: 'none',
                 objectFit: 'contain',
-                left: '85%',
+                left: '84%',
                 top: 'auto',
-                bottom: '-16mm',
+                bottom: '-10mm',
                 transform: 'translateX(-50%)',
-                opacity: 0.92,
+                opacity: 0.9,
                 pointerEvents: 'none',
                 zIndex: 0,
                 display: 'block',
