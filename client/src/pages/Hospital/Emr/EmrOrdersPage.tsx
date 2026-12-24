@@ -43,7 +43,7 @@ import {
   TableCell,
 } from '@client/src/components/ui/table';
 import PatientSelect from '@client/src/components/PatientSelect';
-import ComboBox from '@client/src/components/ui/combo-box';
+import SearchSelect, { type SelectOption } from '@client/src/components/ui/search-select';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import {
   BODY_SITES, SURGERY_SITES, SPECIMEN_TYPES, COMMON_DIAGNOSES, ANESTHESIA_TYPES,
@@ -566,11 +566,15 @@ export default function EmrOrdersPage() {
   const [orderBatchBusy, setOrderBatchBusy] = useState(false);
   const [orderForm, setOrderForm] = useState<OrderFormState>(() => emptyOrderForm());
 
-  /* 术者/助手/麻醉医师这些格子直接给医生下拉，别再让医生手打姓名 */
+  /* 术者/助手这些格子给系统自己的医生下拉：显示姓名 + 科室 · 职称 */
   const { doctors } = useDoctors();
   const doctorOptions = (doctors || [])
-    .map((doc) => String(doc?.name || '').trim())
-    .filter((name) => Boolean(name));
+    .filter((doc) => String(doc?.name || '').trim())
+    .map((doc) => ({
+      value: String(doc.name).trim(),
+      label: String(doc.name).trim(),
+      hint: [doc.department, doc.title].filter(Boolean).join(' · '),
+    }));
 
   const allOrders = [...longTermOrders, ...tempOrders];
   const currentOrders = activeTab === 'temp' ? tempOrders : longTermOrders;
@@ -1714,14 +1718,28 @@ export default function EmrOrdersPage() {
       </div>
     );
 
-    /* 可输入的下拉：候选是标准值（部位、诊断、医生、常用说明），也能直接手打补充 */
+    /* 可输入的下拉：候选是标准值（部位、诊断、常用说明），也能直接手打补充 */
+    const toOptions = (list: string[]): SelectOption[] => list.map((item) => ({ value: item, label: item }));
     const comboField = (label: string, key: keyof OrderFormState, options: string[], placeholder: string) => (
       <div key={key}>
         <label className="text-xs text-slate-500">{label}</label>
-        <ComboBox
-          className="mt-1 h-9"
+        <SearchSelect
+          className="mt-1"
           placeholder={placeholder}
-          options={options}
+          options={toOptions(options)}
+          value={String(orderForm[key] ?? '')}
+          onChange={(v) => setOrderForm((prev) => ({ ...prev, [key]: v }))}
+        />
+      </div>
+    );
+    /* 医生下拉：带科室和职称，选人不用记名字 */
+    const staffField = (label: string, key: keyof OrderFormState, placeholder: string) => (
+      <div key={key}>
+        <label className="text-xs text-slate-500">{label}</label>
+        <SearchSelect
+          className="mt-1"
+          placeholder={placeholder}
+          options={doctorOptions}
           value={String(orderForm[key] ?? '')}
           onChange={(v) => setOrderForm((prev) => ({ ...prev, [key]: v }))}
         />
@@ -1807,8 +1825,8 @@ export default function EmrOrdersPage() {
       return (
         <div className="grid grid-cols-2 gap-3">
           {comboField('手术部位', 'bodyPart', SURGERY_SITES, '点选术区，或直接输入')}
-          {comboField('术者', 'surgeon', doctorOptions, '点选主刀医师')}
-          {comboField('助手', 'assistant', doctorOptions, '点选助手医师')}
+          {staffField('术者', 'surgeon', '点选主刀医师（含科室职称）')}
+          {staffField('助手', 'assistant', '点选助手医师（含科室职称）')}
           {selectField('麻醉方式', 'anesthesia', ANESTHESIA_TYPES)}
           {dateField('拟手术日期', 'surgeryDate')}
           {selectField('加急', 'urgency', SURGERY_URGENCY)}
