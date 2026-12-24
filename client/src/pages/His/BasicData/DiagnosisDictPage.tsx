@@ -112,7 +112,14 @@ export default function DiagnosisDictPage() {
     [filteredIcd, page],
   );
 
-  const totalPages = Math.max(1, Math.ceil(filteredIcd.length / PAGE_SIZE));
+  const pagedCustoms = useMemo(
+    () => filteredCustoms.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    [filteredCustoms, page],
+  );
+
+  const totalPages = tab === 'custom'
+    ? Math.max(1, Math.ceil(filteredCustoms.length / PAGE_SIZE))
+    : Math.max(1, Math.ceil(filteredIcd.length / PAGE_SIZE));
 
   const openCreate = () => {
     setEditing(null);
@@ -257,7 +264,7 @@ export default function DiagnosisDictPage() {
                       </TableCell>
                     </TableRow>
                   ) : (
-                    filteredCustoms.map((item) => (
+                    pagedCustoms.map((item) => (
                       <TableRow key={item.id}>
                         <TableCell>
                           {item.code ? (
@@ -315,10 +322,10 @@ export default function DiagnosisDictPage() {
               </TableBody>
             </Table>
           </div>
-          {tab !== 'custom' && filteredIcd.length > PAGE_SIZE && (
+          {(tab === 'custom' ? filteredCustoms.length : filteredIcd.length) > PAGE_SIZE && (
             <div className="flex items-center justify-between border-t border-slate-100 px-1 pt-3 text-xs text-slate-500">
               <span>
-                第 {page} / {totalPages} 页，共 {filteredIcd.length} 条
+                第 {page} / {totalPages} 页，共 {tab === 'custom' ? filteredCustoms.length : filteredIcd.length} 条
               </span>
               <div className="flex items-center gap-2">
                 <Button size="sm" variant="outline" disabled={page <= 1} onClick={() => setPage((p) => p - 1)}>
