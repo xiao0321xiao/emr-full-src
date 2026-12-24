@@ -113,7 +113,7 @@ export default function SearchSelect({
       </div>
 
       {open && (
-        <div className="absolute left-0 right-0 z-50 mt-1 max-h-60 overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-lg">
+        <div className="absolute left-0 top-full z-50 mt-1 max-h-60 w-max min-w-full max-w-[20rem] overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-lg">
           {list.length === 0 && (
             <div className="px-3 py-2 text-xs text-slate-400">
               {allowCustom ? '没有匹配项，可直接使用输入的内容' : '没有匹配项'}
@@ -126,12 +126,14 @@ export default function SearchSelect({
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => pick(item)}
               onMouseEnter={() => setActiveIndex(index)}
-              className={`flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm ${
+              className={`flex w-full items-center gap-3 px-3 py-2 text-left text-sm ${
                 index === activeIndex ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'
               }`}
             >
-              <span className="truncate font-medium">{item.label}</span>
-              {item.hint ? <span className="shrink-0 text-xs text-slate-400">{item.hint}</span> : null}
+              <span className="shrink-0 whitespace-nowrap font-medium">{item.label}</span>
+              {item.hint ? (
+                <span className="min-w-0 flex-1 truncate text-right text-xs text-slate-400">{item.hint}</span>
+              ) : null}
             </button>
           ))}
         </div>
