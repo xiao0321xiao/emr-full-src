@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 
 export type SelectOption = {
@@ -21,9 +22,12 @@ type SearchSelectProps = {
   disabled?: boolean;
 };
 
+type PanelRect = { left: number; top: number; width: number; up: boolean };
+
 /**
  * 系统自己的下拉：输入框 + 自绘候选面板。
  * 候选逐行显示「主文本 + 科室·职称」，比浏览器原生 datalist 详细，也统一了全站样式。
+ * 面板挂在 body 上（fixed 定位），不会被弹窗的 overflow 裁掉，长科室名也能完整显示。
  */
 export default function SearchSelect({
   value,
@@ -37,7 +41,9 @@ export default function SearchSelect({
   const [open, setOpen] = useState(false);
   const [keyword, setKeyword] = useState('');
   const [activeIndex, setActiveIndex] = useState(-1);
+  const [rect, setRect] = useState<PanelRect | null>(null);
   const boxRef = useRef<HTMLDivElement | null>(null);
+  const panelRef = useRef<HTMLDivElement | null>(null);
 
   const list = useMemo(() => {
     const kw = (open ? keyword : '').trim().toLowerCase();
@@ -45,14 +51,41 @@ export default function SearchSelect({
     return options.filter((item) => `${item.label} ${item.hint || ''}`.toLowerCase().includes(kw));
   }, [open, keyword, options]);
 
+  useLayoutEffect(() => {
+    if (!open) {
+      setRect(null);
+      return;
+    }
+    const measure = () => {
+      const el = boxRef.current;
+      if (!el) return;
+      const box = el.getBoundingClientRect();
+      const maxWidth = Math.max(220, Math.min(460, window.innerWidth - 16));
+      const width = Math.min(Math.max(box.width, 280), maxWidth);
+      let left = box.left;
+      if (left + width > window.innerWidth - 8) left = Math.max(8, window.innerWidth - 8 - width);
+      const spaceBelow = window.innerHeight - box.bottom;
+      const up = spaceBelow < 240 && box.top > spaceBelow;
+      setRect({ left, top: up ? box.top - 4 : box.bottom + 4, width, up });
+    };
+    measure();
+    window.addEventListener('resize', measure);
+    window.addEventListener('scroll', measure, true);
+    return () => {
+      window.removeEventListener('resize', measure);
+      window.removeEventListener('scroll', measure, true);
+    };
+  }, [open]);
+
   useEffect(() => {
     if (!open) return;
     const onDocDown = (event: MouseEvent) => {
-      if (boxRef.current && !boxRef.current.contains(event.target as Node)) {
-        setOpen(false);
-        setKeyword('');
-        setActiveIndex(-1);
-      }
+      const target = event.target as Node;
+      if (boxRef.current?.contains(target)) return;
+      if (panelRef.current?.contains(target)) return;
+      setOpen(false);
+      setKeyword('');
+      setActiveIndex(-1);
     };
     document.addEventListener('mousedown', onDocDown);
     return () => document.removeEventListener('mousedown', onDocDown);
@@ -112,32 +145,46 @@ export default function SearchSelect({
         </button>
       </div>
 
-      {open && (
-        <div className="absolute left-0 top-full z-50 mt-1 max-h-60 w-max min-w-full max-w-[20rem] overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-lg">
-          {list.length === 0 && (
-            <div className="px-3 py-2 text-xs text-slate-400">
-              {allowCustom ? '没有匹配项，可直接使用输入的内容' : '没有匹配项'}
-            </div>
-          )}
-          {list.map((item, index) => (
-            <button
-              key={`${item.value}-${index}`}
-              type="button"
-              onMouseDown={(e) => e.preventDefault()}
-              onClick={() => pick(item)}
-              onMouseEnter={() => setActiveIndex(index)}
-              className={`flex w-full items-center gap-3 px-3 py-2 text-left text-sm ${
-                index === activeIndex ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'
-              }`}
+      {open && rect
+        ? createPortal(
+            <div
+              ref={panelRef}
+              style={{
+                position: 'fixed',
+                left: rect.left,
+                top: rect.top,
+                width: rect.width,
+                transform: rect.up ? 'translateY(-100%)' : undefined,
+                zIndex: 5000,
+              }}
+              className="max-h-60 overflow-y-auto rounded-md border border-slate-200 bg-white py-1 shadow-xl"
             >
-              <span className="shrink-0 whitespace-nowrap font-medium">{item.label}</span>
-              {item.hint ? (
-                <span className="min-w-0 flex-1 truncate text-right text-xs text-slate-400">{item.hint}</span>
-              ) : null}
-            </button>
-          ))}
-        </div>
-      )}
+              {list.length === 0 && (
+                <div className="px-3 py-2 text-xs text-slate-400">
+                  {allowCustom ? '没有匹配项，可直接使用输入的内容' : '没有匹配项'}
+                </div>
+              )}
+              {list.map((item, index) => (
+                <button
+                  key={`${item.value}-${index}`}
+                  type="button"
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => pick(item)}
+                  onMouseEnter={() => setActiveIndex(index)}
+                  className={`flex w-full items-start gap-3 px-3 py-2 text-left text-sm ${
+                    index === activeIndex ? 'bg-blue-50 text-blue-700' : 'text-slate-700 hover:bg-slate-50'
+                  }`}
+                >
+                  <span className="shrink-0 whitespace-nowrap font-medium">{item.label}</span>
+                  {item.hint ? (
+                    <span className="min-w-0 flex-1 text-right text-xs leading-5 text-slate-400">{item.hint}</span>
+                  ) : null}
+                </button>
+              ))}
+            </div>,
+            document.body,
+          )
+        : null}
     </div>
   );
 }
