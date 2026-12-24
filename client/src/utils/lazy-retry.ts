@@ -14,10 +14,27 @@ const RELOAD_FLAG = '__EMR_CHUNK_RELOAD__';
 
 type Loader<T> = () => Promise<{ default: T }>;
 
+/** 分包请求可能一直挂着不 reject（弱网/旧分包被发布替换），超时当失败处理，避免界面永远停在加载中 */
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('chunk load timeout')), ms);
+    p.then(
+      (v) => {
+        clearTimeout(timer);
+        resolve(v);
+      },
+      (e) => {
+        clearTimeout(timer);
+        reject(e);
+      },
+    );
+  });
+}
+
 export function lazyWithRetry<T extends React.ComponentType<never>>(loader: Loader<T>) {
   return React.lazy(async () => {
     try {
-      const mod = await loader();
+      const mod = await withTimeout(loader(), 12000);
       try {
         sessionStorage.removeItem(RELOAD_FLAG);
       } catch {
@@ -28,7 +45,7 @@ export function lazyWithRetry<T extends React.ComponentType<never>>(loader: Load
       // 网络抖动或分包正在发布中：等一会儿再试一次
       await new Promise((resolve) => setTimeout(resolve, 800));
       try {
-        const mod = await loader();
+        const mod = await withTimeout(loader(), 12000);
         try {
           sessionStorage.removeItem(RELOAD_FLAG);
         } catch {

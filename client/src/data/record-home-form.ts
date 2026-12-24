@@ -210,6 +210,21 @@ function codeText(v: string | undefined, n: number, table?: Record<string, strin
   return f((table && table[label]) || s, n);
 }
 
+/* 入院病情：数据只存数字编码 1–4，打印/预览显示「数字 + 汉字」，如 1 有 */
+const DIAG_STATUS_TEXT: Record<string, string> = {
+  '1': '有',
+  '2': '临床未确定',
+  '3': '情况不明',
+  '4': '无',
+};
+function diagStatusText(v?: string): string {
+  const raw = String(v ?? '').trim();
+  if (!raw) return '';
+  const code = raw.match(/^([1-4])/)?.[1];
+  if (!code) return raw;
+  return `${code} ${DIAG_STATUS_TEXT[code] || ''}`.trim();
+}
+
 /** 患者资料里可能只存了中文标签（“国家公务员”“配偶”），补成下拉选项值，编辑弹窗才能正常回显 */
 function codedOption(v: string | undefined, table: Record<string, string>): string {
   const s = String(v ?? '').trim();
@@ -476,7 +491,7 @@ export function buildRecordHomeFormHtml(v?: RecordHomeValues | null): string {
     const leftLabel = i === 0 ? '主要诊断：' : '其他诊断：';
     const leftName = i === 0 ? esc(d.mainDiag || '') : esc(others[i - 1]?.name || '');
     const leftCode = i === 0 ? esc(d.mainDiagCode || '') : esc(others[i - 1]?.code || '');
-    const leftStatus = i === 0 ? esc(d.mainStatus || '') : esc(others[i - 1]?.status || '');
+    const leftStatus = i === 0 ? diagStatusText(d.mainStatus) : diagStatusText(others[i - 1]?.status);
     const r = others[i + 4] || {};
     rows.push(row([
       [14, `${leftLabel}${leftName}`, 'lab sm diag'],
@@ -484,7 +499,7 @@ export function buildRecordHomeFormHtml(v?: RecordHomeValues | null): string {
       [3, leftStatus, 'ctr sm'],
       [14, `其他诊断：${esc(r.name || '')}`, 'lab sm diag'],
       [3, esc(r.code || ''), 'ctr sm'],
-      [3, esc(r.status || ''), 'ctr sm'],
+      [3, diagStatusText(r.status), 'ctr sm'],
     ]));
   }
   rows.push(row([[40, '入院病情：1.有，2.临床未确定，3.情况不明，4.无', 'lab sm']]));
