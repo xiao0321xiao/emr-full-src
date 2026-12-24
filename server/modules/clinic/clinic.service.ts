@@ -1284,6 +1284,40 @@ export class ClinicService {
     }
   }
 
+  /** 写入「添加医生」覆盖表：id -> { createdByName } */
+  private async writeMetaMap(map: Record<string, { createdByName?: string }>): Promise<void> {
+    const value = JSON.stringify(map);
+    const rows = await this.db
+      .select({ id: appSettings.id })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, ClinicService.CUSTOM_DIAG_META_KEY))
+      .limit(1);
+    if (rows.length > 0) {
+      await this.db
+        .update(appSettings)
+        .set({ settingValue: value, updatedAt: new Date() })
+        .where(eq(appSettings.settingKey, ClinicService.CUSTOM_DIAG_META_KEY));
+    } else {
+      await this.db
+        .insert(appSettings)
+        .values({ settingKey: ClinicService.CUSTOM_DIAG_META_KEY, settingValue: value });
+    }
+  }
+
+  /** 记录「这条自定义诊断是谁添加的」，同名覆盖 */
+  private async rememberCreator(id: string, name?: string): Promise<void> {
+    const creator = String(name || '').trim();
+    if (!id || !creator) return;
+    try {
+      const meta = await this.readMetaMap();
+      if (meta[id] && String(meta[id].createdByName || '').trim() === creator) return;
+      meta[id] = Object.assign({}, meta[id], { createdByName: creator });
+      await this.writeMetaMap(meta);
+    } catch {
+      /* 添加医生只是展示信息，写失败不影响主流程 */
+    }
+  }
+
   private async writeCodeMap(map: Record<string, string>): Promise<void> {
     const value = JSON.stringify(map);
     const rows = await this.db
@@ -1372,12 +1406,14 @@ export class ClinicService {
 
     if (existing.length > 0) {
       const row = existing[0];
+      await this.rememberCreator(row.id, dto.createdByName);
       const codes = await this.readCodeMap();
       return {
         id: row.id,
         name: row.name,
         department: row.department ?? undefined,
         code: codes[row.id] || undefined,
+        createdByName: String(dto.createdByName || '').trim() || undefined,
         createdAt: row.createdAt ? row.createdAt.toISOString() : '',
         updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
       };
@@ -1392,6 +1428,7 @@ export class ClinicService {
         updatedBy: userId,
       } as typeof customDiagnoses.$inferInsert)
       .returning();
+    await this.rememberCreator(row.id, dto.createdByName);
     if (dto.code !== undefined) {
       const codes = await this.readCodeMap();
       codes[row.id] = String(dto.code || '');
@@ -1402,6 +1439,7 @@ export class ClinicService {
       name: row.name,
       department: row.department ?? undefined,
       code: dto.code !== undefined ? String(dto.code || '') || undefined : undefined,
+      createdByName: String(dto.createdByName || '').trim() || undefined,
       createdAt: row.createdAt ? row.createdAt.toISOString() : '',
       updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
     };
