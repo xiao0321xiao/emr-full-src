@@ -210,19 +210,25 @@ function codeText(v: string | undefined, n: number, table?: Record<string, strin
   return f((table && table[label]) || s, n);
 }
 
-/* 入院病情：数据只存数字编码 1–4，打印/预览显示「数字 + 汉字」，如 1 有 */
-const DIAG_STATUS_TEXT: Record<string, string> = {
-  '1': '有',
-  '2': '临床未确定',
-  '3': '情况不明',
-  '4': '无',
-};
+/* 入院病情：只填数字编码 1–4（1 有 / 2 临床未确定 / 3 情况不明 / 4 无），打印也只出数字 */
 function diagStatusText(v?: string): string {
   const raw = String(v ?? '').trim();
   if (!raw) return '';
   const code = raw.match(/^([1-4])/)?.[1];
-  if (!code) return raw;
-  return `${code} ${DIAG_STATUS_TEXT[code] || ''}`.trim();
+  return code || raw;
+}
+
+/** 联系人关系等要求「数字 + 汉字」的项：输出 1.配偶 这种形式 */
+function codeLabel(v: string | undefined, n: number, table: Record<string, string>): string {
+  const s = String(v ?? '').trim();
+  if (!s) return L(n);
+  const lead = s.match(/^(\d+)\s*[.．、]?\s*(.*)$/);
+  if (lead) {
+    const code = lead[1];
+    const name = (lead[2] || '').trim() || Object.keys(table).find((k) => table[k] === code) || '';
+    return U(name ? `${code}.${name}` : code);
+  }
+  return U(`${table[s] || ''}.${s}`);
 }
 
 /** 患者资料里可能只存了中文标签（“国家公务员”“配偶”），补成下拉选项值，编辑弹窗才能正常回显 */
@@ -453,7 +459,7 @@ export function buildRecordHomeFormHtml(v?: RecordHomeValues | null): string {
   ]));
   rows.push(row([
     [10, `联系人姓名　${f(d.contactName, 5)}`, 'lab sm'],
-    [10, `关系　${codeText(d.contactRelation, 1, RELATION_CODES)}`, 'lab sm'],
+    [10, `关系　${codeLabel(d.contactRelation, 1, RELATION_CODES)}`, 'lab sm'],
     [12, `地址　${f(d.contactAddress, 8)}`, 'lab sm'],
     [8, `电话　${f(d.contactPhone, 4)}`, 'lab sm'],
   ]));
