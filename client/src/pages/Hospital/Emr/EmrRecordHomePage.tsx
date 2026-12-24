@@ -20,6 +20,7 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import * as api from '@client/src/api';
 import { sumOrderFees } from '@client/src/utils/order-pricing';
 import { lookupDiagnosisCode } from '@client/src/utils/diagnosis-split';
+import { canonicalWardName } from '@client/src/utils/ward-order';
 
 /* 住院病案首页：院名抬头 + 三行抬头信息 + 首页表格（两页 A4），不含填写说明 */
 const SHEET_CSS = `
@@ -230,11 +231,13 @@ export default function EmrRecordHomePage() {
           || (patientLike as unknown as { ward?: string; wardName?: string })?.wardName
           || '',
         ).trim();
-        const wardName = [wardSource, masterWard]
-          .map((raw) => (raw ? (raw.split(/[·・]/).map((s) => s.trim()).filter(Boolean).pop() || raw) : ''))
-          .find((name) => name && /病区|病房/.test(name))
-          || (wardSource ? (wardSource.split(/[·・]/).map((s) => s.trim()).filter(Boolean).pop() || wardSource) : '')
-          || '';
+        const wardName = canonicalWardName(
+          [wardSource, masterWard]
+            .map((raw) => (raw ? (raw.split(/[·・]/).map((s) => s.trim()).filter(Boolean).pop() || raw) : ''))
+            .find((name) => name && /病区|病房/.test(name))
+            || (wardSource ? (wardSource.split(/[·・]/).map((s) => s.trim()).filter(Boolean).pop() || wardSource) : '')
+            || '',
+        );
         const deptName = String(
           row.department
           || row.deptName
@@ -249,13 +252,15 @@ export default function EmrRecordHomePage() {
             next.visitDiag = outpatient;
             next.visitDiagCode = lookupDiagnosisCode(outpatient.split(/[、，]/)[0].trim());
           }
-          /* 病房必须是病区名：空着、或之前存的是科别/床号（不含「病区/病房」）时都用住院记录覆盖，
-             医生自己填过含「病区」的病房则保留，不覆盖人工修改 */
+          /* 病房必须是规范病区名：空着、存的是科别/床号、或存的是旧写法（精神科一病区）时，
+             都用住院记录里的规范病区名覆盖，医生手改的规范病区名则保留 */
           const currentWard = String(next.admitWard || '').trim();
-          const shouldSetWard = Boolean(wardName) && currentWard !== wardName && (!currentWard || !/病区|病房/.test(currentWard));
+          const shouldSetWard = Boolean(wardName) && currentWard !== wardName
+            && (!currentWard || !/病区|病房/.test(currentWard) || canonicalWardName(currentWard) !== currentWard);
           if (shouldSetWard) next.admitWard = wardName;
           const currentDischargeWard = String(next.dischargeWard || '').trim();
-          if (wardName && currentDischargeWard !== wardName && (!currentDischargeWard || !/病区|病房/.test(currentDischargeWard))) {
+          if (wardName && currentDischargeWard !== wardName
+            && (!currentDischargeWard || !/病区|病房/.test(currentDischargeWard) || canonicalWardName(currentDischargeWard) !== currentDischargeWard)) {
             next.dischargeWard = wardName;
           }
           if (!String(next.admitDept || '').trim() && (deptName || wardName)) next.admitDept = deptName || wardName;

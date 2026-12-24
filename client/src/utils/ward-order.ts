@@ -28,6 +28,22 @@ export function normalizeWardName(name: string): string {
     .replace(/^精神病学科\s*[·.、]\s*/, '');
 }
 
+/**
+ * 病区名规范化：历史数据/床位串里常写成「精神科一病区」「精神一区」，
+ * 统一收敛成精神病学科下设的规范名（精神病学科一病区、二病区…）。
+ * 临床心理一~四病区等其它病区原样返回。
+ */
+export function canonicalWardName(name: string): string {
+  const base = normalizeWardName(name);
+  if (!base) return '';
+  const m = base.match(/^精神(?:病学科|科)?\s*([一二三四1-4])\s*(?:病区|区)$/);
+  if (m) {
+    const num = m[1].replace('1', '一').replace('2', '二').replace('3', '三').replace('4', '四');
+    return `精神病学科${num}病区`;
+  }
+  return base;
+}
+
 /** 病区排序权重：规范六病区 0-5，其他病区 100，非病区 200 */
 export function wardRank(name: string): number {
   const n = normalizeWardName(name);
