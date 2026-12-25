@@ -2,7 +2,7 @@
 import emblemPng from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import type { OaContract, PositionFamily } from './contractTypes';
-import { findPosition, seriesOfPosition, SERIES_LABELS, SERIES_SPECIAL_TERMS } from './positionCatalog';
+import { findPosition, seriesOfPosition, SERIES_SPECIAL_TERMS } from './positionCatalog';
 
 const BLANK = '　　　　　　';
 
@@ -31,6 +31,15 @@ function dateField(c: OaContract, key: string, empty = '＿＿＿＿年＿＿月
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
   const inner = m ? `${m[1]}年${Number(m[2])}月${Number(m[3])}日` : empty;
   return `<span class="cf" data-field="${key}" style="${UNDERLINE}cursor:pointer;">${inner}</span>`;
+}
+
+/** 金额字段：填纯数字时自动补中文大写，填文字说明（如“夜班80奶币/个”）时原样显示 */
+function moneyField(c: OaContract, key: string, fallback = BLANK): string {
+  const raw = String(((c as unknown as Record<string, unknown>)[key] as string) || '').trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(raw)) return f(c, key, fallback);
+  const upper = amountToChineseUpper(raw);
+  const shown = `奶币 ${groupDigits(raw)} 元（大写：奶币${upper}）`;
+  return `<span class="cf" data-field="${key}" style="${UNDERLINE}cursor:pointer;">${esc(shown)}</span>`;
 }
 
 /** 字段中文名（弹窗标题）与输入类型 */
@@ -332,8 +341,8 @@ export function buildSections(c: OaContract): ContractBlock[] {
   const payUpper = payUpperRaw ? `奶币${payUpperRaw}` : '奶币＿＿＿＿＿＿＿＿元整';
   const payText =
     payRaw && Number(payRaw) > 0
-      ? `奶币 ${f(c, 'payAmount', groupDigits(payRaw))} 元`
-      : `奶币${f(c, 'payAmount', BLANK)}元`;
+      ? `奶币 ${f(c, 'payAmount', groupDigits(payRaw))} 元（大写：${payUpper}）`
+      : `奶币${f(c, 'payAmount', BLANK)}元（大写：${payUpper}）`;
   const hours = `${f(c, 'weeklyHours', '40')} 小时`;
   const probation = f(c, 'probationMonths', '＿＿');
   const payDay = f(c, 'payDay', '＿＿');
@@ -405,7 +414,7 @@ export function buildSections(c: OaContract): ContractBlock[] {
     {
       title: '第一条　服务内容与岗位职责',
       items: [
-        `（一）甲方聘用乙方担任${f(c, 'position', '＿＿＿＿')}（${SERIES_LABELS[series]}序列），工作部门为${f(c, 'dept', '＿＿＿＿＿＿')}，业务上接受${guideDept}指导，日常向所在科室负责人报告工作。`,
+        `（一）甲方聘用乙方担任${f(c, 'position', '＿＿＿＿')}，工作部门为${f(c, 'dept', '＿＿＿＿＿＿')}，业务上接受${guideDept}指导，日常向所在科室负责人报告工作。`,
         '（二）乙方的岗位职责包括：',
         ...dutyItems,
         '（三）乙方应当亲自提供本合同约定的劳务，未经甲方书面同意，不得将劳务转由他人完成或者由他人代为履行。',
@@ -432,10 +441,10 @@ export function buildSections(c: OaContract): ContractBlock[] {
     {
       title: '第四条　劳务报酬与支付',
       items: [
-        `（一）甲方按月向乙方支付劳务报酬，标准为每月${payText}（大写：${payUpper}）。`,
+        `（一）甲方按月向乙方支付劳务报酬，标准为每月${payText}。`,
         '（二）上述金额为税前金额，乙方应当缴纳的个人所得税及其他法定税费，由甲方依法代扣代缴。',
         `（三）甲方于每月${payDay}日前，将上月劳务报酬支付至乙方指定的收款账户；遇法定节假日顺延。乙方收款账户信息变更的，应当提前书面告知甲方。`,
-        `（四）夜班、值班、节假日值班补贴按甲方现行标准执行：${f(c, 'shiftSubsidy', '＿＿＿＿＿＿＿＿＿＿＿＿')}；因工作需要延长工作时间或者承担额外任务的，报酬按${f(c, 'extraWorkPay', '＿＿＿＿＿＿＿＿＿＿＿＿')}执行。`,
+        `（四）夜班、值班、节假日值班补贴按甲方现行标准执行：${moneyField(c, 'shiftSubsidy', '＿＿＿＿＿＿＿＿＿＿＿＿')}；因工作需要延长工作时间或者承担额外任务的，报酬按${moneyField(c, 'extraWorkPay', '＿＿＿＿＿＿＿＿＿＿＿＿')}执行。`,
         '（五）乙方对劳务报酬结算有异议的，应当在收到款项后10日内书面提出，甲方应当在收到异议后10个工作日内核对并书面答复。',
       ],
     },
