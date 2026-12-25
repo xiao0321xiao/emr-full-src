@@ -70,7 +70,7 @@ function spreadChars(text: string): string {
 const AWARD_CSS = `
 .aw-sheet{position:relative;width:297mm;height:210mm;overflow:hidden;font-family:"KaiTi","STKaiti","SimSun",serif;color:#5A1A00;-webkit-print-color-adjust:exact;print-color-adjust:exact;background:#FFD21F;}
 .aw-bg{position:absolute;left:0;top:0;width:297mm;height:210mm;display:block;}
-.aw-layer{position:absolute;left:18%;right:32%;top:32%;bottom:19%;display:flex;flex-direction:column;}
+.aw-layer{position:absolute;left:26%;right:26%;top:32%;bottom:19%;display:flex;flex-direction:column;}
 .aw-recip{display:flex;align-items:flex-end;padding-left:3mm;}
 .aw-name{display:inline-block;min-width:50mm;padding:0 2mm .8mm;border-bottom:.4mm solid #7A3000;text-align:center;font-size:6mm;font-weight:700;color:#3A0C00;}
 .aw-suffix{margin-left:2mm;font-size:5.6mm;}
