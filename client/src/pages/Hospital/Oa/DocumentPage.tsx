@@ -335,12 +335,7 @@ export default function DocumentPage() {
       <Dialog open={showDetail} onOpenChange={setShowDetail}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-hidden flex flex-col">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span>公文详情</span>
-              <button onClick={() => setShowDetail(false)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </DialogTitle>
+            <DialogTitle><span>公文详情</span></DialogTitle>
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto space-y-4 px-1">
@@ -414,12 +409,7 @@ export default function DocumentPage() {
       <Dialog open={showCreate} onOpenChange={(open) => { setShowCreate(open); if (!open) resetCreateForm(); }}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-hidden flex flex-col">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span>新建公文</span>
-              <button onClick={() => { setShowCreate(false); resetCreateForm(); }} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </DialogTitle>
+            <DialogTitle><span>新建公文</span></DialogTitle>
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto space-y-4 pr-1">

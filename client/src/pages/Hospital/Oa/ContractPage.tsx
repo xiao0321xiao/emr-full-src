@@ -8,7 +8,6 @@ import {
   Printer,
   Trash2,
   Download,
-  X,
   Save,
   CircleSlash,
   RotateCcw,
@@ -779,12 +778,7 @@ export default function ContractPage() {
       <Dialog open={showForm} onOpenChange={setShowForm}>
         <DialogContent className="max-w-4xl max-h-[88vh] overflow-hidden flex flex-col">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span>{editingId ? '编辑合同' : '新建合同'}</span>
-              <button onClick={() => setShowForm(false)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </DialogTitle>
+            <DialogTitle><span>{editingId ? '编辑合同' : '新建合同'}</span></DialogTitle>
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto space-y-4 pr-1">
@@ -1033,13 +1027,8 @@ export default function ContractPage() {
       <Dialog open={Boolean(previewContract)} onOpenChange={(open) => { if (!open) setPreviewId(null); }}>
         <DialogContent className="max-w-5xl max-h-[92vh] overflow-hidden flex flex-col">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span>合同预览 · {previewContract?.name} · {previewContract?.position}</span>
-              <span className="text-xs text-slate-400 mr-auto ml-3">点正文里的横线即可填写</span>
-              <button onClick={() => setPreviewId(null)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </DialogTitle>
+            <DialogTitle><span>合同预览 · {previewContract?.name} · {previewContract?.position}</span>
+              <span className="text-xs text-slate-400 mr-auto ml-3">点正文里的横线即可填写</span></DialogTitle>
           </DialogHeader>
 
           <div className="flex-1 overflow-auto bg-slate-200 p-4 rounded-lg">
@@ -1086,12 +1075,7 @@ export default function ContractPage() {
       <Dialog open={showBatch} onOpenChange={setShowBatch}>
         <DialogContent className="max-w-4xl max-h-[88vh] overflow-hidden flex flex-col">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span>批量生成劳务合同</span>
-              <button onClick={() => setShowBatch(false)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </DialogTitle>
+            <DialogTitle><span>批量生成劳务合同</span></DialogTitle>
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto space-y-4 pr-1">
