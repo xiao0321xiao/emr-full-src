@@ -249,11 +249,23 @@ function withSerialNumbersAndIcd(
   return splitDxLines(value)
     .map((line, i) => {
       const code = withIcd ? lookupIcd(codes, line) : undefined;
-      return `${i + 1}. ${line}${code ? `（${code}）` : ''}`;
+      return `${i + 1}. ${attachIcdCode(line, code)}`;
     })
     .join('\n');
 }
 
+/**
+ * 疾病代码紧跟在诊断名后面，放在句尾标点之前：
+ * 「双相情感障碍……重度抑郁发作（F31.5）；」而不是「……发作；（F31.5）」。
+ */
+function attachIcdCode(line: string, code?: string): string {
+  if (!code) return line;
+  const matched = line.match(/[。；;，,、\s　]+$/);
+  const tail = matched ? matched[0] : '';
+  const head = tail ? line.slice(0, line.length - tail.length) : line;
+  if (!head) return `${line}（${code}）`;
+  return `${head}（${code}）${tail}`;
+}
 export default function EmrDischargeDiagnosisPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const currentDoctorName = '乐可';
