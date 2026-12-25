@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   Save,
@@ -41,6 +41,7 @@ import { useEmrPatientSafe } from './EmrPatientContext';
 import hospitalSeal from '@client/src/assets/business-seal.gif';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDeptSeal, currentDeptName } from '@client/src/utils/dept-seal';
+import { loadDiagnosisData } from '@client/src/data/diagnosis-loader';
 
 const STORAGE_KEY = 'emr_discharge_diagnosis';
 const DEFAULT_HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
@@ -178,13 +179,36 @@ function cleanDxText(value?: string): string {
     .trim();
 }
 
-/** 出院诊断、出院医嘱逐行加「1. 2. 3.」序号；已有旧序号先去掉，避免重复。 */
-function withSerialNumbers(value?: string): string {
-  const lines = cleanDxText(value)
-    .split('\n')
+/** 把整段文本拆成条目行：换行、分号都算一条，去掉已有的旧序号。 */
+function splitDxLines(value?: string): string[] {
+  return cleanDxText(value)
+    .split(/[\n；]/)
     .map((line) => line.replace(/^\s*\d+\s*[.、)]\s*/, '').trim())
     .filter(Boolean);
-  return lines.map((line, i) => `${i + 1}. ${line}`).join('\n');
+}
+
+/** 出院诊断、出院医嘱逐行加「1. 2. 3.」序号；已有旧序号先去掉，避免重复。 */
+function withSerialNumbers(value?: string): string {
+  return splitDxLines(value)
+    .map((line, i) => `${i + 1}. ${line}`)
+    .join('\n');
+}
+
+/**
+ * 出院诊断逐条编号，withIcd 为真时在每条诊断后用括号带出疾病 ICD 编码，
+ * 例如「1. 抑郁障碍（F32.900）」。预览、打印、导出图片共用同一份文本。
+ */
+function withSerialNumbersAndIcd(
+  value: string | undefined,
+  codes: Map<string, string>,
+  withIcd: boolean,
+): string {
+  return splitDxLines(value)
+    .map((line, i) => {
+      const code = withIcd ? codes.get(line.replace(/\s+/g, '')) : undefined;
+      return `${i + 1}. ${line}${code ? `（${code}）` : ''}`;
+    })
+    .join('\n');
 }
 
 export default function EmrDischargeDiagnosisPage() {
@@ -207,6 +231,34 @@ export default function EmrDischargeDiagnosisPage() {
   const [preview, setPreview] = useState(true);
   const [sealOn, setSealOn] = useState(true);
   const [deptSealOn, setDeptSealOn] = useState(true);
+  /* 出院诊断后是否用括号带出疾病 ICD 编码（字典按需加载，首次打开才拉取，避免拖慢进页面） */
+  const [showIcd, setShowIcd] = useState(false);
+  const [icdEntries, setIcdEntries] = useState<Array<{ code: string; name: string }>>([]);
+  const icdLoadingRef = useRef(false);
+  const ensureIcdLoaded = () => {
+    if (icdLoadingRef.current || icdEntries.length) return;
+    icdLoadingRef.current = true;
+    loadDiagnosisData()
+      .then((list) => {
+        setIcdEntries(
+          list
+            .filter((d) => d && d.code && d.name)
+            .map((d) => ({ code: String(d.code), name: String(d.name) })),
+        );
+      })
+      .catch(() => {
+        icdLoadingRef.current = false;
+      });
+  };
+  /* 诊断名称 → ICD 编码 */
+  const icdCodeMap = useMemo(() => {
+    const map = new Map<string, string>();
+    icdEntries.forEach((d) => {
+      const name = d.name.replace(/\s+/g, '');
+      if (name && d.code && !map.has(name)) map.set(name, d.code);
+    });
+    return map;
+  }, [icdEntries]);
   /* 按当前登录医生所在科室（病区）取对应科室章 */
   const deptSealImg = getDeptSeal(currentDeptName());
   const [rangeOpen, setRangeOpen] = useState(false);
@@ -443,7 +495,7 @@ export default function EmrDischargeDiagnosisPage() {
     </tr>
     <tr>
       <td colspan="10" class="dx-body-cell">
-        <div class="dx-line">出院诊断：${escapePrintHtml(withSerialNumbers(form.diagnosis))}</div>
+        <div class="dx-line">出院诊断：${escapePrintHtml(withSerialNumbersAndIcd(form.diagnosis, icdCodeMap, showIcd))}</div>
         <div class="dx-line" style="margin-top:1.2mm;">出院医嘱：${escapePrintHtml(withSerialNumbers(form.advice))}</div>
       </td>
     </tr>
@@ -555,6 +607,18 @@ export default function EmrDischargeDiagnosisPage() {
                 title="控制预览、打印和导出图片时是否加盖科室公章"
               >
                 {deptSealOn ? '科室章：开' : '科室章：关'}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setShowIcd((v) => !v);
+                  ensureIcdLoaded();
+                }}
+                className={showIcd ? 'border-rose-300 text-rose-600' : 'text-slate-500'}
+                title="打开后每条出院诊断后面用括号显示对应疾病 ICD 编码"
+              >
+                {showIcd ? '疾病代码：显示' : '疾病代码：隐藏'}
               </Button>
               <Button variant="outline" size="sm" onClick={save}>
                 <Save className="w-4 h-4 mr-1" />保存
@@ -712,7 +776,7 @@ export default function EmrDischargeDiagnosisPage() {
                     <div className="flex items-start gap-0">
                       <div className="shrink-0 pt-[1px]">出院诊断：</div>
                       {preview ? (
-                        <span className="min-w-0 flex-1 whitespace-pre-wrap">{withSerialNumbers(form.diagnosis)}</span>
+                        <span className="min-w-0 flex-1 whitespace-pre-wrap">{withSerialNumbersAndIcd(form.diagnosis, icdCodeMap, showIcd)}</span>
                       ) : (
                         <>
                           <textarea value={form.diagnosis} onChange={(e) => update('diagnosis', e.target.value)} rows={1} placeholder="在冒号后直接输入，或点右侧“选诊断”" onInput={(e) => { const t = e.currentTarget; t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; }} className="min-h-[26px] min-w-0 flex-1 resize-none overflow-hidden bg-transparent px-1 text-[14px] leading-[1.9] outline-none" />
