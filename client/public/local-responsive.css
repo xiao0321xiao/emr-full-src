@@ -359,3 +359,40 @@
     font-size: 12.5px !important;
   }
 }
+
+/* ===== 2.6.25 焦点黑框彻底清除（本文件最后加载，且 !important 压过 tailwind 工具类与 UA 默认焦点环） ===== */
+button,
+button:focus,
+button:focus-visible,
+button:active,
+a:focus,
+a:focus-visible,
+[role="button"]:focus,
+[role="button"]:focus-visible,
+input:focus,
+input:focus-visible,
+select:focus,
+select:focus-visible,
+textarea:focus,
+textarea:focus-visible,
+summary:focus,
+summary:focus-visible,
+[tabindex]:focus,
+[tabindex]:focus-visible {
+  outline: none !important;
+  outline-width: 0 !important;
+  outline-style: none !important;
+  outline-color: transparent !important;
+  outline-offset: 0 !important;
+  -webkit-focus-ring-color: transparent !important;
+  -webkit-tap-highlight-color: transparent !important;
+}
+button:focus,
+button:focus-visible,
+button:active,
+a:focus,
+a:focus-visible,
+[role="button"]:focus,
+[role="button"]:focus-visible {
+  box-shadow: none !important;
+}
