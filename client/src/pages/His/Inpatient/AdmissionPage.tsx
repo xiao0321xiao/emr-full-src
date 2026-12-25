@@ -63,12 +63,9 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { stripIcdCodeFromText, normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
 import { formatAge } from '@shared/utils/age';
 import { generateWardName } from '@client/src/utils/ward-name';
-import { getSignatureByName } from '@client/src/utils/signature-utils';
-import stampImg from '@client/src/assets/hospital-stamp.gif';
 import { Image } from '@client/src/components/ui/image';
 import { openPrintWindow } from '@client/src/utils/print-window';
 import type { HisAdmissionRequest, HisInpatient, HospitalCertificate } from '@shared/api.interface';
-import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 
 const ADMISSION_SOURCE_OPTIONS = [
   '门诊',
@@ -1285,352 +1282,50 @@ export default function AdmissionPage() {
     }
   };
 
-  const buildPrintHtml = (): string => {
+  /* 打印/预览住院证：统一复用门诊同一套组件（HospitalCertificatePrint），
+     保证「入院登记-打印住院证」与「门诊工作站-打印住院证」版式完全一致，
+     不再维护第二套 hc-* 表格模板（旧模板会把 &nbsp; 直接印成文字、字段换行错位）。 */
+  const buildCertPrintDocument = async (): Promise<string> => {
     if (!printCertData) return '<!DOCTYPE html><html><body></body></html>';
-    const cert = printCertData;
-    const doctorName = cert.prescribingDoctorName || '';
-    const sigUrl = doctorName ? getSignatureByName(doctorName, 'doctor') : '';
-    const admissionDate = cert.outpatientDate ? formatDate(cert.outpatientDate) : '';
-    const diagnosisText = formatDiagnosisForCert(cert.preliminaryDiagnosis);
-    const condition = cert.condition === 'urgent' ? '紧急' : '普通';
-    const daycare = cert.isDaycare ? '是' : '否';
-    const deposit = cert.depositAmount != null ? String(cert.depositAmount) : '';
-    const wardText = cert.appointmentWard
-      ? `${cert.appointmentWard}${cert.appointmentBed ? `  ${cert.appointmentBed}床` : ''}`
-      : '';
-    const stampUrl = typeof window !== 'undefined'
-      ? new URL(stampImg, window.location.href).href
-      : stampImg;
-
-    const diagnosisEscaped = diagnosisText
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;');
-
-    return `
-<!DOCTYPE html>
-<html><head><meta charset="utf-8">
-<title>住院证 - ${cert.registrationNo || ''}</title>
-<style>
-  @page { size: A4 portrait; margin: 18mm 20mm; }
-  body {
-    font-family: "SimSun", "宋体", serif;
-    font-size: 22px;
-    line-height: 1.8;
-    color: #000;
-    margin: 0;
-    padding: 0;
-    -webkit-print-color-adjust: exact;
-    print-color-adjust: exact;
-  }
-  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
-  img { max-width: 100%; }
-
-  /* 表头：无院徽，中文居中大字，英文等宽 */
-  .hc-header {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    margin-bottom: 16px;
-  }
-  .hc-cn-name {
-    font-family: SimHei, "微软雅黑", "黑体", sans-serif;
-    font-size: 32px;
-    font-weight: bold;
-    color: #000;
-    letter-spacing: 4px;
-    line-height: 1.25;
-    text-align: center;
-    white-space: nowrap;
-    /* 中文 10 字 × 32px + 9 × 4px 字距 ≈ 356px */
-    width: 356px;
-  }
-  .hc-en-name {
-    font-family: 'Palatino', 'Palatino Linotype', 'Book Antiqua', Georgia, serif;
-    font-size: 15px;
-    font-weight: 500;
-    font-style: italic;
-    color: #000;
-    line-height: 1.3;
-    margin-top: 3px;
-    /* 两端对齐实现与中文等宽 */
-    text-align: justify;
-    text-align-last: justify;
-    width: 356px;
-    height: 21px;
-    white-space: nowrap;
-  }
-
-  /* 标题行 */
-  .hc-title-row {
-    display: flex;
-    justify-content: space-between;
-    align-items: flex-end;
-    margin-bottom: 8px;
-  }
-  .hc-title-spacer {
-    width: 200px;
-    visibility: hidden;
-  }
-  .hc-title {
-    font-family: SimHei, "微软雅黑", "黑体", sans-serif;
-    font-size: 30px;
-    font-weight: bold;
-    color: #000;
-    letter-spacing: 0.4em;
-    text-align: center;
-    line-height: 1.3;
-    flex: 1;
-  }
-  .hc-reg-no {
-    font-family: "SimSun", "宋体", serif;
-    font-size: 16px;
-    color: #000;
-    white-space: nowrap;
-    text-align: right;
-    padding-bottom: 4px;
-    width: 200px;
-  }
-
-  /* 横线 */
-  .hc-divider {
-    border-bottom: 2px solid #000;
-    margin-bottom: 20px;
-  }
-
-  /* 信息栏 */
-  .hc-body {
-    font-size: 22px;
-    font-family: "SimSun", "宋体", serif;
-    color: #000;
-    line-height: 1.8;
-  }
-  .hc-row {
-    margin-bottom: 14px;
-  }
-  .hc-label {
-    margin-right: 4px;
-  }
-  .hc-underline {
-    display: inline-block;
-    border-bottom: 1px solid #000;
-    text-align: center;
-    vertical-align: baseline;
-    padding-bottom: 1px;
-    line-height: 1.6;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-  .hc-underline-left {
-    text-align: left;
-  }
-  .hc-diagnosis-val {
-    display: inline-block;
-    width: 420px;
-    border-bottom: 1px solid #000;
-    text-align: left;
-    vertical-align: baseline;
-    padding-bottom: 1px;
-    line-height: 1.6;
-    min-height: 36px;
-    word-break: break-all;
-    white-space: normal;
-  }
-  .hc-space {
-    display: inline-block;
-    width: 24px;
-  }
-
-  /* 医生签字区 */
-  .hc-sign-area {
-    margin-top: 30px;
-    position: relative;
-    min-height: 55mm;
-    page-break-inside: avoid;
-  }
-  .hc-sign-row {
-    display: flex;
-    justify-content: flex-end;
-  }
-  .hc-sign-wrap {
-    display: flex;
-    align-items: flex-end;
-    position: relative;
-    z-index: 1;
-  }
-  .hc-sign-label {
-    font-family: "SimSun", "宋体", serif;
-    font-size: 22px;
-    font-weight: 500;
-    color: #000;
-    white-space: nowrap;
-    line-height: 1;
-    padding-bottom: 2px;
-  }
-  .hc-sign-line {
-    display: flex;
-    align-items: flex-end;
-    justify-content: center;
-    position: relative;
-    min-width: 200px;
-    height: 56px;
-    border-bottom: 1px solid #000;
-    margin-left: 4px;
-  }
-  .hc-doctor-printed {
-    font-family: "SimSun", "宋体", serif;
-    font-size: 18px;
-    color: #000;
-    position: absolute;
-    left: 4px;
-    bottom: 6px;
-    line-height: 1;
-  }
-  .hc-sign-img {
-    max-height: 40px;
-    height: 40px;
-    width: auto;
-    object-fit: contain;
-    background: transparent;
-    position: absolute;
-    bottom: 2px;
-    right: 8px;
-    z-index: 1;
-  }
-  .hc-sign-hand {
-    font-family: "KaiTi", "楷体", cursive;
-    font-size: 32px;
-    color: #000;
-    position: absolute;
-    bottom: 4px;
-    right: 12px;
-    line-height: 1;
-    z-index: 1;
-  }
-
-  /* 印章 */
-  .hc-stamp {
-    position: absolute;
-    right: 0;
-    bottom: -8mm;
-    width: 50mm;
-    height: 50mm;
-    z-index: 0;
-    opacity: 0.9;
-    pointer-events: none;
-    object-fit: contain;
-  }
-
-  /* 底部横线 */
-  .hc-bottom-line {
-    border-bottom: 3px solid #000;
-    margin-top: 20px;
-    page-break-inside: avoid;
-  }
-</style></head><body>
-  <div class="hc-header">
-    <div class="hc-cn-name">奶龙国奶蛙市第一人民医院</div>
-    <div class="hc-en-name">${DEFAULT_HOSPITAL_EN}</div>
-  </div>
-
-  <div class="hc-title-row">
-    <div class="hc-title-spacer">&nbsp;</div>
-    <div class="hc-title">住　　院　　证</div>
-    <div class="hc-reg-no">登记号：${cert.registrationNo || ''}</div>
-  </div>
-
-  <div class="hc-divider"></div>
-
-  <div class="hc-body">
-    <div class="hc-row">
-      <span class="hc-label">姓　名：</span>
-      <span class="hc-underline" style="width:160px;">${cert.patientName || '&amp;nbsp;'}</span>
-      <span class="hc-space"></span>
-      <span class="hc-label">性别：</span>
-      <span class="hc-underline" style="width:120px;">${cert.patientGender || '&amp;nbsp;'}</span>
-      <span class="hc-space"></span>
-      <span class="hc-label">年龄：</span>
-      <span class="hc-underline" style="width:140px;">${formatAge(cert.patientAge)}</span>
-    </div>
-
-    <div class="hc-row">
-      <span class="hc-label">联系电话：</span>
-      <span class="hc-underline" style="width:400px;">${cert.contactPhone || '&amp;nbsp;'}</span>
-    </div>
-
-    <div class="hc-row">
-      <span class="hc-label">联系人：</span>
-      <span class="hc-underline" style="width:160px;">${cert.contactPerson || '&amp;nbsp;'}</span>
-      <span class="hc-space"></span>
-      <span class="hc-label">联系人电话：</span>
-      <span class="hc-underline" style="width:280px;">${cert.contactPersonPhone || '&amp;nbsp;'}</span>
-    </div>
-
-    <div class="hc-row">
-      <span class="hc-label" style="vertical-align:baseline;">初步诊断：</span>
-      <span class="hc-diagnosis-val">${diagnosisEscaped || '&amp;nbsp;'}</span>
-    </div>
-
-    <div class="hc-row">
-      <span class="hc-label">预约科室：</span>
-      <span class="hc-underline" style="width:420px;">${cert.appointmentDepartment || '&amp;nbsp;'}</span>
-    </div>
-
-    <div class="hc-row">
-      <span class="hc-label">预约病区：</span>
-      <span class="hc-underline" style="width:420px;">${wardText || '&amp;nbsp;'}</span>
-    </div>
-
-    <div class="hc-row">
-      <span class="hc-label">门诊日期：</span>
-      <span class="hc-underline" style="width:180px;">${admissionDate || '&amp;nbsp;'}</span>
-      <span class="hc-space"></span>
-      <span class="hc-label">病情：</span>
-      <span class="hc-underline" style="width:120px;">${condition}</span>
-      <span class="hc-space"></span>
-      <span class="hc-label">是否日间：</span>
-      <span class="hc-underline" style="width:120px;">${daycare}</span>
-    </div>
-
-    <div class="hc-row">
-      <span class="hc-label">住院押金：</span>
-      <span class="hc-underline" style="width:180px;">${deposit || '&amp;nbsp;'}</span>
-      <span style="margin-left:4px;">元</span>
-    </div>
-
-    <div class="hc-row">
-      <span class="hc-label">申请科室：</span>
-      <span class="hc-underline" style="width:220px;">${cert.applyDepartment || '&amp;nbsp;'}</span>
-      <span class="hc-space"></span>
-      <span class="hc-label">开证医师：</span>
-      <span class="hc-underline" style="width:220px;">${doctorName || '&amp;nbsp;'}</span>
-    </div>
-  </div>
-
-  <div class="hc-sign-area">
-    <div class="hc-sign-row">
-      <div class="hc-sign-wrap">
-        <span class="hc-sign-label">医生签字：</span>
-        <div class="hc-sign-line">
-          <span class="hc-doctor-printed">${doctorName || ''}</span>
-          ${sigUrl ? `<img src="${sigUrl}" class="hc-sign-img" alt="签名" />` : `<span class="hc-sign-hand">${doctorName || ''}</span>`}
-        </div>
-      </div>
-    </div>
-    ${certStamped ? `<img src="${stampUrl}" class="hc-stamp" alt="医院业务专用章" />` : ''}
-  </div>
-
-  <div class="hc-bottom-line"></div>
-</body>
-</html>
-    `;
+    const HospitalCertificatePrintMod = await import('@client/src/components/HospitalCertificatePrint');
+    const { renderToStaticMarkup } = await import('react-dom/server');
+    const printData: HospitalCertificate = { ...printCertData };
+    if (
+      printData.doctorSignature &&
+      !printData.doctorSignature.startsWith('data:') &&
+      !printData.doctorSignature.startsWith('http')
+    ) {
+      printData.doctorSignature = new URL(printData.doctorSignature, window.location.href).href;
+    }
+    const html = renderToStaticMarkup(
+      <html>
+        <head>
+          <meta charSet="UTF-8" />
+          <title>住院证</title>
+          <style>{`
+            @page { size: A4; margin: 0; }
+            body { margin: 0; padding: 0; }
+            * { box-sizing: border-box; }
+          `}</style>
+        </head>
+        <body>
+          <HospitalCertificatePrintMod.default data={printData} stamped={certStamped} />
+        </body>
+      </html>
+    );
+    return `<!DOCTYPE html>${html}`;
   };
 
-  // 新窗口打印住院证
-  const handlePrintCert = (): void => {
+  // 新窗口打印住院证：与门诊打印走同一份 Html
+  const handlePrintCert = async (): Promise<void> => {
     if (!printCertData) return;
-    const printHtml = buildPrintHtml();
-    openPrintWindow(printHtml, '住院证');
+    try {
+      const html = await buildCertPrintDocument();
+      openPrintWindow(html, '住院证');
+    } catch (e) {
+      logger.error('打印住院证失败', e);
+      toast.error('打印住院证失败');
+    }
   };
 
   const handleExportCertDocx = async (): Promise<void> => {
@@ -2814,8 +2509,8 @@ export default function AdmissionPage() {
           </DialogContent>
         </Dialog>
 
-        {/* A4 查看模式全屏 iframe */}
-        {printViewMode && (
+        {/* A4 查看模式：直接渲染与门诊同一套住院证组件，保证屏显与打印一致 */}
+        {printViewMode && printCertData && (
           <div className="fixed inset-0 z-50 bg-slate-900/80 flex flex-col items-center justify-center p-4">
             <div className="w-full max-w-4xl flex justify-end mb-2">
               <button
@@ -2827,13 +2522,10 @@ export default function AdmissionPage() {
                 关闭
               </button>
             </div>
-            <div className="flex-1 w-full max-w-4xl bg-white rounded-lg shadow-2xl overflow-hidden">
-              <iframe
-                title="住院证预览"
-                className="w-full h-full border-0"
-                style={{ minHeight: 'calc(100vh - 120px)' }}
-                srcDoc={buildPrintHtml()}
-              />
+            <div className="flex-1 w-full max-w-4xl bg-white rounded-lg shadow-2xl overflow-auto p-10">
+              <div className="mx-auto" style={{ width: '100%', maxWidth: 760 }}>
+                <HospitalCertificatePrint data={printCertData} embedded stamped={certStamped} />
+              </div>
             </div>
           </div>
         )}

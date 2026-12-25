@@ -20,6 +20,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { useEmrPatient } from './EmrPatientContext';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import hospitalStamp from '@client/src/assets/hospital/hospital-stamp.png';
 import { printDocument, getPrintSignBlockCss, buildPrintInfoBar } from './utils/print-utils';
 import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
@@ -36,6 +37,7 @@ interface UnifiedCourseNote {
     | 'daily'
     | 'attending-rounds'
     | 'director-rounds'
+    | 'consultation'
     | 'postop'
     | 'preop'
     | 'discussion';
@@ -261,6 +263,9 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
             } else if (n.noteType === 'senior_rounding') {
               noteType = 'director-rounds';
               noteLabel = '主任医师查房记录';
+            } else if (n.noteType === 'consultation') {
+              noteType = 'consultation';
+              noteLabel = '会诊记录';
             } else if (n.noteType === 'admission') {
               continue;  // 入院记录单独页面展示
             }
@@ -283,7 +288,7 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
             const backendDeduped: UnifiedCourseNote[] = [];
             const backendKeyIndex = new Map<string, number>();
             for (const note of backendResult) {
-              const key = `${note.type}|${String(note.datetime || '').slice(0, 10)}`;
+              const key = `${note.typeLabel}|${String(note.datetime || '').slice(0, 10)}`;
               const existing = backendKeyIndex.get(key);
               if (existing === undefined) {
                 backendKeyIndex.set(key, backendDeduped.length);
@@ -344,14 +349,13 @@ function buildFirstCourseStructureHtml(note: UnifiedCourseNote): string {
     .join('');
 }
 
-function buildSignersHtml(signers: UnifiedCourseNote['signers'], datetime = ''): string {
+function buildSignersHtml(signers: UnifiedCourseNote['signers']): string {
   const names = (signers || [])
     .flatMap((s) => String(s.name || '').split(/[\/、,，]/))
     .map((s) => s.trim())
     .filter(Boolean);
   if (names.length === 0) return '';
-  // 签名日期必须带时分秒，多个医师用 / 分隔，整体靠右
-  const dateTime = formatCourseDateTime(datetime);
+  // 记录时间已在标题行给出，签名区只保留医师签名，不再重复打印日期
   const nameHtml = names
     .map((name) => {
       const img = getSignatureByName(name, 'doctor');
@@ -363,10 +367,6 @@ function buildSignersHtml(signers: UnifiedCourseNote['signers'], datetime = ''):
       <div class="print-sign-row">
         <span class="print-sign-label">医师签名：</span>
         <span class="print-sign-value print-sign-multi">${nameHtml}</span>
-      </div>
-      <div class="print-sign-row">
-        <span class="print-sign-label">日　　期：</span>
-        <span class="print-sign-value">${escapeHtml(dateTime)}</span>
       </div>
     </div>
   `;
@@ -416,7 +416,7 @@ function buildNoteItemHtml(note: UnifiedCourseNote, index: number): string {
       <div class="cr-note-body">
         ${bodyHtml}
       </div>
-      ${buildSignersHtml(note.signers, note.datetime)}
+      ${buildSignersHtml(note.signers)}
     </div>
   `;
 }
@@ -429,6 +429,7 @@ interface BuildCourseRecordHtmlParams {
   hospitalName: string;
   hospitalEnName: string;
   emblemUrl: string;
+  stampUrl?: string;
   pageNumber?: number;
   totalPages?: number;
 }
@@ -475,21 +476,37 @@ const COURSE_RECORD_STYLES = `
     .cr-page { padding: 0 !important; }
   }
   .cr-view-container .cr-page { padding: 15mm 20mm; }
+
+  /* ===== 医院公章：打印时固定右下角，每页都会出现 ===== */
+  .cr-hospital-stamp {
+    position: fixed;
+    right: 14mm;
+    bottom: 12mm;
+    width: 40mm;
+    height: auto;
+    opacity: 0.55;
+    z-index: 9;
+    pointer-events: none;
+  }
+  @media screen {
+    .cr-hospital-stamp { bottom: 12mm; opacity: 0.6; }
+  }
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; }
-  /* 签名区：医师签名/日期两行必须共用同一标签列与值列，冒号和值起点严格对齐 */
-  .print-sign-block { width: max-content !important; max-width: 68% !important; margin-left: auto !important; margin-right: 0 !important; align-items: stretch !important; }
+  /* 签名区：医师签名一行，标签列与签名起点严格对齐，整体靠右 */
+  .print-sign-block { width: max-content !important; max-width: 88% !important; margin-left: auto !important; margin-right: 0 !important; align-items: stretch !important; }
   .print-sign-row { display: grid !important; grid-template-columns: 120px minmax(0, 1fr); column-gap: 8px; width: 100% !important; align-self: stretch; align-items: end; }
   .print-sign-label { width: auto !important; min-width: 0 !important; max-width: none !important; text-align: right !important; justify-content: flex-end !important; }
   .print-sign-value { flex: none !important; width: auto !important; min-width: 0 !important; text-align: left !important; }
-  .print-sign-multi { white-space: nowrap !important; }
+  /* 多位医师联签（科主任 + 主治 + 管床）时允许折行，避免第三个签名被裁到纸外 */
+  .print-sign-multi { white-space: normal !important; display: inline-flex !important; flex-wrap: wrap !important; justify-content: flex-start !important; align-items: center !important; column-gap: 4px; row-gap: 2px; max-width: 100%; }
   .print-sign-sep { margin: 0 6px; font-size: 14px; color: #000; }
   /* 签名图固定 38px 高，禁止被其它页面的全局图片规则放大 */
   .cr-view-container .print-sign-img,
   .print-sign-img {
-    height: 38px !important;
-    max-height: 38px !important;
+    height: 30px !important;
+    max-height: 30px !important;
     width: auto !important;
-    max-width: 150px !important;
+    max-width: 120px !important;
     object-fit: contain !important;
     display: inline-block !important;
     position: static !important;
@@ -636,8 +653,7 @@ const COURSE_RECORD_STYLES = `
     font-size: 14px;
   }
 
-  /* ===== 签名区 ===== */
-  /* ===== 签名区（湘雅样式：姓名左+签名图右，并排，日期在下） ===== */
+  /* ===== 签名区（湘雅样式：姓名左+签名图右并排，记录时间已在标题行，签名区不再印日期） ===== */
   .cr-signers-block {
     display: flex;
     justify-content: flex-end;
@@ -813,7 +829,7 @@ const COURSE_RECORD_STYLES = `
  * 查看 / 打印 / 导出图片 三态共用
  */
 export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): string {
-  const { notes, patient, hospitalName, hospitalEnName, emblemUrl, pageNumber = 1 } = params;
+  const { notes, patient, hospitalName, hospitalEnName, emblemUrl, stampUrl = '', pageNumber = 1 } = params;
 
   const ward = resolveWard((patient as any)?.ward, patient?.department);
   const dept = normalizeDepartmentName(patient?.department || '');
@@ -866,6 +882,7 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
       ${notesHtml}
     </div>
   </div>
+  ${stampUrl ? `<img class="cr-hospital-stamp" src="${stampUrl}" alt="医院公章" />` : ''}
 </body></html>
   `;
 }
@@ -898,6 +915,11 @@ export default function CourseRecordPage() {
     return new URL(nailongEmblem, window.location.href).href;
   }, []);
 
+  const stampUrl = useMemo(() => {
+    if (typeof window === 'undefined') return hospitalStamp;
+    return new URL(hospitalStamp, window.location.href).href;
+  }, []);
+
   const [viewHeight, setViewHeight] = useState(1123);
   // 构建查看模式 HTML（同一套渲染函数）
   const viewHtml = useMemo(() => {
@@ -907,9 +929,10 @@ export default function CourseRecordPage() {
       hospitalName: hName,
       hospitalEnName: hEn,
       emblemUrl,
+      stampUrl,
       pageNumber: 1,
     });
-  }, [notes, patient, hName, hEn, emblemUrl]);
+  }, [notes, patient, hName, hEn, emblemUrl, stampUrl]);
 
   const handleEditNote = (note: UnifiedCourseNote) => {
     setEditingNoteId(note.id);
@@ -942,6 +965,7 @@ export default function CourseRecordPage() {
       hospitalName: hName,
       hospitalEnName: hEn,
       emblemUrl,
+      stampUrl,
     });
     printDocument(html, '病程记录');
   };
@@ -958,6 +982,7 @@ export default function CourseRecordPage() {
       hospitalName: hName,
       hospitalEnName: hEn,
       emblemUrl,
+      stampUrl,
     });
     const iframe = document.createElement('iframe');
     iframe.style.cssText =

@@ -192,7 +192,9 @@
   padding: 18px 0 40px;
 }
 .cde-editor-canvas {
-  width: 794px;
+  /* 纸张宽度由 canvas-editor 按缩放比例给出：用 fit-content 让外层盒子贴合纸张真实宽度，
+     再由 margin:0 auto 居中；容器比纸张窄时自动可横向滚动，纸张不会被裁掉左侧 */
+  width: fit-content;
   min-height: 0;
   margin: 0 auto;
   background: transparent;
@@ -299,8 +301,9 @@
   .cde-doc-meta {
     display: none;
   }
+  /* 窄窗口下纸张仍居中，超出部分靠横向滚动 */
   .cde-editor-canvas {
-    margin: 0;
+    margin: 0 auto;
     transform-origin: top left;
   }
 }

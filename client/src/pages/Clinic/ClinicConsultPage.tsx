@@ -365,6 +365,8 @@ type AiDrugDoseDraft = {
   specification?: string;
   /** 与上述规格对应的厂家 */
   manufacturer?: string;
+  /** 用药备注（AI 按药给出的提示，勾选加入时写入处方行备注） */
+  remark?: string;
 };
 
 // 把 AI 给的频次文本（每日2次 / BID / qn / 必要时…）归一到本地频次选项
@@ -2696,6 +2698,7 @@ const ClinicConsultPage = () => {
           usage: pick('usage', 'route', 'administration', '用法', '给药途径', '途径'),
           days: pick('days', 'duration', 'durationDays', 'course', '疗程', '天数', '用药天数'),
           quantity: pick('quantity', 'amount', 'count', '数量', '盒数'),
+          remark: pick('remark', 'note', 'notes', 'precaution', 'caution', 'attention', '备注', '用药备注', '注意事项', '用药说明'),
         },
       });
     };
@@ -2753,6 +2756,24 @@ const ClinicConsultPage = () => {
     if (resolved.length === 0) {
       toast.info('AI 回复未在本地药物库匹配到药物');
       return;
+    }
+
+    // 2.5) 兜底：AI 把备注写成整段“用药备注：1. …；2. …”时，按药名把每句挂到对应药物，随勾选写入处方备注
+    const remarkMatch = cleaned.match(/(?:用药备注|用药说明|注意事项|备注)\s*[:：]\s*([\s\S]+)$/);
+    if (remarkMatch) {
+      const segments = remarkMatch[1]
+        .split(/\n|(?=\d+\s*[.、)）])|；|;/)
+        .map((s) => s.replace(/^\s*\d+\s*[.、)）]\s*/, '').replace(/[；;，,\s]+$/, '').trim())
+        .filter((s) => s.length >= 2);
+      for (const seg of segments) {
+        const hitKeys = matchDrugKeys(seg);
+        const targets = hitKeys.length > 0
+          ? resolved.filter((r) => hitKeys.includes(r.key))
+          : resolved.length === 1 ? resolved : [];
+        for (const t of targets) {
+          if (!t.draft.remark) t.draft.remark = seg;
+        }
+      }
     }
 
     // 3) 记下每味药的用法草稿，待勾选加入处方时回填；同时按剂量选好规格与厂家
@@ -3203,6 +3224,12 @@ const ClinicConsultPage = () => {
       enqueuePrescriptions(picked.map((p) => p.key));
     } else if (kind === 'diagnosis') {
       if (!record) return;
+      // 批量一次性写入：原先逐条调用 addDiagnosis/addIcdDiagnosis 都基于同一份旧 record 快照，
+      // 循环里后一条会覆盖前一条，导致勾选多个却只落一个、弹窗随即关闭。
+      const targetList =
+        diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
+      const additions: DiagnosisItem[] = [];
+      const needSubtype: string[] = [];
       for (const p of picked) {
         const h = p.payload as {
           kind: string;
@@ -3211,17 +3238,42 @@ const ClinicConsultPage = () => {
           icd10?: string;
           icd11?: string;
         };
-        const target =
-          diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
-        const exists = target.some(
-          (d: DiagnosisItem) => d.diseaseKey === h.key || d.customName === h.name,
-        );
-        if (exists) continue;
+        if (!h?.key) continue;
+        const dup =
+          targetList.some(
+            (d: DiagnosisItem) => d.diseaseKey === h.key || d.customName === h.name,
+          ) || additions.some((d: DiagnosisItem) => d.diseaseKey === h.key || d.customName === h.name);
+        if (dup) continue;
         if (h.kind === 'icd') {
-          addIcdDiagnosis({ key: h.key, name: h.name, icd10Code: h.icd10, icd11Code: h.icd11 });
-        } else {
-          addDiagnosis(h.key);
+          const icdItem: DiagnosisItem = {
+            diseaseKey: h.key,
+            customName: h.name,
+            displayName: h.name,
+            customIcd10: h.icd10,
+          };
+          if (h.icd11) icdItem.subtype = h.icd11;
+          additions.push(icdItem);
+          continue;
         }
+        const resolvedKey = resolveComboKey(h.key) ?? h.key;
+        const combo = DIAGNOSIS_COMBO_OPTIONS[resolvedKey];
+        if (combo && hasComboOptions(combo)) {
+          // 有亚型组合的诊断必须由医生逐条选亚型，批量时跳过并提示，避免静默丢弃
+          needSubtype.push(h.name || resolvedKey);
+          continue;
+        }
+        additions.push({ diseaseKey: resolvedKey });
+      }
+      if (additions.length > 0) {
+        setRecord((prev) => {
+          if (!prev) return prev;
+          return diagnosisTarget === 'preliminary'
+            ? { ...prev, preliminaryDiagnoses: [...prev.preliminaryDiagnoses, ...additions] }
+            : { ...prev, diagnoses: [...prev.diagnoses, ...additions] };
+        });
+      }
+      if (needSubtype.length > 0) {
+        toast.info(`${needSubtype.join('、')} 需选择亚型，请单独点选后确认`);
       }
     } else if (kind === 'surgery') {
       if (!record) return;
@@ -4593,7 +4645,7 @@ const ClinicConsultPage = () => {
       medications[item.drugKey]?.genericName,
       item.drugKey,
     ]);
-    if (!draft.dose && !draft.frequency && !draft.usage && !libDefaults && !draft.specification) return;
+    if (!draft.dose && !draft.frequency && !draft.usage && !libDefaults && !draft.specification && !draft.remark) return;
     // AI 已按剂量选好规格与厂家：直接落到处方行，避免再弹一次厂家规格窗
     if (draft.specification) {
       const allSpecs = getMedicationForms(item.drugKey).flatMap((form) => getMedicationSpecs(item.drugKey, form));
@@ -4622,6 +4674,7 @@ const ClinicConsultPage = () => {
     }
     const days = String(draft.days || '').replace(/[^\d.]/g, '');
     if (days) item.durationDays = days;
+    if (draft.remark) item.remark = draft.remark;
     const aiQty = String(draft.quantity || '').replace(/[^\d]/g, '');
     // 盒数按「疗程天数 × 每日次数 × 单次片数 ÷ 每盒片数」向上取整，医师可在处方行手改
     const qty = aiComputeQuantity(days, item.frequency, item.specLabel, item.dosage) || aiQty;
@@ -5050,11 +5103,38 @@ const ClinicConsultPage = () => {
   };
 
   // ===== 自定义药物 =====
+  // 自定义药：规格/剂量/频次/疗程任一变化，都按与库内药同一套规则自动换算应开盒数（医生仍可手改）
+  const syncCustomDrugQuantity = (patch: {
+    spec?: string;
+    dosage?: string;
+    freq?: string;
+    days?: string;
+  } = {}) => {
+    const unit = customDrugUnit || '盒';
+    if (unit === '片' || unit === 'ml') return;
+    const auto = aiComputeQuantity(
+      patch.days ?? customDrugDuration,
+      patch.freq ?? customDrugFrequency,
+      patch.spec ?? customDrugSpec,
+      patch.dosage ?? customDrugDosage,
+    );
+    if (auto) setCustomDrugQuantity(auto);
+  };
+
   const addCustomDrug = () => {
     if (!record || !customDrugName.trim()) return;
     const rand = Math.random().toString(36).slice(2, 8);
     const customKey = `custom-drug-${rand}`;
     const name = customDrugName.trim();
+    // 数量还是默认「1」时按规格×剂量×频次×疗程自动折算，医生手改过的值保留
+    const autoQtyForCustom = aiComputeQuantity(
+      customDrugDuration.trim(),
+      customDrugFrequency,
+      customDrugSpec.trim(),
+      customDrugDosage.trim(),
+    );
+    const rawQty = customDrugQuantity.trim();
+    const finalQty = (!rawQty || rawQty === '1') && autoQtyForCustom ? autoQtyForCustom : rawQty || '1';
      const item: PrescriptionItem = {
        drugKey: customKey,
        customName: name,
@@ -5068,7 +5148,7 @@ const ClinicConsultPage = () => {
         route: customDrugRoute,
         usage: customDrugUsage,
        durationDays: customDrugDuration.trim(),
-       quantity: customDrugQuantity.trim() || '1',
+       quantity: finalQty,
        quantityUnit: customDrugUnit || '盒',
        dosage: '',
        duration: '',
@@ -7386,14 +7466,14 @@ const ClinicConsultPage = () => {
                     return (
                         <span
                           key={item.diseaseKey}
-                          className={`px-2 py-1 text-xs border rounded-[2px] inline-flex items-center gap-1 transition-all duration-150 select-none ${
+                          className={`px-2 py-1 text-xs border rounded-[2px] inline-flex items-center gap-1 max-w-full transition-all duration-150 select-none ${
                             isPrimary
                               ? 'bg-[#dd6b20] text-white border-[#dd6b20]'
                               : 'bg-[#fffaf0] text-[#c05621] border-[#feebc8]'
                           }`}
                           style={{ fontFamily: '"SimSun", "宋体", serif' }}
                         >
-                        <span className="max-w-[180px] truncate" title={displayName}>
+                        <span className="min-w-0 max-w-full break-words whitespace-normal leading-snug" title={displayName}>
                           {displayName}
                         </span>
                         <label className="inline-flex items-center gap-0.5 ml-0.5 cursor-pointer select-none">
@@ -7476,7 +7556,7 @@ const ClinicConsultPage = () => {
                           onDragLeave={handleDiagnosisDragLeave}
                           onDrop={(e) => handleDiagnosisDrop(e, index)}
                           onDragEnd={handleDiagnosisDragEnd}
-                          className={`px-2 py-1 text-xs border rounded-[2px] inline-flex items-center gap-1 transition-all duration-150 select-none ${
+                          className={`px-2 py-1 text-xs border rounded-[2px] inline-flex items-center gap-1 max-w-full transition-all duration-150 select-none ${
                             isPrimary
                               ? 'bg-[#3182ce] text-white border-[#3182ce]'
                               : 'bg-[#ebf8ff] text-[#3182ce] border-[#90cdf4]'
@@ -7490,7 +7570,7 @@ const ClinicConsultPage = () => {
                           style={{ fontFamily: '"SimSun", "宋体", serif' }}
                         >
                           <GripVertical className={`w-3 h-3 flex-shrink-0 ${isPrimary ? 'text-blue-200' : 'text-blue-300'}`} />
-                        <span className="max-w-[180px] truncate" title={displayName}>
+                        <span className="min-w-0 max-w-full break-words whitespace-normal leading-snug" title={displayName}>
                           {displayName}
                         </span>
                         <label className="inline-flex items-center gap-0.5 ml-0.5 cursor-pointer select-none">
@@ -8461,7 +8541,11 @@ const ClinicConsultPage = () => {
                       <input
                         type="text"
                         value={customDrugSpec}
-                        onChange={(e) => setCustomDrugSpec(e.target.value)}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setCustomDrugSpec(v);
+                          syncCustomDrugQuantity({ spec: v });
+                        }}
                         placeholder="如 50mg*7片"
                         className={inputClass}
                         style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
@@ -8474,7 +8558,11 @@ const ClinicConsultPage = () => {
                       <input
                         type="text"
                         value={customDrugDosage}
-                        onChange={(e) => setCustomDrugDosage(e.target.value)}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setCustomDrugDosage(v);
+                          syncCustomDrugQuantity({ dosage: v });
+                        }}
                         placeholder="如 50mg"
                         className={inputClass}
                         style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
@@ -8486,7 +8574,10 @@ const ClinicConsultPage = () => {
                        </label>
                        <ComboboxSelect
                          value={customDrugFrequency}
-                         onChange={(val) => setCustomDrugFrequency(val)}
+                         onChange={(val) => {
+                           setCustomDrugFrequency(val);
+                           syncCustomDrugQuantity({ freq: val });
+                         }}
                          options={FREQUENCY_OPTIONS.map((opt) => ({ value: opt, label: opt }))}
                          placeholder="请选择"
                          searchPlaceholder="搜索频次..."
@@ -8532,7 +8623,11 @@ const ClinicConsultPage = () => {
                       <input
                         type="text"
                         value={customDrugDuration}
-                        onChange={(e) => setCustomDrugDuration(e.target.value)}
+                        onChange={(e) => {
+                          const v = e.target.value;
+                          setCustomDrugDuration(v);
+                          syncCustomDrugQuantity({ days: v });
+                        }}
                         placeholder="如 28"
                         className={inputClass}
                         style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
@@ -11263,14 +11358,14 @@ const ClinicConsultPage = () => {
         <AiFloatingPanel
           open={drugAiPanelOpen}
           title="AI · 处方推荐"
-          system={`你是精神科处方医师。根据患者病情与对话，仅从本地药物库挑选相关处方药物，数量按病情需要决定（1 个可以，5 个以上也可以），不得为压缩条数而删减必要药物，禁止编造库外药品。只输出 JSON：{"drugs":[{"name":"药物通用名或商品名","dose":"单次剂量含单位，如 50mg 或 1片","frequency":"频次，如 每日1次 / 每日2次 / 每晚1次 / 必要时","usage":"用法，如 口服","days":14}]}；剂量取该药成人常规起始或常用剂量，必须与该药规格匹配；days 为本次处方疗程天数，必须给出（如 14、28、30），不得留空或写“长期”；开药盒数由系统按「疗程天数 × 每日次数 × 单次片数 ÷ 每盒片数」向上取整自动计算，你不要输出盒数；不要输出选药理由、病历复述、患者身份信息或任何 JSON 以外文字；最终用法用量须由接诊医师核对。`}
+          system={`你是精神科处方医师。根据患者病情与对话，仅从本地药物库挑选相关处方药物，数量按病情需要决定（1 个可以，5 个以上也可以），不得为压缩条数而删减必要药物，禁止编造库外药品。只输出 JSON：{"drugs":[{"name":"药物通用名或商品名","dose":"单次剂量含单位，如 50mg 或 1片","frequency":"频次，如 每日1次 / 每日2次 / 每晚1次 / 必要时","usage":"用法，如 口服","days":14,"remark":"该药用药备注"}]}；剂量取该药成人常规起始或常用剂量，必须与该药规格匹配；days 为本次处方疗程天数，必须给出（如 14、28、30），不得留空或写“长期”；remark 为每味药各自的用药备注（写清服药注意：如服后可能嗜睡避免驾驶/高空作业、需复查肝功血常规、避免饮酒联用等，一句 30 字以内，取自该药说明书常见提示，不得编造禁忌），不得留空；开药盒数由系统按「疗程天数 × 每日次数 × 单次片数 ÷ 每盒片数」向上取整自动计算，你不要输出盒数；不要输出选药理由、病历复述、患者身份信息或任何 JSON 以外文字；最终用法用量须由接诊医师核对。`}
           context={aiPanelContext()}
           onInsert={handleDrugAiInsert}
           onClose={() => setDrugAiPanelOpen(false)}
           storageKey="clinic-drug-ai-panel"
           insertLabel="勾选插入药品"
           replyLabels={{ drugs: '药物', medications: '药物', 药物: '药物' }}
-          emptyPrompt={`请根据病情从本地药物库挑选相关药物（数量按需要，可为 5 个以上），每种都给单次剂量、频次、用法和疗程天数（days 必填，如 14/28/30），直接输出 JSON：{"drugs":[{"name":"药名","dose":"50mg","frequency":"每日1次","usage":"口服","days":14}]}；盒数由系统按疗程自动换算，不必输出盒数；不要复述病历。`}
+          emptyPrompt={`请根据病情从本地药物库挑选相关药物（数量按需要，可为 5 个以上），每种都给单次剂量、频次、用法、疗程天数和该药的用药备注（days 与 remark 必填，days 如 14/28/30，remark 写清服药注意 30 字内），直接输出 JSON：{"drugs":[{"name":"药名","dose":"50mg","frequency":"每日1次","usage":"口服","days":14,"remark":"服后可能嗜睡，避免驾驶"}]}；盒数由系统按疗程自动换算，不必输出盒数；不要复述病历。`}
         />
 
         <AiFloatingPanel

@@ -1,1 +1,0 @@
-import{ms as s}from"./vendor-CtJxKnDf.js";import{t}from"./CategoryDocList-Cj7skAoL.js";var a=s();function e(){return(0,a.jsx)(t,{title:"检验质管文书",docIds:[148,149,150,151],basePath:"/hospital/lis/lab-qc-docs",showCategoryTabs:!1})}export{e as default};

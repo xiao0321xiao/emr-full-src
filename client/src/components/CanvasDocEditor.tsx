@@ -2632,7 +2632,9 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
         }, 420);
       } else {
         if (wrap) {
-          wrap.style.width = '794px';
+          /* 单页：容器宽度贴合纸张实际宽度（随缩放变化），由 CSS margin:0 auto 居中；
+             容器比纸张窄时自动横向滚动，纸张不会被裁掉左侧 */
+          wrap.style.width = 'fit-content';
           wrap.setAttribute('data-layout', mode);
         }
         if (mode === 'continuity') {

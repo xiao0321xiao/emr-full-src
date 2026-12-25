@@ -1,0 +1,1 @@
+import{ms as t}from"./vendor-CtJxKnDf.js";import{t as e}from"./CategoryDocList-DVN5u6nH.js";var r=t();function a(){return(0,r.jsx)(e,{title:"知情同意书",categories:["知情同意书"],basePath:"/hospital/emr/consent-docs",showCategoryTabs:!1})}export{a as default};

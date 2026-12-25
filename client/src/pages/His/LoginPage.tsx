@@ -9,6 +9,31 @@ import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { toast } from 'sonner';
 import { Image } from '@client/src/components/ui/image';
 
+const REMEMBER_KEY = 'his_login_remember';
+
+interface RememberedLogin {
+  employeeNo: string;
+  password: string;
+  remember: boolean;
+}
+
+function readRemembered(): RememberedLogin | null {
+  try {
+    const raw = localStorage.getItem(REMEMBER_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw) as Partial<RememberedLogin>;
+    if (data.remember === false) return null;
+    if (!data.employeeNo) return null;
+    return {
+      employeeNo: data.employeeNo,
+      password: data.password || '',
+      remember: true,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export default function LoginPage() {
   const { login, isAuthenticated } = useHisAuth();
   const { hospitalName, hospitalEnName } = useHospitalName();
@@ -17,10 +42,21 @@ export default function LoginPage() {
   const [employeeNo, setEmployeeNo] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [remember, setRemember] = useState(true);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const from = (location.state as { from?: string } | null)?.from || '/hospital';
+
+  // 打开登录页时自动带出上次成功登录的工号与密码
+  useEffect(() => {
+    const saved = readRemembered();
+    if (saved) {
+      setEmployeeNo(saved.employeeNo);
+      setPassword(saved.password);
+      setRemember(true);
+    }
+  }, []);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -49,6 +85,18 @@ export default function LoginPage() {
     try {
       const success = await login(employeeNo.trim(), password);
       if (success) {
+        try {
+          if (remember) {
+            localStorage.setItem(
+              REMEMBER_KEY,
+              JSON.stringify({ employeeNo: employeeNo.trim(), password, remember: true }),
+            );
+          } else {
+            localStorage.removeItem(REMEMBER_KEY);
+          }
+        } catch {
+          /* 存储失败不影响登录 */
+        }
         toast.success('登录成功');
         navigate(from, { replace: true });
       } else {
@@ -160,6 +208,16 @@ export default function LoginPage() {
                   <span>{error}</span>
                 </div>
               )}
+
+              <label className="flex cursor-pointer select-none items-center gap-2 text-[12px] text-slate-500">
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={(e) => setRemember(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-slate-300 accent-[#0f5e63]"
+                />
+                记住工号与密码，下次自动填入
+              </label>
 
               <Button
                 type="submit"

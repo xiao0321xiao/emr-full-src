@@ -163,8 +163,8 @@ const signatureImage = (
   return `<img src="${escapeHtml(sig)}" alt="${escapeHtml(name || '签章')} 签名" style="${style}" />`;
 };
 
-/** 一味药：四行固定行高 7mm，行内绝对定位对齐样张 */
-const buildDrugBlock = (drug: PrescriptionDrug, index: number): string => {
+/** 一味药：四行固定行高 7mm，行内绝对定位对齐样张；返回 HTML 与实际占高，供整页缩放 */
+const buildDrugBlock = (drug: PrescriptionDrug, index: number): { html: string; heightMm: number } => {
   const qtyText = drug.quantity
     ? `${drug.quantity}${drug.unit || ''}${drug.specCount ? `[${drug.specCount}]` : ''}`
     : '';
@@ -191,7 +191,7 @@ const buildDrugBlock = (drug: PrescriptionDrug, index: number): string => {
     lines.push(`<div class="rx-l4"><span class="n1">注：</span><span class="n2">${escapeHtml(drug.note)}</span></div>`);
   }
   const height = lines.length * 7;
-  return `<div class="rx-item" style="height:${height}mm">${lines.join('')}</div>`;
+  return { html: `<div class="rx-item" style="height:${height}mm">${lines.join('')}</div>`, heightMm: height };
 };
 
 // 「R：」字样直接取自湘雅二院样张截图，保证字形与原版 1:1
@@ -211,10 +211,16 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
       : '—';
 
   const drugBlocks: string[] = [];
+  let drugsTotalMm = 0;
   drugs.forEach((drug, idx) => {
-    drugBlocks.push(buildDrugBlock(drug, idx));
+    const block = buildDrugBlock(drug, idx);
+    drugBlocks.push(block.html);
+    drugsTotalMm += block.heightMm + 1.6;
   });
   if (drugBlocks.length === 0) drugBlocks.push('<div class="rx-empty">（本病历尚未开具药品）</div>');
+  // 药味多到一页放不下时，整块 R 区按比例缩放（字号/行距同步变小），保证始终一张 A4 内显示完整
+  const RX_AVAIL_MM = 119;
+  const rxScale = drugsTotalMm > RX_AVAIL_MM ? Math.max(0.45, RX_AVAIL_MM / drugsTotalMm) : 1;
 
   const doctorSig = signatureImage(
     opts.doctorSignature,
@@ -235,13 +241,16 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   const html: string[] = [];
   html.push('<!DOCTYPE html><html><head><meta charset="utf-8"><title>门诊处方笺</title>');
   html.push('<style>');
-  html.push('@page { size: A4 portrait; margin: 6mm 10mm; }');
+  html.push('@page { size: A4 portrait; margin: 20mm 10mm; }');
   html.push('* { box-sizing: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact; }');
   html.push('html, body { margin: 0; background: #fff; }');
-  html.push('body { padding: 6mm 10mm; font-family: "SimSun", "宋体", "Noto Serif CJK SC", serif; color: #000; -webkit-font-smoothing: antialiased; }');
+  // body 不再额外留白：留白由 @page margin 与 .sheet 尺寸控制。
+  // 否则屏幕渲染多出 6mm 上下内边距，导出图片会按 A4 正文高度多切出一页。
+  html.push('body { padding: 0; font-family: "SimSun", "宋体", "Noto Serif CJK SC", serif; color: #000; -webkit-font-smoothing: antialiased; }');
   html.push('@media print { body { padding: 0; } }');
-  // 整张纸固定 A4 可用高度，R 区弹性格子吸收剩余高度 → 页脚永远贴在最下方
-  html.push('.sheet { position: relative; width: 189.5mm; height: 284mm; margin: 0 auto; display: flex; flex-direction: column; font-size: 14pt; }');
+  // 整张纸固定为 A4 正文区高度（297 - 20*2 = 257mm），与导出图片的 20mm 页边距一致，
+  // 保证预览 / 打印 / 导出图片三态都是完整的一张 A4，不会拦腰分成两页
+  html.push('.sheet { position: relative; width: 189.5mm; height: 254mm; margin: 0 auto; display: flex; flex-direction: column; font-size: 14pt; }');
   // 抬头（绝对定位，保证行位固定）
   html.push('.rx-head { position: relative; height: 33mm; flex: 0 0 33mm; }');
   html.push('.rx-head .hosp { position: absolute; top: 0; left: 0; right: 0; text-align: center; font-family: "SimSun", "宋体", serif; font-size: 21pt; font-weight: normal; line-height: 1.15; white-space: nowrap; letter-spacing: 1px; }');
@@ -254,12 +263,17 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   html.push('table.rx-grid td.lbl { text-align: center; }');
   html.push('table.rx-grid td.val-name { font-family: "SimHei", "黑体", sans-serif; font-size: 20pt; font-weight: bold; letter-spacing: 1px; }');
   html.push('table.rx-grid td.val-mid { text-align: center; }');
-  html.push('table.rx-grid td.dx { vertical-align: top; padding-top: 2.2mm; font-size: 14pt; }');
+  html.push('table.rx-grid td.dx { vertical-align: top; padding-top: 2.2mm; padding-bottom: 2.2mm; font-size: 14pt; white-space: normal; word-break: break-word; overflow: visible; line-height: 1.35; }');
   // R 区：弹性填满，保证页脚贴底
   html.push('.rx-body { position: relative; flex: 1 1 auto; min-height: 120mm; border: 1px solid #000; border-top: 0; overflow: hidden; }');
   html.push('.rx-body .rx-mark { position: absolute; left: 4.4mm; top: 2.3mm; width: 8.75mm; height: 7.58mm; }');
   // R：独占一行，药品从下一行开始（与样张一致）
-  html.push('.rx-list { position: absolute; left: 0; right: 0; top: 9.6mm; }');
+  // 药味超出单页可用高度时整体等比缩小（含字号与行距），保证打印机只剩一页且内容不被截断
+  html.push(
+    rxScale < 1
+      ? `.rx-list { position: absolute; left: 0; top: 9.6mm; width: ${(100 / rxScale).toFixed(3)}%; transform: scale(${rxScale.toFixed(4)}); transform-origin: top left; }`
+      : '.rx-list { position: absolute; left: 0; right: 0; top: 9.6mm; }',
+  );
   html.push('.rx-item { position: relative; margin-bottom: 1.6mm; }');
   html.push('.rx-item > div { position: absolute; left: 0; right: 0; height: 7mm; line-height: 7mm; font-size: 13.5pt; }');
   html.push('.rx-l1 { top: 0; }');

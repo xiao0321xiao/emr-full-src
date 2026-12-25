@@ -1,0 +1,1 @@
+import{ms as o}from"./vendor-CtJxKnDf.js";import{t}from"./CategoryDocList-DVN5u6nH.js";var s=o();function e(){return(0,s.jsx)(t,{title:"病理科文书",docIds:[262],basePath:"/hospital/pathology/docs",showCategoryTabs:!1})}export{e as default};

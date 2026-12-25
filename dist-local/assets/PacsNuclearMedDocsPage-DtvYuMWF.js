@@ -1,0 +1,1 @@
+import{ms as s}from"./vendor-CtJxKnDf.js";import{t as a}from"./CategoryDocList-CMUPWNgN.js";var e=s();function o(){return(0,e.jsx)(a,{title:"核医学文书",docIds:[156,157],basePath:"/hospital/pacs/nuclear-med-docs",showCategoryTabs:!1})}export{o as default};

@@ -1,1 +1,0 @@
-import{ms as t}from"./vendor-CtJxKnDf.js";import{t as r}from"./CategoryDocList-Cj7skAoL.js";var s=t();function o(){return(0,s.jsx)(r,{title:"康复医学文书",docIds:[192,193],basePath:"/hospital/rehab/docs",showCategoryTabs:!1})}export{o as default};

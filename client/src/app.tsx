@@ -181,6 +181,7 @@ const EmrSurgeryNotePage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrS
 const EmrAnesthesiaNotePage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrAnesthesiaNotePage'));
 const EmrDischargeSummaryPage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrDischargeSummaryPage'));
 const EmrDischargeDiagnosisPage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrDischargeDiagnosisPage'));
+const EmrConsultationNotePage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrConsultationNotePage'));
 const EmrRecordHomePage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrRecordHomePage'));
 const EmrDeathRecordPage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrDeathRecordPage'));
 const EmrDeathDiscussionPage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrDeathDiscussionPage'));
@@ -352,6 +353,7 @@ const QualityControlPage = lazyWithRetry(() => import('./pages/Hospital/QualityC
 const OaLayout = lazyWithRetry(() => import('./pages/Hospital/Oa/OaLayout'));
 const OaDashboardPage = lazyWithRetry(() => import('./pages/Hospital/Oa/OaDashboardPage'));
 const DocumentPage = lazyWithRetry(() => import('./pages/Hospital/Oa/DocumentPage'));
+const ContractPage = lazyWithRetry(() => import('./pages/Hospital/Oa/ContractPage'));
 const ApprovalPage = lazyWithRetry(() => import('./pages/Hospital/Oa/ApprovalPage'));
 const OaNoticePage = lazyWithRetry(() => import('./pages/Hospital/Oa/NoticePage'));
 const OaAttendancePage = lazyWithRetry(() => import('./pages/Hospital/Oa/OaAttendancePage'));
@@ -544,6 +546,7 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/hospital\/hrp\//, title: 'HRP运营系统' },
   { pattern: /^\/hospital\/insurance\//, title: '医保管理系统' },
   { pattern: /^\/hospital\/infection\//, title: '院感管理系统' },
+  { pattern: /^\/hospital\/oa\/contract/, title: 'OA办公系统 - 合同管理' },
   { pattern: /^\/hospital\/oa\//, title: 'OA办公系统' },
   { pattern: /^\/hospital\/appointment\//, title: '预约挂号系统' },
   { pattern: /^\/hospital\/kiosk\//, title: '自助服务系统' },
@@ -780,6 +783,7 @@ const RoutesComponent = () => {
             <Route path="emr/admission-note" element={<EmrAdmissionNotePage />} />
             <Route path="emr/discharge-summary" element={<EmrDischargeSummaryPage />} />
             <Route path="emr/discharge-diagnosis" element={<EmrDischargeDiagnosisPage />} />
+            <Route path="emr/consultation-note" element={<EmrConsultationNotePage />} />
             <Route path="emr/record-home" element={<EmrRecordHomePage />} />
             <Route path="emr/consent/surgery" element={<ConsentSurgeryPage />} />
             <Route path="emr/consent/anesthesia" element={<ConsentAnesthesiaPage />} />
@@ -1151,6 +1155,7 @@ const RoutesComponent = () => {
             <Route index element={<OaDashboardPage />} />
             <Route path="dashboard" element={<OaDashboardPage />} />
             <Route path="document" element={<DocumentPage />} />
+            <Route path="contract" element={<ContractPage />} />
             <Route path="approval" element={<ApprovalPage />} />
             <Route path="notice" element={<OaNoticePage />} />
             <Route path="attendance" element={<OaAttendancePage />} />

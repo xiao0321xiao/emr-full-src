@@ -148,13 +148,38 @@ const ClinicListPage = () => {
     };
   }, [loading, page, pageSize]);
 
+  /* 服务端病历 + 本地草稿合并：门诊「生成病历单」时是先落本地再同步云端，
+     云端同步失败（离线/接口抖动）时记录只存在本地。列表若只读服务端，
+     表现就是“明明保存了，重新进来找不到”。这里把服务端没有的本地草稿并进来。 */
+  const mergeLocalDrafts = (serverItems: ClinicRecord[]): MergedRecord[] => {
+    try {
+      const localRows = getLocalRecords() as unknown as MergedRecord[];
+      const serverIds = new Set(serverItems.map((r) => String(r && r.id)));
+      const serverNos = new Set(
+        serverItems.map((r) => String((r && r.recordNo) || '')).filter(Boolean),
+      );
+      const localOnly = (Array.isArray(localRows) ? localRows : [])
+        .filter((r) => {
+          if (!r || !r.id) return false;
+          if (serverIds.has(String(r.id))) return false;
+          const no = String(r.recordNo || '');
+          if (no && serverNos.has(no)) return false;
+          return true;
+        })
+        .map((r) => ({ ...r, _isLocal: true }));
+      return localOnly.length ? [...serverItems, ...localOnly] : serverItems;
+    } catch {
+      return serverItems;
+    }
+  };
+
   const loadRecords = async () => {
     setLoading(true);
     setError(null);
     setIsUnauthorized(false);
 
     try {
-      // 只展示服务端真实数据，循环分页拉取直到拿完，再在客户端做统一分页
+      // 服务端真实数据 + 本地草稿，循环分页拉取直到拿完，再在客户端做统一分页
       const firstResult = await listMyClinicRecords({
         page: 1,
         pageSize: SERVER_FETCH_PAGE_SIZE,
@@ -171,7 +196,7 @@ const ClinicListPage = () => {
           allServerItems.push(...(more.items || []));
         }
       }
-      setAllRecords(allServerItems);
+      setAllRecords(mergeLocalDrafts(allServerItems));
     } catch (err: unknown) {
       const axiosErr = err as {
         response?: { status?: number; data?: { error?: { message?: string } } };
@@ -183,7 +208,7 @@ const ClinicListPage = () => {
             page: 1,
             pageSize: SERVER_FETCH_PAGE_SIZE,
           });
-          setAllRecords(retry.items || []);
+          setAllRecords(mergeLocalDrafts(retry.items || []));
           return;
         } catch {
           /* 仍失败则走下面的错误提示 */

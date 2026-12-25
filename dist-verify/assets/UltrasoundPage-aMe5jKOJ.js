@@ -1,0 +1,1 @@
+import{ms as r}from"./vendor-CtJxKnDf.js";import{t as e}from"./ExamModulePage-nOF40CfH.js";var t=r();function u(){return(0,t.jsx)(e,{requestType:"ultrasound",departmentName:"超声科"})}export{u as default};

@@ -73,6 +73,7 @@ import { useEmrPatientSafe } from './EmrPatientContext';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
+import ticketSealImg from '@client/src/assets/hospital/ticket-seal.png';
 import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 import { escapePrintHtml } from './utils/print-utils';
 import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
@@ -2654,17 +2655,18 @@ export default function DocFormPage() {
       >
         {/* 编辑区内部可滚动 */}
         <div
-          className="overflow-y-auto overflow-x-hidden flex-1 p-4 print:overflow-visible print:p-0"
+          className="overflow-y-auto overflow-x-auto flex-1 p-4 print:overflow-visible print:p-0"
           style={{ scrollbarWidth: 'thin', minHeight: 0, WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}
         >
         <div
           ref={printRef}
           data-print-content
-          className="bg-white shadow-lg relative mx-auto"
+          className="bg-white shadow-lg relative print:mx-0"
           style={{
             fontFamily: '"SimSun", "宋体", serif',
             width: '210mm',
             minHeight: '297mm',
+            margin: '0 auto',
             padding: '48px 52px',
             fontSize: '14px',
             lineHeight: '1.8',
@@ -5335,7 +5337,6 @@ function buildViewDocumentHtml(
   }
 
   const emblemUrl = NAILONG_EMBLEM_DATA_URL;
-
   // 构建表头 HTML
   let headerHtml: string;
 
@@ -5364,6 +5365,19 @@ function buildViewDocumentHtml(
     );
   }
 
+  // 门诊收费票据：票头加盖财政票据监制椭圆章（压在表头下层，不遮文字）
+  const isTicketTemplate = template.id === 251;
+  const ticketSealSrc = (() => {
+    try {
+      return new URL(ticketSealImg, window.location.href).href;
+    } catch {
+      return ticketSealImg;
+    }
+  })();
+  const ticketSealHtml = isTicketTemplate
+    ? `<img src="${ticketSealSrc}" alt="财政票据监制章" style="position:absolute;left:50%;top:4mm;transform:translateX(-50%);width:78mm;height:58mm;opacity:0.88;pointer-events:none;object-fit:contain;z-index:0;" />`
+    : '';
+
   return `
     <style>
       ${viewStyles}
@@ -5375,7 +5389,8 @@ function buildViewDocumentHtml(
       .doc-header-divider { width: 100% !important; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     </style>
     <div style="position:relative;padding:0;box-sizing:border-box;min-height:100%;background:#fff !important;font-family:SimSun,'Songti SC',serif;color:#000 !important;">
-      ${stamped && stampUrl ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:60px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
+      ${ticketSealHtml}
+      ${stamped && stampUrl && !isTicketTemplate ? `<img src="${stampUrl}" alt="医院公章" style="position:absolute;right:40px;top:60px;width:110px;height:110px;z-index:10;opacity:0.85;pointer-events:none;object-fit:contain;transform:rotate(-15deg);" />` : ''}
       ${headerHtml}
       ${cornerBadge}
       ${subtitleHtml}
@@ -5645,5 +5660,6 @@ function buildSurgerySafetyPrint(
     ${signTable}
   `;
 }
+
 
 

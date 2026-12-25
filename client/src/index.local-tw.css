@@ -1,0 +1,8 @@
+/* 本地打包版专用 Tailwind 输入：不引入 @lark-apaas/client-toolkit 的 CSS（它含 @/ 别名，
+   脱离平台构建无法解析），工具类与主题变量全部由 Tailwind 现场生成。 */
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import './tailwind-theme.css';
+@import './typography.css';
+
+@config '../../tailwind.config.ts';
