@@ -78,19 +78,14 @@ const AWARD_CSS = `
 .aw-honor{margin:2.4mm 0 1.6mm;text-align:center;font-family:"SimHei","黑体",sans-serif;font-weight:700;color:#E10012;line-height:1.08;letter-spacing:.16em;}
 .aw-foot{display:block;margin-top:auto;padding-right:1mm;}
 .aw-cheer{margin:2.4mm 0 0 7mm;font-size:5.2mm;line-height:1.6;}
-.aw-sign{width:116mm;margin-left:auto;padding:1.2mm 0 0;}
-.aw-org-line{display:flex;align-items:center;gap:2.4mm;}
-.aw-org-text{width:84mm;flex:0 0 auto;display:flex;justify-content:space-between;}
+.aw-sign{width:92mm;margin-left:auto;text-align:right;}
+.aw-org-line{display:flex;align-items:center;justify-content:flex-end;}
+.aw-org-text{width:92mm;flex:0 0 auto;display:flex;justify-content:space-between;}
 .aw-org-cn{font-family:"SimHei","黑体",sans-serif;font-size:5.9mm;font-weight:700;color:#4A1000;}
 .aw-org-en{font-family:"Times New Roman",Georgia,serif;font-size:2.1mm;color:#6B3410;text-transform:uppercase;letter-spacing:.02em;}
 .aw-enline{margin-top:2.4mm;}
-.aw-enline .aw-org-text{width:84mm;}
-.aw-rule{flex:1 1 auto;min-width:6mm;display:flex;flex-direction:column;gap:.5mm;}
-.aw-rule b{display:block;height:.9mm;border-radius:.45mm;background:linear-gradient(90deg,rgba(196,140,44,.12),#C48C2C);}
-.aw-rule b:nth-child(2){height:.52mm;}
-.aw-rule b:nth-child(3){height:.26mm;}
-.aw-rule-r{transform:scaleX(-1);}
-.aw-date{margin-top:3mm;text-align:center;font-family:"KaiTi","STKaiti",serif;font-size:5mm;color:#4A1000;letter-spacing:.08em;}
+.aw-enline .aw-org-text{width:92mm;}
+.aw-date{margin-top:3mm;text-align:right;padding-right:1mm;font-family:"KaiTi","STKaiti",serif;font-size:5mm;color:#4A1000;letter-spacing:.08em;}
 `;
 
 function buildCertificateHtml(state: AwardState, bgUrl: string): string {
@@ -100,9 +95,6 @@ function buildCertificateHtml(state: AwardState, bgUrl: string): string {
   const honorSize = honorLen <= 4 ? 17 : honorLen <= 6 ? 13.5 : honorLen <= 8 ? 11 : 9.2;
   const orgCn = state.orgCn.trim() || DEFAULT_HOSPITAL_NAME;
   const orgEn = state.orgEn.trim() || DEFAULT_HOSPITAL_EN;
-
-  const rule = (n: number) => '<span class="aw-rule">' + '<b></b>'.repeat(n) + '</span>';
-  const ruleR = (n: number) => '<span class="aw-rule aw-rule-r">' + '<b></b>'.repeat(n) + '</span>';
 
   const parts: string[] = [];
   parts.push('<div class="aw-sheet">');
@@ -123,15 +115,9 @@ function buildCertificateHtml(state: AwardState, bgUrl: string): string {
 
   parts.push('<div class="aw-foot">');
   parts.push('<div class="aw-sign">');
+  parts.push('<div class="aw-org-line"><span class="aw-org-text aw-org-cn">' + spreadChars(orgCn) + '</span></div>');
   parts.push(
-    '<div class="aw-org-line">' + rule(3) +
-      '<span class="aw-org-text aw-org-cn">' + spreadChars(orgCn) + '</span>' +
-      ruleR(3) + '</div>',
-  );
-  parts.push(
-    '<div class="aw-org-line aw-enline">' + rule(2) +
-      '<span class="aw-org-text aw-org-en">' + spreadChars(orgEn) + '</span>' +
-      ruleR(2) + '</div>',
+    '<div class="aw-org-line aw-enline"><span class="aw-org-text aw-org-en">' + spreadChars(orgEn) + '</span></div>',
   );
   parts.push('<div class="aw-date">' + esc(state.dateText || '') + '</div>');
   parts.push('</div>');
