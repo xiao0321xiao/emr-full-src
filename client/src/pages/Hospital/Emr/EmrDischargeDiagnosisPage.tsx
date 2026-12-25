@@ -406,7 +406,7 @@ export default function EmrDischargeDiagnosisPage() {
   .dx-doctor-sign { position: relative; z-index: 2; display: flex; align-items: center; width: 100%; }
   .dx-doctor-text { position: relative; z-index: 2; }
   .dx-seal { position: absolute; width: 42mm !important; height: 42mm !important; max-width: none !important; max-height: none !important; left: 85%; right: auto; bottom: -15.7mm; top: auto; transform: translateX(-50%); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 0; }
-  .dx-dept-seal { position: absolute; width: 36mm !important; height: 26mm !important; max-width: none !important; max-height: none !important; left: 35%; right: auto; bottom: -13mm; top: auto; transform: translateX(-50%) rotate(-8deg); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 1; }
+  .dx-dept-seal { position: absolute; width: 52mm !important; height: 38mm !important; max-width: none !important; max-height: none !important; left: 35%; right: auto; bottom: -17mm; top: auto; transform: translateX(-50%) rotate(-8deg); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 1; }
   .dx-foot { margin-top: auto; padding-top: 6mm; text-align: center; font-size: 12px; color: #333; letter-spacing: 0.25em; }
 </style></head><body>
 <div class="dx-sheet">
@@ -562,13 +562,14 @@ export default function EmrDischargeDiagnosisPage() {
         </CardContent>
       </Card>
 
-      <div className="overflow-auto rounded border border-slate-200 bg-slate-100 p-3">
+      <div className="flex justify-center overflow-auto rounded border border-slate-200 bg-slate-100 p-3">
         <div
           className="mx-auto flex flex-col bg-white shadow-sm"
           style={{
             width: `${sheetW}px`,
             minWidth: `${sheetW}px`,
             maxWidth: sheetW,
+            flex: '0 0 auto',
             minHeight: 1123,
             padding: 'clamp(20px, 4vw, 50px) clamp(18px, 4vw, 56px) 30px',
             boxSizing: 'border-box',
@@ -901,7 +902,7 @@ export default function EmrDischargeDiagnosisPage() {
                 left: '35%',
                 right: 'auto',
                 top: 'auto',
-                bottom: '-13mm',
+                bottom: '-17mm',
                 transform: 'translateX(-50%) rotate(-8deg)',
                 zIndex: 2,
               }}
@@ -1006,6 +1007,7 @@ export default function EmrDischargeDiagnosisPage() {
     </div>
   );
 }
+
 
 
 

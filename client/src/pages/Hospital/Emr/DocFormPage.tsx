@@ -5374,7 +5374,7 @@ function buildViewDocumentHtml(
     }
   })();
   const ticketSealHtml = isTicketTemplate
-    ? `<img src="${ticketSealSrc}" alt="财政票据监制章" style="position:absolute;left:50%;top:7mm;transform:translateX(-50%);width:52mm;height:39mm;opacity:0.88;pointer-events:none;object-fit:contain;z-index:0;" />`
+    ? `<img src="${ticketSealSrc}" alt="财政票据监制章" style="position:absolute;left:50%;top:4mm;transform:translateX(-50%);width:78mm;height:58mm;opacity:0.88;pointer-events:none;object-fit:contain;z-index:0;" />`
     : '';
 
   return `
@@ -5659,5 +5659,6 @@ function buildSurgerySafetyPrint(
     ${signTable}
   `;
 }
+
 
 

@@ -1,10 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="600" height="440" viewBox="0 0 600 440">
   <defs>
-    <path id="arc" d="M 66,236 A 234,150 0 0 1 534,236" fill="none"/>
+    <path id="arc" d="M 76,220 A 224,138 0 0 1 524,220" fill="none"/>
   </defs>
-  <ellipse cx="300" cy="220" rx="280" ry="194" fill="none" stroke="#FE3838" stroke-width="12"/>
-  <text font-family="SimSun, 宋体, serif" font-size="42" fill="#FE3838" letter-spacing="2">
+  <ellipse cx="300" cy="220" rx="272" ry="188" fill="none" stroke="#FE3838" stroke-width="13"/>
+  <text font-family="SimHei, 黑体, SimSun, 宋体, sans-serif" font-weight="bold" font-size="44" fill="#FE3838" letter-spacing="0">
     <textPath href="#arc" startOffset="50%" text-anchor="middle">奶龙国奶蛙市第一人民医院</textPath>
   </text>
-  <text x="300" y="248" text-anchor="middle" font-family="SimSun, 宋体, serif" font-size="58" fill="#FE3838" letter-spacing="2">精神病学科二病区</text>
+  <text x="300" y="330" text-anchor="middle" font-family="SimHei, 黑体, SimSun, 宋体, sans-serif" font-weight="bold" font-size="50" fill="#FE3838" letter-spacing="2">精神病学科二病区</text>
 </svg>
+
