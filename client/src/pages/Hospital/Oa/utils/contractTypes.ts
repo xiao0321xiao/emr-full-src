@@ -43,9 +43,12 @@ export const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {
 };
 
 export const POSITION_OPTIONS: { value: string; family: PositionFamily }[] = [
-  { value: '主任护士', family: 'nurse' },
-  { value: '护士长', family: 'nurse' },
+  { value: '主任护师', family: 'nurse' },
+  { value: '副主任护师', family: 'nurse' },
+  { value: '主管护师', family: 'nurse' },
+  { value: '护师', family: 'nurse' },
   { value: '护士', family: 'nurse' },
+  { value: '护士长', family: 'nurse' },
   { value: '助产士', family: 'nurse' },
   { value: '主任医师', family: 'doctor' },
   { value: '副主任医师', family: 'doctor' },

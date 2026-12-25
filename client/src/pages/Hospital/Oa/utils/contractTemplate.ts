@@ -161,12 +161,11 @@ const TECHNICIAN_DUTIES = [
 
 export function dutiesFor(contract: OaContract): string[] {
   const pos = contract.position || '';
-  if (pos.includes('护士')) {
+  if (pos.includes('护师') || pos.includes('护士') || pos.includes('助产')) {
     if (pos.includes('主任')) return NURSE_CHIEF_DUTIES;
-    if (pos.includes('长')) return NURSE_HEAD_DUTIES;
+    if (pos.includes('长') || pos.includes('主管')) return NURSE_HEAD_DUTIES;
     return NURSE_STAFF_DUTIES;
   }
-  if (pos.includes('助产')) return NURSE_STAFF_DUTIES;
   if (pos.includes('医师')) {
     if (pos.includes('主任') || pos.includes('副主任')) return DOCTOR_SENIOR_DUTIES;
     if (pos.includes('主治')) return DOCTOR_ATTENDING_DUTIES;
@@ -464,6 +463,29 @@ export function buildPrintDocument(c: OaContract): string {
     buildContractBodyHtml(c),
     '</body></html>',
   ].join('');
+}
+
+/** 批量打印用整页 HTML：每份合同单独一页，分页处不拆行 */
+export function buildBatchPrintDocument(items: OaContract[]): string {
+  const pages: string[] = [];
+  items.forEach((c, i) => {
+    const brk = i < items.length - 1 ? 'page-break-after:always;break-after:page;' : '';
+    pages.push(
+      `<div style="${brk}page-break-inside:auto;">${buildContractBodyHtml(c)}</div>`,
+    );
+  });
+  const head: string[] = [];
+  head.push('<!DOCTYPE html><html><head><meta charset="UTF-8">');
+  head.push(`<title>劳务合同（批量 ${items.length} 份）</title>`);
+  head.push('<style>');
+  head.push('@page { size: A4; margin: 20mm; }');
+  head.push('html,body{margin:0;padding:0;background:#fff;}');
+  head.push('body{font-family:"宋体",SimSun,serif;-webkit-print-color-adjust:exact;print-color-adjust:exact;}');
+  head.push('p{margin:0;}');
+  head.push('</style></head><body>');
+  head.push(pages.join(''));
+  head.push('</body></html>');
+  return head.join('');
 }
 
 /** 导出 Word(.doc) 用 HTML —— 用 Word 可识别的 mso 分节控制 A4 与页边距 */

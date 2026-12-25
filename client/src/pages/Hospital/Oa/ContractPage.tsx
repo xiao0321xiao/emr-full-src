@@ -13,6 +13,7 @@ import {
   CircleSlash,
   RotateCcw,
   AlertTriangle,
+  Users,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -61,6 +62,7 @@ import {
 import {
   buildContractBodyHtml,
   buildPrintDocument,
+  buildBatchPrintDocument,
   buildWordDocument,
 } from './utils/contractTemplate';
 
@@ -92,7 +94,7 @@ interface FormState {
 const emptyForm: FormState = {
   no: '',
   type: 'service',
-  position: '主任护士',
+  position: '主任护师',
   name: '',
   gender: '',
   idCard: '',
@@ -112,6 +114,43 @@ const emptyForm: FormState = {
   remark: '',
 };
 
+/** 批量生成的共用信息（不含姓名与编号） */
+interface BatchState {
+  names: string;
+  type: ContractType;
+  position: string;
+  title: string;
+  gender: string;
+  dept: string;
+  startDate: string;
+  endDate: string;
+  probationMonths: string;
+  weeklyHours: string;
+  payAmount: string;
+  payDay: string;
+  penaltyMonths: string;
+  insurance: string;
+  certNo: string;
+}
+
+const emptyBatch: BatchState = {
+  names: '',
+  type: 'service',
+  position: '主任护师',
+  title: '主任护师',
+  gender: '女',
+  dept: '精神病学科一病区',
+  startDate: '2027-01-01',
+  endDate: '2099-12-31',
+  probationMonths: '0',
+  weeklyHours: '40',
+  payAmount: '10000',
+  payDay: '15',
+  penaltyMonths: '1',
+  insurance: '',
+  certNo: '',
+};
+
 function buildNo(existing: OaContract[]): string {
   const d = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
@@ -120,8 +159,21 @@ function buildNo(existing: OaContract[]): string {
   return `HT-${day}-${String(count).padStart(3, '0')}`;
 }
 
-function getCurrentUser(): string {
-  try {
+/** 批量生成默认名单（护理人员，可自行增删） */
+const DEFAULT_BATCH_NAMES = [
+  '龙嘉倩',
+  '向梦思',
+  '汤静',
+  '张婷',
+  '刘丽',
+  '周蓉',
+  '朱雅倩',
+  '沈艳',
+  '王倩',
+  '李梦兰',
+].join('\n');
+
+function getCurrentUser(): string {  try {
     const raw = localStorage.getItem('oa_current_user');
     if (raw) {
       const u = JSON.parse(raw) as { name?: string };
@@ -145,6 +197,10 @@ export default function ContractPage() {
 
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+
+  const [showBatch, setShowBatch] = useState(false);
+  const [batch, setBatch] = useState<BatchState>({ ...emptyBatch, names: DEFAULT_BATCH_NAMES });
+  const [batchCreated, setBatchCreated] = useState<OaContract[]>([]);
 
   useEffect(() => {
     setContracts(loadOaData<OaContract[]>(STORAGE_KEY, []));
@@ -300,6 +356,81 @@ export default function ContractPage() {
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
+  const setBatchField = <K extends keyof BatchState>(key: K, value: BatchState[K]) => {
+    setBatch((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const parseNames = (raw: string): string[] => {
+    const list: string[] = [];
+    raw
+      .split(/[\n\r,，、;；\t ]+/)
+      .map((s) => s.trim())
+      .forEach((s) => {
+        if (s && !list.includes(s)) list.push(s);
+      });
+    return list;
+  };
+
+  const handleBatchGenerate = () => {
+    const names = parseNames(batch.names);
+    if (names.length === 0) {
+      toast.error('请填写乙方姓名，每行一个');
+      return;
+    }
+    if (!batch.startDate || !batch.endDate) {
+      toast.error('请填写服务期限起止日期');
+      return;
+    }
+    if (batch.startDate > batch.endDate) {
+      toast.error('服务期限起始日期不能晚于结束日期');
+      return;
+    }
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    const day = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
+    const used = contracts.filter((c) => c.no.includes(day)).length;
+    const now = formatDateTime(new Date());
+    const creator = getCurrentUser();
+    const created: OaContract[] = [];
+    names.forEach((name, i) => {
+      created.push({
+        id: genId('ht'),
+        no: `HT-${day}-${String(used + i + 1).padStart(3, '0')}`,
+        type: batch.type,
+        position: batch.position,
+        name,
+        gender: batch.gender,
+        idCard: '',
+        phone: '',
+        address: '',
+        certNo: batch.certNo,
+        title: batch.title,
+        dept: batch.dept,
+        startDate: batch.startDate,
+        endDate: batch.endDate,
+        probationMonths: batch.probationMonths,
+        weeklyHours: batch.weeklyHours,
+        payAmount: batch.payAmount,
+        payDay: batch.payDay,
+        penaltyMonths: batch.penaltyMonths,
+        insurance: batch.insurance,
+        remark: '批量生成',
+        status: 'active',
+        creatorName: creator,
+        createdAt: now,
+        updatedAt: now,
+      });
+    });
+    persist([...created, ...contracts]);
+    setBatchCreated(created);
+    toast.success(`已生成 ${created.length} 份合同，可直接打印`);
+  };
+
+  const handleBatchPrint = () => {
+    if (batchCreated.length === 0) return;
+    openPrintWindow(buildBatchPrintDocument(batchCreated), `劳务合同-批量${batchCreated.length}份`);
+  };
+
   const positionHint = `${FAMILY_LABELS[familyOfPosition(form.position)]}岗位模板`;
 
   return (
@@ -315,10 +446,16 @@ export default function ContractPage() {
             <p className="text-sm text-slate-500">劳务合同制作 · 岗位聘用 · 打印归档</p>
           </div>
         </div>
-        <Button onClick={openCreate}>
-          <Plus className="w-4 h-4 mr-1" />
-          新建合同
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button variant="outline" onClick={() => { setShowBatch(true); setBatchCreated([]); }}>
+            <Users className="w-4 h-4 mr-1" />
+            批量生成
+          </Button>
+          <Button onClick={openCreate}>
+            <Plus className="w-4 h-4 mr-1" />
+            新建合同
+          </Button>
+        </div>
       </div>
 
       {/* 统计 */}
@@ -516,7 +653,16 @@ export default function ContractPage() {
               </div>
               <div>
                 <Label className="text-xs text-slate-600">聘用岗位 <span className="text-red-500">*</span></Label>
-                <Select value={form.position} onValueChange={(val) => setField('position', val)}>
+                <Select
+                  value={form.position}
+                  onValueChange={(val) => {
+                    setForm((prev) => ({
+                      ...prev,
+                      position: val,
+                      title: !prev.title || prev.title === prev.position ? val : prev.title,
+                    }));
+                  }}
+                >
                   <SelectTrigger className="mt-1 h-9 text-sm"><SelectValue /></SelectTrigger>
                   <SelectContent>
                     {POSITION_OPTIONS.map((p) => (
@@ -675,6 +821,185 @@ export default function ContractPage() {
             <Button size="sm" onClick={() => previewContract && handlePrint(previewContract)}>
               <Printer className="w-4 h-4 mr-1" />
               打印 / 存 PDF
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 批量生成 */}
+      <Dialog open={showBatch} onOpenChange={setShowBatch}>
+        <DialogContent className="max-w-4xl max-h-[88vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle className="flex items-center justify-between">
+              <span>批量生成劳务合同</span>
+              <button onClick={() => setShowBatch(false)} className="text-slate-400 hover:text-slate-600">
+                <X size={18} />
+              </button>
+            </DialogTitle>
+          </DialogHeader>
+
+          <div className="flex-1 overflow-y-auto space-y-4 pr-1">
+            <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-500">
+              下面填的是这批合同的共用信息；姓名每行一个，生成后每份合同都会套用对应岗位职责条款，可以逐份打印、也可以一次全部打印。
+            </div>
+
+            <div>
+              <Label className="text-xs text-slate-600">乙方姓名（每行一个） <span className="text-red-500">*</span></Label>
+              <Textarea
+                className="mt-1 text-sm min-h-[140px] font-mono"
+                value={batch.names}
+                onChange={(e) => setBatchField('names', e.target.value)}
+              />
+              <p className="text-[11px] text-slate-400 mt-1">识别到 {parseNames(batch.names).length} 人</p>
+            </div>
+
+            <div className="grid grid-cols-4 gap-4">
+              <div>
+                <Label className="text-xs text-slate-600">合同类型</Label>
+                <Select value={batch.type} onValueChange={(val) => setBatchField('type', val as ContractType)}>
+                  <SelectTrigger className="mt-1 h-9 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {CONTRACT_TYPES.map((t) => (
+                      <SelectItem key={t.value} value={t.value}>{t.label}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">聘用岗位 <span className="text-red-500">*</span></Label>
+                <Select
+                  value={batch.position}
+                  onValueChange={(val) => {
+                    setBatchField('position', val);
+                    if (/(护师|护士长|医师|药师|技师)$/.test(val)) setBatchField('title', val);
+                  }}
+                >
+                  <SelectTrigger className="mt-1 h-9 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    {POSITION_OPTIONS.map((p) => (
+                      <SelectItem key={p.value} value={p.value}>{p.value}</SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">职称</Label>
+                <Input className="mt-1 text-sm h-9" value={batch.title}
+                  onChange={(e) => setBatchField('title', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">性别</Label>
+                <Select value={batch.gender || '未填'} onValueChange={(val) => setBatchField('gender', val === '未填' ? '' : val)}>
+                  <SelectTrigger className="mt-1 h-9 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="未填">未填</SelectItem>
+                    <SelectItem value="男">男</SelectItem>
+                    <SelectItem value="女">女</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="col-span-2">
+                <Label className="text-xs text-slate-600">科室</Label>
+                <Input className="mt-1 text-sm h-9" value={batch.dept}
+                  onChange={(e) => setBatchField('dept', e.target.value)} />
+              </div>
+              <div className="col-span-2">
+                <Label className="text-xs text-slate-600">执业（专业）证书编号</Label>
+                <Input className="mt-1 text-sm h-9" value={batch.certNo}
+                  onChange={(e) => setBatchField('certNo', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">起始日期 <span className="text-red-500">*</span></Label>
+                <Input type="date" className="mt-1 text-sm h-9" value={batch.startDate}
+                  onChange={(e) => setBatchField('startDate', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">结束日期 <span className="text-red-500">*</span></Label>
+                <Input type="date" className="mt-1 text-sm h-9" value={batch.endDate}
+                  onChange={(e) => setBatchField('endDate', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">考察期（月）</Label>
+                <Input type="number" min="0" className="mt-1 text-sm h-9" value={batch.probationMonths}
+                  onChange={(e) => setBatchField('probationMonths', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">每周工时（小时）</Label>
+                <Input type="number" min="1" className="mt-1 text-sm h-9" value={batch.weeklyHours}
+                  onChange={(e) => setBatchField('weeklyHours', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">月劳务报酬（奶币）</Label>
+                <Input type="number" min="0" className="mt-1 text-sm h-9" value={batch.payAmount}
+                  onChange={(e) => setBatchField('payAmount', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">每月支付日</Label>
+                <Input type="number" min="1" max="31" className="mt-1 text-sm h-9" value={batch.payDay}
+                  onChange={(e) => setBatchField('payDay', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">违约金（月报酬）</Label>
+                <Input type="number" min="0" className="mt-1 text-sm h-9" value={batch.penaltyMonths}
+                  onChange={(e) => setBatchField('penaltyMonths', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">保险险种与保额</Label>
+                <Input className="mt-1 text-sm h-9" placeholder="如：团体意外伤害险 50 万" value={batch.insurance}
+                  onChange={(e) => setBatchField('insurance', e.target.value)} />
+              </div>
+            </div>
+
+            {batchCreated.length > 0 && (
+              <div className="rounded-lg border border-emerald-200 bg-emerald-50/60 p-3">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-sm font-medium text-emerald-800">
+                    本次已生成 {batchCreated.length} 份合同
+                  </span>
+                  <Button size="sm" onClick={handleBatchPrint}>
+                    <Printer className="w-4 h-4 mr-1" />
+                    全部打印
+                  </Button>
+                </div>
+                <div className="space-y-1 max-h-56 overflow-y-auto">
+                  {batchCreated.map((c) => (
+                    <div key={c.id} className="flex items-center justify-between gap-2 bg-white rounded px-2 py-1.5">
+                      <span className="text-xs text-slate-500 font-mono w-40 shrink-0">{c.no}</span>
+                      <span className="text-sm text-slate-800 flex-1">{c.name}</span>
+                      <span className="text-xs text-slate-500 w-24">{c.position}</span>
+                      <button
+                        title="预览"
+                        onClick={() => setPreviewId(c.id)}
+                        className="p-1.5 rounded hover:bg-blue-50 text-slate-500 hover:text-blue-600"
+                      >
+                        <Eye size={15} />
+                      </button>
+                      <button
+                        title="打印"
+                        onClick={() => handlePrint(c)}
+                        className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-slate-700"
+                      >
+                        <Printer size={15} />
+                      </button>
+                      <button
+                        title="导出 Word"
+                        onClick={() => handleExportWord(c)}
+                        className="p-1.5 rounded hover:bg-slate-100 text-slate-500 hover:text-slate-700"
+                      >
+                        <Download size={15} />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setShowBatch(false)}>关闭</Button>
+            <Button size="sm" onClick={handleBatchGenerate}>
+              <Save className="w-4 h-4 mr-1" />
+              生成 {parseNames(batch.names).length} 份合同
             </Button>
           </DialogFooter>
         </DialogContent>
