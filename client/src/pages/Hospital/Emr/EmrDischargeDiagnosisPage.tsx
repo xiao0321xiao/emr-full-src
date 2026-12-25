@@ -240,6 +240,7 @@ export default function EmrDischargeDiagnosisPage() {
   /* 医师电子签名：是否在名字右侧盖签名、以及选医师的弹窗 */
   const [sigOn, setSigOn] = useState(true);
   const [signPickerOpen, setSignPickerOpen] = useState(false);
+  const [signSearch, setSignSearch] = useState('');
   const { users: doctorUsers } = useRoleUsers({ role: 'doctor' });
   /* 出院诊断后是否用括号带出疾病 ICD 编码（字典按需加载，首次打开才拉取，避免拖慢进页面） */
   const [showIcd, setShowIcd] = useState(false);
@@ -277,6 +278,22 @@ export default function EmrDischargeDiagnosisPage() {
     name,
     sig: sigOn ? getSignatureByName(name, 'doctor') : '',
   }));
+  /* 医师签名弹窗：已选名单（多选）、搜索过滤、点选切换 */
+  const signingNames = splitSigningNames(form.doctorName);
+  const signKeyword = signSearch.trim().toLowerCase();
+  const filteredDoctors = signKeyword
+    ? doctorUsers.filter((u) =>
+        `${u.name}${(u as { title?: string }).title || ''}${(u as { department?: string }).department || ''}`
+          .toLowerCase()
+          .includes(signKeyword),
+      )
+    : doctorUsers;
+  const toggleSigningName = (name: string) => {
+    const next = signingNames.includes(name)
+      ? signingNames.filter((n) => n !== name)
+      : [...signingNames, name];
+    update('doctorName', next.join('/'));
+  };
   const [rangeOpen, setRangeOpen] = useState(false);
   const [rangeAdm, setRangeAdm] = useState('');
   const [rangeDis, setRangeDis] = useState('');
@@ -1118,40 +1135,69 @@ export default function EmrDischargeDiagnosisPage() {
       </Dialog>
 
       <Dialog open={signPickerOpen} onOpenChange={setSignPickerOpen}>
-        <DialogContent className="max-w-md">
+        <DialogContent className="max-w-lg">
           <DialogHeader>
-            <DialogTitle>选择签发医师</DialogTitle>
+            <DialogTitle>选择签发医师（可多选，可搜索）</DialogTitle>
           </DialogHeader>
-          <div className="max-h-[52vh] divide-y overflow-auto rounded border border-slate-200">
-            {doctorUsers.length === 0 && (
-              <div className="px-3 py-6 text-center text-xs text-slate-400">暂无医师账号</div>
-            )}
-            {doctorUsers.map((d) => {
-              const sig = getSignatureByName(d.name, 'doctor');
-              const active = form.doctorName === d.name;
-              return (
-                <button
-                  key={d.id}
-                  type="button"
-                  onClick={() => {
-                    update('doctorName', d.name);
-                    setSignPickerOpen(false);
-                  }}
-                  className={`flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-slate-50 ${active ? 'bg-rose-50' : ''}`}
+          <div className="space-y-2">
+            <input
+              value={signSearch}
+              onChange={(e) => setSignSearch(e.target.value)}
+              placeholder="搜索医师姓名 / 职称 / 科室"
+              className="w-full rounded border border-slate-300 px-3 py-1.5 text-sm outline-none focus:border-rose-400"
+            />
+            <div className="flex min-h-[26px] flex-wrap items-center gap-1.5">
+              {signingNames.length === 0 && (
+                <span className="text-xs text-slate-400">未选择医师（点下方姓名可勾选，可多选）</span>
+              )}
+              {signingNames.map((n) => (
+                <span
+                  key={n}
+                  className="inline-flex items-center gap-1 rounded bg-rose-50 px-2 py-0.5 text-xs text-rose-700"
                 >
-                  <span className="w-20 shrink-0 text-[13px] font-medium text-slate-800">{d.name}</span>
-                  <span className="min-w-0 flex-1 truncate text-[11px] text-slate-400">
-                    {[d.title, d.department].filter(Boolean).join(' · ')}
-                  </span>
-                  {sig ? (
-                    <img src={sig} alt="签名" style={{ height: 26, maxWidth: 84, objectFit: 'contain' }} />
-                  ) : (
-                    <span className="text-[11px] text-slate-300">暂无签名</span>
-                  )}
-                  {active && <Check className="h-4 w-4 shrink-0 text-rose-600" />}
-                </button>
-              );
-            })}
+                  {n}
+                  <button
+                    type="button"
+                    onClick={() => toggleSigningName(n)}
+                    className="text-rose-400 hover:text-rose-600"
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+            </div>
+            <div className="max-h-[46vh] divide-y overflow-auto rounded border border-slate-200">
+              {filteredDoctors.length === 0 && (
+                <div className="px-3 py-6 text-center text-xs text-slate-400">没有匹配的医师</div>
+              )}
+              {filteredDoctors.map((d) => {
+                const sig = getSignatureByName(d.name, 'doctor');
+                const active = signingNames.includes(d.name);
+                return (
+                  <button
+                    key={d.id}
+                    type="button"
+                    onClick={() => toggleSigningName(d.name)}
+                    className={`flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-slate-50 ${active ? 'bg-rose-50' : ''}`}
+                  >
+                    <span
+                      className={`flex h-4 w-4 shrink-0 items-center justify-center rounded border ${active ? 'border-rose-600 bg-rose-600 text-white' : 'border-slate-300 bg-white'}`}
+                    >
+                      {active && <Check className="h-3 w-3" />}
+                    </span>
+                    <span className="w-20 shrink-0 text-[13px] font-medium text-slate-800">{d.name}</span>
+                    <span className="min-w-0 flex-1 truncate text-[11px] text-slate-400">
+                      {[d.title, d.department].filter(Boolean).join(' · ')}
+                    </span>
+                    {sig ? (
+                      <img src={sig} alt="签名" style={{ height: 26, maxWidth: 84, objectFit: 'contain' }} />
+                    ) : (
+                      <span className="text-[11px] text-slate-300">暂无签名</span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
           </div>
           <DialogFooter className="gap-2">
             <Button
@@ -1161,9 +1207,9 @@ export default function EmrDischargeDiagnosisPage() {
                 setSignPickerOpen(false);
               }}
             >
-              清除签名
+              清空
             </Button>
-            <Button onClick={() => setSignPickerOpen(false)}>关闭</Button>
+            <Button onClick={() => setSignPickerOpen(false)}>完成</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
