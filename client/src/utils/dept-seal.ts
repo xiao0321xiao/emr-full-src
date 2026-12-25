@@ -50,6 +50,30 @@ export function getDeptSeal(deptName?: string | null): string {
   return DEPT_SEALS['psych-1'];
 }
 
+/** 6 枚科室章可选清单（供手动切换） */
+export const DEPT_SEAL_OPTIONS: Array<{ key: keyof typeof DEPT_SEALS; label: string }> = [
+  { key: 'psych-1', label: '精神病学科一病区' },
+  { key: 'psych-2', label: '精神病学科二病区' },
+  { key: 'clin-1', label: '临床心理一病区' },
+  { key: 'clin-2', label: '临床心理二病区' },
+  { key: 'clin-3', label: '临床心理三病区' },
+  { key: 'clin-4', label: '临床心理四病区' },
+];
+
+/** 按科室名解析出科室章 key（用于下拉默认选中） */
+export function getDeptSealKey(deptName?: string | null): keyof typeof DEPT_SEALS {
+  const name = String(deptName || '');
+  if (name.includes('精神')) {
+    return pickIndex(name) === '2' ? 'psych-2' : 'psych-1';
+  }
+  if (name.includes('心理') || name.includes('临床心理')) {
+    const idx = pickIndex(name);
+    const k = `clin-${idx}` as keyof typeof DEPT_SEALS;
+    return (DEPT_SEALS[k] ? k : 'clin-1');
+  }
+  return 'psych-1';
+}
+
 /** 取当前登录医生所在科室，兜底取登录态缓存 */
 export function currentDeptName(): string {
   try {
