@@ -1,7 +1,8 @@
-// OA 合同管理 —— 劳务合同正文模板（护理 / 医生 / 医技三套岗位职责）
+// OA 合同管理 —— 劳务合同正文模板（按职位目录逐岗位生成，每个职位一份独立模板）
 import emblemPng from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import type { OaContract, PositionFamily } from './contractTypes';
+import { findPosition, seriesOfPosition, SERIES_LABELS, SERIES_SPECIAL_TERMS } from './positionCatalog';
 
 const BLANK = '　　　　　　';
 
@@ -264,6 +265,8 @@ const TECHNICIAN_DUTIES = [
 ];
 
 export function dutiesFor(contract: OaContract): string[] {
+  const hit = findPosition(contract.position);
+  if (hit) return hit.duties;
   const pos = contract.position || '';
   if (pos.includes('护师') || pos.includes('护士') || pos.includes('助产')) {
     if (pos.includes('主任')) return NURSE_CHIEF_DUTIES;
@@ -280,13 +283,24 @@ export function dutiesFor(contract: OaContract): string[] {
   return NURSE_STAFF_DUTIES;
 }
 
+/** 该职位的考核要点（写入合同考核条款） */
+export function assessmentFor(contract: OaContract): string[] {
+  return findPosition(contract.position)?.assessment ?? [];
+}
+
+/** 该职位要求的资质文字（写入第五条） */
+export function certFor(contract: OaContract): string {
+  return findPosition(contract.position)?.cert ?? '';
+}
+
 function familyOf(contract: OaContract): PositionFamily {
-  const duties = dutiesFor(contract);
-  if (duties === DOCTOR_SENIOR_DUTIES || duties === DOCTOR_ATTENDING_DUTIES || duties === DOCTOR_RESIDENT_DUTIES) {
-    return 'doctor';
-  }
-  if (duties === PHARMACIST_DUTIES || duties === TECHNICIAN_DUTIES) return 'tech';
-  return 'nurse';
+  const series = seriesOfPosition(contract.position);
+  if (series === 'medical') return 'doctor';
+  if (series === 'nursing') return 'nurse';
+  if (series === 'pharmacy' || series === 'tech') return 'tech';
+  if (series === 'admin') return 'admin';
+  if (series === 'publichealth') return 'publichealth';
+  return 'support';
 }
 
 // ---------------- 条款 ----------------
@@ -325,27 +339,55 @@ export function buildSections(c: OaContract): ContractBlock[] {
   const payDay = f(c, 'payDay', '＿＿');
   const penalty = f(c, 'penaltyMonths', '＿＿');
 
+  const series = seriesOfPosition(c.position);
+  const certText = certFor(c);
   const certClause =
-    family === 'doctor'
+    series === 'medical'
       ? [
           '（一）乙方应当持有有效的《医师资格证书》《医师执业证书》，并在本合同期限内保持执业注册有效、执业范围与所聘岗位相符、执业地点与甲方一致。',
-          '（二）乙方应当按照奶龙国规定参加继续医学教育、医师定期考核与业务培训；相关费用由' + `${f(c, 'feeBearer', '＿')}方承担。`,
-          '（三）乙方的职称、学历、健康证明等资料发生变化的，应当在10日内书面告知甲方。',
-          '（四）乙方不再具备相应执业资格的，本合同自资格失效之日起终止，双方按实际提供劳务的时间结算费用。',
+          ...(certText ? [`（二）本岗位要求的资质为：${certText}，乙方应当在提供劳务前提交原件核验并留复印件备查。`] : []),
+          '（三）乙方应当按照奶龙国规定参加继续医学教育、医师定期考核与业务培训；相关费用由' + `${f(c, 'feeBearer', '＿')}方承担。`,
+          '（四）乙方的职称、学历、健康证明等资料发生变化的，应当在10日内书面告知甲方。',
+          '（五）乙方不再具备相应执业资格的，本合同自资格失效之日起终止，双方按实际提供劳务的时间结算费用。',
         ]
-      : family === 'tech'
+      : series === 'nursing'
         ? [
-            '（一）乙方应当持有与所聘岗位相符的专业技术资格证书或者执业证书，并在本合同期限内保持有效。',
-            '（二）乙方应当按照奶龙国规定参加继续教育、岗位培训与技能考核；相关费用由' + `${f(c, 'feeBearer', '＿')}方承担。`,
-            '（三）乙方的职称、学历、健康证明等资料发生变化的，应当在10日内书面告知甲方。',
-            '（四）乙方不再具备相应岗位资格的，本合同自资格失效之日起终止，双方按实际提供劳务的时间结算费用。',
-          ]
-        : [
             '（一）乙方应当持有有效的《护士执业证书》，并在本合同期限内保持执业注册有效、执业地点与甲方一致。',
-            '（二）乙方应当按照奶龙国规定参加继续教育、业务培训与考核，取得规定的学分；相关费用由' + `${f(c, 'feeBearer', '＿')}方承担。`,
-            '（三）乙方的职称、学历、健康证明等资料发生变化的，应当在10日内书面告知甲方。',
-            '（四）乙方不再具备相应执业资格的，本合同自资格失效之日起终止，双方按实际提供劳务的时间结算费用。',
-          ];
+            ...(certText ? [`（二）本岗位要求的资质为：${certText}，乙方应当在提供劳务前提交原件核验并留复印件备查。`] : []),
+            '（三）乙方应当按照奶龙国规定参加继续教育、业务培训与考核，取得规定的学分；相关费用由' + `${f(c, 'feeBearer', '＿')}方承担。`,
+            '（四）乙方的职称、学历、健康证明等资料发生变化的，应当在10日内书面告知甲方。',
+            '（五）乙方不再具备相应执业资格的，本合同自资格失效之日起终止，双方按实际提供劳务的时间结算费用。',
+          ]
+        : series === 'pharmacy' || series === 'tech'
+          ? [
+              '（一）乙方应当持有与所聘岗位相符的专业技术资格证书或者执业证书，并在本合同期限内保持有效。',
+              ...(certText ? [`（二）本岗位要求的资质为：${certText}，乙方应当在提供劳务前提交原件核验并留复印件备查。`] : []),
+              '（三）乙方应当按照奶龙国规定参加继续教育、岗位培训与技能考核；相关费用由' + `${f(c, 'feeBearer', '＿')}方承担。`,
+              '（四）乙方的职称、学历、健康证明等资料发生变化的，应当在10日内书面告知甲方。',
+              '（五）乙方不再具备相应岗位资格的，本合同自资格失效之日起终止，双方按实际提供劳务的时间结算费用。',
+            ]
+          : [
+              `（一）乙方应当具备履行${f(c, 'position', '本岗位')}职责所需的身体条件、职业素养与相应资格，并如实提供学历、职称、资格证书等材料。`,
+              ...(certText ? [`（二）本岗位要求的资质为：${certText}，乙方应当在提供劳务前提交原件核验并留复印件备查。`] : []),
+              '（三）乙方应当按照甲方安排参加岗位培训、继续教育与考核；相关费用由' + `${f(c, 'feeBearer', '＿')}方承担。`,
+              '（四）乙方的学历、职称、健康证明等资料发生变化的，应当在10日内书面告知甲方。',
+              '（五）乙方不符合岗位资质要求或者提供虚假材料的，甲方可以解除本合同，不承担违约责任。',
+            ];
+
+  const guideDept =
+    series === 'nursing'
+      ? '护理部'
+      : series === 'medical'
+        ? '医务科'
+        : series === 'pharmacy'
+          ? '药剂科'
+          : series === 'tech'
+            ? '医技科室'
+            : series === 'publichealth'
+              ? '院感科或者公共卫生科'
+              : series === 'admin'
+                ? '院办'
+                : '后勤科';
 
   const safetyFirst =
     family === 'tech'
@@ -355,13 +397,15 @@ export function buildSections(c: OaContract): ContractBlock[] {
         : '（一）乙方应当严格执行查对制度、交接班制度、分级护理制度、消毒隔离制度等护理核心制度，按照护理常规和技术规范提供劳务。';
 
   const duties = dutiesFor(c);
-  const dutyItems = duties.slice(0, 6).map((d, i) => `${i + 1}.${d}`);
+  const dutyItems = duties.slice(0, 8).map((d, i) => `${i + 1}.${d}`);
+  const assessItems = assessmentFor(c);
+  const seriesTerms = SERIES_SPECIAL_TERMS[series];
 
   const sections: ContractBlock[] = [
     {
       title: '第一条　服务内容与岗位职责',
       items: [
-        `（一）甲方聘用乙方担任${f(c, 'position', '＿＿＿＿')}，工作部门为${f(c, 'dept', '＿＿＿＿＿＿')}，业务上接受${family === 'nurse' ? '护理部' : family === 'doctor' ? '医务科' : '药剂科或者医技科室'}指导，日常向所在科室负责人报告工作。`,
+        `（一）甲方聘用乙方担任${f(c, 'position', '＿＿＿＿')}（${SERIES_LABELS[series]}序列），工作部门为${f(c, 'dept', '＿＿＿＿＿＿')}，业务上接受${guideDept}指导，日常向所在科室负责人报告工作。`,
         '（二）乙方的岗位职责包括：',
         ...dutyItems,
         '（三）乙方应当亲自提供本合同约定的劳务，未经甲方书面同意，不得将劳务转由他人完成或者由他人代为履行。',
@@ -403,6 +447,11 @@ export function buildSections(c: OaContract): ContractBlock[] {
         '（二）甲方应当为乙方提供必要的工作条件、防护用品、业务培训和职业健康检查。',
         '（三）甲方应当按本合同约定支付劳务报酬，不得无故拖欠。',
         '（四）甲方应当依法保护乙方在提供劳务过程中的人格尊严和人身安全，不得安排乙方从事超出其执业范围的工作。',
+        ...(assessItems.length
+          ? [
+              `（五）甲方按下列要点对乙方进行月度考核，考核结果作为报酬调整、岗位调整与合同解除的依据：${assessItems.map((a, i) => `${i + 1}.${a}`).join('；')}。`,
+            ]
+          : []),
       ],
     },
     {
@@ -413,6 +462,7 @@ export function buildSections(c: OaContract): ContractBlock[] {
         '（三）乙方应当恪守职业道德，尊重、关心、爱护患者，保护患者隐私。',
         '（四）乙方不得利用工作便利收受患者及其家属的财物，不得私自介绍患者到其他机构就诊，不得向患者推销药品、器械、保健品。',
         '（五）本合同期限内，乙方不得同时在与甲方存在竞争关系的医疗机构提供同类劳务，但事先书面告知并取得甲方同意的除外。',
+        ...seriesTerms.map((t, i) => `（${['六', '七', '八', '九', '十'][i] || String(i + 6)}）${t}`),
       ],
     },
     {
@@ -545,6 +595,9 @@ export function buildContractCoverHtml(c: OaContract): string {
   );
   lines.push(
     '<div style="font-family:Georgia,\'Times New Roman\',serif;font-size:11pt;color:#666;letter-spacing:2px;margin-top:4mm;">LABOR SERVICE CONTRACT</div>',
+  );
+  lines.push(
+    `<div style="${FONT}font-size:10.5pt;color:#888;letter-spacing:1px;margin-top:5mm;">（${esc(c.position || '岗位')}岗位专用模板 · ${SERIES_LABELS[seriesOfPosition(c.position)]}序列）</div>`,
   );
 
   const rows: string[] = [];

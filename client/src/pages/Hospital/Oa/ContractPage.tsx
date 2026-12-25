@@ -617,9 +617,11 @@ export default function ContractPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">全部岗位</SelectItem>
-              <SelectItem value="nurse">护理</SelectItem>
-              <SelectItem value="doctor">医疗</SelectItem>
-              <SelectItem value="tech">医技</SelectItem>
+              {Object.entries(FAMILY_LABELS).map(([k, v]) => (
+                <SelectItem key={k} value={k}>
+                  {v}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -895,11 +897,15 @@ export default function ContractPage() {
               </div>
               <div>
                 <Label className="text-xs text-slate-600">
-                  {familyOfPosition(form.position) === 'doctor'
-                    ? '医师执业证书编号'
-                    : familyOfPosition(form.position) === 'tech'
-                      ? '专业技术资格证书编号'
-                      : '护士执业证书编号'}
+                  {(() => {
+                    const fam = familyOfPosition(form.position);
+                    if (fam === 'doctor') return '医师执业证书编号';
+                    if (fam === 'nurse') return '护士执业证书编号';
+                    if (fam === 'tech') return '专业技术资格证书编号';
+                    if (fam === 'publichealth') return '公共卫生 / 院感培训证书编号';
+                    if (fam === 'admin') return '岗位任职资格 / 职称证书编号';
+                    return '技能证书 / 上岗证编号';
+                  })()}
                 </Label>
                 <Input className="mt-1 text-sm h-9" value={form.certNo}
                   onChange={(e) => setField('certNo', e.target.value)} />

@@ -1,0 +1,444 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  Mail,
+  Search,
+  Plus,
+  Eye,
+  Pencil,
+  Printer,
+  Trash2,
+  Download,
+  X,
+  Save,
+} from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
+import { Button } from '@client/src/components/ui/button';
+import { Input } from '@client/src/components/ui/input';
+import { Badge } from '@client/src/components/ui/badge';
+import {
+  Table,
+  TableHeader,
+  TableBody,
+  TableRow,
+  TableHead,
+  TableCell,
+} from '@client/src/components/ui/table';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from '@client/src/components/ui/dialog';
+import { Label } from '@client/src/components/ui/label';
+import { Textarea } from '@client/src/components/ui/textarea';
+import { toast } from 'sonner';
+import { openPrintWindow } from '@client/src/utils/print-window';
+import { loadOaData, saveOaData, genId, formatDateTime } from './utils/storage';
+import { HOSPITAL_POSITIONS, findPosition, seriesOfPosition, SERIES_LABELS } from './utils/positionCatalog';
+import {
+  buildInviteLetterHtml,
+  buildInvitePrintDocument,
+  buildInviteWordDocument,
+  emptyInvitation,
+  type OaInvitation,
+} from './utils/inviteLetterTemplate';
+
+const STORAGE_KEY = 'invitations';
+
+function today(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+function nextNo(list: OaInvitation[]): string {
+  const year = new Date().getFullYear();
+  const max = list.reduce((acc, it) => {
+    const m = /第(\d+)号/.exec(it.no || '');
+    return m ? Math.max(acc, Number(m[1])) : acc;
+  }, 0);
+  return `奶一医人字〔${year}〕第${String(max + 1).padStart(3, '0')}号`;
+}
+
+export default function InviteLetterPage() {
+  const [list, setList] = useState<OaInvitation[]>([]);
+  const [keyword, setKeyword] = useState('');
+  const [seriesFilter, setSeriesFilter] = useState('all');
+  const [formOpen, setFormOpen] = useState(false);
+  const [previewOpen, setPreviewOpen] = useState(false);
+  const [form, setForm] = useState<OaInvitation>(() => ({ ...emptyInvitation(), no: '' }));
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [previewItem, setPreviewItem] = useState<OaInvitation | null>(null);
+
+  useEffect(() => {
+    setList(loadOaData<OaInvitation[]>(STORAGE_KEY, []));
+  }, []);
+
+  const persist = (next: OaInvitation[]) => {
+    setList(next);
+    saveOaData(STORAGE_KEY, next);
+  };
+
+  const filtered = useMemo(() => {
+    const kw = keyword.trim().toLowerCase();
+    return list.filter((it) => {
+      const series = seriesOfPosition(it.position);
+      if (seriesFilter !== 'all' && series !== seriesFilter) return false;
+      if (!kw) return true;
+      return [it.name, it.position, it.dept, it.no, it.phone].some((f) =>
+        String(f || '').toLowerCase().includes(kw),
+      );
+    });
+  }, [list, keyword, seriesFilter]);
+
+  const setField = <K extends keyof OaInvitation>(key: K, value: OaInvitation[K]) => {
+    setForm((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const openCreate = () => {
+    setEditingId(null);
+    setForm({ ...emptyInvitation(), no: nextNo(list), issueDate: today(), startDate: today(), checkInDate: today() });
+    setFormOpen(true);
+  };
+
+  const openEdit = (it: OaInvitation) => {
+    setEditingId(it.id);
+    setForm({ ...it });
+    setFormOpen(true);
+  };
+
+  /** 选择职位后自动带出科室、报酬、工时与该职位的资质提示 */
+  const applyPosition = (value: string) => {
+    const def = findPosition(value);
+    setForm((prev) => ({
+      ...prev,
+      position: value,
+      dept: prev.dept && prev.dept !== '人事科' ? prev.dept : def?.dept || prev.dept,
+      payAmount: prev.payAmount || (def ? String(def.payBase) : ''),
+      weeklyHours: prev.weeklyHours || (def ? String(def.hours) : ''),
+      title: prev.title || (def ? def.level : ''),
+    }));
+  };
+
+  const handleSave = () => {
+    if (!form.position.trim()) {
+      toast.error('请先选择聘用职位');
+      return;
+    }
+    if (!form.name.trim()) {
+      toast.error('请填写受聘人姓名');
+      return;
+    }
+    const now = formatDateTime(new Date());
+    if (editingId) {
+      persist(list.map((it) => (it.id === editingId ? { ...form, id: editingId, updatedAt: now } : it)));
+      toast.success('邀请函已更新');
+    } else {
+      const item: OaInvitation = { ...form, id: genId('inv'), createdAt: now, updatedAt: now };
+      persist([item, ...list]);
+      toast.success('邀请函已生成');
+    }
+    setFormOpen(false);
+  };
+
+  const handleDelete = (it: OaInvitation) => {
+    persist(list.filter((x) => x.id !== it.id));
+    toast.success('已删除该邀请函');
+  };
+
+  const handlePreview = (it: OaInvitation) => {
+    setPreviewItem(it);
+    setPreviewOpen(true);
+  };
+
+  const handlePrint = (it: OaInvitation) => {
+    openPrintWindow(buildInvitePrintDocument(it), `聘用邀请函-${it.name || '未命名'}`);
+  };
+
+  const handleExportWord = (it: OaInvitation) => {
+    const html = buildInviteWordDocument(it);
+    const blob = new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `聘用邀请函-${it.name || '未命名'}-${it.position || ''}.doc`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast.success('已导出 Word 文档');
+  };
+
+  const positionHint = form.position
+    ? `${SERIES_LABELS[seriesOfPosition(form.position)]}序列 · ${findPosition(form.position)?.level || '职级待定'} · ${findPosition(form.position)?.cert ? '需资质：' + findPosition(form.position)?.cert : '无特殊资质要求'}`
+    : '先从职位库选择职位，邀请函正文的职责、资质、待遇段落会自动套用该职位模板';
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+            <Mail className="w-5 h-5 text-indigo-600" /> 职位邀请函
+          </h1>
+          <p className="text-xs text-slate-500 mt-1">
+            共 {HOSPITAL_POSITIONS.length} 个职位模板；每个职位对应一份独立邀请函，可编辑、盖章、打印与导出
+          </p>
+        </div>
+        <Button onClick={openCreate} className="bg-indigo-600 hover:bg-indigo-700">
+          <Plus className="w-4 h-4 mr-1" /> 新建邀请函
+        </Button>
+      </div>
+
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-sm font-medium text-slate-600">邀请函列表（{filtered.length}）</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex gap-2 mb-3">
+            <div className="relative flex-1 max-w-xs">
+              <Search className="absolute left-2 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+              <Input
+                placeholder="搜索姓名 / 职位 / 科室 / 文号"
+                className="pl-8 h-9 text-sm"
+                value={keyword}
+                onChange={(e) => setKeyword(e.target.value)}
+              />
+            </div>
+            <select
+              className="h-9 rounded-md border border-slate-200 text-sm px-2"
+              value={seriesFilter}
+              onChange={(e) => setSeriesFilter(e.target.value)}
+            >
+              <option value="all">全部序列</option>
+              {Object.entries(SERIES_LABELS).map(([k, v]) => (
+                <option key={k} value={k}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>文号</TableHead>
+                <TableHead>受聘人</TableHead>
+                <TableHead>职位</TableHead>
+                <TableHead>科室</TableHead>
+                <TableHead>月报酬</TableHead>
+                <TableHead>发函日期</TableHead>
+                <TableHead className="text-right">操作</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {filtered.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={7} className="text-center text-sm text-slate-400 py-8">
+                    暂无邀请函，点右上角「新建邀请函」开始
+                  </TableCell>
+                </TableRow>
+              )}
+              {filtered.map((it) => (
+                <TableRow key={it.id}>
+                  <TableCell className="text-xs text-slate-600">{it.no || '—'}</TableCell>
+                  <TableCell className="text-sm font-medium">{it.name}</TableCell>
+                  <TableCell className="text-sm">
+                    {it.position}
+                    <Badge variant="secondary" className="ml-2 text-[10px]">
+                      {SERIES_LABELS[seriesOfPosition(it.position)]}
+                    </Badge>
+                  </TableCell>
+                  <TableCell className="text-sm">{it.dept || '—'}</TableCell>
+                  <TableCell className="text-sm">{it.payAmount ? `${it.payAmount} 奶币` : '—'}</TableCell>
+                  <TableCell className="text-xs text-slate-600">{it.issueDate || '—'}</TableCell>
+                  <TableCell className="text-right">
+                    <div className="flex justify-end gap-1">
+                      <Button size="sm" variant="ghost" onClick={() => handlePreview(it)} title="预览">
+                        <Eye className="w-4 h-4" />
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => openEdit(it)} title="编辑">
+                        <Pencil className="w-4 h-4" />
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => handlePrint(it)} title="打印 / 导出PDF">
+                        <Printer className="w-4 h-4" />
+                      </Button>
+                      <Button size="sm" variant="ghost" onClick={() => handleExportWord(it)} title="导出Word">
+                        <Download className="w-4 h-4" />
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        className="text-rose-600"
+                        onClick={() => handleDelete(it)}
+                        title="删除"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </Button>
+                    </div>
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+
+      {/* 新建 / 编辑 */}
+      <Dialog open={formOpen} onOpenChange={setFormOpen}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{editingId ? '编辑邀请函' : '新建邀请函'}</DialogTitle>
+          </DialogHeader>
+
+          <div className="grid grid-cols-2 gap-3 py-2">
+            <div className="col-span-2">
+              <Label className="text-xs text-slate-500">聘用职位（可选可手输，共 {HOSPITAL_POSITIONS.length} 个）</Label>
+              <Input
+                list="invite-position-options"
+                value={form.position}
+                onChange={(e) => applyPosition(e.target.value)}
+                placeholder="如：主管护师 / 检验师 / 收费员"
+              />
+              <datalist id="invite-position-options">
+                {HOSPITAL_POSITIONS.map((p) => (
+                  <option key={p.name} value={p.name}>{`${SERIES_LABELS[p.series]} · ${p.level}`}</option>
+                ))}
+              </datalist>
+              <p className="text-[11px] text-slate-500 mt-1">{positionHint}</p>
+            </div>
+
+            <div>
+              <Label className="text-xs text-slate-500">受聘人姓名</Label>
+              <Input value={form.name} onChange={(e) => setField('name', e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-slate-500">性别</Label>
+              <Input value={form.gender} onChange={(e) => setField('gender', e.target.value)} placeholder="男 / 女" />
+            </div>
+            <div>
+              <Label className="text-xs text-slate-500">拟聘科室</Label>
+              <Input value={form.dept} onChange={(e) => setField('dept', e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-slate-500">拟聘职称 / 职级</Label>
+              <Input value={form.title} onChange={(e) => setField('title', e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-slate-500">服务起始日期</Label>
+              <Input type="date" value={form.startDate} onChange={(e) => setField('startDate', e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-slate-500">服务结束日期</Label>
+              <Input type="date" value={form.endDate} onChange={(e) => setField('endDate', e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-slate-500">考察期（月）</Label>
+              <Input value={form.probationMonths} onChange={(e) => setField('probationMonths', e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-slate-500">月劳务报酬（奶币）</Label>
+              <Input value={form.payAmount} onChange={(e) => setField('payAmount', e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-slate-500">每周工时（小时）</Label>
+              <Input value={form.weeklyHours} onChange={(e) => setField('weeklyHours', e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-slate-500">报到日期</Label>
+              <Input type="date" value={form.checkInDate} onChange={(e) => setField('checkInDate', e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-slate-500">报到地点</Label>
+              <Input value={form.checkInPlace} onChange={(e) => setField('checkInPlace', e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-slate-500">回复期限（日）</Label>
+              <Input value={form.replyDays} onChange={(e) => setField('replyDays', e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-slate-500">联系人</Label>
+              <Input value={form.contact} onChange={(e) => setField('contact', e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-slate-500">联系电话</Label>
+              <Input value={form.contactPhone} onChange={(e) => setField('contactPhone', e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-slate-500">文号</Label>
+              <Input value={form.no} onChange={(e) => setField('no', e.target.value)} />
+            </div>
+            <div>
+              <Label className="text-xs text-slate-500">发函日期</Label>
+              <Input type="date" value={form.issueDate} onChange={(e) => setField('issueDate', e.target.value)} />
+            </div>
+            <div className="col-span-2">
+              <Label className="text-xs text-slate-500">补充说明（可空，写进正文「六、其他」）</Label>
+              <Textarea
+                rows={2}
+                value={form.extra}
+                onChange={(e) => setField('extra', e.target.value)}
+                placeholder="如：试用期满经考核合格后转入岗位聘用；提供院内宿舍等"
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="invite-seal"
+                checked={form.withSeal}
+                onChange={(e) => setField('withSeal', e.target.checked)}
+              />
+              <Label htmlFor="invite-seal" className="text-xs text-slate-600">
+                落款加盖医院业务专用章
+              </Label>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setFormOpen(false)}>
+              <X className="w-4 h-4 mr-1" /> 取消
+            </Button>
+            <Button className="bg-indigo-600 hover:bg-indigo-700" onClick={handleSave}>
+              <Save className="w-4 h-4 mr-1" /> {editingId ? '保存修改' : '生成邀请函'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 预览 */}
+      <Dialog open={previewOpen} onOpenChange={setPreviewOpen}>
+        <DialogContent className="max-w-4xl max-h-[92vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-sm">
+              邀请函预览{previewItem ? ` · ${previewItem.name} · ${previewItem.position}` : ''}
+            </DialogTitle>
+          </DialogHeader>
+          {previewItem && (
+            <div className="flex justify-center bg-slate-100 p-3">
+              <div
+                style={{
+                  width: '210mm',
+                  transform: 'scale(0.62)',
+                  transformOrigin: 'top center',
+                  marginBottom: '-120mm',
+                }}
+                dangerouslySetInnerHTML={{ __html: buildInviteLetterHtml(previewItem) }}
+              />
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPreviewOpen(false)}>
+              关闭
+            </Button>
+            <Button
+              className="bg-indigo-600 hover:bg-indigo-700"
+              onClick={() => previewItem && handlePrint(previewItem)}
+            >
+              <Printer className="w-4 h-4 mr-1" /> 打印 / 导出PDF
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

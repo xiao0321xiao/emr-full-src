@@ -355,6 +355,7 @@ const OaDashboardPage = lazyWithRetry(() => import('./pages/Hospital/Oa/OaDashbo
 const DocumentPage = lazyWithRetry(() => import('./pages/Hospital/Oa/DocumentPage'));
 const ContractPage = lazyWithRetry(() => import('./pages/Hospital/Oa/ContractPage'));
 const AwardCertificatePage = lazyWithRetry(() => import('./pages/Hospital/Oa/AwardCertificatePage'));
+const InviteLetterPage = lazyWithRetry(() => import('./pages/Hospital/Oa/InviteLetterPage'));
 const ApprovalPage = lazyWithRetry(() => import('./pages/Hospital/Oa/ApprovalPage'));
 const OaNoticePage = lazyWithRetry(() => import('./pages/Hospital/Oa/NoticePage'));
 const OaAttendancePage = lazyWithRetry(() => import('./pages/Hospital/Oa/OaAttendancePage'));
@@ -1159,6 +1160,7 @@ const RoutesComponent = () => {
             <Route path="document" element={<DocumentPage />} />
             <Route path="contract" element={<ContractPage />} />
             <Route path="award" element={<AwardCertificatePage />} />
+            <Route path="invite" element={<InviteLetterPage />} />
             <Route path="approval" element={<ApprovalPage />} />
             <Route path="notice" element={<OaNoticePage />} />
             <Route path="attendance" element={<OaAttendancePage />} />

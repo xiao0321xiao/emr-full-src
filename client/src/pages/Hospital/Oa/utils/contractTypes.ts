@@ -1,6 +1,8 @@
 // OA 合同管理 —— 类型与常量
 
-export type PositionFamily = 'nurse' | 'doctor' | 'tech';
+import { HOSPITAL_POSITIONS, findPosition, seriesOfPosition, type PositionSeries } from './positionCatalog';
+
+export type PositionFamily = 'nurse' | 'doctor' | 'tech' | 'admin' | 'publichealth' | 'support';
 export type ContractType = 'service' | 'rehire';
 export type ContractStatus = 'active' | 'pending' | 'expired' | 'terminated';
 
@@ -66,51 +68,46 @@ export const CONTRACT_TYPE_LABELS: Record<ContractType, string> = {
   rehire: '返聘劳务协议',
 };
 
-export const POSITION_OPTIONS: { value: string; family: PositionFamily }[] = [
-  { value: '主任护师', family: 'nurse' },
-  { value: '副主任护师', family: 'nurse' },
-  { value: '主管护师', family: 'nurse' },
-  { value: '护师', family: 'nurse' },
-  { value: '护士', family: 'nurse' },
-  { value: '护士长', family: 'nurse' },
-  { value: '副护士长', family: 'nurse' },
-  { value: '科护士长', family: 'nurse' },
-  { value: '护理部主任', family: 'nurse' },
-  { value: '助产士', family: 'nurse' },
-  { value: '护理员', family: 'nurse' },
-  { value: '主任医师', family: 'doctor' },
-  { value: '副主任医师', family: 'doctor' },
-  { value: '主治医师', family: 'doctor' },
-  { value: '住院医师', family: 'doctor' },
-  { value: '助理医师', family: 'doctor' },
-  { value: '心理治疗师', family: 'doctor' },
-  { value: '心理咨询师', family: 'doctor' },
-  { value: '主任药师', family: 'tech' },
-  { value: '副主任药师', family: 'tech' },
-  { value: '主管药师', family: 'tech' },
-  { value: '药师', family: 'tech' },
-  { value: '药士', family: 'tech' },
-  { value: '主任技师', family: 'tech' },
-  { value: '副主任技师', family: 'tech' },
-  { value: '主管技师', family: 'tech' },
-  { value: '技师', family: 'tech' },
-  { value: '技士', family: 'tech' },
-  { value: '检验师', family: 'tech' },
-  { value: '影像技师', family: 'tech' },
-];
+const FAMILY_BY_SERIES: Record<PositionSeries, PositionFamily> = {
+  medical: 'doctor',
+  nursing: 'nurse',
+  tech: 'tech',
+  pharmacy: 'tech',
+  admin: 'admin',
+  publichealth: 'publichealth',
+  support: 'support',
+};
+
+/** 全部医院岗位（含序列、职级），由职位目录统一提供，杜绝两处清单不一致 */
+export const POSITION_OPTIONS: { value: string; family: PositionFamily; series: PositionSeries; level: string }[] =
+  HOSPITAL_POSITIONS.map((p) => ({
+    value: p.name,
+    family: FAMILY_BY_SERIES[p.series],
+    series: p.series,
+    level: p.level,
+  }));
 
 export const FAMILY_LABELS: Record<PositionFamily, string> = {
   nurse: '护理',
   doctor: '医疗',
-  tech: '医技',
+  tech: '医技药学',
+  admin: '管理行政',
+  publichealth: '公卫院感',
+  support: '工勤服务',
 };
 
 export function familyOfPosition(position: string): PositionFamily {
-  const hit = POSITION_OPTIONS.find((p) => p.value === position);
-  if (hit) return hit.family;
-  if (position.includes('医师')) return 'doctor';
-  if (position.includes('药') || position.includes('技') || position.includes('检验')) return 'tech';
-  return 'nurse';
+  return FAMILY_BY_SERIES[seriesOfPosition(position)];
+}
+
+/** 职位对应的默认供稿参数（月报酬、每周工时、默认科室） */
+export function positionDefaults(position: string): { payBase: number; hours: number; dept: string } {
+  const hit = findPosition(position);
+  return {
+    payBase: hit?.payBase ?? 9000,
+    hours: hit?.hours ?? 40,
+    dept: hit?.dept ?? '',
+  };
 }
 
 export function formatMoney(amount: string): string {
