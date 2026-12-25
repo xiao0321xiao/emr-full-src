@@ -354,6 +354,7 @@ const OaLayout = lazyWithRetry(() => import('./pages/Hospital/Oa/OaLayout'));
 const OaDashboardPage = lazyWithRetry(() => import('./pages/Hospital/Oa/OaDashboardPage'));
 const DocumentPage = lazyWithRetry(() => import('./pages/Hospital/Oa/DocumentPage'));
 const ContractPage = lazyWithRetry(() => import('./pages/Hospital/Oa/ContractPage'));
+const AwardCertificatePage = lazyWithRetry(() => import('./pages/Hospital/Oa/AwardCertificatePage'));
 const ApprovalPage = lazyWithRetry(() => import('./pages/Hospital/Oa/ApprovalPage'));
 const OaNoticePage = lazyWithRetry(() => import('./pages/Hospital/Oa/NoticePage'));
 const OaAttendancePage = lazyWithRetry(() => import('./pages/Hospital/Oa/OaAttendancePage'));
@@ -547,6 +548,7 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/hospital\/insurance\//, title: '医保管理系统' },
   { pattern: /^\/hospital\/infection\//, title: '院感管理系统' },
   { pattern: /^\/hospital\/oa\/contract/, title: 'OA办公系统 - 合同管理' },
+  { pattern: /^\/hospital\/oa\/award/, title: 'OA办公系统 - 奖状生成器' },
   { pattern: /^\/hospital\/oa\//, title: 'OA办公系统' },
   { pattern: /^\/hospital\/appointment\//, title: '预约挂号系统' },
   { pattern: /^\/hospital\/kiosk\//, title: '自助服务系统' },
@@ -1156,6 +1158,7 @@ const RoutesComponent = () => {
             <Route path="dashboard" element={<OaDashboardPage />} />
             <Route path="document" element={<DocumentPage />} />
             <Route path="contract" element={<ContractPage />} />
+            <Route path="award" element={<AwardCertificatePage />} />
             <Route path="approval" element={<ApprovalPage />} />
             <Route path="notice" element={<OaNoticePage />} />
             <Route path="attendance" element={<OaAttendancePage />} />
