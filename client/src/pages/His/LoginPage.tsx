@@ -8,21 +8,55 @@ import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { toast } from 'sonner';
 import { Image } from '@client/src/components/ui/image';
-import { loadLastLogin, saveLastLogin } from '@client/src/utils/lastLogin';
+
+const REMEMBER_KEY = 'his_login_remember';
+
+interface RememberedLogin {
+  employeeNo: string;
+  password: string;
+  remember: boolean;
+}
+
+function readRemembered(): RememberedLogin | null {
+  try {
+    const raw = localStorage.getItem(REMEMBER_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw) as Partial<RememberedLogin>;
+    if (data.remember === false) return null;
+    if (!data.employeeNo) return null;
+    return {
+      employeeNo: data.employeeNo,
+      password: data.password || '',
+      remember: true,
+    };
+  } catch {
+    return null;
+  }
+}
 
 export default function LoginPage() {
   const { login, isAuthenticated } = useHisAuth();
   const { hospitalName, hospitalEnName } = useHospitalName();
   const navigate = useNavigate();
   const location = useLocation();
-  /* 上次登录过的账号密码自动填好（只是填写，仍需本人点登录） */
-  const [employeeNo, setEmployeeNo] = useState(() => loadLastLogin().employeeNo);
-  const [password, setPassword] = useState(() => loadLastLogin().password);
+  const [employeeNo, setEmployeeNo] = useState('');
+  const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [remember, setRemember] = useState(true);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
   const from = (location.state as { from?: string } | null)?.from || '/hospital';
+
+  // 打开登录页时自动带出上次成功登录的工号与密码
+  useEffect(() => {
+    const saved = readRemembered();
+    if (saved) {
+      setEmployeeNo(saved.employeeNo);
+      setPassword(saved.password);
+      setRemember(true);
+    }
+  }, []);
 
   useEffect(() => {
     if (isAuthenticated) {
@@ -33,15 +67,6 @@ export default function LoginPage() {
   useEffect(() => {
     document.title = `登录 - ${hospitalName} HIS 系统`;
   }, [hospitalName]);
-
-  /* 被云端强行下线（账号停用/删除）后回到登录页，明确告诉本人原因 */
-  useEffect(() => {
-    const reason = sessionStorage.getItem('his_kick_reason');
-    if (!reason) return;
-    sessionStorage.removeItem('his_kick_reason');
-    setError(reason);
-    toast.error(reason);
-  }, []);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,7 +85,18 @@ export default function LoginPage() {
     try {
       const success = await login(employeeNo.trim(), password);
       if (success) {
-        saveLastLogin(employeeNo.trim(), password);
+        try {
+          if (remember) {
+            localStorage.setItem(
+              REMEMBER_KEY,
+              JSON.stringify({ employeeNo: employeeNo.trim(), password, remember: true }),
+            );
+          } else {
+            localStorage.removeItem(REMEMBER_KEY);
+          }
+        } catch {
+          /* 存储失败不影响登录 */
+        }
         toast.success('登录成功');
         navigate(from, { replace: true });
       } else {
@@ -93,7 +129,7 @@ export default function LoginPage() {
       {/* 左上角品牌：中文院名 + HIS 系统 */}
       <header className="relative z-10 flex items-center justify-between px-8 py-6 sm:px-12">
         <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-white shadow-[0_10px_28px_-16px_rgba(15_42_74_0.45)] ring-1 ring-slate-200">
+          <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-white shadow-[0_10px_28px_-16px_rgba(15,42,74,0.45)] ring-1 ring-slate-200">
             <Image src={nailongEmblem} alt="医院院徽" className="h-10 w-10 rounded-full object-cover" />
           </div>
           <div className="min-w-0">
@@ -114,69 +150,20 @@ export default function LoginPage() {
 
       {/* 登录卡片 */}
       <main className="relative z-10 flex flex-1 items-center justify-center px-5 py-8">
-        <div className="w-full max-w-[430px]" style={{ width: '100%', maxWidth: 430 }}>
-          <div
-            className="rounded-[26px] border border-slate-200/80 bg-white/95 backdrop-blur"
-            style={{
-              padding: '34px 34px 26px',
-              borderRadius: 26,
-              background: '#ffffff',
-              border: '1px solid rgba(226,232,240,0.9)',
-              boxShadow: '0 30px 80px -52px rgba(15,42,74,0.55)',
-            }}
-          >
-            <div style={{ marginBottom: 26 }}>
-              <div
-                className="rounded-2xl bg-blue-50 ring-1 ring-blue-100"
-                style={{
-                  width: 56,
-                  height: 56,
-                  margin: '0 auto 16px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                }}
-              >
+        <div className="w-full max-w-[430px]">
+          <div className="rounded-[26px] border border-slate-200/80 bg-white/95 p-7 shadow-[0_30px_80px_-52px_rgba(15,42,74,0.55)] backdrop-blur sm:p-9">
+            <div className="mb-8">
+              <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 ring-1 ring-blue-100">
                 <Image src={nailongEmblem} alt="医院院徽" className="h-11 w-11 rounded-full object-cover" />
               </div>
-              {/* 院名：中文一行，英文一行，英文按中文宽度两端对齐（等长） */}
-              <div style={{ width: 'fit-content', margin: '0 auto', textAlign: 'center' }}>
-                <div
-                  style={{
-                    fontSize: 20,
-                    fontWeight: 700,
-                    letterSpacing: 1,
-                    color: '#0f2a4a',
-                    lineHeight: 1.3,
-                    whiteSpace: 'nowrap',
-                  }}
-                >
-                  {hospitalName}
-                </div>
-                <div
-                  style={{
-                    marginTop: 4,
-                    fontSize: 9,
-                    fontWeight: 600,
-                    letterSpacing: '0.04em',
-                    color: '#64748b',
-                    textTransform: 'uppercase',
-                    whiteSpace: 'nowrap',
-                    width: '100%',
-                    textAlign: 'justify',
-                    textAlignLast: 'justify',
-                  }}
-                >
-                  {hospitalEnName}
-                </div>
-              </div>
-              <h1 className="text-[27px] font-bold tracking-tight text-slate-900" style={{ margin: '18px 0 0', textAlign: 'center' }}>欢迎登录</h1>
-              <p className="text-[13px] leading-6 text-slate-500" style={{ margin: '8px 0 0', textAlign: 'center' }}>请使用院内工号与密码登录 HIS 系统</p>
+              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-600">WELCOME BACK</p>
+              <h1 className="mt-2 text-[27px] font-bold tracking-tight text-slate-900">欢迎登录</h1>
+              <p className="mt-2 text-[13px] leading-6 text-slate-500">请使用院内工号与密码登录 HIS 系统</p>
             </div>
 
-            <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 16 }}>
+            <form onSubmit={handleSubmit} className="space-y-4">
               <div>
-                <label htmlFor="employeeNo" className="block text-[12px] font-medium text-slate-600" style={{ marginBottom: 6 }}>工号</label>
+                <label htmlFor="employeeNo" className="mb-1.5 block text-[12px] font-medium text-slate-600">工号</label>
                 <div className="relative">
                   <User className="absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" />
                   <Input
@@ -186,14 +173,13 @@ export default function LoginPage() {
                     placeholder="请输入工号"
                     autoComplete="username"
                     autoFocus
-                    className="rounded-xl border-slate-200 bg-slate-50/80 text-[14px] focus:border-blue-400 focus:bg-white"
-                    style={{ height: 48, width: '100%', paddingLeft: 44, borderRadius: 12 }}
+                    className="h-12 rounded-xl border-slate-200 bg-slate-50/80 pl-11 text-[14px] focus:border-blue-400 focus:bg-white"
                   />
                 </div>
               </div>
 
               <div>
-                <label htmlFor="password" className="block text-[12px] font-medium text-slate-600" style={{ marginBottom: 6 }}>密码</label>
+                <label htmlFor="password" className="mb-1.5 block text-[12px] font-medium text-slate-600">密码</label>
                 <div className="relative">
                   <Lock className="absolute left-3.5 top-1/2 h-[18px] w-[18px] -translate-y-1/2 text-slate-400" />
                   <Input
@@ -203,8 +189,7 @@ export default function LoginPage() {
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="请输入密码"
                     autoComplete="current-password"
-                    className="rounded-xl border-slate-200 bg-slate-50/80 text-[14px] focus:border-blue-400 focus:bg-white"
-                    style={{ height: 48, width: '100%', paddingLeft: 44, paddingRight: 44, borderRadius: 12 }}
+                    className="h-12 rounded-xl border-slate-200 bg-slate-50/80 pl-11 pr-11 text-[14px] focus:border-blue-400 focus:bg-white"
                   />
                   <button
                     type="button"
@@ -224,31 +209,27 @@ export default function LoginPage() {
                 </div>
               )}
 
+              <label className="flex cursor-pointer select-none items-center gap-2 text-[12px] text-slate-500">
+                <input
+                  type="checkbox"
+                  checked={remember}
+                  onChange={(e) => setRemember(e.target.checked)}
+                  className="h-3.5 w-3.5 rounded border-slate-300 accent-[#0f5e63]"
+                />
+                记住工号与密码，下次自动填入
+              </label>
+
               <Button
                 type="submit"
                 disabled={loading}
-                className="w-full rounded-xl text-[14px] font-semibold text-white"
-                style={{
-                  height: 48,
-                  width: '100%',
-                  borderRadius: 12,
-                  background: '#0f5e63',
-                  color: '#ffffff',
-                  fontSize: 14,
-                  fontWeight: 600,
-                  marginTop: 6,
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  gap: 4,
-                }}
+                className="mt-2 h-12 w-full rounded-xl bg-[#0f5e63] text-[14px] font-semibold text-white shadow-[0_14px_28px_-18px_rgba(15,94,99,0.9)] transition hover:bg-[#0b4c50]"
               >
                 {loading ? '登录中...' : '登 录'}
                 <ChevronRight className="ml-1 h-4 w-4" />
               </Button>
             </form>
 
-            <div className="flex items-center justify-between border-t border-slate-100 text-[11px] text-slate-400" style={{ marginTop: 24, paddingTop: 16, display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
+            <div className="mt-7 flex items-center justify-between border-t border-slate-100 pt-4 text-[11px] text-slate-400">
               <span className="inline-flex items-center gap-1.5">
                 <ShieldCheck className="h-3.5 w-3.5 text-emerald-500" />
                 加密传输 · 安全登录
@@ -257,7 +238,7 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <p className="text-center text-[11px] leading-5 text-slate-400" style={{ marginTop: 24, textAlign: 'center' }}>
+          <p className="mt-7 text-center text-[11px] leading-5 text-slate-400">
             © 2026 {hospitalName} · 仅供院内授权人员使用
           </p>
         </div>
