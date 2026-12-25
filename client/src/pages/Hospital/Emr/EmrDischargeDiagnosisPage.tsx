@@ -11,6 +11,8 @@ import {
   Image as ImageIcon,
   Pill,
   Stethoscope,
+  PenLine,
+  Check,
 } from 'lucide-react';
 import { Card, CardContent } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -42,6 +44,8 @@ import hospitalSeal from '@client/src/assets/business-seal.gif';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDeptSeal, currentDeptName } from '@client/src/utils/dept-seal';
 import { loadDiagnosisData } from '@client/src/data/diagnosis-loader';
+import { useRoleUsers } from '@client/src/hooks/useRoleUsers';
+import { getSignatureByName } from '@client/src/utils/signature-utils';
 
 const STORAGE_KEY = 'emr_discharge_diagnosis';
 const DEFAULT_HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
@@ -231,6 +235,10 @@ export default function EmrDischargeDiagnosisPage() {
   const [preview, setPreview] = useState(true);
   const [sealOn, setSealOn] = useState(true);
   const [deptSealOn, setDeptSealOn] = useState(true);
+  /* 医师电子签名：是否在名字右侧盖签名、以及选医师的弹窗 */
+  const [sigOn, setSigOn] = useState(true);
+  const [signPickerOpen, setSignPickerOpen] = useState(false);
+  const { users: doctorUsers } = useRoleUsers({ role: 'doctor' });
   /* 出院诊断后是否用括号带出疾病 ICD 编码（字典按需加载，首次打开才拉取，避免拖慢进页面） */
   const [showIcd, setShowIcd] = useState(false);
   const [icdEntries, setIcdEntries] = useState<Array<{ code: string; name: string }>>([]);
@@ -261,6 +269,8 @@ export default function EmrDischargeDiagnosisPage() {
   }, [icdEntries]);
   /* 按当前登录医生所在科室（病区）取对应科室章 */
   const deptSealImg = getDeptSeal(currentDeptName());
+  /* 当前医师的手写签名图（没有真实签名时为空串，不伪造） */
+  const doctorSigImg = sigOn ? getSignatureByName(form.doctorName || '', 'doctor') : '';
   const [rangeOpen, setRangeOpen] = useState(false);
   const [rangeAdm, setRangeAdm] = useState('');
   const [rangeDis, setRangeDis] = useState('');
@@ -418,6 +428,9 @@ export default function EmrDischargeDiagnosisPage() {
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
     const sealUrl = new URL(hospitalSeal, window.location.href).href;
     const deptSealUrl = new URL(deptSealImg, window.location.href).href;
+    const doctorSigUrl = doctorSigImg
+      ? (doctorSigImg.startsWith('data:') ? doctorSigImg : new URL(doctorSigImg, window.location.href).href)
+      : '';
     /* 表头：院徽与院名/英文名作为一个整体居中，院徽不再单独绝对定位 */
     const headerHtml = `
 <div class="dx-head">
@@ -505,7 +518,7 @@ export default function EmrDischargeDiagnosisPage() {
         ${deptSealOn ? `<img class="dx-dept-seal" src="${deptSealUrl}" alt="科室章" />` : ''}
         <div style="position:relative;z-index:2;display:grid;grid-template-columns:20% 30% 20% 30%;min-height:36px;line-height:1.55;">
           <div style="border-right:1.5px solid #000;display:flex;align-items:center;justify-content:center;padding:2.35mm 2mm;">科医生</div>
-          <div class="dx-doctor-cell" style="border-right:1.5px solid #000;display:flex;align-items:center;padding:2.35mm 3mm;"><span class="dx-doctor-sign"><span class="dx-doctor-text">${escapePrintHtml(form.doctorName)}</span></span></div>
+          <div class="dx-doctor-cell" style="border-right:1.5px solid #000;display:flex;align-items:center;padding:2.35mm 3mm;"><span class="dx-doctor-sign"><span class="dx-doctor-text">${escapePrintHtml(form.doctorName)}</span>${doctorSigUrl ? `<img src="${doctorSigUrl}" alt="医师签名" style="height:9mm;max-width:30mm;object-fit:contain;margin-left:3mm;vertical-align:middle;" />` : ''}</span></div>
           <div style="border-right:1.5px solid #000;display:flex;align-items:center;justify-content:center;padding:2.35mm 2mm;">签发日期</div>
           <div class="dx-issue-cell" style="display:flex;align-items:center;justify-content:center;padding:2.35mm 2mm;"><span class="dx-issue-inner">${escapePrintHtml(dateOnlyCn(form.issueDate))}</span></div>
         </div>
@@ -619,6 +632,23 @@ export default function EmrDischargeDiagnosisPage() {
                 title="打开后每条出院诊断后面用括号显示对应疾病 ICD 编码"
               >
                 {showIcd ? '疾病代码：显示' : '疾病代码：隐藏'}
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setSignPickerOpen(true)}
+                title="选择签发本诊断书的医师，可在名字右侧盖电子签名"
+              >
+                <PenLine className="w-4 h-4 mr-1" />医师签名
+              </Button>
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setSigOn((v) => !v)}
+                className={sigOn ? 'border-rose-300 text-rose-600' : 'text-slate-500'}
+                title="控制医师名字右侧是否显示电子签名"
+              >
+                {sigOn ? '电子签名：开' : '电子签名：关'}
               </Button>
               <Button variant="outline" size="sm" onClick={save}>
                 <Save className="w-4 h-4 mr-1" />保存
@@ -932,7 +962,17 @@ export default function EmrDischargeDiagnosisPage() {
                 <td colSpan={2} className="text-center align-middle" style={{ height: 40, padding: '2px 6px', fontSize: 15 }}>科医生</td>
                 <td colSpan={4} className="text-left align-middle" style={{ height: 40, padding: '2px 12px', fontSize: 15 }}>
                   {preview ? (
-                    <span>{form.doctorName}</span>
+                    <span className="inline-flex items-center gap-2">
+                      <span>{form.doctorName}</span>
+                      {doctorSigImg && (
+                        <img
+                          src={doctorSigImg}
+                          alt="医师签名"
+                          className="pointer-events-none select-none"
+                          style={{ height: 34, maxWidth: 110, objectFit: 'contain' }}
+                        />
+                      )}
+                    </span>
                   ) : (
                     <SignatureSelect
                       role="doctor"
@@ -1053,6 +1093,57 @@ export default function EmrDischargeDiagnosisPage() {
             >
               确定
             </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={signPickerOpen} onOpenChange={setSignPickerOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>选择签发医师</DialogTitle>
+          </DialogHeader>
+          <div className="max-h-[52vh] divide-y overflow-auto rounded border border-slate-200">
+            {doctorUsers.length === 0 && (
+              <div className="px-3 py-6 text-center text-xs text-slate-400">暂无医师账号</div>
+            )}
+            {doctorUsers.map((d) => {
+              const sig = getSignatureByName(d.name, 'doctor');
+              const active = form.doctorName === d.name;
+              return (
+                <button
+                  key={d.id}
+                  type="button"
+                  onClick={() => {
+                    update('doctorName', d.name);
+                    setSignPickerOpen(false);
+                  }}
+                  className={`flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-slate-50 ${active ? 'bg-rose-50' : ''}`}
+                >
+                  <span className="w-20 shrink-0 text-[13px] font-medium text-slate-800">{d.name}</span>
+                  <span className="min-w-0 flex-1 truncate text-[11px] text-slate-400">
+                    {[d.title, d.department].filter(Boolean).join(' · ')}
+                  </span>
+                  {sig ? (
+                    <img src={sig} alt="签名" style={{ height: 26, maxWidth: 84, objectFit: 'contain' }} />
+                  ) : (
+                    <span className="text-[11px] text-slate-300">暂无签名</span>
+                  )}
+                  {active && <Check className="h-4 w-4 shrink-0 text-rose-600" />}
+                </button>
+              );
+            })}
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              variant="outline"
+              onClick={() => {
+                update('doctorName', '');
+                setSignPickerOpen(false);
+              }}
+            >
+              清除签名
+            </Button>
+            <Button onClick={() => setSignPickerOpen(false)}>关闭</Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
