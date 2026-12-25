@@ -1,5 +1,6 @@
 // OA 合同管理 —— 劳务合同正文模板（护理 / 医生 / 医技三套岗位职责）
 import emblemPng from '@client/src/assets/hospital/nailong-emblem.png';
+import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import type { OaContract, PositionFamily } from './contractTypes';
 
 const BLANK = '＿＿＿＿＿＿';
@@ -501,13 +502,18 @@ export function buildContractBodyHtml(c: OaContract): string {
     });
   });
 
-  // 签署区
+  // 签署区（医院方签字人固定为院长「奶蛙」，自动嵌入其电子签名）
+  const hospitalSigner = '奶蛙';
+  const hospitalSignImg = getDoctorSignature(hospitalSigner);
+  const hospitalSignHtml = hospitalSignImg
+    ? `<img src="${hospitalSignImg}" alt="${hospitalSigner}" style="height:38px;vertical-align:-11px;margin-left:2pt;" />`
+    : hospitalSigner;
   const sign: string[] = [];
   sign.push(`<p style="margin:22pt 0 8pt;${FONT}font-size:12pt;text-align:center;">（以下为《劳务合同》签署区）</p>`);
   sign.push('<table style="width:100%;border-collapse:collapse;border:none;"><tr>');
   sign.push(
     `<td style="width:50%;border:none;vertical-align:top;padding:0 8pt 0 0;${FONT}font-size:12pt;line-height:2.2;">` +
-      '甲方：奶龙国奶蛙市第一人民医院<br />（盖章）<br />法定代表人或委托代理人：<br />＿＿＿＿＿＿＿＿<br />签订日期：＿＿＿＿年＿＿月＿＿日</td>',
+      `甲方：${HOSPITAL_NAME_CN}<br />（盖章）<br />法定代表人或委托代理人：${hospitalSignHtml}<br />签订日期：＿＿＿＿年＿＿月＿＿日</td>`,
   );
   sign.push(
     `<td style="width:50%;border:none;vertical-align:top;padding:0 0 0 8pt;${FONT}font-size:12pt;line-height:2.2;">` +
