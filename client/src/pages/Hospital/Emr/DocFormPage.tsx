@@ -2655,17 +2655,18 @@ export default function DocFormPage() {
       >
         {/* 编辑区内部可滚动 */}
         <div
-          className="overflow-y-auto overflow-x-hidden flex-1 p-4 print:overflow-visible print:p-0"
+          className="overflow-y-auto overflow-x-auto flex-1 p-4 print:overflow-visible print:p-0"
           style={{ scrollbarWidth: 'thin', minHeight: 0, WebkitOverflowScrolling: 'touch', touchAction: 'pan-y' }}
         >
         <div
           ref={printRef}
           data-print-content
-          className="bg-white shadow-lg relative mx-auto"
+          className="bg-white shadow-lg relative print:mx-0"
           style={{
             fontFamily: '"SimSun", "宋体", serif',
             width: '210mm',
             minHeight: '297mm',
+            margin: '0 auto',
             padding: '48px 52px',
             fontSize: '14px',
             lineHeight: '1.8',

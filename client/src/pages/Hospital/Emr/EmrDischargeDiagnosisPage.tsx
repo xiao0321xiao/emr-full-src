@@ -40,7 +40,7 @@ import { escapePrintHtml, printDocument } from './utils/print-utils';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import hospitalSeal from '@client/src/assets/business-seal.gif';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import deptSealPsych from '@client/src/assets/hospital/dept-seals/psych-1.png';
+import { getDeptSeal, currentDeptName } from '@client/src/utils/dept-seal';
 
 const STORAGE_KEY = 'emr_discharge_diagnosis';
 const DEFAULT_HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
@@ -207,6 +207,8 @@ export default function EmrDischargeDiagnosisPage() {
   const [preview, setPreview] = useState(true);
   const [sealOn, setSealOn] = useState(true);
   const [deptSealOn, setDeptSealOn] = useState(true);
+  /* 按当前登录医生所在科室（病区）取对应科室章 */
+  const deptSealImg = getDeptSeal(currentDeptName());
   const [rangeOpen, setRangeOpen] = useState(false);
   const [rangeAdm, setRangeAdm] = useState('');
   const [rangeDis, setRangeDis] = useState('');
@@ -363,13 +365,17 @@ export default function EmrDischargeDiagnosisPage() {
     const enName = hospitalEnName || DEFAULT_HOSPITAL_EN;
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
     const sealUrl = new URL(hospitalSeal, window.location.href).href;
-    const deptSealUrl = new URL(deptSealPsych, window.location.href).href;
-    /* 表头：院徽绝对定位在左侧，院名与院名英文按整页居中，避免院徽占位把院名挤偏 */
+    const deptSealUrl = new URL(deptSealImg, window.location.href).href;
+    /* 表头：院徽与院名/英文名作为一个整体居中，院徽不再单独绝对定位 */
     const headerHtml = `
 <div class="dx-head">
-  <div class="dx-head-emblem"><img src="${emblemUrl}" alt="院徽" /></div>
-  <div class="dx-head-name">${escapePrintHtml(name)}</div>
-  <div class="dx-head-en">${escapePrintHtml(enName)}</div>
+  <div class="dx-head-group">
+    <div class="dx-head-emblem"><img src="${emblemUrl}" alt="院徽" /></div>
+    <div class="dx-head-text">
+      <div class="dx-head-name">${escapePrintHtml(name)}</div>
+      <div class="dx-head-en">${escapePrintHtml(enName)}</div>
+    </div>
+  </div>
   <div class="dx-head-title">疾病诊断书</div>
 </div>`;
     return `<!DOCTYPE html>
@@ -379,9 +385,11 @@ export default function EmrDischargeDiagnosisPage() {
   html, body { margin: 0; padding: 0; }
   body { font-family: "SimSun", "宋体", serif; color: #000; font-size: 15px; line-height: 1.55; }
   ${DOCUMENT_HEADER_CSS}
-  .dx-head { position: relative; text-align: center; padding: 0 0 2mm; }
-  .dx-head-emblem { position: absolute; left: 0; top: 0.5mm; width: 20mm; height: 20mm; }
+  .dx-head { text-align: center; padding: 0 0 1.5mm; }
+  .dx-head-group { display: flex; align-items: center; justify-content: center; gap: 4mm; }
+  .dx-head-emblem { width: 20mm; height: 20mm; flex: 0 0 auto; }
   .dx-head-emblem img { width: 20mm; height: 20mm; object-fit: contain; display: block; }
+  .dx-head-text { text-align: center; }
   .dx-head-name { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 26px; font-weight: 700; line-height: 1.25; white-space: nowrap; text-align: center; }
   .dx-head-en { font-family: Georgia, "Times New Roman", serif; font-size: 9pt; margin-top: 1.5mm; white-space: nowrap; text-align: center; }
   .dx-head-title { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 20px; font-weight: 700; letter-spacing: 0.12em; margin-top: 3mm; text-align: center; }
@@ -393,7 +401,7 @@ export default function EmrDischargeDiagnosisPage() {
   .dx-label { text-align: center !important; white-space: nowrap; padding: 1mm 0.5mm; font-size: 14px; }
   .dx-value { text-align: left !important; white-space: normal; word-break: break-word; padding: 1mm 1mm 1mm 1.5mm; }
   .dx-admit-cell { text-align: center !important; vertical-align: middle; white-space: nowrap; height: 40px; font-size: 14px; line-height: 1.4; padding: 0 0.6mm !important; letter-spacing: -0.1px; }
-  .dx-body-cell { vertical-align: top !important; height: auto; min-height: 20mm; padding: 4mm 3mm 4mm 2mm !important; line-height: 1.9; }
+  .dx-body-cell { vertical-align: top !important; height: auto; min-height: 20mm; padding: 3mm 3mm 3mm 2mm !important; line-height: 1.75; }
   .dx-line { white-space: pre-wrap; padding-right: 0; font-size: 15px; }
   .dx-sign-row td { padding: 0; vertical-align: middle !important; }
   .dx-sign-row { height: auto; }
@@ -406,7 +414,7 @@ export default function EmrDischargeDiagnosisPage() {
   .dx-doctor-sign { position: relative; z-index: 2; display: flex; align-items: center; width: 100%; }
   .dx-doctor-text { position: relative; z-index: 2; }
   .dx-seal { position: absolute; width: 42mm !important; height: 42mm !important; max-width: none !important; max-height: none !important; left: 85%; right: auto; bottom: -15.7mm; top: auto; transform: translateX(-50%); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 0; }
-  .dx-dept-seal { position: absolute; width: 52mm !important; height: 38mm !important; max-width: none !important; max-height: none !important; left: 35%; right: auto; bottom: -17mm; top: auto; transform: translateX(-50%) rotate(-8deg); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 1; }
+  .dx-dept-seal { position: absolute; width: 40mm !important; height: 30mm !important; max-width: none !important; max-height: none !important; left: 35%; right: auto; bottom: -15mm; top: auto; transform: translateX(-50%) rotate(-8deg); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 1; }
   .dx-foot { margin-top: auto; padding-top: 6mm; text-align: center; font-size: 12px; color: #333; letter-spacing: 0.25em; }
 </style></head><body>
 <div class="dx-sheet">
@@ -436,7 +444,7 @@ export default function EmrDischargeDiagnosisPage() {
     <tr>
       <td colspan="10" class="dx-body-cell">
         <div class="dx-line">出院诊断：${escapePrintHtml(withSerialNumbers(form.diagnosis))}</div>
-        <div class="dx-line" style="margin-top:2.5mm;">出院医嘱：${escapePrintHtml(withSerialNumbers(form.advice))}</div>
+        <div class="dx-line" style="margin-top:1.2mm;">出院医嘱：${escapePrintHtml(withSerialNumbers(form.advice))}</div>
       </td>
     </tr>
     <tr class="dx-sign-row">
@@ -562,13 +570,14 @@ export default function EmrDischargeDiagnosisPage() {
         </CardContent>
       </Card>
 
-      <div className="flex justify-center overflow-auto rounded border border-slate-200 bg-slate-100 p-3">
+      <div className="overflow-auto rounded border border-slate-200 bg-slate-100 p-3">
         <div
-          className="mx-auto flex flex-col bg-white shadow-sm"
+          className="flex flex-col bg-white shadow-sm"
           style={{
             width: `${sheetW}px`,
             minWidth: `${sheetW}px`,
             maxWidth: sheetW,
+            margin: '0 auto',
             flex: '0 0 auto',
             minHeight: 1123,
             padding: 'clamp(20px, 4vw, 50px) clamp(18px, 4vw, 56px) 30px',
@@ -578,15 +587,19 @@ export default function EmrDischargeDiagnosisPage() {
             fontWeight: 400,
           }}
         >
-          <div style={{ textAlign: 'center', position: 'relative' }}>
-            <img
-              src={nailongEmblem}
-              alt="院徽"
-              style={{ position: 'absolute', left: 0, top: '50%', transform: 'translateY(-50%)', width: '64px', height: '64px', borderRadius: '50%', objectFit: 'cover' }}
-            />
-            <div style={{ fontSize: '32px', fontWeight: 'bold', lineHeight: 1.2, color: '#000', textAlign: 'center' }}>{hospitalName}</div>
-            <div style={{ fontSize: '15px', letterSpacing: '0px', color: '#000', marginTop: '4px', textAlign: 'center', fontFamily: "Georgia, 'Times New Roman', serif" }}>
-              {hospitalEnName}
+          <div style={{ textAlign: 'center' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '16px' }}>
+              <img
+                src={nailongEmblem}
+                alt="院徽"
+                style={{ width: '64px', height: '64px', flex: '0 0 auto', borderRadius: '50%', objectFit: 'cover' }}
+              />
+              <div style={{ textAlign: 'center' }}>
+                <div style={{ fontSize: '32px', fontWeight: 'bold', lineHeight: 1.2, color: '#000', textAlign: 'center' }}>{hospitalName}</div>
+                <div style={{ fontSize: '15px', letterSpacing: '0px', color: '#000', marginTop: '4px', textAlign: 'center', fontFamily: "Georgia, 'Times New Roman', serif" }}>
+                  {hospitalEnName}
+                </div>
+              </div>
             </div>
             <div style={{ fontSize: '21px', fontWeight: 'bold', letterSpacing: '0.1em', marginTop: '10px', color: '#000', textAlign: 'center' }}>疾病诊断书</div>
           </div>
@@ -702,20 +715,20 @@ export default function EmrDischargeDiagnosisPage() {
                         <span className="min-w-0 flex-1 whitespace-pre-wrap">{withSerialNumbers(form.diagnosis)}</span>
                       ) : (
                         <>
-                          <textarea value={form.diagnosis} onChange={(e) => update('diagnosis', e.target.value)} rows={3} placeholder="在冒号后直接输入，或点右侧“选诊断”" className="min-h-[66px] min-w-0 flex-1 resize-y bg-transparent px-1 text-[14px] leading-[2] outline-none" />
+                          <textarea value={form.diagnosis} onChange={(e) => update('diagnosis', e.target.value)} rows={1} placeholder="在冒号后直接输入，或点右侧“选诊断”" onInput={(e) => { const t = e.currentTarget; t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; }} className="min-h-[26px] min-w-0 flex-1 resize-none overflow-hidden bg-transparent px-1 text-[14px] leading-[1.9] outline-none" />
                           <button type="button" onClick={() => setDiagnosisPickerOpen(true)} className="ml-1 mt-[2px] inline-flex shrink-0 items-center gap-1 rounded border border-slate-300 bg-white px-2 py-[3px] text-[12px] text-slate-600 hover:border-slate-400 hover:text-slate-900">
                             <Stethoscope className="h-3.5 w-3.5" /> 选诊断
                           </button>
                         </>
                       )}
                     </div>
-                    <div className="mt-[8px] flex items-start gap-0">
+                    <div className="mt-[4px] flex items-start gap-0">
                       <span className="shrink-0 pt-[1px]">出院医嘱：</span>
                       {preview ? (
                         <span className="min-w-0 flex-1 whitespace-pre-wrap">{withSerialNumbers(form.advice)}</span>
                       ) : (
                         <>
-                          <textarea value={form.advice} onChange={(e) => update('advice', e.target.value)} rows={3} className="min-w-0 flex-1 resize-y bg-transparent px-1 text-[14px] leading-[2] outline-none" />
+                          <textarea value={form.advice} onChange={(e) => update('advice', e.target.value)} rows={1} onInput={(e) => { const t = e.currentTarget; t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; }} className="min-h-[26px] min-w-0 flex-1 resize-none overflow-hidden bg-transparent px-1 text-[14px] leading-[1.9] outline-none" />
                           <button type="button" onClick={() => setDrugPickerOpen((v) => !v)} className="ml-1 mt-[2px] inline-flex shrink-0 items-center gap-1 rounded border border-slate-300 bg-white px-2 py-[3px] text-[12px] text-slate-600 hover:border-slate-400 hover:text-slate-900">
                             <Pill className="h-3.5 w-3.5" /> 开药
                           </button>
@@ -890,19 +903,19 @@ export default function EmrDischargeDiagnosisPage() {
           {/* 印章挂到整张表格上定位（和打印版一致，按表宽 85.5% 落点），不再依赖单元格做相对定位 */}
           {deptSealOn && (
             <img
-              src={deptSealPsych}
+              src={deptSealImg}
               alt="科室章"
               className="pointer-events-none absolute opacity-90"
               style={{
                 width: '40mm',
-                height: '29mm',
+                height: '30mm',
                 maxWidth: 'none',
                 maxHeight: 'none',
                 objectFit: 'contain',
                 left: '35%',
                 right: 'auto',
                 top: 'auto',
-                bottom: '-17mm',
+                bottom: '-15mm',
                 transform: 'translateX(-50%) rotate(-8deg)',
                 zIndex: 2,
               }}
