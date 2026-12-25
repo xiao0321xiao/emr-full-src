@@ -154,7 +154,10 @@ export default function InviteLetterPage() {
   };
 
   const handlePrint = (it: OaInvitation) => {
-    openPrintWindow(buildInvitePrintDocument(it), `聘用邀请函-${it.name || '未命名'}`);
+    openPrintWindow(buildInvitePrintDocument(it), `聘用邀请函-${it.name || '未命名'}`, {
+      pageSize: 'A4',
+      pageMargin: '0',
+    });
   };
 
   const handleExportWord = (it: OaInvitation) => {
@@ -209,7 +212,7 @@ export default function InviteLetterPage() {
             <Mail className="w-5 h-5 text-indigo-600" /> 职位邀请函
           </h1>
           <p className="text-xs text-slate-500 mt-1">
-            共 {HOSPITAL_POSITIONS.length} 个职位模板；每个职位对应一份独立邀请函，可编辑、盖章、打印与导出
+            共 {HOSPITAL_POSITIONS.length} 个职位模板；每个职位对应一份独立邀请函，可编辑、打印与导出，盖章走线下
           </p>
         </div>
         <Button onClick={openCreate} className="bg-indigo-600 hover:bg-indigo-700">
@@ -408,17 +411,9 @@ export default function InviteLetterPage() {
                 placeholder="如：试用期满经考核合格后转入岗位聘用；提供院内宿舍等"
               />
             </div>
-            <div className="flex items-center gap-2">
-              <input
-                type="checkbox"
-                id="invite-seal"
-                checked={form.withSeal}
-                onChange={(e) => setField('withSeal', e.target.checked)}
-              />
-              <Label htmlFor="invite-seal" className="text-xs text-slate-600">
-                落款加盖医院业务专用章
-              </Label>
-            </div>
+            <p className="col-span-2 text-[11px] text-slate-500">
+              落款不内置电子公章，打印后在「（盖章）」处线下人工盖章即可
+            </p>
           </div>
 
           <DialogFooter>

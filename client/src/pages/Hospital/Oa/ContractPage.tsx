@@ -445,7 +445,10 @@ export default function ContractPage() {
   };
 
   const handlePrint = (c: OaContract) => {
-    openPrintWindow(buildPrintDocument(c), `劳务合同-${c.name || c.no}`);
+    openPrintWindow(buildPrintDocument(c), `劳务合同-${c.name || c.no}`, {
+      pageSize: 'A4',
+      pageMargin: '18mm 20mm 16mm',
+    });
   };
 
   const handleExportWord = (c: OaContract) => {
@@ -550,7 +553,10 @@ export default function ContractPage() {
 
   const handleBatchPrint = () => {
     if (batchCreated.length === 0) return;
-    openPrintWindow(buildBatchPrintDocument(batchCreated), `劳务合同-批量${batchCreated.length}份`);
+    openPrintWindow(buildBatchPrintDocument(batchCreated), `劳务合同-批量${batchCreated.length}份`, {
+      pageSize: 'A4',
+      pageMargin: '18mm 20mm 16mm',
+    });
   };
 
   const positionHint = `${FAMILY_LABELS[familyOfPosition(form.position)]}岗位模板`;

@@ -596,9 +596,6 @@ export function buildContractCoverHtml(c: OaContract): string {
   lines.push(
     '<div style="font-family:Georgia,\'Times New Roman\',serif;font-size:11pt;color:#666;letter-spacing:2px;margin-top:4mm;">LABOR SERVICE CONTRACT</div>',
   );
-  lines.push(
-    `<div style="${FONT}font-size:10.5pt;color:#888;letter-spacing:1px;margin-top:5mm;">（${esc(c.position || '岗位')}岗位专用模板 · ${SERIES_LABELS[seriesOfPosition(c.position)]}序列）</div>`,
-  );
 
   const rows: string[] = [];
   rows.push('<table style="margin-top:22mm;border-collapse:collapse;">');

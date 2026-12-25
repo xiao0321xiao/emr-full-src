@@ -1,6 +1,5 @@
 // OA 职位邀请函 —— 按职位目录为每个职位生成专属邀请函（红头文件版式，可盖章、可打印/导出）
 import emblemPng from '@client/src/assets/hospital/nailong-emblem.png';
-import hospitalSeal from '@client/src/assets/business-seal.gif';
 import { esc, HOSPITAL_NAME_CN, HOSPITAL_NAME_EN } from './contractTemplate';
 import { findPosition, seriesOfPosition, SERIES_LABELS } from './positionCatalog';
 
@@ -31,7 +30,7 @@ export interface OaInvitation {
   issueDate: string;
   /** 补充说明（可空） */
   extra: string;
-  /** 是否盖章 */
+  /** 是否盖章（保留字段，默认不盖，打印后线下人工盖章） */
   withSeal: boolean;
   createdAt: string;
   updatedAt: string;
@@ -116,9 +115,6 @@ export function inviteParagraphs(inv: OaInvitation): string[] {
 export function buildInviteLetterHtml(inv: OaInvitation, opt?: { forPrint?: boolean }): string {
   const forPrint = !!opt?.forPrint;
   const paras = inviteParagraphs(inv);
-  const sealHtml = inv.withSeal
-    ? `<img class="iv-seal" src="${hospitalSeal}" alt="医院业务专用章" />`
-    : '';
   const body = paras
     .map(
       (p) =>
@@ -155,14 +151,12 @@ export function buildInviteLetterHtml(inv: OaInvitation, opt?: { forPrint?: bool
     // 称谓
     `<div style="margin-bottom:3mm;${FONT}font-size:12pt;line-height:1.9;color:#000;">${esc(inv.name || '＿＿＿＿')}${honorific(inv.gender)}：</div>` +
     body +
-    // 落款（贴页底，整体靠右）：公章衬在文字下方，「（盖章）」等文字压在上面
+    // 落款（贴页底，整体靠右）：不内置公章，预留「（盖章）」位置供线下人工盖章
     '<div class="iv-sign" style="margin-top:auto;padding-top:6mm;display:flex;justify-content:flex-end;">' +
     '<div style="position:relative;text-align:center;min-width:76mm;padding-left:16mm;line-height:2.1;">' +
-    `<div style="${FONT}font-size:12pt;line-height:1.9;color:#000;position:relative;z-index:3;">${HOSPITAL_NAME_CN}</div>` +
-    // 「（盖章）」这一行既是文字也是公章定位锚点：公章中心正好落在两个字的正中，且压在文字下面
+    `<div style="${FONT}font-size:12pt;line-height:1.9;color:#000;">${HOSPITAL_NAME_CN}</div>` +
     '<div class="iv-seal-anchor" style="position:relative;line-height:1.9;font-size:11pt;">' +
-    sealHtml +
-    `<span style="${FONT}font-size:11pt;color:#333;position:relative;z-index:3;">（盖章）</span>` +
+    `<span style="${FONT}font-size:11pt;color:#333;">（盖章）</span>` +
     '</div>' +
     `<div style="${FONT}font-size:11pt;line-height:1.9;color:#333;position:relative;z-index:3;">` +
     `<span${editAttr('issueDate')}>${toCnDate(inv.issueDate)}</span></div>` +
@@ -178,7 +172,6 @@ export function buildInviteLetterHtml(inv: OaInvitation, opt?: { forPrint?: bool
 
 const INVITE_CSS = [
   '.iv-page{width:210mm;min-height:297mm;box-sizing:border-box;background:#fff;position:relative;}',
-  '.iv-seal{position:absolute;left:50%;top:50%;width:30mm;height:30mm;transform:translate(-50%,-50%) rotate(-6deg);opacity:.5;object-fit:contain;pointer-events:none;z-index:1;}',
   '.iv-page p{margin:0;}',
 ].join('');
 
@@ -250,7 +243,7 @@ export function emptyInvitation(): OaInvitation {
     contactPhone: '',
     issueDate: iso,
     extra: '',
-    withSeal: true,
+    withSeal: false,
     createdAt: '',
     updatedAt: '',
   };
