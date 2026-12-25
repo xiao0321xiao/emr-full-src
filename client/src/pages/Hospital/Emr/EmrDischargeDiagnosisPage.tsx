@@ -45,6 +45,7 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDeptSeal, currentDeptName, DEPT_SEALS, DEPT_SEAL_OPTIONS, getDeptSealKey } from '@client/src/utils/dept-seal';
 import { loadDiagnosisData } from '@client/src/data/diagnosis-loader';
 import { useRoleUsers } from '@client/src/hooks/useRoleUsers';
+import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import { getSignatureByName, splitSigningNames } from '@client/src/utils/signature-utils';
 
 const STORAGE_KEY = 'emr_discharge_diagnosis';
@@ -242,6 +243,28 @@ export default function EmrDischargeDiagnosisPage() {
   const [signPickerOpen, setSignPickerOpen] = useState(false);
   const [signSearch, setSignSearch] = useState('');
   const { users: doctorUsers } = useRoleUsers({ role: 'doctor' });
+  /* 置顶签名医师：乐可 / 黄昕柔 / 小乖 / 奶蛙 —— 即使账号库里没有也要能选（奶蛙没有登录账号，只有签名图） */
+  const signDoctorList = useMemo(() => {
+    const PINNED = ['乐可', '黄昕柔', '小乖', '奶蛙'];
+    const list: Array<{ id: string; name: string; title: string; department: string }> = [];
+    const seen = new Set<string>();
+    PINNED.forEach((name) => {
+      const d = DEFAULT_DOCTORS.find((x) => x.name === name);
+      list.push({
+        id: d ? d.id : `pinned-${name}`,
+        name,
+        title: d?.title || '医师',
+        department: d?.department || '精神心理科',
+      });
+      seen.add(name);
+    });
+    doctorUsers.forEach((u) => {
+      if (!u.name || seen.has(u.name)) return;
+      seen.add(u.name);
+      list.push({ id: u.id, name: u.name, title: u.title || '', department: u.department || '' });
+    });
+    return list;
+  }, [doctorUsers]);
   /* 出院诊断后是否用括号带出疾病 ICD 编码（字典按需加载，首次打开才拉取，避免拖慢进页面） */
   const [showIcd, setShowIcd] = useState(false);
   const [icdEntries, setIcdEntries] = useState<Array<{ code: string; name: string }>>([]);
@@ -282,12 +305,12 @@ export default function EmrDischargeDiagnosisPage() {
   const signingNames = splitSigningNames(form.doctorName);
   const signKeyword = signSearch.trim().toLowerCase();
   const filteredDoctors = signKeyword
-    ? doctorUsers.filter((u) =>
-        `${u.name}${(u as { title?: string }).title || ''}${(u as { department?: string }).department || ''}`
+    ? signDoctorList.filter((u) =>
+        `${u.name}${u.title || ''}${u.department || ''}`
           .toLowerCase()
           .includes(signKeyword),
       )
-    : doctorUsers;
+    : signDoctorList;
   const toggleSigningName = (name: string) => {
     const next = signingNames.includes(name)
       ? signingNames.filter((n) => n !== name)

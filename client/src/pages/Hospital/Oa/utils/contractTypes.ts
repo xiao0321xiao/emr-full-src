@@ -26,6 +26,22 @@ export interface OaContract {
   penaltyMonths: string;
   insurance: string;
   remark: string;
+  /** 签订日期（正文与封面“签订日期”下划线处） */
+  signDate?: string;
+  /** 甲方联系人电话（首部“联系电话”下划线处） */
+  partyAPhone?: string;
+  /** 继续教育/培训费用承担方：甲 / 乙 */
+  feeBearer?: string;
+  /** 解除合同提前通知天数（考察期内） */
+  noticeDays?: string;
+  /** 夜班、值班、节假日值班补贴标准 */
+  shiftSubsidy?: string;
+  /** 延长工作时间或额外任务的报酬标准 */
+  extraWorkPay?: string;
+  /** 连续月度考核不合格次数（甲方单方解除条件） */
+  failTimes?: string;
+  /** 催告后仍未支付报酬的天数（乙方单方解除条件） */
+  cureDays?: string;
   status: 'active' | 'terminated';
   creatorName: string;
   createdAt: string;
@@ -73,9 +89,16 @@ export function familyOfPosition(position: string): PositionFamily {
 }
 
 export function formatMoney(amount: string): string {
-  const n = Number((amount || '').replace(/[^\d.]/g, ''));
-  if (!Number.isFinite(n) || n <= 0) return '＿＿＿＿';
-  return `奶币 ${n.toLocaleString('zh-CN')}`;
+  const raw = String(amount ?? '').replace(/[^\d.]/g, '');
+  if (!raw) return '＿＿＿＿';
+  const [intRaw, decRaw = ''] = raw.split('.');
+  const intDigits = intRaw.replace(/^0+/, '');
+  const jiao = decRaw[0] || '';
+  const fen = decRaw[1] || '';
+  if (!intDigits && !jiao.replace(/0/g, '') && !fen.replace(/0/g, '')) return '＿＿＿＿';
+  const grouped = (intDigits || '0').replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const frac = `${jiao}${fen}`.replace(/0+$/, '');
+  return `奶币 ${grouped}${frac ? `.${frac}` : ''}`;
 }
 
 export function resolveStatus(c: OaContract): ContractStatus {
