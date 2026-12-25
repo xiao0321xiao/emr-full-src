@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-D_uT_Nqx.js";import{Jl as t}from"./index-DIl3m59j.js";var n=t();function r(){return n.jsx(e,{title:`医务管理文书`,docIds:[202,203,204,205,206,207,208,209,210,211,212,266],basePath:`/hospital/medical-affairs/docs`,showCategoryTabs:!1})}export{r as default};

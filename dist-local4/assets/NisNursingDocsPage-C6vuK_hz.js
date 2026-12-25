@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-D_uT_Nqx.js";import{Jl as t}from"./index-DIl3m59j.js";var n=t();function r(){return n.jsx(e,{title:`护理文书`,categories:[`护理文书`],basePath:`/hospital/nis/nursing-docs`,showCategoryTabs:!1})}export{r as default};

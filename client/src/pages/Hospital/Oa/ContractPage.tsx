@@ -61,6 +61,7 @@ import {
 } from './utils/contractTypes';
 import {
   buildContractBodyHtml,
+  buildContractCoverHtml,
   buildPrintDocument,
   buildBatchPrintDocument,
   buildWordDocument,
@@ -804,13 +805,22 @@ export default function ContractPage() {
           </DialogHeader>
 
           <div className="flex-1 overflow-auto bg-slate-200 p-4 rounded-lg">
-            <div
-              className="bg-white mx-auto shadow-md"
-              style={{ width: '210mm', minHeight: '297mm', padding: '20mm', boxSizing: 'border-box' }}
-              dangerouslySetInnerHTML={{
-                __html: previewContract ? buildContractBodyHtml(previewContract) : '',
-              }}
-            />
+            <div className="space-y-6">
+              <div
+                className="bg-white mx-auto shadow-md"
+                style={{ width: '210mm', minHeight: '297mm', padding: '20mm', boxSizing: 'border-box' }}
+                dangerouslySetInnerHTML={{
+                  __html: previewContract ? buildContractCoverHtml(previewContract) : '',
+                }}
+              />
+              <div
+                className="bg-white mx-auto shadow-md"
+                style={{ width: '210mm', minHeight: '297mm', padding: '20mm', boxSizing: 'border-box' }}
+                dangerouslySetInnerHTML={{
+                  __html: previewContract ? buildContractBodyHtml(previewContract) : '',
+                }}
+              />
+            </div>
           </div>
 
           <DialogFooter>

@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-DjOvEweS.js";import{Jl as t}from"./index-CbJ1khl8.js";var n=t();function r(){return n.jsx(e,{title:`全部文书`,basePath:`/hospital/emr/center`,showCategoryTabs:!0})}export{r as default};

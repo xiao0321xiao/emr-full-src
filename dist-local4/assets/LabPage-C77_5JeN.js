@@ -1,0 +1,1 @@
+import{t as e}from"./ExamModulePage-DaCyGD2e.js";import{Jl as t}from"./index-DIl3m59j.js";var n=t();function r(){return n.jsx(e,{requestType:`lab`,departmentName:`检验科`})}export{r as default};

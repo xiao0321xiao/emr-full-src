@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-DjOvEweS.js";import{Jl as t}from"./index-CbJ1khl8.js";var n=t();function r(){return n.jsx(e,{title:`院感公卫报告`,categories:[`院感公卫`],basePath:`/hospital/infection/report-docs`,showCategoryTabs:!1})}export{r as default};

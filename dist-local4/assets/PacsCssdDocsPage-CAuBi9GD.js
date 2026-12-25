@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-D_uT_Nqx.js";import{Jl as t}from"./index-DIl3m59j.js";var n=t();function r(){return n.jsx(e,{title:`消毒供应文书`,docIds:[163,164,165,166],basePath:`/hospital/pacs/cssd-docs`,showCategoryTabs:!1})}export{r as default};

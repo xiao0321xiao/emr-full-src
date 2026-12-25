@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-DjOvEweS.js";import{Jl as t}from"./index-CbJ1khl8.js";var n=t();function r(){return n.jsx(e,{title:`检验检查报告`,categories:[`检验检查报告`],basePath:`/hospital/lis/lab-reports`,showCategoryTabs:!1})}export{r as default};

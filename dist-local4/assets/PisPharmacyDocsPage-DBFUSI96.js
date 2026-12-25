@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-D_uT_Nqx.js";import{Jl as t}from"./index-DIl3m59j.js";var n=t();function r(){return n.jsx(e,{title:`药事管理文书`,categories:[`药事管理`],basePath:`/hospital/pis/pharmacy-docs`,showCategoryTabs:!1})}export{r as default};

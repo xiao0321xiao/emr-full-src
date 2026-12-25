@@ -1,4 +1,5 @@
 // OA 合同管理 —— 劳务合同正文模板（护理 / 医生 / 医技三套岗位职责）
+import emblemPng from '@client/src/assets/hospital/nailong-emblem.png';
 import type { OaContract, PositionFamily } from './contractTypes';
 
 const BLANK = '＿＿＿＿＿＿';
@@ -387,6 +388,75 @@ export function buildSections(c: OaContract): ContractBlock[] {
 const FONT = "font-family:'宋体',SimSun,serif;";
 const HEI = "font-family:'黑体',SimHei,sans-serif;";
 
+/** 医院名称（封面与正文统一） */
+export const HOSPITAL_NAME_CN = '奶龙国奶蛙市第一人民医院';
+export const HOSPITAL_NAME_EN = "NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL";
+
+/** 院徽地址：用打包进来的院徽图（本地构建会内联成 data URI，打印窗口同样能显示） */
+function emblemSrc(): string {
+  const fallbackOrigin =
+    typeof window !== 'undefined' && window.location && window.location.origin ? window.location.origin : '';
+  if (emblemPng) {
+    try {
+      return new URL(emblemPng, `${fallbackOrigin}/`).href;
+    } catch {
+      return emblemPng;
+    }
+  }
+  return `${fallbackOrigin}/emblem.png`;
+}
+
+/** 合同封面：院徽 + 中文院名 + 英文院名 + 合同名称 + 双方与编号 */
+export function buildContractCoverHtml(c: OaContract): string {
+  const lines: string[] = [];
+  lines.push(
+    '<div style="page-break-after:always;break-after:page;height:257mm;display:flex;flex-direction:column;align-items:center;box-sizing:border-box;padding-top:26mm;">',
+  );
+  lines.push(
+    `<img src="${emblemSrc()}" alt="医院院徽" style="width:42mm;height:42mm;border-radius:50%;object-fit:cover;display:block;" />`,
+  );
+  lines.push(
+    `<div style="${HEI}font-size:24pt;font-weight:bold;letter-spacing:2px;color:#111;margin-top:10mm;white-space:nowrap;">${HOSPITAL_NAME_CN}</div>`,
+  );
+  lines.push(
+    `<div style="font-family:'Palatino','Palatino Linotype',Georgia,'Times New Roman',serif;font-style:italic;font-size:10.5pt;color:#4a5568;margin-top:3mm;white-space:nowrap;">${HOSPITAL_NAME_EN}</div>`,
+  );
+  lines.push(
+    '<div style="width:64mm;height:1px;background:#111;margin:14mm 0 16mm;"></div>',
+  );
+  lines.push(
+    `<div style="${HEI}font-size:34pt;font-weight:bold;letter-spacing:10px;color:#111;white-space:nowrap;">${c.type === 'rehire' ? '返聘劳务协议' : '劳务合同'}</div>`,
+  );
+  lines.push(
+    '<div style="font-family:Georgia,\'Times New Roman\',serif;font-size:11pt;color:#666;letter-spacing:2px;margin-top:4mm;">LABOR SERVICE CONTRACT</div>',
+  );
+
+  const rows: string[] = [];
+  rows.push('<table style="margin-top:22mm;border-collapse:collapse;">');
+  const row = (label: string, value: string) => {
+    rows.push(
+      `<tr><td style="padding:3.2mm 0;${FONT}font-size:12pt;color:#333;white-space:nowrap;">${label}</td>` +
+        `<td style="padding:3.2mm 0 3.2mm 6mm;${FONT}font-size:12pt;color:#111;min-width:62mm;border-bottom:1px solid #111;">${value}</td></tr>`,
+    );
+  };
+  row('合同编号', esc(c.no || '＿＿＿＿＿＿＿＿＿＿'));
+  row('甲方（聘用单位）', HOSPITAL_NAME_CN);
+  row('乙方（受聘人）', esc(c.name || '＿＿＿＿＿＿＿＿＿＿'));
+  row('聘用岗位', esc(c.position || '＿＿＿＿＿＿＿＿'));
+  row('服务期限', `${dateV(c.startDate)} 至 ${dateV(c.endDate)}`);
+  rows.push('</table>');
+  lines.push(rows.join(''));
+
+  lines.push(
+    `<div style="margin-top:auto;${FONT}font-size:12pt;color:#333;letter-spacing:2px;">签订地点：${HOSPITAL_NAME_CN}</div>`,
+  );
+  lines.push(
+    `<div style="${FONT}font-size:12pt;color:#333;letter-spacing:2px;margin-top:4mm;">签订日期：＿＿＿＿年＿＿月＿＿日</div>`,
+  );
+  lines.push('</div>');
+  return lines.join('');
+}
+
 function headerHtml(c: OaContract): string {
   const party: string[] = [];
   party.push(
@@ -449,7 +519,7 @@ export function buildContractBodyHtml(c: OaContract): string {
   return `<div style="${FONT}font-size:12pt;color:#000;background:#fff;">${parts.join('')}</div>`;
 }
 
-/** 打印用整页 HTML（A4，页边距 20mm，与正文预览一致） */
+/** 打印用整页 HTML（封面 + 正文，A4，页边距 20mm，与预览一致） */
 export function buildPrintDocument(c: OaContract): string {
   return [
     '<!DOCTYPE html><html><head><meta charset="UTF-8">',
@@ -459,19 +529,21 @@ export function buildPrintDocument(c: OaContract): string {
     'html,body{margin:0;padding:0;background:#fff;}',
     'body{font-family:"宋体",SimSun,serif;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
     'p{margin:0;}',
+    'img{max-width:100%;}',
     '</style></head><body>',
+    buildContractCoverHtml(c),
     buildContractBodyHtml(c),
     '</body></html>',
   ].join('');
 }
 
-/** 批量打印用整页 HTML：每份合同单独一页，分页处不拆行 */
+/** 批量打印用整页 HTML：每份合同「封面 + 正文」单独成册，册间分页 */
 export function buildBatchPrintDocument(items: OaContract[]): string {
   const pages: string[] = [];
   items.forEach((c, i) => {
     const brk = i < items.length - 1 ? 'page-break-after:always;break-after:page;' : '';
     pages.push(
-      `<div style="${brk}page-break-inside:auto;">${buildContractBodyHtml(c)}</div>`,
+      `<div style="${brk}">${buildContractCoverHtml(c)}${buildContractBodyHtml(c)}</div>`,
     );
   });
   const head: string[] = [];
@@ -503,6 +575,7 @@ export function buildWordDocument(c: OaContract): string {
     'body{font-family:"宋体",SimSun,serif;font-size:12pt;}',
     'p{margin:0;line-height:1.75;}',
     '</style></head><body><div class="WordSection1">',
+    buildContractCoverHtml(c),
     buildContractBodyHtml(c),
     '</div></body></html>',
   ].join('');

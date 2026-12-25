@@ -1,0 +1,1 @@
+var e=new Set([`乐可`,`黄昕柔`,`小乖`]);function t(t,n,r){let i=String(n||``).trim();if(!i)return``;if(e.has(String(t||``).trim())||/^[YH]/i.test(i))return i;let a=String(r||``).toLowerCase();return a===`doctor`||a===`医师`||a===`医生`?`Y${i}`:a===`nurse`||a===`护士`?`H${i}`:i}export{t};
