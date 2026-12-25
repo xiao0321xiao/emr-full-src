@@ -531,7 +531,7 @@ export default function EmrDischargeDiagnosisPage() {
   .dx-doctor-sign { position: relative; z-index: 2; display: flex; align-items: center; width: 100%; }
   .dx-doctor-text { position: relative; z-index: 2; }
   .dx-seal { position: absolute; width: 40mm !important; height: 40mm !important; max-width: none !important; max-height: none !important; left: 50%; right: auto; top: 50%; bottom: auto; transform: translate(-50%, -50%); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 1; }
-  .dx-dept-seal { position: absolute; width: 40mm !important; height: 30mm !important; max-width: none !important; max-height: none !important; left: 50%; right: auto; top: 50%; bottom: auto; transform: translate(-50%, -50%) rotate(-8deg); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 3; }
+  .dx-dept-seal { position: absolute; width: 30mm !important; height: 40mm !important; max-width: none !important; max-height: none !important; left: 50%; right: auto; top: 50%; bottom: auto; transform: translate(-50%, -50%) rotate(-8deg); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 3; }
   .dx-foot { margin-top: auto; padding-top: 6mm; text-align: center; font-size: 12px; color: #333; letter-spacing: 0.25em; }
 </style></head><body>
 <div class="dx-sheet">
@@ -1027,8 +1027,8 @@ export default function EmrDischargeDiagnosisPage() {
                       alt="科室章"
                       className="pointer-events-none absolute opacity-90"
                       style={{
-                        width: '40mm',
-                        height: '30mm',
+                        width: '30mm',
+                        height: '40mm',
                         maxWidth: 'none',
                         maxHeight: 'none',
                         objectFit: 'contain',
