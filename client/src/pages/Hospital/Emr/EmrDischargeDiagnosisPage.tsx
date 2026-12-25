@@ -41,8 +41,8 @@ import {
 import { escapePrintHtml, printDocument } from './utils/print-utils';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import hospitalSeal from '@client/src/assets/business-seal.png';
-import invoiceSeal from '@client/src/assets/hospital/ticket-seal.png';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { getDeptSeal, currentDeptName, DEPT_SEALS, DEPT_SEAL_OPTIONS, getDeptSealKey } from '@client/src/utils/dept-seal';
 import { loadDiagnosisData } from '@client/src/data/diagnosis-loader';
 import { useRoleUsers } from '@client/src/hooks/useRoleUsers';
 import { getSignatureByName, splitSigningNames } from '@client/src/utils/signature-utils';
@@ -235,6 +235,8 @@ export default function EmrDischargeDiagnosisPage() {
   const [preview, setPreview] = useState(true);
   const [sealOn, setSealOn] = useState(true);
   const [deptSealOn, setDeptSealOn] = useState(true);
+  /* 科室章可手动切换：默认按当前登录科室自动选，下拉可改成 6 枚中的任意一枚 */
+  const [sealKey, setSealKey] = useState<string>(() => String(getDeptSealKey(currentDeptName())));
   /* 医师电子签名：是否在名字右侧盖签名、以及选医师的弹窗 */
   const [sigOn, setSigOn] = useState(true);
   const [signPickerOpen, setSignPickerOpen] = useState(false);
@@ -267,8 +269,8 @@ export default function EmrDischargeDiagnosisPage() {
     });
     return map;
   }, [icdEntries]);
-  /* 医生签名处统一盖用户指定的“发票抬头章”（ticket-seal.png 抠好的透明章） */
-  const deptSealImg = invoiceSeal;
+  /* 医生签名处盖科室章（下拉可切换，默认按登录科室自动选） */
+  const deptSealImg = (DEPT_SEALS as Record<string, string>)[sealKey] || getDeptSeal(currentDeptName());
   /* 当前医师的手写签名图（没有真实签名时为空串，不伪造） */
   /* 当前医师（可多签）的签名：按 / 拆开，逐个取真实签名图，没有签名图的不伪造 */
   const doctorSignList = splitSigningNames(form.doctorName).map((name) => ({
@@ -629,6 +631,16 @@ export default function EmrDischargeDiagnosisPage() {
               >
                 {deptSealOn ? '科室章：开' : '科室章：关'}
               </Button>
+              <select
+                value={sealKey}
+                onChange={(e) => setSealKey(e.target.value)}
+                title="选择要盖在医师签名处的科室章（6 枚可选）"
+                className="h-9 rounded-md border border-input bg-background px-2 text-sm"
+              >
+                {DEPT_SEAL_OPTIONS.map((o) => (
+                  <option key={o.key} value={String(o.key)}>{o.label}</option>
+                ))}
+              </select>
               <Button
                 variant="outline"
                 size="sm"
