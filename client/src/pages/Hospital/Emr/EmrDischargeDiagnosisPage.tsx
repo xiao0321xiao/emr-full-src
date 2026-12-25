@@ -41,11 +41,11 @@ import {
 import { escapePrintHtml, printDocument } from './utils/print-utils';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import hospitalSeal from '@client/src/assets/business-seal.png';
+import invoiceSeal from '@client/src/assets/hospital/ticket-seal.png';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { getDeptSeal, currentDeptName } from '@client/src/utils/dept-seal';
 import { loadDiagnosisData } from '@client/src/data/diagnosis-loader';
 import { useRoleUsers } from '@client/src/hooks/useRoleUsers';
-import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { getSignatureByName, splitSigningNames } from '@client/src/utils/signature-utils';
 
 const STORAGE_KEY = 'emr_discharge_diagnosis';
 const DEFAULT_HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
@@ -267,10 +267,14 @@ export default function EmrDischargeDiagnosisPage() {
     });
     return map;
   }, [icdEntries]);
-  /* 按当前登录医生所在科室（病区）取对应科室章 */
-  const deptSealImg = getDeptSeal(currentDeptName());
+  /* 医生签名处统一盖用户指定的“发票抬头章”（ticket-seal.png 抠好的透明章） */
+  const deptSealImg = invoiceSeal;
   /* 当前医师的手写签名图（没有真实签名时为空串，不伪造） */
-  const doctorSigImg = sigOn ? getSignatureByName(form.doctorName || '', 'doctor') : '';
+  /* 当前医师（可多签）的签名：按 / 拆开，逐个取真实签名图，没有签名图的不伪造 */
+  const doctorSignList = splitSigningNames(form.doctorName).map((name) => ({
+    name,
+    sig: sigOn ? getSignatureByName(name, 'doctor') : '',
+  }));
   const [rangeOpen, setRangeOpen] = useState(false);
   const [rangeAdm, setRangeAdm] = useState('');
   const [rangeDis, setRangeDis] = useState('');
@@ -428,9 +432,15 @@ export default function EmrDischargeDiagnosisPage() {
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
     const sealUrl = new URL(hospitalSeal, window.location.href).href;
     const deptSealUrl = new URL(deptSealImg, window.location.href).href;
-    const doctorSigUrl = doctorSigImg
-      ? (doctorSigImg.startsWith('data:') ? doctorSigImg : new URL(doctorSigImg, window.location.href).href)
-      : '';
+    /* 医师姓名 + 其本人手写签名（可多人联签，逐个并排） */
+    const doctorSigHtml = doctorSignList
+      .map((d) => {
+        const img = d.sig
+          ? `<img src="${d.sig.startsWith('data:') ? d.sig : new URL(d.sig, window.location.href).href}" alt="医师签名" style="height:9mm;max-width:30mm;object-fit:contain;margin:0 3mm 0 2mm;vertical-align:middle;" />`
+          : '';
+        return `<span style="display:inline-flex;align-items:center;margin-right:4mm;"><span class="dx-doctor-text">${escapePrintHtml(d.name)}</span>${img}</span>`;
+      })
+      .join('');
     /* 表头：院徽与院名/英文名作为一个整体居中，院徽不再单独绝对定位 */
     const headerHtml = `
 <div class="dx-head">
@@ -478,8 +488,8 @@ export default function EmrDischargeDiagnosisPage() {
   .dx-issue-inner { position: relative; z-index: 2; display: inline-block; }
   .dx-doctor-sign { position: relative; z-index: 2; display: flex; align-items: center; width: 100%; }
   .dx-doctor-text { position: relative; z-index: 2; }
-  .dx-seal { position: absolute; width: 42mm !important; height: 42mm !important; max-width: none !important; max-height: none !important; left: 85%; right: auto; bottom: -15.7mm; top: auto; transform: translateX(-50%); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 0; }
-  .dx-dept-seal { position: absolute; width: 40mm !important; height: 30mm !important; max-width: none !important; max-height: none !important; left: 35%; right: auto; bottom: -15mm; top: auto; transform: translateX(-50%) rotate(-8deg); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 1; }
+  .dx-seal { position: absolute; width: 40mm !important; height: 40mm !important; max-width: none !important; max-height: none !important; left: 50%; right: auto; top: 50%; bottom: auto; transform: translate(-50%, -50%); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 1; }
+  .dx-dept-seal { position: absolute; width: 40mm !important; height: 30mm !important; max-width: none !important; max-height: none !important; left: 50%; right: auto; top: 50%; bottom: auto; transform: translate(-50%, -50%) rotate(-8deg); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 3; }
   .dx-foot { margin-top: auto; padding-top: 6mm; text-align: center; font-size: 12px; color: #333; letter-spacing: 0.25em; }
 </style></head><body>
 <div class="dx-sheet">
@@ -514,13 +524,11 @@ export default function EmrDischargeDiagnosisPage() {
     </tr>
     <tr class="dx-sign-row">
       <td colspan="10" style="padding:0;position:relative;">
-        ${sealOn ? `<img class="dx-seal" src="${sealUrl}" alt="业务专用章" />` : ''}
-        ${deptSealOn ? `<img class="dx-dept-seal" src="${deptSealUrl}" alt="科室章" />` : ''}
         <div style="position:relative;z-index:2;display:grid;grid-template-columns:20% 30% 20% 30%;min-height:36px;line-height:1.55;">
           <div style="border-right:1.5px solid #000;display:flex;align-items:center;justify-content:center;padding:2.35mm 2mm;">科医生</div>
-          <div class="dx-doctor-cell" style="border-right:1.5px solid #000;display:flex;align-items:center;padding:2.35mm 3mm;"><span class="dx-doctor-sign"><span class="dx-doctor-text">${escapePrintHtml(form.doctorName)}</span>${doctorSigUrl ? `<img src="${doctorSigUrl}" alt="医师签名" style="height:9mm;max-width:30mm;object-fit:contain;margin-left:3mm;vertical-align:middle;" />` : ''}</span></div>
+          <div class="dx-doctor-cell" style="border-right:1.5px solid #000;display:flex;align-items:center;padding:2.35mm 3mm;position:relative;">${deptSealOn ? `<img class="dx-dept-seal" src="${deptSealUrl}" alt="科室章" />` : ''}<span class="dx-doctor-sign">${doctorSigHtml}</span></div>
           <div style="border-right:1.5px solid #000;display:flex;align-items:center;justify-content:center;padding:2.35mm 2mm;">签发日期</div>
-          <div class="dx-issue-cell" style="display:flex;align-items:center;justify-content:center;padding:2.35mm 2mm;"><span class="dx-issue-inner">${escapePrintHtml(dateOnlyCn(form.issueDate))}</span></div>
+          <div class="dx-issue-cell" style="display:flex;align-items:center;justify-content:center;padding:2.35mm 2mm;position:relative;">${sealOn ? `<img class="dx-seal" src="${sealUrl}" alt="业务专用章" />` : ''}<span class="dx-issue-inner">${escapePrintHtml(dateOnlyCn(form.issueDate))}</span></div>
         </div>
       </td>
     </tr>
@@ -960,18 +968,40 @@ export default function EmrDischargeDiagnosisPage() {
               <tr className="dx-sign-row">
                 {/* 签名行也按列切：第 6 列结束处就是中线，和上面三根竖线同一条 */}
                 <td colSpan={2} className="text-center align-middle" style={{ height: 40, padding: '2px 6px', fontSize: 15 }}>科医生</td>
-                <td colSpan={4} className="text-left align-middle" style={{ height: 40, padding: '2px 12px', fontSize: 15 }}>
+                <td colSpan={4} className="relative text-left align-middle" style={{ height: 40, padding: '2px 12px', fontSize: 15 }}>
+                  {deptSealOn && (
+                    <img
+                      src={deptSealImg}
+                      alt="科室章"
+                      className="pointer-events-none absolute opacity-90"
+                      style={{
+                        width: '40mm',
+                        height: '30mm',
+                        maxWidth: 'none',
+                        maxHeight: 'none',
+                        objectFit: 'contain',
+                        left: '50%',
+                        top: '50%',
+                        transform: 'translate(-50%, -50%) rotate(-8deg)',
+                        zIndex: 2,
+                      }}
+                    />
+                  )}
                   {preview ? (
-                    <span className="inline-flex items-center gap-2">
-                      <span>{form.doctorName}</span>
-                      {doctorSigImg && (
-                        <img
-                          src={doctorSigImg}
-                          alt="医师签名"
-                          className="pointer-events-none select-none"
-                          style={{ height: 34, maxWidth: 110, objectFit: 'contain' }}
-                        />
-                      )}
+                    <span className="inline-flex flex-wrap items-center gap-x-3 gap-y-1">
+                      {doctorSignList.map((d, i) => (
+                        <span key={`${d.name}-${i}`} className="inline-flex items-center gap-2 whitespace-nowrap">
+                          <span>{d.name}</span>
+                          {d.sig && (
+                            <img
+                              src={d.sig}
+                              alt={`${d.name}签名`}
+                              className="pointer-events-none select-none"
+                              style={{ height: 34, maxWidth: 110, objectFit: 'contain' }}
+                            />
+                          )}
+                        </span>
+                      ))}
                     </span>
                   ) : (
                     <SignatureSelect
@@ -988,6 +1018,24 @@ export default function EmrDischargeDiagnosisPage() {
                 </td>
                 <td colSpan={2} className="text-center align-middle" style={{ height: 40, padding: '2px 6px', fontSize: 15 }}>签发日期</td>
                 <td colSpan={2} className="relative text-center align-middle" style={{ height: 40, padding: '2px 6px', fontSize: 15, overflow: 'visible' }}>
+                  {sealOn && (
+                    <img
+                      src={hospitalSeal}
+                      alt="业务专用章"
+                      className="pointer-events-none absolute opacity-90"
+                      style={{
+                        width: '40mm',
+                        height: '40mm',
+                        maxWidth: 'none',
+                        maxHeight: 'none',
+                        objectFit: 'contain',
+                        left: '50%',
+                        top: '50%',
+                        transform: 'translate(-50%, -50%)',
+                        zIndex: 1,
+                      }}
+                    />
+                  )}
                   <span className="relative z-10 inline-block w-full">
                     {preview ? (
                       <span className="whitespace-nowrap">{dateOnlyCn(form.issueDate)}</span>
@@ -1004,47 +1052,7 @@ export default function EmrDischargeDiagnosisPage() {
               </tr>
             </tbody>
           </table>
-          {/* 印章挂到整张表格上定位（和打印版一致，按表宽 85.5% 落点），不再依赖单元格做相对定位 */}
-          {deptSealOn && (
-            <img
-              src={deptSealImg}
-              alt="科室章"
-              className="pointer-events-none absolute opacity-90"
-              style={{
-                width: '40mm',
-                height: '30mm',
-                maxWidth: 'none',
-                maxHeight: 'none',
-                objectFit: 'contain',
-                left: '35%',
-                right: 'auto',
-                top: 'auto',
-                bottom: '-15mm',
-                transform: 'translateX(-50%) rotate(-8deg)',
-                zIndex: 2,
-              }}
-            />
-          )}
-          {sealOn && (
-            <img
-              src={hospitalSeal}
-              alt="业务专用章"
-              className="pointer-events-none absolute opacity-90"
-              style={{
-                width: '40mm',
-                height: '40mm',
-                maxWidth: 'none',
-                maxHeight: 'none',
-                objectFit: 'contain',
-                left: '85%',
-                right: 'auto',
-                top: 'auto',
-                bottom: '-14.7mm',
-                transform: 'translateX(-50%)',
-                zIndex: 1,
-              }}
-            />
-          )}
+          {/* 印章已挂到签名行对应单元格内定位：科室章压“科医生+医生姓名”，业务专用章压“签发日期” */}
           </div>
           <div className="mt-auto pt-4 text-center text-[12px] tracking-[0.25em] text-slate-700">第 1 页</div>
         </div>
