@@ -28,8 +28,16 @@ export interface OaContract {
   remark: string;
   /** 签订日期（正文与封面“签订日期”下划线处） */
   signDate?: string;
+  /** 甲方住所 */
+  partyAAddress?: string;
+  /** 甲方法定代表人 */
+  partyALegal?: string;
+  /** 甲方联系人 */
+  partyAContact?: string;
   /** 甲方联系人电话（首部“联系电话”下划线处） */
   partyAPhone?: string;
+  /** 其他约定（第十五条补充条款，自由填写，可换行） */
+  customTerms?: string;
   /** 继续教育/培训费用承担方：甲 / 乙 */
   feeBearer?: string;
   /** 解除合同提前通知天数（考察期内） */
@@ -65,13 +73,30 @@ export const POSITION_OPTIONS: { value: string; family: PositionFamily }[] = [
   { value: '护师', family: 'nurse' },
   { value: '护士', family: 'nurse' },
   { value: '护士长', family: 'nurse' },
+  { value: '副护士长', family: 'nurse' },
+  { value: '科护士长', family: 'nurse' },
+  { value: '护理部主任', family: 'nurse' },
   { value: '助产士', family: 'nurse' },
+  { value: '护理员', family: 'nurse' },
   { value: '主任医师', family: 'doctor' },
   { value: '副主任医师', family: 'doctor' },
   { value: '主治医师', family: 'doctor' },
   { value: '住院医师', family: 'doctor' },
+  { value: '助理医师', family: 'doctor' },
+  { value: '心理治疗师', family: 'doctor' },
+  { value: '心理咨询师', family: 'doctor' },
+  { value: '主任药师', family: 'tech' },
+  { value: '副主任药师', family: 'tech' },
+  { value: '主管药师', family: 'tech' },
   { value: '药师', family: 'tech' },
+  { value: '药士', family: 'tech' },
+  { value: '主任技师', family: 'tech' },
+  { value: '副主任技师', family: 'tech' },
+  { value: '主管技师', family: 'tech' },
   { value: '技师', family: 'tech' },
+  { value: '技士', family: 'tech' },
+  { value: '检验师', family: 'tech' },
+  { value: '影像技师', family: 'tech' },
 ];
 
 export const FAMILY_LABELS: Record<PositionFamily, string> = {
