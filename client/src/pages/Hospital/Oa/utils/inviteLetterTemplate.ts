@@ -114,7 +114,7 @@ export function inviteParagraphs(inv: OaInvitation): string[] {
 
 /** 邀请函正文 HTML（A4 单页，红头文件版式） */
 export function buildInviteLetterHtml(inv: OaInvitation, opt?: { forPrint?: boolean }): string {
-  void opt;
+  const forPrint = !!opt?.forPrint;
   const paras = inviteParagraphs(inv);
   const sealHtml = inv.withSeal
     ? `<img class="iv-seal" src="${hospitalSeal}" alt="医院业务专用章" />`
@@ -125,30 +125,47 @@ export function buildInviteLetterHtml(inv: OaInvitation, opt?: { forPrint?: bool
         `<p style="margin:0 0 6pt;text-indent:2em;${FONT}font-size:12pt;line-height:1.85;color:#000;">${p}</p>`,
     )
     .join('');
+  // 预览态可点字段（打印态不带）
+  const editAttr = (key: string) =>
+    forPrint
+      ? ''
+      : ` data-iv="${key}" style="cursor:pointer;border-bottom:1px dashed #b6b6ff;" title="点击修改"`;
 
   return (
     '<div class="iv-page" style="width:210mm;min-height:297mm;box-sizing:border-box;padding:16mm 22mm 10mm;background:#fff;position:relative;display:flex;flex-direction:column;">' +
-    // 红头
-    '<div style="display:flex;align-items:center;justify-content:center;gap:4mm;">' +
-    `<img src="${emblemPng}" alt="院徽" style="width:16mm;height:16mm;object-fit:contain;" />` +
-    `<div style="${HEI}font-size:25pt;font-weight:bold;color:#C8102E;letter-spacing:3px;line-height:1.1;">${HOSPITAL_NAME_CN}</div>` +
+    // 红头：院徽 + 中英院名（同一 SVG，英文与中文等宽且紧贴其下；院徽与中英院名整体光学居中）
+    '<div style="display:flex;align-items:flex-start;justify-content:center;gap:4mm;">' +
+    `<img src="${emblemPng}" alt="院徽" style="width:14mm;height:14mm;object-fit:contain;" />` +
+    '<svg width="100mm" height="14mm" viewBox="0 0 100 14" xmlns="http://www.w3.org/2000/svg">' +
+    '<text x="50" y="7.33" text-anchor="middle" font-family="SimHei,黑体,sans-serif" font-size="8.4" font-weight="bold" fill="#C8102E" textLength="100" lengthAdjust="spacing">' +
+    HOSPITAL_NAME_CN +
+    '</text>' +
+    '<text x="50" y="12.73" text-anchor="middle" font-family="Georgia,Times New Roman,serif" font-size="3" fill="#C8102E" textLength="100" lengthAdjust="spacing">' +
+    HOSPITAL_NAME_EN +
+    '</text>' +
+    '</svg>' +
     '</div>' +
-    `<div style="text-align:center;font-family:Georgia,'Times New Roman',serif;font-size:7.5pt;color:#C8102E;letter-spacing:1px;margin-top:2mm;">${HOSPITAL_NAME_EN}</div>` +
-    '<div style="height:2.2pt;background:#C8102E;margin-top:3mm;"></div>' +
+    '<div style="height:2.2pt;background:#C8102E;margin-top:3.4mm;"></div>' +
     '<div style="height:0.6pt;background:#C8102E;margin-top:1.2mm;"></div>' +
     // 文号
-    `<div style="text-align:right;margin-top:4mm;${FONT}font-size:11pt;color:#333;">${esc(inv.no || '奶一医人字〔　　　〕第　　号')}</div>` +
+    `<div style="text-align:right;margin-top:4mm;${FONT}font-size:11pt;color:#333;">` +
+    `<span${editAttr('no')}>${esc(inv.no || '奶一医人字〔　　　〕第　　号')}</span></div>` +
     // 标题
     `<div style="text-align:center;margin:6mm 0 5mm;${HEI}font-size:22pt;font-weight:bold;letter-spacing:8px;color:#000;">聘用邀请函</div>` +
     // 称谓
     `<div style="margin-bottom:3mm;${FONT}font-size:12pt;line-height:1.9;color:#000;">${esc(inv.name || '＿＿＿＿')}${honorific(inv.gender)}：</div>` +
     body +
-    // 落款（贴页底，整体靠右）
+    // 落款（贴页底，整体靠右）：公章衬在文字下方，「（盖章）」等文字压在上面
     '<div class="iv-sign" style="margin-top:auto;padding-top:6mm;display:flex;justify-content:flex-end;">' +
-    '<div style="position:relative;text-align:center;min-width:76mm;padding-left:16mm;">' +
+    '<div style="position:relative;text-align:center;min-width:76mm;padding-left:16mm;line-height:2.1;">' +
+    `<div style="${FONT}font-size:12pt;line-height:1.9;color:#000;position:relative;z-index:3;">${HOSPITAL_NAME_CN}</div>` +
+    // 「（盖章）」这一行既是文字也是公章定位锚点：公章中心正好落在两个字的正中，且压在文字下面
+    '<div class="iv-seal-anchor" style="position:relative;line-height:1.9;font-size:11pt;">' +
     sealHtml +
-    `<div style="${FONT}font-size:12pt;line-height:1.9;color:#000;">${HOSPITAL_NAME_CN}</div>` +
-    `<div style="${FONT}font-size:11pt;line-height:1.9;color:#333;">${toCnDate(inv.issueDate)}</div>` +
+    `<span style="${FONT}font-size:11pt;color:#333;position:relative;z-index:3;">（盖章）</span>` +
+    '</div>' +
+    `<div style="${FONT}font-size:11pt;line-height:1.9;color:#333;position:relative;z-index:3;">` +
+    `<span${editAttr('issueDate')}>${toCnDate(inv.issueDate)}</span></div>` +
     '</div></div>' +
     // 页脚
     '<div style="margin-top:6mm;border-top:.5pt solid #bbb;padding-top:2mm;font-size:8pt;color:#666;font-family:\'宋体\',SimSun,serif;display:flex;justify-content:space-between;">' +
@@ -161,7 +178,7 @@ export function buildInviteLetterHtml(inv: OaInvitation, opt?: { forPrint?: bool
 
 const INVITE_CSS = [
   '.iv-page{width:210mm;min-height:297mm;box-sizing:border-box;background:#fff;position:relative;}',
-  '.iv-seal{position:absolute;width:34mm;height:34mm;left:50%;top:-9mm;transform:translateX(-50%) rotate(-6deg);opacity:.9;object-fit:contain;pointer-events:none;z-index:2;}',
+  '.iv-seal{position:absolute;left:50%;top:50%;width:30mm;height:30mm;transform:translate(-50%,-50%) rotate(-6deg);opacity:.5;object-fit:contain;pointer-events:none;z-index:1;}',
   '.iv-page p{margin:0;}',
 ].join('');
 

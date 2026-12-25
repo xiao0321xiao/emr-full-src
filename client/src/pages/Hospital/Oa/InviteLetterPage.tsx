@@ -70,6 +70,7 @@ export default function InviteLetterPage() {
   const [form, setForm] = useState<OaInvitation>(() => ({ ...emptyInvitation(), no: '' }));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [previewItem, setPreviewItem] = useState<OaInvitation | null>(null);
+  const [fieldEdit, setFieldEdit] = useState<{ key: 'no' | 'issueDate'; label: string; value: string } | null>(null);
 
   useEffect(() => {
     setList(loadOaData<OaInvitation[]>(STORAGE_KEY, []));
@@ -168,6 +169,32 @@ export default function InviteLetterPage() {
     document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 4000);
     toast.success('已导出 Word 文档');
+  };
+
+  /** 预览里点「文号 / 落款日期」直接改 */
+  const handlePreviewClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    const el = (e.target as HTMLElement).closest('[data-iv]') as HTMLElement | null;
+    if (!el) return;
+    const key = el.getAttribute('data-iv') as 'no' | 'issueDate';
+    if (!key || !previewItem) return;
+    setFieldEdit({
+      key,
+      label: key === 'no' ? '文号' : '落款日期（发函日期）',
+      value: key === 'no' ? previewItem.no : previewItem.issueDate,
+    });
+  };
+
+  const saveFieldEdit = () => {
+    if (!fieldEdit || !previewItem) return;
+    const next: OaInvitation = {
+      ...previewItem,
+      [fieldEdit.key]: fieldEdit.value,
+      updatedAt: formatDateTime(new Date()),
+    } as OaInvitation;
+    setPreviewItem(next);
+    persist(list.map((it) => (it.id === next.id ? { ...it, ...next } : it)));
+    setFieldEdit(null);
+    toast.success('已更新');
   };
 
   const positionHint = form.position
@@ -416,6 +443,7 @@ export default function InviteLetterPage() {
           {previewItem && (
             <div className="flex justify-center bg-slate-100 p-3">
               <div
+                onClick={handlePreviewClick}
                 style={{
                   width: '210mm',
                   transform: 'scale(0.62)',
@@ -426,6 +454,9 @@ export default function InviteLetterPage() {
               />
             </div>
           )}
+          <p className="text-[11px] text-slate-500 text-center">
+            预览里可点「文号」「落款日期」直接修改；其余内容请在「编辑」里改
+          </p>
           <DialogFooter>
             <Button variant="outline" onClick={() => setPreviewOpen(false)}>
               关闭
@@ -435,6 +466,38 @@ export default function InviteLetterPage() {
               onClick={() => previewItem && handlePrint(previewItem)}
             >
               <Printer className="w-4 h-4 mr-1" /> 打印 / 导出PDF
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 点横线 / 落款快捷编辑 */}
+      <Dialog open={!!fieldEdit} onOpenChange={(o) => !o && setFieldEdit(null)}>
+        <DialogContent className="max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-sm">修改 · {fieldEdit?.label}</DialogTitle>
+          </DialogHeader>
+          <div className="py-2">
+            {fieldEdit?.key === 'issueDate' ? (
+              <Input
+                type="date"
+                value={fieldEdit.value}
+                onChange={(e) => setFieldEdit({ ...fieldEdit, value: e.target.value })}
+              />
+            ) : (
+              <Input
+                value={fieldEdit?.value || ''}
+                onChange={(e) => fieldEdit && setFieldEdit({ ...fieldEdit, value: e.target.value })}
+                placeholder="奶一医人字〔2026〕第001号"
+              />
+            )}
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setFieldEdit(null)}>
+              取消
+            </Button>
+            <Button className="bg-indigo-600 hover:bg-indigo-700" onClick={saveFieldEdit}>
+              保存
             </Button>
           </DialogFooter>
         </DialogContent>
