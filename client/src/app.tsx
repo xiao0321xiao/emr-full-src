@@ -175,6 +175,7 @@ const EmrPreopSummaryPage = lazyWithRetry(() => import('./pages/Hospital/Emr/Emr
 const EmrPostopCoursePage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrPostopCoursePage'));
 const EmrDailyCoursePage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrDailyCoursePage'));
 const EmrRoundsPage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrRoundsPage'));
+const EmrConsultationNotePage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrConsultationNotePage'));
 const EmrDiscussionPage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrDiscussionPage'));
 const CourseRecordPage = lazyWithRetry(() => import('./pages/Hospital/Emr/CourseRecordPage'));
 const EmrShiftPage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrShiftPage'));
@@ -783,6 +784,7 @@ const RoutesComponent = () => {
             <Route path="emr/death-record" element={<EmrDeathRecordPage />} />
             <Route path="emr/daily-course" element={<EmrDailyCoursePage />} />
             <Route path="emr/rounds" element={<EmrRoundsPage />} />
+            <Route path="emr/consultation-note" element={<EmrConsultationNotePage />} />
             <Route path="emr/admission-note" element={<EmrAdmissionNotePage />} />
             <Route path="emr/discharge-summary" element={<EmrDischargeSummaryPage />} />
             <Route path="emr/discharge-diagnosis" element={<EmrDischargeDiagnosisPage />} />
