@@ -1,0 +1,54 @@
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (../../../Nailongguo First People's Hospital System/sync-cloud/repo/vite.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+(node:71648) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Nailongguo%20First%20People's%20Hospital%20System/sync-cloud/repo/tailwind.config.ts?id=1798198191446 is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Nailongguo First People's Hospital System\sync-cloud\repo\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ WARN  `inlineDynamicImports` option is ignored because `codeSplitting: false` is set.
+
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 3000 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[31m✗[39m Build failed in 2m 12s
+[33m[PLUGIN_TIMINGS] JavaScript callbacks ran for 126.1s of the 132.0s build (96%).
+
+   total  %build  calls    avg     max  callback
+  113.1s     86%     10  11.3s  112.7s  plugin @tailwindcss/vite:generate:build · transform
+    9.9s      8%      1   9.9s    9.9s  plugin vite:prepare-out-dir · renderStart
+       -       -    913      -       -  plugin vite:asset · load
+       -       -    484      -       -  plugin vite:esbuild-transpile · renderChunk
+
+A "-" means calls of that hook overlapped, so their times include other work.
+To see how much CPU time that hook uses, run the build with `node --cpu-prof`.
+
+Learn more at https://rolldown.rs/reference/InputOptions.checks#bundlertimings
+[39m
+[31merror during build:
+  [31mBuild failed with 1 error:
+  
+  Error: [vite]: Rolldown failed to resolve import "@client/src/assets/business-seal.gif" from "D:/Nailongguo First People's Hospital System/sync-cloud/repo/client/src/pages/Hospital/Emr/EmrDischargeDiagnosisPage.tsx".
+  This is most likely unintended because it can break your application at runtime.
+  If you do want to externalize this module explicitly add it to
+  `build.rolldownOptions.external`
+      at viteLog (file:///D:/Nailongguo%20First%20People's%20Hospital%20System/sync-cloud/repo/node_modules/vite/dist/node/chunks/node.js:35698:57)
+      at file:///D:/Nailongguo%20First%20People's%20Hospital%20System/sync-cloud/repo/node_modules/vite/dist/node/chunks/node.js:35735:71
+      at onwarn (file:///D:/Nailongguo%20First%20People's%20Hospital%20System/sync-cloud/repo/node_modules/@vitejs/plugin-react/dist/index.js:40:7)
+      at file:///D:/Nailongguo%20First%20People's%20Hospital%20System/sync-cloud/repo/node_modules/vite/dist/node/chunks/node.js:35735:28
+      at onRollupLog (file:///D:/Nailongguo%20First%20People's%20Hospital%20System/sync-cloud/repo/node_modules/vite/dist/node/chunks/node.js:35730:65)
+      at onLog (file:///D:/Nailongguo%20First%20People's%20Hospital%20System/sync-cloud/repo/node_modules/vite/dist/node/chunks/node.js:35491:4)
+      at file:///D:/Nailongguo%20First%20People's%20Hospital%20System/sync-cloud/repo/node_modules/rolldown/dist/shared/create-bundler-option-BpnDeInM.mjs:71:26
+      at logger (file:///D:/Nailongguo%20First%20People's%20Hospital%20System/sync-cloud/repo/node_modules/rolldown/dist/shared/create-bundler-option-BpnDeInM.mjs:62:3)
+      at onLog (file:///D:/Nailongguo%20First%20People's%20Hospital%20System/sync-cloud/repo/node_modules/rolldown/dist/shared/create-bundler-option-BpnDeInM.mjs:2949:9)[31m
+      at aggregateBindingErrorsIntoJsError (file:///D:/Nailongguo%20First%20People's%20Hospital%20System/sync-cloud/repo/node_modules/rolldown/dist/shared/error-CU4ae_tH.mjs:142:18)
+      at unwrapBindingResult (file:///D:/Nailongguo%20First%20People's%20Hospital%20System/sync-cloud/repo/node_modules/rolldown/dist/shared/error-CU4ae_tH.mjs:110:128)
+      at #build (file:///D:/Nailongguo%20First%20People's%20Hospital%20System/sync-cloud/repo/node_modules/rolldown/dist/shared/rolldown-B338efnl.mjs:120:26)
+      at async buildEnvironment (file:///D:/Nailongguo%20First%20People's%20Hospital%20System/sync-cloud/repo/node_modules/vite/dist/node/chunks/node.js:35605:66)
+      at async Object.build (file:///D:/Nailongguo%20First%20People's%20Hospital%20System/sync-cloud/repo/node_modules/vite/dist/node/chunks/node.js:36045:19)
+      at async Object.buildApp (file:///D:/Nailongguo%20First%20People's%20Hospital%20System/sync-cloud/repo/node_modules/vite/dist/node/chunks/node.js:36042:153)
+      at async CAC.<anonymous> (file:///D:/Nailongguo%20First%20People's%20Hospital%20System/sync-cloud/repo/node_modules/vite/dist/node/cli.js:1045:3) {
+    errors: [Getter/Setter]
+  }[39m

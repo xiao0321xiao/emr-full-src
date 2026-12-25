@@ -1397,24 +1397,40 @@ body:has(.patient-portal)::-webkit-scrollbar {
   display: none !important;
 }
 
-/* ===== 焦点样式统一：去掉浏览器默认的黑色焦点方框（新版 Chromium 会画黑+白双描边），改为柔和蓝色描边 ===== */
+/* ===== 焦点样式统一：彻底去掉焦点黑框（新版 Chromium 会画黑+白双描边，Tailwind 的 outline/ring 也会叠加） ===== */
+button,
 button:focus,
+button:focus-visible,
+button:active,
 a:focus,
+a:focus-visible,
 [role="button"]:focus,
+[role="button"]:focus-visible,
 input:focus,
+input:focus-visible,
 select:focus,
+select:focus-visible,
 textarea:focus,
-summary:focus {
-  outline: none;
+textarea:focus-visible,
+summary:focus,
+summary:focus-visible,
+[tabindex]:focus,
+[tabindex]:focus-visible {
+  outline: none !important;
+  outline-offset: 0 !important;
+  outline-width: 0 !important;
+  outline-style: none !important;
+  outline-color: transparent !important;
+  -webkit-focus-ring-color: transparent !important;
+  -webkit-tap-highlight-color: transparent !important;
 }
 
+button:focus,
 button:focus-visible,
-a:focus-visible,
+button:active,
+[role="button"]:focus,
 [role="button"]:focus-visible,
-input:focus-visible,
-select:focus-visible,
-textarea:focus-visible,
-summary:focus-visible {
-  outline: 2px solid rgba(37, 99, 235, 0.45);
-  outline-offset: 2px;
+a:focus,
+a:focus-visible {
+  box-shadow: none !important;
 }

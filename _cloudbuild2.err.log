@@ -1,0 +1,30 @@
+[33m(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (../../../Nailongguo First People's Hospital System/sync-cloud/repo/vite.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.[39m
+(node:24028) [MODULE_TYPELESS_PACKAGE_JSON] Warning: Module type of file:///D:/Nailongguo%20First%20People's%20Hospital%20System/sync-cloud/repo/tailwind.config.ts?id=1798198337943 is not specified and it doesn't parse as CommonJS.
+Reparsing as ES module because module syntax was detected. This incurs a performance overhead.
+To eliminate this warning, add "type": "module" to D:\Nailongguo First People's Hospital System\sync-cloud\repo\package.json.
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ WARN  `inlineDynamicImports` option is ignored because `codeSplitting: false` is set.
+
+[33m[plugin builtin:vite-reporter] 
+(!) Some chunks are larger than 3000 kB after minification. Consider:
+- Using dynamic import() to code-split the application
+- Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+- Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.[39m
+[33m[INEFFECTIVE_DYNAMIC_IMPORT] ../../../Nailongguo First People's Hospital System/sync-cloud/repo/client/src/utils/export-html-to-docx.ts is dynamically imported by ../../../Nailongguo First People's Hospital System/sync-cloud/repo/client/src/pages/Clinic/ClinicListPage.tsx, ../../../Nailongguo First People's Hospital System/sync-cloud/repo/client/src/pages/His/Inpatient/AdmissionPage.tsx, ../../../Nailongguo First People's Hospital System/sync-cloud/repo/client/src/pages/Hospital/Or/SurgeryRequestPage.tsx, ../../../Nailongguo First People's Hospital System/sync-cloud/repo/client/src/utils/reportExport.ts but also statically imported by ../../../Nailongguo First People's Hospital System/sync-cloud/repo/client/src/pages/Report/CombinedReportPage.tsx, dynamic import will not move module into another chunk.
+[39m
+[33m[PLUGIN_TIMINGS] JavaScript callbacks ran for 21.5s of the 22.5s build (95%).
+
+  total  %build  calls    avg   max  callback
+  10.0s     44%     10  996ms  9.7s  plugin @tailwindcss/vite:generate:build · transform
+   9.1s     40%      1   9.1s  9.1s  plugin vite:prepare-out-dir · renderStart
+      -       -    915      -     -  plugin vite:asset · load
+      -       -    484      -     -  plugin vite:esbuild-transpile · renderChunk
+
+A "-" means calls of that hook overlapped, so their times include other work.
+To see how much CPU time that hook uses, run the build with `node --cpu-prof`.
+
+Learn more at https://rolldown.rs/reference/InputOptions.checks#bundlertimings
+[39m
