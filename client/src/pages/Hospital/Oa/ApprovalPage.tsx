@@ -5,7 +5,6 @@ import {
   User,
   Clock,
   ChevronRight,
-  X,
   Plus,
   Send,
 } from 'lucide-react';
@@ -289,12 +288,7 @@ export default function ApprovalPage() {
       <Dialog open={showApproveDialog} onOpenChange={setShowApproveDialog}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span>审批详情</span>
-              <button onClick={() => setShowApproveDialog(false)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </DialogTitle>
+            <DialogTitle><span>审批详情</span></DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4">
@@ -368,12 +362,7 @@ export default function ApprovalPage() {
       <Dialog open={showCreateDialog} onOpenChange={(open) => { setShowCreateDialog(open); if (!open) resetCreateForm(); }}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span>发起审批</span>
-              <button onClick={() => { setShowCreateDialog(false); resetCreateForm(); }} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </DialogTitle>
+            <DialogTitle><span>发起审批</span></DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4">

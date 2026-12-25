@@ -6,7 +6,6 @@ import {
   Eye,
   Plus,
   ChevronRight,
-  X,
   Send,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -261,12 +260,7 @@ export default function NoticePage() {
       <Dialog open={showDetail} onOpenChange={setShowDetail}>
         <DialogContent className="max-w-2xl max-h-[85vh] overflow-hidden flex flex-col">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span>公告详情</span>
-              <button onClick={() => setShowDetail(false)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </DialogTitle>
+            <DialogTitle><span>公告详情</span></DialogTitle>
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto space-y-4">
@@ -305,12 +299,7 @@ export default function NoticePage() {
       <Dialog open={showCreate} onOpenChange={(open) => { setShowCreate(open); if (!open) resetCreateForm(); }}>
         <DialogContent className="max-w-lg max-h-[85vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span>发布公告</span>
-              <button onClick={() => { setShowCreate(false); resetCreateForm(); }} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </DialogTitle>
+            <DialogTitle><span>发布公告</span></DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4">
