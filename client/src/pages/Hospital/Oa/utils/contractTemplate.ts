@@ -642,15 +642,25 @@ export function buildContractBodyHtml(c: OaContract): string {
   return `<div style="${FONT}font-size:12pt;color:#000;background:#fff;">${parts.join('')}</div>`;
 }
 
-/** 打印用页眉：院徽 + 中文院名 + 英文名，靠左上，每页重复（table thead 在 Chromium 打印中逐页重复） */
+/** 页眉文字块统一宽度（mm）：中英文两行都用 textLength 撑到同一宽度，保证等长 */
+const HEAD_TEXT_W = 48;
+
+/** 打印用页眉：院徽 + 中文院名 + 英文院名（两行等宽），靠左上，每页重复（table thead 在 Chromium 打印中逐页重复） */
 function pageHeaderHtml(): string {
+  const svg =
+    `<svg class="pg-svg" xmlns="http://www.w3.org/2000/svg" width="${HEAD_TEXT_W}mm" height="9.8mm" viewBox="0 0 ${HEAD_TEXT_W} 9.8">` +
+    `<text x="0" y="4.2" textLength="${HEAD_TEXT_W}" lengthAdjust="spacing" ` +
+    'font-family="SimHei,黑体,sans-serif" font-size="4" font-weight="bold" fill="#111">' +
+    `${esc(HOSPITAL_NAME_CN)}</text>` +
+    `<text x="0" y="8.6" textLength="${HEAD_TEXT_W}" lengthAdjust="spacing" ` +
+    'font-family="Georgia,\'Times New Roman\',serif" font-size="1.78" fill="#333">' +
+    `${esc(HOSPITAL_NAME_EN)}</text>` +
+    '</svg>';
   return (
     '<div class="pg-head">' +
     `<img class="pg-emblem" src="${emblemSrc()}" alt="院徽" />` +
-    '<div class="pg-head-txt">' +
-    `<div class="pg-cn">${HOSPITAL_NAME_CN}</div>` +
-    `<div class="pg-en">${HOSPITAL_NAME_EN}</div>` +
-    '</div></div>'
+    svg +
+    '</div>'
   );
 }
 
@@ -660,9 +670,7 @@ const PAGE_HEADER_CSS = [
   '.doc-tbl>thead>tr>td,.doc-tbl>tbody>tr>td{padding:0;border:none;vertical-align:top;}',
   '.pg-head{display:flex;align-items:center;gap:3mm;border-bottom:.6pt solid #555;padding-bottom:2mm;}',
   '.pg-emblem{width:11mm;height:11mm;object-fit:contain;flex:0 0 auto;}',
-  '.pg-head-txt{display:flex;flex-direction:column;justify-content:center;}',
-  '.pg-cn{font-family:"黑体",SimHei,sans-serif;font-size:11pt;font-weight:bold;letter-spacing:1px;color:#111;line-height:1.25;}',
-  '.pg-en{font-family:Georgia,"Times New Roman",serif;font-size:6.5pt;color:#333;letter-spacing:.6px;line-height:1.3;letter-spacing:.5px;}',
+  '.pg-svg{display:block;flex:0 0 auto;}',
 ].join('');
 
 /** 正文包一层「表头逐页重复」的表格；封面单独一页、不带页眉 */
