@@ -199,6 +199,44 @@ function withSerialNumbers(value?: string): string {
     .join('\n');
 }
 
+/** 诊断文本与 ICD 字典匹配结果缓存，避免每帧重复全表扫描 */
+const icdLookupCache = new Map<string, string | undefined>();
+
+/**
+ * 宽松匹配诊断编码：整条命中 → 逗号分段命中 → 包含/前缀命中最长词。
+ * 临床上出院诊断常带限定语（“目前为伴有精神病性症状的重度抑郁发作”），
+ * 整条精确匹配永远命中不了，所以逐级退化。
+ */
+function lookupIcd(codes: Map<string, string>, line: string): string | undefined {
+  if (!codes.size) return undefined;
+  const cached = icdLookupCache.get(line);
+  if (cached !== undefined || icdLookupCache.has(line)) return cached;
+  const raw = String(line || '')
+    .replace(/[\s　]/g, '')
+    .replace(/^\d+\s*[.、)）]?/, '')
+    .replace(/[。；;]$/, '');
+  let result = raw ? codes.get(raw) : undefined;
+  if (!result && raw) {
+    const segments = raw.split(/[，,、；;。:：()（）]/).filter((s) => s.length >= 2);
+    for (const seg of segments) {
+      const hit = codes.get(seg);
+      if (hit) { result = hit; break; }
+    }
+  }
+  if (!result && raw) {
+    let bestLen = 0;
+    codes.forEach((code, name) => {
+      if (name.length < 3 || name.length <= bestLen) return;
+      if (raw.startsWith(name) || raw.includes(name)) {
+        bestLen = name.length;
+        result = code;
+      }
+    });
+  }
+  icdLookupCache.set(line, result);
+  return result;
+}
+
 /**
  * 出院诊断逐条编号，withIcd 为真时在每条诊断后用括号带出疾病 ICD 编码，
  * 例如「1. 抑郁障碍（F32.900）」。预览、打印、导出图片共用同一份文本。
@@ -210,7 +248,7 @@ function withSerialNumbersAndIcd(
 ): string {
   return splitDxLines(value)
     .map((line, i) => {
-      const code = withIcd ? codes.get(line.replace(/\s+/g, '')) : undefined;
+      const code = withIcd ? lookupIcd(codes, line) : undefined;
       return `${i + 1}. ${line}${code ? `（${code}）` : ''}`;
     })
     .join('\n');
@@ -1027,8 +1065,8 @@ export default function EmrDischargeDiagnosisPage() {
                       alt="科室章"
                       className="pointer-events-none absolute opacity-90"
                       style={{
-                        width: '30mm',
-                        height: '40mm',
+                        width: '40mm',
+                        height: '30mm',
                         maxWidth: 'none',
                         maxHeight: 'none',
                         objectFit: 'contain',

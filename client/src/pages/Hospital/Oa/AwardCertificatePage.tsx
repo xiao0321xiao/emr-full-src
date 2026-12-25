@@ -74,21 +74,23 @@ const AWARD_CSS = `
 .aw-recip{display:flex;align-items:flex-end;padding-left:3mm;}
 .aw-name{display:inline-block;min-width:50mm;padding:0 2mm .8mm;border-bottom:.4mm solid #7A3000;text-align:center;font-size:6mm;font-weight:700;color:#3A0C00;}
 .aw-suffix{margin-left:2mm;font-size:5.6mm;}
-.aw-para{margin-top:3.2mm;font-size:5.2mm;line-height:1.75;text-align:justify;}
+.aw-para{margin-top:3.2mm;font-size:5.2mm;line-height:1.75;text-align:justify;text-indent:2em;}
 .aw-honor{margin:2.4mm 0 1.6mm;text-align:center;font-family:"SimHei","黑体",sans-serif;font-weight:700;color:#E10012;line-height:1.08;letter-spacing:.16em;}
-.aw-foot{display:block;margin-top:auto;}
+.aw-foot{display:block;margin-top:auto;padding-right:1mm;}
 .aw-cheer{margin:2.4mm 0 0 7mm;font-size:5.2mm;line-height:1.6;}
-.aw-sign{width:100mm;margin-left:auto;}
-.aw-org-line{display:flex;align-items:center;gap:2mm;}
-.aw-org-text{width:78mm;flex:0 0 auto;display:flex;justify-content:space-between;}
-.aw-org-cn{font-family:"SimHei","黑体",sans-serif;font-size:5.8mm;font-weight:700;color:#2D0A00;}
-.aw-org-en{font-family:"Times New Roman",Georgia,serif;font-size:2.2mm;color:#2D0A00;text-transform:uppercase;}
-.aw-rule{flex:1 1 auto;min-width:5mm;display:flex;flex-direction:column;gap:.45mm;}
-.aw-rule b{display:block;height:.85mm;border-radius:.45mm;background:linear-gradient(90deg,rgba(196,140,44,.18),#C48C2C);}
-.aw-rule b:nth-child(2){height:.5mm;}
+.aw-sign{width:116mm;margin-left:auto;padding:1.2mm 0 0;}
+.aw-org-line{display:flex;align-items:center;gap:2.4mm;}
+.aw-org-text{width:84mm;flex:0 0 auto;display:flex;justify-content:space-between;}
+.aw-org-cn{font-family:"SimHei","黑体",sans-serif;font-size:5.9mm;font-weight:700;color:#4A1000;}
+.aw-org-en{font-family:"Times New Roman",Georgia,serif;font-size:2.1mm;color:#6B3410;text-transform:uppercase;letter-spacing:.02em;}
+.aw-enline{margin-top:2.4mm;}
+.aw-enline .aw-org-text{width:84mm;}
+.aw-rule{flex:1 1 auto;min-width:6mm;display:flex;flex-direction:column;gap:.5mm;}
+.aw-rule b{display:block;height:.9mm;border-radius:.45mm;background:linear-gradient(90deg,rgba(196,140,44,.12),#C48C2C);}
+.aw-rule b:nth-child(2){height:.52mm;}
 .aw-rule b:nth-child(3){height:.26mm;}
 .aw-rule-r{transform:scaleX(-1);}
-.aw-date{margin:1.9mm 0;text-align:center;font-size:4.8mm;color:#2D0A00;}
+.aw-date{margin-top:3mm;text-align:center;font-family:"KaiTi","STKaiti",serif;font-size:5mm;color:#4A1000;letter-spacing:.08em;}
 `;
 
 function buildCertificateHtml(state: AwardState, bgUrl: string): string {
@@ -126,12 +128,12 @@ function buildCertificateHtml(state: AwardState, bgUrl: string): string {
       '<span class="aw-org-text aw-org-cn">' + spreadChars(orgCn) + '</span>' +
       ruleR(3) + '</div>',
   );
-  parts.push('<div class="aw-date">' + esc(state.dateText || '') + '</div>');
   parts.push(
-    '<div class="aw-org-line">' + rule(2) +
+    '<div class="aw-org-line aw-enline">' + rule(2) +
       '<span class="aw-org-text aw-org-en">' + spreadChars(orgEn) + '</span>' +
       ruleR(2) + '</div>',
   );
+  parts.push('<div class="aw-date">' + esc(state.dateText || '') + '</div>');
   parts.push('</div>');
   parts.push('</div>');
 

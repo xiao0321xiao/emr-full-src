@@ -570,6 +570,31 @@ async function fetchAndParse(): Promise<DiagnosisEntry[]> {
   return mapDiagnosis(raw as RawDiagnosisItem[]);
 }
 
+/** 诊断字典里维护的自定义诊断（带院内自编码），一并进选择器 */
+async function fetchCustomDiagnoses(): Promise<DiagnosisEntry[]> {
+  try {
+    const res = await axiosForBackend.get('/api/clinic/custom-diagnoses', { timeout: 15000 });
+    const payload = res?.data;
+    const list = Array.isArray(payload?.items)
+      ? payload.items
+      : Array.isArray(payload?.data)
+        ? payload.data
+        : Array.isArray(payload)
+          ? payload
+          : [];
+    const out: DiagnosisEntry[] = [];
+    const seen = new Set<string>();
+    list.forEach((item: { name?: string; code?: string }) => {
+      const name = String(item?.name || '').trim();
+      if (!name || seen.has(name)) return;
+      seen.add(name);
+      out.push({ code: String(item?.code || '').trim(), name, chapter: '自定义诊断', level: '自定义' });
+    });
+    return out;
+  } catch {
+    return [];
+  }
+}
 /**
  * 加载 ICD-10 诊断数据（Promise，内部缓存，重复调用不重复 fetch）
  */
@@ -579,11 +604,19 @@ export function loadDiagnosisData(): Promise<DiagnosisEntry[]> {
 
   if (loadingPromise) return loadingPromise;
 
-  loadingPromise = fetchAndParse()
-    .then((data) => {
-      cache.set('icd10-nhsa', data);
+  loadingPromise = Promise.all([fetchAndParse(), fetchCustomDiagnoses()])
+    .then(([data, customs]) => {
+      const merged = data.slice();
+      const names = new Set(merged.map((d) => d.name));
+      customs.forEach((c) => {
+        if (!names.has(c.name)) {
+          names.add(c.name);
+          merged.push(c);
+        }
+      });
+      cache.set('icd10-nhsa', merged);
       loadingPromise = null;
-      return data;
+      return merged;
     })
     .catch((err) => {
       loadingPromise = null;
