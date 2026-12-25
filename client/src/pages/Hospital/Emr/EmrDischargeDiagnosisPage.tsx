@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   Save,
@@ -34,16 +34,13 @@ import { type Patient } from '@client/src/data/patients';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import {
-  buildDocumentHeaderHtml,
   DOCUMENT_HEADER_CSS,
 } from '@client/src/components/print/DocumentPrintHeader';
 import { escapePrintHtml, printDocument } from './utils/print-utils';
-import { formatDiagnosisNumbered, splitDiagnosisEntries } from '@client/src/utils/diagnosis-text';
-import { useCustomDiagnoses } from '@client/src/hooks/use-custom-diagnoses';
 import { useEmrPatientSafe } from './EmrPatientContext';
-import hospitalSeal from '@client/src/assets/business-seal.png';
+import hospitalSeal from '@client/src/assets/business-seal.gif';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { Image } from '@client/src/components/ui/image';
+import deptSealPsych from '@client/src/assets/hospital/dept-seals/psych-1.png';
 
 const STORAGE_KEY = 'emr_discharge_diagnosis';
 const DEFAULT_HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
@@ -162,7 +159,7 @@ function buildEmpty(patient: Patient | null): DiagnosisData {
     inpatientNo: patient?.inpatientNo || '',
     admissionAt: patient?.admissionDate || '',
     dischargeAt: patient?.dischargeDate || '',
-    diagnosis: formatDiagnosisNumbered(patient?.diagnosis),
+    diagnosis: patient?.diagnosis || '',
     advice: DEFAULT_ADVICE,
     doctorName: '',
     issueDate: formatIssueDate(),
@@ -181,35 +178,13 @@ function cleanDxText(value?: string): string {
     .trim();
 }
 
-/** 出院医嘱等自由文本逐行加「1. 2. 3.」序号；已有旧序号先去掉，避免重复。 */
+/** 出院诊断、出院医嘱逐行加「1. 2. 3.」序号；已有旧序号先去掉，避免重复。 */
 function withSerialNumbers(value?: string): string {
   const lines = cleanDxText(value)
     .split('\n')
     .map((line) => line.replace(/^\s*\d+\s*[.、)]\s*/, '').trim())
     .filter(Boolean);
   return lines.map((line, i) => `${i + 1}. ${line}`).join('\n');
-}
-
-/**
- * 出院诊断：每个疾病单独一行并加序号。
- * 历史上多个疾病可能用顿号串成一行（如 A、B、C），这里一并拆开逐条编号。
- */
-/**
- * 出院诊断逐条编号；withIcd 为真时在每条诊断后面用括号带出疾病 ICD 编码，
- * 例如「1. 欠操综合症（JB9178）」。
- */
-function numberedDiagnosisWithIcd(
-  value: string | undefined,
-  codes: Map<string, string>,
-  withIcd: boolean,
-): string {
-  const entries = splitDiagnosisEntries(cleanDxText(value));
-  return entries
-    .map((item, i) => {
-      const code = withIcd ? codes.get(item.replace(/\s+/g, '')) : undefined;
-      return `${i + 1}. ${item}${code ? `（${code}）` : ''}`;
-    })
-    .join('\n');
 }
 
 export default function EmrDischargeDiagnosisPage() {
@@ -231,19 +206,7 @@ export default function EmrDischargeDiagnosisPage() {
   const [form, setForm] = useState<DiagnosisData>(() => buildEmpty(null));
   const [preview, setPreview] = useState(true);
   const [sealOn, setSealOn] = useState(true);
-  /* 诊断后面是否带疾病 ICD 编码（括号形式），按钮控制 */
-  const [showIcd, setShowIcd] = useState(false);
-  /* 诊断名称 → ICD 编码：取自自定义诊断字典（内置 ICD 只读库不在其中） */
-  const { data: customDiagnoses } = useCustomDiagnoses();
-  const icdCodeMap = useMemo(() => {
-    const map = new Map<string, string>();
-    (customDiagnoses || []).forEach((d) => {
-      const name = String(d.name || '').replace(/\s+/g, '');
-      const code = String(d.code || '').trim();
-      if (name && code) map.set(name, code);
-    });
-    return map;
-  }, [customDiagnoses]);
+  const [deptSealOn, setDeptSealOn] = useState(true);
   const [rangeOpen, setRangeOpen] = useState(false);
   const [rangeAdm, setRangeAdm] = useState('');
   const [rangeDis, setRangeDis] = useState('');
@@ -325,11 +288,10 @@ export default function EmrDischargeDiagnosisPage() {
         inpatientNo: pickSaved('inpatientNo'),
         admissionAt: pickSaved('admissionAt'),
         dischargeAt: pickSaved('dischargeAt'),
-        diagnosis: formatDiagnosisNumbered(
+        diagnosis:
           (typeof savedRaw.diagnosis === 'string' && savedRaw.diagnosis.trim()) ||
-            (typeof savedRaw.content === 'string' && savedRaw.content.trim()) ||
-            base.diagnosis
-        ),
+          (typeof savedRaw.content === 'string' && savedRaw.content.trim()) ||
+          base.diagnosis,
         advice: pickSaved('advice') || base.advice,
         doctorName: pickSaved('doctorName') || currentDoctorName,
         issueDate: pickSaved('issueDate') || base.issueDate,
@@ -401,13 +363,15 @@ export default function EmrDischargeDiagnosisPage() {
     const enName = hospitalEnName || DEFAULT_HOSPITAL_EN;
     const emblemUrl = new URL(nailongEmblem, window.location.href).href;
     const sealUrl = new URL(hospitalSeal, window.location.href).href;
-    const headerHtml = buildDocumentHeaderHtml({
-      hospitalName: name,
-      hospitalEnName: enName,
-      title: '疾病诊断书',
-      showDivider: false,
-      emblemUrl,
-    });
+    const deptSealUrl = new URL(deptSealPsych, window.location.href).href;
+    /* 表头：院徽绝对定位在左侧，院名与院名英文按整页居中，避免院徽占位把院名挤偏 */
+    const headerHtml = `
+<div class="dx-head">
+  <div class="dx-head-emblem"><img src="${emblemUrl}" alt="院徽" /></div>
+  <div class="dx-head-name">${escapePrintHtml(name)}</div>
+  <div class="dx-head-en">${escapePrintHtml(enName)}</div>
+  <div class="dx-head-title">疾病诊断书</div>
+</div>`;
     return `<!DOCTYPE html>
 <html><head><meta charset="utf-8"><title>疾病诊断书</title>
 <style>
@@ -415,6 +379,12 @@ export default function EmrDischargeDiagnosisPage() {
   html, body { margin: 0; padding: 0; }
   body { font-family: "SimSun", "宋体", serif; color: #000; font-size: 15px; line-height: 1.55; }
   ${DOCUMENT_HEADER_CSS}
+  .dx-head { position: relative; text-align: center; padding: 0 0 2mm; }
+  .dx-head-emblem { position: absolute; left: 0; top: 0.5mm; width: 20mm; height: 20mm; }
+  .dx-head-emblem img { width: 20mm; height: 20mm; object-fit: contain; display: block; }
+  .dx-head-name { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 26px; font-weight: 700; line-height: 1.25; white-space: nowrap; text-align: center; }
+  .dx-head-en { font-family: Georgia, "Times New Roman", serif; font-size: 9pt; margin-top: 1.5mm; white-space: nowrap; text-align: center; }
+  .dx-head-title { font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 20px; font-weight: 700; letter-spacing: 0.12em; margin-top: 3mm; text-align: center; }
   .dx-sheet { width: 100%; margin: 0 auto; min-height: 270mm; display: flex; flex-direction: column; }
   .dx-receipt { text-align: right; font-size: 15px; letter-spacing: 0.08em; margin: 3mm 0 2mm; }
   .dx-table { width: 100%; border-collapse: collapse; table-layout: fixed; border: 1.5px solid #000; }
@@ -435,7 +405,8 @@ export default function EmrDischargeDiagnosisPage() {
   .dx-issue-inner { position: relative; z-index: 2; display: inline-block; }
   .dx-doctor-sign { position: relative; z-index: 2; display: flex; align-items: center; width: 100%; }
   .dx-doctor-text { position: relative; z-index: 2; }
-  .dx-seal { position: absolute; width: 40mm !important; height: 40mm !important; max-width: none !important; max-height: none !important; left: 50%; top: 50%; transform: translate(-50%, -50%); margin: 0; opacity: 0.9; pointer-events: none; object-fit: contain; z-index: 0; }
+  .dx-seal { position: absolute; width: 42mm !important; height: 42mm !important; max-width: none !important; max-height: none !important; left: 85%; right: auto; bottom: -15.7mm; top: auto; transform: translateX(-50%); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 0; }
+  .dx-dept-seal { position: absolute; width: 36mm !important; height: 26mm !important; max-width: none !important; max-height: none !important; left: 35%; right: auto; bottom: -13mm; top: auto; transform: translateX(-50%) rotate(-8deg); opacity: 0.92; pointer-events: none; object-fit: contain; z-index: 1; }
   .dx-foot { margin-top: auto; padding-top: 6mm; text-align: center; font-size: 12px; color: #333; letter-spacing: 0.25em; }
 </style></head><body>
 <div class="dx-sheet">
@@ -464,20 +435,19 @@ export default function EmrDischargeDiagnosisPage() {
     </tr>
     <tr>
       <td colspan="10" class="dx-body-cell">
-        <div class="dx-line">出院诊断：${escapePrintHtml(numberedDiagnosisWithIcd(form.diagnosis, icdCodeMap, showIcd))}</div>
-        <div class="dx-line" style="margin-top:5mm;">出院医嘱：${escapePrintHtml(withSerialNumbers(form.advice))}</div>
+        <div class="dx-line">出院诊断：${escapePrintHtml(withSerialNumbers(form.diagnosis))}</div>
+        <div class="dx-line" style="margin-top:2.5mm;">出院医嘱：${escapePrintHtml(withSerialNumbers(form.advice))}</div>
       </td>
     </tr>
     <tr class="dx-sign-row">
       <td colspan="10" style="padding:0;position:relative;">
+        ${sealOn ? `<img class="dx-seal" src="${sealUrl}" alt="业务专用章" />` : ''}
+        ${deptSealOn ? `<img class="dx-dept-seal" src="${deptSealUrl}" alt="科室章" />` : ''}
         <div style="position:relative;z-index:2;display:grid;grid-template-columns:20% 30% 20% 30%;min-height:36px;line-height:1.55;">
           <div style="border-right:1.5px solid #000;display:flex;align-items:center;justify-content:center;padding:2.35mm 2mm;">科医生</div>
           <div class="dx-doctor-cell" style="border-right:1.5px solid #000;display:flex;align-items:center;padding:2.35mm 3mm;"><span class="dx-doctor-sign"><span class="dx-doctor-text">${escapePrintHtml(form.doctorName)}</span></span></div>
           <div style="border-right:1.5px solid #000;display:flex;align-items:center;justify-content:center;padding:2.35mm 2mm;">签发日期</div>
-          <div class="dx-issue-cell" style="display:flex;align-items:center;justify-content:center;padding:2.35mm 2mm;">
-            ${sealOn ? `<img class="dx-seal" src="${sealUrl}" alt="业务专用章" />` : ''}
-            <span class="dx-issue-inner">${escapePrintHtml(dateOnlyCn(form.issueDate))}</span>
-          </div>
+          <div class="dx-issue-cell" style="display:flex;align-items:center;justify-content:center;padding:2.35mm 2mm;"><span class="dx-issue-inner">${escapePrintHtml(dateOnlyCn(form.issueDate))}</span></div>
         </div>
       </td>
     </tr>
@@ -572,11 +542,11 @@ export default function EmrDischargeDiagnosisPage() {
               <Button
                 variant="outline"
                 size="sm"
-                onClick={() => setShowIcd((v) => !v)}
-                className={showIcd ? 'border-sky-300 text-sky-600' : 'text-slate-500'}
-                title="打开后出院诊断后面用括号显示疾病 ICD 编码，预览、打印、导出图片同步"
+                onClick={() => setDeptSealOn((v) => !v)}
+                className={deptSealOn ? 'border-rose-300 text-rose-600' : 'text-slate-500'}
+                title="控制预览、打印和导出图片时是否加盖科室公章"
               >
-                {showIcd ? 'ICD编码：显示' : 'ICD编码：隐藏'}
+                {deptSealOn ? '科室章：开' : '科室章：关'}
               </Button>
               <Button variant="outline" size="sm" onClick={save}>
                 <Save className="w-4 h-4 mr-1" />保存
@@ -607,21 +577,17 @@ export default function EmrDischargeDiagnosisPage() {
             fontWeight: 400,
           }}
         >
-          <div style={{ textAlign: 'center' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '12px' }}>
-              <Image
-                src={nailongEmblem}
-                alt="院徽"
-                style={{ width: '64px', height: '64px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
-              />
-              <div style={{ textAlign: 'center' }}>
-                <div style={{ fontSize: '32px', fontWeight: 'bold', lineHeight: 1.2, color: '#000' }}>{hospitalName}</div>
-                <div style={{ fontSize: '15px', letterSpacing: '0px', color: '#000', marginTop: '4px', fontFamily: "Georgia, 'Times New Roman', serif" }}>
-                  {hospitalEnName}
-                </div>
-              </div>
+          <div style={{ textAlign: 'center', position: 'relative' }}>
+            <img
+              src={nailongEmblem}
+              alt="院徽"
+              style={{ position: 'absolute', left: 0, top: '50%', transform: 'translateY(-50%)', width: '64px', height: '64px', borderRadius: '50%', objectFit: 'cover' }}
+            />
+            <div style={{ fontSize: '32px', fontWeight: 'bold', lineHeight: 1.2, color: '#000', textAlign: 'center' }}>{hospitalName}</div>
+            <div style={{ fontSize: '15px', letterSpacing: '0px', color: '#000', marginTop: '4px', textAlign: 'center', fontFamily: "Georgia, 'Times New Roman', serif" }}>
+              {hospitalEnName}
             </div>
-            <div style={{ fontSize: '21px', fontWeight: 'bold', letterSpacing: '0.1em', marginTop: '10px', color: '#000' }}>疾病诊断书</div>
+            <div style={{ fontSize: '21px', fontWeight: 'bold', letterSpacing: '0.1em', marginTop: '10px', color: '#000', textAlign: 'center' }}>疾病诊断书</div>
           </div>
 
           <style>{`
@@ -732,17 +698,17 @@ export default function EmrDischargeDiagnosisPage() {
                     <div className="flex items-start gap-0">
                       <div className="shrink-0 pt-[1px]">出院诊断：</div>
                       {preview ? (
-                        <span className="min-w-0 flex-1 whitespace-pre-wrap">{numberedDiagnosisWithIcd(form.diagnosis, icdCodeMap, showIcd)}</span>
+                        <span className="min-w-0 flex-1 whitespace-pre-wrap">{withSerialNumbers(form.diagnosis)}</span>
                       ) : (
                         <>
-                          <textarea value={form.diagnosis} onChange={(e) => update('diagnosis', e.target.value)} rows={5} placeholder="在冒号后直接输入，或点右侧“选诊断”" className="min-h-[110px] min-w-0 flex-1 resize-y bg-transparent px-1 text-[14px] leading-[2] outline-none" />
+                          <textarea value={form.diagnosis} onChange={(e) => update('diagnosis', e.target.value)} rows={3} placeholder="在冒号后直接输入，或点右侧“选诊断”" className="min-h-[66px] min-w-0 flex-1 resize-y bg-transparent px-1 text-[14px] leading-[2] outline-none" />
                           <button type="button" onClick={() => setDiagnosisPickerOpen(true)} className="ml-1 mt-[2px] inline-flex shrink-0 items-center gap-1 rounded border border-slate-300 bg-white px-2 py-[3px] text-[12px] text-slate-600 hover:border-slate-400 hover:text-slate-900">
                             <Stethoscope className="h-3.5 w-3.5" /> 选诊断
                           </button>
                         </>
                       )}
                     </div>
-                    <div className="mt-[16px] flex items-start gap-0">
+                    <div className="mt-[8px] flex items-start gap-0">
                       <span className="shrink-0 pt-[1px]">出院医嘱：</span>
                       {preview ? (
                         <span className="min-w-0 flex-1 whitespace-pre-wrap">{withSerialNumbers(form.advice)}</span>
@@ -904,29 +870,6 @@ export default function EmrDischargeDiagnosisPage() {
                 </td>
                 <td colSpan={2} className="text-center align-middle" style={{ height: 40, padding: '2px 6px', fontSize: 15 }}>签发日期</td>
                 <td colSpan={2} className="relative text-center align-middle" style={{ height: 40, padding: '2px 6px', fontSize: 15, overflow: 'visible' }}>
-                  {/* 印章：正盖在这一栏的正中央（水平、垂直都居中） */}
-                  {sealOn && (
-                    <img
-                      src={hospitalSeal}
-                      alt="业务专用章"
-                      aria-hidden="true"
-                      style={{
-                        position: 'absolute',
-                        width: '40mm',
-                        height: '40mm',
-                        maxWidth: 'none',
-                        maxHeight: 'none',
-                        objectFit: 'contain',
-                        left: '50%',
-                        top: '50%',
-                        transform: 'translate(-50%, -50%)',
-                        opacity: 0.9,
-                        pointerEvents: 'none',
-                        zIndex: 0,
-                        display: 'block',
-                      }}
-                    />
-                  )}
                   <span className="relative z-10 inline-block w-full">
                     {preview ? (
                       <span className="whitespace-nowrap">{dateOnlyCn(form.issueDate)}</span>
@@ -943,6 +886,47 @@ export default function EmrDischargeDiagnosisPage() {
               </tr>
             </tbody>
           </table>
+          {/* 印章挂到整张表格上定位（和打印版一致，按表宽 85.5% 落点），不再依赖单元格做相对定位 */}
+          {deptSealOn && (
+            <img
+              src={deptSealPsych}
+              alt="科室章"
+              className="pointer-events-none absolute opacity-90"
+              style={{
+                width: '40mm',
+                height: '29mm',
+                maxWidth: 'none',
+                maxHeight: 'none',
+                objectFit: 'contain',
+                left: '35%',
+                right: 'auto',
+                top: 'auto',
+                bottom: '-13mm',
+                transform: 'translateX(-50%) rotate(-8deg)',
+                zIndex: 2,
+              }}
+            />
+          )}
+          {sealOn && (
+            <img
+              src={hospitalSeal}
+              alt="业务专用章"
+              className="pointer-events-none absolute opacity-90"
+              style={{
+                width: '40mm',
+                height: '40mm',
+                maxWidth: 'none',
+                maxHeight: 'none',
+                objectFit: 'contain',
+                left: '85%',
+                right: 'auto',
+                top: 'auto',
+                bottom: '-14.7mm',
+                transform: 'translateX(-50%)',
+                zIndex: 1,
+              }}
+            />
+          )}
           </div>
           <div className="mt-auto pt-4 text-center text-[12px] tracking-[0.25em] text-slate-700">第 1 页</div>
         </div>
@@ -1022,6 +1006,8 @@ export default function EmrDischargeDiagnosisPage() {
     </div>
   );
 }
+
+
 
 
 
