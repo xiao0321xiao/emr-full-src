@@ -1,0 +1,92 @@
+{
+  "input_rows": 112405,
+  "active_rows": 99737,
+  "excluded_status": {
+    "TRIAL": 5436,
+    "DEPRECATED": 5008,
+    "DISCOURAGED": 2224
+  },
+  "fields": {
+    "property": {
+      "denominator_non_empty": 99737,
+      "translated": 88148,
+      "coverage_pct": 88.38,
+      "untranslated_count": 11589,
+      "untranslated_top": null,
+      "missed_sample": [
+        "-",
+        "-",
+        "-",
+        "-",
+        "-"
+      ]
+    },
+    "time": {
+      "denominator_non_empty": 99737,
+      "translated": 99624,
+      "coverage_pct": 99.89,
+      "untranslated_count": 113,
+      "untranslated_top": null,
+      "missed_sample": [
+        "Episode",
+        "2M",
+        "Episode",
+        "Episode",
+        "Episode"
+      ]
+    },
+    "system": {
+      "denominator_non_empty": 99737,
+      "translated": 77805,
+      "coverage_pct": 78.01,
+      "untranslated_count": 21932,
+      "untranslated_top": null,
+      "missed_sample": [
+        "EMS unit",
+        "EMS unit",
+        "EMS unit",
+        "EMS unit",
+        "Ser/Plas^BPU"
+      ]
+    },
+    "scale": {
+      "denominator_non_empty": 99737,
+      "translated": 99737,
+      "coverage_pct": 100.0,
+      "untranslated_count": 0,
+      "untranslated_top": null,
+      "missed_sample": []
+    },
+    "method": {
+      "denominator_non_empty": 56151,
+      "translated": 27345,
+      "coverage_pct": 48.7,
+      "untranslated_count": 28806,
+      "untranslated_top": null,
+      "missed_sample": [
+        "PNDS",
+        "Hospice care",
+        "Targeted gene mutation analysis",
+        "Targeted gene mutation analysis",
+        "Targeted gene mutation analysis"
+      ]
+    },
+    "loincClass": {
+      "denominator_non_empty": 99737,
+      "translated": 90268,
+      "coverage_pct": 90.51,
+      "untranslated_count": 9469,
+      "untranslated_top": null,
+      "missed_sample": [
+        "SPEC",
+        "UA",
+        "SURG",
+        "SURG",
+        "SURG"
+      ]
+    }
+  },
+  "size_bytes": 45505526,
+  "gzip_size_bytes": 3934777,
+  "glucose_matches": 977
+}

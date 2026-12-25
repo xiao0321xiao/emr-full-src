@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="440" viewBox="0 0 600 440">
+  <ellipse cx="300" cy="220" rx="272" ry="188" fill="none" stroke="#FE3838" stroke-width="13"/>
+  <defs>
+    <path id="arcTop" d="M 89,202 A 213,129 0 0 1 511,202" fill="none"/>
+    <path id="arcBot" d="M 44,220 A 256,175 0 0 0 556,220" fill="none"/>
+  </defs>
+  <text font-family="SimHei, 黑体, SimSun, 宋体, sans-serif" font-weight="bold" font-size="44" fill="#FE3838" textLength="486" lengthAdjust="spacing">
+    <textPath href="#arcTop" startOffset="50%" text-anchor="middle">奶龙国奶蛙市第一人民医院</textPath>
+  </text>
+  <text font-family="SimHei, 黑体, SimSun, 宋体, sans-serif" font-weight="bold" font-size="56" fill="#FE3838" x="300" y="238" text-anchor="middle">临床心理四病区</text>
+  <text font-family="Arial, Helvetica, sans-serif" font-weight="bold" font-size="22" fill="#FE3838">
+    <textPath href="#arcBot" startOffset="50%" text-anchor="middle">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</textPath>
+  </text>
+</svg>

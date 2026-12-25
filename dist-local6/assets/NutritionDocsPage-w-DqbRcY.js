@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-DRRj95B2.js";import{Jl as t}from"./index-CNI8oxKa.js";var n=t();function r(){return n.jsx(e,{title:`临床营养文书`,docIds:[196,197],basePath:`/hospital/nutrition/docs`,showCategoryTabs:!1})}export{r as default};

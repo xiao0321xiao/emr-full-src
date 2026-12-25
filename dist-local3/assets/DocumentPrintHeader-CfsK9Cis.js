@@ -1,0 +1,29 @@
+import{Jl as e,_t as t,au as n,du as r}from"./index-BFtlg5fH.js";var i=r(n()),a=e(),o=`奶龙国奶蛙市第一人民医院`,s=`NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL`,c=370;function l(e){let t=[];for(let n of e)t.push(n);return t}function u({hospitalName:e=o,hospitalEnName:n=s,title:r,titleEn:u,showDivider:d=!0,emblemUrl:f,className:p=``,emblemMode:m=`fixed`,nameRowScale:h=1}){let g=`doc-print-header `+p;l(e),i.useRef(null);let _=i.useRef(null),v=i.useRef(null),y=i.useRef(null),[b,x]=i.useState(1),[S,C]=i.useState(1);i.useEffect(()=>{if(!_.current)return;let e=_.current.scrollWidth;e>0&&x(Math.min(1,c/e))},[e,n]),i.useEffect(()=>{if(!v.current||!y.current)return;let e=v.current.getBoundingClientRect().width,t=y.current.getBoundingClientRect().width;e>0&&t>0&&t!==e&&C(e/t)},[r,u]);let w=g+` is-ready`;return a.jsxs(`div`,{className:w,style:{width:`100%`},children:[a.jsx(`img`,{src:t,alt:`${e}院徽与院名`,style:{display:`block`,width:`calc(100% - 120px)`,maxWidth:`540px`,height:`auto`,aspectRatio:`689 / 85`,objectFit:`contain`,margin:`0 auto`}}),a.jsxs(`div`,{className:`doc-record-title-wrap`,children:[a.jsx(`div`,{ref:v,className:`doc-record-title`,"data-role":`cn-title`,children:r}),u&&a.jsx(`div`,{ref:y,className:`doc-record-title-en`,"data-role":`en-title`,style:{transform:`scaleX(${S})`},children:u})]}),d&&a.jsx(`div`,{className:`doc-header-divider`,style:{width:`100%`,height:2,margin:`12px 0 0`,background:`#1f2937`,display:`block`}})]})}function d(e){let{hospitalName:n=o,hospitalEnName:r=s,title:i,titleEn:a,showDivider:c=!0,emblemUrl:u,className:d=``,emblemMode:f=`fixed`,nameRowScale:p=1}=e,m=`doc-print-header `+d;l(n).map(e=>`<span>${e}</span>`).join(``),l(r??``).map(e=>`<span style="display:inline-block">${e===` `?`&nbsp;`:e}</span>`).join(``);let h=a?`<div class="doc-record-title-en" data-role="en-title">${a}</div>`:``;return`
+<div class="${m} is-ready" style="width:100%;display:block;visibility:visible;opacity:1;" data-emblem-mode="${f}" data-name-row-scale="${p}" data-measured="true">
+  <img src="${t}" alt="医院院徽与院名" style="display:block;width:calc(100% - 120px);max-width:540px;height:auto;aspect-ratio:689/85;object-fit:contain;margin:0 auto;" />
+  <div class="doc-record-title-wrap">
+    <div class="doc-record-title" data-role="cn-title">${i}</div>
+    ${h}
+  </div>
+  ${c?`<div class="doc-header-divider" style="width:100%;height:2px;margin:12px 0 0;background:#1f2937;display:block;"></div>`:``}
+</div>`}var f=`
+.doc-print-header { width: 100%; margin: 0 0 16px; page-break-after: avoid; break-after: avoid; box-sizing: border-box; transition: none !important; }
+.doc-print-header .doc-header-divider { display: block; height: 2px; background: #1f2937; margin: 12px 0 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.doc-print-header .doc-header-row-wrap { width: 100%; display: flex; justify-content: center; overflow: visible; visibility: visible; opacity: 1; transition: none !important; }
+.doc-print-header .doc-header-row { position: relative; display: flex; align-items: center; justify-content: center; gap: 0; width: ${c}px; margin: 0 auto 4px; transition: none !important; }
+.doc-print-header .doc-emblem-wrap { position: absolute; left: -72px; top: 50%; transform: translateY(-50%); flex-shrink: 0; display: flex; align-items: center; overflow: visible; visibility: visible; opacity: 1; transition: none !important; filter: none; }
+.doc-print-header .doc-hospital-emblem { width: 64px; height: 64px; max-width: none !important; border-radius: 50%; object-fit: contain; flex-shrink: 0; display: block; background: transparent; transition: none !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.doc-print-header .print-emblem-visible { display: block !important; visibility: visible !important; opacity: 1 !important; }
+@media print {
+  .doc-print-header .doc-emblem-wrap { display: flex !important; align-items: center !important; visibility: visible !important; opacity: 1 !important; overflow: visible !important; }
+  .doc-print-header .doc-hospital-emblem { display: block !important; visibility: visible !important; opacity: 1 !important; -webkit-print-color-adjust: exact !important; print-color-adjust: exact !important; }
+  .doc-print-header .print-emblem-visible { display: block !important; visibility: visible !important; opacity: 1 !important; }
+}
+.doc-print-header .doc-hospital-names { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; flex: 0 0 auto; min-width: 0; width: ${c}px; transition: none !important; }
+.doc-print-header .doc-hospital-name-cn { display: flex; justify-content: space-between; align-items: center; font-family: "SimHei", "黑体", "STHeiti", sans-serif; font-size: 30px; font-weight: 700; color: #000; line-height: 1.2; letter-spacing: normal; white-space: nowrap; width: ${c}px; transition: none !important; }
+.doc-print-header .doc-hospital-name-cn > span { display: inline-block; flex: 0 0 auto; }
+.doc-print-header .doc-hospital-name-en { display: block; width: ${c}px; max-width: ${c}px; margin: 0 auto; text-align: center; font-size: 9.5pt; color: #000; font-family: "Times New Roman", Georgia, serif; line-height: 1.2; white-space: nowrap; letter-spacing: 0; transform-origin: center center; transition: none !important; }
+.doc-print-header .doc-record-title-wrap { display: flex; flex-direction: column; align-items: center; margin-top: 6px; }
+.doc-print-header .doc-record-title { display: inline-block; font-size: 16pt; font-weight: bold; color: #000; font-family: "SimHei", "黑体", "STHeiti", sans-serif; line-height: 1.3; text-align: center; letter-spacing: normal; white-space: nowrap; }
+.doc-print-header .doc-record-title-en { display: block; font-size: 8pt; color: #000; margin-top: 4px; font-family: Georgia, serif; line-height: 1.3; text-align: center; letter-spacing: normal; white-space: nowrap; transform-origin: center top; }
+`;export{u as n,d as r,f as t};

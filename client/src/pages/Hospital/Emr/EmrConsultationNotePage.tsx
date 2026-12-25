@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import {
   Save,
@@ -17,7 +17,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import DoctorSelect from '@client/src/components/DoctorSelect';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
-import { createProgressNote, updateProgressNote } from '@client/src/api/his';
+import { createProgressNote, updateProgressNote, listProgressNotes, deleteProgressNote } from '@client/src/api/his';
 import { formatAge } from '@shared/utils/age';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { printDocument, escapePrintHtml } from './utils/print-utils';
@@ -80,6 +80,105 @@ export default function EmrConsultationNotePage() {
   const [patient, setPatient] = useEmrPatientSafe();
   const [form, setForm] = useState<ConsultForm>(emptyForm);
   const [saving, setSaving] = useState(false);
+  /* 历史会诊记录：直接读病程记录里 noteType=consultation 的条目，
+     保证「会诊记录」页与病程册、历史病历中心看到的是同一份数据。 */
+  const [history, setHistory] = useState<
+    Array<{ id: string; noteTime: string; doctorName: string; content: string }>
+  >([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+
+  const loadHistory = useCallback(async (inpatientId?: string) => {
+    if (!inpatientId) {
+      setHistory([]);
+      return;
+    }
+    setHistoryLoading(true);
+    try {
+      const rows = await listProgressNotes(inpatientId);
+      const list = (Array.isArray(rows) ? rows : [])
+        .filter((n) => {
+          const type = String((n as { noteType?: string }).noteType || '');
+          const title = String((n as { title?: string }).title || '');
+          return type === 'consultation' || title.indexOf('会诊') >= 0;
+        })
+        .map((n) => ({
+          id: String(n.id),
+          noteTime: String((n as { noteTime?: string }).noteTime || ''),
+          doctorName: String((n as { doctorName?: string }).doctorName || ''),
+          content: String((n as { content?: string }).content || ''),
+        }))
+        .sort((a, b) => String(b.noteTime).localeCompare(String(a.noteTime)));
+      setHistory(list);
+    } catch (e) {
+      console.error(e);
+      setHistory([]);
+    } finally {
+      setHistoryLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    void loadHistory(patient?.id);
+  }, [patient?.id, loadHistory]);
+
+  /* 把病程里的会诊正文解析回表单（老记录格式不完全一致时按“会诊意见”兜底整段载入） */
+  const fillFromNote = useCallback((note: { id: string; noteTime: string; content: string }, silent = false) => {
+    const text = String(note.content || '');
+    const grab = (label: string): string => {
+      const m = text.match(new RegExp(label + '：([^\\n]*)'));
+      return m ? m[1].trim() : '';
+    };
+    const deptLine = text.match(/会诊科室：([^；\n]*)[；;]?\s*受邀会诊科室：([^。\n]*)/);
+    const brief = grab('简要病历');
+    const purpose = grab('会诊目的');
+    let conclusion = grab('会诊意见');
+    const consultDoctor = grab('会诊医师');
+    const applyDoctor = grab('申请医师');
+    if (!conclusion) {
+      const idx = text.indexOf('会诊意见');
+      conclusion = idx >= 0 ? text.slice(idx).replace(/^会诊意见[:：]?\s*/, '').trim() : text.trim();
+    }
+    setForm((prev) => ({
+      ...prev,
+      kind: prev.kind,
+      brief: brief || prev.brief,
+      purpose: purpose || prev.purpose,
+      conclusion: conclusion || prev.conclusion,
+      applyDept: deptLine ? deptLine[1].trim() : prev.applyDept,
+      consultDept: deptLine ? deptLine[2].trim() : prev.consultDept,
+      consultDoctor: consultDoctor || prev.consultDoctor,
+      applyDoctor: applyDoctor || prev.applyDoctor,
+      consultTime: String(note.noteTime || '').slice(0, 16) || prev.consultTime,
+      noteId: note.id,
+    }));
+    if (!silent) toast.success('已载入该条会诊记录，可修改后再次保存');
+  }, []);
+
+  /* 进入页面自动带出该患者最近一条会诊记录：避免整页空白，让人误以为“没有会诊记录” */
+  const autoFilledRef = useRef('');
+  useEffect(() => {
+    if (!patient?.id || !history.length) return;
+    if (autoFilledRef.current === patient.id) return;
+    autoFilledRef.current = patient.id;
+    if (form.noteId || form.brief.trim() || form.purpose.trim() || form.conclusion.trim()) return;
+    fillFromNote(history[0], true);
+  }, [history, patient?.id, form.noteId, form.brief, form.purpose, form.conclusion, fillFromNote]);
+
+  const handleDeleteHistory = useCallback(
+    async (id: string) => {
+      if (!window.confirm('确定删除这条会诊记录？病程记录中的对应条目也会一并删除。')) return;
+      try {
+        await deleteProgressNote(id);
+        setForm((prev) => (prev.noteId === id ? { ...prev, noteId: '' } : prev));
+        toast.success('会诊记录已删除');
+        await loadHistory(patient?.id);
+      } catch (e) {
+        console.error(e);
+        toast.error('删除失败，请重试');
+      }
+    },
+    [loadHistory, patient?.id],
+  );
 
   const bedNo = String((patient as unknown as { bedNo?: string })?.bedNo || '');
   const patientLine = useMemo(() => {
@@ -114,7 +213,7 @@ export default function EmrConsultationNotePage() {
       // ignore
     }
     setForm(seeded);
-  }, [patient, user?.realName]);
+  }, [patient?.id, patient?.ward, patient?.department, user?.realName]);
 
   const patch = useCallback((key: keyof ConsultForm, value: string) => {
     setForm((prev) => ({ ...prev, [key]: value } as ConsultForm));
@@ -176,6 +275,7 @@ export default function EmrConsultationNotePage() {
         return next;
       });
       toast.success('会诊记录已保存，并已回填到病程记录');
+      await loadHistory(patient.id);
     } catch (err) {
       console.error(err);
       toast.error('保存失败，请重试');
@@ -207,6 +307,11 @@ export default function EmrConsultationNotePage() {
   .cc-value { font-size: 13px; }
   .cc-block { vertical-align: top; line-height: 1.75; }
   .cc-label-block { vertical-align: top; text-align: center; font-weight: bold; padding-top: 10px; }
+  /* 三个大块按湘雅表版式撑满一页 A4，避免“连一页都填不满” */
+  .cc-brief { height: 205px; }
+  .cc-purpose { height: 150px; }
+  .cc-conclusion { height: 430px; }
+  table, tr, .cc-block { page-break-inside: avoid; }
 </style></head><body>
   <h1>${escapePrintHtml(hName)}</h1>
   <div class="cc-title-row"><span class="cc-title">会诊记录（总住院会诊）</span><span class="cc-kind">${escapePrintHtml(form.kind)}</span></div>
@@ -214,13 +319,13 @@ export default function EmrConsultationNotePage() {
     <tr>${cell('患者信息', head)}${cell('就诊病区', form.ward)}</tr>
     <tr>${cell('住院号', String(patient?.inpatientNo || patient?.patientNo || ''))}${cell('申请医生', form.applyDoctor)}</tr>
     <tr>${cell('申请科室', form.applyDept)}${cell('申请时间', form.applyTime)}</tr>
-    <tr><td class="cc-label cc-label-block">简要病历</td><td class="cc-value cc-block" colspan="3">${escapePrintHtml(
+    <tr><td class="cc-label cc-label-block">简要病历</td><td class="cc-value cc-block cc-brief" colspan="3">${escapePrintHtml(
       form.brief,
     ).replace(/\n/g, '<br/>')}</td></tr>
-    <tr><td class="cc-label cc-label-block">会诊目的</td><td class="cc-value cc-block" colspan="3">${escapePrintHtml(
+    <tr><td class="cc-label cc-label-block">会诊目的</td><td class="cc-value cc-block cc-purpose" colspan="3">${escapePrintHtml(
       form.purpose,
     ).replace(/\n/g, '<br/>')}</td></tr>
-    <tr><td class="cc-label cc-label-block">会诊结论</td><td class="cc-value cc-block" colspan="3">${escapePrintHtml(
+    <tr><td class="cc-label cc-label-block">会诊结论</td><td class="cc-value cc-block cc-conclusion" colspan="3">${escapePrintHtml(
       form.conclusion,
     ).replace(/\n/g, '<br/>')}</td></tr>
     <tr><td class="cc-label">会诊时间</td><td class="cc-value" colspan="3">${escapePrintHtml(form.consultTime)}</td></tr>
@@ -494,6 +599,57 @@ export default function EmrConsultationNotePage() {
               保存后自动生成一条「会诊记录」写回病程记录（合并成册），无需再手动补录。
             </div>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* 历史会诊记录：与病程记录同源（noteType=consultation），可载入修改或删除 */}
+      <Card>
+        <CardHeader className="pb-2">
+          <CardTitle className="text-base flex items-center gap-2">
+            <Calendar className="w-4 h-4 text-sky-600" />
+            历史会诊记录
+            {patient ? <span className="text-sm font-normal text-slate-500">（{patient.name}）</span> : null}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {!patient ? (
+            <div className="text-sm text-slate-500">请先选择患者，查看该患者的历史会诊记录。</div>
+          ) : historyLoading ? (
+            <div className="text-sm text-slate-500">正在加载…</div>
+          ) : history.length === 0 ? (
+            <div className="text-sm text-slate-500">该患者暂无可查看的会诊记录。</div>
+          ) : (
+            <div className="divide-y divide-slate-100">
+              {history.map((item, index) => (
+                <div key={item.id} className="py-2 flex items-start gap-3">
+                  <div className="w-8 shrink-0 text-xs text-slate-400 pt-1">#{history.length - index}</div>
+                  <div className="flex-1 min-w-0">
+                    <div className="text-sm text-slate-800">
+                      <span className="font-medium">{String(item.noteTime || '').slice(0, 16) || '—'}</span>
+                      <span className="text-slate-400 mx-1">·</span>
+                      <span className="text-slate-600">{item.doctorName || '—'}</span>
+                    </div>
+                    <div className="text-xs text-slate-500 mt-0.5 line-clamp-2 whitespace-pre-wrap break-words">
+                      {item.content.replace(/\n+/g, ' / ').slice(0, 160)}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Button variant="outline" size="sm" onClick={() => fillFromNote(item)}>
+                      载入
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="text-red-600 hover:text-red-700"
+                      onClick={() => void handleDeleteHistory(item.id)}
+                    >
+                      删除
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
         </CardContent>
       </Card>
     </div>

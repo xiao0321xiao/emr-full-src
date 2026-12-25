@@ -1,0 +1,1 @@
+import{au as e,du as t}from"./index-DIl3m59j.js";var n=t(e());function r(e,t){let[r,i]=n.useState(()=>{try{let n=window.localStorage.getItem(e);return n?JSON.parse(n):t}catch{return t}});return n.useEffect(()=>{try{window.localStorage.setItem(e,JSON.stringify(r))}catch{}},[e,r]),[r,i]}export{r as t};

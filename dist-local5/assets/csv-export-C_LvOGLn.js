@@ -1,0 +1,3 @@
+function e(e,t,n){let r=[t.map(e=>e.label).join(`,`),...e.map(e=>t.map(t=>{let n=e[t.key],r=n==null?``:String(n);return r.includes(`,`)||r.includes(`"`)||r.includes(`
+`)?`"${r.replace(/"/g,`""`)}"`:r}).join(`,`))].join(`
+`),i=new Blob([`﻿`+r],{type:`text/csv;charset=utf-8;`}),a=URL.createObjectURL(i),o=document.createElement(`a`);o.href=a,o.download=n,o.click(),URL.revokeObjectURL(a)}export{e as t};

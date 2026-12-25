@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   FileText,
+  FileSignature,
   CheckSquare,
   Bell,
   CalendarClock,
@@ -18,6 +19,7 @@ import { loadOaData, type OaDocument, type OaApproval, type OaNotice } from './u
 
 const quickEntries = [
   { icon: FileText, label: '公文流转', color: 'bg-blue-500', path: '/hospital/oa/document' },
+  { icon: FileSignature, label: '合同管理', color: 'bg-indigo-500', path: '/hospital/oa/contract' },
   { icon: CheckSquare, label: '审批中心', color: 'bg-emerald-500', path: '/hospital/oa/approval' },
   { icon: Bell, label: '通知公告', color: 'bg-amber-500', path: '/hospital/oa/notice' },
   { icon: CalendarClock, label: '考勤打卡', color: 'bg-purple-500', path: '/hospital/oa/attendance' },

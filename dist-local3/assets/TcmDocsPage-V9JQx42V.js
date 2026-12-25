@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-DShSsxu7.js";import{Jl as t}from"./index-BFtlg5fH.js";var n=t();function r(){return n.jsx(e,{title:`中医学文书`,docIds:[194,195],basePath:`/hospital/tcm/docs`,showCategoryTabs:!1})}export{r as default};

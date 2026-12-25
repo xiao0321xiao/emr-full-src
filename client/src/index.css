@@ -1396,3 +1396,25 @@ body:has(.patient-portal)::-webkit-scrollbar {
   height: 0 !important;
   display: none !important;
 }
+
+/* ===== 焦点样式统一：去掉浏览器默认的黑色焦点方框（新版 Chromium 会画黑+白双描边），改为柔和蓝色描边 ===== */
+button:focus,
+a:focus,
+[role="button"]:focus,
+input:focus,
+select:focus,
+textarea:focus,
+summary:focus {
+  outline: none;
+}
+
+button:focus-visible,
+a:focus-visible,
+[role="button"]:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
+  outline: 2px solid rgba(37, 99, 235, 0.45);
+  outline-offset: 2px;
+}

@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="zh">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light">
+  <link rel="icon" href="/favicon.png">
+  <title>奶龙国奶蛙市第一人民医院</title>
+  <script>
+    /* 医院系统固定浅色：平板/手机 WebView 的系统深色模式不再影响站点，
+       仅在用户显式保存过 dark 时才允许深色。 */
+    try {
+      if (localStorage.getItem('app-theme-mode') !== 'dark') {
+        document.documentElement.classList.remove('dark');
+        document.documentElement.style.colorScheme = 'light';
+      }
+    } catch (e) { /* 隐私模式下忽略 */ }
+    try {
+      window.__platform__ = JSON.parse('{}');
+    } catch (e) {
+      console.error('Failed to parse __platform__', e);
+    }
+  </script>
+  <script type="module" crossorigin src="/assets/index-CNI8oxKa.js"></script>
+  <link rel="stylesheet" crossorigin href="/assets/index-VCAYENJC.css">
+  <link rel="stylesheet" href="/local-tailwind.css?v=list-ui-20261220a">
+  <link rel="stylesheet" href="/local-responsive.css?v=list-ui-20261220a">
+</head>
+
+<body>
+  <div id="root"></div>
+</body>
+
+</html>

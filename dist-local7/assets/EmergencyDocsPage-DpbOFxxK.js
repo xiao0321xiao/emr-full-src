@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-DRRj95B2.js";import{Jl as t}from"./index-CNI8oxKa.js";var n=t();function r(){return n.jsx(e,{title:`急诊医学文书`,docIds:[178,179,180],basePath:`/hospital/emergency/docs`,showCategoryTabs:!1})}export{r as default};

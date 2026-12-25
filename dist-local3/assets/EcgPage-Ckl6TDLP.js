@@ -1,0 +1,1 @@
+import{t as e}from"./ExamModulePage-Bb0NsNFd.js";import{Jl as t}from"./index-BFtlg5fH.js";var n=t();function r(){return n.jsx(e,{requestType:`ecg`,departmentName:`心电图室`})}export{r as default};

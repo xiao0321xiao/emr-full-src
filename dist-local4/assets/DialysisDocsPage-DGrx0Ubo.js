@@ -1,0 +1,1 @@
+import{t as e}from"./CategoryDocList-D_uT_Nqx.js";import{Jl as t}from"./index-DIl3m59j.js";var n=t();function r(){return n.jsx(e,{title:`血液透析文书`,docIds:[174,175,176,177],basePath:`/hospital/dialysis/docs`,showCategoryTabs:!1})}export{r as default};
