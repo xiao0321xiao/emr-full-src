@@ -40,7 +40,7 @@ import {
 } from '@client/src/components/print/DocumentPrintHeader';
 import { escapePrintHtml, printDocument } from './utils/print-utils';
 import { useEmrPatientSafe } from './EmrPatientContext';
-import hospitalSeal from '@client/src/assets/business-seal.gif';
+import hospitalSeal from '@client/src/assets/business-seal.png';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDeptSeal, currentDeptName } from '@client/src/utils/dept-seal';
 import { loadDiagnosisData } from '@client/src/data/diagnosis-loader';
