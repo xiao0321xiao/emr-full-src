@@ -176,12 +176,14 @@ function wrapSection(title: string, text: string): Seg[] {
     out.push({ label: title, text: '' });
     return out;
   }
+  let first = true;
   raws.forEach((raw, idx) => {
     let rest = raw;
     let cap = FULL_CHARS - 2 - (idx === 0 ? textWidthEm(title) : 0); // 首行 2 字缩进（+ 标题）
     do {
       const { line, rest: next } = splitByEm(rest, Math.max(cap, 4));
-      out.push({ label: out.length === 0 ? title : undefined, text: line });
+      out.push({ label: first ? title : undefined, text: line });
+      first = false;
       rest = next;
       cap = FULL_CHARS;
     } while (rest.length > 0);
@@ -512,7 +514,7 @@ export default function EmrDischargeRecordPage() {
     css.push('.dr-cont-head{font-size:13px;line-height:30px;color:#000;border-bottom:1px solid #999;margin-bottom:2mm;}');
     css.push('.dr-info-grid{margin:2mm 0 2mm;font-size:15px;line-height:2;}');
     css.push('.dr-info-row{display:flex;justify-content:space-between;gap:10mm;}');
-    css.push(`.dr-line{text-indent:0;text-align:left;margin:0;font-size:15px;line-height:${LINE_H}px;white-space:nowrap;overflow:hidden;}`);
+    css.push(`.dr-line{text-indent:0;text-align:left;margin:0;font-size:15px;line-height:${LINE_H}px;white-space:nowrap;overflow:visible;}`);
     css.push('.dr-para-label{font-weight:700;}');
     css.push('.dr-sign{margin-top:6mm;padding-right:8%;text-align:right;font-size:15px;line-height:2;}');
     css.push('.dr-sign-box{display:inline-block;vertical-align:top;}');
@@ -895,7 +897,7 @@ export default function EmrDischargeRecordPage() {
                         fontSize: '15px',
                         lineHeight: `${LINE_H}px`,
                         whiteSpace: 'nowrap',
-                        overflow: 'hidden',
+                        overflow: 'visible',
                         textAlign: 'left',
                       }}
                     >
