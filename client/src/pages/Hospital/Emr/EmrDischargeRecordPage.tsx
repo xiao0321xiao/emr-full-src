@@ -137,12 +137,11 @@ const FOOT_H = 26;
 const HEAD_H = 118; // 院徽行 + 文书名
 const BAR_H = 34; // 姓名/病区/床号/住院号
 const INFO_H = 100; // 三行两列基本信息
-const CONT_HEAD_H = 30; // 续页重复的患者行
 const SIGN_H = 96; // 签名区 + 留白
 
 const FIRST_PAGE_LINES = Math.floor((A4_H - SHEET_PAD_Y * 2 - FOOT_H - HEAD_H - BAR_H - INFO_H) / LINE_H); // 25
-const NEXT_PAGE_LINES = Math.floor((A4_H - SHEET_PAD_Y * 2 - FOOT_H - CONT_HEAD_H) / LINE_H); // 33
-const LAST_PAGE_LINES = Math.floor((A4_H - SHEET_PAD_Y * 2 - FOOT_H - CONT_HEAD_H - SIGN_H) / LINE_H); // 30
+const NEXT_PAGE_LINES = FIRST_PAGE_LINES; // 续页同样重复整份表头，行数相同
+const LAST_PAGE_LINES = Math.floor((A4_H - SHEET_PAD_Y * 2 - FOOT_H - HEAD_H - BAR_H - INFO_H - SIGN_H) / LINE_H); // 末页要给签名区留位置
 
 type Seg = { label?: string; text: string };
 
@@ -511,7 +510,6 @@ export default function EmrDischargeRecordPage() {
     css.push('.dr-h-en{font-size:15px;margin-top:0;line-height:1.1;font-family:"Times New Roman",serif;text-align:justify;text-align-last:justify;width:100%;letter-spacing:.5px;}');
     css.push('.dr-title{text-align:center;font-size:21px;font-weight:700;letter-spacing:.1em;margin:10px 0 2mm;font-family:"SimHei","黑体",sans-serif;}');
     css.push('.dr-bar{font-size:15px;line-height:2;padding:0 0 1mm;border-bottom:1.5px solid #000;display:flex;justify-content:space-between;align-items:flex-end;gap:10mm;}');
-    css.push('.dr-cont-head{font-size:13px;line-height:30px;color:#000;border-bottom:1px solid #999;margin-bottom:2mm;}');
     css.push('.dr-info-grid{margin:2mm 0 2mm;font-size:15px;line-height:2;}');
     css.push('.dr-info-row{display:flex;justify-content:space-between;gap:10mm;}');
     css.push(`.dr-line{text-indent:0;text-align:left;margin:0;font-size:15px;line-height:${LINE_H}px;white-space:nowrap;overflow:visible;}`);
@@ -525,14 +523,6 @@ export default function EmrDischargeRecordPage() {
     css.push('body,*{-webkit-print-color-adjust:exact;print-color-adjust:exact;}');
 
     const pages = buildPages(fields);
-    const contHead = (): string => {
-      const parts: string[] = ['<div class="dr-cont-head">'];
-      parts.push('出 院 记 录（续）');
-      parts.push(`　姓名：${escapePrintHtml(patient?.name || '')}`);
-      parts.push(`　住院号：${escapePrintHtml(pNo)}`);
-      parts.push('</div>');
-      return parts.join('');
-    };
     const linesHtml = (segs: Seg[]): string => {
       const parts: string[] = [];
       segs.forEach((s) => {
@@ -548,13 +538,9 @@ export default function EmrDischargeRecordPage() {
     html.push(`<style>${css.join('')}</style></head><body>`);
     pages.forEach((segs, i) => {
       html.push('<div class="dr-sheet">');
-      if (i === 0) {
-        html.push(head.join(''));
-        html.push(bar.join(''));
-        html.push(info.join(''));
-      } else {
-        html.push(contHead());
-      }
+      html.push(head.join(''));
+      html.push(bar.join(''));
+      html.push(info.join(''));
       html.push(linesHtml(segs));
       if (i === pages.length - 1) html.push(sign.join(''));
       html.push(`<div class="dr-foot">第 ${i + 1} 页　共 ${pages.length} 页</div>`);
@@ -743,12 +729,6 @@ export default function EmrDischargeRecordPage() {
     </div>
   );
 
-  const contHeadJsx = (
-    <div style={{ fontSize: '13px', lineHeight: '30px', color: '#000', borderBottom: '1px solid #999', marginBottom: '6px' }}>
-      出 院 记 录（续）　姓名：{patient?.name || '　'}　住院号：{pNo || '　'}
-    </div>
-  );
-
   const barJsx = (
     <div style={{ borderBottom: '1.5px solid #000', paddingBottom: '4px', fontSize: '15px', lineHeight: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '10px' }}>
       <span>姓名：{patient?.name || '　'}</span>
@@ -881,13 +861,9 @@ export default function EmrDischargeRecordPage() {
           <div className="flex flex-col items-center gap-4">
             {pages.map((segs, pi) => (
               <div key={pi} className="bg-white shadow-sm" style={sheetStyle}>
-                {pi === 0 ? headJsx : contHeadJsx}
-                {pi === 0 ? (
-                  <>
-                    {barJsx}
-                    {infoJsx}
-                  </>
-                ) : null}
+                {headJsx}
+                {barJsx}
+                {infoJsx}
                 <div>
                   {segs.map((s, si) => (
                     <div

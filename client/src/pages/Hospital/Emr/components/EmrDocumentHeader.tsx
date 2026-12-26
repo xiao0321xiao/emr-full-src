@@ -337,27 +337,6 @@ export function EmrSignatureBlock({
                 <span style={{ color: '#94a3b8' }}>{dash}</span>
               )}
             </div>
-          </div>
-          <div style={rowStyle}>
-            {isDateLabel ? (
-              <span style={labelStyle}>日　　期：</span>
-            ) : (
-              <span style={labelStyle}>{dateLabel}：</span>
-            )}
-            <div style={valueStyle}>
-              <span
-                style={{
-                  whiteSpace: 'nowrap',
-                  color: '#000',
-                  fontWeight: 'normal',
-                  fontSize: 14,
-                  lineHeight: '28px',
-                  fontFamily: 'SimSun, 宋体, serif',
-                }}
-              >
-                {dateStr}
-              </span>
-            </div>
         <span style={labelStyle}>{isDateLabel ? '日　　期：' : `${dateLabel}：`}</span>
         <div style={valueStyle}>
           <span
