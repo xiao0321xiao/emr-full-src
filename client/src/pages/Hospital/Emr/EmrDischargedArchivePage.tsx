@@ -27,9 +27,15 @@ import * as hisApi from '@client/src/api/his';
 import { listDocRecords, deleteDocRecord } from '@client/src/api/emr-docs';
 import type { HisInpatient } from '@shared/api.interface';
 import { buildDocumentHeaderHtml, DOCUMENT_HEADER_CSS } from '@client/src/components/print/DocumentPrintHeader';
-import { printDocument, escapePrintHtml } from '@client/src/pages/Hospital/Emr/utils/print-utils';
+import { buildRichViewHtml } from './DocFormPage';
+import { printHtml } from '@client/src/utils/print-iframe';
+import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
+import { getHospitalName, getHospitalEnName } from '@client/src/hooks/useHospitalName';
+import { printDocument, escapePrintHtml, getPrintHeaderCss, getPrintA4Css, getPrintSignBlockCss } from '@client/src/pages/Hospital/Emr/utils/print-utils';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 
+/** 合并成册只收录这些病程类型：首次病程、日常病程、查房、会诊、术后首次病程 */
+const COURSE_TYPES = ['first_progress', 'daily', 'senior_rounding', 'consultation', 'postop_first_progress', 'post_op_first'];
 const NOTE_LABEL: Record<string, string> = {
   first_progress: '首次病程记录',
   daily: '日常病程记录',
@@ -81,7 +87,8 @@ function loadLocalDocs(patientId: string): ArchiveItem[] {
 /** 把首程、日常病程、查房记录合并成一份「病程记录（合并成册）」 */
 function buildMergedCourse(notes: any[]): ArchiveItem | null {
   if (!notes || notes.length === 0) return null;
-  const sorted = [...notes].sort((a, b) => String(a.noteTime || '').localeCompare(String(b.noteTime || '')));
+  const picked = notes.filter((n) => COURSE_TYPES.includes(String(n.noteType || '')) || String(n.title || '').includes('查房'));
+  const sorted = [...picked].sort((a, b) => String(a.noteTime || '').localeCompare(String(b.noteTime || '')));
   const body = sorted
     .map((n) => {
       const label = n.title || NOTE_LABEL[n.noteType] || '病程记录';
@@ -151,6 +158,39 @@ export default function EmrDischargedArchivePage() {
         const notes = await hisApi.listProgressNotes(pid);
         const merged = buildMergedCourse(notes || []);
         if (merged) collected.push(merged);
+      } catch {
+        /* 忽略 */
+      }
+      /* 医嘱单：长期 / 临时分开成两份 */
+      try {
+        const orders = await hisApi.listOrders({ inpatientId: current.id });
+        const buildOrderItem = (title: string, list: any[], key: string): ArchiveItem => {
+          const rows = list
+            .slice()
+            .sort((x, y) => String(x.startTime || x.createdAt || '').localeCompare(String(y.startTime || y.createdAt || '')))
+            .map((o) => {
+              const parts = [String(o.content || '').trim()];
+              if (o.dosage) parts.push(o.dosage);
+              if (o.route) parts.push(o.route);
+              if (o.frequency) parts.push(o.frequency);
+              const time = String(o.startTime || o.createdAt || '').slice(0, 16).replace('T', ' ');
+              return time + '　' + parts.join('　');
+            })
+            .join('\n');
+          return {
+            key,
+            title,
+            time: '',
+            source: '医嘱（共 ' + list.length + ' 条）',
+            kind: 'text',
+            text: '时间　医嘱内容 / 剂量 / 用法 / 频次\n' + rows,
+            doctors: Array.from(new Set(list.map((o) => o.doctorName).filter(Boolean))) as string[],
+          };
+        };
+        const longTerm = orders.filter((o) => o.orderType === 'long_term');
+        const temporary = orders.filter((o) => o.orderType === 'temporary');
+        if (longTerm.length > 0) collected.push(buildOrderItem('长期医嘱单', longTerm, 'orders:long'));
+        if (temporary.length > 0) collected.push(buildOrderItem('临时医嘱单', temporary, 'orders:temp'));
       } catch {
         /* 忽略 */
       }
@@ -230,10 +270,19 @@ export default function EmrDischargedArchivePage() {
     }
   };
 
-  /* 页面 HTML：文书直接用它自己的整份 HTML（与编辑页一致），病程合并册按 A4 版式拼 */
-  const buildPageHtml = (item: ArchiveItem): string => {
+  /* 内层 HTML：文书沿用编辑页同一套构建器（表头 + 正文），版式与编辑页查看/打印完全同源 */
+  const buildInnerHtml = (item: ArchiveItem): string => {
     if (item.kind === 'doc' && item.html) {
-      return `<section class="arc-page arc-page-doc">${item.html}</section>`;
+      return buildRichViewHtml(
+        item.html,
+        item.title,
+        '',
+        (item.doctors && item.doctors[0]) || '',
+        false,
+        getHospitalName(),
+        getHospitalEnName(),
+        NAILONG_EMBLEM_DATA_URL,
+      );
     }
     const p = activePatient;
     const names = item.doctors || [];
@@ -243,12 +292,15 @@ export default function EmrDischargedArchivePage() {
         return `<span class="arc-sign-item">${escapePrintHtml(n)}${img ? `<img class="arc-sign-img" src="${img}" alt="" />` : ''}</span>`;
       })
       .join('');
-    return `<section class="arc-page arc-page-text">
-  ${buildDocumentHeaderHtml({ title: item.title, titleEn: '', emblemUrl: '' })}
-  <div class="arc-meta">姓名：${escapePrintHtml(p?.patientName || '')} &nbsp; 性别：${escapePrintHtml(p?.gender || '')} &nbsp; 年龄：${escapePrintHtml(p?.age || '')} &nbsp; 住院号：${escapePrintHtml(p?.inpatientNo || '')} &nbsp; 病区：${escapePrintHtml(p?.currentDeptName || p?.ward || '')}</div>
-  <pre class="arc-body">${escapePrintHtml(item.text || '')}</pre>
-  ${signs ? `<div class="arc-sign">${signs}</div>` : ''}
-</section>`;
+    return `${buildDocumentHeaderHtml({ title: item.title, titleEn: '', emblemUrl: NAILONG_EMBLEM_DATA_URL })}
+      <div class="rich-doc-body">
+        <div class="arc-meta">
+          <div>姓名：${escapePrintHtml(p?.patientName || '')}　　性别：${escapePrintHtml(p?.gender || '')}　　年龄：${escapePrintHtml(p?.age || '')}　　住院号：${escapePrintHtml(p?.inpatientNo || '')}</div>
+          <div>病区：${escapePrintHtml((p as any)?.wardName || (p as any)?.ward || (p as any)?.currentDeptName || '')}　　床号：${escapePrintHtml((p as any)?.bedNo || (p as any)?.bedName || '')}　　入院日期：${escapePrintHtml(String((p as any)?.admissionDate || '').slice(0, 10))}　　出院日期：${escapePrintHtml(String((p as any)?.dischargeDate || '').slice(0, 10))}</div>
+        </div>
+        <pre class="arc-body">${escapePrintHtml(item.text || '')}</pre>
+        ${signs ? `<div class="arc-sign">${signs}</div>` : ''}
+      </div>`;
   };
 
   /* 把当前应用已加载的全部样式内联进来，保证文书 HTML 的类名样式与编辑页完全一致 */
@@ -268,43 +320,52 @@ export default function EmrDischargedArchivePage() {
     return chunks.join('\n');
   };
 
-  const BASE_CSS = `
-  @page { size: A4 portrait; margin: 0; }
-  html, body { margin: 0; padding: 0; background: #fff; }
-  body { font-family: "SimSun","宋体","SimHei",Georgia,serif; font-size: 14px; line-height: 1.8; color: #1a202c; }
-  .arc-page { page-break-after: always; break-after: page; }
-  .arc-page:last-child { page-break-after: auto; break-after: auto; }
-  .arc-page-doc { width: 210mm; min-height: 297mm; margin: 0 auto; box-sizing: border-box; }
-  .arc-page-text { width: 210mm; min-height: 297mm; margin: 0 auto; box-sizing: border-box; padding: 15mm; }
-  .arc-meta { text-align: right; font-size: 12px; color: #475569; margin-bottom: 10px; }
-  .arc-body { white-space: pre-wrap; word-wrap: break-word; font-size: 14px; line-height: 1.8; margin: 0; font-family: inherit; }
-  .arc-sign { text-align: right; margin-top: 14mm; font-size: 14px; }
-  .arc-sign-item { display: inline-block; margin-left: 24px; }
-  .arc-sign-img { height: 44px; margin-left: 6px; vertical-align: middle; }
-  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .arc-page img { max-width: 100%; }
-  ${DOCUMENT_HEADER_CSS}
-`;
+  /* 与编辑页打印完全一致的页边距补丁：页边距做在容器内边距上 */
+  const PRINT_EXTRA_CSS = `
+    @page { size: A4 portrait; margin: 0 !important; }
+    html, body { margin: 0 !important; padding: 0 !important; }
+    .rich-doc-body { padding: 14mm 18mm !important; box-sizing: border-box !important; }
+    .rich-doc-body img { max-width: 100%; height: auto; }
+    .rich-doc-body table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    .rich-doc-body th, .rich-doc-body td { border: 1px solid #1a202c; padding: 6px 8px; vertical-align: top; word-break: break-word; }
+    .rich-doc-body th { background: #f1f5f9; font-weight: bold; }
+    .rich-doc-body p, .rich-doc-body div { break-inside: avoid; page-break-inside: avoid; }
+    .arc-meta { text-align: left; font-size: 12px; line-height: 1.9; color: #334155; margin-bottom: 10px; padding-bottom: 6px; border-bottom: 1px solid #cbd5e1; }
+    .arc-body { white-space: pre-wrap; word-wrap: break-word; font-size: 14px; line-height: 1.8; margin: 0; font-family: inherit; }
+    .arc-sign { text-align: right; margin-top: 14mm; font-size: 14px; }
+    .arc-sign-item { display: inline-block; margin-left: 24px; }
+    .arc-sign-img { height: 44px; margin-left: 6px; vertical-align: middle; }
+    .arc-sep { page-break-after: always; break-after: page; height: 0; }
+    ${DOCUMENT_HEADER_CSS}
+  `;
 
-  /* 查看：弹窗里按 A4 纸张原样预览（与编辑页同一整份文书 HTML） */
-  const renderView = (item: ArchiveItem) => {
-    const html = buildPageHtml(item);
-    return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>${collectAppCss()}\n${BASE_CSS}
-      html, body { overflow: hidden; }
-      .arc-page { box-shadow: none; }
-    </style></head><body>${html}</body></html>`;
-  };
+  /* 编辑器自身的打印 CSS（与编辑页打印同源） */
+  const EDITOR_CSS = `${getPrintHeaderCss()}\n${getPrintA4Css()}\n${getPrintSignBlockCss()}`;
 
-  /* 打印：直接调用打印，按 A4 成品页打印，不做任何二次排版 */
+  /* 查看：A4 纸张预览，与编辑页查看同源同版式 */
+  const renderView = (item: ArchiveItem) => `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+    ${collectAppCss()}
+    ${PRINT_EXTRA_CSS}\n    ${EDITOR_CSS}
+    html, body { background: #fff; }
+    .view-page { width: 210mm; min-height: 297mm; box-sizing: border-box; background: #fff; margin: 0 auto 12mm; box-shadow: 0 2px 14px rgba(15,23,42,0.28); }
+  </style></head><body><div class="view-page">${buildInnerHtml(item)}</div></body></html>`;
+
+  /* 打印：走编辑页同一套打印通道（printHtml），页边距与版式一致 */
   const printItems = (list: ArchiveItem[]) => {
     if (list.length === 0) {
       toast.info('请先选择要打印的病历');
       return;
     }
-    const pages = list.map((item) => buildPageHtml(item)).join('\n');
-    const html = `<!DOCTYPE html><html><head><meta charset="utf-8"><title>出院病历</title>
-<style>${collectAppCss()}\n${BASE_CSS}</style></head><body>${pages}</body></html>`;
-    printDocument(html, `${activePatient?.patientName || ''} 出院病历`);
+    const pages = list
+      .map((item) => `<div class="print-page">${buildInnerHtml(item)}</div>`)
+      .join('<div class="arc-sep"></div>');
+    printHtml(pages, {
+      title: `${activePatient?.patientName || ''} 出院病历`,
+      orientation: 'portrait',
+      pageMargin: '0',
+      removeInputBorders: false,
+      extraCss: PRINT_EXTRA_CSS + EDITOR_CSS,
+    });
   };
 
   const checkedItems = items.filter((i) => checked.has(i.key));
@@ -435,7 +496,12 @@ export default function EmrDischargedArchivePage() {
                       </div>
                     </div>
 
-                    <Button size="sm" variant="ghost" onClick={() => setViewItem(item)} title="查看">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      title="查看"
+                      onClick={() => setViewItem(item)}
+                    >
                       <Eye className="mr-1 h-4 w-4" />查看
                     </Button>
                     {item.recordId ? (
@@ -443,12 +509,20 @@ export default function EmrDischargedArchivePage() {
                         size="sm"
                         variant="ghost"
                         title="修改"
-                        onClick={() => navigate(`/hospital/emr/orders-docs/${item.docId}/${item.recordId}`)}
+                        onClick={() => navigate(`/hospital/inpatient-station/emr/orders-docs/${item.docId}/${item.recordId}`)}
                       >
                         <Pencil className="mr-1 h-4 w-4" />修改
                       </Button>
                     ) : null}
-                    <Button size="sm" variant="ghost" onClick={() => printItems([item])} title="打印">
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      title="打印"
+                      onClick={() => {
+                        if (item.recordId) navigate(`/hospital/inpatient-station/emr/orders-docs/${item.docId}/${item.recordId}`);
+                        else printItems([item]);
+                      }}
+                    >
                       <Printer className="mr-1 h-4 w-4" />打印
                     </Button>
                     {item.recordId ? (
@@ -479,14 +553,33 @@ export default function EmrDischargedArchivePage() {
               {activePatient ? <span className="ml-2 text-xs font-normal text-slate-500">{activePatient.patientName} · {activePatient.inpatientNo}</span> : null}
             </DialogTitle>
           </DialogHeader>
-          <div className="max-h-[80vh] overflow-auto bg-slate-200 p-4">
+          <div className="max-h-[80vh] h-[80vh] overflow-auto bg-slate-200 p-4">
             {viewItem ? (
-              <iframe
-                title="病历预览"
-                srcDoc={renderView(viewItem)}
-                className="mx-auto block border-0 bg-white shadow-lg"
-                style={{ width: '794px', height: '1123px' }}
-              />
+              viewItem.recordId ? (
+                <iframe
+                  title="文书编辑器预览"
+                  src={`/hospital/inpatient-station/emr/orders-docs/${viewItem.docId}/${viewItem.recordId}?embed=1`}
+                  className="mx-auto block h-full w-full border-0 bg-white shadow-lg"
+                  style={{ minHeight: '1000px' }}
+                />
+              ) : (
+                <iframe
+                  title="病历预览"
+                  srcDoc={renderView(viewItem)}
+                  className="mx-auto block border-0 bg-white shadow-lg"
+                  style={{ width: '794px', height: '1123px' }}
+                  onLoad={(e) => {
+                    const frame = e.currentTarget;
+                    try {
+                      const doc = frame.contentDocument;
+                      const h = doc ? (doc.documentElement.scrollHeight || doc.body.scrollHeight) : 0;
+                      if (h > 0) frame.style.height = String(Math.max(h + 32, 1123)) + 'px';
+                    } catch {
+                      /* 忽略 */
+                    }
+                  }}
+                />
+              )
             ) : null}
           </div>
         </DialogContent>

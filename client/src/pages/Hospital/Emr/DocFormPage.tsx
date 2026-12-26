@@ -4865,7 +4865,7 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
 }
 
 // 构建A4文档视图HTML（与打印同源，用于查看模式和导出图片）
-function buildRichViewHtml(
+export function buildRichViewHtml(
   richHtml: string,
   title: string,
   subtitle: string,
@@ -4906,7 +4906,7 @@ function buildRichViewHtml(
   `;
 }
 
-function buildViewDocumentHtml(
+export function buildViewDocumentHtml(
   template: DocTemplate,
   formData: Record<string, string | string[]>,
   doctorName: string,
