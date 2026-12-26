@@ -47,7 +47,7 @@ const AdminPatientManagePage: React.FC = () => {
   // 筛选条件
   const [keyword, setKeyword] = useState('');
   const [searchKeyword, setSearchKeyword] = useState('');
-  const [patientType, setPatientType] = useState<'outpatient' | 'inpatient' | ''>('');
+  const [patientType, setPatientType] = useState<'outpatient' | 'inpatient' | 'discharged' | ''>('');
   const [status, setStatus] = useState<'active' | 'inactive' | ''>('');
 
   // 列表状态
@@ -72,10 +72,14 @@ const AdminPatientManagePage: React.FC = () => {
         page,
         pageSize: PAGE_SIZE,
         keyword: searchKeyword || undefined,
-        patientType: patientType || undefined,
+        patientType: (patientType === 'discharged' ? 'inpatient' : patientType) || undefined,
         status: status || undefined,
       });
-      setPatients(result.items);
+      const rawItems = result.items as unknown as { status?: string; dischargeDate?: string }[];
+      const filteredItems = patientType === 'discharged'
+        ? rawItems.filter((it) => it.status === 'discharged' || !!it.dischargeDate)
+        : result.items;
+      setPatients(filteredItems as typeof result.items);
       setTotal(result.total);
     } catch (err: unknown) {
       logger.error('加载患者列表失败', err);
@@ -149,7 +153,7 @@ const AdminPatientManagePage: React.FC = () => {
 
   const handlePatientTypeChange = (value: string) => {
     setPage(1);
-    setPatientType(value as 'outpatient' | 'inpatient' | '');
+    setPatientType(value as 'outpatient' | 'inpatient' | 'discharged' | '');
   };
 
   const handleStatusChange = (value: string) => {
@@ -303,7 +307,8 @@ const AdminPatientManagePage: React.FC = () => {
               >
                 <option value="">全部</option>
                 <option value="outpatient">门诊</option>
-                <option value="inpatient">住院</option>
+                <option value="inpatient">住院</option>
+                <option value="discharged">出院</option>
               </select>
             </div>
 

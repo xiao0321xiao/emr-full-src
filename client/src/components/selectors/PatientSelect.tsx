@@ -131,10 +131,10 @@ export function PatientSelect(props: PatientSelectProps) {
   const [searchResults, setSearchResults] = useState<Patient[]>([]);
   const [loading, setLoading] = useState(false);
   const [keyword, setKeyword] = useState('');
-  const [innerType, setInnerType] = useState<'inpatient' | 'outpatient' | 'all'>(patientType);
+  const [innerType, setInnerType] = useState<'inpatient' | 'outpatient' | 'all' | 'discharged'>(patientType);
   const activeType = props.typeFilter ?? innerType;
-  const changeType = (type: 'all' | 'inpatient' | 'outpatient') => {
-    if (props.onTypeFilterChange) props.onTypeFilterChange(type);
+  const changeType = (type: 'all' | 'inpatient' | 'outpatient' | 'discharged') => {
+    if (props.onTypeFilterChange) (props.onTypeFilterChange as unknown as (t: string) => void)(type);
     else setInnerType(type);
   };
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -187,7 +187,7 @@ export function PatientSelect(props: PatientSelectProps) {
       try {
         const res = await api.searchPatients({
           keyword: kw || undefined,
-          patientType: activeType,
+          patientType: (activeType === 'discharged' ? 'all' : activeType) as 'all' | 'inpatient' | 'outpatient',
           page: 1,
           pageSize: 20,
         });
@@ -238,7 +238,13 @@ export function PatientSelect(props: PatientSelectProps) {
   const allItems = useMemo(() => {
     let base = useStaticItems && items ? items : searchResults;
     // 按 activeType 过滤（静态 items 和远程搜索结果都生效）
-    if (activeType !== 'all') {
+    if (activeType === 'discharged') {
+      base = base.filter((p: Patient) => {
+        const raw = p as unknown as { status?: string; dischargeDate?: string };
+        const ip = p.patientType === '住院' || p.patientType === 'inpatient';
+        return ip && (raw.status === 'discharged' || !!raw.dischargeDate);
+      });
+    } else if (activeType !== 'all') {
       const typeLabel = activeType === 'inpatient' ? '住院' : '门诊';
       base = base.filter(
         (p: Patient) => p.patientType === typeLabel || p.patientType === activeType,
@@ -392,8 +398,8 @@ export function PatientSelect(props: PatientSelectProps) {
       }}
       headerExtra={
         <div className="flex gap-1">
-          {(['all', 'inpatient', 'outpatient'] as const).map((type) => {
-            const label = type === 'inpatient' ? '住院' : type === 'outpatient' ? '门诊' : '全部';
+          {(['all', 'inpatient', 'outpatient', 'discharged'] as const).map((type) => {
+            const label = type === 'inpatient' ? '住院' : type === 'outpatient' ? '门诊' : type === 'discharged' ? '出院' : '全部';
             const active = activeType === type;
             return (
               <Button

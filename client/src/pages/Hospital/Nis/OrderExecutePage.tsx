@@ -264,7 +264,7 @@ export default function OrderExecutePage() {
   const [patientItems, setPatientItems] = useState<Patient[]>([]);
   const [selectedPatientId, setSelectedPatientId] = useState<string>('');
   /* 范围筛选：与全站一致提供「全部患者 / 全部住院 / 全部门诊」三档 */
-  const [scopeFilter, setScopeFilter] = useState<'all' | 'inpatient' | 'outpatient'>('all');
+  const [scopeFilter, setScopeFilter] = useState<'all' | 'inpatient' | 'outpatient' | 'discharged'>('all');
   /* 加载失败单独记一句原因，空列表要能区分「后端挂了」和「本来就没有医嘱」 */
   const [loadError, setLoadError] = useState('');
   /* 高级筛选：开嘱时间范围 + 只看未签名，展开后才占位 */
@@ -475,7 +475,7 @@ export default function OrderExecutePage() {
     const orderType = resolveOrderPatientType(o);
     const matchScope =
       scopeFilter === 'all'
-      || (scopeFilter === 'inpatient' && orderType !== '门诊')
+      || ((scopeFilter === 'inpatient' || scopeFilter === 'discharged') && orderType !== '门诊')
       || (scopeFilter === 'outpatient' && orderType === '门诊');
     const matchPatient = !selectedPatientId || o.inpatientId === selectedPatientId;
     /* 关键词按去空格/忽略大小写匹配，含床号与医嘱内容，避免输入空格或大写英文搜不到 */
@@ -525,7 +525,7 @@ export default function OrderExecutePage() {
     /* 选了具体患者时以患者为准，否则按住院/门诊范围统计，保证卡片数字与列表一致 */
     if (selectedPatientId) return o.inpatientId === selectedPatientId;
     const type = resolveOrderPatientType(o);
-    if (scopeFilter === 'inpatient') return type !== '门诊';
+    if (scopeFilter === 'inpatient' || scopeFilter === 'discharged') return type !== '门诊';
     if (scopeFilter === 'outpatient') return type === '门诊';
     return true;
   });
@@ -856,7 +856,7 @@ export default function OrderExecutePage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     const stamp = new Date().toISOString().slice(0, 10);
-    const scopeLabel = scopeFilter === 'all' ? '全部患者' : scopeFilter === 'inpatient' ? '住院' : '门诊';
+    const scopeLabel = scopeFilter === 'all' ? '全部患者' : scopeFilter === 'inpatient' ? '住院' : scopeFilter === 'discharged' ? '出院' : '门诊';
     a.href = url;
     a.download = `医嘱执行单_${scopeLabel}_${stamp}.csv`;
     a.click();
@@ -867,7 +867,7 @@ export default function OrderExecutePage() {
   /* 打印 A4 医嘱执行单：沿用全站统一院徽表头，护士可直接打印签字核对 */
   const printExecutionSheet = () => {
     if (filtered.length === 0) return;
-    const scopeText = scopeFilter === 'all' ? '全部患者' : scopeFilter === 'inpatient' ? '住院患者' : '门诊患者';
+    const scopeText = scopeFilter === 'all' ? '全部患者' : scopeFilter === 'inpatient' ? '住院患者' : scopeFilter === 'discharged' ? '出院患者' : '门诊患者';
     /* 选了具体患者时，执行单抬头直接写患者/床号/科室/住院号，便于按人打印装订 */
     const selPatient = selectedPatientId ? patientItems.find((p) => p.id === selectedPatientId) : undefined;
     const patientNo = selPatient ? (selPatient.inpatientNo || selPatient.patientNo || '') : '';
@@ -1060,6 +1060,7 @@ ${headerHtml}
               { key: 'all', label: '全部患者' },
               { key: 'inpatient', label: '全部住院' },
               { key: 'outpatient', label: '全部门诊' },
+              { key: 'discharged', label: '全部出院' },
             ] as const).map((it) => (
               <button
                 key={it.key}

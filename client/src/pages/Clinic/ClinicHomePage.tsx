@@ -42,7 +42,7 @@ const ClinicHomePage = () => {
   const [patientHighlightIdx, setPatientHighlightIdx] = useState(-1);
   const [patientSearchLoading, setPatientSearchLoading] = useState(false);
   /* 患者列表分类：全部 / 住院 / 门诊（按患者类型过滤，默认全部） */
-  const [patientTab, setPatientTab] = useState<'all' | 'inpatient' | 'outpatient'>('all');
+  const [patientTab, setPatientTab] = useState<'all' | 'inpatient' | 'outpatient' | 'discharged'>('all');
   const patientInputRef = useRef<HTMLInputElement>(null);
   const patientDropdownRef = useRef<HTMLDivElement>(null);
   const patientSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -175,8 +175,14 @@ const ClinicHomePage = () => {
   /** 按“全部 / 住院 / 门诊”过滤当前结果（只看类型，不改检索结果） */
   const tabPatients = useMemo(() => {
     if (patientTab === 'all') return patientResults;
+    if (patientTab === 'discharged') {
+      return patientResults.filter((p) => {
+        const raw = p as unknown as { status?: string; dischargeDate?: string };
+        return isInpatient(p) && (raw.status === 'discharged' || !!raw.dischargeDate);
+      });
+    }
     return patientResults.filter((p) =>
-      patientTab === 'inpatient' ? isInpatient(p) : !isInpatient(p),
+      patientTab === 'inpatient' ? isInpatient(p) && !(p as unknown as { status?: string; dischargeDate?: string }).dischargeDate : !isInpatient(p),
     );
   }, [patientResults, patientTab]);
 
@@ -442,6 +448,14 @@ const ClinicHomePage = () => {
                               k: 'outpatient',
                               label: '门诊',
                               n: patientResults.filter((p) => !isInpatient(p)).length,
+                            },
+                            {
+                              k: 'discharged',
+                              label: '出院',
+                              n: patientResults.filter((p) => {
+                                const raw = p as unknown as { status?: string; dischargeDate?: string };
+                                return isInpatient(p) && (raw.status === 'discharged' || !!raw.dischargeDate);
+                              }).length,
                             },
                           ] as const).map((tab) => (
                             <button

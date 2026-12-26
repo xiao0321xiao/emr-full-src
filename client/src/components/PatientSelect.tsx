@@ -119,7 +119,7 @@ export default function PatientSelect({
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
   const [filterType, setFilterType] = useState<
-    'inpatient' | 'outpatient' | 'all'
+    'inpatient' | 'outpatient' | 'all' | 'discharged'
   >(patientType);
   const inputRef = useRef<HTMLInputElement>(null);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -277,6 +277,18 @@ export default function PatientSelect({
         .slice()
         .sort((a, b) => dateValue(b) - dateValue(a));
     }
+    if (filterType === 'discharged') {
+      /* 出院患者：已办理出院的住院患者，按出院日期倒序，最近出院的在前 */
+      const anyOf = (p: Patient) => p as unknown as { status?: string; dischargeDate?: string };
+      return searchResults
+        .filter((p) => isInpatient(p) && (anyOf(p).status === 'discharged' || !!anyOf(p).dischargeDate))
+        .slice()
+        .sort((a, b) => {
+          const da = String(anyOf(a).dischargeDate || '');
+          const db = String(anyOf(b).dischargeDate || '');
+          return db.localeCompare(da);
+        });
+    }
     return searchResults;
   }, [searchResults, filterType]);
 
@@ -344,10 +356,11 @@ export default function PatientSelect({
     return patient.outpatientNo || patient.patientNo || '—';
   };
 
-  const categoryButtons: { value: 'all' | 'inpatient' | 'outpatient'; label: string }[] = [
+  const categoryButtons: { value: 'all' | 'inpatient' | 'outpatient' | 'discharged'; label: string }[] = [
     { value: 'all', label: '全部' },
     { value: 'outpatient', label: '门诊' },
     { value: 'inpatient', label: '住院' },
+    { value: 'discharged', label: '出院' },
   ];
 
   return (

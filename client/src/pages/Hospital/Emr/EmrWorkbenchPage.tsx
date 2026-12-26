@@ -417,7 +417,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
   const [selectedGroupName, setSelectedGroupName] = useState<string>('入院记录');
   const [searchKeyword, setSearchKeyword] = useState('');
   /* 患者检索范围：住院 / 门诊（不再提供“全部”，默认在院患者） */
-  const [patientScope, setPatientScope] = useState<'inpatient' | 'outpatient'>('inpatient');
+  const [patientScope, setPatientScope] = useState<'inpatient' | 'outpatient' | 'discharged'>('inpatient');
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(() => {
     // 工作台直接打开/重启时沿用上次选择：患者面板不能每次都回到“未选择”。
     try {
@@ -1028,8 +1028,11 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
   const filteredPatients = useMemo(() => {
     const kw = searchKeyword.trim().toLowerCase();
     const list = patients.filter((p) => {
-      if (patientScope === 'inpatient' && p.patientType !== '住院') return false;
+      const dis = p as unknown as { status?: string; dischargeDate?: string };
+      const isDischarged = p.patientType === '住院' && (dis.status === 'discharged' || !!dis.dischargeDate);
+      if (patientScope === 'inpatient' && (p.patientType !== '住院' || isDischarged)) return false;
       if (patientScope === 'outpatient' && p.patientType === '住院') return false;
+      if (patientScope === 'discharged' && !isDischarged) return false;
       if (!kw) return true;
       return (
         p.name.toLowerCase().includes(kw) ||
@@ -2693,6 +2696,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
                     {([
                       { key: 'inpatient', label: '住院' },
                       { key: 'outpatient', label: '门诊' },
+                      { key: 'discharged', label: '出院' },
                     ] as const).map((opt) => (
                       <button
                         key={opt.key}
