@@ -3,7 +3,6 @@ import { NavLink, Outlet, Link } from 'react-router-dom';
 import { EmrPatientProvider } from './Emr/EmrPatientContext';
 import '../Hospital/hospital-tables.css';
 import {
-  FolderOpen,
   BedDouble,
   ClipboardList,
   FileBadge,
@@ -39,7 +38,6 @@ const groups: MenuGroup[] = [
       { to: '/hospital/inpatient-station/beds', label: '床位管理', icon: <BedDouble size={16} /> },
       { to: '/hospital/inpatient-station/transfer', label: '转科转床', icon: <ArrowLeftRight size={16} /> },
       { to: '/hospital/inpatient-station/discharge', label: '办理出院', icon: <LogOut size={16} /> },
-      { to: '/hospital/inpatient-station/discharged-archive', label: '出院病历调阅', icon: <FolderOpen size={16} /> },
     ],
   },
   {

@@ -125,7 +125,7 @@ const categories: CategorySection[] = [
       {
         name: '出院病历归档调阅',
         description: '出院患者病历汇总·勾选批量打印·归档查看',
-        path: '/hospital/inpatient-station/discharged-archive',
+        path: '/hospital/discharged-archive',
         icon: <FolderArchive size={28} />,
         color: 'from-[#3730a3] to-[#4f46e5]',
         iconBg: 'bg-indigo-500/20',
