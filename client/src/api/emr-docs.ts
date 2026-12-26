@@ -9,7 +9,7 @@ import type {
 } from '@shared/api.interface';
 
 export async function listDocRecords(
-  params: { patientId?: string; docId?: number } = {}
+  params: { patientId?: string; docId?: number | string } = {}
 ): Promise<ListDocRecordsResponse> {
   try {
     const searchParams = new URLSearchParams();

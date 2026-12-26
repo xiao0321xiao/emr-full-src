@@ -16,7 +16,7 @@ import type { Doctor } from '@client/src/data/doctors';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import hospitalStampImg from '@client/src/assets/hospital-stamp.png';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { Image } from '@client/src/components/ui/image';
 import { Button } from '@client/src/components/ui/button';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
@@ -561,10 +561,6 @@ export default function ProgressPage() {
       }
     }
 
-    const stampUrl = typeof window !== 'undefined'
-      ? new URL(hospitalStampImg, window.location.href).href
-      : hospitalStampImg;
-
     // CSS: 使用 @page bottom-left counter 实现页码
     return `
 <!DOCTYPE html>
@@ -893,10 +889,7 @@ export default function ProgressPage() {
   <!-- 正文 -->
   ${notesHtml}
 
-  <!-- 公章 -->
-  <div class="progress-stamp-container">
-    <img src="${stampUrl}" alt="医院公章" class="progress-hospital-stamp" />
-  </div>
+  <!-- 病程记录不盖公章：院章由医生打印后手工加盖 -->
 
   <script>
     // 等宽对齐：将英文名拉伸到与中文名同宽
