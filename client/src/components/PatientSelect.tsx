@@ -234,7 +234,9 @@ export default function PatientSelect({
       }
       const merged = new Map<string, Patient>();
       for (const p of results) {
-        if (!merged.has(p.id)) merged.set(p.id, p);
+        /* 住院记录按住院号区分：同一位患者多次住院各占一条，方便按每次住院选文书 */
+        const key = p.patientType === '住院' && p.inpatientNo ? p.id + '#' + p.inpatientNo : p.id;
+        if (!merged.has(key)) merged.set(key, p);
       }
       setSearchResults([...merged.values()]);
     } catch (err) {
@@ -248,16 +250,23 @@ export default function PatientSelect({
   const isInpatient = (p: Patient): boolean =>
     p.patientType === '住院' || p.patientType === 'inpatient';
 
+  /* 已办理出院：主档状态 discharged 或已有出院日期 */
+  const isDischarged = (p: Patient): boolean => {
+    const raw = p as unknown as { status?: string; dischargeDate?: string };
+    return raw.status === 'discharged' || !!raw.dischargeDate;
+  };
+
+  const effectiveFilter = filterType === 'all' ? 'inpatient' : filterType;
   const displayPatients = useMemo(() => {
     const dateValue = (p: Patient): number => {
       const raw = p.admissionDate || (p as { visitDate?: string }).visitDate || '';
       const t = raw ? new Date(String(raw).replace(/\//g, '-').replace(' ', 'T')).getTime() : NaN;
       return Number.isNaN(t) ? -1 : t;
     };
-    if (filterType === 'inpatient') {
+    if (effectiveFilter === 'inpatient') {
       /* 住院列表按入院顺序（入院日期升序）排列，先入院的在前；同日按住院号数字序 */
       return searchResults
-        .filter((p) => isInpatient(p))
+        .filter((p) => isInpatient(p) && !isDischarged(p))
         .slice()
         .sort((a, b) => {
           const ta = dateValue(a);
@@ -270,18 +279,18 @@ export default function PatientSelect({
           );
         });
     }
-    if (filterType === 'outpatient') {
+    if (effectiveFilter === 'outpatient') {
       /* 门诊列表按就诊日期倒序，最新就诊在前 */
       return searchResults
         .filter((p) => !isInpatient(p))
         .slice()
         .sort((a, b) => dateValue(b) - dateValue(a));
     }
-    if (filterType === 'discharged') {
+    if (effectiveFilter === 'discharged') {
       /* 出院患者：已办理出院的住院患者，按出院日期倒序，最近出院的在前 */
       const anyOf = (p: Patient) => p as unknown as { status?: string; dischargeDate?: string };
       return searchResults
-        .filter((p) => isInpatient(p) && (anyOf(p).status === 'discharged' || !!anyOf(p).dischargeDate))
+        .filter((p) => isDischarged(p) && (isInpatient(p) || !!p.inpatientNo))
         .slice()
         .sort((a, b) => {
           const da = String(anyOf(a).dischargeDate || '');
@@ -343,7 +352,10 @@ export default function PatientSelect({
   }, [open]);
 
   const getVisitDate = (patient: Patient): string => {
-    return patient.admissionDate || (patient as { visitDate?: string }).visitDate || '';
+    const anyOf = patient as unknown as { dischargeDate?: string; visitDate?: string } & Patient;
+    if (filterType === 'discharged') return anyOf.dischargeDate || patient.admissionDate || '';
+    if (filterType === 'inpatient') return patient.admissionDate || '';
+    return anyOf.visitDate || '';
   };
 
   const formatDate = (dateStr: string): string => {
@@ -357,7 +369,6 @@ export default function PatientSelect({
   };
 
   const categoryButtons: { value: 'all' | 'inpatient' | 'outpatient' | 'discharged'; label: string }[] = [
-    { value: 'all', label: '全部' },
     { value: 'outpatient', label: '门诊' },
     { value: 'inpatient', label: '住院' },
     { value: 'discharged', label: '出院' },
@@ -462,7 +473,9 @@ export default function PatientSelect({
                   <div className="col-span-1 truncate">性别</div>
                   <div className="col-span-1 truncate">年龄</div>
                   <div className="col-span-3 truncate">科室</div>
-                  <div className={cn('truncate', allowDelete ? 'col-span-2' : 'col-span-3')}>就诊日期</div>
+                  <div className={cn('truncate', allowDelete ? 'col-span-2' : 'col-span-3')}>
+                    {filterType === 'inpatient' ? '住院日期' : filterType === 'discharged' ? '出院日期' : '就诊日期'}
+                  </div>
                   {allowDelete && <div className="col-span-1" />}
                 </div>
               </div>
