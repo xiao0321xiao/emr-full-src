@@ -30,6 +30,13 @@ export interface RecordHomePatientLike {
   contactName?: string;
   contactPhone?: string;
   contactRelation?: string;
+  /* 住院记录上的医师/护士分工，用于病案首页签名栏默认值 */
+  superiorDoctor?: string;
+  director?: string;
+  attendingDoctor?: string;
+  primaryDoctor?: string;
+  primaryNurse?: string;
+  admissionRoute?: string;
 }
 
 export interface RecordHomeSurgery {
@@ -203,6 +210,14 @@ const RELATION_CODES: Record<string, string> = {
   '兄、弟、姐、妹': '7',
   其他: '8',
 };
+/** 入院途径（病案首页 1 急诊 / 2 门诊 / 3 其他医疗机构转入 / 9 其他） */
+const ADMIT_ROUTE_CODES: Record<string, string> = {
+  急诊: '1',
+  门诊: '2',
+  其他医疗机构转入: '3',
+  '其他医院转入': '3',
+  其他: '9',
+};
 function codeText(v: string | undefined, n: number, table?: Record<string, string>): string {
   const s = String(v ?? '').trim();
   const lead = s.match(/^(\d+)/);
@@ -332,6 +347,27 @@ export function defaultRecordHomeValues(p?: RecordHomePatientLike | null): Recor
     otherDiags: Array.from({ length: 9 }, (_, i) => (
       otherDiagNames[i] ? { name: otherDiagNames[i], code: lookupDiagnosisCode(otherDiagNames[i]) } : {}
     )),
+    /* 以下为病案首页必填项默认值：全自费 / 首次住院 / 入院途径 / 无过敏 / 非尸检 / 血型未查 / 甲级 / 医嘱离院 / 无再住院计划 */
+    payType: '7.全自费',
+    healthCardNo: '',
+    admitCount: '1',
+    admitRoute: ADMIT_ROUTE_CODES[String(p?.admissionRoute || '').trim()] || '',
+    allergy: '1.无',
+    autopsy: '2.否',
+    bloodType: '6.未查',
+    rh: '4.未查',
+    quality: '1.甲',
+    leaveType: '1.医嘱离院',
+    reAdmit: '1.无',
+    /* 三级医师签名与质控默认取住院记录上的分工医生 */
+    signChief: p?.superiorDoctor || '乐可',
+    signDirector: p?.director || '奶蛙',
+    signAttending: p?.attendingDoctor || '乐漂',
+    signResident: p?.primaryDoctor || '乐乐',
+    signNurse: p?.primaryNurse || '',
+    qcDoctor: p?.superiorDoctor || '乐可',
+    qcNurse: p?.primaryNurse || '',
+    qcDate: iso(out),
     surgeries: [{}, {}, {}, {}, {}, {}, {}, {}, {}],
   };
 }
@@ -469,10 +505,10 @@ export function buildRecordHomeFormHtml(v?: RecordHomeValues | null): string {
     `入院途径　${box(d.admitRoute, BOX_ADMIT)} 1.急诊　2.门诊　3.其他医疗机构转入　9.其他`,
     'lab sm']]));
   rows.push(row([
-    [14, `入院时间　${f(cnDate(d.admitDate, d.admitHour), 0) || `${L(4)}年${L(2)}月${L(2)}日${L(2)}时`}`, 'lab sm'],
+    [12, `入院时间　${f(cnDate(d.admitDate, d.admitHour), 0) || `${L(4)}年${L(2)}月${L(2)}日${L(2)}时`}`, 'lab sm'],
     [8, `入院科别　${f(d.admitDept, 4)}`, 'lab sm'],
-    [10, `病房　${f(canonicalWardName(d.admitWard) && canonicalWardName(d.admitWard) !== d.admitDept ? canonicalWardName(d.admitWard) : '', 4)}`, 'lab sm'],
-    [8, `转科科别　${f(d.transferDept, 3)}`, 'lab sm'],
+    [8, `病房　${f(canonicalWardName(d.admitWard) && canonicalWardName(d.admitWard) !== d.admitDept ? canonicalWardName(d.admitWard) : '', 4)}`, 'lab sm wrap'],
+    [12, `转科科别　${f(d.transferDept, 3)}`, 'lab sm wrap'],
   ]));
   rows.push(row([
     [14, `出院时间　${f(cnDate(d.dischargeDate, d.dischargeHour), 0) || `${L(4)}年${L(2)}月${L(2)}日${L(2)}时`}`, 'lab sm'],
@@ -540,10 +576,10 @@ export function buildRecordHomeFormHtml(v?: RecordHomeValues | null): string {
     [10, `编码员${d.signCoder ? `　${esc(d.signCoder)}` : ''}`, 'signc'],
   ]));
   rows.push(row([
-    [16, `病案质量　${box(d.quality, BOX_QUALITY)} 1.甲　2.乙　3.丙`, 'lab sm'],
-    [8, `质控医师${d.qcDoctor ? `　${esc(d.qcDoctor)}` : ''}`, 'signc'],
-    [8, `质控护士${d.qcNurse ? `　${esc(d.qcNurse)}` : ''}`, 'signc'],
-    [8, `质控日期　${d.qcDate ? cnDate(d.qcDate) : '年　月　日'}`, 'signc sm'],
+    [15, `病案质量　${box(d.quality, BOX_QUALITY)} 1.甲　2.乙　3.丙`, 'lab sm'],
+    [7, `质控医师${d.qcDoctor ? `　${esc(d.qcDoctor)}` : ''}`, 'signc'],
+    [9, `质控护士${d.qcNurse ? `　${esc(d.qcNurse)}` : ''}`, 'signc sm wrap'],
+    [9, `质控日期　${d.qcDate ? cnDate(d.qcDate) : '年　月　日'}`, 'signc sm wrap'],
   ]));
   rows.push(row([
     [5, '手术及<br>操作编码', 'hdr'],

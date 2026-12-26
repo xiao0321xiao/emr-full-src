@@ -19,7 +19,7 @@ import { useEmrPatientSafe } from './EmrPatientContext';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import * as api from '@client/src/api';
 import { sumOrderFees } from '@client/src/utils/order-pricing';
-import { lookupDiagnosisCode } from '@client/src/utils/diagnosis-split';
+import { lookupDiagnosisCode, splitDiagnosisNames, joinDiagnosisNames } from '@client/src/utils/diagnosis-split';
 import { canonicalWardName } from '@client/src/utils/ward-order';
 
 /* 住院病案首页：院名抬头 + 三行抬头信息 + 首页表格（两页 A4），不含填写说明 */
@@ -49,7 +49,9 @@ const SHEET_CSS = `
 .rh-form tr.fee-cont td { border-top: 0; padding-top: 0; }
 /* 「□」内填序号：有选择值时用带框数字替换空框 */
 .rh-box { display: inline-block; width: 1.15em; height: 1.15em; line-height: 1.15em; border: 0.75pt solid #000; text-align: center; vertical-align: -1px; font-size: 9.5pt; }
-.rh-form td.wrap { white-space: normal; }
+.rh-form td.wrap { white-space: normal; word-break: break-all; height: auto; }
+/* 签名/质控栏名字多（如质控护士三名）时允许换行，不溢出格子 */
+.rh-form td.signc.wrap { white-space: normal; word-break: break-all; line-height: 1.15; height: auto; }
 .rh-meta { font-family: "SimSun", "宋体", serif; font-size: 10.5pt; color: #000; line-height: 1.65; margin: 0 0 3px; }
 .rh-meta-line { white-space: nowrap; }
 .rh-meta-line3 { display: flex; justify-content: space-between; }
@@ -249,8 +251,10 @@ export default function EmrRecordHomePage() {
         setValues((prev) => {
           const next: RecordHomeValues = { ...prev };
           if (outpatient) {
-            next.visitDiag = outpatient;
-            next.visitDiagCode = lookupDiagnosisCode(outpatient.split(/[、，]/)[0].trim());
+            /* 门诊诊断按原诊断全名取编码，不能按中文逗号截断（会把 F31.5 截成 F31） */
+            const tags = splitDiagnosisNames(outpatient);
+            next.visitDiag = joinDiagnosisNames(tags);
+            next.visitDiagCode = lookupDiagnosisCode(tags[0]);
           }
           /* 病房必须是规范病区名：空着、存的是科别/床号、或存的是旧写法（精神科一病区）时，
              都用住院记录里的规范病区名覆盖，医生手改的规范病区名则保留 */

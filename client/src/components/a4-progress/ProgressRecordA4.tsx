@@ -445,16 +445,7 @@ export function ProgressRecordA4({
         </>
       )}
 
-      {/* ===== 公章 ===== */}
-      {hospital.stamp && (
-        <div className="progress-stamp-container">
-          <Image
-            src={hospital.stamp}
-            alt="医院公章"
-            className="progress-hospital-stamp"
-          />
-        </div>
-      )}
+      {/* 病程记录不盖公章：院章由医生在打印后手工加盖 */}
 
       {/* ===== 页码（屏幕预览时在底部显示） ===== */}
       {mode === 'screen' && (
