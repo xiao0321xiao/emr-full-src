@@ -60,7 +60,12 @@ function searchItemToPatient(item: PatientSearchItem): Patient {
     || (raw as { _created_at?: string; visitDate?: string })._created_at
     || (raw as { visitDate?: string }).visitDate
     || '';
-  return {
+  // 出院信息：主档 discharged / dischargeDate 决定该患者归属「出院」分类
+  const dischargeDate = (raw as { dischargeDate?: string }).dischargeDate
+    || (extra.dischargeDate as string)
+    || '';
+  const status = (raw as { status?: string }).status || (extra.status as string) || '';
+  const p = {
     id: item.id,
     patientNo: item.patientNo,
     inpatientNo,
@@ -78,7 +83,10 @@ function searchItemToPatient(item: PatientSearchItem): Patient {
     patientType: item.patientType === 'inpatient' || item.patientType === '住院' ? '住院' : '门诊',
     admissionDate,
     diagnosis: item.diagnosis || (extra.diagnosis as string) || '',
-  };
+    dischargeDate,
+  } as Patient & { status?: string; dischargeDate?: string };
+  if (status) p.status = status;
+  return p;
 }
 
 function inpatientToPatient(ip: HisInpatient): Patient {
@@ -263,6 +271,10 @@ export default function PatientSelect({
       const t = raw ? new Date(String(raw).replace(/\//g, '-').replace(' ', 'T')).getTime() : NaN;
       return Number.isNaN(t) ? -1 : t;
     };
+    /* 有关键词时跨全部分类检索：门诊、住院、出院都列出来，便于直接找到人 */
+    if (search.trim()) {
+      return searchResults.slice().sort((a, b) => dateValue(b) - dateValue(a));
+    }
     if (effectiveFilter === 'inpatient') {
       /* 住院列表按入院顺序（入院日期升序）排列，先入院的在前；同日按住院号数字序 */
       return searchResults
@@ -299,7 +311,7 @@ export default function PatientSelect({
         });
     }
     return searchResults;
-  }, [searchResults, filterType]);
+  }, [searchResults, filterType, search]);
 
   // 分页
   const totalPages = Math.max(1, Math.ceil(displayPatients.length / PAGE_SIZE));
