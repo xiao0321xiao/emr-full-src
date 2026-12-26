@@ -28,6 +28,7 @@ import {
   ChevronRight,
   ClipboardList,
   Gauge,
+  FolderArchive,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import { Checkbox } from '@client/src/components/ui/checkbox';
@@ -55,6 +56,7 @@ interface CategorySection {
   subtitle: string;
   accent: string;
   systems: SystemCard[];
+  columns?: number;
 }
 
 const defaultQuickNames = ['HIS系统', 'EMR电子病历', 'LIS检验', 'PACS影像'];
@@ -94,6 +96,7 @@ const categories: CategorySection[] = [
     title: '全院核心中枢',
     subtitle: '医院核心业务系统',
     accent: 'border-l-blue-600',
+    columns: 3,
     systems: [
       {
         name: '奶龙国奶蛙市第一人民医院 HIS',
@@ -120,12 +123,12 @@ const categories: CategorySection[] = [
          iconBg: 'bg-sky-500/20',
        },
       {
-        name: '住院工作站',
-        description: '住院管理·病历文书·知情同意·医嘱处方',
-        path: '/hospital/inpatient-station',
-        icon: <BedDouble size={28} />,
-        color: 'from-[#065f46] to-[#047857]',
-        iconBg: 'bg-emerald-500/20',
+        name: '出院病历归档调阅',
+        description: '出院患者病历汇总·勾选批量打印·归档查看',
+        path: '/hospital/inpatient-station/discharged-archive',
+        icon: <FolderArchive size={28} />,
+        color: 'from-[#3730a3] to-[#4f46e5]',
+        iconBg: 'bg-indigo-500/20',
       },
       {
         name: '门诊工作站',
@@ -134,6 +137,14 @@ const categories: CategorySection[] = [
         icon: <Stethoscope size={28} />,
         color: 'from-[#7c2d12] to-[#c2410c]',
         iconBg: 'bg-orange-500/20',
+      },
+      {
+        name: '住院工作站',
+        description: '住院管理·病历文书·知情同意·医嘱处方',
+        path: '/hospital/inpatient-station',
+        icon: <BedDouble size={28} />,
+        color: 'from-[#065f46] to-[#047857]',
+        iconBg: 'bg-emerald-500/20',
       },
      ],
    },
@@ -482,7 +493,7 @@ export default function HospitalNavPage() {
                 {category.systems.length} 个系统
               </span>
             </div>
-            <div className={`grid grid-cols-2 gap-3 ${category.systems.length <= 2 ? 'lg:grid-cols-2' : category.systems.length === 3 ? 'lg:grid-cols-3' : category.systems.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-5'}`}>
+            <div className={`grid grid-cols-2 gap-3 ${category.columns ? `lg:grid-cols-${category.columns}` : category.systems.length <= 2 ? 'lg:grid-cols-2' : category.systems.length === 3 ? 'lg:grid-cols-3' : category.systems.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-5'}`}>
               {category.systems.map((system, sysIndex) => (
                 <Link
                   key={sysIndex}

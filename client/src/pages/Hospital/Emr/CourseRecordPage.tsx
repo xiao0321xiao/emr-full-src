@@ -244,9 +244,9 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
 
     setNotes(localNotes);
 
-    // localStorage 为空且是住院患者 → 从后端加载
+    // 住院患者一律从后端加载并以后端为准，避免已删除的旧记录从缓存复活
     const isInpatient = patient?.inpatientNo && patient?.patientType !== '门诊';
-    if (localNotes.length === 0 && isInpatient) {
+    if (isInpatient) {
       let cancelled2 = false;
       (async () => {
         try {
@@ -476,20 +476,6 @@ const COURSE_RECORD_STYLES = `
   }
   .cr-view-container .cr-page { padding: 15mm 20mm; }
 
-  /* ===== 医院公章：打印时固定右下角，每页都会出现 ===== */
-  .cr-hospital-stamp {
-    position: fixed;
-    right: 14mm;
-    bottom: 12mm;
-    width: 40mm;
-    height: auto;
-    opacity: 0.55;
-    z-index: 9;
-    pointer-events: none;
-  }
-  @media screen {
-    .cr-hospital-stamp { bottom: 12mm; opacity: 0.6; }
-  }
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; }
   /* 签名区：医师签名一行，标签列与签名起点严格对齐，整体靠右 */
   .print-sign-block { width: max-content !important; max-width: 88% !important; margin-left: auto !important; margin-right: 0 !important; align-items: stretch !important; }
@@ -881,7 +867,6 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
       ${notesHtml}
     </div>
   </div>
-  <!-- 病程记录（含合并成册）不盖公章：院章由医生打印后手工加盖 -->
 </body></html>
   `;
 }
@@ -914,7 +899,6 @@ export default function CourseRecordPage() {
     return new URL(nailongEmblem, window.location.href).href;
   }, []);
 
-  /* 病程记录（含合并成册）不盖公章：院章由医生打印后手工加盖 */
   const stampUrl = '';
 
   const [viewHeight, setViewHeight] = useState(1123);
