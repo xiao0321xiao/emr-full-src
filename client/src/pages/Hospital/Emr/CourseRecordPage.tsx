@@ -20,7 +20,6 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { useEmrPatient } from './EmrPatientContext';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import hospitalStamp from '@client/src/assets/hospital/hospital-stamp.png';
 import { printDocument, getPrintSignBlockCss, buildPrintInfoBar } from './utils/print-utils';
 import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
@@ -882,7 +881,7 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
       ${notesHtml}
     </div>
   </div>
-  ${stampUrl ? `<img class="cr-hospital-stamp" src="${stampUrl}" alt="医院公章" />` : ''}
+  <!-- 病程记录（含合并成册）不盖公章：院章由医生打印后手工加盖 -->
 </body></html>
   `;
 }
@@ -915,10 +914,8 @@ export default function CourseRecordPage() {
     return new URL(nailongEmblem, window.location.href).href;
   }, []);
 
-  const stampUrl = useMemo(() => {
-    if (typeof window === 'undefined') return hospitalStamp;
-    return new URL(hospitalStamp, window.location.href).href;
-  }, []);
+  /* 病程记录（含合并成册）不盖公章：院章由医生打印后手工加盖 */
+  const stampUrl = '';
 
   const [viewHeight, setViewHeight] = useState(1123);
   // 构建查看模式 HTML（同一套渲染函数）

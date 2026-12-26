@@ -19,7 +19,7 @@ import { useEmrPatientSafe } from './EmrPatientContext';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import * as api from '@client/src/api';
 import { sumOrderFees } from '@client/src/utils/order-pricing';
-import { lookupDiagnosisCode } from '@client/src/utils/diagnosis-split';
+import { lookupDiagnosisCode, splitDiagnosisNames, joinDiagnosisNames } from '@client/src/utils/diagnosis-split';
 
 /* 住院病案首页：院名抬头 + 三行抬头信息 + 首页表格（两页 A4），不含填写说明 */
 const SHEET_CSS = `
@@ -49,7 +49,9 @@ const SHEET_CSS = `
 .rh-form tr { page-break-inside: avoid; break-inside: avoid; }
 /* 「□」内填序号：有选择值时用带框数字替换空框 */
 .rh-box { display: inline-block; width: 1.15em; height: 1.15em; line-height: 1.15em; border: 0.75pt solid #000; text-align: center; vertical-align: -1px; font-size: 9.5pt; }
-.rh-form td.wrap { white-space: normal; }
+.rh-form td.wrap { white-space: normal; word-break: break-all; height: auto; }
+/* 签名/质控栏名字多（如质控护士三名）时允许换行，不溢出格子 */
+.rh-form td.signc.wrap { white-space: normal; word-break: break-all; line-height: 1.15; height: auto; }
 .rh-meta { font-family: "SimSun", "宋体", serif; font-size: 10.5pt; color: #000; line-height: 1.65; margin: 0 0 3px; }
 .rh-meta-line { white-space: nowrap; }
 .rh-meta-line3 { display: flex; justify-content: space-between; }
@@ -105,6 +107,8 @@ function buildPrintHtml(values: RecordHomeValues | null): string {
 }
 
 const STORAGE_PREFIX = 'emr_record_home_v1_';
+/* 病案首页在文书记录里固定用这个 docId 落库，换电脑/换浏览器也能从患者病历带回来 */
+const RECORD_HOME_DOC_ID = 'record-home';
 
 export default function EmrRecordHomePage() {
   const [ctxPatient, setPatient] = useEmrPatientSafe();
@@ -156,6 +160,42 @@ export default function EmrRecordHomePage() {
     }
   }, [patientLike, patientId]);
 
+  /* 从患者病历（文书记录 collection）把已保存的首页取回来：
+     本机草稿只是缓存，真正的病历记录在云端/本地的 emr-docs 里，
+     换电脑或清了浏览器缓存也必须能看到已写好的首页。 */
+  const remoteIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!patientId) return;
+    let alive = true;
+    void (async () => {
+      try {
+        const res = await api.emrDocs.listDocRecords({
+          patientId,
+          docId: RECORD_HOME_DOC_ID as unknown as number,
+        });
+        const items = res?.items || [];
+        const row = items.find((it) => String(it.docId || '') === RECORD_HOME_DOC_ID);
+        if (!alive || !row) return;
+        remoteIdRef.current = String(row.id);
+        const raw = (row.formData || {})['__json'];
+        if (typeof raw !== 'string' || !raw.trim()) return;
+        const parsed = JSON.parse(raw) as RecordHomeValues;
+        if (String(parsed?.name || '').trim() !== String(patientLike?.name || '').trim()) return;
+        const base = defaultRecordHomeValues(patientLike);
+        if (!alive) return;
+        setValues({
+          ...base,
+          ...parsed,
+          surgeries: parsed.surgeries && parsed.surgeries.length ? parsed.surgeries : base.surgeries,
+          otherDiags: parsed.otherDiags && parsed.otherDiags.length ? parsed.otherDiags : base.otherDiags,
+        } as RecordHomeValues);
+      } catch {
+        /* 接口不可用时用本机草稿 */
+      }
+    })();
+    return () => { alive = false; };
+  }, [patientId, patientLike]);
+
   /* 门（急）诊诊断单独从住院记录取 outpatientDiagnosis：
      患者主档只有笼统 diagnosis（可能已并入入院后诊断），直接拿它会把住院期间新增的人格障碍等
      混进门诊诊断，与设置页诊断库不一致。 */
@@ -176,11 +216,14 @@ export default function EmrRecordHomePage() {
         ) as { outpatientDiagnosis?: string } | undefined;
         const outpatient = String(row?.outpatientDiagnosis || '').trim();
         if (!outpatient) return;
+        /* ICD 全名本身含中文逗号（「双相情感障碍，目前为伴有精神病性症状的重度抑郁发作」），
+           只能按顿号/分号/换行拆分，按逗号拆会把亚型截掉只剩 F31 */
+        const tags = splitDiagnosisNames(outpatient);
         setValues((prev) => {
           const next: RecordHomeValues = {
             ...prev,
-            visitDiag: outpatient,
-            visitDiagCode: lookupDiagnosisCode(outpatient.split(/[、，]/)[0].trim()),
+            visitDiag: joinDiagnosisNames(tags) || outpatient,
+            visitDiagCode: lookupDiagnosisCode(tags[0]),
           };
           try {
             localStorage.setItem(`${STORAGE_PREFIX}${patientId}`, JSON.stringify(next));
@@ -245,6 +288,28 @@ export default function EmrRecordHomePage() {
       } catch {
         /* 存储失败忽略 */
       }
+    }
+    /* 同步写回患者病历（emr-docs），否则换电脑就看不到这份首页 */
+    if (patientId) {
+      const payload = {
+        docId: RECORD_HOME_DOC_ID,
+        patientId,
+        docName: '住院病案首页',
+        patientName: String(v.name || patientLike?.name || ''),
+        formData: { __json: JSON.stringify(v) },
+      };
+      void (async () => {
+        try {
+          if (remoteIdRef.current) {
+            await api.emrDocs.updateDocRecord(remoteIdRef.current, payload as never);
+          } else {
+            const created = await api.emrDocs.createDocRecord(payload as never) as { id?: string };
+            remoteIdRef.current = String(created?.id || '');
+          }
+        } catch {
+          /* 落库失败不阻塞界面保存 */
+        }
+      })();
     }
   };
 
