@@ -484,7 +484,7 @@ export default function HospitalNavPage() {
                 {category.systems.length} 个系统
               </span>
             </div>
-            <div className={`grid grid-cols-2 gap-3 ${category.columns ? `lg:grid-cols-${category.columns}` : category.systems.length <= 2 ? 'lg:grid-cols-2' : category.systems.length === 3 ? 'lg:grid-cols-3' : category.systems.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-5'}`}>
+            <div className={`grid grid-cols-2 gap-3 ${category.columns === 2 ? 'lg:grid-cols-2' : category.columns === 3 ? 'lg:grid-cols-3' : category.columns === 4 ? 'lg:grid-cols-4' : category.columns === 5 || (!category.columns && category.systems.length > 4) ? 'lg:grid-cols-5' : category.systems.length <= 2 ? 'lg:grid-cols-2' : category.systems.length === 3 ? 'lg:grid-cols-3' : category.systems.length === 4 ? 'lg:grid-cols-4' : 'lg:grid-cols-5'}`}>
               {category.systems.map((system, sysIndex) => (
                 <Link
                   key={sysIndex}
