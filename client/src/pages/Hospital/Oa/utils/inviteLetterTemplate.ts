@@ -192,6 +192,28 @@ export function buildInvitePrintDocument(inv: OaInvitation): string {
   ].join('');
 }
 
+/** 批量打印：多份邀请函合成一个打印文档，每份独立一页 */
+export function buildInviteBatchPrintDocument(items: OaInvitation[]): string {
+  const pages = items.map(
+    (inv) => `<div class="iv-batch-page">${buildInviteLetterHtml(inv, { forPrint: true })}</div>`,
+  );
+  return [
+    '<!DOCTYPE html><html><head><meta charset="UTF-8">',
+    `<title>聘用邀请函-批量${items.length}份</title>`,
+    '<style>',
+    '@page { size: A4; margin: 0; }',
+    'html,body{margin:0;padding:0;background:#fff;}',
+    'body{font-family:"宋体",SimSun,serif;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
+    'img{max-width:100%;}',
+    INVITE_CSS,
+    '.iv-batch-page{page-break-after:always;break-after:page;}',
+    '.iv-batch-page:last-child{page-break-after:auto;break-after:auto;}',
+    '</style></head><body>',
+    pages.join(''),
+    '</body></html>',
+  ].join('');
+}
+
 /** 导出 Word(.doc) 用 HTML */
 export function buildInviteWordDocument(inv: OaInvitation): string {
   const paras = inviteParagraphs(inv)
