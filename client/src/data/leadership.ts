@@ -56,13 +56,6 @@ export const LEADERSHIP_LAYERS: LeaderLayer[] = [
     desc: '职能科室与临床、医技科室负责人，落实全院医疗与管理各项具体工作',
     members: [
       {
-        name: '小乖',
-        role: '护理部主任',
-        title: '副主任护师',
-        dept: '护理部',
-        duty: '负责全院护理质量管理、护理排班与护理人员培训考核',
-      },
-      {
         name: '乐康',
         role: '精神病学科一病区主任',
         title: '主任医师',
