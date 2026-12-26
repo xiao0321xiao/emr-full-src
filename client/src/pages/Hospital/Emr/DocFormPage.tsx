@@ -72,7 +72,7 @@ import { type Patient } from '@client/src/data/patients';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import hospitalStampImg from '@client/src/assets/hospital-stamp.png';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import ticketSealImg from '@client/src/assets/hospital/ticket-seal.png';
 import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 import { escapePrintHtml } from './utils/print-utils';
@@ -4865,7 +4865,7 @@ function buildPatientInfoRowHtml(opts: PatientInfoRowOptions): string {
 }
 
 // 构建A4文档视图HTML（与打印同源，用于查看模式和导出图片）
-function buildRichViewHtml(
+export function buildRichViewHtml(
   richHtml: string,
   title: string,
   subtitle: string,
@@ -4906,7 +4906,7 @@ function buildRichViewHtml(
   `;
 }
 
-function buildViewDocumentHtml(
+export function buildViewDocumentHtml(
   template: DocTemplate,
   formData: Record<string, string | string[]>,
   doctorName: string,
