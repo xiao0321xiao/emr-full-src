@@ -234,19 +234,12 @@ export function EmrSignatureBlock({
   /* 签名串可能是“乐可/黄昕柔”：按 / 拆开逐个出签名图，乐可走真迹、其余走打印体 */
   const signingPeople = getSigningPeople(signingDoctor, role, signatureImgSrc);
 
-  const labelWidth = 80;
-  const labelGap = 8;
-  const valueWidth = 210;
-  const blockWidth = labelWidth + labelGap + valueWidth;
+  const labelGap = 4;
   const rowGap = 7;
 
   const isDateLabel = dateLabel.replace(/[：:\s]/g, '') === '日期';
 
   const labelStyle: React.CSSProperties = {
-    width: labelWidth,
-    minWidth: labelWidth,
-    maxWidth: labelWidth,
-    flexShrink: 0,
     whiteSpace: 'nowrap',
     textAlign: 'right',
     color: '#000',
@@ -256,11 +249,7 @@ export function EmrSignatureBlock({
   };
 
   const valueStyle: React.CSSProperties = {
-    width: valueWidth,
-    minWidth: valueWidth,
-    maxWidth: valueWidth,
-    flexShrink: 0,
-    padding: '0 4px',
+    padding: 0,
     textAlign: 'left',
     lineHeight: '28px',
     minHeight: '30px',
@@ -268,37 +257,32 @@ export function EmrSignatureBlock({
     overflow: 'visible',
     display: 'flex',
     alignItems: 'center',
+    justifyContent: 'flex-start',
     color: '#000',
     boxSizing: 'border-box',
     fontSize: 14,
     fontFamily: 'SimSun, 宋体, serif',
   };
 
-  const rowStyle: React.CSSProperties = {
-    display: 'flex',
-    alignItems: 'flex-end',
-    gap: labelGap,
-    color: '#000',
-  };
-
   return (
     <div style={{ marginTop: '18px' }}>
-      <div className="relative" style={{ width: blockWidth, marginLeft: 'auto', marginRight: 0 }}>
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            fontFamily: 'SimSun, 宋体, serif',
-            color: '#000',
-            fontSize: '14px',
-            gap: `${rowGap}px`,
-          }}
-        >
-          <div style={rowStyle}>
-            <span style={labelStyle}>
-              {signLabel}：
-            </span>
-            <div style={valueStyle}>
+      <div
+        className="relative"
+        style={{
+          display: 'grid',
+          gridTemplateColumns: 'max-content max-content',
+          columnGap: `${labelGap}px`,
+          rowGap: `${rowGap}px`,
+          width: 'max-content',
+          marginLeft: 'auto',
+          marginRight: 0,
+          fontFamily: 'SimSun, 宋体, serif',
+          color: '#000',
+          fontSize: '14px',
+        }}
+      >
+        <span style={labelStyle}>{signLabel}：</span>
+        <div style={valueStyle}>
               {editable ? (
                 <SignatureSelect
                   role={role}
@@ -374,7 +358,20 @@ export function EmrSignatureBlock({
                 {dateStr}
               </span>
             </div>
-          </div>
+        <span style={labelStyle}>{isDateLabel ? '日　　期：' : `${dateLabel}：`}</span>
+        <div style={valueStyle}>
+          <span
+            style={{
+              whiteSpace: 'nowrap',
+              color: '#000',
+              fontWeight: 'normal',
+              fontSize: 14,
+              lineHeight: '28px',
+              fontFamily: 'SimSun, 宋体, serif',
+            }}
+          >
+            {dateStr}
+          </span>
         </div>
         {showSeal && sealImgSrc && (
           <Image
