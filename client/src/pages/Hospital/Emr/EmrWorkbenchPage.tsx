@@ -88,7 +88,11 @@ import { generateCanvasDocumentHtml } from '@client/src/utils/doc-template-html'
    这里给含换行的 span 加 white-space:pre-wrap，换行与首行缩进的全角空格都原样保留 */
 const preserveWhitespace = (html: string) =>  String(html)
     .replace(/<span([^>]*?)style="([^"]*)"([^>]*)>([^<]*\n[^<]*)<\/span>/g, '<span$1style="$2;white-space:pre-wrap;"$3>$4</span>')
-    .replace(/<span(?![^>]*style=)([^>]*)>([^<]*\n[^<]*)<\/span>/g, '<span$1 style="white-space:pre-wrap;">$2</span>');
+    .replace(/<span(?![^>]*style=)([^>]*)>([^<]*\n[^<]*)<\/span>/g, '<span$1 style="white-space:pre-wrap;">$2</span>')
+    /* 正文里的空心方框（□/☐/▢）统一换成编辑器原生复选框：点一下打勾、再点取消，
+       打印和导出图片都带勾。只替换标签之外的文字，避免动到属性与已有控件 */
+    .replace(/(<[^>]*>)|([^<]+)/g, (_m, tag: string, text: string) =>
+      (tag ? tag : String(text).replace(/[□☐▢]/g, '<input type="checkbox">')));
 
 /* 已保存版本是否真属于这份文书：防止早前误存把“心理咨询”存成别的文书后打开显示错份 */
 const savedVersionFitsDoc = (html: string, docName: string) => {

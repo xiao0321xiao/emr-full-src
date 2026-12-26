@@ -1507,6 +1507,22 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
       if (value.includes('hospital-stamp')) {
         floatHospitalStamp(instance);
       }
+      /* 文书里的空心方框（□/☐/▢）一律换成编辑器原生复选框：点一下打勾、再点取消，
+         打印和导出图片都带勾。之前只在含身高体重占位符的文书里顺带转换，
+         病史提供者、知情同意书这类纯文字模板进编辑器后仍显示打不了勾的字符方框 */
+      if (/[□☐▢]/.test(value)) {
+        let squareTries = 0;
+        const runSquares = () => {
+          squareTries += 1;
+          try {
+            const done = convertSquaresToCheckbox(instance);
+            if (!done && squareTries < 12) window.setTimeout(runSquares, 120);
+          } catch {
+            if (squareTries < 12) window.setTimeout(runSquares, 150);
+          }
+        };
+        window.setTimeout(runSquares, 60);
+      }
       /* 正文最后若只剩下空段落/纯换行，内核仍会把它排进新的一页，打印出来就是一整页空白。
          这里把尾部这些空元素剪掉，只剪“纯空白”且不是控件/分页符的元素，不影响正文 */
       try {
