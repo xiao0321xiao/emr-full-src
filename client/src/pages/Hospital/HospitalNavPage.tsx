@@ -28,7 +28,6 @@ import {
   ChevronRight,
   ClipboardList,
   Gauge,
-  FolderArchive,
 } from 'lucide-react';
 import { Button } from '@client/src/components/ui/button';
 import { Checkbox } from '@client/src/components/ui/checkbox';
@@ -122,14 +121,6 @@ const categories: CategorySection[] = [
          color: 'from-[#0369a1] to-[#0ea5e9]',
          iconBg: 'bg-sky-500/20',
        },
-      {
-        name: '出院病历归档调阅',
-        description: '出院患者病历汇总·勾选批量打印·归档查看',
-        path: '/hospital/discharged-archive',
-        icon: <FolderArchive size={28} />,
-        color: 'from-[#3730a3] to-[#4f46e5]',
-        iconBg: 'bg-indigo-500/20',
-      },
       {
         name: '门诊工作站',
         description: '在线咨询·医技预约·挂号端配置·账号管理',

@@ -35,6 +35,7 @@ const groups: MenuGroup[] = [
       { to: '/hospital/inpatient-station/doc-center', label: '历史文书中心', icon: <FileSearch size={16} /> },
       { to: '/hospital/inpatient-station/admission', label: '办理住院', icon: <BedDouble size={16} /> },
       { to: '/hospital/inpatient-station/list', label: '在院患者', icon: <ClipboardList size={16} />, end: true },
+      { to: '/hospital/inpatient-station/list?status=discharged', label: '出院患者', icon: <ClipboardList size={16} /> },
       { to: '/hospital/inpatient-station/beds', label: '床位管理', icon: <BedDouble size={16} /> },
       { to: '/hospital/inpatient-station/transfer', label: '转科转床', icon: <ArrowLeftRight size={16} /> },
       { to: '/hospital/inpatient-station/discharge', label: '办理出院', icon: <LogOut size={16} /> },

@@ -182,7 +182,6 @@ const EmrAnesthesiaNotePage = lazyWithRetry(() => import('./pages/Hospital/Emr/E
 const EmrDischargeSummaryPage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrDischargeSummaryPage'));
 const EmrDischargeDiagnosisPage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrDischargeDiagnosisPage'));
 const EmrDischargeRecordPage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrDischargeRecordPage'));
-const EmrDischargedArchivePage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrDischargedArchivePage'));
 const EmrConsultationNotePage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrConsultationNotePage'));
 const EmrRecordHomePage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrRecordHomePage'));
 const EmrDeathRecordPage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrDeathRecordPage'));
@@ -515,7 +514,6 @@ const PAGE_TITLE_MAP: Array<{ pattern: RegExp; title: string }> = [
   { pattern: /^\/hospital\/emr\/inpatient$/, title: '住院病历' },
   { pattern: /^\/hospital\/emr\/orders$/, title: 'EMR - 医嘱工作台' },
   { pattern: /^\/hospital\/emr\/workbench$/, title: 'EMR - 富文本编辑器' },
-  { pattern: /^\/hospital\/discharged-archive$/, title: '出院病历调阅归档' },
   { pattern: /^\/hospital\/emr\/quality-list$/, title: '病历质控' },
   { pattern: /^\/hospital\/emr\/quality-defect$/, title: '质控缺陷' },
   { pattern: /^\/hospital\/emr\/shift$/, title: '交班记录' },
@@ -766,7 +764,6 @@ const RoutesComponent = () => {
           <Route index element={<HospitalNavPage />} />
           <Route path="outpatient" element={<OutpatientWorkstationPage />} />
           {/* 住院工作站独立板块：路由完全沿用旧版 /hospital/inpatient-station，页面复用 EMR 各文书 */}
-          <Route path="discharged-archive" element={<EmrDischargedArchivePage />} />
           <Route path="inpatient-station" element={<InpatientStationLayout />}>
             <Route index element={<EmrWorkbenchPage />} />
             <Route path="doc-center" element={<EmrDocCenterPage />} />

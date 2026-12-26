@@ -79,7 +79,10 @@ export default function InpatientListPage() {
 
   const [patientName, setPatientName] = useState('');
   const [deptId, setDeptId] = useState('');
-  const [status, setStatus] = useState('admitted'); // 默认只看在院患者
+  const [status, setStatus] = useState(() => {
+    const s = new URLSearchParams(window.location.search).get('status');
+    return s || 'admitted'; // 默认只看在院患者；带 ?status=discharged 进入即为出院患者分类
+  });
 
   // 选中行状态
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());

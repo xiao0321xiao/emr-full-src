@@ -477,7 +477,15 @@ export default function EmrDischargedArchivePage() {
               <div className="py-16 text-center text-xs text-slate-400">该患者暂无已保存的病历</div>
             ) : (
               <div className="divide-y divide-slate-100">
-                {items.map((item) => (
+                {[
+                  { title: '富文本编辑器保存', list: items.filter((i) => i.kind === 'doc' && i.html) },
+                  { title: '子目录保存', list: items.filter((i) => !(i.kind === 'doc' && i.html)) },
+                ].map((group) => group.list.length === 0 ? null : (
+                  <div key={group.title}>
+                    <div className="bg-slate-50 px-3 py-1 text-xs font-semibold text-slate-600">
+                      {group.title}（{group.list.length}）
+                    </div>
+                    {group.list.map((item) => (
                   <div
                     key={item.key}
                     className={`flex items-center gap-2 px-3 py-2 hover:bg-slate-50 ${checked.has(item.key) ? '' : 'opacity-60'}`}
@@ -536,6 +544,8 @@ export default function EmrDischargedArchivePage() {
                         <Trash2 className="mr-1 h-4 w-4" />删除
                       </Button>
                     ) : null}
+                  </div>
+                    ))}
                   </div>
                 ))}
               </div>
