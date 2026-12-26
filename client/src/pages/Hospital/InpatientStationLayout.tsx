@@ -35,6 +35,7 @@ const groups: MenuGroup[] = [
       { to: '/hospital/inpatient-station/doc-center', label: '历史文书中心', icon: <FileSearch size={16} /> },
       { to: '/hospital/inpatient-station/admission', label: '办理住院', icon: <BedDouble size={16} /> },
       { to: '/hospital/inpatient-station/list', label: '在院患者', icon: <ClipboardList size={16} />, end: true },
+      { to: '/hospital/inpatient-station/list?status=discharged', label: '出院患者', icon: <ClipboardList size={16} /> },
       { to: '/hospital/inpatient-station/beds', label: '床位管理', icon: <BedDouble size={16} /> },
       { to: '/hospital/inpatient-station/transfer', label: '转科转床', icon: <ArrowLeftRight size={16} /> },
       { to: '/hospital/inpatient-station/discharge', label: '办理出院', icon: <LogOut size={16} /> },
@@ -136,16 +137,6 @@ class StationErrorBoundary extends Component<{ children: ReactNode }, { error: E
 function InpatientStationLayout() {
   const asideRef = useRef<HTMLElement | null>(null);
 
-  /* 兜底：子目录点下去 6 秒还没换页（分包卡住/页面挂在 Suspense），直接整页跳转，避免“点了没反应” */
-  const guardNav = (to: string) => {
-    const from = window.location.pathname;
-    window.setTimeout(() => {
-      if (window.location.pathname === from) {
-        window.location.assign(to);
-      }
-    }, 6000);
-  };
-
   useEffect(() => {
     const aside = asideRef.current;
     if (!aside) return;
@@ -201,7 +192,6 @@ function InpatientStationLayout() {
                     key={item.to}
                     to={item.to}
                     end={item.end}
-                    onClick={() => guardNav(item.to)}
                     className={({ isActive }) =>
                       `flex items-center gap-2 rounded-lg px-2.5 py-2 text-[13px] transition ${
                         isActive ? 'bg-blue-50 font-semibold text-blue-700' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'
