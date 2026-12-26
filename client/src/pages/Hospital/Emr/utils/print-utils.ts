@@ -164,46 +164,37 @@ export function getPrintA4Css(): string {
 export function getPrintSignBlockCss(): string {
   return `
   .print-sign-block {
-    width: 298px;
+    width: max-content;
+    max-width: 100%;
     margin-left: auto;
     margin-right: 0;
     margin-top: 18px;
-    display: flex;
-    flex-direction: column;
-    gap: 7px;
+    display: grid;
+    grid-template-columns: max-content max-content;
+    column-gap: 4px;
+    row-gap: 2px;
     font-family: "SimSun", "宋体", serif;
     font-size: 14px;
     color: #000;
   }
   .print-sign-row {
-    display: flex;
-    align-items: flex-end;
-    gap: 8px;
+    display: contents;
     color: #000;
   }
   .print-sign-label {
-    width: 80px;
-    min-width: 80px;
-    max-width: 80px;
-    flex: none;
     white-space: nowrap;
-    text-align: right;
-    display: flex;
-    align-items: baseline;
-    justify-content: flex-end;
+    text-align: left;
     color: #000;
     font-size: 14px;
-    line-height: 28px;
+    line-height: 24px;
     font-family: "SimSun", "宋体", serif;
   }
   .print-sign-value {
-    flex: 1;
-    min-width: 0;
-    padding: 0 4px 2px 4px;
-    text-align: left;
-    line-height: 28px;
-    min-height: 30px;
     white-space: nowrap;
+    padding: 0;
+    text-align: left;
+    line-height: 24px;
+    min-height: 26px;
     display: flex;
     align-items: flex-end;
     color: #000;
@@ -370,12 +361,15 @@ const INFO_ROW_STYLE = 'display:flex;flex-wrap:nowrap;align-items:center;justify
  * 构建打印版患者信息栏。
  * 默认前 splitIndex 项排第一行，其余项排第二行，复刻屏幕表头的两行宽松排版（无边框、不截断）。
  */
-export function buildPrintInfoBar(items: PrintInfoItem[], splitIndex = 6): string {
+export function buildPrintInfoBar(items: PrintInfoItem[], splitIndex = 6, withDivider = false): string {
   if (!items || items.length === 0) return '';
   const first = items.slice(0, splitIndex);
   const rest = items.slice(splitIndex);
   const rows: string[] = [];
   if (first.length) rows.push(`<div class="print-info-row" style="${INFO_ROW_STYLE}">${first.map(renderPrintInfoItem).join('')}</div>`);
   if (rest.length) rows.push(`<div class="print-info-row" style="${INFO_ROW_STYLE}margin-top:2px;">${rest.map(renderPrintInfoItem).join('')}</div>`);
-  return `<div class="print-patient-bar" style="display:block;font-size:13px;color:#000;padding:3px 0;line-height:1.8;font-family:'SimSun','宋体',serif;border:none;margin:2px 0 10px;">${rows.join('')}</div>`;
+  const barStyle = withDivider
+    ? "display:block;font-size:13px;color:#000;padding:3px 0 6px;line-height:1.8;font-family:'SimSun','宋体',serif;border-bottom:1.5px solid #000;margin:2px 0 10px;"
+    : "display:block;font-size:13px;color:#000;padding:3px 0;line-height:1.8;font-family:'SimSun','宋体',serif;border:none;margin:2px 0 10px;";
+  return `<div class="print-patient-bar" style="${barStyle}">${rows.join('')}</div>`;
 }

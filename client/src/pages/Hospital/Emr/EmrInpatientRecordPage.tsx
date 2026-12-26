@@ -310,7 +310,7 @@ export default function EmrInpatientRecordPage() {
       <div class="print-sign-value">${esc(signingDoctor || '')}${sigUrl ? `<img src="${sigUrl}" alt="医师签名" />` : ''}</div>
     </div>
     <div class="print-sign-row">
-      <span class="print-sign-label">日　　　期：</span>
+      <span class="print-sign-label">日　　期：</span>
       <div class="print-sign-value">${signDateText}</div>
     </div>
   </div>
@@ -598,7 +598,7 @@ export default function EmrInpatientRecordPage() {
               </div>
             </div>
             <div className="print-sign-row">
-              <span className="print-sign-label">日　　　期：</span>
+              <span className="print-sign-label">日　　期：</span>
               <div className="print-sign-value">{printDateText}</div>
             </div>
           </div>

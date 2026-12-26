@@ -211,7 +211,7 @@ export default function EmrAdmissionNotePage() {
   ${EMR_HEADER_CSS}
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 12px; }
   .print-title { color: #1e293b; }
-  .print-patient-bar { display: block; font-size: 13px; color: #000; padding: 4px 0; line-height: 1.8; font-family: "SimSun", "宋体", serif; }
+  .print-patient-bar { display: block; font-size: 13px; color: #000; padding: 4px 0 6px; line-height: 1.8; font-family: "SimSun", "宋体", serif; border-bottom: 1.5px solid #000; }
   .print-info-row { display: flex; flex-wrap: wrap; align-items: center; }
   .print-info-row + .print-info-row { margin-top: 2px; }
   .print-patient-bar .print-info-item { display: inline-flex; align-items: center; white-space: nowrap; margin-right: 16px; font-size: 13px; line-height: 1.8; box-sizing: border-box; }
@@ -219,10 +219,10 @@ export default function EmrAdmissionNotePage() {
   .print-patient-bar .print-info-value { flex: none; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; margin-top: 0; padding-top: 0; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
-  .print-sign-block { width: 298px; margin-left: auto; margin-top: 18px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
-  .print-sign-row { display: flex; align-items: flex-end; gap: 8px; }
-  .print-sign-label { width: 80px; flex: none; text-align: right; white-space: nowrap; color: #000; line-height: 22px; }
-  .print-sign-value { flex: 1; min-width: 0; padding: 0 4px 2px 4px; text-align: left; line-height: 22px; min-height: 24px; white-space: nowrap; display: flex; align-items: flex-end; color: #000; overflow: hidden; }
+  .print-sign-block { width: max-content; max-width: 100%; margin-left: auto; margin-top: 18px; display: grid; grid-template-columns: max-content max-content; column-gap: 4px; row-gap: 2px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
+  .print-sign-row { display: contents; }
+  .print-sign-label { white-space: nowrap; text-align: left; color: #000; line-height: 24px; font-size: 14px; }
+  .print-sign-value { white-space: nowrap; text-align: left; line-height: 24px; min-height: 26px; display: flex; align-items: flex-end; color: #000; padding: 0; font-size: 14px; }
   .print-sign-value img { height: 38px; width: auto; object-fit: contain; vertical-align: bottom; display: inline-block; }
   .print-sign-row + .print-sign-row { margin-top: 10px; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -254,7 +254,7 @@ export default function EmrAdmissionNotePage() {
       { label: patientNoLabel, value: patientNo || '' },
       { label: '入院日期', value: admitDateStr || '' },
       { label: '出院日期', value: formatCnDateTimeFull(patient?.dischargeDate) || '' },
-    ])}
+    ], 6, true)}
   </div>
   <div class="print-body">
     <pre class="print-pre">${escapePrintHtml(content)}</pre>
@@ -265,7 +265,7 @@ export default function EmrAdmissionNotePage() {
       <div class="print-sign-value">${signingDoctor || ''}${signImgUrl ? `<img src="${signImgUrl}" alt="医师签名" />` : ''}</div>
     </div>
     <div class="print-sign-row">
-      <span class="print-sign-label">日　　　期：</span>
+      <span class="print-sign-label">日　　期：</span>
       <div class="print-sign-value">${today}</div>
     </div>
   </div>

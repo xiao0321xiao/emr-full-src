@@ -434,7 +434,7 @@ export default function EmrReadmissionPage() {
       <div class="print-sign-value">${signingDoctor || ''}${signImgUrl ? `<img src="${signImgUrl}" alt="医师签名" />` : ''}</div>
     </div>
     <div class="print-sign-row">
-      <span class="print-sign-label">日　　　期：</span>
+      <span class="print-sign-label">日　　期：</span>
       <div class="print-sign-value">${today}</div>
     </div>
   </div>

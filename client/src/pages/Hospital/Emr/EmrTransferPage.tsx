@@ -244,7 +244,7 @@ export default function EmrTransferPage() {
           <div class="print-sign-value">${signingFromDoctor || ''}${fromSigUrl ? `<img src="${fromSigUrl}" alt="转出医师签名" />` : ''}</div>
         </div>
         <div class="print-sign-row">
-          <span class="print-sign-label">日　　　期：</span>
+          <span class="print-sign-label">日　　期：</span>
           <div class="print-sign-value">${printDate}</div>
         </div>
       </div>
@@ -256,7 +256,7 @@ export default function EmrTransferPage() {
           <div class="print-sign-value">${signingToDoctor || ''}${toSigUrl ? `<img src="${toSigUrl}" alt="转入医师签名" />` : ''}</div>
         </div>
         <div class="print-sign-row">
-          <span class="print-sign-label">日　　　期：</span>
+          <span class="print-sign-label">日　　期：</span>
           <div class="print-sign-value">${printDate}</div>
         </div>
       </div>

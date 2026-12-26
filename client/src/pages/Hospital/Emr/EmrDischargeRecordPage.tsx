@@ -140,8 +140,8 @@ const INFO_H = 100; // 三行两列基本信息
 const SIGN_H = 96; // 签名区 + 留白
 
 const FIRST_PAGE_LINES = Math.floor((A4_H - SHEET_PAD_Y * 2 - FOOT_H - HEAD_H - BAR_H - INFO_H) / LINE_H); // 25
-const NEXT_PAGE_LINES = Math.floor((A4_H - SHEET_PAD_Y * 2 - FOOT_H - HEAD_H) / LINE_H); // 续页只重复横线上半部分表头（院徽+院名+文书名）
-const LAST_PAGE_LINES = Math.floor((A4_H - SHEET_PAD_Y * 2 - FOOT_H - HEAD_H - SIGN_H) / LINE_H); // 末页只重复上半表头 + 给签名区留位置
+const NEXT_PAGE_LINES = Math.floor((A4_H - SHEET_PAD_Y * 2 - FOOT_H - HEAD_H - BAR_H) / LINE_H); // 续页重复横线以上全部表头（院徽+院名+文书名+姓名病区床号住院号）
+const LAST_PAGE_LINES = Math.floor((A4_H - SHEET_PAD_Y * 2 - FOOT_H - HEAD_H - BAR_H - SIGN_H) / LINE_H); // 末页重复上半表头 + 给签名区留位置
 
 type Seg = { label?: string; text: string };
 
@@ -542,10 +542,8 @@ export default function EmrDischargeRecordPage() {
     pages.forEach((segs, i) => {
       html.push('<div class="dr-sheet">');
       html.push(head.join(''));
-      if (i === 0) {
-        html.push(bar.join(''));
-        html.push(info.join(''));
-      }
+      html.push(bar.join(''));
+      if (i === 0) html.push(info.join(''));
       html.push(linesHtml(segs));
       if (i === pages.length - 1) html.push(sign.join(''));
       html.push(`<div class="dr-foot">第 ${i + 1} 页　共 ${pages.length} 页</div>`);
@@ -904,7 +902,7 @@ export default function EmrDischargeRecordPage() {
                 style={sheetStyle}
               >
                 {headJsx}
-                {pi === 0 ? barJsx : null}
+                {barJsx}
                 {pi === 0 ? infoJsx : null}
                 <div>
                   {segs.map((s, si) => (

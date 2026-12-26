@@ -309,7 +309,7 @@ img { max-width: 100%; }
       <div class="print-sign-value">${signingDoctor || ''}${signImg ? `<img src="${signImg}" alt="主持人签名" />` : ''}</div>
     </div>
     <div class="print-sign-row">
-      <span class="print-sign-label">日　　　期：</span>
+      <span class="print-sign-label">日　　期：</span>
       <div class="print-sign-value">${dateStr}</div>
     </div>
   </div>
@@ -661,7 +661,7 @@ img { max-width: 100%; }
               </div>
             </div>
             <div className="print-sign-row">
-              <span className="print-sign-label">日　　　期：</span>
+              <span className="print-sign-label">日　　期：</span>
               <div className="print-sign-value">{getTodayDateString()}</div>
             </div>
           </div>
