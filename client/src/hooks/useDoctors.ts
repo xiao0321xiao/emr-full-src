@@ -4,6 +4,7 @@ import type { HisUser } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
 import { getDoctorSignature, resolveSignatureSource } from '@client/src/utils/doctor-signature';
 import { DEPT_ALIAS_GROUPS } from '@client/src/data/departments-extra';
+import { NAIWA_BIO } from '@client/src/data/leadership';
 
 // ========== 医生列表全局缓存 ==========
 // 模块级 promise 缓存：同一时刻只发一次请求，5 分钟内复用结果
@@ -433,16 +434,20 @@ export function hisUserToDoctor(user: HisUser): Doctor {
 
 /* 内置医生：奶蛙。后台 app_users 里没有这条人员记录，但业务上需要他作为医生
    出现在挂号、门诊、住院、签名等所有医生选择器里，所以这里做一份常驻兜底。 */
+/* 院长奶蛙：兼任全科医学科与精神病学科，患者端展示院长职务与完整自我介绍 */
+const NAIWA_SPECIALTY = '全科医学与精神病学双学科：全院各科室常见病、多发病、疑难病与罕见病诊治，精神分裂症、双相情感障碍、抑郁与焦虑障碍的药物、心理与物理治疗';
+
 export const BUILTIN_NAIWA_DOCTOR: Doctor = {
   id: 'builtin_naiwa',
   name: '奶蛙',
   gender: '男',
   empNo: 'X0002',
-  department: '精神病学科',
-  departments: ['精神病学科'],
+  department: '全科医学科',
+  departments: ['全科医学科', '精神病学科'],
   title: '主任医师',
-  specialty: '精神分裂症、双相情感障碍、抑郁障碍、焦虑障碍的诊断与药物治疗、心理治疗',
-  bio: '奶蛙，主任医师，精神病学科。长期从事精神分裂症、双相情感障碍、抑郁与焦虑障碍的临床诊疗，擅长药物治疗联合心理治疗的个体化方案制定，对疑难重症精神障碍的全程管理经验丰富。',
+  role: '院长',
+  specialty: NAIWA_SPECIALTY,
+  bio: NAIWA_BIO,
   avatar: resolveDoctorAvatar('奶蛙'),
   clinicHours: '周一至周五 全天',
   hasSignature: true,
@@ -457,7 +462,20 @@ export function useDoctors(department?: string) {
   const loadedRef = useRef(false);
 
   const doctors = useMemo(() => {
-    const merged = [...baseDoctors, ...customDoctors];
+    /* 名册里若已存在「奶蛙」记录，统一按院长档案覆盖，保证科室/职务/自我介绍一致 */
+    const merged = [...baseDoctors, ...customDoctors].map((doctor) => {
+      if (doctor.name !== '奶蛙' && doctor.name !== '奶蛙医生') return doctor;
+      return {
+        ...doctor,
+        department: '全科医学科',
+        departments: ['全科医学科', '精神病学科'],
+        title: '主任医师',
+        role: '院长',
+        specialty: NAIWA_SPECIALTY,
+        bio: NAIWA_BIO,
+        avatar: resolveDoctorAvatar('奶蛙'),
+      };
+    });
     if (!merged.some((d) => d.name === '奶蛙' || d.name === '奶蛙医生')) {
       merged.push(BUILTIN_NAIWA_DOCTOR);
     }

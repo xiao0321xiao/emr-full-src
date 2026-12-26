@@ -48,6 +48,7 @@ import type { PortalAccount } from '@client/src/api/patientPortal';
 import { invalidateDoctorsCache, useDoctors } from '@client/src/hooks/useDoctors';
 import { loadPortalConfig } from '@client/src/data/patient-portal-config';
 import type { Doctor } from '@client/src/data/doctors';
+import { LEADERSHIP_LAYERS } from '@client/src/data/leadership';
 import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { searchAssessments } from '@client/src/api';
 import { useNavigate } from 'react-router-dom';
@@ -799,6 +800,9 @@ type PortalView =
   | 'schedule-query'
   | 'doctor-intro'
   | 'doctor-intro-detail'
+  | 'leader-layers'
+  | 'leader-list'
+  | 'leader-detail'
   | 'doctor'
   | 'records'
   | 'record-detail'
@@ -1391,6 +1395,8 @@ export default function PatientPortalPage() {
   const [deptMapBuilding, setDeptMapBuilding] = useState(DEPT_MAP_BUILDINGS[0].name);
   const [doctorFilterDept, setDoctorFilterDept] = useState('精神病学科');
   const [deptListMode, setDeptListMode] = useState<'intro' | 'doctor'>('intro');
+  const [leaderLayerKey, setLeaderLayerKey] = useState('high');
+  const [leaderName, setLeaderName] = useState('');
   const [clinicalIntroOpen, setClinicalIntroOpen] = useState(true);
   const [clinicalKeyword, setClinicalKeyword] = useState('');
   const [clinicalFilter, setClinicalFilter] = useState<'type' | 'phase' | 'dept' | null>(null);
@@ -4495,6 +4501,134 @@ export default function PatientPortalPage() {
     );
   }
 
+  /* 院领导介绍：先选高层/中层，再点进去看该层有哪些领导，最后进个人介绍页 */
+  if (view === 'leader-layers') {
+    return (
+      <div className="patient-portal min-h-screen bg-white text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-white">
+          <PhoneHeader title="院领导介绍" onBack={() => goBack('hospital')} />
+          <div>
+            {LEADERSHIP_LAYERS.map((layer) => (
+              <button
+                key={layer.key}
+                type="button"
+                onClick={() => { setLeaderLayerKey(layer.key); setView('leader-list'); }}
+                className="flex min-h-[52px] w-full items-center justify-between gap-3 border-b border-[#ececec] px-4 py-3 text-left active:bg-[#fafafa]"
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[16px] leading-[1.45] text-[#222]">{layer.name}</span>
+                  <span className="mt-1 block text-[12px] leading-[1.5] text-[#999]">{layer.desc}</span>
+                </span>
+                <span className="flex shrink-0 items-center gap-1 text-[12px] text-[#aaa]">
+                  {layer.members.length} 人
+                  <ChevronRight size={15} className="text-[#c9c9c9]" />
+                </span>
+              </button>
+            ))}
+          </div>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'leader-list') {
+    const layer = LEADERSHIP_LAYERS.find((item) => item.key === leaderLayerKey) || LEADERSHIP_LAYERS[0];
+    return (
+      <div className="patient-portal min-h-screen bg-white text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-white pb-10">
+          <PhoneHeader title={layer.name} onBack={() => setView('leader-layers')} />
+          <div className="flex w-full items-center justify-center gap-0.5 border-b border-[#ececec] bg-white py-3 text-[14px]">
+            <span className="font-semibold text-[#222]">{layer.name}</span>
+            <span className="text-[#555]">共有</span>
+            <span className="text-[17px] font-bold text-[#d9363e]">{layer.members.length}</span>
+            <span className="text-[#555]">名领导</span>
+          </div>
+          {layer.members.map((member) => {
+            const doctor = allDoctors.find((item) => item.name === member.name);
+            const avatar = doctor?.avatar;
+            return (
+              <button
+                key={member.name}
+                type="button"
+                onClick={() => { setLeaderName(member.name); setView('leader-detail'); }}
+                className="flex w-full items-start gap-3 border-b border-[#ececec] px-4 py-3.5 text-left active:bg-[#fafafa]"
+              >
+                <span className="relative flex h-[74px] w-[58px] shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-[#e8f1f2] text-[22px] font-semibold text-[#2aa896]">
+                  <span>{member.name.slice(0, 1)}</span>
+                  {avatar && (
+                    <img src={avatar} alt={member.name} className="absolute inset-0 h-full w-full object-cover object-top" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+                  )}
+                </span>
+                <span className="min-w-0 flex-1 pt-0.5">
+                  <span className="block text-[16px] font-medium leading-[1.5] text-[#222]">{member.name}</span>
+                  <span className="mt-1 block text-[13px] leading-[1.5] text-[#555]">{member.role}</span>
+                  <span className="mt-1 block text-[12px] text-[#999]">{member.dept}　{member.title}</span>
+                </span>
+                <ChevronRight size={15} className="mt-6 shrink-0 text-[#c9c9c9]" />
+              </button>
+            );
+          })}
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'leader-detail') {
+    const layer = LEADERSHIP_LAYERS.find((item) => item.key === leaderLayerKey) || LEADERSHIP_LAYERS[0];
+    const record = layer.members.find((member) => member.name === leaderName);
+    if (!record) return null;
+    const doctor = allDoctors.find((item) => item.name === record.name);
+    const introParagraphs = (doctor?.bio || '').split(/\n+/).filter(Boolean);
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-10">
+          <PhoneHeader title="院领导介绍" onBack={() => setView('leader-list')} greenLine={false} />
+          <div className="relative overflow-hidden px-4 pb-5 pt-4 text-white" style={{ background: 'linear-gradient(150deg, #45cec0 0%, #33b8a7 100%)' }}>
+            <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-[118px] bg-no-repeat" style={{ backgroundImage: `url(${doctorBannerPattern})`, backgroundSize: '100% 100%' }} />
+            <div className="flex items-center gap-4">
+              <span className="relative flex h-[92px] w-[70px] shrink-0 items-center justify-center overflow-hidden rounded-[4px] border-2 border-white bg-white text-[26px] font-semibold text-[#2aa896]">
+                <span>{record.name.slice(0, 1)}</span>
+                {doctor?.avatar && (
+                  <img src={doctor.avatar} alt={record.name} className="absolute inset-0 h-full w-full object-cover object-top" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+                )}
+              </span>
+              <div className="min-w-0 flex-1">
+                <div className="text-[22px] font-semibold leading-tight text-white">{record.name}</div>
+                <div className="mt-2 text-[14px] leading-[1.4] text-white">{record.role}</div>
+                <div className="mt-1 text-[13px] leading-[1.4] text-white/95">{record.dept}　{record.title}</div>
+              </div>
+            </div>
+          </div>
+          <section className="bg-white px-4 pb-6 pt-4">
+            <h2 className="text-[16px] font-bold leading-[1.6] text-[#222]">分工</h2>
+            <p className="mt-2.5 text-[13.5px] leading-[1.85] text-[#555]">{record.duty}</p>
+            {doctor?.specialty && (
+              <>
+                <div className="my-4 h-px w-full bg-[#ededed]" />
+                <h2 className="text-[16px] font-bold leading-[1.6] text-[#222]">擅长</h2>
+                <p className="mt-2.5 text-[13.5px] leading-[1.85] text-[#555]">{doctor.specialty}</p>
+              </>
+            )}
+            <div className="my-4 h-px w-full bg-[#ededed]" />
+            <h2 className="text-[16px] font-bold leading-[1.6] text-[#222]">详细介绍</h2>
+            <div className="mt-2.5 space-y-3 text-[13.5px] leading-[1.85] text-[#555]">
+              {introParagraphs.length > 0
+                ? introParagraphs.map((paragraph, index) => (<p key={index}>{paragraph}</p>))
+                : (
+                  <p>
+                    {`${record.name}，${record.title}，现任${record.role}，负责${record.dept}相关工作。${record.duty}。`}
+                  </p>
+                )}
+            </div>
+          </section>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
   if (view === 'dept-intro') {
     const doctorDeptNames = new Set(allDoctors.map((doctor) => portalWardKey(doctor.department)).filter(Boolean));
     /* 精神科亚专科（精神分裂症科/精神康复科/精神围产期科/精神心理科/精神药理学/心理咨询科）
@@ -4776,7 +4910,9 @@ export default function PatientPortalPage() {
               <div className="min-w-0 flex-1 pr-[104px]">
                 <div className="text-[17px] font-medium leading-[1.15] text-white">{regDoctor.name}</div>
                 <div className="mt-1 text-[12px] leading-[1.45] text-white/95">
-                  {normalizeDeptName(regDoctor.department) || regDept?.name || '精神科门诊'}/{regDoctor.title}(双通道医师)
+                  {(regDoctor.departments && regDoctor.departments.length > 1
+                    ? regDoctor.departments.map((deptName) => normalizeDeptName(deptName) || deptName).join('、')
+                    : normalizeDeptName(regDoctor.department)) || regDept?.name || '精神科门诊'}/{regDoctor.title}{regDoctor.role ? `（${regDoctor.role}）` : ''}(双通道医师)
                 </div>
                 <div className="mt-1 text-[12px] text-white/95">医保状态：正常</div>
               </div>
@@ -7306,15 +7442,16 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
               <h2 className="flex items-center gap-2 text-[17px] font-bold text-[#1f2937]">
                 <span className="h-[7px] w-[7px] rounded-full bg-[#2aa896]" />精医名院
               </h2>
-              <div className="mt-4 grid grid-cols-4 gap-1">
+              <div className="mt-4 grid grid-cols-5 gap-1">
                 {[
+                  { label: '院领导介绍', icon: <Users size={23} />, color: '#8b5cf6', action: () => setView('leader-layers') },
                   { label: '科室介绍', icon: <Building2 size={23} />, color: '#f05a6a', action: () => { setDeptListMode('intro'); setView('dept-intro'); } },
                   { label: '医生介绍', icon: <Stethoscope size={23} />, color: '#3f6fd8', action: () => { setDeptListMode('doctor'); setView('dept-intro'); } },
                   { label: '医院动态', icon: <MessageCircle size={23} />, color: '#20b6d8', action: () => setToast('医院动态：暂无最新公告') },
                   { label: '科室分布', icon: <MapPin size={23} />, color: '#f2994a', action: () => setView('dept-map') },
                 ].map((item) => (
-                  <button key={item.label} type="button" onClick={item.action} className="flex flex-col items-center gap-2 text-[11.5px] text-[#4b5563]">
-                    <span className="flex h-[52px] w-[52px] items-center justify-center rounded-full bg-white shadow-[0_4px_16px_-6px_rgba(15,42,74,0.28)]" style={{ color: item.color }}>{item.icon}</span>
+                  <button key={item.label} type="button" onClick={item.action} className="flex flex-col items-center gap-2 text-center text-[10.5px] leading-[1.3] text-[#4b5563]">
+                    <span className="flex h-[46px] w-[46px] items-center justify-center rounded-full bg-white shadow-[0_4px_16px_-6px_rgba(15,42,74,0.28)]" style={{ color: item.color }}>{item.icon}</span>
                     {item.label}
                   </button>
                 ))}
