@@ -95,7 +95,7 @@ const categories: CategorySection[] = [
     title: '全院核心中枢',
     subtitle: '医院核心业务系统',
     accent: 'border-l-blue-600',
-    columns: 3,
+    columns: 5,
     systems: [
       {
         name: '奶龙国奶蛙市第一人民医院 HIS',
