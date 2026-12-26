@@ -450,6 +450,19 @@ export default function ContractPage() {
     });
   };
 
+  /** 台账里勾选多份后一键批量打印（按勾选顺序，一合同一起新页） */
+  const handlePrintSelected = () => {
+    const picked = filtered.filter((c) => selectedIds.includes(c.id));
+    if (picked.length === 0) {
+      toast.error('请先在台账里勾选要打印的合同');
+      return;
+    }
+    openPrintWindow(buildBatchPrintDocument(picked), `劳务合同-批量${picked.length}份`, {
+      pageSize: 'A4',
+      pageMargin: '18mm 20mm 16mm',
+    });
+  };
+
   const handleExportWord = (c: OaContract) => {
     const html = buildWordDocument(c);
     const blob = new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' });
@@ -641,6 +654,17 @@ export default function ContractPage() {
               <SelectItem value="terminated">已解除</SelectItem>
             </SelectContent>
           </Select>
+          {selectedIds.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+              onClick={handlePrintSelected}
+            >
+              <Printer className="w-4 h-4 mr-1" />
+              批量打印（{selectedIds.length}）
+            </Button>
+          )}
           {selectedIds.length > 0 && (
             <Button
               variant="outline"
