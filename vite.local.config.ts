@@ -1,4 +1,4 @@
-import path from 'path';
+﻿import path from 'path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 
@@ -39,7 +39,7 @@ function localTailwindCss() {
         .replace(/\{\{\{__platform__\}\}\}/g, '{}')
         .replace(
           '</head>',
-          '  <link rel="stylesheet" href="/local-tailwind.css?v=20261225q">\n  <link rel="stylesheet" href="/local-responsive.css?v=20261225r">\n</head>',
+          '  <link rel="stylesheet" href="/local-tailwind.css?v=20261226j">\n  <link rel="stylesheet" href="/local-responsive.css?v=20261226j">\n</head>',
         );
     },
   };

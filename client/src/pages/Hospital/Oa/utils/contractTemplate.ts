@@ -1,9 +1,10 @@
-// OA 合同管理 —— 劳务合同正文模板（护理 / 医生 / 医技三套岗位职责）
+// OA 合同管理 —— 劳务合同正文模板（按职位目录逐岗位生成，每个职位一份独立模板）
 import emblemPng from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import type { OaContract, PositionFamily } from './contractTypes';
+import { findPosition, seriesOfPosition, SERIES_SPECIAL_TERMS } from './positionCatalog';
 
-const BLANK = '＿＿＿＿＿＿';
+const BLANK = '　　　　　　';
 
 export function esc(v: string): string {
   return String(v ?? '')
@@ -13,60 +14,171 @@ export function esc(v: string): string {
     .replace(/"/g, '&quot;');
 }
 
+/** 下划线填空：填了内容也保留横线（打印后能看到待填位置与填写内容的分界） */
+const UNDERLINE = 'border-bottom:1px solid #111;padding:0 2px;';
+
+/** 可点编辑字段：正文里所有横线都带 data-field，点开弹窗即可改 */
+function f(c: OaContract, key: string, fallback = BLANK): string {
+  const raw = (c as unknown as Record<string, unknown>)[key];
+  const t = typeof raw === 'string' ? raw.trim() : '';
+  const inner = t ? esc(t) : fallback;
+  return `<span class="cf" data-field="${key}" style="${UNDERLINE}cursor:pointer;">${inner}</span>`;
+}
+
+/** 可点编辑的日期字段，按“YYYY年M月D日”显示 */
+function dateField(c: OaContract, key: string, empty = '＿＿＿＿年＿＿月＿＿日'): string {
+  const raw = String(((c as unknown as Record<string, unknown>)[key] as string) || '').trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  const inner = m ? `${m[1]}年${Number(m[2])}月${Number(m[3])}日` : empty;
+  return `<span class="cf" data-field="${key}" style="${UNDERLINE}cursor:pointer;">${inner}</span>`;
+}
+
+/** 金额字段：填纯数字时自动补中文大写，填文字说明（如“夜班80奶币/个”）时原样显示 */
+function moneyField(c: OaContract, key: string, fallback = BLANK): string {
+  const raw = String(((c as unknown as Record<string, unknown>)[key] as string) || '').trim();
+  if (!/^\d+(\.\d{1,2})?$/.test(raw)) return f(c, key, fallback);
+  const upper = amountToChineseUpper(raw);
+  const shown = `奶币 ${groupDigits(raw)} 元（大写：奶币${upper}）`;
+  return `<span class="cf" data-field="${key}" style="${UNDERLINE}cursor:pointer;">${esc(shown)}</span>`;
+}
+
+/** 字段中文名（弹窗标题）与输入类型 */
+export const CONTRACT_FIELD_META: Record<string, { label: string; kind: 'text' | 'number' | 'date' | 'textarea' }> = {
+  name: { label: '乙方姓名', kind: 'text' },
+  gender: { label: '性别', kind: 'text' },
+  idCard: { label: '乙方身份证号', kind: 'text' },
+  address: { label: '乙方住址', kind: 'text' },
+  phone: { label: '乙方联系电话', kind: 'text' },
+  title: { label: '职称', kind: 'text' },
+  certNo: { label: '执业（专业）证书编号', kind: 'text' },
+  position: { label: '聘用岗位', kind: 'text' },
+  dept: { label: '科室', kind: 'text' },
+  startDate: { label: '起始日期', kind: 'date' },
+  endDate: { label: '结束日期', kind: 'date' },
+  signDate: { label: '签订日期', kind: 'date' },
+  probationMonths: { label: '考察期（月）', kind: 'number' },
+  weeklyHours: { label: '每周工时（小时）', kind: 'number' },
+  payAmount: { label: '月劳务报酬（奶币）', kind: 'number' },
+  payDay: { label: '每月支付日', kind: 'number' },
+  penaltyMonths: { label: '违约金（月报酬）', kind: 'number' },
+  insurance: { label: '保险险种与保额', kind: 'text' },
+  partyAAddress: { label: '甲方住所', kind: 'text' },
+  partyALegal: { label: '甲方法定代表人', kind: 'text' },
+  partyAContact: { label: '甲方联系人', kind: 'text' },
+  partyAPhone: { label: '甲方联系电话', kind: 'text' },
+  feeBearer: { label: '培训/继续教育费用承担方（甲/乙）', kind: 'text' },
+  noticeDays: { label: '提前通知天数', kind: 'number' },
+  shiftSubsidy: { label: '夜班/值班/节假日补贴标准', kind: 'text' },
+  extraWorkPay: { label: '延长工作时间或额外任务报酬', kind: 'text' },
+  failTimes: { label: '连续月度考核不合格次数', kind: 'number' },
+  cureDays: { label: '催告后仍未支付的天数', kind: 'number' },
+  customTerms: { label: '其他约定（一行一条）', kind: 'textarea' },
+};
+
 function v(text: string | undefined, fallback = BLANK): string {
   const t = (text ?? '').trim();
-  return t ? esc(t) : fallback;
+  if (t) return `<span style="${UNDERLINE}">${esc(t)}</span>`;
+  return fallback;
 }
 
 function dateV(d: string): string {
   if (!d) return '＿＿＿＿年＿＿月＿＿日';
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
-  if (!m) return esc(d);
-  return `${m[1]}年${Number(m[2])}月${Number(m[3])}日`;
+  if (!m) return `<span style="${UNDERLINE}">${esc(d)}</span>`;
+  return `<span style="${UNDERLINE}">${m[1]}年${Number(m[2])}月${Number(m[3])}日</span>`;
 }
 
 const DIGITS = ['零', '壹', '贰', '叁', '肆', '伍', '陆', '柒', '捌', '玖'];
-const UNITS = ['', '拾', '佰', '仟'];
-const BIG_UNITS = ['', '万', '亿', '万亿'];
+const SMALL_UNITS = ['', '拾', '佰', '仟'];
+const GROUP_UNITS = ['', '万', '亿', '万亿', '亿亿'];
 
-/** 整数金额转中文大写（奶币），失败返回空串 */
-export function toChineseAmount(num: number): string {
-  if (!Number.isFinite(num) || num <= 0) return '';
-  if (num >= 1e16) return '';
-  let n = Math.floor(num);
-  let result = '';
-  let groupIndex = 0;
-  let needZero = false;
-  while (n > 0) {
-    const group = n % 10000;
-    if (group === 0) {
-      if (result) needZero = true;
-    } else {
-      let groupStr = '';
-      let g = group;
-      let pos = 0;
-      let innerZero = false;
-      while (g > 0) {
-        const d = g % 10;
-        if (d === 0) {
-          if (groupStr && !innerZero) {
-            innerZero = true;
-          }
-        } else {
-          groupStr = DIGITS[d] + UNITS[pos] + (innerZero ? '零' : '') + groupStr;
-          innerZero = false;
-        }
-        pos += 1;
-        g = Math.floor(g / 10);
-      }
-      result = groupStr + BIG_UNITS[groupIndex] + (needZero ? '零' : '') + result;
-      needZero = false;
+/** 四位一组的数字串（可含前导零）转大写，零位只保留一个“零” */
+function groupToChinese(group: string): string {
+  let out = '';
+  let zeroPending = false;
+  for (let i = 0; i < group.length; i += 1) {
+    const d = Number(group[i]);
+    const unit = SMALL_UNITS[group.length - 1 - i];
+    if (!d) {
+      if (out) zeroPending = true;
+      continue;
     }
-    groupIndex += 1;
-    n = Math.floor(n / 10000);
+    if (zeroPending) {
+      out += '零';
+      zeroPending = false;
+    }
+    out += DIGITS[d] + unit;
   }
-  return result.replace(/零+$/, '');
+  return out;
 }
+
+/**
+ * 整数金额转中文大写（奶币）。
+ * 按字符串逐位处理，不受 JS 数字精度限制：奶币数字再大也能换算（远超 1 亿、1 万亿）。
+ * 无有效数字返回空串。
+ */
+export function toChineseAmount(input: number | string): string {
+  const raw = typeof input === 'number' ? (Number.isFinite(input) ? Math.floor(input).toFixed(0) : '') : String(input ?? '');
+  const digits = raw.replace(/[^\d]/g, '').replace(/^0+/, '');
+  if (!digits) return '';
+  const groups: string[] = [];
+  for (let end = digits.length; end > 0; end -= 4) {
+    groups.unshift(digits.slice(Math.max(0, end - 4), end));
+  }
+  if (groups.length > GROUP_UNITS.length) return '';
+  let out = '';
+  let pendingZero = false;
+  for (let i = 0; i < groups.length; i += 1) {
+    const group = groups[i];
+    const groupIndex = groups.length - 1 - i;
+    if (/^0+$/.test(group)) {
+      if (out) pendingZero = true;
+      continue;
+    }
+    if (out && Number(group) < 1000) pendingZero = true;
+    if (pendingZero && out) out += '零';
+    pendingZero = false;
+    out += groupToChinese(group) + GROUP_UNITS[groupIndex];
+  }
+  return out.replace(/零+$/, '');
+}
+
+/** 金额（含角分）转大写，如 12345.6 → 壹万贰仟叁佰肆拾伍元陆角；无有效金额返回空串 */
+export function amountToChineseUpper(input: string | number): string {
+  const raw = String(input ?? '').replace(/[^\d.]/g, '');
+  if (!raw) return '';
+  const [intRaw, decRaw = ''] = raw.split('.');
+  const intDigits = intRaw.replace(/^0+/, '');
+  const jiao = Number(decRaw[0] || 0);
+  const fen = Number(decRaw[1] || 0);
+  const intUpper = intDigits ? toChineseAmount(intDigits) : '';
+  if (!intUpper && !jiao && !fen) return '';
+  let out = intUpper ? `${intUpper}元` : '';
+  if (!jiao && !fen) return `${out || '零元'}整`;
+  if (jiao) out += `${DIGITS[jiao]}角`;
+  if (fen) out += `${DIGITS[fen]}分`;
+  else if (jiao) out += '整';
+  return out;
+}
+
+/** 千分位显示（按字符串分组，避免超大数字精度丢失） */
+export function groupDigits(raw: string): string {
+  const digits = String(raw ?? '').replace(/[^\d.]/g, '');
+  if (!digits) return '';
+  const [intRaw, decRaw = ''] = digits.split('.');
+  const intDigits = intRaw.replace(/^0+/, '') || '0';
+  const grouped = intDigits.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  const frac = decRaw.replace(/0+$/, '');
+  return frac ? `${grouped}.${frac}` : grouped;
+}
+
+/** 签订日期显示：YYYY年M月D日，未填返回下划线 */
+function signDateV(d: string | undefined): string {
+  const date = (d || '').trim();
+  if (!date) return '＿＿＿＿年＿＿月＿＿日';
+  return dateV(date);
+}
+
 
 // ---------------- 岗位职责 ----------------
 
@@ -162,6 +274,8 @@ const TECHNICIAN_DUTIES = [
 ];
 
 export function dutiesFor(contract: OaContract): string[] {
+  const hit = findPosition(contract.position);
+  if (hit) return hit.duties;
   const pos = contract.position || '';
   if (pos.includes('护师') || pos.includes('护士') || pos.includes('助产')) {
     if (pos.includes('主任')) return NURSE_CHIEF_DUTIES;
@@ -178,13 +292,24 @@ export function dutiesFor(contract: OaContract): string[] {
   return NURSE_STAFF_DUTIES;
 }
 
+/** 该职位的考核要点（写入合同考核条款） */
+export function assessmentFor(contract: OaContract): string[] {
+  return findPosition(contract.position)?.assessment ?? [];
+}
+
+/** 该职位要求的资质文字（写入第五条） */
+export function certFor(contract: OaContract): string {
+  return findPosition(contract.position)?.cert ?? '';
+}
+
 function familyOf(contract: OaContract): PositionFamily {
-  const duties = dutiesFor(contract);
-  if (duties === DOCTOR_SENIOR_DUTIES || duties === DOCTOR_ATTENDING_DUTIES || duties === DOCTOR_RESIDENT_DUTIES) {
-    return 'doctor';
-  }
-  if (duties === PHARMACIST_DUTIES || duties === TECHNICIAN_DUTIES) return 'tech';
-  return 'nurse';
+  const series = seriesOfPosition(contract.position);
+  if (series === 'medical') return 'doctor';
+  if (series === 'nursing') return 'nurse';
+  if (series === 'pharmacy' || series === 'tech') return 'tech';
+  if (series === 'admin') return 'admin';
+  if (series === 'publichealth') return 'publichealth';
+  return 'support';
 }
 
 // ---------------- 条款 ----------------
@@ -195,39 +320,83 @@ export interface ContractBlock {
   bold?: boolean;
 }
 
+/** 第十五条「其他约定」手工补充条款：一行一条，自动编号（七）（八）…… */
+const CUSTOM_TERM_NUMS = ['七', '八', '九', '十', '十一', '十二', '十三', '十四', '十五', '十六', '十七', '十八', '十九', '二十'];
+
+function customTermItems(c: OaContract): string[] {
+  const raw = String(c.customTerms || '');
+  const lines = raw.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+  return lines.map((t, i) => {
+    const label = CUSTOM_TERM_NUMS[i] || String(i + 7);
+    const body = t.replace(/^（[一二三四五六七八九十]+）\s*/, '');
+    return `（${label}）${esc(body)}`;
+  });
+}
+
 export function buildSections(c: OaContract): ContractBlock[] {
   const family = familyOf(c);
   const isRehire = c.type === 'rehire';
-  const payNum = Number((c.payAmount || '').replace(/[^\d.]/g, ''));
-  const upper = toChineseAmount(payNum);
-  const payUpper = upper ? `奶币${upper}元整` : '奶币＿＿＿＿＿＿＿＿元整';
-  const payText = payNum > 0 ? `奶币 ${payNum.toLocaleString('zh-CN')} 元` : `奶币${BLANK}元`;
-  const hours = c.weeklyHours ? `${esc(c.weeklyHours)} 小时` : '40 小时';
-  const probation = c.probationMonths ? esc(c.probationMonths) : '＿＿';
-  const payDay = c.payDay ? esc(c.payDay) : '＿＿';
-  const penalty = c.penaltyMonths ? esc(c.penaltyMonths) : '＿＿';
+  const payRaw = (c.payAmount || '').replace(/[^\d.]/g, '');
+  const payUpperRaw = amountToChineseUpper(payRaw);
+  const payUpper = payUpperRaw ? `奶币${payUpperRaw}` : '奶币＿＿＿＿＿＿＿＿元整';
+  const payText =
+    payRaw && Number(payRaw) > 0
+      ? `奶币 ${f(c, 'payAmount', groupDigits(payRaw))} 元（大写：${payUpper}）`
+      : `奶币${f(c, 'payAmount', BLANK)}元（大写：${payUpper}）`;
+  const hours = `${f(c, 'weeklyHours', '40')} 小时`;
+  const probation = f(c, 'probationMonths', '＿＿');
+  const payDay = f(c, 'payDay', '＿＿');
+  const penalty = f(c, 'penaltyMonths', '＿＿');
 
+  const series = seriesOfPosition(c.position);
+  const certText = certFor(c);
   const certClause =
-    family === 'doctor'
+    series === 'medical'
       ? [
           '（一）乙方应当持有有效的《医师资格证书》《医师执业证书》，并在本合同期限内保持执业注册有效、执业范围与所聘岗位相符、执业地点与甲方一致。',
-          '（二）乙方应当按照奶龙国规定参加继续医学教育、医师定期考核与业务培训；相关费用由＿＿方承担。',
-          '（三）乙方的职称、学历、健康证明等资料发生变化的，应当在10日内书面告知甲方。',
-          '（四）乙方不再具备相应执业资格的，本合同自资格失效之日起终止，双方按实际提供劳务的时间结算费用。',
+          ...(certText ? [`（二）本岗位要求的资质为：${certText}，乙方应当在提供劳务前提交原件核验并留复印件备查。`] : []),
+          '（三）乙方应当按照奶龙国规定参加继续医学教育、医师定期考核与业务培训；相关费用由' + `${f(c, 'feeBearer', '＿')}方承担。`,
+          '（四）乙方的职称、学历、健康证明等资料发生变化的，应当在10日内书面告知甲方。',
+          '（五）乙方不再具备相应执业资格的，本合同自资格失效之日起终止，双方按实际提供劳务的时间结算费用。',
         ]
-      : family === 'tech'
+      : series === 'nursing'
         ? [
-            '（一）乙方应当持有与所聘岗位相符的专业技术资格证书或者执业证书，并在本合同期限内保持有效。',
-            '（二）乙方应当按照奶龙国规定参加继续教育、岗位培训与技能考核；相关费用由＿＿方承担。',
-            '（三）乙方的职称、学历、健康证明等资料发生变化的，应当在10日内书面告知甲方。',
-            '（四）乙方不再具备相应岗位资格的，本合同自资格失效之日起终止，双方按实际提供劳务的时间结算费用。',
-          ]
-        : [
             '（一）乙方应当持有有效的《护士执业证书》，并在本合同期限内保持执业注册有效、执业地点与甲方一致。',
-            '（二）乙方应当按照奶龙国规定参加继续教育、业务培训与考核，取得规定的学分；相关费用由＿＿方承担。',
-            '（三）乙方的职称、学历、健康证明等资料发生变化的，应当在10日内书面告知甲方。',
-            '（四）乙方不再具备相应执业资格的，本合同自资格失效之日起终止，双方按实际提供劳务的时间结算费用。',
-          ];
+            ...(certText ? [`（二）本岗位要求的资质为：${certText}，乙方应当在提供劳务前提交原件核验并留复印件备查。`] : []),
+            '（三）乙方应当按照奶龙国规定参加继续教育、业务培训与考核，取得规定的学分；相关费用由' + `${f(c, 'feeBearer', '＿')}方承担。`,
+            '（四）乙方的职称、学历、健康证明等资料发生变化的，应当在10日内书面告知甲方。',
+            '（五）乙方不再具备相应执业资格的，本合同自资格失效之日起终止，双方按实际提供劳务的时间结算费用。',
+          ]
+        : series === 'pharmacy' || series === 'tech'
+          ? [
+              '（一）乙方应当持有与所聘岗位相符的专业技术资格证书或者执业证书，并在本合同期限内保持有效。',
+              ...(certText ? [`（二）本岗位要求的资质为：${certText}，乙方应当在提供劳务前提交原件核验并留复印件备查。`] : []),
+              '（三）乙方应当按照奶龙国规定参加继续教育、岗位培训与技能考核；相关费用由' + `${f(c, 'feeBearer', '＿')}方承担。`,
+              '（四）乙方的职称、学历、健康证明等资料发生变化的，应当在10日内书面告知甲方。',
+              '（五）乙方不再具备相应岗位资格的，本合同自资格失效之日起终止，双方按实际提供劳务的时间结算费用。',
+            ]
+          : [
+              `（一）乙方应当具备履行${f(c, 'position', '本岗位')}职责所需的身体条件、职业素养与相应资格，并如实提供学历、职称、资格证书等材料。`,
+              ...(certText ? [`（二）本岗位要求的资质为：${certText}，乙方应当在提供劳务前提交原件核验并留复印件备查。`] : []),
+              '（三）乙方应当按照甲方安排参加岗位培训、继续教育与考核；相关费用由' + `${f(c, 'feeBearer', '＿')}方承担。`,
+              '（四）乙方的学历、职称、健康证明等资料发生变化的，应当在10日内书面告知甲方。',
+              '（五）乙方不符合岗位资质要求或者提供虚假材料的，甲方可以解除本合同，不承担违约责任。',
+            ];
+
+  const guideDept =
+    series === 'nursing'
+      ? '护理部'
+      : series === 'medical'
+        ? '医务科'
+        : series === 'pharmacy'
+          ? '药剂科'
+          : series === 'tech'
+            ? '医技科室'
+            : series === 'publichealth'
+              ? '院感科或者公共卫生科'
+              : series === 'admin'
+                ? '院办'
+                : '后勤科';
 
   const safetyFirst =
     family === 'tech'
@@ -237,13 +406,15 @@ export function buildSections(c: OaContract): ContractBlock[] {
         : '（一）乙方应当严格执行查对制度、交接班制度、分级护理制度、消毒隔离制度等护理核心制度，按照护理常规和技术规范提供劳务。';
 
   const duties = dutiesFor(c);
-  const dutyItems = duties.map((d, i) => `${i + 1}.${d}`);
+  const dutyItems = duties.slice(0, 8).map((d, i) => `${i + 1}.${d}`);
+  const assessItems = assessmentFor(c);
+  const seriesTerms = SERIES_SPECIAL_TERMS[series];
 
   const sections: ContractBlock[] = [
     {
       title: '第一条　服务内容与岗位职责',
       items: [
-        `（一）甲方聘用乙方担任${v(c.position, '＿＿＿＿')}，工作部门为${v(c.dept, '＿＿＿＿＿＿')}，业务上接受${family === 'nurse' ? '护理部' : family === 'doctor' ? '医务科' : '药剂科或者医技科室'}指导，日常向所在科室负责人报告工作。`,
+        `（一）甲方聘用乙方担任${f(c, 'position', '＿＿＿＿')}，工作部门为${f(c, 'dept', '＿＿＿＿＿＿')}，业务上接受${guideDept}指导，日常向所在科室负责人报告工作。`,
         '（二）乙方的岗位职责包括：',
         ...dutyItems,
         '（三）乙方应当亲自提供本合同约定的劳务，未经甲方书面同意，不得将劳务转由他人完成或者由他人代为履行。',
@@ -252,10 +423,10 @@ export function buildSections(c: OaContract): ContractBlock[] {
     {
       title: '第二条　服务期限',
       items: [
-        `（一）本合同服务期限自${dateV(c.startDate)}起至${dateV(c.endDate)}止。`,
+        `（一）本合同服务期限自${dateField(c, 'startDate')}起至${dateField(c, 'endDate')}止。`,
         isRehire
-          ? '（二）乙方系甲方退休返聘人员，本合同不设考察期。甲方认为乙方不能胜任岗位要求的，可以提前＿＿日书面通知乙方终止本合同，并按乙方实际提供劳务的时间结算劳务报酬。'
-          : `（二）前${probation}个月为考察期。考察期内甲方认为乙方不能胜任岗位要求的，可以提前＿＿日书面通知乙方终止本合同，并按乙方实际提供劳务的时间结算劳务报酬。`,
+          ? `（二）乙方系甲方退休返聘人员，本合同不设考察期。甲方认为乙方不能胜任岗位要求的，可以提前${f(c, 'noticeDays', '＿＿')}日书面通知乙方终止本合同，并按乙方实际提供劳务的时间结算劳务报酬。`
+          : `（二）前${probation}个月为考察期。考察期内甲方认为乙方不能胜任岗位要求的，可以提前${f(c, 'noticeDays', '＿＿')}日书面通知乙方终止本合同，并按乙方实际提供劳务的时间结算劳务报酬。`,
         '（三）服务期限届满前30日，双方可以协商续签；未续签的，本合同于期限届满之日终止。',
       ],
     },
@@ -270,10 +441,10 @@ export function buildSections(c: OaContract): ContractBlock[] {
     {
       title: '第四条　劳务报酬与支付',
       items: [
-        `（一）甲方按月向乙方支付劳务报酬，标准为每月${payText}（大写：${payUpper}）。`,
+        `（一）甲方按月向乙方支付劳务报酬，标准为每月${payText}。`,
         '（二）上述金额为税前金额，乙方应当缴纳的个人所得税及其他法定税费，由甲方依法代扣代缴。',
         `（三）甲方于每月${payDay}日前，将上月劳务报酬支付至乙方指定的收款账户；遇法定节假日顺延。乙方收款账户信息变更的，应当提前书面告知甲方。`,
-        '（四）夜班、值班、节假日值班补贴按甲方现行标准执行：＿＿＿＿＿＿＿＿＿＿＿＿；因工作需要延长工作时间或者承担额外任务的，报酬按＿＿＿＿＿＿＿＿＿＿＿＿执行。',
+        `（四）夜班、值班、节假日值班补贴按甲方现行标准执行：${moneyField(c, 'shiftSubsidy', '＿＿＿＿＿＿＿＿＿＿＿＿')}；因工作需要延长工作时间或者承担额外任务的，报酬按${moneyField(c, 'extraWorkPay', '＿＿＿＿＿＿＿＿＿＿＿＿')}执行。`,
         '（五）乙方对劳务报酬结算有异议的，应当在收到款项后10日内书面提出，甲方应当在收到异议后10个工作日内核对并书面答复。',
       ],
     },
@@ -285,6 +456,11 @@ export function buildSections(c: OaContract): ContractBlock[] {
         '（二）甲方应当为乙方提供必要的工作条件、防护用品、业务培训和职业健康检查。',
         '（三）甲方应当按本合同约定支付劳务报酬，不得无故拖欠。',
         '（四）甲方应当依法保护乙方在提供劳务过程中的人格尊严和人身安全，不得安排乙方从事超出其执业范围的工作。',
+        ...(assessItems.length
+          ? [
+              `（五）甲方按下列要点对乙方进行月度考核，考核结果作为报酬调整、岗位调整与合同解除的依据：${assessItems.map((a, i) => `${i + 1}.${a}`).join('；')}。`,
+            ]
+          : []),
       ],
     },
     {
@@ -295,6 +471,7 @@ export function buildSections(c: OaContract): ContractBlock[] {
         '（三）乙方应当恪守职业道德，尊重、关心、爱护患者，保护患者隐私。',
         '（四）乙方不得利用工作便利收受患者及其家属的财物，不得私自介绍患者到其他机构就诊，不得向患者推销药品、器械、保健品。',
         '（五）本合同期限内，乙方不得同时在与甲方存在竞争关系的医疗机构提供同类劳务，但事先书面告知并取得甲方同意的除外。',
+        ...seriesTerms.map((t, i) => `（${['六', '七', '八', '九', '十'][i] || String(i + 6)}）${t}`),
       ],
     },
     {
@@ -310,16 +487,14 @@ export function buildSections(c: OaContract): ContractBlock[] {
     {
       title: '第九条　保密义务',
       items: [
-        '（一）乙方对提供劳务过程中知悉的患者信息、病历资料、医院经营管理信息、制度文件、考核数据等负有保密义务，不得向无关人员泄露、公开或者用于本合同以外的目的。',
-        '（二）乙方不得擅自复制、拍摄、携带、传输患者病历、检查报告、影像资料等。',
-        '（三）本条约定在本合同终止后继续有效，直至相关信息依法公开或者不再具备保密价值。',
+        '（一）乙方对提供劳务过程中知悉的患者信息、病历资料、医院经营管理信息等负有保密义务，不得泄露、公开或者用于本合同以外的目的，且不得擅自复制、拍摄、携带、传输患者病历与检查资料。',
+        '（二）本条约定在本合同终止后继续有效，直至相关信息依法公开或者不再具备保密价值。',
       ],
     },
     {
       title: '第十条　成果归属',
       items: [
-        '（一）乙方在提供劳务过程中完成的管理方案、制度文本、培训课件、质量改进项目等成果，归甲方所有。',
-        '（二）乙方可以利用上述成果进行学术交流、论文发表，但应当注明作者单位，并事先取得甲方书面同意；涉及患者信息的，应当作去标识化处理。',
+        '（一）乙方在提供劳务过程中完成的管理方案、制度文本、培训课件、质量改进项目等成果归甲方所有；乙方经甲方书面同意可用于学术交流、论文发表。',
       ],
     },
     {
@@ -332,9 +507,9 @@ export function buildSections(c: OaContract): ContractBlock[] {
         isRehire ? '3.乙方因健康原因不能继续提供劳务，经协商无法调整岗位；' : '3.乙方在考察期内被认定不能胜任岗位要求；',
         '4.乙方因健康原因不能继续提供劳务，经协商无法调整岗位；',
         '5.乙方被依法追究刑事责任，或者受到影响正常履职的行政处罚；',
-        '6.乙方连续＿＿次月度考核不合格，经书面提醒后仍未改善。',
+        `6.乙方连续${f(c, 'failTimes', '＿＿')}次月度考核不合格，经书面提醒后仍未改善。`,
         '（三）有下列情形之一的，乙方可以书面通知甲方解除本合同：',
-        '1.甲方未按约定支付劳务报酬，经催告后＿＿日仍未支付；',
+        `1.甲方未按约定支付劳务报酬，经催告后${f(c, 'cureDays', '＿＿')}日仍未支付；`,
         '2.甲方以暴力、威胁或者非法限制人身自由的手段强迫乙方提供劳务；',
         '3.甲方违章指挥、强令冒险作业，危及乙方人身安全。',
         '（四）除本条第（二）项、第（三）项情形外，任何一方解除本合同，应当提前30日书面通知对方；未提前通知的，按第十二条承担违约责任。',
@@ -353,17 +528,15 @@ export function buildSections(c: OaContract): ContractBlock[] {
     {
       title: '第十三条　不可抗力',
       items: [
-        '（一）因不可抗力致使本合同不能履行或者不能完全履行的，遭遇不可抗力的一方应当在事件发生后5日内书面通知对方，并在15日内提供有效证明。',
-        '（二）不可抗力影响期间，双方可以协商中止履行、部分履行或者解除本合同；已经履行的部分，按实际提供劳务的情况结算。',
-        '（三）一方迟延履行后发生不可抗力的，不免除其违约责任。',
+        '（一）因不可抗力致使本合同不能履行的，遭遇一方应当在事件发生后5日内书面通知对方，并在15日内提供有效证明；已经履行的部分，按实际提供劳务的情况结算。',
+        '（二）一方迟延履行后发生不可抗力的，不免除其违约责任。',
       ],
     },
     {
       title: '第十四条　争议解决',
       items: [
-        '（一）因本合同发生的争议，双方应当先行协商解决。',
-        '（二）协商不成的，任何一方可以向甲方所在地有管辖权的奶龙国法院提起诉讼。',
-        '（三）争议解决期间，不影响本合同其他条款的继续履行。',
+        '（一）因本合同发生的争议，双方应当先行协商解决；协商不成的，任何一方可以向甲方所在地有管辖权的奶龙国法院提起诉讼。',
+        '（二）争议解决期间，不影响本合同其他条款的继续履行。',
       ],
     },
     {
@@ -372,11 +545,12 @@ export function buildSections(c: OaContract): ContractBlock[] {
         isRehire
           ? '（一）双方确认，乙方已达到法定退休年龄并依法享受基本养老保险待遇，本合同为劳务合同，双方之间不建立劳动关系。乙方的人事关系、社会保险及住房公积金由乙方自行处理，甲方不承担缴纳义务。'
           : '（一）双方确认，本合同为劳务合同，双方之间不建立劳动关系。乙方的人事关系、社会保险及住房公积金由乙方自行处理，甲方不承担缴纳义务。',
-        `（二）甲方为乙方投保雇主责任险或者团体意外伤害保险，具体险种与保额：${v(c.insurance, '＿＿＿＿＿＿＿＿＿＿＿＿')}。`,
+        `（二）甲方为乙方投保雇主责任险或者团体意外伤害保险，具体险种与保额：${f(c, 'insurance', '　　　　')}。`,
         '（三）本合同首部载明的地址、联系电话为双方有效的通知与送达地址。一方变更的，应当在变更后5日内书面告知对方；未告知的，按原地址送达即视为送达。',
         '（四）本合同未尽事宜，双方可以另行签订补充协议，补充协议与本合同具有同等法律效力；补充协议与本合同不一致的，以补充协议为准。',
         '（五）本合同自双方签字、盖章之日起生效。',
         '（六）本合同一式两份，甲乙双方各持一份，具有同等法律效力。',
+        ...customTermItems(c),
       ],
     },
   ];
@@ -435,16 +609,18 @@ export function buildContractCoverHtml(c: OaContract): string {
   const rows: string[] = [];
   rows.push('<table style="margin-top:22mm;border-collapse:collapse;">');
   const row = (label: string, value: string) => {
+    // 封面的横线由单元格下边框提供，字段 span 自带的下划线会与边框叠成双线，这里去掉
+    const shown = value.replace(/style="border-bottom:1px solid #111;padding:0 2px;(cursor:pointer;)?"/g, 'style="padding:0;"');
     rows.push(
       `<tr><td style="padding:3.2mm 0;${FONT}font-size:12pt;color:#333;white-space:nowrap;">${label}</td>` +
-        `<td style="padding:3.2mm 0 3.2mm 6mm;${FONT}font-size:12pt;color:#111;min-width:62mm;border-bottom:1px solid #111;">${value}</td></tr>`,
+        `<td style="padding:3.2mm 0 3.2mm 6mm;${FONT}font-size:12pt;color:#111;min-width:62mm;white-space:nowrap;border-bottom:1px solid #111;">${shown}</td></tr>`,
     );
   };
   row('合同编号', esc(c.no || '＿＿＿＿＿＿＿＿＿＿'));
   row('甲方（聘用单位）', HOSPITAL_NAME_CN);
   row('乙方（受聘人）', esc(c.name || '＿＿＿＿＿＿＿＿＿＿'));
   row('聘用岗位', esc(c.position || '＿＿＿＿＿＿＿＿'));
-  row('服务期限', `${dateV(c.startDate)} 至 ${dateV(c.endDate)}`);
+  row('服务期限', `${dateField(c, 'startDate')} 至 ${dateField(c, 'endDate')}`);
   rows.push('</table>');
   lines.push(rows.join(''));
 
@@ -452,7 +628,7 @@ export function buildContractCoverHtml(c: OaContract): string {
     `<div style="margin-top:auto;${FONT}font-size:12pt;color:#333;letter-spacing:2px;">签订地点：${HOSPITAL_NAME_CN}</div>`,
   );
   lines.push(
-    `<div style="${FONT}font-size:12pt;color:#333;letter-spacing:2px;margin-top:4mm;">签订日期：＿＿＿＿年＿＿月＿＿日</div>`,
+    `<div style="${FONT}font-size:12pt;color:#333;letter-spacing:2px;margin-top:4mm;">签订日期：${dateField(c, 'signDate')}</div>`,
   );
   lines.push('</div>');
   return lines.join('');
@@ -467,19 +643,19 @@ function headerHtml(c: OaContract): string {
     `<div style="text-align:center;${HEI}font-size:18pt;font-weight:bold;letter-spacing:6px;margin:0 0 14pt;">劳务合同</div>`,
   );
   party.push(`<p style="margin:0;${FONT}font-size:12pt;line-height:1.75;font-weight:bold;">甲方（聘用单位）：奶龙国奶蛙市第一人民医院</p>`);
-  party.push(`<p style="margin:0;${FONT}font-size:12pt;line-height:1.75;">住所：奶龙国奶蛙市奶蛙大道1号</p>`);
-  party.push(`<p style="margin:0;${FONT}font-size:12pt;line-height:1.75;">法定代表人：奶蛙</p>`);
-  party.push(`<p style="margin:0;${FONT}font-size:12pt;line-height:1.75;">联系人：奶蛙　　联系电话：＿＿＿＿＿＿＿＿＿＿</p>`);
-  party.push(`<p style="margin:8pt 0 0;${FONT}font-size:12pt;line-height:1.75;font-weight:bold;">乙方（受聘人）：${v(c.name, '＿＿＿＿＿＿＿＿＿＿')}</p>`);
-  party.push(`<p style="margin:0;${FONT}font-size:12pt;line-height:1.75;">性别：${v(c.gender, '＿＿＿＿')}　　身份证号：${v(c.idCard, '＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿')}</p>`);
-  party.push(`<p style="margin:0;${FONT}font-size:12pt;line-height:1.75;">住址：${v(c.address, '＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿')}</p>`);
-  party.push(`<p style="margin:0;${FONT}font-size:12pt;line-height:1.75;">联系电话：${v(c.phone, '＿＿＿＿＿＿＿＿＿＿＿＿')}　　职称：${v(c.title, '＿＿＿＿＿＿＿＿')}</p>`);
-  party.push(`<p style="margin:0;${FONT}font-size:12pt;line-height:1.75;">${familyOf(c) === 'doctor' ? '医师执业证书编号' : familyOf(c) === 'tech' ? '专业技术资格证书编号' : '护士执业证书编号'}：${v(c.certNo, '＿＿＿＿＿＿＿＿＿＿＿＿＿＿')}</p>`);
+  party.push(`<p style="margin:0;${FONT}font-size:12pt;line-height:1.75;">住所：${f(c, 'partyAAddress', '奶龙国奶蛙市奶蛙大道1号')}</p>`);
+  party.push(`<p style="margin:0;${FONT}font-size:12pt;line-height:1.75;">法定代表人：${f(c, 'partyALegal', '奶蛙')}</p>`);
+  party.push(`<p style="margin:0;${FONT}font-size:12pt;line-height:1.75;">联系人：${f(c, 'partyAContact', '奶蛙')}　　联系电话：${f(c, 'partyAPhone', '＿＿＿＿＿＿＿＿＿＿')}</p>`);
+  party.push(`<p style="margin:8pt 0 0;${FONT}font-size:12pt;line-height:1.75;font-weight:bold;">乙方（受聘人）：${f(c, 'name', '＿＿＿＿＿＿＿＿＿＿')}</p>`);
+  party.push(`<p style="margin:0;${FONT}font-size:12pt;line-height:1.75;">性别：${f(c, 'gender', '＿＿＿＿')}　　身份证号：${f(c, 'idCard', '＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿')}</p>`);
+  party.push(`<p style="margin:0;${FONT}font-size:12pt;line-height:1.75;">住址：${f(c, 'address', '＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿＿')}</p>`);
+  party.push(`<p style="margin:0;${FONT}font-size:12pt;line-height:1.75;">联系电话：${f(c, 'phone', '＿＿＿＿＿＿＿＿＿＿＿＿')}　　职称：${f(c, 'title', '＿＿＿＿＿＿＿＿')}</p>`);
+  party.push(`<p style="margin:0;${FONT}font-size:12pt;line-height:1.75;">${familyOf(c) === 'doctor' ? '医师执业证书编号' : familyOf(c) === 'tech' ? '专业技术资格证书编号' : '护士执业证书编号'}：${f(c, 'certNo', '＿＿＿＿＿＿＿＿＿＿＿＿＿＿')}</p>`);
 
   const recital =
     c.type === 'rehire'
-      ? `甲方因${c.dept ? esc(c.dept) : '科室'}工作需要，拟返聘乙方担任${v(c.position, '＿＿＿＿')}；乙方已达到法定退休年龄并依法享受基本养老保险待遇，具备相应执业资格与工作经验。根据《奶龙国民法典》等法律、行政法规的规定，甲乙双方在平等自愿、协商一致的基础上，就甲方返聘乙方提供劳务事宜订立本合同，共同遵守。`
-      : `甲方因${c.dept ? esc(c.dept) : '科室'}工作需要，拟聘用乙方担任${v(c.position, '＿＿＿＿')}；乙方具备相应执业资格及岗位工作经验。根据《奶龙国民法典》《奶龙国基本医疗卫生与健康促进法》《奶龙国护士执业管理条例》等法律、行政法规的规定，甲乙双方在平等自愿、协商一致的基础上，就甲方聘用乙方提供劳务事宜订立本合同，共同遵守。`;
+      ? `甲方因${c.dept ? esc(c.dept) : '科室'}工作需要，拟返聘乙方担任${f(c, 'position', '＿＿＿＿')}；乙方已达到法定退休年龄并依法享受基本养老保险待遇，具备相应执业资格与工作经验。根据《奶龙国民法典》等法律、行政法规的规定，甲乙双方在平等自愿、协商一致的基础上，就甲方返聘乙方提供劳务事宜订立本合同，共同遵守。`
+      : `甲方因${c.dept ? esc(c.dept) : '科室'}工作需要，拟聘用乙方担任${f(c, 'position', '＿＿＿＿')}；乙方具备相应执业资格及岗位工作经验。根据《奶龙国民法典》《奶龙国基本医疗卫生与健康促进法》《奶龙国护士执业管理条例》等法律、行政法规的规定，甲乙双方在平等自愿、协商一致的基础上，就甲方聘用乙方提供劳务事宜订立本合同，共同遵守。`;
 
   party.push(`<p style="margin:10pt 0 0;${FONT}font-size:12pt;line-height:1.75;text-indent:2em;text-align:justify;">${recital}</p>`);
   return party.join('');
@@ -492,12 +668,12 @@ export function buildContractBodyHtml(c: OaContract): string {
   const sections = buildSections(c);
   sections.forEach((sec) => {
     parts.push(
-      `<p style="margin:10pt 0 4pt;${HEI}font-size:14pt;font-weight:bold;line-height:1.6;">${esc(sec.title)}</p>`,
+      `<p style="margin:8pt 0 3pt;${HEI}font-size:13pt;font-weight:bold;line-height:1.5;">${esc(sec.title)}</p>`,
     );
     sec.items.forEach((item) => {
       const weight = sec.bold ? 'font-weight:bold;' : '';
       parts.push(
-        `<p style="margin:0;${FONT}font-size:12pt;line-height:1.75;text-indent:2em;text-align:justify;${weight}">${esc(item)}</p>`,
+        `<p style="margin:0;${FONT}font-size:11.5pt;line-height:1.62;text-indent:2em;text-align:justify;${weight}">${item}</p>`,
       );
     });
   });
@@ -513,11 +689,11 @@ export function buildContractBodyHtml(c: OaContract): string {
   sign.push('<table style="width:100%;border-collapse:collapse;border:none;"><tr>');
   sign.push(
     `<td style="width:50%;border:none;vertical-align:top;padding:0 8pt 0 0;${FONT}font-size:12pt;line-height:2.2;">` +
-      `甲方：${HOSPITAL_NAME_CN}<br />（盖章）<br />法定代表人或委托代理人：${hospitalSignHtml}<br />签订日期：＿＿＿＿年＿＿月＿＿日</td>`,
+      `甲方：${HOSPITAL_NAME_CN}<br />（盖章）<br />法定代表人或委托代理人：${hospitalSignHtml}<br />签订日期：${dateField(c, 'signDate')}</td>`,
   );
   sign.push(
     `<td style="width:50%;border:none;vertical-align:top;padding:0 0 0 8pt;${FONT}font-size:12pt;line-height:2.2;">` +
-      `乙方（签字或捺印）：<br />${v(c.name, '＿＿＿＿＿＿＿＿')}<br /><br />签订日期：＿＿＿＿年＿＿月＿＿日</td>`,
+      `乙方（签字或捺印）：<br />${f(c, 'name', '＿＿＿＿＿＿＿＿')}<br /><br />签订日期：${dateField(c, 'signDate')}</td>`,
   );
   sign.push('</tr></table>');
   parts.push(sign.join(''));
@@ -525,20 +701,63 @@ export function buildContractBodyHtml(c: OaContract): string {
   return `<div style="${FONT}font-size:12pt;color:#000;background:#fff;">${parts.join('')}</div>`;
 }
 
-/** 打印用整页 HTML（封面 + 正文，A4，页边距 20mm，与预览一致） */
+/** 页眉文字块统一宽度（mm）：中英文两行都用 textLength 撑到同一宽度，保证等长 */
+const HEAD_TEXT_W = 48;
+
+/** 打印用页眉：院徽 + 中文院名 + 英文院名（两行等宽），靠左上，每页重复（table thead 在 Chromium 打印中逐页重复） */
+function pageHeaderHtml(): string {
+  const svg =
+    `<svg class="pg-svg" xmlns="http://www.w3.org/2000/svg" width="${HEAD_TEXT_W}mm" height="9.8mm" viewBox="0 0 ${HEAD_TEXT_W} 9.8">` +
+    `<text x="0" y="4.2" textLength="${HEAD_TEXT_W}" lengthAdjust="spacing" ` +
+    'font-family="SimHei,黑体,sans-serif" font-size="4" font-weight="bold" fill="#111">' +
+    `${esc(HOSPITAL_NAME_CN)}</text>` +
+    `<text x="0" y="8.6" textLength="${HEAD_TEXT_W}" lengthAdjust="spacing" ` +
+    'font-family="Georgia,\'Times New Roman\',serif" font-size="1.78" fill="#333">' +
+    `${esc(HOSPITAL_NAME_EN)}</text>` +
+    '</svg>';
+  return (
+    '<div class="pg-head">' +
+    `<img class="pg-emblem" src="${emblemSrc()}" alt="院徽" />` +
+    svg +
+    '</div>'
+  );
+}
+
+const PAGE_HEADER_CSS = [
+  '.doc-tbl{width:100%;border-collapse:collapse;}',
+  '.doc-tbl>thead{display:table-header-group;}',
+  '.doc-tbl>thead>tr>td,.doc-tbl>tbody>tr>td{padding:0;border:none;vertical-align:top;}',
+  '.pg-head{display:flex;align-items:center;gap:3mm;border-bottom:.6pt solid #555;padding-bottom:2mm;}',
+  '.pg-emblem{width:11mm;height:11mm;object-fit:contain;flex:0 0 auto;}',
+  '.pg-svg{display:block;flex:0 0 auto;}',
+].join('');
+
+/** 正文包一层「表头逐页重复」的表格；封面单独一页、不带页眉 */
+function bodyWithPageHeader(bodyHtml: string): string {
+  return (
+    '<table class="doc-tbl"><thead><tr><td>' +
+    pageHeaderHtml() +
+    '</td></tr></thead><tbody><tr><td>' +
+    bodyHtml +
+    '</td></tr></tbody></table>'
+  );
+}
+
+/** 打印用整页 HTML（封面 + 正文，A4，正文每页带页眉） */
 export function buildPrintDocument(c: OaContract): string {
   return [
     '<!DOCTYPE html><html><head><meta charset="UTF-8">',
     `<title>劳务合同-${esc(c.name || '')}</title>`,
     '<style>',
-    '@page { size: A4; margin: 20mm; }',
+    '@page { size: A4; margin: 18mm 20mm 16mm; }',
     'html,body{margin:0;padding:0;background:#fff;}',
     'body{font-family:"宋体",SimSun,serif;-webkit-print-color-adjust:exact;print-color-adjust:exact;}',
     'p{margin:0;}',
     'img{max-width:100%;}',
+    PAGE_HEADER_CSS,
     '</style></head><body>',
     buildContractCoverHtml(c),
-    buildContractBodyHtml(c),
+    bodyWithPageHeader(buildContractBodyHtml(c)),
     '</body></html>',
   ].join('');
 }
@@ -549,17 +768,18 @@ export function buildBatchPrintDocument(items: OaContract[]): string {
   items.forEach((c, i) => {
     const brk = i < items.length - 1 ? 'page-break-after:always;break-after:page;' : '';
     pages.push(
-      `<div style="${brk}">${buildContractCoverHtml(c)}${buildContractBodyHtml(c)}</div>`,
+      `<div style="${brk}">${buildContractCoverHtml(c)}${bodyWithPageHeader(buildContractBodyHtml(c))}</div>`,
     );
   });
   const head: string[] = [];
   head.push('<!DOCTYPE html><html><head><meta charset="UTF-8">');
   head.push(`<title>劳务合同（批量 ${items.length} 份）</title>`);
   head.push('<style>');
-  head.push('@page { size: A4; margin: 20mm; }');
+  head.push('@page { size: A4; margin: 18mm 20mm 16mm; }');
   head.push('html,body{margin:0;padding:0;background:#fff;}');
   head.push('body{font-family:"宋体",SimSun,serif;-webkit-print-color-adjust:exact;print-color-adjust:exact;}');
   head.push('p{margin:0;}');
+  head.push(PAGE_HEADER_CSS);
   head.push('</style></head><body>');
   head.push(pages.join(''));
   head.push('</body></html>');

@@ -24,6 +24,8 @@ export interface PortalAccount {
   relation?: string;
   patientId?: string;
   patientNo?: string;
+  gender?: string;
+  age?: string;
   status: 'active' | 'disabled';
   createdAt?: string;
   lastLoginAt?: string;
@@ -66,8 +68,27 @@ export async function registerPortalAccount(payload: {
   return res.data;
 }
 
-export async function loginPortalAccount(payload: { email: string; password: string }): Promise<{ success: boolean; account: PortalAccount; patient: PortalAccountPatient | null; error?: string }> {
+export async function loginPortalAccount(payload: { email: string; password: string }): Promise<{ success: boolean; account: PortalAccount; patient: PortalAccountPatient | null; patients?: PortalAccountPatient[]; error?: string }> {
   const res = await http.post('/api/patient-portal/auth/login', payload);
+  return res.data;
+}
+
+/** 查询某账号下已绑定的全部就诊人（用于「我的就诊人」多卡切换） */
+export async function listPortalAccountPatients(accountId: string): Promise<{ items: PortalAccountPatient[]; total: number }> {
+  const res = await http.get(`/api/patient-portal/accounts/${accountId}/patients`);
+  return res.data;
+}
+
+/** 实名申领电子健康卡并绑定到已有账号：按身份证号+姓名核验，不再按姓名模糊搜索 */
+export async function bindPortalPatient(accountId: string, payload: {
+  name: string;
+  idCard: string;
+  phone?: string;
+  address?: string;
+  relation?: string;
+  noId?: boolean;
+}): Promise<{ success: boolean; patient: PortalAccountPatient; items?: PortalAccountPatient[]; error?: string }> {
+  const res = await http.post(`/api/patient-portal/accounts/${accountId}/patients`, payload);
   return res.data;
 }
 
@@ -83,12 +104,21 @@ export async function createPortalAccount(payload: {
   idCard?: string;
   relation?: string;
   status?: 'active' | 'disabled';
+  gender?: string;
+  age?: string;
 }): Promise<{ success: boolean; account: PortalAccount; patient?: PortalAccountPatient }> {
   const res = await http.post('/api/patient-portal/accounts', payload);
   return res.data;
 }
 
-export async function updatePortalAccount(id: string, payload: { password?: string; status?: 'active' | 'disabled'; name?: string }): Promise<{ success: boolean; account: PortalAccount }> {
+export async function updatePortalAccount(id: string, payload: {
+  password?: string;
+  status?: 'active' | 'disabled';
+  name?: string;
+  patientNo?: string;
+  gender?: string;
+  age?: string;
+}): Promise<{ success: boolean; account: PortalAccount }> {
   const res = await http.patch(`/api/patient-portal/accounts/${id}`, payload);
   return res.data;
 }

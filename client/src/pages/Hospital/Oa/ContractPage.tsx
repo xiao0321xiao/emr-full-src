@@ -8,7 +8,6 @@ import {
   Printer,
   Trash2,
   Download,
-  X,
   Save,
   CircleSlash,
   RotateCcw,
@@ -65,6 +64,7 @@ import {
   buildPrintDocument,
   buildBatchPrintDocument,
   buildWordDocument,
+  CONTRACT_FIELD_META,
 } from './utils/contractTemplate';
 
 const STORAGE_KEY = 'contracts';
@@ -90,7 +90,41 @@ interface FormState {
   penaltyMonths: string;
   insurance: string;
   remark: string;
+  signDate: string;
+  partyAPhone: string;
+  partyAAddress: string;
+  partyALegal: string;
+  partyAContact: string;
+  customTerms: string;
+  feeBearer: string;
+  noticeDays: string;
+  shiftSubsidy: string;
+  extraWorkPay: string;
+  failTimes: string;
+  cureDays: string;
 }
+
+/** 合同的期次/费用等附随默认值 */
+function todayStr(): string {
+  const d = new Date();
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
+const EXTRA_DEFAULTS = {
+  signDate: todayStr(),
+  partyAPhone: '',
+  partyAAddress: '奶龙国奶蛙市奶蛙大道1号',
+  partyALegal: '奶蛙',
+  partyAContact: '奶蛙',
+  customTerms: '',
+  feeBearer: '甲',
+  noticeDays: '30',
+  shiftSubsidy: '',
+  extraWorkPay: '',
+  failTimes: '2',
+  cureDays: '15',
+};
 
 const emptyForm: FormState = {
   no: '',
@@ -113,7 +147,46 @@ const emptyForm: FormState = {
   penaltyMonths: '1',
   insurance: '',
   remark: '',
+  ...EXTRA_DEFAULTS,
 };
+
+/** 从既有记录补齐附随字段（老数据没有这些键） */
+function formFromContract(c: OaContract): FormState {
+  return {
+    no: c.no,
+    type: c.type,
+    position: c.position,
+    name: c.name,
+    gender: c.gender,
+    idCard: c.idCard,
+    phone: c.phone,
+    address: c.address,
+    certNo: c.certNo,
+    title: c.title,
+    dept: c.dept,
+    startDate: c.startDate,
+    endDate: c.endDate,
+    probationMonths: c.probationMonths,
+    weeklyHours: c.weeklyHours,
+    payAmount: c.payAmount,
+    payDay: c.payDay,
+    penaltyMonths: c.penaltyMonths,
+    insurance: c.insurance,
+    remark: c.remark,
+    signDate: c.signDate || todayStr(),
+    partyAPhone: c.partyAPhone || '',
+    partyAAddress: c.partyAAddress || EXTRA_DEFAULTS.partyAAddress,
+    partyALegal: c.partyALegal || EXTRA_DEFAULTS.partyALegal,
+    partyAContact: c.partyAContact || EXTRA_DEFAULTS.partyAContact,
+    customTerms: c.customTerms || '',
+    feeBearer: c.feeBearer || EXTRA_DEFAULTS.feeBearer,
+    noticeDays: c.noticeDays || EXTRA_DEFAULTS.noticeDays,
+    shiftSubsidy: c.shiftSubsidy || '',
+    extraWorkPay: c.extraWorkPay || '',
+    failTimes: c.failTimes || EXTRA_DEFAULTS.failTimes,
+    cureDays: c.cureDays || EXTRA_DEFAULTS.cureDays,
+  };
+}
 
 /** 批量生成的共用信息（不含姓名与编号） */
 interface BatchState {
@@ -132,6 +205,21 @@ interface BatchState {
   penaltyMonths: string;
   insurance: string;
   certNo: string;
+  idCard: string;
+  address: string;
+  phone: string;
+  signDate: string;
+  partyAAddress: string;
+  partyALegal: string;
+  partyAContact: string;
+  partyAPhone: string;
+  feeBearer: string;
+  noticeDays: string;
+  shiftSubsidy: string;
+  extraWorkPay: string;
+  failTimes: string;
+  cureDays: string;
+  customTerms: string;
 }
 
 const emptyBatch: BatchState = {
@@ -150,6 +238,21 @@ const emptyBatch: BatchState = {
   penaltyMonths: '1',
   insurance: '',
   certNo: '',
+  idCard: '',
+  address: '',
+  phone: '',
+  signDate: todayStr(),
+  partyAAddress: '奶龙国奶蛙市奶蛙大道1号',
+  partyALegal: '奶蛙',
+  partyAContact: '奶蛙',
+  partyAPhone: '',
+  feeBearer: '甲',
+  noticeDays: '30',
+  shiftSubsidy: '',
+  extraWorkPay: '',
+  failTimes: '2',
+  cureDays: '15',
+  customTerms: '',
 };
 
 function buildNo(existing: OaContract[]): string {
@@ -197,7 +300,11 @@ export default function ContractPage() {
   const [form, setForm] = useState<FormState>(emptyForm);
 
   const [previewId, setPreviewId] = useState<string | null>(null);
+  /** 点合同里的横线弹出的快捷填写弹窗 */
+  const [fieldEdit, setFieldEdit] = useState<{ key: string; value: string } | null>(null);
   const [deleteId, setDeleteId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [batchDeleteOpen, setBatchDeleteOpen] = useState(false);
 
   const [showBatch, setShowBatch] = useState(false);
   const [batch, setBatch] = useState<BatchState>({ ...emptyBatch, names: DEFAULT_BATCH_NAMES });
@@ -250,28 +357,7 @@ export default function ContractPage() {
 
   const openEdit = (c: OaContract) => {
     setEditingId(c.id);
-    setForm({
-      no: c.no,
-      type: c.type,
-      position: c.position,
-      name: c.name,
-      gender: c.gender,
-      idCard: c.idCard,
-      phone: c.phone,
-      address: c.address,
-      certNo: c.certNo,
-      title: c.title,
-      dept: c.dept,
-      startDate: c.startDate,
-      endDate: c.endDate,
-      probationMonths: c.probationMonths,
-      weeklyHours: c.weeklyHours,
-      payAmount: c.payAmount,
-      payDay: c.payDay,
-      penaltyMonths: c.penaltyMonths,
-      insurance: c.insurance,
-      remark: c.remark,
-    });
+    setForm(formFromContract(c));
     setShowForm(true);
   };
 
@@ -331,12 +417,50 @@ export default function ContractPage() {
   const handleDelete = () => {
     if (!deleteId) return;
     persist(contracts.filter((c) => c.id !== deleteId));
+    setSelectedIds((prev) => prev.filter((id) => id !== deleteId));
     setDeleteId(null);
     toast.success('合同已删除');
   };
 
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  };
+
+  const allFilteredSelected = filtered.length > 0 && filtered.every((c) => selectedIds.includes(c.id));
+
+  const toggleSelectAll = () => {
+    setSelectedIds(allFilteredSelected ? [] : filtered.map((c) => c.id));
+  };
+
+  const handleBatchDelete = () => {
+    if (selectedIds.length === 0) return;
+    const keep = contracts.filter((c) => !selectedIds.includes(c.id));
+    const removed = contracts.length - keep.length;
+    persist(keep);
+    if (previewId && selectedIds.includes(previewId)) setPreviewId(null);
+    setSelectedIds([]);
+    setBatchDeleteOpen(false);
+    toast.success(`已删除 ${removed} 份合同`);
+  };
+
   const handlePrint = (c: OaContract) => {
-    openPrintWindow(buildPrintDocument(c), `劳务合同-${c.name || c.no}`);
+    openPrintWindow(buildPrintDocument(c), `劳务合同-${c.name || c.no}`, {
+      pageSize: 'A4',
+      pageMargin: '18mm 20mm 16mm',
+    });
+  };
+
+  /** 台账里勾选多份后一键批量打印（按勾选顺序，一合同一起新页） */
+  const handlePrintSelected = () => {
+    const picked = filtered.filter((c) => selectedIds.includes(c.id));
+    if (picked.length === 0) {
+      toast.error('请先在台账里勾选要打印的合同');
+      return;
+    }
+    openPrintWindow(buildBatchPrintDocument(picked), `劳务合同-批量${picked.length}份`, {
+      pageSize: 'A4',
+      pageMargin: '18mm 20mm 16mm',
+    });
   };
 
   const handleExportWord = (c: OaContract) => {
@@ -401,9 +525,9 @@ export default function ContractPage() {
         position: batch.position,
         name,
         gender: batch.gender,
-        idCard: '',
-        phone: '',
-        address: '',
+        idCard: batch.idCard,
+        phone: batch.phone,
+        address: batch.address,
         certNo: batch.certNo,
         title: batch.title,
         dept: batch.dept,
@@ -416,6 +540,18 @@ export default function ContractPage() {
         penaltyMonths: batch.penaltyMonths,
         insurance: batch.insurance,
         remark: '批量生成',
+        signDate: batch.signDate || todayStr(),
+        partyAPhone: batch.partyAPhone,
+        partyAAddress: batch.partyAAddress,
+        partyALegal: batch.partyALegal,
+        partyAContact: batch.partyAContact,
+        customTerms: batch.customTerms,
+        feeBearer: batch.feeBearer,
+        noticeDays: batch.noticeDays,
+        shiftSubsidy: batch.shiftSubsidy,
+        extraWorkPay: batch.extraWorkPay,
+        failTimes: batch.failTimes,
+        cureDays: batch.cureDays,
         status: 'active',
         creatorName: creator,
         createdAt: now,
@@ -429,7 +565,10 @@ export default function ContractPage() {
 
   const handleBatchPrint = () => {
     if (batchCreated.length === 0) return;
-    openPrintWindow(buildBatchPrintDocument(batchCreated), `劳务合同-批量${batchCreated.length}份`);
+    openPrintWindow(buildBatchPrintDocument(batchCreated), `劳务合同-批量${batchCreated.length}份`, {
+      pageSize: 'A4',
+      pageMargin: '18mm 20mm 16mm',
+    });
   };
 
   const positionHint = `${FAMILY_LABELS[familyOfPosition(form.position)]}岗位模板`;
@@ -496,9 +635,11 @@ export default function ContractPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">全部岗位</SelectItem>
-              <SelectItem value="nurse">护理</SelectItem>
-              <SelectItem value="doctor">医疗</SelectItem>
-              <SelectItem value="tech">医技</SelectItem>
+              {Object.entries(FAMILY_LABELS).map(([k, v]) => (
+                <SelectItem key={k} value={k}>
+                  {v}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <Select value={statusFilter} onValueChange={setStatusFilter}>
@@ -513,6 +654,28 @@ export default function ContractPage() {
               <SelectItem value="terminated">已解除</SelectItem>
             </SelectContent>
           </Select>
+          {selectedIds.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 border-indigo-200 text-indigo-700 hover:bg-indigo-50"
+              onClick={handlePrintSelected}
+            >
+              <Printer className="w-4 h-4 mr-1" />
+              批量打印（{selectedIds.length}）
+            </Button>
+          )}
+          {selectedIds.length > 0 && (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-9 text-red-600 border-red-200 hover:bg-red-50"
+              onClick={() => setBatchDeleteOpen(true)}
+            >
+              <Trash2 className="w-4 h-4 mr-1" />
+              批量删除（{selectedIds.length}）
+            </Button>
+          )}
           <span className="text-xs text-slate-400 ml-auto">共 {filtered.length} 份</span>
         </CardContent>
       </Card>
@@ -532,6 +695,15 @@ export default function ContractPage() {
             <Table>
               <TableHeader>
                 <TableRow className="bg-slate-50">
+                  <TableHead className="w-9">
+                    <input
+                      type="checkbox"
+                      className="w-4 h-4 accent-indigo-600 cursor-pointer"
+                      checked={allFilteredSelected}
+                      onChange={toggleSelectAll}
+                      title="全选当前筛选结果"
+                    />
+                  </TableHead>
                   <TableHead>合同编号</TableHead>
                   <TableHead>姓名</TableHead>
                   <TableHead>岗位</TableHead>
@@ -548,7 +720,15 @@ export default function ContractPage() {
                   const st = resolveStatus(c);
                   const d = daysToExpire(c);
                   return (
-                    <TableRow key={c.id} className="hover:bg-slate-50">
+                    <TableRow key={c.id} className={`hover:bg-slate-50 ${selectedIds.includes(c.id) ? 'bg-indigo-50/60' : ''}`}>
+                      <TableCell className="w-9">
+                        <input
+                          type="checkbox"
+                          className="w-4 h-4 accent-indigo-600 cursor-pointer"
+                          checked={selectedIds.includes(c.id)}
+                          onChange={() => toggleSelect(c.id)}
+                        />
+                      </TableCell>
                       <TableCell className="font-mono text-xs text-slate-600">{c.no}</TableCell>
                       <TableCell className="text-sm text-slate-800 font-medium">{c.name}</TableCell>
                       <TableCell className="text-sm text-slate-700">{c.position}</TableCell>
@@ -622,12 +802,7 @@ export default function ContractPage() {
       <Dialog open={showForm} onOpenChange={setShowForm}>
         <DialogContent className="max-w-4xl max-h-[88vh] overflow-hidden flex flex-col">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span>{editingId ? '编辑合同' : '新建合同'}</span>
-              <button onClick={() => setShowForm(false)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </DialogTitle>
+            <DialogTitle><span>{editingId ? '编辑合同' : '新建合同'}</span></DialogTitle>
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto space-y-4 pr-1">
@@ -654,29 +829,55 @@ export default function ContractPage() {
               </div>
               <div>
                 <Label className="text-xs text-slate-600">聘用岗位 <span className="text-red-500">*</span></Label>
-                <Select
+                <Input
+                  className="mt-1 text-sm h-9"
+                  list="contract-position-options"
+                  placeholder="可下拉选择，也可直接手写"
                   value={form.position}
-                  onValueChange={(val) => {
+                  onChange={(e) => {
+                    const val = e.target.value;
                     setForm((prev) => ({
                       ...prev,
                       position: val,
                       title: !prev.title || prev.title === prev.position ? val : prev.title,
                     }));
                   }}
-                >
-                  <SelectTrigger className="mt-1 h-9 text-sm"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {POSITION_OPTIONS.map((p) => (
-                      <SelectItem key={p.value} value={p.value}>{p.value}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                />
+                <datalist id="contract-position-options">
+                  {POSITION_OPTIONS.map((p) => (
+                    <option key={p.value} value={p.value} />
+                  ))}
+                </datalist>
                 <p className="text-[11px] text-slate-400 mt-1">已套用：{positionHint}</p>
               </div>
               <div>
                 <Label className="text-xs text-slate-600">科室</Label>
                 <Input className="mt-1 text-sm h-9" placeholder="如：精神病学科一病区"
                   value={form.dept} onChange={(e) => setField('dept', e.target.value)} />
+              </div>
+            </div>
+
+            <div className="text-sm font-medium text-slate-700 pt-1">甲方信息（正文首部填写项）</div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label className="text-xs text-slate-600">甲方住所</Label>
+                <Input className="mt-1 text-sm h-9" value={form.partyAAddress}
+                  onChange={(e) => setField('partyAAddress', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">法定代表人</Label>
+                <Input className="mt-1 text-sm h-9" value={form.partyALegal}
+                  onChange={(e) => setField('partyALegal', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">联系电话</Label>
+                <Input className="mt-1 text-sm h-9" placeholder="如：0735-8888888"
+                  value={form.partyAPhone} onChange={(e) => setField('partyAPhone', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">联系人</Label>
+                <Input className="mt-1 text-sm h-9" value={form.partyAContact}
+                  onChange={(e) => setField('partyAContact', e.target.value)} />
               </div>
             </div>
 
@@ -720,11 +921,15 @@ export default function ContractPage() {
               </div>
               <div>
                 <Label className="text-xs text-slate-600">
-                  {familyOfPosition(form.position) === 'doctor'
-                    ? '医师执业证书编号'
-                    : familyOfPosition(form.position) === 'tech'
-                      ? '专业技术资格证书编号'
-                      : '护士执业证书编号'}
+                  {(() => {
+                    const fam = familyOfPosition(form.position);
+                    if (fam === 'doctor') return '医师执业证书编号';
+                    if (fam === 'nurse') return '护士执业证书编号';
+                    if (fam === 'tech') return '专业技术资格证书编号';
+                    if (fam === 'publichealth') return '公共卫生 / 院感培训证书编号';
+                    if (fam === 'admin') return '岗位任职资格 / 职称证书编号';
+                    return '技能证书 / 上岗证编号';
+                  })()}
                 </Label>
                 <Input className="mt-1 text-sm h-9" value={form.certNo}
                   onChange={(e) => setField('certNo', e.target.value)} />
@@ -775,6 +980,56 @@ export default function ContractPage() {
               </div>
             </div>
 
+            <div className="text-sm font-medium text-slate-700 pt-1">正文下划线项（留空即打印为下划线待填）</div>
+            <div className="grid grid-cols-4 gap-4">
+              <div>
+                <Label className="text-xs text-slate-600">签订日期</Label>
+                <Input type="date" className="mt-1 text-sm h-9" value={form.signDate}
+                  onChange={(e) => setField('signDate', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">培训/继续教育费用承担方</Label>
+                <Select value={form.feeBearer || '甲'} onValueChange={(val) => setField('feeBearer', val)}>
+                  <SelectTrigger className="mt-1 h-9 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="甲">甲方（医院）承担</SelectItem>
+                    <SelectItem value="乙">乙方（本人）承担</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">考察期内提前通知（日）</Label>
+                <Input type="number" min="0" className="mt-1 text-sm h-9" value={form.noticeDays}
+                  onChange={(e) => setField('noticeDays', e.target.value)} />
+              </div>
+              <div className="col-span-2">
+                <Label className="text-xs text-slate-600">夜班 / 值班 / 节假日补贴标准</Label>
+                <Input className="mt-1 text-sm h-9" placeholder="如：夜班 80 奶币/个，节假日值班 200 奶币/天"
+                  value={form.shiftSubsidy} onChange={(e) => setField('shiftSubsidy', e.target.value)} />
+              </div>
+              <div className="col-span-2">
+                <Label className="text-xs text-slate-600">延长工作时间 / 额外任务报酬</Label>
+                <Input className="mt-1 text-sm h-9" placeholder="如：按日劳务报酬的 1.5 倍计发"
+                  value={form.extraWorkPay} onChange={(e) => setField('extraWorkPay', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">连续考核不合格次数</Label>
+                <Input type="number" min="1" className="mt-1 text-sm h-9" value={form.failTimes}
+                  onChange={(e) => setField('failTimes', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">催告付款宽限（日）</Label>
+                <Input type="number" min="1" className="mt-1 text-sm h-9" value={form.cureDays}
+                  onChange={(e) => setField('cureDays', e.target.value)} />
+              </div>
+            </div>
+
+            <div>
+              <Label className="text-xs text-slate-600">其他约定（第十五条补充条款，一行一条，自动编号（七）（八）…）</Label>
+              <Textarea className="mt-1 text-sm min-h-[80px]" placeholder="如：乙方须参加医院组织的岗前培训并考核合格。"
+                value={form.customTerms} onChange={(e) => setField('customTerms', e.target.value)} />
+            </div>
+
             <div>
               <Label className="text-xs text-slate-600">备注（仅内部记录，不出现在合同中）</Label>
               <Textarea className="mt-1 text-sm min-h-[70px]" value={form.remark}
@@ -796,12 +1051,8 @@ export default function ContractPage() {
       <Dialog open={Boolean(previewContract)} onOpenChange={(open) => { if (!open) setPreviewId(null); }}>
         <DialogContent className="max-w-5xl max-h-[92vh] overflow-hidden flex flex-col">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span>合同预览 · {previewContract?.name} · {previewContract?.position}</span>
-              <button onClick={() => setPreviewId(null)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </DialogTitle>
+            <DialogTitle><span>合同预览 · {previewContract?.name} · {previewContract?.position}</span>
+              <span className="text-xs text-slate-400 mr-auto ml-3">点正文里的横线即可填写</span></DialogTitle>
           </DialogHeader>
 
           <div className="flex-1 overflow-auto bg-slate-200 p-4 rounded-lg">
@@ -816,6 +1067,14 @@ export default function ContractPage() {
               <div
                 className="bg-white mx-auto shadow-md"
                 style={{ width: '210mm', minHeight: '297mm', padding: '20mm', boxSizing: 'border-box' }}
+                onClick={(e) => {
+                  const el = (e.target as HTMLElement).closest('[data-field]') as HTMLElement | null;
+                  if (!el || !previewContract) return;
+                  const key = el.getAttribute('data-field') || '';
+                  if (!key) return;
+                  const raw = (previewContract as unknown as Record<string, unknown>)[key];
+                  setFieldEdit({ key, value: typeof raw === 'string' ? raw : '' });
+                }}
                 dangerouslySetInnerHTML={{
                   __html: previewContract ? buildContractBodyHtml(previewContract) : '',
                 }}
@@ -840,12 +1099,7 @@ export default function ContractPage() {
       <Dialog open={showBatch} onOpenChange={setShowBatch}>
         <DialogContent className="max-w-4xl max-h-[88vh] overflow-hidden flex flex-col">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span>批量生成劳务合同</span>
-              <button onClick={() => setShowBatch(false)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </DialogTitle>
+            <DialogTitle><span>批量生成劳务合同</span></DialogTitle>
           </DialogHeader>
 
           <div className="flex-1 overflow-y-auto space-y-4 pr-1">
@@ -877,20 +1131,25 @@ export default function ContractPage() {
               </div>
               <div>
                 <Label className="text-xs text-slate-600">聘用岗位 <span className="text-red-500">*</span></Label>
-                <Select
+                <Input
+                  list="contract-position-options-batch"
+                  className="mt-1 text-sm h-9"
+                  placeholder="可下拉选择，也可直接手写"
                   value={batch.position}
-                  onValueChange={(val) => {
-                    setBatchField('position', val);
-                    if (/(护师|护士长|医师|药师|技师)$/.test(val)) setBatchField('title', val);
+                  onChange={(e) => {
+                    const val = e.target.value;
+                    setBatch((prev) => ({
+                      ...prev,
+                      position: val,
+                      title: !prev.title || prev.title === prev.position ? val : prev.title,
+                    }));
                   }}
-                >
-                  <SelectTrigger className="mt-1 h-9 text-sm"><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    {POSITION_OPTIONS.map((p) => (
-                      <SelectItem key={p.value} value={p.value}>{p.value}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                />
+                <datalist id="contract-position-options-batch">
+                  {POSITION_OPTIONS.map((p) => (
+                    <option key={p.value} value={p.value} />
+                  ))}
+                </datalist>
               </div>
               <div>
                 <Label className="text-xs text-slate-600">职称</Label>
@@ -917,6 +1176,21 @@ export default function ContractPage() {
                 <Label className="text-xs text-slate-600">执业（专业）证书编号</Label>
                 <Input className="mt-1 text-sm h-9" value={batch.certNo}
                   onChange={(e) => setBatchField('certNo', e.target.value)} />
+              </div>
+              <div className="col-span-2">
+                <Label className="text-xs text-slate-600">乙方身份证号（可留空，留空打印为待填横线）</Label>
+                <Input className="mt-1 text-sm h-9" value={batch.idCard}
+                  onChange={(e) => setBatchField('idCard', e.target.value)} />
+              </div>
+              <div className="col-span-2">
+                <Label className="text-xs text-slate-600">乙方住址</Label>
+                <Input className="mt-1 text-sm h-9" value={batch.address}
+                  onChange={(e) => setBatchField('address', e.target.value)} />
+              </div>
+              <div className="col-span-2">
+                <Label className="text-xs text-slate-600">乙方联系电话</Label>
+                <Input className="mt-1 text-sm h-9" value={batch.phone}
+                  onChange={(e) => setBatchField('phone', e.target.value)} />
               </div>
               <div>
                 <Label className="text-xs text-slate-600">起始日期 <span className="text-red-500">*</span></Label>
@@ -958,6 +1232,72 @@ export default function ContractPage() {
                 <Input className="mt-1 text-sm h-9" placeholder="如：团体意外伤害险 50 万" value={batch.insurance}
                   onChange={(e) => setBatchField('insurance', e.target.value)} />
               </div>
+              <div>
+                <Label className="text-xs text-slate-600">签订日期</Label>
+                <Input type="date" className="mt-1 text-sm h-9" value={batch.signDate}
+                  onChange={(e) => setBatchField('signDate', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">甲方住所</Label>
+                <Input className="mt-1 text-sm h-9" value={batch.partyAAddress}
+                  onChange={(e) => setBatchField('partyAAddress', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">甲方法定代表人</Label>
+                <Input className="mt-1 text-sm h-9" value={batch.partyALegal}
+                  onChange={(e) => setBatchField('partyALegal', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">甲方联系人</Label>
+                <Input className="mt-1 text-sm h-9" value={batch.partyAContact}
+                  onChange={(e) => setBatchField('partyAContact', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">甲方联系电话</Label>
+                <Input className="mt-1 text-sm h-9" placeholder="如：0735-8888888" value={batch.partyAPhone}
+                  onChange={(e) => setBatchField('partyAPhone', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">培训/继续教育费用承担方</Label>
+                <Select value={batch.feeBearer || '甲'} onValueChange={(val) => setBatchField('feeBearer', val)}>
+                  <SelectTrigger className="mt-1 h-9 text-sm"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="甲">甲方（医院）承担</SelectItem>
+                    <SelectItem value="乙">乙方（本人）承担</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">考察期内提前通知（日）</Label>
+                <Input type="number" min="0" className="mt-1 text-sm h-9" value={batch.noticeDays}
+                  onChange={(e) => setBatchField('noticeDays', e.target.value)} />
+              </div>
+              <div className="col-span-2">
+                <Label className="text-xs text-slate-600">夜班 / 值班 / 节假日补贴标准</Label>
+                <Input className="mt-1 text-sm h-9" placeholder="如：夜班 80 奶币/个，节假日值班 200 奶币/天"
+                  value={batch.shiftSubsidy} onChange={(e) => setBatchField('shiftSubsidy', e.target.value)} />
+              </div>
+              <div className="col-span-2">
+                <Label className="text-xs text-slate-600">延长工作时间 / 额外任务报酬</Label>
+                <Input className="mt-1 text-sm h-9" placeholder="如：按日劳务报酬的 1.5 倍计发"
+                  value={batch.extraWorkPay} onChange={(e) => setBatchField('extraWorkPay', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">连续考核不合格次数</Label>
+                <Input type="number" min="1" className="mt-1 text-sm h-9" value={batch.failTimes}
+                  onChange={(e) => setBatchField('failTimes', e.target.value)} />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-600">催告付款宽限（日）</Label>
+                <Input type="number" min="1" className="mt-1 text-sm h-9" value={batch.cureDays}
+                  onChange={(e) => setBatchField('cureDays', e.target.value)} />
+              </div>
+            </div>
+
+            <div>
+              <Label className="text-xs text-slate-600">其他约定（第十五条补充条款，一行一条，自动编号（七）（八）…）</Label>
+              <Textarea className="mt-1 text-sm min-h-[80px]" placeholder="如：乙方须参加医院组织的岗前培训并考核合格。"
+                value={batch.customTerms} onChange={(e) => setBatchField('customTerms', e.target.value)} />
             </div>
 
             {batchCreated.length > 0 && (
@@ -1033,6 +1373,87 @@ export default function ContractPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+      {/* 批量删除确认 */}
+      <Dialog open={batchDeleteOpen} onOpenChange={setBatchDeleteOpen}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-amber-500" />
+              批量删除合同
+            </DialogTitle>
+          </DialogHeader>
+          <p className="text-sm text-slate-600">
+            已在当前筛选结果中勾选 <span className="font-semibold text-red-600">{selectedIds.length}</span> 份合同，确认全部删除？删除后无法恢复，已打印归档的纸质合同不受影响。
+          </p>
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setBatchDeleteOpen(false)}>取消</Button>
+            <Button variant="destructive" size="sm" onClick={handleBatchDelete}>
+              确认删除 {selectedIds.length} 份
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>      {/* 点横线快捷填写 */}
+      <Dialog open={Boolean(fieldEdit)} onOpenChange={(open) => { if (!open) setFieldEdit(null); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>
+              {fieldEdit ? (CONTRACT_FIELD_META[fieldEdit.key]?.label || '填写') : '填写'}
+            </DialogTitle>
+          </DialogHeader>
+          {fieldEdit && (
+            <div className="space-y-2">
+              {CONTRACT_FIELD_META[fieldEdit.key]?.kind === 'textarea' ? (
+                <Textarea
+                  className="text-sm min-h-[90px]"
+                  value={fieldEdit.value}
+                  onChange={(e) => setFieldEdit({ ...fieldEdit, value: e.target.value })}
+                />
+              ) : (
+                <Input
+                  type={
+                    CONTRACT_FIELD_META[fieldEdit.key]?.kind === 'date'
+                      ? 'date'
+                      : CONTRACT_FIELD_META[fieldEdit.key]?.kind === 'number'
+                        ? 'number'
+                        : 'text'
+                  }
+                  className="text-sm h-9"
+                  value={fieldEdit.value}
+                  onChange={(e) => setFieldEdit({ ...fieldEdit, value: e.target.value })}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') {
+                      e.preventDefault();
+                      document.getElementById('cf-field-save')?.click();
+                    }
+                  }}
+                />
+              )}
+              <p className="text-[11px] text-slate-400">留空则打印为横线待填。</p>
+            </div>
+          )}
+          <DialogFooter>
+            <Button variant="outline" size="sm" onClick={() => setFieldEdit(null)}>取消</Button>
+            <Button
+              id="cf-field-save"
+              size="sm"
+              onClick={() => {
+                if (!fieldEdit || !previewContract) return;
+                const now = formatDateTime(new Date());
+                persist(
+                  contracts.map((c) =>
+                    c.id === previewContract.id ? { ...c, [fieldEdit.key]: fieldEdit.value, updatedAt: now } : c,
+                  ),
+                );
+                setFieldEdit(null);
+                toast.success('已更新');
+              }}
+            >
+              保存
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
     </div>
   );
 }

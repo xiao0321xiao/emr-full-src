@@ -1,7 +1,16 @@
-export function openPrintWindow(html: string, title: string): void {
+export interface PrintWindowOptions {
+  /** @page size，如 A4、A4 landscape */
+  pageSize?: string;
+  /** @page margin，如 20mm、0 */
+  pageMargin?: string;
+}
+
+export function openPrintWindow(html: string, title: string, options?: PrintWindowOptions): void {
+  const pageSize = options?.pageSize || 'A4';
+  const pageMargin = options?.pageMargin ?? '20mm';
   const printStyle = `
     <style>
-      @page { size: A4; margin: 20mm; }
+      @page { size: ${pageSize}; margin: ${pageMargin}; }
       @media print {
         body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
         .print-toolbar, .print-toolbar * { display: none !important; }

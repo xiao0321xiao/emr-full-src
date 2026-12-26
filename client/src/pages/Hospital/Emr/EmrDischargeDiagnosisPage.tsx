@@ -45,6 +45,7 @@ import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { getDeptSeal, currentDeptName, DEPT_SEALS, DEPT_SEAL_OPTIONS, getDeptSealKey } from '@client/src/utils/dept-seal';
 import { loadDiagnosisData } from '@client/src/data/diagnosis-loader';
 import { useRoleUsers } from '@client/src/hooks/useRoleUsers';
+import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import { getSignatureByName, splitSigningNames } from '@client/src/utils/signature-utils';
 
 const STORAGE_KEY = 'emr_discharge_diagnosis';
@@ -198,6 +199,44 @@ function withSerialNumbers(value?: string): string {
     .join('\n');
 }
 
+/** 诊断文本与 ICD 字典匹配结果缓存，避免每帧重复全表扫描 */
+const icdLookupCache = new Map<string, string | undefined>();
+
+/**
+ * 宽松匹配诊断编码：整条命中 → 逗号分段命中 → 包含/前缀命中最长词。
+ * 临床上出院诊断常带限定语（“目前为伴有精神病性症状的重度抑郁发作”），
+ * 整条精确匹配永远命中不了，所以逐级退化。
+ */
+function lookupIcd(codes: Map<string, string>, line: string): string | undefined {
+  if (!codes.size) return undefined;
+  const cached = icdLookupCache.get(line);
+  if (cached !== undefined || icdLookupCache.has(line)) return cached;
+  const raw = String(line || '')
+    .replace(/[\s　]/g, '')
+    .replace(/^\d+\s*[.、)）]?/, '')
+    .replace(/[。；;]$/, '');
+  let result = raw ? codes.get(raw) : undefined;
+  if (!result && raw) {
+    const segments = raw.split(/[，,、；;。:：()（）]/).filter((s) => s.length >= 2);
+    for (const seg of segments) {
+      const hit = codes.get(seg);
+      if (hit) { result = hit; break; }
+    }
+  }
+  if (!result && raw) {
+    let bestLen = 0;
+    codes.forEach((code, name) => {
+      if (name.length < 3 || name.length <= bestLen) return;
+      if (raw.startsWith(name) || raw.includes(name)) {
+        bestLen = name.length;
+        result = code;
+      }
+    });
+  }
+  icdLookupCache.set(line, result);
+  return result;
+}
+
 /**
  * 出院诊断逐条编号，withIcd 为真时在每条诊断后用括号带出疾病 ICD 编码，
  * 例如「1. 抑郁障碍（F32.900）」。预览、打印、导出图片共用同一份文本。
@@ -209,10 +248,23 @@ function withSerialNumbersAndIcd(
 ): string {
   return splitDxLines(value)
     .map((line, i) => {
-      const code = withIcd ? codes.get(line.replace(/\s+/g, '')) : undefined;
-      return `${i + 1}. ${line}${code ? `（${code}）` : ''}`;
+      const code = withIcd ? lookupIcd(codes, line) : undefined;
+      return `${i + 1}. ${attachIcdCode(line, code)}`;
     })
     .join('\n');
+}
+
+/**
+ * 疾病代码紧跟在诊断名后面，放在句尾标点之前：
+ * 「双相情感障碍……重度抑郁发作（F31.5）；」而不是「……发作；（F31.5）」。
+ */
+function attachIcdCode(line: string, code?: string): string {
+  if (!code) return line;
+  const matched = line.match(/[。；;，,、\s　]+$/);
+  const tail = matched ? matched[0] : '';
+  const head = tail ? line.slice(0, line.length - tail.length) : line;
+  if (!head) return `${line}（${code}）`;
+  return `${head}（${code}）${tail}`;
 }
 
 export default function EmrDischargeDiagnosisPage() {
@@ -242,6 +294,28 @@ export default function EmrDischargeDiagnosisPage() {
   const [signPickerOpen, setSignPickerOpen] = useState(false);
   const [signSearch, setSignSearch] = useState('');
   const { users: doctorUsers } = useRoleUsers({ role: 'doctor' });
+  /* 置顶签名医师：乐可 / 黄昕柔 / 小乖 / 奶蛙 —— 即使账号库里没有也要能选（奶蛙没有登录账号，只有签名图） */
+  const signDoctorList = useMemo(() => {
+    const PINNED = ['乐可', '黄昕柔', '小乖', '奶蛙'];
+    const list: Array<{ id: string; name: string; title: string; department: string }> = [];
+    const seen = new Set<string>();
+    PINNED.forEach((name) => {
+      const d = DEFAULT_DOCTORS.find((x) => x.name === name);
+      list.push({
+        id: d ? d.id : `pinned-${name}`,
+        name,
+        title: d?.title || '医师',
+        department: d?.department || '精神心理科',
+      });
+      seen.add(name);
+    });
+    doctorUsers.forEach((u) => {
+      if (!u.name || seen.has(u.name)) return;
+      seen.add(u.name);
+      list.push({ id: u.id, name: u.name, title: u.title || '', department: u.department || '' });
+    });
+    return list;
+  }, [doctorUsers]);
   /* 出院诊断后是否用括号带出疾病 ICD 编码（字典按需加载，首次打开才拉取，避免拖慢进页面） */
   const [showIcd, setShowIcd] = useState(false);
   const [icdEntries, setIcdEntries] = useState<Array<{ code: string; name: string }>>([]);
@@ -282,12 +356,12 @@ export default function EmrDischargeDiagnosisPage() {
   const signingNames = splitSigningNames(form.doctorName);
   const signKeyword = signSearch.trim().toLowerCase();
   const filteredDoctors = signKeyword
-    ? doctorUsers.filter((u) =>
-        `${u.name}${(u as { title?: string }).title || ''}${(u as { department?: string }).department || ''}`
+    ? signDoctorList.filter((u) =>
+        `${u.name}${u.title || ''}${u.department || ''}`
           .toLowerCase()
           .includes(signKeyword),
       )
-    : doctorUsers;
+    : signDoctorList;
   const toggleSigningName = (name: string) => {
     const next = signingNames.includes(name)
       ? signingNames.filter((n) => n !== name)

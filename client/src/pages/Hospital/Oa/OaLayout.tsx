@@ -11,6 +11,8 @@ import {
   Users,
   Home as HomeIcon,
   Building2,
+  Award,
+  Mail,
 } from 'lucide-react';
 import OaUserSwitcher from './OaUserSwitcher';
 
@@ -25,6 +27,8 @@ const menuItems: MenuItem[] = [
   { key: 'dashboard', label: 'OA首页', icon: <LayoutDashboard size={18} />, path: '/hospital/oa/dashboard' },
   { key: 'document', label: '公文流转', icon: <FileText size={18} />, path: '/hospital/oa/document' },
   { key: 'contract', label: '合同管理', icon: <FileSignature size={18} />, path: '/hospital/oa/contract' },
+  { key: 'invite', label: '职位邀请函', icon: <Mail size={18} />, path: '/hospital/oa/invite' },
+  { key: 'award', label: '奖状生成器', icon: <Award size={18} />, path: '/hospital/oa/award' },
   { key: 'approval', label: '审批中心', icon: <CheckSquare size={18} />, path: '/hospital/oa/approval' },
   { key: 'notice', label: '通知公告', icon: <Bell size={18} />, path: '/hospital/oa/notice' },
   { key: 'attendance', label: '考勤管理', icon: <CalendarClock size={18} />, path: '/hospital/oa/attendance' },

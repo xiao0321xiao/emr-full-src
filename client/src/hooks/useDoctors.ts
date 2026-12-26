@@ -4,6 +4,7 @@ import type { HisUser } from '@shared/api.interface';
 import type { Doctor } from '@client/src/data/doctors';
 import { getDoctorSignature, resolveSignatureSource } from '@client/src/utils/doctor-signature';
 import { DEPT_ALIAS_GROUPS } from '@client/src/data/departments-extra';
+import { NAIWA_BIO } from '@client/src/data/leadership';
 
 // ========== 医生列表全局缓存 ==========
 // 模块级 promise 缓存：同一时刻只发一次请求，5 分钟内复用结果
@@ -225,7 +226,7 @@ function generateDoctorInfo(department: string, title: string, name: string): Do
 
 // ========== 患者端医生“擅长 / 介绍”统一升级 ==========
 // 乐可、黄昕柔保留后台原有资料，其余医生生成各自不同的高端专家简介。
-const PREMIUM_PROFILE_EXCLUDED = new Set(['乐可', '黄昕柔']);
+const PREMIUM_PROFILE_EXCLUDED = new Set(['乐可', '黄昕柔', '小乖']);
 
 const PSY_DEPTS = /(精神|心理|心身|睡眠|儿少)/;
 const PSY_DISORDERS = [
@@ -365,6 +366,8 @@ function withAppBase(file: string): string {
 const DOCTOR_AVATAR_OVERRIDE: Record<string, string> = {
   乐可: withAppBase('doctor-leke.jpg'),
   黄昕柔: withAppBase('doctor-huangxinrou.webp'),
+  小乖: withAppBase('doctor-xiaoguai.webp'),
+  奶蛙: withAppBase('doctor-naiwa.png'),
 };
 
 function resolveDoctorAvatar(name: string, url?: string): string | undefined {
@@ -376,16 +379,33 @@ function resolveDoctorAvatar(name: string, url?: string): string | undefined {
   return raw;
 }
 
+/* 住院科室 UUID → 科室名兜底：app_users.department 字段历史上为空（只落了 department_id），
+   为空时按 ID 还原科室，避免医生在挂号/科室筛选里显示成「未分配」而查不到。 */
+const DEPT_ID_NAME_FALLBACK: Record<string, string> = {
+  'f3c0a6d2-8e4b-4f6a-9c1d-2b7e5a8c0d31': '精神病学科',
+  '2c8c904a-3c41-4dab-be8a-154df4bb4e7e': '精神病学科·精神科一病区',
+  '5acbc9a3-b3b0-4a24-b011-8c4825eb0d47': '精神病学科·精神科二病区',
+  '78909288-1fc6-4945-b163-de4dd9cabaab': '精神病学科·临床心理一病区',
+  '4bae7a90-d5e4-4c1b-8a2b-73a445cb0b75': '精神病学科·临床心理二病区',
+  '305fa373-40ee-4a02-8aba-a50731bd9bcd': '精神病学科·临床心理三病区',
+  '5dceab06-b0a6-4cd1-983c-afebb21459c2': '精神病学科·临床心理四病区',
+};
+
 export function hisUserToDoctor(user: HisUser): Doctor {
-  const dept = user.department || '未分配';
-  const depts = user.department ? [user.department] : ['未分配'];
+  const dept = (user.department || '').trim()
+    || DEPT_ID_NAME_FALLBACK[String(user.departmentId || '')]
+    || '未分配';
+  const depts = [dept];
   const deptIds = user.departmentId ? [user.departmentId] : undefined;
   const title = user.title || '医师';
   const generated = generateDoctorInfo(dept, title, user.realName);
   const introText = (user.introduction || '').replace(/奶龙国第一人民医院/g, '奶龙国奶蛙市第一人民医院');
   const keepOriginal = PREMIUM_PROFILE_EXCLUDED.has(user.realName);
   const premium = keepOriginal ? null : generatePremiumProfile(dept, title, user.realName, user.employeeNo || user.id);
-  const specialty = premium ? premium.specialty : generated.specialty;
+  /* 后台资料里填了「擅长」就以后台为准（乐可/黄昕柔/小乖的最新资料都在库里），
+     没填才用按科室生成的兜底文案 */
+  const rawSpecialty = String(user.specialty || '').trim();
+  const specialty = rawSpecialty || (premium ? premium.specialty : generated.specialty);
   const clinicHours = generated.clinicHours;
   const bio = premium ? premium.bio : (introText || generateDoctorBio(dept, title, user.realName, specialty));
   // 乐可：全科室医生，所有科室科主任
@@ -412,16 +432,55 @@ export function hisUserToDoctor(user: HisUser): Doctor {
   };
 }
 
+/* 内置医生：奶蛙。后台 app_users 里没有这条人员记录，但业务上需要他作为医生
+   出现在挂号、门诊、住院、签名等所有医生选择器里，所以这里做一份常驻兜底。 */
+/* 院长奶蛙：兼任全科医学科与精神病学科，患者端展示院长职务与完整自我介绍 */
+const NAIWA_SPECIALTY = '全科医学与精神病学双学科：全院各科室常见病、多发病、疑难病与罕见病诊治，精神分裂症、双相情感障碍、抑郁与焦虑障碍的药物、心理与物理治疗';
+
+export const BUILTIN_NAIWA_DOCTOR: Doctor = {
+  id: 'builtin_naiwa',
+  name: '奶蛙',
+  gender: '男',
+  empNo: 'X0002',
+  department: '全科医学科',
+  departments: ['全科医学科', '精神病学科'],
+  title: '主任医师',
+  role: '院长',
+  specialty: NAIWA_SPECIALTY,
+  bio: NAIWA_BIO,
+  avatar: resolveDoctorAvatar('奶蛙'),
+  clinicHours: '周一至周五 全天',
+  hasSignature: true,
+  signatureData: resolveSignatureSource(undefined, '奶蛙'),
+  isDirector: true,
+};
+
 export function useDoctors(department?: string) {
   const [baseDoctors, setBaseDoctors] = useState<Doctor[]>([]);
   const [customDoctors, setCustomDoctors] = useState<Doctor[]>([]);
   const [loading, setLoading] = useState(true);
   const loadedRef = useRef(false);
 
-  const doctors = useMemo(
-    () => [...baseDoctors, ...customDoctors],
-    [baseDoctors, customDoctors],
-  );
+  const doctors = useMemo(() => {
+    /* 名册里若已存在「奶蛙」记录，统一按院长档案覆盖，保证科室/职务/自我介绍一致 */
+    const merged = [...baseDoctors, ...customDoctors].map((doctor) => {
+      if (doctor.name !== '奶蛙' && doctor.name !== '奶蛙医生') return doctor;
+      return {
+        ...doctor,
+        department: '全科医学科',
+        departments: ['全科医学科', '精神病学科'],
+        title: '主任医师',
+        role: '院长',
+        specialty: NAIWA_SPECIALTY,
+        bio: NAIWA_BIO,
+        avatar: resolveDoctorAvatar('奶蛙'),
+      };
+    });
+    if (!merged.some((d) => d.name === '奶蛙' || d.name === '奶蛙医生')) {
+      merged.push(BUILTIN_NAIWA_DOCTOR);
+    }
+    return merged;
+  }, [baseDoctors, customDoctors]);
 
   const loadDoctors = async () => {
     try {
@@ -493,19 +552,27 @@ export function useDoctors(department?: string) {
     } else {
       const synonyms = getDeptSynonyms(department);
       const synSet = new Set(synonyms);
+      /* 精神病学科是汇总科室：医师实际挂在各病区/亚专科（精神病学科一病区、临床心理二病区、精神康复科…），
+         精确同义词匹配会只剩科主任一人，这里按精神科体系兜底 */
+      const isPsychDept = /精神|心理|心身|焦虑|抑郁|双相|睡眠|失眠|强迫|孤独症|自闭|抽动|成瘾|依赖|儿少|围产/.test(department);
       list = doctors.filter((d: Doctor) => {
         if (d.isAllDepartments) return true;
         const deptList = d.departments && d.departments.length > 0
           ? d.departments
           : [d.department];
-        return deptList.some((deptName: string) => synSet.has(deptName));
+        if (deptList.some((deptName: string) => synSet.has(deptName))) return true;
+        if (isPsychDept) {
+          return deptList.some((deptName: string) => /精神|心理|心身|psych/i.test(String(deptName || '')));
+        }
+        return false;
       });
     }
-    /* 固定置顶顺序：乐可第一、黄昕柔第二、小乖第三，其余按职称排序 */
+    /* 固定置顶顺序：乐可第一、奶蛙第二、黄昕柔第三、小乖第四，其余按职称排序 */
     const pinRank = (d: Doctor) => {
       if (d.name === '乐可') return 0;
-      if (d.name === '黄昕柔') return 1;
-      if (d.name === '小乖' || String(d.empNo || '') === 'X0001') return 2;
+      if (d.name === '奶蛙' || d.name === '奶蛙医生') return 1;
+      if (d.name === '黄昕柔') return 2;
+      if (d.name === '小乖' || String(d.empNo || '') === 'X0001') return 3;
       return 10;
     };
     return [...list].sort((a: Doctor, b: Doctor) => {

@@ -12,6 +12,8 @@ import {
   Car,
   ChevronRight,
   Pin,
+  Award,
+  Mail,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
@@ -20,6 +22,8 @@ import { loadOaData, type OaDocument, type OaApproval, type OaNotice } from './u
 const quickEntries = [
   { icon: FileText, label: '公文流转', color: 'bg-blue-500', path: '/hospital/oa/document' },
   { icon: FileSignature, label: '合同管理', color: 'bg-indigo-500', path: '/hospital/oa/contract' },
+  { icon: Award, label: '奖状生成器', color: 'bg-amber-600', path: '/hospital/oa/award' },
+  { icon: Mail, label: '职位邀请函', color: 'bg-sky-600', path: '/hospital/oa/invite' },
   { icon: CheckSquare, label: '审批中心', color: 'bg-emerald-500', path: '/hospital/oa/approval' },
   { icon: Bell, label: '通知公告', color: 'bg-amber-500', path: '/hospital/oa/notice' },
   { icon: CalendarClock, label: '考勤打卡', color: 'bg-purple-500', path: '/hospital/oa/attendance' },
