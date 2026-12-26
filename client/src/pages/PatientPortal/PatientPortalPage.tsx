@@ -4580,7 +4580,8 @@ export default function PatientPortalPage() {
     const record = layer.members.find((member) => member.name === leaderName);
     if (!record) return null;
     const doctor = allDoctors.find((item) => item.name === record.name);
-    const introParagraphs = (doctor?.bio || '').split(/\n+/).filter(Boolean);
+    const introParagraphs = (record.intro || doctor?.bio || '').split(/\n+/).filter(Boolean);
+    const specialtyText = record.specialty || doctor?.specialty;
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-10">
@@ -4604,11 +4605,11 @@ export default function PatientPortalPage() {
           <section className="bg-white px-4 pb-6 pt-4">
             <h2 className="text-[16px] font-bold leading-[1.6] text-[#222]">分工</h2>
             <p className="mt-2.5 text-[13.5px] leading-[1.85] text-[#555]">{record.duty}</p>
-            {doctor?.specialty && (
+            {specialtyText && (
               <>
                 <div className="my-4 h-px w-full bg-[#ededed]" />
                 <h2 className="text-[16px] font-bold leading-[1.6] text-[#222]">擅长</h2>
-                <p className="mt-2.5 text-[13.5px] leading-[1.85] text-[#555]">{doctor.specialty}</p>
+                <p className="mt-2.5 text-[13.5px] leading-[1.85] text-[#555]">{specialtyText}</p>
               </>
             )}
             <div className="my-4 h-px w-full bg-[#ededed]" />
