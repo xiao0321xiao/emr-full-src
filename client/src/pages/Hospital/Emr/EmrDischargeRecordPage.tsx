@@ -140,8 +140,8 @@ const INFO_H = 100; // 三行两列基本信息
 const SIGN_H = 96; // 签名区 + 留白
 
 const FIRST_PAGE_LINES = Math.floor((A4_H - SHEET_PAD_Y * 2 - FOOT_H - HEAD_H - BAR_H - INFO_H) / LINE_H); // 25
-const NEXT_PAGE_LINES = FIRST_PAGE_LINES; // 续页同样重复整份表头，行数相同
-const LAST_PAGE_LINES = Math.floor((A4_H - SHEET_PAD_Y * 2 - FOOT_H - HEAD_H - BAR_H - INFO_H - SIGN_H) / LINE_H); // 末页要给签名区留位置
+const NEXT_PAGE_LINES = Math.floor((A4_H - SHEET_PAD_Y * 2 - FOOT_H - HEAD_H) / LINE_H); // 续页只重复横线上半部分表头（院徽+院名+文书名）
+const LAST_PAGE_LINES = Math.floor((A4_H - SHEET_PAD_Y * 2 - FOOT_H - HEAD_H - SIGN_H) / LINE_H); // 末页只重复上半表头 + 给签名区留位置
 
 type Seg = { label?: string; text: string };
 
@@ -275,6 +275,9 @@ export default function EmrDischargeRecordPage() {
   const [diagTarget, setDiagTarget] = useState<'admitDiag' | 'dischargeDiag' | null>(null);
   const [ipd, setIpd] = useState<Record<string, unknown> | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
+  const previewRef = useRef<HTMLDivElement>(null);
+  const pageEls = useRef<Array<HTMLDivElement | null>>([]);
+  const [pageIdx, setPageIdx] = useState(0);
 
   const fetchInpatient = async (): Promise<Record<string, unknown> | null> => {
     const pid = patient?.id;
@@ -539,8 +542,10 @@ export default function EmrDischargeRecordPage() {
     pages.forEach((segs, i) => {
       html.push('<div class="dr-sheet">');
       html.push(head.join(''));
-      html.push(bar.join(''));
-      html.push(info.join(''));
+      if (i === 0) {
+        html.push(bar.join(''));
+        html.push(info.join(''));
+      }
       html.push(linesHtml(segs));
       if (i === pages.length - 1) html.push(sign.join(''));
       html.push(`<div class="dr-foot">第 ${i + 1} 页　共 ${pages.length} 页</div>`);
@@ -690,6 +695,22 @@ export default function EmrDischargeRecordPage() {
   }, [fields, preview, patient?.id]);
 
   const pages = buildPages(fields);
+
+  const goPage = (idx: number) => {
+    const total = pages.length;
+    const target = Math.min(Math.max(idx, 0), total - 1);
+    setPageIdx(target);
+    const box = previewRef.current;
+    const el = pageEls.current[target];
+    if (box && el) {
+      box.scrollTop = el.offsetTop - 16;
+    }
+  };
+
+  useEffect(() => {
+    setPageIdx(0);
+    if (previewRef.current) previewRef.current.scrollTop = 0;
+  }, [preview, patient?.id, pages.length]);
 
   const sheetStyle: CSSProperties = {
     width: `${A4_W}px`,
@@ -857,13 +878,34 @@ export default function EmrDischargeRecordPage() {
       </Card>
 
       {preview ? (
-        <div className="overflow-auto rounded border border-slate-200 bg-slate-100 p-3">
+        <div className="rounded border border-slate-200 bg-slate-100 p-3">
+          {pages.length > 1 && (
+            <div className="flex items-center justify-end gap-2 pb-2 print:hidden">
+              <Button size="sm" variant="outline" onClick={() => goPage(pageIdx - 1)} disabled={pageIdx <= 0}>
+                上一页
+              </Button>
+              <span className="text-xs text-slate-600">第 {pageIdx + 1} / {pages.length} 页</span>
+              <Button size="sm" variant="outline" onClick={() => goPage(pageIdx + 1)} disabled={pageIdx >= pages.length - 1}>
+                下一页
+              </Button>
+            </div>
+          )}
+          <div
+            ref={previewRef}
+            className="overflow-y-auto overflow-x-auto"
+            style={{ maxHeight: 'calc(100vh - 250px)' }}
+          >
           <div className="flex flex-col items-center gap-4">
             {pages.map((segs, pi) => (
-              <div key={pi} className="bg-white shadow-sm" style={sheetStyle}>
+              <div
+                key={pi}
+                ref={(el) => { pageEls.current[pi] = el; }}
+                className="bg-white shadow-sm"
+                style={sheetStyle}
+              >
                 {headJsx}
-                {barJsx}
-                {infoJsx}
+                {pi === 0 ? barJsx : null}
+                {pi === 0 ? infoJsx : null}
                 <div>
                   {segs.map((s, si) => (
                     <div
@@ -889,9 +931,10 @@ export default function EmrDischargeRecordPage() {
               </div>
             ))}
           </div>
+          </div>
         </div>
       ) : (
-      <div className="overflow-auto rounded border border-slate-200 bg-slate-100 p-3">
+      <div className="overflow-auto rounded border border-slate-200 bg-slate-100 p-3" style={{ maxHeight: 'calc(100vh - 250px)' }}>
         <div
           ref={sheetRef}
           className="flex flex-col bg-white shadow-sm"
