@@ -16,6 +16,8 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import * as hisApi from '@client/src/api/his';
 import type { HisProgressNote } from '@shared/api.interface';
 import hospitalEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { DiagnosisPicker } from '@client/src/components/DiagnosisPicker';
+import { SignatureSelect } from '@client/src/components/SignatureSelect';
 
 const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
 const HOSPITAL_EN = DEFAULT_HOSPITAL_EN;
@@ -134,6 +136,17 @@ function paragraphsHtml(text: string): string {
   return parts.join('');
 }
 
+function splitDiagnosisNames(text: string): string[] {
+  if (!text) return [];
+  const parts = String(text).split(/[\n；;]/);
+  const out: string[] = [];
+  for (let i = 0; i < parts.length; i++) {
+    const name = parts[i].replace(/^\s*\d+\s*[.、,)]?\s*/, '').trim();
+    if (name) out.push(name);
+  }
+  return out;
+}
+
 export default function EmrDischargeRecordPage() {
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [patient, setPatient] = useEmrPatientSafe();
@@ -142,6 +155,7 @@ export default function EmrDischargeRecordPage() {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState(false);
+  const [diagTarget, setDiagTarget] = useState<'admitDiag' | 'dischargeDiag' | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -342,8 +356,8 @@ export default function EmrDischargeRecordPage() {
     css.push('.dr-title{text-align:center;font-size:21px;font-weight:700;letter-spacing:.1em;margin:10px 0 2mm;font-family:"SimHei","黑体",sans-serif;}');
     css.push('table.dr-page{width:100%;border-collapse:collapse;}');
     css.push('thead{display:table-header-group;}');
-    css.push('.dr-bar{font-size:15px;line-height:2;padding:0 0 1mm;border-bottom:1.5px solid #000;}');
-    css.push('.dr-bar span{margin-right:10mm;}');
+    css.push('.dr-bar{font-size:15px;line-height:2;padding:0 0 1mm;border-bottom:1.5px solid #000;display:flex;justify-content:space-between;align-items:flex-end;gap:10mm;}');
+    
     css.push('.dr-body{padding-top:3mm;}');
     css.push('.dr-info-grid{margin:2mm 0 2mm;font-size:15px;line-height:2;}');
     css.push('.dr-info-row{display:flex;justify-content:space-between;gap:10mm;}');
@@ -514,6 +528,22 @@ export default function EmrDischargeRecordPage() {
               <div className="w-52">
                 <PatientSelect value={patient?.id} onChange={(p: Patient | null) => setPatient(p)} placeholder="选择患者" />
               </div>
+              <Button variant="outline" size="sm" onClick={() => setDiagTarget('admitDiag')} disabled={!patient}>
+                选入院诊断
+              </Button>
+              <Button variant="outline" size="sm" onClick={() => setDiagTarget('dischargeDiag')} disabled={!patient}>
+                选出院诊断
+              </Button>
+              <SignatureSelect
+                role="doctor"
+                value={fields.doctor || undefined}
+                editable
+                hideLabel
+                variant="button"
+                width={150}
+                onSelect={(doc) => update('doctor', doc.name)}
+                onRevoke={() => update('doctor', '')}
+              />
               <Button variant="outline" size="sm" onClick={() => setPreview((v) => !v)}>
                 {preview ? <Edit3 className="w-4 h-4 mr-1" /> : <Eye className="w-4 h-4 mr-1" />}
                 {preview ? '编辑' : '预览'}
@@ -577,10 +607,10 @@ export default function EmrDischargeRecordPage() {
           </div>
 
           {/* 患者信息栏（打印时跨页重复） */}
-          <div style={{ borderBottom: '1.5px solid #000', paddingBottom: '4px', fontSize: '15px', lineHeight: 2 }}>
-            <span style={{ marginRight: '26px' }}>姓名：{patient?.name || '　'}</span>
-            <span style={{ marginRight: '26px' }}>病区：{pDept || '　'}</span>
-            <span style={{ marginRight: '26px' }}>床号：{pBed || '　'}</span>
+          <div style={{ borderBottom: '1.5px solid #000', paddingBottom: '4px', fontSize: '15px', lineHeight: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', gap: '10px' }}>
+            <span>姓名：{patient?.name || '　'}</span>
+            <span >病区：{pDept || '　'}</span>
+            <span >床号：{pBed || '　'}</span>
             <span>住院号：{pNo || '　'}</span>
           </div>
 
@@ -666,6 +696,24 @@ export default function EmrDischargeRecordPage() {
           </CardContent>
         </Card>
       )}
+      <DiagnosisPicker
+        open={diagTarget !== null}
+        onClose={() => setDiagTarget(null)}
+        mode="multiple"
+        title={diagTarget === 'admitDiag' ? '选择入院诊断' : '选择出院诊断'}
+        selectedNames={diagTarget ? splitDiagnosisNames(fields[diagTarget]) : []}
+        onSelect={(items) => {
+          const names = items.map((it) => it.name).filter(Boolean);
+          if (diagTarget && names.length) {
+            const lines: string[] = [];
+            for (let i = 0; i < names.length; i++) {
+              lines.push(`${i + 1}、${names[i]}`);
+            }
+            update(diagTarget, lines.join('\n'));
+          }
+          setDiagTarget(null);
+        }}
+      />
     </div>
   );
 }
