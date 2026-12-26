@@ -2049,6 +2049,27 @@ export default function EmrOrdersPage() {
             </DialogDescription>
           </DialogHeader>
 
+          {/* 长期/临时医嘱切换（弹窗内可直接切换，切换后新医嘱归入对应医嘱单） */}
+          <div className="flex items-center gap-2 -mt-1 mb-1">
+            <span className="text-xs text-slate-500">医嘱类型：</span>
+            <Button
+              size="sm"
+              variant={activeTab === 'temp' ? 'outline' : 'default'}
+              className="h-7 text-xs"
+              onClick={() => setActiveTab('long-term')}
+            >
+              长期医嘱
+            </Button>
+            <Button
+              size="sm"
+              variant={activeTab === 'temp' ? 'default' : 'outline'}
+              className="h-7 text-xs"
+              onClick={() => setActiveTab('temp')}
+            >
+              临时医嘱
+            </Button>
+          </div>
+
           <div className="grid gap-4 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
             {/* 医院预设项目库：直接点选，自动带出规格、剂量、频次、用法和单价 */}
             <div className="min-w-0 self-start rounded-lg border border-slate-200 bg-slate-50/70 p-3">

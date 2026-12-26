@@ -2974,6 +2974,20 @@ app.post(/^\/api\/his\/inpatients\/([^/]+)\/(discharge|transfer)$/, (req, res) =
       };
   pmUpsertInpatientDetail_(row.inpatientNo, Object.assign({ id: row.id }, patch));
   pmSyncAdmissionField_(row.inpatientNo, patch);
+  if (action === 'discharge') {
+    /* 出院后同步患者主档：状态、出院日期、出院诊断、床位清空，出院患者列表/文书信息栏才读得到 */
+    const found = pmFindByInpatientNo_(row.inpatientNo);
+    if (found && found.patient) {
+      const idx = found.list.indexOf(found.patient);
+      const p = found.patient;
+      p.status = 'discharged';
+      p.dischargeDate = patch.dischargeDate;
+      p.dischargeDiagnosis = pmText_(body.dischargeDiagnosis) || p.dischargeDiagnosis;
+      p.bedNo = '';
+      found.list[idx] = p;
+      pmWrite_(found.list);
+    }
+  }
   res.json(Object.assign({}, row, patch));
 });
 
