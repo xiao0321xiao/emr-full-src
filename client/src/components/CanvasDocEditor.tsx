@@ -434,7 +434,18 @@ function padToWidth(val: string, width: number): string {
 }
 
 function fillPatientLine(text: string, values: Record<string, string>): string {
+  /* 联系人姓名单独填，再连同“监护人/委托代理人姓名”一起打掩码，
+     否则“姓名”规则会把患者本人姓名填进监护人、联系人栏 */
+  const contact = (values.contactName || '').trim();
   let out = text;
+  if (contact) {
+    out = out.replace(/(联系人姓名\s*[：:])([ \u3000\u00a0]{2,})/, (_m, head: string, blanks: string) => head + padToWidth(contact, textUnits(blanks)));
+  }
+  const MASK = '\u0001';
+  out = out
+    .replace(/委托代理人姓名/g, `委托代理人姓${MASK}`)
+    .replace(/监护人姓名/g, `监护人姓${MASK}`)
+    .replace(/联系人姓名/g, `联系人姓${MASK}`);
   for (const [label, key] of PATIENT_LABELS) {
     const val = (values[key] || '').trim();
     if (!val) continue;
@@ -445,7 +456,7 @@ function fillPatientLine(text: string, values: Record<string, string>): string {
     const tail = new RegExp(`(${label}\\s*[：:])(?=\\n|$)`);
     out = out.replace(tail, (_m, head: string) => head + val);
   }
-  return out;
+  return out.split(MASK).join('名');
 }
 
 /* 固定版式文书（如住院病案首页）没有 canvas-editor 快照，正文是 Word 导出的 HTML：
