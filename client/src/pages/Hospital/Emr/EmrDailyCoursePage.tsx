@@ -218,7 +218,8 @@ export default function EmrDailyCoursePage() {
       }
 
       // 2. 如果 localStorage 为空且是住院患者，从后端加载
-      if (localNotes.length === 0 && patient.inpatientNo && patient.patientType !== '门诊') {
+      // 住院患者一律以后端为准合并本地缓存，避免本地缓存有值就不拉后端
+      if (patient.inpatientNo && patient.patientType !== '门诊') {
         setLoadingBackend(true);
         try {
           const allNotes = await hisApi.listProgressNotes(patient.id);
@@ -238,10 +239,19 @@ export default function EmrDailyCoursePage() {
                 signatureTime: n.noteTime,
               };
             });
-          // 按时间正序展示（最早在前）
-          dailyNotes.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+          // 与本地缓存合并：后端记录为准，本地独有的（例如尚未入后端的手填稿）保留
+          const mergedNotes = dedupeNotes([...dailyNotes, ...localNotes]);
+          mergedNotes.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
           if (!cancelled) {
-            setNotes(dailyNotes);
+            setNotes(mergedNotes);
+            try {
+              localStorage.setItem(
+                `${STORAGE_KEY}_${patient.id}`,
+                JSON.stringify({ notes: mergedNotes, signingDoctor: localSigningDoctor })
+              );
+            } catch {
+              /* 忽略配额错误 */
+            }
           }
         } catch (err) {
           logger.warn('从后端加载日常病程记录失败', err);

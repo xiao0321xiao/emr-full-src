@@ -3,6 +3,7 @@
    三行是表格外的普通文字（与原件一致）；表格本体采用 40 列 × 2.5% 固定栅格。 */
 import { splitDiagnosisNames, joinDiagnosisNames, lookupDiagnosisCode } from '@client/src/utils/diagnosis-split';
 import { normalizeDepartmentName } from '@client/src/utils/patient-info';
+import { canonicalWardName } from '@client/src/utils/ward-order';
 
 export interface RecordHomePatientLike {
   name?: string;
@@ -213,7 +214,7 @@ const RELATION_CODES: Record<string, string> = {
 const ADMIT_ROUTE_CODES: Record<string, string> = {
   急诊: '1',
   门诊: '2',
-  '其他医疗机构转入': '3',
+  其他医疗机构转入: '3',
   '其他医院转入': '3',
   其他: '9',
 };
@@ -223,6 +224,27 @@ function codeText(v: string | undefined, n: number, table?: Record<string, strin
   if (lead) return f(lead[1], n);
   const label = s.replace(/^\d+\./, '').trim();
   return f((table && table[label]) || s, n);
+}
+
+/* 入院病情：只填数字编码 1–4（1 有 / 2 临床未确定 / 3 情况不明 / 4 无），打印也只出数字 */
+function diagStatusText(v?: string): string {
+  const raw = String(v ?? '').trim();
+  if (!raw) return '';
+  const code = raw.match(/^([1-4])/)?.[1];
+  return code || raw;
+}
+
+/** 联系人关系等要求「数字 + 汉字」的项：输出 1.配偶 这种形式 */
+function codeLabel(v: string | undefined, n: number, table: Record<string, string>): string {
+  const s = String(v ?? '').trim();
+  if (!s) return L(n);
+  const lead = s.match(/^(\d+)\s*[.．、]?\s*(.*)$/);
+  if (lead) {
+    const code = lead[1];
+    const name = (lead[2] || '').trim() || Object.keys(table).find((k) => table[k] === code) || '';
+    return U(name ? `${code}.${name}` : code);
+  }
+  return U(`${table[s] || ''}.${s}`);
 }
 
 /** 患者资料里可能只存了中文标签（“国家公务员”“配偶”），补成下拉选项值，编辑弹窗才能正常回显 */
@@ -255,17 +277,6 @@ function daysBetween(a?: string, b?: string): string {
   return n >= 0 ? String(n) : '';
 }
 
-/** 把「精神心理科一病区」这类带病区的名称拆成科室名（去掉末尾病区） */
-function deptOnlyName(s: string): string {
-  return String(s || '').replace(/([一二三四五六七八九十百0-9]+病区|病区)\s*$/, '').trim();
-}
-
-/** 病区部分（如「一病区」），没有则空串 */
-function wardPart(s: string): string {
-  const m = String(s || '').match(/([一二三四五六七八九十百0-9]+病区|病区)\s*$/);
-  return m ? m[0].trim() : '';
-}
-
 /** 由患者信息生成默认值（可在编辑面板里再改） */
 export function defaultRecordHomeValues(p?: RecordHomePatientLike | null): RecordHomeValues {
   const admission = String(p?.admissionDate || '');
@@ -274,16 +285,23 @@ export function defaultRecordHomeValues(p?: RecordHomePatientLike | null): Recor
   const out = discharge.match(/(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
   const iso = (m: RegExpMatchArray | null) =>
     m ? `${m[1]}-${String(Number(m[2])).padStart(2, '0')}-${String(Number(m[3])).padStart(2, '0')}` : '';
-  /* 科别统一为父科室“精神病学科”，病房保留六个病区原名 */
+  /* 科别统一为父科室“精神病学科”，病房写完整病区名（如「临床心理一病区」） */
   const deptRaw = String(p?.department || '').trim();
   const wardRaw = String(p?.ward || '').trim();
   const deptName = normalizeDepartmentName(deptRaw) || normalizeDepartmentName(wardRaw) || deptRaw || wardRaw;
+  const stripHierarchy = (value: string): string => {
+    const parts = String(value || '').split(/[·・]/).map((item) => item.trim()).filter(Boolean);
+    return parts.length > 1 ? parts[parts.length - 1] : String(value || '').trim();
+  };
   const wardName = (() => {
-    const w = wardRaw || deptRaw;
+    const w = stripHierarchy(wardRaw || deptRaw);
     if (!w) return '';
-    const wp = wardPart(w);
-    if (wp) return deptOnlyName(w) ? w : `${deptName}${wp}`;
-    return deptName || w;
+    /* 历史数据只存了裸「一病区」时无法判断属于哪个病区，改用科别全称（科别本身是病区名） */
+    if (/^[一二三四五六七八九十百0-9]*病区$/.test(w)) {
+      const d = stripHierarchy(deptRaw);
+      if (d && d !== w && /病区$/.test(d)) return d;
+    }
+    return w;
   })();
   const diagnosisSource = String(
     p?.dischargeDiagnosis || p?.admissionDiagnosis || p?.outpatientDiagnosis || p?.diagnosis || '',
@@ -329,11 +347,11 @@ export function defaultRecordHomeValues(p?: RecordHomePatientLike | null): Recor
     otherDiags: Array.from({ length: 9 }, (_, i) => (
       otherDiagNames[i] ? { name: otherDiagNames[i], code: lookupDiagnosisCode(otherDiagNames[i]) } : {}
     )),
-    /* 表头与选项：默认按院内常规带出，医生仍可在编辑面板改 */
+    /* 以下为病案首页必填项默认值：全自费 / 首次住院 / 入院途径 / 无过敏 / 非尸检 / 血型未查 / 甲级 / 医嘱离院 / 无再住院计划 */
     payType: '7.全自费',
     healthCardNo: '',
     admitCount: '1',
-    admitRoute: codedOption(p?.admissionRoute, ADMIT_ROUTE_CODES),
+    admitRoute: ADMIT_ROUTE_CODES[String(p?.admissionRoute || '').trim()] || '',
     allergy: '1.无',
     autopsy: '2.否',
     bloodType: '6.未查',
@@ -341,7 +359,7 @@ export function defaultRecordHomeValues(p?: RecordHomePatientLike | null): Recor
     quality: '1.甲',
     leaveType: '1.医嘱离院',
     reAdmit: '1.无',
-    /* 签名栏：取住院记录上的分工，缺省按院内固定人员补 */
+    /* 三级医师签名与质控默认取住院记录上的分工医生 */
     signChief: p?.superiorDoctor || '乐可',
     signDirector: p?.director || '奶蛙',
     signAttending: p?.attendingDoctor || '乐漂',
@@ -364,6 +382,17 @@ function row(cells: Cell[], cls = ''): string {
     })
     .join('');
   return `<tr${cls ? ` class="${cls}"` : ''}>${tds}</tr>`;
+}
+
+/** 手术级别只保留「一级/二级/三级/四级」，兼容历史上带序号前缀的「2.二级」或纯数字「2」 */
+export function normalizeSurgeryLevel(level?: string): string {
+  const s = String(level || '').trim();
+  if (!s) return '';
+  const hit = s.match(/[一二三四]级/);
+  if (hit) return hit[0];
+  const digit = s.match(/^[1-4](?![0-9])/);
+  if (digit) return ['', '一级', '二级', '三级', '四级'][Number(digit[0])] || '';
+  return s.replace(/^\s*\d+\s*[.．、]\s*/, '');
 }
 
 /** 带方框的选项组：[序号, 选项文字] */
@@ -467,7 +496,7 @@ export function buildRecordHomeFormHtml(v?: RecordHomeValues | null): string {
   ]));
   rows.push(row([
     [10, `联系人姓名　${f(d.contactName, 5)}`, 'lab sm'],
-    [10, `关系　${codeText(d.contactRelation, 1, RELATION_CODES)}`, 'lab sm'],
+    [10, `关系　${codeLabel(d.contactRelation, 1, RELATION_CODES)}`, 'lab sm'],
     [12, `地址　${f(d.contactAddress, 8)}`, 'lab sm'],
     [8, `电话　${f(d.contactPhone, 4)}`, 'lab sm'],
   ]));
@@ -476,15 +505,15 @@ export function buildRecordHomeFormHtml(v?: RecordHomeValues | null): string {
     `入院途径　${box(d.admitRoute, BOX_ADMIT)} 1.急诊　2.门诊　3.其他医疗机构转入　9.其他`,
     'lab sm']]));
   rows.push(row([
-    [14, `入院时间　${f(cnDate(d.admitDate, d.admitHour), 0) || `${L(4)}年${L(2)}月${L(2)}日${L(2)}时`}`, 'lab sm'],
+    [12, `入院时间　${f(cnDate(d.admitDate, d.admitHour), 0) || `${L(4)}年${L(2)}月${L(2)}日${L(2)}时`}`, 'lab sm'],
     [8, `入院科别　${f(d.admitDept, 4)}`, 'lab sm'],
-    [10, `病房　${f(d.admitWard && d.admitWard !== d.admitDept ? d.admitWard : '', 4)}`, 'lab sm'],
-    [8, `转科科别　${f(d.transferDept, 3)}`, 'lab sm'],
+    [8, `病房　${f(canonicalWardName(d.admitWard) && canonicalWardName(d.admitWard) !== d.admitDept ? canonicalWardName(d.admitWard) : '', 4)}`, 'lab sm wrap'],
+    [12, `转科科别　${f(d.transferDept, 3)}`, 'lab sm wrap'],
   ]));
   rows.push(row([
     [14, `出院时间　${f(cnDate(d.dischargeDate, d.dischargeHour), 0) || `${L(4)}年${L(2)}月${L(2)}日${L(2)}时`}`, 'lab sm'],
     [8, `出院科别　${f(d.dischargeDept, 4)}`, 'lab sm'],
-    [10, `病房　${f(d.dischargeWard && d.dischargeWard !== d.dischargeDept ? d.dischargeWard : '', 4)}`, 'lab sm'],
+    [10, `病房　${f(canonicalWardName(d.dischargeWard) && canonicalWardName(d.dischargeWard) !== d.dischargeDept ? canonicalWardName(d.dischargeWard) : '', 4)}`, 'lab sm'],
     [8, `实际住院　${f(d.stayDays, 2)}天`, 'lab sm'],
   ]));
   rows.push(row([
@@ -505,7 +534,7 @@ export function buildRecordHomeFormHtml(v?: RecordHomeValues | null): string {
     const leftLabel = i === 0 ? '主要诊断：' : '其他诊断：';
     const leftName = i === 0 ? esc(d.mainDiag || '') : esc(others[i - 1]?.name || '');
     const leftCode = i === 0 ? esc(d.mainDiagCode || '') : esc(others[i - 1]?.code || '');
-    const leftStatus = i === 0 ? esc(d.mainStatus || '') : esc(others[i - 1]?.status || '');
+    const leftStatus = i === 0 ? diagStatusText(d.mainStatus) : diagStatusText(others[i - 1]?.status);
     const r = others[i + 4] || {};
     rows.push(row([
       [14, `${leftLabel}${leftName}`, 'lab sm diag'],
@@ -513,7 +542,7 @@ export function buildRecordHomeFormHtml(v?: RecordHomeValues | null): string {
       [3, leftStatus, 'ctr sm'],
       [14, `其他诊断：${esc(r.name || '')}`, 'lab sm diag'],
       [3, esc(r.code || ''), 'ctr sm'],
-      [3, esc(r.status || ''), 'ctr sm'],
+      [3, diagStatusText(r.status), 'ctr sm'],
     ]));
   }
   rows.push(row([[40, '入院病情：1.有，2.临床未确定，3.情况不明，4.无', 'lab sm']]));
@@ -549,8 +578,8 @@ export function buildRecordHomeFormHtml(v?: RecordHomeValues | null): string {
   rows.push(row([
     [15, `病案质量　${box(d.quality, BOX_QUALITY)} 1.甲　2.乙　3.丙`, 'lab sm'],
     [7, `质控医师${d.qcDoctor ? `　${esc(d.qcDoctor)}` : ''}`, 'signc'],
-    [6, `质控护士${d.qcNurse ? `　${esc(d.qcNurse)}` : ''}`, 'signc'],
-    [12, `质控日期　${d.qcDate ? cnDate(d.qcDate) : '年　月　日'}`, 'signc sm'],
+    [9, `质控护士${d.qcNurse ? `　${esc(d.qcNurse)}` : ''}`, 'signc sm wrap'],
+    [9, `质控日期　${d.qcDate ? cnDate(d.qcDate) : '年　月　日'}`, 'signc sm wrap'],
   ]));
   rows.push(row([
     [5, '手术及<br>操作编码', 'hdr'],
@@ -570,7 +599,7 @@ export function buildRecordHomeFormHtml(v?: RecordHomeValues | null): string {
     rows.push(row([
       [5, esc(s.code || ''), 'ctr'],
       [6, s.date ? cnDate(s.date) : '', 'ctr sm'],
-      [4, esc(s.level || ''), 'ctr'],
+      [4, esc(normalizeSurgeryLevel(s.level)), 'ctr'],
       [7, esc(s.name || ''), 'lab sm'],
       [3, esc(s.surgeon || ''), 'ctr sm'],
       [3, esc(s.a1 || ''), 'ctr sm'],
@@ -598,7 +627,8 @@ export function buildRecordHomeFormHtml(v?: RecordHomeValues | null): string {
     `　　（10）手术治疗费：${f(d.surgeryFee, 2)}（麻醉费：${L(2)}　手术费：${L(2)}）`,
     `4. 康复类：　（11）康复费：${L(2)}`,
     `5. 中医类：　（12）中医治疗费：${L(2)}`,
-  ].join('<br>'), 'val fee-cell sm']]));
+  ].join('<br>'), 'val fee-cell sm']], 'fee-head'));
+  /* 中医类与西药类同属住院费用明细的连续内容，第二行不画上边框 */
   rows.push(row([[40, [
     `6. 西药类：　（13）西药费：${f(d.westernDrugFee, 2)}（抗菌药物费用：${L(2)}）`,
     `7. 中药类：　（14）中成药费：${L(2)}　（15）中草药费：${L(2)}`,
@@ -607,7 +637,7 @@ export function buildRecordHomeFormHtml(v?: RecordHomeValues | null): string {
     `9. 耗材类：　（21）检查用一次性医用材料费：${L(2)}　（22）治疗用一次性医用材料费：${L(2)}`,
     `　　（23）手术用一次性医用材料费：${L(2)}`,
     `10. 其他类：　（24）其他费：${f(d.otherFee, 2)}`,
-  ].join('<br>'), 'val fee-cell sm']]));
+  ].join('<br>'), 'val fee-cell sm']], 'fee-cont'));
   rows.push(row([[40, [
     '说明：　（一）医疗付费方式　1.城镇职工基本医疗保险　2.城镇居民基本医疗保险　3.新型农村合作医疗　4.贫困救助　5.商业医疗保险　6.全公费　7.全自费　8.其他社会保险　9.其他',
     '（二）凡可由医院信息系统提供住院费用清单的，住院病案首页中可不填写“住院费用”。',
