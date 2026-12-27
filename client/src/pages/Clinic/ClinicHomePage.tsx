@@ -43,10 +43,6 @@ const ClinicHomePage = () => {
   const [patientSearchLoading, setPatientSearchLoading] = useState(false);
   /* 患者列表分类：全部 / 住院 / 门诊 / 出院 / 自建账号（患者端自助注册的账号，卡号 LEKE 开头） */
   const [patientTab, setPatientTab] = useState<'all' | 'portal' | 'inpatient' | 'outpatient' | 'discharged'>('all');
-  /* 选择就诊人前必须核验：身份证后 6 位（或手机号后 4 位），核验通过才允许绑定/开单 */
-  const [verifyTarget, setVerifyTarget] = useState<Patient | null>(null);
-  const [verifyCode, setVerifyCode] = useState('');
-  const [verifyError, setVerifyError] = useState('');
   const patientInputRef = useRef<HTMLInputElement>(null);
   const patientDropdownRef = useRef<HTMLDivElement>(null);
   const patientSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -211,38 +207,6 @@ const ClinicHomePage = () => {
     clearError('patientName');
     clearError('gender');
     clearError('age');
-  };
-
-  /** 点选患者先核验身份：有身份证按后 6 位，没身份证按手机号后 4 位，两者都没有才走手工建档 */
-  const startVerify = (patient: Patient) => {
-    const idCard = String(patient.idCard || '').trim();
-    const phone = String(patient.phone || '').replace(/\D/g, '');
-    setShowPatientDropdown(false);
-    setPatientHighlightIdx(-1);
-    if (!idCard && !phone) {
-      selectPatient(patient);
-      return;
-    }
-    setVerifyTarget(patient);
-    setVerifyCode('');
-    setVerifyError('');
-  };
-
-  const confirmVerify = () => {
-    const target = verifyTarget;
-    if (!target) return;
-    const idCard = String(target.idCard || '').trim().toUpperCase();
-    const phone = String(target.phone || '').replace(/\D/g, '');
-    const input = verifyCode.trim().toUpperCase();
-    const ok = idCard ? input.length === 6 && input === idCard.slice(-6) : input.length === 4 && input === phone.slice(-4);
-    if (!ok) {
-      setVerifyError(idCard ? '身份证后 6 位不匹配，请核对证件后重试' : '手机号后 4 位不匹配，请核对后重试');
-      return;
-    }
-    setVerifyTarget(null);
-    setVerifyCode('');
-    setVerifyError('');
-    selectPatient(target);
   };
 
   const handlePatientKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -540,7 +504,7 @@ const ClinicHomePage = () => {
                           <li key={patient.id} className="border-b border-[#f0f7ff] last:border-b-0">
                             <button
                               type="button"
-                              onClick={() => startVerify(patient)}
+                              onClick={() => selectPatient(patient)}
                               onMouseEnter={() => setPatientHighlightIdx(idx)}
                               className={`w-full text-left px-3 py-2 transition-colors ${
                                 patientHighlightIdx === idx
@@ -591,7 +555,6 @@ const ClinicHomePage = () => {
                     {patientResults.length === 0 && !patientSearchQuery.trim() && (
                       <div className="px-3 py-3 text-center text-xs leading-relaxed text-[#a0aec0]">
                         请输入姓名或就诊卡号检索后点选；患者端自助注册的账号可在「自建账号」里查找。
-                        <br />选择后需核验身份证后 6 位（无证件按手机号后 4 位），核验通过才算选定。
                       </div>
                     )}
                   </div>
@@ -940,48 +903,6 @@ const ClinicHomePage = () => {
         </main>
       </div>
 
-      {/* 选择就诊人二次核验：身份证后 6 位 / 手机号后 4 位，防止点错人、串档绑定 */}
-      {verifyTarget && (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/45 px-5">
-          <div className="w-full max-w-[380px] rounded-[4px] bg-white p-5">
-            <div className="text-base font-semibold text-[#2d3748]" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
-              核验就诊人身份
-            </div>
-            <div className="mt-2 text-xs leading-relaxed text-[#718096]">
-              正在选择「{verifyTarget.name}（{verifyTarget.gender || '—'}，{verifyTarget.age ? `${verifyTarget.age}岁` : '年龄未填'}）」，
-              请核对证件信息后继续，避免绑定到他人档案。
-            </div>
-            <label className="mt-4 block text-xs text-[#4a5568]">
-              {verifyTarget.idCard ? '身份证后 6 位' : '手机号后 4 位'}
-            </label>
-            <input
-              autoFocus
-              value={verifyCode}
-              onChange={(event) => { setVerifyCode(event.target.value.replace(/[^0-9xX]/g, '').slice(0, 6)); setVerifyError(''); }}
-              inputMode="numeric"
-              placeholder={verifyTarget.idCard ? '请输入身份证后 6 位' : '请输入手机号后 4 位'}
-              className="mt-1 h-10 w-full rounded-[3px] border border-[#cbd5e0] px-3 text-sm focus:border-[#2b6cb0] focus:outline-none"
-            />
-            {verifyError && <div className="mt-2 text-xs text-[#c53030]">{verifyError}</div>}
-            <div className="mt-5 flex items-center justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => { setVerifyTarget(null); setVerifyCode(''); setVerifyError(''); }}
-                className="h-9 rounded-[2px] border border-[#cbd5e0] px-4 text-sm text-[#4a5568]"
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                onClick={confirmVerify}
-                className="h-9 rounded-[2px] bg-[#2b6cb0] px-4 text-sm text-white"
-              >
-                核验并选择
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </>
   );
 };
