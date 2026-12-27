@@ -142,6 +142,9 @@ export default function OutpatientWorkstationPage() {
   const [reportConclusion, setReportConclusion] = useState('');
   const [reportDoctor, setReportDoctor] = useState('');
   const [reportSending, setReportSending] = useState(false);
+  /* 检查项目下拉：直接取本院检查项目库（全部项目），不用自带的一小撮预设 */
+  const [reportDropdown, setReportDropdown] = useState(false);
+  const [reportCatalog, setReportCatalog] = useState<string[]>([]);
   /* 换会话/收到新消息时自动滚到最新一条，别停在最上面 */
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   /* 右侧患者档案栏：本次/既往量表检查与相关检查 */
@@ -528,6 +531,35 @@ export default function OutpatientWorkstationPage() {
       setChatSending(false);
     }
   };
+
+  /* 打开回填报告面板时按需加载本院检查项目库（项目量大，避免拖慢工作台首屏） */
+  const openExamReport = () => {
+    setReportDoctor(activeThread?.doctorName || '');
+    setReportOpen(true);
+    if (reportCatalog.length === 0) {
+      void import('@client/src/data/exam-items')
+        .then((mod) => {
+          const names = Array.from(
+            new Set(
+              mod.EXAM_ITEMS
+                .map((item) => String(item.name || '').trim())
+                .filter(Boolean),
+            ),
+          );
+          const extra = COMMON_EXAM_REPORTS.filter((name) => !names.includes(name));
+          setReportCatalog([...extra, ...names]);
+        })
+        .catch(() => setReportCatalog(COMMON_EXAM_REPORTS));
+    }
+  };
+
+  /* 下拉候选：空关键词给前 60 条，有关键词在全库里模糊匹配 */
+  const reportOptions = (() => {
+    const src = reportCatalog.length ? reportCatalog : COMMON_EXAM_REPORTS;
+    const kw = reportItem.trim().toLowerCase();
+    if (!kw) return src.slice(0, 60);
+    return src.filter((name) => name.toLowerCase().includes(kw)).slice(0, 60);
+  })();
 
   /* 回填检查报告单：把检查项目、所见、结论作为一条报告消息发给患者 */
   const sendExamReport = async () => {
@@ -1171,7 +1203,7 @@ export default function OutpatientWorkstationPage() {
                       </label>
                       <button
                         type="button"
-                        onClick={() => { setReportDoctor(activeThread.doctorName || ''); setReportOpen(true); }}
+                        onClick={() => openExamReport()}
                         disabled={threadClosed}
                         className="flex shrink-0 items-center gap-1 rounded-lg border border-teal-300 px-2.5 text-[12.5px] text-teal-700 hover:border-teal-500 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50"
                         style={{ height: 32 }}
@@ -1271,16 +1303,34 @@ export default function OutpatientWorkstationPage() {
               </div>
               <div className="mt-3">
                 <div className="mb-1 text-[12.5px] text-slate-600">检查项目<span className="text-rose-500">*</span>（可直接输入任意检查项目名）</div>
-                <input
-                  list="exam-report-items"
-                  value={reportItem}
-                  onChange={(event) => setReportItem(event.target.value)}
-                  placeholder="输入或选择检查项目，例如：阴茎长度测量"
-                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none focus:border-teal-500"
-                />
-                <datalist id="exam-report-items">
-                  {COMMON_EXAM_REPORTS.map((name) => <option key={name} value={name} />)}
-                </datalist>
+                <div className="relative">
+                  <input
+                    value={reportItem}
+                    onChange={(event) => { setReportItem(event.target.value); setReportDropdown(true); }}
+                    onFocus={() => setReportDropdown(true)}
+                    onBlur={() => setTimeout(() => setReportDropdown(false), 180)}
+                    placeholder="输入或选择检查项目（可直接搜索本院全部检查项目）"
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none focus:border-teal-500"
+                  />
+                  {reportDropdown ? (
+                    <div className="absolute left-0 right-0 top-full z-[10002] mt-1 max-h-[260px] overflow-y-auto rounded-lg border border-slate-200 bg-white shadow-lg">
+                      {reportOptions.length === 0 ? (
+                        <div className="px-3 py-3 text-[12.5px] text-slate-400">未匹配到项目，可直接按输入的名称使用</div>
+                      ) : (
+                        reportOptions.map((name) => (
+                          <button
+                            key={name}
+                            type="button"
+                            onMouseDown={(event) => { event.preventDefault(); setReportItem(name); setReportDropdown(false); }}
+                            className="block w-full border-b border-slate-100 px-3 py-1.5 text-left text-[12.5px] text-slate-700 last:border-0 hover:bg-teal-50 hover:text-teal-700"
+                          >
+                            {name}
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  ) : null}
+                </div>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   {COMMON_EXAM_REPORTS.map((name) => {
                     const active = reportItem.trim() === name;
