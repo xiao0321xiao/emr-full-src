@@ -710,7 +710,8 @@ function canvasInpatientInfo(info: PatientInfo, department: string, primaryNo: s
   return canvasInfoLine([
     ['姓名', info.name || ''],
     ['性别', info.gender || ''],
-    ['年龄', info.age || ''],
+    /* 年龄列整体右移半个字宽，使“年龄”与下一行“床号”上下对正 */
+    [' 年龄', info.age || ''],
     ['科别', normalizeDepartmentName(department) || ''],
     ['病区', resolveWard(info.ward, department) || ''],
     ['床号', info.bedNo || ''],
