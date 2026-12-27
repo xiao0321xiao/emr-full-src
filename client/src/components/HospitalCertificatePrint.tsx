@@ -4,6 +4,7 @@ import { Image } from '@client/src/components/ui/image';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import stampImg from '@client/src/assets/hospital-stamp.gif';
 import { CERT_STAMP_SIZE_MM, resolveCertificateRegNo } from '@client/src/utils/certificate-constants';
+import { resolveSignatureSource } from '@client/src/utils/doctor-signature';
 
 interface HospitalCertificatePrintProps {
   data: HospitalCertificate;
@@ -55,6 +56,8 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
   stamped = false,
 }) => {
   const FONT = '"SimSun", "宋体", serif';
+  // 签名图源：优先用已存签名；老单据/云端单据没存签名时按开证医师取内置电子真迹（否则会退回打印体姓名）
+  const certSignature = resolveSignatureSource(data.doctorSignature, data.prescribingDoctorName || '');
   // 后端未存登记号时与门诊/ HIS 列表同口径派生（ZZ + 记录 id 后 8 位），避免预览/打印/导出出现空登记号
   const regNo = resolveCertificateRegNo(data);
   const FONT_SIZE = 22;
@@ -335,9 +338,9 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                 >
                   医生签字：
                 </span>
-                {data.doctorSignature ? (
+                {certSignature ? (
                   <Image
-                    src={data.doctorSignature}
+                    src={certSignature}
                     alt="医生签名"
                     style={{
                       maxHeight: '30px',
