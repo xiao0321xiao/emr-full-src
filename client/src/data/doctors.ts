@@ -42,7 +42,7 @@ export const DEFAULT_DOCTORS: Doctor[] = [
     empNo: '0001',
     department: '全科医学科',
     departments: ALL_DEPARTMENT_NAMES,
-    title: '主治医师',
+    title: '主任医师',
     hasSignature: true,
     isDirector: true,
     isAllDepartments: true,
