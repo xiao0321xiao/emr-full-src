@@ -695,15 +695,9 @@ function canvasInfoLine(cells: Array<[string, string]>): string {
     return measureCtx.measureText(text).width;
   };
 
-  /* 每个逻辑列（0/1/2）在所有行里的最大宽度 */
-  const colCount = Math.max(...rows.map((r) => r.length));
-  const colWidth: number[] = new Array(colCount).fill(0);
-  rows.forEach((row) => {
-    row.forEach((text, idx) => {
-      if (idx === colCount - 1) return; /* 最后一列不用补 */
-      colWidth[idx] = Math.max(colWidth[idx], measure(text));
-    });
-  });
+  /* 每列宽度 = 正文可用宽度三等分（与上方横线等长），三列左右均匀铺满整行；
+     上下两行用同一组列宽，列起点必然重合 */
+  const COL_W = CANVAS_INNER_WIDTH / 3;
   /* 列间留一个全角字宽的间隔，保证不粘连 */
   const gap = FONT_PX;
   const padTo = (text: string, targetPx: number): string => {
@@ -722,7 +716,12 @@ function canvasInfoLine(cells: Array<[string, string]>): string {
   return rows
     .map((row) => {
       const line = row
-        .map((text, idx) => (idx === row.length - 1 ? text : padTo(text, colWidth[idx] + gap)))
+        .map((text, idx) => {
+          if (idx === row.length - 1) return text;
+          /* 内容本身就超过一列宽度时，至少留一个全角间隔，避免和下一个标签粘连 */
+          const target = Math.max(COL_W, measure(text) + gap);
+          return padTo(text, target);
+        })
         .join('');
       return (
         `<p style="margin:0 0 6px;font-size:12.5px;line-height:1.9;text-align:left;white-space:nowrap;">` +

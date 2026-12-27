@@ -12371,8 +12371,16 @@ export const docTemplates: DocTemplate[] = [
     name: '入院医患谈话记录',
     desc: '入院时医患沟通谈话内容记录（空白文书，可直接编辑书写）',
     hideSectionTitles: true,
-    /* 患者信息栏由 canvasInpatientInfo 按当前就诊人自动带出，这里不再重复配置字段 */
-    fields: [],
+    fields: [
+      { key: 'patientName', label: '患者姓名', type: 'text', span: 1, section: '基本信息' },
+      { key: 'gender', label: '性别', type: 'select', options: ['男', '女'], span: 1, section: '基本信息' },
+      { key: 'age', label: '年龄', type: 'text', span: 1, section: '基本信息' },
+      { key: 'inpatientNo', label: '住院号', type: 'text', span: 1, section: '基本信息' },
+      { key: 'department', label: '科室', type: 'department', span: 1, section: '基本信息' },
+      { key: 'bedNo', label: '床号', type: 'text', span: 1, section: '基本信息' },
+      { key: 'talkTime', label: '谈话时间', type: 'date', span: 1, section: '基本信息' },
+      { key: 'talkPlace', label: '谈话地点', type: 'text', span: 1, section: '基本信息' },
+    ],
     barePage: true,
     /* 用户样张版式：内嵌内核快照（CDEJSON）。标题居中、一二三首行缩进两字、段间留空行、
        患者意见加粗；姓名/性别/年龄、住院号/病区/床号由 fillPatientInSnapshot 自动回填 */
@@ -12382,11 +12390,14 @@ export const docTemplates: DocTemplate[] = [
       const TALK_BOLD = { size: 16, bold: true };
       const TALK_BLANK = '\n';
       const mainRaw: any[] = [
-        { type: 'image', value: HOSPITAL_HEADER_SRC, width: 540, height: 67 },
+        { type: 'image', value: HOSPITAL_HEADER_SRC, width: 600, height: 74, style: { rowFlex: 'center' } },
         { value: '\n入院医患谈话记录\n', style: { size: 20, bold: true, rowFlex: 'center' } },
-        { value: '姓名：　　　　　　　　　　性别：　　　　　　　　年龄：\n', style: TALK_SIZE },
-        { value: '住院号：　　　　　　　　　病区：　　　　　　　　床号：\n', style: TALK_SIZE },
-        { type: 'image', value: DOC_RULE_SRC, width: 680, height: 2 },
+        /* 行分隔：标题行是居中行，紧随其后的信息行会被内核并入同一行而跟着居中，
+           这里插一个极矮的靠左空行把行切断，信息行才真正贴左边距 */
+        { value: '\n', style: { size: 8, rowFlex: 'left' } },
+        { value: '姓名：　　　　　　　　　　　性别：　　　　　　　　　　　年龄：\n', style: { size: 16, rowFlex: 'left' } },
+        { value: '住院号：　　　　　　　　　　病区：　　　　　　　　　　　床号：\n', style: { size: 16, rowFlex: 'left' } },
+        { type: 'image', value: DOC_RULE_SRC, width: 680, height: 2, style: { rowFlex: 'center' } },
         { value: '\n　　一、入院初步诊断：\n', style: TALK_BOLD },
         { value: TALK_BLANK, style: TALK_SIZE },
         { value: '　　二、初步诊疗计划：\n', style: TALK_BOLD },
@@ -12399,21 +12410,24 @@ export const docTemplates: DocTemplate[] = [
         { value: TALK_BLANK, style: TALK_SIZE },
         { value: '　　我们已逐条详细阅读以上告知内容，并得到医师通俗、详细、具体、明确的解释，已充分清楚和理解以上各点，同意配合医院，接受诊断和治疗。\n', style: TALK_SIZE },
         { value: TALK_BLANK, style: TALK_SIZE },
-        { value: '患者或法定代理人签字：　　　　　　　　医师签字：\n', style: TALK_SIZE },
-        { value: '与患者本人关系：　　　　　　　　　　　谈话地点：医生办公室\n', style: TALK_SIZE },
-        { value: '　　　　年　　月　　日　　时　　分　　　　　　　　　年　　月　　日　　时　　分\n', style: TALK_SIZE },
+        { value: '患者或法定代理人签字：　　　　　　　　　　医师签字：\n', style: TALK_SIZE },
+        { value: '与患者本人关系：　　　　　　　　　　　　　谈话地点：医生办公室\n', style: TALK_SIZE },
+        { value: '　　　　年　　月　　日　　时　　分　　　　　　　　　　　　年　　月　　日　　时　　分\n', style: TALK_SIZE },
         { value: TALK_BLANK, style: TALK_SIZE },
         { value: TALK_BLANK, style: TALK_SIZE },
       ];
+      /* 内核的 IElement 样式是“摊平”在元素上的（size/bold/color 与 value 同级），
+         写成嵌套 style 会被内核忽略，表现为整篇回到默认 15 号且不加粗。
+         这里统一把 style 摊平，并补上内核默认的文字色/斜体，保证小四与加粗生效。 */
       const main = mainRaw.map((el: any) => {
-        if (el.type === 'image') return el;
         const { style, ...rest } = el;
-        return { color: 'rgb(0, 0, 0)', italic: false, ...(style || {}), ...rest };
+        const flat: any = { color: 'rgb(0, 0, 0)', italic: false, ...(style || {}), ...rest };
+        if (el.type === 'image') delete flat.color, delete flat.italic;
+        return flat;
       });
       return '<!--CDEJSON:' + toB64(JSON.stringify({ header: [], main, footer: [], graffiti: [] })) + '-->';
     })(),
-
-
+    
   },
   /* 单页版：整册 16 页正文拆成 16 份独立文书，每份天然只占一页 A4，
      互不挤压、可单独编辑打印；合并册保留作合订用。 */
