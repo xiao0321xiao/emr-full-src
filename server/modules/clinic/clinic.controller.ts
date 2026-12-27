@@ -8,7 +8,9 @@ import {
   Query,
   Body,
   Req,
+  Headers,
   NotFoundException,
+  ForbiddenException,
 } from '@nestjs/common';
 import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
 import type { Request } from 'express';
@@ -360,6 +362,16 @@ export class ClinicController {
     return this.clinicService.getById(id);
   }
 
+  /** 批量补齐（本地端 → 云端同步自定义诊断），需带同步令牌 */
+  @Post('bulk-upsert')
+  async bulkUpsert(
+    @Headers('x-sync-token') token: string,
+    @Body() body: { items?: { name?: string; code?: string; department?: string; createdByName?: string }[] },
+  ): Promise<{ inserted: number; updated: number; total: number }> {
+    if (token !== 'sync_emr_2026') throw new ForbiddenException('同步令牌无效');
+    return this.clinicService.bulkUpsertCustomDiagnoses(body?.items || []);
+  }
+
   @NeedLogin()
   @Patch(':id')
   async update(
@@ -492,6 +504,12 @@ class CreateCustomDiagnosisDto implements CreateCustomDiagnosisRequest {
   @IsOptional()
   @IsString()
   department?: string;
+
+  /** 添加医生姓名（前端当前登录医生） */
+  @IsOptional()
+  @IsString()
+  @MaxLength(50)
+  createdByName?: string;
 }
 
 class UpdateCustomDiagnosisDto implements UpdateCustomDiagnosisRequest {

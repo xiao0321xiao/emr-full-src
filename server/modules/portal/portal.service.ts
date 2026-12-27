@@ -1,7 +1,8 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Inject, Injectable, Logger } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq } from 'drizzle-orm';
-import { appSettings } from '@server/database/schema';
+import { eq, sql } from 'drizzle-orm';
+import { appSettings, patientMaster } from '@server/database/schema';
+import { MailService } from '../mail/mail.service';
 
 export interface PortalServiceRequestRecord {
   id: string;
@@ -18,11 +19,257 @@ export interface PortalServiceRequestRecord {
   repliedAt?: string;
 }
 
+export interface PortalConsultMessage {
+  id: string;
+  sender: 'patient' | 'doctor';
+  senderName?: string;
+  text: string;
+  image?: string;
+  images?: string[];
+  videos?: string[];
+  at: string;
+}
+
+export interface PortalConsultThread {
+  id: string;
+  threadNo?: string;
+  patientName: string;
+  patientNo?: string;
+  phone?: string;
+  dept?: string;
+  service?: string;
+  doctorName?: string;
+  subject?: string;
+  status: string;
+  createdAt: string;
+  updatedAt?: string;
+  reply?: string;
+  messages: PortalConsultMessage[];
+  /** 医生拒诊：拒诊时间、原因、退款状态 */
+  rejectedAt?: string;
+  rejectReason?: string;
+  refundStatus?: string;
+  /** 患者可发送消息条数上限（默认 20，医生可赠送提高） */
+  messageLimit?: number;
+  /** 医生累计赠送的条数 */
+  giftMessages?: number;
+  /** 赠送记录 */
+  giftLog?: Array<{ at: string; extra: number; by?: string; note?: string }>;
+}
+
 const STORAGE_KEY = 'portal_service_requests';
+const CONSULT_KEY = 'portal_consult_threads';
+
+const PORTAL_NOTIFY_ACCOUNT_KEY = 'patient_portal_accounts';
+/** 最近一次「医生回复邮件」发送结果，按患者归档，供门诊工作站展示 */
+const PORTAL_NOTIFY_STATUS_KEY = 'portal_reply_notify_status';
+const PORTAL_PUBLIC_BASE =
+  process.env.APP_BASE_URL || 'https://4m9azbudyy6c0.doubaoapps.com/app/app_17g2wq2fxk3';
 
 @Injectable()
 export class PortalService {
-  constructor(@Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
+  private readonly logger = new Logger(PortalService.name);
+
+  constructor(
+    @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
+    private readonly mailService: MailService,
+  ) {}
+
+  /* ============ 医生回复邮件通知 ============ */
+  /** 解析收件邮箱：优先患者端账号邮箱（账号姓名/绑定卡号匹配），其次病历主索引 */
+  private async resolveNotifyEmail(params: {
+    patientNo?: string;
+    patientName?: string;
+  }): Promise<string> {
+    const name = String(params.patientName || '').trim();
+    const no = String(params.patientNo || '').trim();
+    try {
+      const accounts = await this.readStore<Record<string, unknown>>(PORTAL_NOTIFY_ACCOUNT_KEY);
+      const matched = accounts.find((item) => {
+        const accountName = String(item?.name || '').trim();
+        const accountNo = String(item?.patientNo || '').trim();
+        const boundNames = Array.isArray(item?.patientNames)
+          ? (item.patientNames as unknown[]).map((v) => String(v || '').trim())
+          : [];
+        if (name && (accountName === name || boundNames.includes(name))) return true;
+        if (no && accountNo === no) return true;
+        return false;
+      });
+      const email = String(matched?.email || '').trim();
+      if (email) return email;
+    } catch (err) {
+      this.logger.warn(`读取患者端账号邮箱失败: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    try {
+      if (no) {
+        const byNo = await this.mailService.getPatientEmailByNo(no);
+        if (byNo) return byNo;
+      }
+      if (name) {
+        const [row] = await this.db
+          .select({ email: patientMaster.email })
+          .from(patientMaster)
+          .where(eq(patientMaster.name, name))
+          .limit(1);
+        if (row?.email) return row.email;
+      }
+    } catch (err) {
+      this.logger.warn(`按病历主索引取邮箱失败: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    return '';
+  }
+
+  /** 备用通知邮箱：患者没登记邮箱时，至少让院方邮箱收到一封，避免「回复了但没人知道」 */
+  private static readonly FALLBACK_NOTIFY_EMAIL = 'nailongguodyrmyy@163.com';
+
+  private async resolveFallbackNotifyEmail(): Promise<string> {
+    try {
+      const [row] = await this.db
+        .select()
+        .from(appSettings)
+        .where(eq(appSettings.settingKey, 'portal_reply_notify_fallback_email'))
+        .limit(1);
+      const value = String(row?.settingValue || '').trim();
+      if (value) return value;
+    } catch {
+      /* 读不到就走默认 */
+    }
+    return PortalService.FALLBACK_NOTIFY_EMAIL;
+  }
+
+  /** 对外查询：这条会话回复后邮件会发到哪个邮箱（门诊工作站展示给医生看） */
+  async getReplyNotifyEmail(params: { patientNo?: string; patientName?: string }): Promise<{ email: string; fallback: boolean }> {
+    const email = await this.resolveNotifyEmail(params);
+    if (email) return { email, fallback: false };
+    return { email: await this.resolveFallbackNotifyEmail(), fallback: true };
+  }
+
+  private buildReplyEmailHtml(params: {
+    patientName: string;
+    doctorName: string;
+    subject: string;
+    replyText: string;
+    scene: 'consult' | 'request';
+  }): string {
+    const { patientName, doctorName, subject, replyText } = params;
+    const sceneText = params.scene === 'consult' ? '图文咨询' : '在线留言';
+    const link = `${PORTAL_PUBLIC_BASE}/patient`;
+    const safeName = patientName || '您好';
+    const safeDoctor = doctorName || '接诊医生';
+    const safeSubject = subject || sceneText;
+    const safeReply = (replyText || '[医生回复了图片/语音]')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\n/g, '<br />');
+    return `
+      <div style="font-family: Arial, 'Microsoft YaHei', sans-serif; max-width: 580px; margin: 0 auto; color: #222; font-size: 14px; line-height: 1.9;">
+        <div style="border-bottom: 2px solid #1fac93; padding-bottom: 10px; margin-bottom: 18px;">
+          <div style="font-size: 17px; font-weight: bold; letter-spacing: 5px;">奶龙国奶蛙市第一人民医院</div>
+          <div style="font-size: 9px; color: #888; letter-spacing: 0.6px; white-space: nowrap;">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>
+        </div>
+        <p>${safeName}，您好：</p>
+        <p>您在<b>${sceneText}</b>中提交的「${safeSubject}」，<b>${safeDoctor}</b> 已回复，请及时查看消息。</p>
+        <div style="background: #f5fbf9; border-left: 4px solid #1fac93; padding: 12px 14px; margin: 14px 0; border-radius: 4px;">
+          <div style="font-size: 12px; color: #6b7c76; margin-bottom: 6px;">医生回复内容</div>
+          <div style="font-size: 14px; color: #1a1a1a;">${safeReply}</div>
+        </div>
+        <p style="margin: 22px 0;">
+          <a href="${link}" style="display: inline-block; background: #1fac93; color: #fff; text-decoration: none; padding: 10px 22px; border-radius: 6px; font-size: 14px;">进入患者端查看消息</a>
+        </p>
+        <p style="font-size: 12px; color: #888;">若按钮无法点击，请复制链接在浏览器打开：<br />${link}</p>
+        <p style="font-size: 12px; color: #888; margin-top: 18px;">本邮件由系统自动发送，请勿直接回复。</p>
+      </div>
+    `;
+  }
+
+  /** 医生回复后发邮件通知患者（失败只记日志，不影响回复本身） */
+  private async notifyReplyByEmail(params: {
+    patientNo?: string;
+    patientName?: string;
+    doctorName?: string;
+    subject?: string;
+    replyText?: string;
+    scene: 'consult' | 'request';
+  }): Promise<void> {
+    try {
+      const to = await this.resolveNotifyEmail({
+        patientNo: params.patientNo,
+        patientName: params.patientName,
+      });
+      const target = to || (await this.resolveFallbackNotifyEmail());
+      if (!target) {
+        this.logger.warn(`医生回复邮件未发送：患者「${params.patientName || '-'}」未登记邮箱`);
+        return;
+      }
+      const subject =
+        params.scene === 'consult'
+          ? `【医生回复】${params.doctorName || '接诊医生'} 已回复您的图文咨询`
+          : `【医生回复】您的在线留言已有回复`;
+      const result = await this.mailService.sendRawHtmlEmail({
+        to: target,
+        subject,
+        html: this.buildReplyEmailHtml({
+          patientName: String(params.patientName || ''),
+          doctorName: String(params.doctorName || ''),
+          subject: String(params.subject || ''),
+          replyText: String(params.replyText || ''),
+          scene: params.scene,
+        }),
+      });
+      if (!result.success) {
+        this.logger.warn(`医生回复邮件发送失败(${target}): ${result.error || '未知错误'}`);
+      }
+      await this.recordNotifyResult(params, { to: target, ok: result.success, error: result.error || '' });
+    } catch (err) {
+      this.logger.warn(`医生回复邮件通知异常: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  /** 归档最近一次邮件发送结果（每个患者只留一条） */
+  private async recordNotifyResult(
+    params: { patientNo?: string; patientName?: string },
+    result: { to: string; ok: boolean; error?: string },
+  ): Promise<void> {
+    try {
+      const list = await this.readStore<{
+        key: string;
+        to: string;
+        ok: boolean;
+        error?: string;
+        at: string;
+      }>(PORTAL_NOTIFY_STATUS_KEY);
+      const key = String(params.patientNo || '').trim() || String(params.patientName || '').trim();
+      if (!key) return;
+      const next = list.filter((item) => item.key !== key);
+      next.unshift({ key, to: result.to, ok: result.ok, error: result.error || '', at: new Date().toISOString() });
+      await this.writeStore(PORTAL_NOTIFY_STATUS_KEY, next.slice(0, 300));
+    } catch (err) {
+      this.logger.warn(`记录邮件通知结果失败: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  /** 门诊工作站展示：会发给谁 + 邮件服务状态 + 最近一次发送结果 */
+  async getNotifyStatus(params: { patientNo?: string; patientName?: string }): Promise<{
+    email: string;
+    fallback: boolean;
+    smtpConfigured: boolean;
+    last: { to: string; ok: boolean; error?: string; at: string } | null;
+  }> {
+    const email = await this.resolveNotifyEmail({ patientNo: params.patientNo, patientName: params.patientName });
+    const target = email || (await this.resolveFallbackNotifyEmail());
+    const status = this.mailService.getSmtpConfigStatus();
+    let last: { to: string; ok: boolean; error?: string; at: string } | null = null;
+    try {
+      const list = await this.readStore<{ key: string; to: string; ok: boolean; error?: string; at: string }>(PORTAL_NOTIFY_STATUS_KEY);
+      const key = String(params.patientNo || '').trim() || String(params.patientName || '').trim();
+      const hit = list.find((item) => item.key === key);
+      if (hit) last = { to: hit.to, ok: hit.ok, error: hit.error, at: hit.at };
+    } catch {
+      /* 读不到就没有历史记录 */
+    }
+    return { email: target, fallback: !email, smtpConfigured: Boolean(status.configured), last };
+  }
 
   private async readAll(): Promise<PortalServiceRequestRecord[]> {
     const [row] = await this.db
@@ -126,6 +373,396 @@ export class PortalService {
     }
     list[idx] = next;
     await this.writeAll(list);
+    /* 医生回复在线留言后，邮件通知患者及时查看 */
+    if (dto.reply !== undefined && String(dto.reply).trim()) {
+      await this.notifyReplyByEmail({
+        patientNo: next.patientNo,
+        patientName: next.patientName,
+        subject: next.serviceTitle || '在线留言',
+        replyText: String(dto.reply),
+        scene: 'request',
+      });
+    }
     return next;
+  }
+
+  /* ---------------- 互联网医院图文咨询会话（患者端发起，门诊工作站回复） ---------------- */
+  private async readStore<T>(key: string): Promise<T[]> {
+    const [row] = await this.db
+      .select()
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, key))
+      .limit(1);
+    if (!row || !row.settingValue) return [];
+    try {
+      const parsed = JSON.parse(row.settingValue);
+      return Array.isArray(parsed) ? (parsed as T[]) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  private async writeStore<T>(key: string, list: T[]): Promise<void> {
+    const value = JSON.stringify(list);
+    const [row] = await this.db
+      .select()
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, key))
+      .limit(1);
+    if (row) {
+      await this.db.update(appSettings).set({ settingValue: value }).where(eq(appSettings.settingKey, key));
+    } else {
+      await this.db.insert(appSettings).values({ settingKey: key, settingValue: value });
+    }
+  }
+
+  async listConsults(patientName?: string): Promise<PortalConsultThread[]> {
+    const all = await this.readStore<PortalConsultThread>(CONSULT_KEY);
+    const rows = patientName
+      ? all.filter((item) => String(item.patientName || '') === String(patientName))
+      : all;
+    return rows.slice().sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+  }
+
+  async getConsult(id: string): Promise<PortalConsultThread | null> {
+    const all = await this.readStore<PortalConsultThread>(CONSULT_KEY);
+    return all.find((item) => String(item.id) === String(id)) || null;
+  }
+
+  /** 挂号端账号被「图文咨询永久拒诊」后，任何入口都不再放行图文咨询 */
+  private async assertConsultAllowed(dto: { patientName?: string; patientNo?: string; phone?: string }): Promise<void> {
+    const accounts = await this.readStore<Record<string, unknown>>(PORTAL_NOTIFY_ACCOUNT_KEY);
+    const no = String(dto.patientNo || '').trim().toUpperCase();
+    const phone = String(dto.phone || '').trim();
+    const name = String(dto.patientName || '').trim();
+    if (!no && !phone && !name) return;
+    const hit = accounts.find((item) => {
+      if (!item) return false;
+      if (no && String(item.patientNo || '').toUpperCase() === no) return true;
+      if (phone && String(item.phone || '').trim() === phone) return true;
+      if (!no && !phone && name && String(item.name || '').trim() === name) return true;
+      return false;
+    });
+    if (hit && hit.consultBlocked) {
+      throw new ForbiddenException('该账号已被永久拒诊图文咨询，无法使用在线问诊服务，请到院现场就诊');
+    }
+  }
+
+  async createConsult(dto: {
+    patientName?: string;
+    patientNo?: string;
+    phone?: string;
+    dept?: string;
+    service?: string;
+    doctorName?: string;
+    subject?: string;
+    symptom?: string;
+  }): Promise<PortalConsultThread> {
+    await this.assertConsultAllowed(dto);
+    const list = await this.readStore<PortalConsultThread>(CONSULT_KEY);
+    const now = new Date().toISOString();
+    const symptom = String(dto.symptom || '').trim();
+    const thread: PortalConsultThread = {
+      id: `ict_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`,
+      patientName: String(dto.patientName || ''),
+      patientNo: dto.patientNo ? String(dto.patientNo) : '',
+      phone: dto.phone ? String(dto.phone) : '',
+      dept: String(dto.dept || ''),
+      service: String(dto.service || 'consult'),
+      doctorName: String(dto.doctorName || ''),
+      subject: String(dto.subject || symptom.slice(0, 24) || '图文咨询'),
+      status: '待回复',
+      createdAt: now,
+      updatedAt: now,
+      reply: '',
+      messages: symptom
+        ? [{ id: `msg_${Date.now()}_1`, sender: 'patient', senderName: String(dto.patientName || ''), text: symptom, at: now }]
+        : [],
+    };
+    list.unshift(thread);
+    await this.writeStore(CONSULT_KEY, list);
+    return thread;
+  }
+
+  async appendConsultMessage(
+    id: string,
+    dto: { sender?: string; text?: string; senderName?: string; image?: string; images?: string[]; videos?: string[] },
+  ): Promise<PortalConsultThread | null> {
+    const list = await this.readStore<PortalConsultThread>(CONSULT_KEY);
+    const idx = list.findIndex((item) => String(item.id) === String(id));
+    if (idx < 0) return null;
+    const current = list[idx];
+    const text = String(dto.text || '').trim();
+    const image = String(dto.image || '').trim();
+    const images = (Array.isArray(dto.images) ? dto.images : []).map((item) => String(item || '').trim()).filter(Boolean).slice(0, 9);
+    const videos = (Array.isArray(dto.videos) ? dto.videos : []).map((item) => String(item || '').trim()).filter(Boolean).slice(0, 3);
+    if (!text && !image && images.length === 0 && videos.length === 0) return current;
+    /* 只有图片/视频时生成可读摘要，避免邮件与消息列表出现空白 */
+    const mediaSummary = [
+      images.length || image ? `图片 ${images.length + (image ? 1 : 0)} 张` : '',
+      videos.length ? `视频 ${videos.length} 个` : '',
+    ].filter(Boolean).join('、');
+    const summaryText = text || (mediaSummary ? `[${mediaSummary}]` : '');
+    const at = new Date().toISOString();
+    const sender: 'patient' | 'doctor' = dto.sender === 'doctor' ? 'doctor' : 'patient';
+    const messages = Array.isArray(current.messages) ? current.messages.slice() : [];
+    /* 已拒诊：会话结束，任何一方都不再接受新消息 */
+    if (String(current.status || '') === '已拒诊') {
+      throw new BadRequestException('该对话已结束');
+    }
+    /* 图文咨询对话规则在服务端强制：医生首次回复后 24 小时内有效，患者侧默认最多 20 条，医生可赠送提高上限 */
+    if (sender === 'patient') {
+      const patientSent = messages.filter((msg) => msg.sender === 'patient').length;
+      const limit = Number(current.messageLimit) > 0 ? Number(current.messageLimit) : 20;
+      if (patientSent >= limit) {
+        throw new BadRequestException(`本次图文咨询已发送 ${patientSent} 条消息（上限 ${limit} 条），对话已结束，如需继续请医生赠送次数或重新发起咨询`);
+      }
+      const firstDoctor = messages.find((msg) => msg.sender === 'doctor');
+      if (firstDoctor && Date.now() - new Date(firstDoctor.at).getTime() > 24 * 3600 * 1000) {
+        throw new BadRequestException('本次图文咨询已超过 24 小时有效期，对话已结束，如需继续请重新发起咨询');
+      }
+    }
+    messages.push({
+      id: `msg_${Date.now()}_${messages.length + 1}`,
+      sender,
+      senderName: dto.senderName ? String(dto.senderName) : '',
+      text: summaryText,
+      ...(image ? { image } : {}),
+      ...(images.length ? { images } : {}),
+      ...(videos.length ? { videos } : {}),
+      at,
+    });
+    const next: PortalConsultThread = {
+      ...current,
+      messages,
+      updatedAt: at,
+      status: sender === 'doctor' ? '已回复' : '待回复',
+      reply: sender === 'doctor' ? (summaryText || '[消息]') : current.reply || '',
+    };
+    list[idx] = next;
+    await this.writeStore(CONSULT_KEY, list);
+    /* 医生回复图文咨询后，邮件通知患者及时查看 */
+    if (sender === 'doctor') {
+      await this.notifyReplyByEmail({
+        patientNo: next.patientNo,
+        patientName: next.patientName,
+        doctorName: dto.senderName ? String(dto.senderName) : String(next.doctorName || ''),
+        subject: next.subject || '图文咨询',
+        replyText: summaryText || '[消息]',
+        scene: 'consult',
+      });
+    }
+    return next;
+  }
+
+  /* ============ 拒诊患者：退号退费 + 邮件告知 ============ */
+
+  /** 拒诊邮件：说明拒诊原因、退费到账方式，附患者端入口 */
+  private buildRejectEmailHtml(params: {
+    patientName: string;
+    doctorName: string;
+    subject: string;
+    reason: string;
+    refundText: string;
+  }): string {
+    const link = `${PORTAL_PUBLIC_BASE}/patient`;
+    const safeName = (params.patientName || '您好').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeDoctor = (params.doctorName || '接诊医生').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeSubject = (params.subject || '图文咨询').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeReason = (params.reason || '不符合线上接诊条件').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br />');
+    const safeRefund = (params.refundText || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return `
+      <div style="font-family: Arial, 'Microsoft YaHei', sans-serif; max-width: 580px; margin: 0 auto; color: #222; font-size: 14px; line-height: 1.9;">
+        <div style="border-bottom: 2px solid #1fac93; padding-bottom: 10px; margin-bottom: 18px;">
+          <div style="font-size: 17px; font-weight: bold; letter-spacing: 5px;">奶龙国奶蛙市第一人民医院</div>
+          <div style="font-size: 9px; color: #888; letter-spacing: 0.6px; white-space: nowrap;">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>
+        </div>
+        <p>${safeName}，您好：</p>
+        <p>您在<b>图文咨询</b>中提交的「${safeSubject}」，经 <b>${safeDoctor}</b> 评估后<b>暂不适合线上接诊</b>，本次咨询已由医生拒诊，挂号费用<b>全额退回</b>。</p>
+        <div style="background: #fff7f5; border-left: 4px solid #e0734f; padding: 12px 14px; margin: 14px 0; border-radius: 4px;">
+          <div style="font-size: 12px; color: #8a6a60; margin-bottom: 6px;">拒诊原因</div>
+          <div style="font-size: 14px; color: #1a1a1a;">${safeReason}</div>
+        </div>
+        <div style="background: #f5fbf9; border-left: 4px solid #1fac93; padding: 12px 14px; margin: 14px 0; border-radius: 4px;">
+          <div style="font-size: 12px; color: #6b7c76; margin-bottom: 6px;">退款说明</div>
+          <div style="font-size: 14px; color: #1a1a1a;">${safeRefund}</div>
+        </div>
+        <p>如病情需要，请到院现场就诊或重新预约挂号；如有疑问可在患者端「在线咨询」留言。</p>
+        <p style="margin: 22px 0;">
+          <a href="${link}" style="display: inline-block; background: #1fac93; color: #fff; text-decoration: none; padding: 10px 22px; border-radius: 6px; font-size: 14px;">进入患者端查看</a>
+        </p>
+        <p style="font-size: 12px; color: #888;">若按钮无法点击，请复制链接在浏览器打开：<br />${link}</p>
+        <p style="font-size: 12px; color: #888; margin-top: 18px;">本邮件由系统自动发送，请勿直接回复。</p>
+      </div>
+    `;
+  }
+
+  /** 找到该患者待就诊的挂号记录（优先同名+同科室/同医生，取最新一条） */
+  private async findRegistrationForRefund(params: {
+    patientNo?: string;
+    patientName?: string;
+    dept?: string;
+    doctorName?: string;
+  }): Promise<Record<string, unknown> | null> {
+    const rows = await this.db
+      .select({ settingKey: appSettings.settingKey, settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(sql`${appSettings.settingKey} LIKE ${'his_registration:%'}`);
+    const name = String(params.patientName || '').trim();
+    const no = String(params.patientNo || '').trim();
+    const candidates = rows
+      .map((row) => {
+        try {
+          return { key: row.settingKey, record: JSON.parse(row.settingValue) as Record<string, unknown> };
+        } catch {
+          return null;
+        }
+      })
+      .filter((item): item is { key: string; record: Record<string, unknown> } => Boolean(item))
+      .filter((item) => {
+        const st = String(item.record.status ?? '');
+        if (!['已挂号', '待就诊', '待支付'].includes(st)) return false;
+        const rNo = String(item.record.patientNo ?? '').trim();
+        const rName = String(item.record.patientName ?? '').trim();
+        if (no && rNo) return rNo === no;
+        return Boolean(name) && rName === name;
+      })
+      .sort((a, b) => String(b.record.regTime ?? '').localeCompare(String(a.record.regTime ?? '')));
+    if (candidates.length === 0) return null;
+    const dept = String(params.dept || '').trim();
+    const doctor = String(params.doctorName || '').trim();
+    const sameDept = candidates.find((item) => (!dept || String(item.record.department ?? '') === dept) && (!doctor || String(item.record.doctor ?? '') === doctor));
+    const picked = sameDept || candidates[0];
+    return { ...picked.record, __settingKey: picked.key };
+  }
+
+  /** 医生赠送图文咨询对话次数：提高患者可发送消息上限，并在会话里留一条系统提示 */
+  async grantConsultMessages(
+    id: string,
+    dto: { extra?: number; doctorName?: string; note?: string },
+  ): Promise<PortalConsultThread | null> {
+    const list = await this.readStore<PortalConsultThread>(CONSULT_KEY);
+    const idx = list.findIndex((item) => String(item.id) === String(id));
+    if (idx < 0) return null;
+    const current = list[idx];
+    const extra = Math.min(200, Math.floor(Number(dto.extra) || 0));
+    if (extra <= 0) throw new BadRequestException('赠送次数必须大于 0');
+    const at = new Date().toISOString();
+    const prevLimit = Number(current.messageLimit) > 0 ? Number(current.messageLimit) : 20;
+    const messages = Array.isArray(current.messages) ? current.messages.slice() : [];
+    const doctorName = String(dto.doctorName || current.doctorName || '医生');
+    const note = String(dto.note || '').trim();
+    messages.push({
+      id: `msg_${Date.now()}_${messages.length + 1}`,
+      sender: 'doctor',
+      senderName: doctorName,
+      text: `【系统提示】医生已为您额外赠送 ${extra} 条消息次数，本次咨询可发送消息上限提升为 ${prevLimit + extra} 条。${note ? `\n${note}` : ''}`,
+      at,
+    });
+    const next: PortalConsultThread = {
+      ...current,
+      messageLimit: prevLimit + extra,
+      giftMessages: (Number(current.giftMessages) || 0) + extra,
+      giftLog: [...(Array.isArray(current.giftLog) ? current.giftLog : []), { at, extra, by: doctorName, note: note || undefined }],
+      messages,
+      updatedAt: at,
+    };
+    list[idx] = next;
+    await this.writeStore(CONSULT_KEY, list);
+    return next;
+  }
+
+  /** 医生拒诊：会话置为已拒诊、退号退费、邮件告知患者 */
+  async rejectConsultThread(
+    id: string,
+    dto: { reason?: string; doctorName?: string; refundFee?: boolean } = {},
+  ): Promise<{ thread: PortalConsultThread | null; refunded: boolean; fee: number; regNo: string }> {
+    const list = await this.readStore<PortalConsultThread>(CONSULT_KEY);
+    const idx = list.findIndex((item) => String(item.id) === String(id));
+    if (idx < 0) return { thread: null, refunded: false, fee: 0, regNo: '' };
+    const current = list[idx];
+    const at = new Date().toISOString();
+    const reason = String(dto.reason || '').trim() || '经医生评估，本次线上图文咨询暂不适合接诊，建议到院现场就诊';
+    const doctorName = String(dto.doctorName || current.doctorName || '').trim();
+
+    /* 退号退费：把对应的挂号记录置为已退号，并记录退款时间与原因 */
+    let fee = 0;
+    let regNo = '';
+    let refunded = false;
+    if (dto.refundFee !== false) {
+      const reg = await this.findRegistrationForRefund({
+        patientNo: current.patientNo,
+        patientName: current.patientName,
+        dept: current.dept,
+        doctorName,
+      });
+      if (reg) {
+        const key = String(reg.__settingKey || '');
+        const record: Record<string, unknown> = { ...reg };
+        delete record.__settingKey;
+        fee = Number(record.fee ?? record.regFee ?? record.amount ?? 0) || 0;
+        regNo = String(record.regNo ?? '');
+        record.status = '已退号';
+        record.refundedAt = at;
+        record.refundReason = reason;
+        record.refundAmount = fee;
+        record.refundSource = '医生拒诊';
+        if (key) {
+          await this.db
+            .update(appSettings)
+            .set({ settingValue: JSON.stringify(record) })
+            .where(eq(appSettings.settingKey, key));
+          refunded = true;
+        }
+      }
+    }
+
+    const refundText = refunded
+      ? `本次挂号费 ¥${fee.toFixed(2)}（挂号单 ${regNo}）已全额退回原支付渠道，通常 1-3 个工作日到账。`
+      : '本次未查询到待退费挂号记录；如已缴费，请联系挂号处核对后退回。';
+    const messages = Array.isArray(current.messages) ? current.messages.slice() : [];
+    messages.push({
+      id: `msg_${Date.now()}_${messages.length + 1}`,
+      sender: 'doctor',
+      senderName: doctorName || '接诊医生',
+      text: `【拒诊通知】${reason}
+${refundText}`,
+      at,
+    });
+    const next: PortalConsultThread = {
+      ...current,
+      messages,
+      updatedAt: at,
+      status: '已拒诊',
+      rejectedAt: at,
+      rejectReason: reason,
+      refundStatus: refunded ? '已退费' : '未退费',
+    };
+    list[idx] = next;
+    await this.writeStore(CONSULT_KEY, list);
+
+    /* 邮件告知患者：拒诊原因 + 退款说明 */
+    try {
+      const to = (await this.resolveNotifyEmail({ patientNo: next.patientNo, patientName: next.patientName }))
+        || (await this.resolveFallbackNotifyEmail());
+      if (to) {
+        const result = await this.mailService.sendRawHtmlEmail({
+          to,
+          subject: `【拒诊通知】${doctorName || '接诊医生'} 未接诊您的图文咨询，挂号费已退回`,
+          html: this.buildRejectEmailHtml({
+            patientName: String(next.patientName || ''),
+            doctorName,
+            subject: String(next.subject || '图文咨询'),
+            reason,
+            refundText,
+          }),
+        });
+        if (!result.success) this.logger.warn(`拒诊邮件发送失败(${to}): ${result.error || '未知错误'}`);
+        await this.recordNotifyResult({ patientNo: next.patientNo, patientName: next.patientName }, { to, ok: result.success, error: result.error || '' });
+      }
+    } catch (err) {
+      this.logger.warn(`拒诊邮件通知异常: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    return { thread: next, refunded, fee, regNo };
   }
 }

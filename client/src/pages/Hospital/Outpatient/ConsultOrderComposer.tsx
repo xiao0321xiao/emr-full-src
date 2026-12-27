@@ -4,7 +4,7 @@ import { DrugSelect } from '@client/src/components/selectors/DrugSelect';
 import { ExamItemSelect } from '@client/src/components/selectors/ExamItemSelect';
 import { SurgerySelect } from '@client/src/components/selectors/SurgerySelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
-import { DiagnosisSelect } from '@client/src/components/selectors/DiagnosisSelect';
+import { DiagnosisSelect, type DiagnosisItem } from '@client/src/components/selectors/DiagnosisSelect';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { TREATMENT_ITEMS, TREATMENT_CATEGORIES } from '@client/src/data/treatment-items';
 import { ANESTHESIA_OPTIONS } from '@client/src/data/anesthesia-options';
@@ -57,6 +57,8 @@ interface DrugRow {
   qty: string;
   qtyUnit: string;
   note: string;
+  /** 单价（元）：医生可按实际收费自行填写，留空则取药品规格库价格 */
+  price: string;
 }
 
 const emptyDrugRow = (): DrugRow => ({
@@ -70,6 +72,7 @@ const emptyDrugRow = (): DrugRow => ({
   qty: '',
   qtyUnit: '盒',
   note: '',
+  price: '',
 });
 
 /** 单次剂量可选单位 */
@@ -234,6 +237,8 @@ export default function ConsultOrderComposer({
   const [examDiagnosis, setExamDiagnosis] = useState('');
   const [examUrgent, setExamUrgent] = useState(false);
   const [examNote, setExamNote] = useState('');
+  /** 检查项目单价覆盖：项目库里没定价（0 元）时，医生可在这里按本院收费自行填写 */
+  const [examPriceMap, setExamPriceMap] = useState<Record<string, string>>({});
   /* 量表 */
   const [scaleKeys, setScaleKeys] = useState<string[]>([]);
   const [scaleKw, setScaleKw] = useState('');
@@ -246,7 +251,9 @@ export default function ConsultOrderComposer({
   const [certDept, setCertDept] = useState(patient.dept || '精神病学科');
   const [certWard, setCertWard] = useState('');
   const [certBed, setCertBed] = useState('');
-  const [certDiagnosis, setCertDiagnosis] = useState('');
+  /* 初步诊断支持多选：住院证上按「、」并列 */
+  const [certDiagnosisItems, setCertDiagnosisItems] = useState<DiagnosisItem[]>([]);
+  const certDiagnosis = useMemo(() => certDiagnosisItems.map((item) => item.name).join('、'), [certDiagnosisItems]);
   const [certCondition, setCertCondition] = useState<'normal' | 'urgent' | 'critical'>('normal');
   const [certDaycare, setCertDaycare] = useState(false);
   const [certDeposit, setCertDeposit] = useState('2000');
@@ -325,6 +332,7 @@ export default function ConsultOrderComposer({
     setSurgeryNote('');
     setExamIds([]);
     setExamItems([]);
+    setExamPriceMap({});
     setExamPart('');
     setExamDiagnosis('');
     setExamUrgent(false);
@@ -339,7 +347,7 @@ export default function ConsultOrderComposer({
     setCertDept(patient.dept || '精神病学科');
     setCertWard('');
     setCertBed('');
-    setCertDiagnosis('');
+    setCertDiagnosisItems([]);
     setCertCondition('normal');
     setCertDaycare(false);
     setCertDeposit('2000');
@@ -546,12 +554,20 @@ export default function ConsultOrderComposer({
                       packageSpec: row.drug.packageSpec,
                       manufacturer: row.drug.manufacturer,
                       unit: row.drug.unit,
-                      price: row.drug.price,
+                      price: row.price.trim() ? Number(row.price) : row.drug.price,
                     }
                   : null,
               }))
           : undefined,
-      exams: kind === 'exam' ? examItems.map((item) => ({ id: item.id, name: item.name, price: (item as { price?: number }).price })) : undefined,
+      exams: kind === 'exam'
+        ? examItems.map((item) => {
+            const typed = examPriceMap[item.id];
+            const price = typed !== undefined && String(typed).trim() !== ''
+              ? Number(typed)
+              : (item as { price?: number }).price;
+            return { id: item.id, name: item.name, price };
+          })
+        : undefined,
       scales:
         kind === 'scale'
           ? SCALE_LIST_FOR_EXAM.filter((item) => scaleKeys.includes(item.key)).map((item) => ({
@@ -659,7 +675,8 @@ export default function ConsultOrderComposer({
                           const route = item.route || drug.defaultUsage || '';
                           const qty = calcBoxQty(`${doseValue}${doseUnit}`, freq, item.days, drug) || item.qty || '1';
                           const qtyUnit = item.qtyUnit || drug.unit || '盒';
-                          return { ...item, drug, doseValue, doseUnit, freq, route, qty, qtyUnit };
+                          const price = item.price || (Number(drug.price) > 0 ? String(drug.price) : '');
+                          return { ...item, drug, doseValue, doseUnit, freq, route, qty, qtyUnit, price };
                         }),
                       )
                     }
@@ -755,6 +772,23 @@ export default function ConsultOrderComposer({
                     <span className={labelCls}>该药备注</span>
                     <input className={fieldCls} value={row.note} onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, note: e.target.value } : it)))} placeholder="如 饭后服 / 监测血药浓度" />
                   </label>
+                  <div className="mt-2 grid grid-cols-2 gap-2">
+                    <label className="min-w-0">
+                      <span className={labelCls}>单价（元）<span className="ml-0.5 text-rose-500">*</span></span>
+                      <input
+                        className={fieldCls}
+                        inputMode="decimal"
+                        value={row.price}
+                        onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, price: e.target.value.replace(/[^\d.]/g, '') } : it)))}
+                        placeholder={row.drug ? `默认 ${row.drug.price}` : '填写单价'}
+                      />
+                    </label>
+                    <div className="flex items-end">
+                      <span className="text-[11.5px] leading-[1.6] text-slate-400">
+                        小计 ¥{((Number(row.price) || Number(row.drug?.price) || 0) * (Number(row.qty) || 0)).toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
                   {row.drug && (
                     <div className="mt-2 rounded-lg bg-slate-50 px-2.5 py-1.5 text-[11.5px] leading-[1.7] text-slate-500">
                       规格：{row.drug.spec} · {row.drug.packageSpec} · {row.drug.manufacturer} · 单价 ¥{row.drug.price}
@@ -932,6 +966,33 @@ export default function ConsultOrderComposer({
                   allowCreate
                 />
               </label>
+              {examItems.length > 0 && (
+                <div className="rounded-lg border border-slate-200">
+                  <div className="flex items-center justify-between border-b border-slate-100 bg-slate-50 px-2.5 py-1.5 text-[11.5px] text-slate-500">
+                    <span>收费单价（元）· 患者缴费按此金额</span>
+                    <span>小计 ¥{examItems.reduce((sum, item) => {
+                      const typed = examPriceMap[item.id];
+                      const price = typed !== undefined && String(typed).trim() !== '' ? Number(typed) || 0 : Number((item as { price?: number }).price) || 0;
+                      return sum + price;
+                    }, 0).toFixed(2)}</span>
+                  </div>
+                  {examItems.map((item) => (
+                    <div key={item.id} className="flex items-center gap-2 border-b border-slate-100 px-2.5 py-1.5 last:border-b-0">
+                      <span className="min-w-0 flex-1 truncate text-[12.5px] text-slate-700">{item.name}</span>
+                      <input
+                        className="h-[28px] w-[86px] shrink-0 rounded border border-slate-200 px-1.5 text-[12px] outline-none focus:border-teal-500"
+                        inputMode="decimal"
+                        value={examPriceMap[item.id] ?? (Number((item as { price?: number }).price) > 0 ? String((item as { price?: number }).price) : '')}
+                        onChange={(e) => {
+                          const next = e.target.value.replace(/[^\d.]/g, '');
+                          setExamPriceMap((prev) => ({ ...prev, [item.id]: next }));
+                        }}
+                        placeholder="填写单价"
+                      />
+                    </div>
+                  ))}
+                </div>
+              )}
               <div className="grid grid-cols-2 gap-2">
                 <label>
                   <span className={labelCls}>检查部位</span>
@@ -1037,9 +1098,11 @@ export default function ConsultOrderComposer({
               <div className="col-span-2">
                 <span className={labelCls}>初步诊断<span className="ml-0.5 text-rose-500">*</span></span>
                 <DiagnosisSelect
-                  value={certDiagnosis}
-                  onChange={(item) => setCertDiagnosis(item.name)}
-                  placeholder="搜索诊断 / ICD 编码，如 抑郁障碍"
+                  multiple
+                  value={certDiagnosisItems.map((item) => item.id)}
+                  selected={certDiagnosisItems}
+                  onChange={(items) => setCertDiagnosisItems(items)}
+                  placeholder="可多选：搜索诊断 / ICD 编码，也可直接新建自定义诊断"
                   allowCreate
                 />
               </div>

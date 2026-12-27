@@ -779,6 +779,8 @@ export interface ClinicRecord {
 }
 
 export interface CreateClinicRecordRequest {
+  /** 服务端主键；新建时不传，更新时传原 id，避免按病历号匹配不到时新建重复记录 */
+  id?: string;
   recordNo: string;
   patientId?: string;
   patientKey?: string;
@@ -1137,6 +1139,12 @@ export interface HisOrder {
   route?: string;
   startTime?: string;
   stopTime?: string;
+  /** 执行停嘱的医生（谁操作停组就签谁） */
+  stopDoctor?: string;
+  stopDoctorSignatureUrl?: string;
+  /** 停嘱护士（执行护士自动带出） */
+  stopNurse?: string;
+  stopNurseSignatureUrl?: string;
   status: 'pending' | 'active' | 'verified' | 'executed' | 'stopped' | 'cancelled';
   orderUrgency?: 'normal' | 'stat';
   billingStatus?: 'unbilled' | 'billed';
@@ -2233,6 +2241,7 @@ export interface HospitalCertificate {
   outpatientDate?: string;
   condition?: 'normal' | 'urgent';
   isDaycare?: boolean;
+  greenChannel?: boolean;
   depositAmount?: number;
   applyDepartment?: string;
   prescribingDoctorId?: string;
@@ -2258,6 +2267,7 @@ export interface CreateHospitalCertificateRequest {
   outpatientDate?: string;
   condition?: 'normal' | 'urgent';
   isDaycare?: boolean;
+  greenChannel?: boolean;
   depositAmount?: number;
   applyDepartment?: string;
   prescribingDoctorId?: string;
@@ -2279,6 +2289,7 @@ export interface UpdateHospitalCertificateRequest {
   outpatientDate?: string;
   condition?: 'normal' | 'urgent';
   isDaycare?: boolean;
+  greenChannel?: boolean;
   depositAmount?: number;
   applyDepartment?: string;
   prescribingDoctorId?: string;
@@ -3214,6 +3225,12 @@ export interface CustomDiagnosis {
   id: string;
   name: string;
   department?: string;
+  /** 自定义诊断的 ICD 编码（可空，由基础数据-诊断字典维护） */
+  code?: string;
+  /** 添加人（医生）账号 id；后台数据管理里据此显示"谁加的" */
+  createdBy?: string;
+  /** 添加人姓名（服务端按账号解析后的中文名） */
+  createdByName?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -3225,11 +3242,15 @@ export interface ListCustomDiagnosesResponse {
 export interface CreateCustomDiagnosisRequest {
   name: string;
   department?: string;
+  code?: string;
+  /** 添加医生姓名（前端当前登录医生，写入「添加医生」列） */
+  createdByName?: string;
 }
 
 export interface UpdateCustomDiagnosisRequest {
   name?: string;
   department?: string;
+  code?: string;
 }
 
 // ========== 双端同步（shared）实体类型 ==========

@@ -586,12 +586,10 @@ class CreateHospitalCertificateDto implements CreateHospitalCertificateRequest {
 
   @IsString()
   @IsOptional()
-  @MaxLength(50)
   prescribingDoctorName?: string;
 
   @IsString()
   @IsOptional()
-  @MaxLength(500)
   doctorSignature?: string;
 }
 
@@ -686,12 +684,10 @@ class UpdateHospitalCertificateDto implements UpdateHospitalCertificateRequest {
 
   @IsString()
   @IsOptional()
-  @MaxLength(50)
   prescribingDoctorName?: string;
 
   @IsString()
   @IsOptional()
-  @MaxLength(500)
   doctorSignature?: string;
 }
 
@@ -2733,6 +2729,23 @@ export class HisController {
   async authMe(@Req() req: Request): Promise<HisUser> {
     const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
     return this.hisService.getCurrentUser(token);
+  }
+
+  // 心跳：登录态是否仍然有效（账号被停用/删除时返回 valid:false，前端据此强制下线）
+  @Get('auth/heartbeat')
+  async authHeartbeat(
+    @Req() req: Request,
+  ): Promise<{ valid: boolean; code?: string; message?: string }> {
+    const token = req.headers['x-his-token'] as string || req.headers['authorization']?.replace('Bearer ', '') || '';
+    return this.hisService.checkSessionAlive(token);
+  }
+
+  // 账号可用状态（按用户名或工号查询），供本地端/平板端心跳校验
+  @Get('auth/account-status')
+  async authAccountStatus(
+    @Query('username') username?: string,
+  ): Promise<{ exists: boolean; active: boolean }> {
+    return this.hisService.checkAccountStatus(username || '');
   }
 
   // ========== HIS 账号管理 ==========

@@ -56,8 +56,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
   stamped = false,
 }) => {
   const FONT = '"SimSun", "宋体", serif';
-  // 签名图源：优先用住院证上已存的签名；老单据/云端单据没存签名时，按开证医师姓名取内置电子真迹
-  // （否则会退回中文打印体姓名，导出图片里就“没有电子签名”）
+  // 签名图源：优先用已存签名；老单据/云端单据没存签名时按开证医师取内置电子真迹（否则会退回打印体姓名）
   const certSignature = resolveSignatureSource(data.doctorSignature, data.prescribingDoctorName || '');
   // 后端未存登记号时与门诊/ HIS 列表同口径派生（ZZ + 记录 id 后 8 位），避免预览/打印/导出出现空登记号
   const regNo = resolveCertificateRegNo(data);
@@ -107,6 +106,7 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
                 textAlign: 'justify',
                 textAlignLast: 'justify',
                 marginTop: 4,
+                wordBreak: 'keep-all',
               }}
             >
               NAILONGGUO NAIWA CITY FIRST PEOPLE&apos;S HOSPITAL

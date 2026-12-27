@@ -30,6 +30,22 @@ export class PatientPortalController {
     return this.service.create(body || {});
   }
 
+  /** 会话状态：账号被停用后前端轮询到这里后立即踢出并弹窗 */
+  @Get('accounts/:id/session-state')
+  async sessionState(@Param('id') id: string) {
+    return this.service.getAccountSessionState(id);
+  }
+
+  @Get('accounts/:id/patients')
+  listPatients(@Param('id') id: string) {
+    return this.service.listPatients(id);
+  }
+
+  @Post('accounts/:id/patients')
+  bindPatient(@Param('id') id: string, @Body() body: Record<string, unknown>) {
+    return this.service.bindPatient(id, body || {});
+  }
+
   @Patch('accounts/:id')
   update(@Param('id') id: string, @Body() body: Record<string, unknown>) {
     return this.service.update(id, body || {});

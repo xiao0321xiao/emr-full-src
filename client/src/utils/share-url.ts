@@ -17,11 +17,21 @@ export function isLocalDeployment(): boolean {
   return LOCAL_HOSTS.includes(window.location.hostname);
 }
 
+/** 部署基路径：云端跑在 /app/<appId> 子路径下，本地部署是根路径 */
+export function appBasePath(): string {
+  if (typeof window === 'undefined') return '';
+  const envBase = String((import.meta as any)?.env?.CLIENT_BASE_PATH || '');
+  if (envBase && envBase !== '/') return envBase.replace(/\/$/, '');
+  const m = /^\/app\/[A-Za-z0-9_-]+/.exec(window.location.pathname || '');
+  return m ? m[0] : '';
+}
+
 /** path 以 / 开头，返回可对外分享的绝对地址 */
 export function resolveShareUrl(path: string): string {
   const p = path.startsWith('/') ? path : '/' + path;
   if (isLocalDeployment()) return ONLINE_APP_BASE.replace(/\/$/, '') + p;
-  return (typeof window !== 'undefined' ? window.location.origin : '') + p;
+  if (typeof window === 'undefined') return p;
+  return window.location.origin + appBasePath() + p;
 }
 
 /** 线上接口前缀：本地走 vite 的 /spark 反代，线上直接用同源 /api */

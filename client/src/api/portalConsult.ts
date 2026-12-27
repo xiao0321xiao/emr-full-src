@@ -8,6 +8,10 @@ export interface ConsultMessage {
   senderName?: string;
   text: string;
   image?: string;
+  /** 批量图片（base64 dataURL 或 http 地址） */
+  images?: string[];
+  /** 视频（base64 dataURL 或 http 地址） */
+  videos?: string[];
   at: string;
 }
 
@@ -25,6 +29,10 @@ export interface ConsultThread {
   updatedAt?: string;
   reply?: string;
   messages: ConsultMessage[];
+  /** 患者可发送消息上限（默认 20，医生可赠送提高） */
+  messageLimit?: number;
+  /** 医生累计赠送条数 */
+  giftMessages?: number;
 }
 
 export async function listConsultThreads(params: { patientName?: string } = {}): Promise<ConsultThread[]> {
@@ -53,8 +61,39 @@ export async function createConsultThread(payload: {
 
 export async function sendConsultMessage(
   id: string,
-  payload: { sender: 'patient' | 'doctor'; text: string; senderName?: string; image?: string },
+  payload: { sender: 'patient' | 'doctor'; text: string; senderName?: string; image?: string; images?: string[]; videos?: string[] },
 ): Promise<ConsultThread | null> {
   const res = await http.post(`/api/portal/consult-threads/${encodeURIComponent(id)}/messages`, payload);
   return res.data || null;
+}
+
+/** 医生回复邮件通知状态：发给谁、邮件服务是否可用、最近一次发送结果 */
+export interface ReplyNotifyStatus {
+  email: string;
+  fallback: boolean;
+  smtpConfigured: boolean;
+  last: { to: string; ok: boolean; error?: string; at: string } | null;
+}
+
+export async function getReplyNotifyStatus(params: { patientNo?: string; patientName?: string } = {}): Promise<ReplyNotifyStatus> {
+  const res = await http.get('/api/portal/notify-status', { params });
+  return res.data;
+}
+
+/** 医生拒诊：置为已拒诊、退号退费，并发邮件告知患者 */
+/** 医生赠送对话次数：提高患者可发送消息上限，并在会话里留一条系统提示 */
+export async function grantConsultMessages(
+  id: string,
+  payload: { extra: number; doctorName?: string; note?: string },
+): Promise<ConsultThread | null> {
+  const res = await http.post(`/api/portal/consult-threads/${encodeURIComponent(id)}/grant-messages`, payload);
+  return res.data || null;
+}
+
+export async function rejectConsultThread(
+  id: string,
+  payload: { reason?: string; doctorName?: string; refundFee?: boolean } = {},
+): Promise<{ thread: ConsultThread | null; refunded: boolean; fee: number; regNo: string }> {
+  const res = await http.post(`/api/portal/consult-threads/${encodeURIComponent(id)}/reject`, payload);
+  return res.data;
 }

@@ -67,4 +67,3 @@ import { PatientPortalModule } from './modules/patient-portal/patient-portal.mod
   ],
 })
 export class AppModule {}
-

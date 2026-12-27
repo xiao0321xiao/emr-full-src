@@ -21,8 +21,16 @@ export interface PortalAccountRecord {
   password: string;
   relation?: string;
   patientId?: string;
+  /** 一个账号可绑定多张电子健康卡；patientId 始终是当前主卡 */
+  patientIds?: string[];
   patientNo?: string;
   status: 'active' | 'disabled';
+  /** 图文咨询永久拒诊：置 true 后该账号无法再发起/继续图文咨询 */
+  consultBlocked?: boolean;
+  /** 挂号永久拒诊：置 true 后该账号无法在挂号端自助挂号 */
+  registrationBlocked?: boolean;
+  /** 永久拒诊时间，便于追溯 */
+  blockedAt?: string;
   createdAt: string;
   lastLoginAt?: string;
   createdBy?: string;
@@ -37,6 +45,8 @@ interface PortalPatientPayload {
   inpatientNo: string;
   idCard: string;
   phone: string;
+  address?: string;
+  relation?: string;
   department: string;
   bedNo: string;
 }
@@ -187,6 +197,8 @@ export class PatientPortalService {
       inpatientNo: String(inpatientNos[0] || ''),
       idCard: String(row.idCard || ''),
       phone: String(row.phone || ''),
+      address: String(extra.address || ''),
+      relation: String(extra.relation || ''),
       department: String(extra.department || ''),
       bedNo: String(extra.bedNo || ''),
     };
@@ -217,6 +229,41 @@ export class PatientPortalService {
     return (rows[0] as unknown as Record<string, unknown>) || null;
   }
 
+  /**
+   * 就诊卡号统一为 LEKE + 年月日 + 4 位序号。
+   * allowCreate=false 时只认患者主档里已有的 LEKE 号，不新发卡（注册/新增账号沿用“没有就为空”）。
+   * allowCreate=true 用于把历史门诊号（MZ…）统一改成 LEKE 规格。
+   */
+  private async ensureLekeCardNo(
+    patient: Record<string, unknown> | null | undefined,
+    accounts: PortalAccountRecord[],
+    allowCreate = false,
+  ): Promise<string> {
+    if (!patient) return '';
+    const nos: string[] = Array.isArray(patient.outpatientNos) ? (patient.outpatientNos as string[]) : [];
+    const own = [...nos, String(patient.patientNo || '')];
+    for (const n of own) {
+      if (/^LEKE/i.test(String(n || ''))) return String(n);
+    }
+    if (!allowCreate) return '';
+    const used = new Set<string>();
+    own.forEach((n) => { const v = String(n || '').trim(); if (v) used.add(v); });
+    accounts.forEach((a) => { const v = String(a?.patientNo || '').trim(); if (v) used.add(v); });
+    const now = new Date();
+    const ymd = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
+    let no = '';
+    for (let i = 0; i < 200; i += 1) {
+      const cand = `LEKE${ymd}${Math.floor(1000 + Math.random() * 9000)}`;
+      if (!used.has(cand)) { no = cand; break; }
+    }
+    if (!no) no = `LEKE${ymd}${String(Date.now()).slice(-4)}`;
+    await this.db
+      .update(patientMaster)
+      .set({ outpatientNos: [no, ...nos] })
+      .where(eq(patientMaster.id, String(patient.id)));
+    return no;
+  }
+
   private async ensurePatient(name: string, idCard?: string, gender?: string, age?: string): Promise<Record<string, unknown> | null> {
     const existing = await this.findPatient(idCard, idCard ? undefined : name);
     if (existing) return existing;
@@ -242,6 +289,112 @@ export class PatientPortalService {
       })
       .returning();
     return (created as unknown as Record<string, unknown>) || null;
+  }
+
+  private boundIds(account: PortalAccountRecord): string[] {
+    const ids: string[] = [];
+    [account.patientId, ...(account.patientIds || [])].forEach((id) => {
+      const value = String(id || '').trim();
+      if (value && !ids.includes(value)) ids.push(value);
+    });
+    return ids;
+  }
+
+  private async boundPatients(account: PortalAccountRecord): Promise<PortalPatientPayload[]> {
+    const items: PortalPatientPayload[] = [];
+    for (const id of this.boundIds(account)) {
+      const row = await this.findPatientById(id);
+      const payload = this.toPatientPayload(row);
+      if (payload) items.push(payload);
+    }
+    return items;
+  }
+
+  /** 身份证号校验：18 位并校验末位，避免只凭姓名就绑定到他人档案 */
+  private validIdCard(value: string): boolean {
+    const id = String(value || '').replace(/\s/g, '').toUpperCase();
+    if (!/^\d{17}[\dX]$/.test(id)) return false;
+    const weights = [7, 9, 10, 5, 8, 4, 2, 1, 6, 3, 7, 9, 10, 5, 8, 4, 2];
+    const codes = '10X98765432';
+    let sum = 0;
+    for (let i = 0; i < 17; i += 1) sum += Number(id[i]) * weights[i];
+    return codes[sum % 11] === id[17];
+  }
+
+  async listPatients(accountId: string) {
+    const accounts = await this.readAll();
+    const account = accounts.find((item) => String(item.id) === String(accountId));
+    if (!account) throw new NotFoundException('账号不存在');
+    if (account.status === 'disabled') throw new ForbiddenException('该账号已被停用');
+    const items = await this.boundPatients(account);
+    return { success: true, items, total: items.length };
+  }
+
+  /** 实名申领电子健康卡：按身份证号+姓名核验，绑定到已有账号，最多 5 张 */
+  async bindPatient(accountId: string, body: Record<string, unknown>) {
+    const accounts = await this.readAll();
+    const account = accounts.find((item) => String(item.id) === String(accountId));
+    if (!account) throw new NotFoundException('账号不存在');
+    if (account.status === 'disabled') throw new ForbiddenException('该账号已被停用，请联系医院管理员');
+    const name = String(body?.name || '').trim();
+    const idCard = String(body?.idCard || '').replace(/\s/g, '').toUpperCase();
+    const phone = String(body?.phone || '').trim();
+    const address = String(body?.address || '').trim();
+    const relation = String(body?.relation || '本人').trim() || '本人';
+    const noId = body?.noId === true;
+    if (!name) throw new BadRequestException('请填写就诊人姓名');
+    if (!noId) {
+      if (!idCard) throw new BadRequestException('请填写身份证号');
+      if (!this.validIdCard(idCard)) throw new BadRequestException('身份证号格式不正确，请核对后重试');
+    }
+    if (phone && !/^1\d{10}$/.test(phone)) throw new BadRequestException('手机号码格式不正确');
+    if (this.boundIds(account).length >= 5) throw new BadRequestException('每个账号最多可绑定五张就诊卡');
+
+    let patient = noId ? null : await this.findPatient(idCard, undefined);
+    if (patient) {
+      const storedName = String(patient.name || '').trim();
+      if (storedName && storedName !== name) throw new ConflictException('姓名与身份证号不一致，请核对后重试');
+    }
+    if (!patient) {
+      const cleanId = noId ? '' : idCard;
+      const gender = !noId && cleanId.length === 18 ? (Number(cleanId.slice(16, 17)) % 2 === 1 ? '男' : '女') : null;
+      const age = !noId && cleanId.length === 18
+        ? String(Math.max(0, new Date().getFullYear() - Number(cleanId.slice(6, 10))))
+        : null;
+      const [created] = await this.db
+        .insert(patientMaster)
+        .values({
+          patientKey: `PA${Date.now()}${Math.floor(Math.random() * 900 + 100)}`,
+          name,
+          gender,
+          age,
+          idCard: cleanId || null,
+          phone: phone || null,
+          extra: { address, relation },
+        })
+        .returning();
+      patient = (created as unknown as Record<string, unknown>) || null;
+    } else if (phone || address || relation) {
+      const extra = ((patient.extra || {}) as Record<string, unknown>);
+      const [updated] = await this.db
+        .update(patientMaster)
+        .set({
+          phone: phone || (patient.phone as string) || null,
+          extra: { ...extra, address: address || extra.address || '', relation: relation || extra.relation || '本人' },
+        })
+        .where(eq(patientMaster.id, String(patient.id)))
+        .returning();
+      patient = (updated as unknown as Record<string, unknown>) || patient;
+    }
+    if (!patient) throw new BadRequestException('申领失败，请稍后重试');
+
+    const ids = this.boundIds(account);
+    if (!ids.includes(String(patient.id))) ids.push(String(patient.id));
+    account.patientIds = ids;
+    if (!account.patientId) account.patientId = String(patient.id);
+    await this.writeAll(accounts);
+    const items = await this.boundPatients(account);
+    return { success: true, patient: this.toPatientPayload(patient), items, total: items.length };
   }
 
   async sendCode(email: string, name: string) {
@@ -293,6 +446,9 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
     const accounts = await this.readAll();
     if (accounts.some((item) => String(item.email || '').toLowerCase() === email)) throw new ConflictException('该邮箱已注册');
     const patient = (await this.ensurePatient(name, idCard)) || null;
+    /* 注册不自动发就诊卡号：只认患者主档里已有的 LEKE 卡号，没有就留空 */
+    /* 注册即发就诊卡号（LEKE 规格），保证每个账号都能绑定/挂号 */
+    const patientNo = await this.ensureLekeCardNo(patient, accounts, true);
     const account: PortalAccountRecord = {
       id: `PA${Date.now()}`,
       name,
@@ -301,7 +457,8 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
       password,
       relation: String(body?.relation || '本人'),
       patientId: patient ? String(patient.id) : undefined,
-      patientNo: patient ? String(((patient.outpatientNos || []) as string[])[0] || '') : '',
+      patientIds: patient ? [String(patient.id)] : [],
+      patientNo,
       status: 'active',
       createdAt: new Date().toISOString(),
       lastLoginAt: new Date().toISOString(),
@@ -318,21 +475,47 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
     const accounts = await this.readAll();
     const account = accounts.find((item) => String(item.email || '').toLowerCase() === clean);
     if (!account) throw new UnauthorizedException('邮箱或密码错误');
-    if (account.status === 'disabled') throw new ForbiddenException('该账号已被禁用，请联系医院管理员');
+    /* 被管理员停用的账号：直接明确告知「因违规被停用」，不要提示邮箱密码错误 */
+    if (account.status === 'disabled') throw new ForbiddenException('你的账号因违规已被停用，无法登录；如有疑问请联系门诊服务台');
     if (String(account.password || '') !== String(password)) throw new UnauthorizedException('邮箱或密码错误');
     account.lastLoginAt = new Date().toISOString();
     await this.writeAll(accounts);
     const patient = (await this.findPatientById(account.patientId)) || (await this.findPatient(account.idCard, account.name));
-    return { success: true, account: this.mask(account), patient: this.toPatientPayload(patient) };
+    return { success: true, account: this.mask(account), patient: this.toPatientPayload(patient), patients: await this.boundPatients(account) };
+  }
+
+  /** 会话状态：供患者端轮询，账号被停用即返回 disabled，前端立刻踢出 */
+  async getAccountSessionState(id: string): Promise<{ exists: boolean; status: 'active' | 'disabled'; message: string }> {
+    const accounts = await this.readAll();
+    const account = accounts.find((item) => String(item.id) === String(id));
+    if (!account) return { exists: false, status: 'disabled', message: '该账号不存在或已被删除' };
+    if (account.status === 'disabled') {
+      return { exists: true, status: 'disabled', message: '你的账号因违规已被停用' };
+    }
+    return { exists: true, status: 'active', message: '' };
   }
 
   async list() {
     const accounts = await this.readAll();
     const items = [];
+    let migrated = false;
     for (const account of accounts) {
       const patient = (await this.findPatientById(account.patientId)) || (await this.findPatient(account.idCard, account.name));
-      items.push({ ...this.mask(account), patient: this.toPatientPayload(patient) });
+      /* 卡号规格统一：旧门诊号(MZ…)换成 LEKE；空号只在主档本来就有 LEKE 时补齐，不新发 */
+      const current = String(account.patientNo || '');
+      if (!/^LEKE/i.test(current)) {
+        /* 每个账号必须有就诊卡号：旧门诊号(MZ…)换成 LEKE，空号直接发一张 */
+        const leke = await this.ensureLekeCardNo(patient, accounts, true);
+        if (leke && leke !== current) {
+          account.patientNo = leke;
+          migrated = true;
+        }
+      }
+      const patientPayload = this.toPatientPayload(patient);
+      if (patientPayload && !patientPayload.patientNo && account.patientNo) patientPayload.patientNo = account.patientNo;
+      items.push({ ...this.mask(account), patient: patientPayload });
     }
+    if (migrated) await this.writeAll(accounts);
     return { items, total: items.length };
   }
 
@@ -344,6 +527,9 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
     const accounts = await this.readAll();
     if (accounts.some((item) => String(item.email || '').toLowerCase() === email)) throw new ConflictException('该邮箱已存在');
     const patient = await this.ensurePatient(name, String(body?.idCard || ''), String(body?.gender || ''), String(body?.age || ''));
+    /* 后台新增账号同样不新发卡号，只沿用患者已有的 LEKE 卡号 */
+    /* 注册即发就诊卡号（LEKE 规格），保证每个账号都能绑定/挂号 */
+    const patientNo = await this.ensureLekeCardNo(patient, accounts, true);
     const account: PortalAccountRecord = {
       id: `PA${Date.now()}`,
       name,
@@ -352,7 +538,8 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
       password,
       relation: String(body?.relation || '本人'),
       patientId: patient ? String(patient.id) : undefined,
-      patientNo: patient ? String(((patient.outpatientNos || []) as string[])[0] || '') : '',
+      patientIds: patient ? [String(patient.id)] : [],
+      patientNo,
       status: body?.status === 'disabled' ? 'disabled' : 'active',
       createdAt: new Date().toISOString(),
       createdBy: 'admin',
@@ -368,7 +555,55 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
     if (index < 0) throw new NotFoundException('账号不存在');
     if (body?.password) accounts[index].password = String(body.password);
     if (body?.status) accounts[index].status = body.status === 'disabled' ? 'disabled' : 'active';
+    /* 永久拒诊开关：图文咨询 / 挂号 分别独立控制 */
+    if (body?.consultBlocked !== undefined) {
+      accounts[index].consultBlocked = body.consultBlocked === true || body.consultBlocked === 'true';
+      accounts[index].blockedAt = new Date().toISOString();
+    }
+    if (body?.registrationBlocked !== undefined) {
+      accounts[index].registrationBlocked = body.registrationBlocked === true || body.registrationBlocked === 'true';
+      accounts[index].blockedAt = new Date().toISOString();
+    }
     if (body?.name) accounts[index].name = String(body.name);
+    /* 后台可手工设置/修改就诊卡号：必须 LEKE + 8 位日期 + 4 位序号，且不能被别的账号占用 */
+    if (body?.patientNo !== undefined) {
+      const cardNo = String(body.patientNo || '').replace(/\s/g, '').toUpperCase();
+      if (!/^LEKE\d{12}$/.test(cardNo)) {
+        throw new BadRequestException('就诊卡号格式应为 LEKE + 8 位日期 + 4 位序号，例如 LEKE202612190001');
+      }
+      if (accounts.some((item, i) => i !== index && String(item.patientNo || '').toUpperCase() === cardNo)) {
+        throw new ConflictException('该就诊卡号已被其他账号占用');
+      }
+      accounts[index].patientNo = cardNo;
+      const patient = (await this.findPatientById(accounts[index].patientId))
+        || (await this.findPatient(accounts[index].idCard, accounts[index].name));
+      if (patient) {
+        const nos: string[] = Array.isArray(patient.outpatientNos) ? (patient.outpatientNos as string[]) : [];
+        const rest = nos.filter((no) => String(no || '').toUpperCase() !== cardNo);
+        await this.db
+          .update(patientMaster)
+          .set({ outpatientNos: [cardNo, ...rest] })
+          .where(eq(patientMaster.id, String(patient.id)));
+      }
+    }
+    /* 后台可手工设置性别/年龄：账号与绑定的门诊患者主档同步 */
+    const genderInput = body?.gender === undefined ? undefined : String(body.gender || '').trim();
+    const ageInput = body?.age === undefined ? undefined : String(body.age ?? '').replace(/[^\d]/g, '');
+    if (genderInput !== undefined) accounts[index].gender = genderInput;
+    if (ageInput !== undefined) accounts[index].age = ageInput;
+    if (genderInput !== undefined || ageInput !== undefined) {
+      const patient = (await this.findPatientById(accounts[index].patientId))
+        || (await this.findPatient(accounts[index].idCard, accounts[index].name));
+      if (patient) {
+        const patch: Record<string, unknown> = {};
+        if (genderInput !== undefined) patch.gender = genderInput;
+        if (ageInput !== undefined && ageInput !== '') patch.age = Number(ageInput);
+        await this.db
+          .update(patientMaster)
+          .set(patch)
+          .where(eq(patientMaster.id, String(patient.id)));
+      }
+    }
     await this.writeAll(accounts);
     return { success: true, account: this.mask(accounts[index]) };
   }

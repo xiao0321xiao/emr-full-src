@@ -9,7 +9,7 @@ import {
 } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, desc, and, or, ilike, count, inArray, sql, isNull } from 'drizzle-orm';
-import { clinicRecords, hisPatients, hisExaminationRequests, customDiagnoses } from '@server/database/schema';
+import { clinicRecords, hisPatients, hisExaminationRequests, customDiagnoses, appSettings, appUsers } from '@server/database/schema';
 import type {
   CreateClinicRecordRequest,
   UpdateClinicRecordRequest,
@@ -1204,7 +1204,141 @@ export class ClinicService {
 
   // ========== 自定义诊断 ==========
 
+  /** 自定义诊断的 ICD 编码存在 app_settings 的 JSON 里（id -> 编码），避免改表结构 */
+  private static readonly CUSTOM_DIAG_CODE_KEY = 'clinic_custom_diagnosis_codes';
+
+  /** 添加医生姓名覆盖表（id -> { createdByName }）：本地部署版医生不在 app_users 里，
+      云端同步上来的行没有可解析的 created_by，就按名字记在这里 */
+  private static readonly CUSTOM_DIAG_META_KEY = 'clinic_custom_diagnosis_meta';
+
+  /** 本院常用自定义诊断（首次访问自动补进字典，已有同名则不重复） */
+  private static readonly PRESET_CUSTOM_DIAGNOSES: Array<{ name: string; code: string }> = [
+    { name: '欠操综合症', code: 'JB9178' },
+  ];
+
+  private async ensurePresetCustomDiagnoses(): Promise<void> {
+    for (const preset of ClinicService.PRESET_CUSTOM_DIAGNOSES) {
+      try {
+        const existed = await this.db
+          .select()
+          .from(customDiagnoses)
+          .where(and(eq(customDiagnoses.name, preset.name), isNull(customDiagnoses.deletedAt)))
+          .limit(1);
+        if (existed.length === 0) {
+          const [row] = await this.db
+            .insert(customDiagnoses)
+            .values({
+              name: preset.name,
+              department: null,
+              createdBy: 'system',
+              updatedBy: 'system',
+            } as typeof customDiagnoses.$inferInsert)
+            .returning();
+          const codes = await this.readCodeMap();
+          codes[row.id] = preset.code;
+          await this.writeCodeMap(codes);
+        } else {
+          const row = existed[0];
+          const codes = await this.readCodeMap();
+          /* 预设诊断的编码以代码里的为准：用户改过编码后这里会覆盖回去，
+             保证 "欠操综合症 = JB9178" 在所有端一致 */
+          if (codes[row.id] !== preset.code) {
+            codes[row.id] = preset.code;
+            await this.writeCodeMap(codes);
+          }
+        }
+      } catch {
+        /* 预设补录失败不影响主流程 */
+      }
+    }
+  }
+
+  private async readCodeMap(): Promise<Record<string, string>> {
+    try {
+      const rows = await this.db
+        .select()
+        .from(appSettings)
+        .where(eq(appSettings.settingKey, ClinicService.CUSTOM_DIAG_CODE_KEY))
+        .limit(1);
+      if (rows.length === 0) return {};
+      const parsed = JSON.parse(rows[0].settingValue || '{}');
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, string>) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  /** 读取「添加医生」覆盖表：id -> { createdByName } */
+  private async readMetaMap(): Promise<Record<string, { createdByName?: string }>> {
+    try {
+      const rows = await this.db
+        .select()
+        .from(appSettings)
+        .where(eq(appSettings.settingKey, ClinicService.CUSTOM_DIAG_META_KEY))
+        .limit(1);
+      if (rows.length === 0) return {};
+      const parsed = JSON.parse(rows[0].settingValue || '{}');
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, { createdByName?: string }>) : {};
+    } catch {
+      return {};
+    }
+  }
+
+  /** 写入「添加医生」覆盖表：id -> { createdByName } */
+  private async writeMetaMap(map: Record<string, { createdByName?: string }>): Promise<void> {
+    const value = JSON.stringify(map);
+    const rows = await this.db
+      .select({ id: appSettings.id })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, ClinicService.CUSTOM_DIAG_META_KEY))
+      .limit(1);
+    if (rows.length > 0) {
+      await this.db
+        .update(appSettings)
+        .set({ settingValue: value, updatedAt: new Date() })
+        .where(eq(appSettings.settingKey, ClinicService.CUSTOM_DIAG_META_KEY));
+    } else {
+      await this.db
+        .insert(appSettings)
+        .values({ settingKey: ClinicService.CUSTOM_DIAG_META_KEY, settingValue: value });
+    }
+  }
+
+  /** 记录「这条自定义诊断是谁添加的」，同名覆盖 */
+  private async rememberCreator(id: string, name?: string): Promise<void> {
+    const creator = String(name || '').trim();
+    if (!id || !creator) return;
+    try {
+      const meta = await this.readMetaMap();
+      if (meta[id] && String(meta[id].createdByName || '').trim() === creator) return;
+      meta[id] = Object.assign({}, meta[id], { createdByName: creator });
+      await this.writeMetaMap(meta);
+    } catch {
+      /* 添加医生只是展示信息，写失败不影响主流程 */
+    }
+  }
+
+  private async writeCodeMap(map: Record<string, string>): Promise<void> {
+    const value = JSON.stringify(map);
+    const rows = await this.db
+      .select({ id: appSettings.id })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, ClinicService.CUSTOM_DIAG_CODE_KEY))
+      .limit(1);
+    if (rows.length > 0) {
+      await this.db
+        .update(appSettings)
+        .set({ settingValue: value, updatedAt: new Date() })
+        .where(eq(appSettings.settingKey, ClinicService.CUSTOM_DIAG_CODE_KEY));
+    } else {
+      await this.db
+        .insert(appSettings)
+        .values({ settingKey: ClinicService.CUSTOM_DIAG_CODE_KEY, settingValue: value });
+    }
+  }
+
   async listCustomDiagnoses(department?: string): Promise<CustomDiagnosis[]> {
+    await this.ensurePresetCustomDiagnoses();
     const conditions = [isNull(customDiagnoses.deletedAt)];
     if (department) {
       conditions.push(eq(customDiagnoses.department, department));
@@ -1214,13 +1348,41 @@ export class ClinicService {
       .from(customDiagnoses)
       .where(and(...conditions))
       .orderBy(desc(customDiagnoses.updatedAt));
+    const codes = await this.readCodeMap();
+    const meta = await this.readMetaMap();
+    const creatorNames = await this.resolveUserNames(rows.map((r) => r.createdBy));
     return rows.map((row: typeof customDiagnoses.$inferSelect): CustomDiagnosis => ({
       id: row.id,
       name: row.name,
       department: row.department ?? undefined,
+      code: codes[row.id] || undefined,
+      createdBy: row.createdBy ?? undefined,
+      createdByName:
+        (meta[row.id] && String(meta[row.id].createdByName || '').trim()) ||
+        (row.createdBy ? creatorNames[row.createdBy] : undefined),
       createdAt: row.createdAt ? row.createdAt.toISOString() : '',
       updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
     }));
+  }
+
+  /** 自定义诊断添加人 id -> 姓名（用于后台数据管理显示"哪位医生添加的"） */
+  private async resolveUserNames(ids: Array<string | null | undefined>): Promise<Record<string, string>> {
+    const uniq = Array.from(new Set((ids || []).filter((v): v is string => !!v))).slice(0, 500);
+    if (uniq.length === 0) return {};
+    try {
+      const rows = await this.db
+        .select({ id: appUsers.id, realName: appUsers.realName, username: appUsers.username })
+        .from(appUsers)
+        .where(inArray(appUsers.id, uniq));
+      const map: Record<string, string> = {};
+      rows.forEach((r) => {
+        const nm = String(r.realName || r.username || '').trim();
+        if (nm) map[r.id] = nm;
+      });
+      return map;
+    } catch {
+      return {};
+    }
   }
 
   async createCustomDiagnosis(
@@ -1244,10 +1406,14 @@ export class ClinicService {
 
     if (existing.length > 0) {
       const row = existing[0];
+      await this.rememberCreator(row.id, dto.createdByName);
+      const codes = await this.readCodeMap();
       return {
         id: row.id,
         name: row.name,
         department: row.department ?? undefined,
+        code: codes[row.id] || undefined,
+        createdByName: String(dto.createdByName || '').trim() || undefined,
         createdAt: row.createdAt ? row.createdAt.toISOString() : '',
         updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
       };
@@ -1262,13 +1428,73 @@ export class ClinicService {
         updatedBy: userId,
       } as typeof customDiagnoses.$inferInsert)
       .returning();
+    await this.rememberCreator(row.id, dto.createdByName);
+    if (dto.code !== undefined) {
+      const codes = await this.readCodeMap();
+      codes[row.id] = String(dto.code || '');
+      await this.writeCodeMap(codes);
+    }
     return {
       id: row.id,
       name: row.name,
       department: row.department ?? undefined,
+      code: dto.code !== undefined ? String(dto.code || '') || undefined : undefined,
+      createdByName: String(dto.createdByName || '').trim() || undefined,
       createdAt: row.createdAt ? row.createdAt.toISOString() : '',
       updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
     };
+  }
+
+  /**
+   * 批量补齐自定义诊断（跨端同步用）：按名称去重，缺的补上，已有但缺编码的补编码。
+   * 用于本地端新增的自定义诊断同步到云端，保证两端诊断选择器一致。
+   */
+  async bulkUpsertCustomDiagnoses(
+    items: { name?: string; code?: string; department?: string; createdByName?: string }[],
+    operator = 'sync',
+  ): Promise<{ inserted: number; updated: number; total: number }> {
+    let inserted = 0;
+    let updated = 0;
+    for (const item of Array.isArray(items) ? items : []) {
+      const name = String(item?.name || '').trim();
+      if (!name) continue;
+      const code = String(item?.code || '').trim();
+      const department = item?.department ? String(item.department).trim() : '';
+      const where = department
+        ? and(eq(customDiagnoses.name, name), eq(customDiagnoses.department, department), isNull(customDiagnoses.deletedAt))
+        : and(eq(customDiagnoses.name, name), isNull(customDiagnoses.department), isNull(customDiagnoses.deletedAt));
+      const existing = await this.db.select().from(customDiagnoses).where(where).limit(1);
+      if (existing.length > 0) {
+        const row = existing[0];
+        await this.rememberCreator(row.id, item?.createdByName);
+        if (code) {
+          const codes = await this.readCodeMap();
+          if (String(codes[row.id] || '') !== code) {
+            codes[row.id] = code;
+            await this.writeCodeMap(codes);
+            updated += 1;
+          }
+        }
+        continue;
+      }
+      const [row] = await this.db
+        .insert(customDiagnoses)
+        .values({
+          name,
+          department: department || null,
+          createdBy: operator,
+          updatedBy: operator,
+        } as typeof customDiagnoses.$inferInsert)
+        .returning();
+      await this.rememberCreator(row.id, item?.createdByName);
+      if (code) {
+        const codes = await this.readCodeMap();
+        codes[row.id] = code;
+        await this.writeCodeMap(codes);
+      }
+      inserted += 1;
+    }
+    return { inserted, updated, total: inserted + updated };
   }
 
   async updateCustomDiagnosis(
@@ -1279,11 +1505,38 @@ export class ClinicService {
     const patch: Partial<typeof customDiagnoses.$inferInsert> = {};
     if (dto.name !== undefined) patch.name = dto.name;
     if (dto.department !== undefined) patch.department = dto.department;
-    if (Object.keys(patch).length === 0) {
+    if (Object.keys(patch).length === 0 && dto.code === undefined) {
       throw new BadRequestException('未提供可更新字段');
     }
     patch.updatedAt = new Date();
     patch.updatedBy = userId;
+
+    if (dto.code !== undefined) {
+      const codes = await this.readCodeMap();
+      const code = String(dto.code || '').trim();
+      if (code) codes[id] = code;
+      else delete codes[id];
+      await this.writeCodeMap(codes);
+    }
+    if (Object.keys(patch).length === 2) {
+      // 只改编码时不必更新主表
+      const codes = await this.readCodeMap();
+      const rows = await this.db
+        .select()
+        .from(customDiagnoses)
+        .where(and(eq(customDiagnoses.id, id), isNull(customDiagnoses.deletedAt)))
+        .limit(1);
+      if (rows.length === 0) throw new NotFoundException('自定义诊断不存在');
+      const row = rows[0];
+      return {
+        id: row.id,
+        name: row.name,
+        department: row.department ?? undefined,
+        code: codes[row.id] || undefined,
+        createdAt: row.createdAt ? row.createdAt.toISOString() : '',
+        updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
+      };
+    }
 
     const [row] = await this.db
       .update(customDiagnoses)
@@ -1292,10 +1545,12 @@ export class ClinicService {
       .returning();
     if (!row) throw new NotFoundException('自定义诊断不存在');
 
+    const codes = dto.code !== undefined ? await this.readCodeMap() : null;
     return {
       id: row.id,
       name: row.name,
       department: row.department ?? undefined,
+      code: codes ? codes[row.id] || undefined : undefined,
       createdAt: row.createdAt ? row.createdAt.toISOString() : '',
       updatedAt: row.updatedAt ? row.updatedAt.toISOString() : '',
     };
@@ -1312,5 +1567,10 @@ export class ClinicService {
       .where(and(eq(customDiagnoses.id, id), isNull(customDiagnoses.deletedAt)))
       .returning({ id: customDiagnoses.id });
     if (updated.length === 0) throw new NotFoundException('自定义诊断不存在');
+    const codes = await this.readCodeMap();
+    if (codes[id] !== undefined) {
+      delete codes[id];
+      await this.writeCodeMap(codes);
+    }
   }
 }

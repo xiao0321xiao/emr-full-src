@@ -1,11 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   Activity,
   Building2,
+  ImagePlus,
   Inbox,
   Loader2,
+  MessageCircle,
   MessageSquareMore,
   RefreshCw,
   Send,
@@ -21,21 +23,74 @@ import {
 import PortalConfigPage from '@client/src/pages/Hospital/Appointment/PortalConfigPage';
 import { portalFieldLabel } from '@client/src/utils/portal-field-labels';
 import PortalAccountsPage from '@client/src/pages/Hospital/Appointment/PortalAccountsPage';
+import {
+  getReplyNotifyStatus,
+  grantConsultMessages,
+  listConsultThreads,
+  rejectConsultThread,
+  sendConsultMessage,
+  type ConsultThread,
+  type ReplyNotifyStatus,
+} from '@client/src/api/portalConsult';
+import { createHospitalCertificate } from '@client/src/api/clinic';
+import { createPrescription, sendPrescriptionsToPayment } from '@client/src/api/his';
+import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
+import { formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
+import ConsultOrderComposer from './ConsultOrderComposer';
 
 const STATUS_FILTERS = ['全部', '待处理', '已回复'] as const;
 
-type TabKey = 'consult' | 'portal-config' | 'portal-accounts';
+/** 拒诊原因预设短语：点一下填进输入框，医生仍可自行改写或补充 */
+const REJECT_REASON_PRESETS = [
+  '本次症状需面诊评估，线上无法安全接诊，建议尽快到院就诊',
+  '病情复杂，需结合面诊与辅助检查明确诊断，建议到院专科门诊',
+  '存在自伤/伤人风险，线上无法保障安全，请立即到院急诊处置',
+  '该病种不属于本医生执业范围，建议改约相应专科医师',
+  '资料不完整（缺量表/检查结果），建议完善后重新发起咨询',
+];
+
+/** 赠送对话次数的快捷档位 */
+const GIFT_PRESETS = [5, 10, 20, 50];
+
+/** 药品单价兜底：库存/医保目录缺价时按通用名（再按规格）回本院药品规格库取价，避免处方金额为 0 */
+function resolveDrugUnitPrice(drug: Record<string, unknown>): number {
+  const direct = Number(drug.price) || 0;
+  if (direct > 0) return direct;
+  const name = String(drug.genericName || drug.name || '').trim();
+  if (!name) return 0;
+  const candidates = DRUG_SPEC_LIST.filter((item) => String(item.genericName || '').trim() === name);
+  if (candidates.length === 0) return 0;
+  const specText = String(drug.spec || '').replace(/\s/g, '');
+  const exact = specText ? candidates.find((item) => String(item.spec || '').replace(/\s/g, '') === specText) : undefined;
+  const picked = exact || candidates.find((item) => Number(item.price) > 0) || candidates[0];
+  return Number(picked?.price) || 0;
+}
+
+type TabKey = 'chat' | 'consult' | 'portal-config' | 'portal-accounts';
 
 const TABS: { key: TabKey; label: string; icon: React.ReactNode }[] = [
+  { key: 'chat', label: '图文咨询（患者会话）', icon: <MessageCircle size={18} /> },
   { key: 'consult', label: '在线咨询 / 服务申请', icon: <MessageSquareMore size={18} /> },
   { key: 'portal-config', label: '挂号端配置', icon: <Settings2 size={18} /> },
   { key: 'portal-accounts', label: '挂号端账号管理', icon: <UserCog size={18} /> },
 ];
 
-const formatTime = (value?: string) => (value ? String(value).slice(0, 16).replace('T', ' ') : '—');
+const formatTime = (value?: string) => (value ? formatIsoDateTimeFull(value).slice(0, 16) : '—');
+
+type OrderKind = 'drug' | 'advice' | 'treat' | 'surgery' | 'exam' | 'cert';
+
+const ORDER_BUTTONS: { kind: OrderKind; label: string }[] = [
+  { kind: 'drug', label: '开药' },
+  { kind: 'advice', label: '开医嘱' },
+  { kind: 'treat', label: '开治疗' },
+  { kind: 'surgery', label: '开手术' },
+  { kind: 'exam', label: '开检查' },
+  { kind: 'cert', label: '开住院证' },
+];
+
 
 export default function OutpatientWorkstationPage() {
-  const [tab, setTab] = useState<TabKey>('consult');
+  const [tab, setTab] = useState<TabKey>('chat');
   const [rows, setRows] = useState<PortalServiceRequestRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [filter, setFilter] = useState<(typeof STATUS_FILTERS)[number]>('待处理');
@@ -43,6 +98,374 @@ export default function OutpatientWorkstationPage() {
   const [active, setActive] = useState<PortalServiceRequestRecord | null>(null);
   const [reply, setReply] = useState('');
   const [sending, setSending] = useState(false);
+
+  /* 图文咨询会话（患者端互联网医院发起，医生在此直接对话回复） */
+  const [threads, setThreads] = useState<ConsultThread[]>([]);
+  const [threadLoading, setThreadLoading] = useState(false);
+  const [activeThread, setActiveThread] = useState<ConsultThread | null>(null);
+  const [chatInput, setChatInput] = useState('');
+  const [chatImage, setChatImage] = useState('');
+  /* 拒诊：填写原因 → 退号退费 → 邮件告知患者 */
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejecting, setRejecting] = useState(false);
+  /* 赠送对话次数：提高该患者本次图文咨询可发消息条数 */
+  const [giftOpen, setGiftOpen] = useState(false);
+  const [giftExtra, setGiftExtra] = useState('10');
+  const [giftNote, setGiftNote] = useState('');
+  const [gifting, setGifting] = useState(false);
+  const [chatSending, setChatSending] = useState(false);
+  /* 换会话/收到新消息时自动滚到最新一条，别停在最上面 */
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const [notifyStatus, setNotifyStatus] = useState<ReplyNotifyStatus | null>(null);
+  /* 开单面板：开药/医嘱/治疗/手术/检查/住院证，字段与模拟门诊一致 */
+  const [orderKind, setOrderKind] = useState<OrderKind | ''>('');
+  const [orderSending, setOrderSending] = useState(false);
+
+  const handleOrderSubmit = async (text: string, payload: Record<string, unknown>) => {
+    if (!activeThread) return;
+    setOrderSending(true);
+    try {
+      if (payload.kind === 'cert') {
+        const cert = payload.cert as {
+          name?: string; gender?: string; age?: string; phone?: string; dept?: string; ward?: string; bed?: string;
+          diagnosis?: string; condition?: 'normal' | 'urgent' | 'critical'; daycare?: boolean;
+          deposit?: number; doctor?: string; visitDate?: string; note?: string;
+        } | undefined;
+        /* 住院证归属必须以当前会话的患者为准：弹窗里的姓名只作展示预填，
+           一旦残留上一个患者的姓名，开出来的证就会挂到别人名下，患者端永远查不到 */
+        const created = await createHospitalCertificate({
+          patientName: activeThread.patientName,
+          patientGender: cert?.gender || undefined,
+          patientAge: cert?.age || undefined,
+          contactPhone: activeThread.phone || cert?.phone || undefined,
+          preliminaryDiagnosis: cert?.diagnosis || undefined,
+          appointmentDepartment: cert?.dept || undefined,
+          appointmentWard: cert?.ward || undefined,
+          appointmentBed: cert?.bed || undefined,
+          outpatientDate: cert?.visitDate || undefined,
+          condition: cert?.condition || 'normal',
+          isDaycare: Boolean(cert?.daycare),
+          depositAmount: Number(cert?.deposit) || 0,
+          applyDepartment: cert?.dept || undefined,
+          prescribingDoctorName: cert?.doctor || '医生',
+          doctorSignature: undefined,
+        });
+        const withNo = `登记号：${created.registrationNo || '—'}\n${text}`;
+        const updated = await sendConsultMessage(activeThread.id, {
+          sender: 'doctor',
+          text: withNo,
+          senderName: '医生',
+        });
+        if (updated) setActiveThread(updated);
+        toast.success('住院证已开具并通知患者');
+      } else {
+        /* 开单落库：药品→HIS 处方（自动送收费），检查/治疗/手术→HIS 检查申请并送收费，
+           这样患者端「门诊缴费」才能看到并可缴费 */
+        const kind = String(payload.kind || '');
+        const patientName = activeThread.patientName;
+        const dept = activeThread.dept || '门诊';
+        const doctor = activeThread.doctorName || '医生';
+        try {
+          const items: Array<Record<string, unknown>> = [];
+          if (kind === 'drug') {
+            const rows = (payload.drugs as Array<Record<string, unknown>>) || [];
+            rows.forEach((row) => {
+              const drug = (row.drug || {}) as Record<string, unknown>;
+              const qty = Number(row.qty) || 1;
+              const unitPrice = resolveDrugUnitPrice(drug);
+              if (!drug.name) return;
+              items.push({
+                drugKey: String(drug.id || ''),
+                drugName: String(drug.name),
+                specLabel: [drug.spec, drug.packageSpec, drug.manufacturer].filter(Boolean).join(' · '),
+                dosage: row.doseValue ? `${String(row.doseValue)}${String(row.doseUnit || '')}` : String(row.dose || ''),
+                frequency: String(row.freq || ''),
+                route: String(row.route || ''),
+                quantity: qty,
+                unit: String(row.qtyUnit || drug.unit || '盒'),
+                unitPrice,
+                subtotal: Number((qty * unitPrice).toFixed(2)),
+                durationDays: Number(row.days) || undefined,
+                remark: String(row.note || ''),
+              });
+            });
+          }
+          if (kind === 'exam') {
+            const rows = (payload.exams as Array<Record<string, unknown>>) || [];
+            rows.forEach((row) => {
+              const price = Number(row.price) || 0;
+              items.push({
+                drugName: `【检查】${String(row.name || '')}`,
+                specLabel: String(payload.examPart || '') || undefined,
+                quantity: 1,
+                unit: '项',
+                unitPrice: price,
+                subtotal: price,
+              });
+            });
+          }
+          if (kind === 'treat') {
+            const rows = (payload.treats as Array<Record<string, unknown>>) || [];
+            rows.forEach((row) => {
+              const times = Number(row.times) || 1;
+              const price = Number(row.price) || 0;
+              items.push({
+                drugName: `【治疗】${String(row.name || '')}`,
+                frequency: String(row.freq || ''),
+                quantity: times,
+                unit: String(row.unit || '次'),
+                unitPrice: price,
+                subtotal: Number((times * price).toFixed(2)),
+                remark: String(row.note || ''),
+              });
+            });
+          }
+          if (kind === 'surgery') {
+            const surgery = (payload.surgery || {}) as Record<string, unknown>;
+            if (surgery.name) {
+              const surgeryPrice = Number(surgery.price) || 0;
+              items.push({
+                drugName: `【手术】${String(surgery.name)}`,
+                quantity: 1,
+                unit: '例',
+                unitPrice: surgeryPrice,
+                subtotal: surgeryPrice,
+                remark: [surgery.anesthesia, surgery.surgeon, surgery.anesthetist, surgery.date].filter(Boolean).join(' · '),
+              });
+            }
+          }
+          if (items.length) {
+            const created = await createPrescription({
+              prescriptionType: 'outpatient',
+              patientName,
+              department: dept,
+              prescribingDoctor: doctor,
+              items,
+            });
+            /* 关键：先落库为草稿，再显式送入收费中心（pending_payment），
+               患者端「门诊缴费」才能看到待缴金额；autoSendToPayment 会直接置为已缴费并跳过收费 */
+            if (created?.id) {
+              try {
+                const sent = await sendPrescriptionsToPayment([created.id]);
+                if (!sent || Number(sent.updatedCount || 0) === 0) {
+                  toast.error('处方已开，但未送入收费（请重试或到收费处补录）');
+                }
+              } catch {
+                toast.error('处方已开，但送收费失败，患者端门诊缴费暂时看不到');
+              }
+            }
+          }
+        } catch {
+          toast.error('单据已发给患者，但写入收费失败，请重试');
+        }
+        const updated = await sendConsultMessage(activeThread.id, {
+          sender: 'doctor',
+          text,
+          senderName: '医生',
+        });
+        if (updated) setActiveThread(updated);
+        if (kind === 'scale') {
+          toast.success('量表已发送，患者点「开始作答」即可在手机上作答');
+        } else {
+          toast.success('开单已发送给患者，可在患者端门诊缴费中缴费');
+        }
+      }
+      setOrderKind('');
+      await loadThreads();
+    } catch {
+      toast.error('开单发送失败，请稍后重试');
+    } finally {
+      setOrderSending(false);
+    }
+  };
+  const loadThreads = useCallback(async () => {
+    setThreadLoading(true);
+    try {
+      const list = await listConsultThreads();
+      setThreads(list);
+      setActiveThread((prev) => (prev ? list.find((item) => item.id === prev.id) || prev : prev));
+    } catch {
+      toast.error('加载患者会话失败，请确认服务已启动');
+    } finally {
+      setThreadLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (tab !== 'chat') return undefined;
+    void loadThreads();
+    const timer = window.setInterval(() => { void loadThreads(); }, 5000);
+    return () => window.clearInterval(timer);
+  }, [tab, loadThreads]);
+
+  /* 医生发图：与患者端一致，压缩到长边 900 再转 base64，随消息一起下发 */
+  const pickChatImage = (file: File | null) => {
+    if (!file) return;
+    if (!/^image\//.test(file.type)) {
+      toast.error('请选择图片文件');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const raw = String(reader.result || '');
+      const img = new Image();
+      img.onload = () => {
+        const max = 900;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          setChatImage(raw);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        try {
+          setChatImage(canvas.toDataURL('image/jpeg', 0.72));
+        } catch {
+          setChatImage(raw);
+        }
+      };
+      img.onerror = () => setChatImage(raw);
+      img.src = raw;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const threadId = activeThread?.id || '';
+  const messageCount = activeThread?.messages?.length || 0;
+  useLayoutEffect(() => {
+    /* 打开会话 / 收到新消息后必须停在最新一条：图片与字体是异步撑高的，反复校正到高度稳定为止 */
+    const stuckTo = () => {
+      const box = chatScrollRef.current;
+      if (!box) return;
+      box.scrollTop = box.scrollHeight;
+      let node: HTMLElement | null = box.parentElement;
+      while (node && node !== document.body) {
+        if (node.scrollHeight > node.clientHeight + 4) node.scrollTop = node.scrollHeight;
+        node = node.parentElement;
+      }
+      const scroller = document.scrollingElement as HTMLElement | null;
+      if (scroller && scroller.scrollHeight > scroller.clientHeight + 4) scroller.scrollTop = scroller.scrollHeight;
+      chatEndRef.current?.scrollIntoView({ block: 'end' });
+    };
+    let lastHeight = -1;
+    let sameCount = 0;
+    let ticks = 0;
+    const timer = window.setInterval(() => {
+      stuckTo();
+      const box = chatScrollRef.current;
+      const height = box ? box.scrollHeight : 0;
+      ticks += 1;
+      if (height === lastHeight) sameCount += 1;
+      else sameCount = 0;
+      lastHeight = height;
+      /* 高度连续几轮不变或已校正 25 轮（约 1.5 秒）就收手 */
+      if ((sameCount >= 3 && ticks > 6) || ticks >= 25) window.clearInterval(timer);
+    }, 60);
+    stuckTo();
+    const imgs = Array.from(chatScrollRef.current ? chatScrollRef.current.querySelectorAll('img') : []);
+    const onLoad = () => stuckTo();
+    imgs.forEach((img) => {
+      if (!img.complete) img.addEventListener('load', onLoad, { once: true });
+    });
+    return () => {
+      window.clearInterval(timer);
+      imgs.forEach((img) => img.removeEventListener('load', onLoad));
+    };
+  }, [threadId, messageCount]);
+
+  useEffect(() => {
+    if (!threadId) {
+      setNotifyStatus(null);
+      return;
+    }
+    let cancelled = false;
+    getReplyNotifyStatus({ patientNo: activeThread?.patientNo, patientName: activeThread?.patientName })
+      .then((res) => { if (!cancelled) setNotifyStatus(res); })
+      .catch(() => { if (!cancelled) setNotifyStatus(null); });
+    return () => { cancelled = true; };
+  }, [threadId, activeThread?.patientNo, activeThread?.patientName]);
+
+  const sendChatReply = async () => {
+    if (!activeThread) return;
+    const text = chatInput.trim();
+    if (!text && !chatImage) {
+      toast.error('请输入回复内容或选择图片');
+      return;
+    }
+    setChatSending(true);
+    try {
+      const updated = await sendConsultMessage(activeThread.id, {
+        sender: 'doctor',
+        text,
+        ...(chatImage ? { image: chatImage } : {}),
+      });
+      if (updated) setActiveThread(updated);
+      setChatInput('');
+      setChatImage('');
+      await loadThreads();
+      toast.success('已发送，患者端「就诊记录 → 线上问诊」可见');
+    } catch {
+      toast.error('发送失败，请稍后重试');
+    } finally {
+      setChatSending(false);
+    }
+  };
+
+  const submitReject = async () => {
+    if (!activeThread) return;
+    setRejecting(true);
+    try {
+      const res = await rejectConsultThread(activeThread.id, {
+        reason: rejectReason.trim(),
+        doctorName: activeThread.doctorName || '',
+        refundFee: true,
+      });
+      if (res.thread) setActiveThread(res.thread);
+      setRejectOpen(false);
+      setRejectReason('');
+      await loadThreads();
+      toast.success(
+        res.refunded
+          ? `已拒诊，挂号费 ¥${Number(res.fee || 0).toFixed(2)} 已退回，邮件已告知患者`
+          : '已拒诊并邮件告知患者（未找到待退费挂号记录）',
+      );
+    } catch {
+      toast.error('拒诊失败，请稍后重试');
+    } finally {
+      setRejecting(false);
+    }
+  };
+
+  const submitGift = async () => {
+    if (!activeThread) return;
+    const extra = Math.floor(Number(giftExtra) || 0);
+    if (extra <= 0) {
+      toast.error('请填写要赠送的次数');
+      return;
+    }
+    setGifting(true);
+    try {
+      const next = await grantConsultMessages(activeThread.id, {
+        extra,
+        doctorName: activeThread.doctorName || '',
+        note: giftNote.trim() || undefined,
+      });
+      if (next) setActiveThread(next);
+      setGiftOpen(false);
+      setGiftNote('');
+      await loadThreads();
+      toast.success(`已赠送 ${extra} 条对话次数，患者端已同步提示`);
+    } catch {
+      toast.error('赠送失败，请稍后重试');
+    } finally {
+      setGifting(false);
+    }
+  };
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -306,6 +729,382 @@ export default function OutpatientWorkstationPage() {
           </div>
         )}
 
+        {tab === 'chat' && (
+          <div className="flex h-[calc(100vh-150px)] min-h-[520px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+            <aside
+              className="flex shrink-0 flex-col overflow-hidden border-r border-slate-200"
+              style={{ width: 208, minWidth: 208, maxWidth: 208 }}
+            >
+              <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2.5">
+                <span className="text-[13.5px] font-semibold text-slate-800">患者会话（{threads.length}）</span>
+                <button onClick={() => void loadThreads()} className="flex items-center gap-1 text-[12.5px] text-teal-600 hover:underline">
+                  <RefreshCw className={`h-3.5 w-3.5 ${threadLoading ? 'animate-spin' : ''}`} />刷新
+                </button>
+              </div>
+              <div className="hide-scrollbar flex-1 overflow-y-auto">
+                {threads.length === 0 && (
+                  <div className="px-4 py-10 text-center text-[13px] text-slate-400">
+                    <Inbox className="mx-auto mb-2 h-5 w-5" />暂无患者图文咨询
+                  </div>
+                )}
+                {threads.map((thread) => {
+                  const last = thread.messages && thread.messages.length ? thread.messages[thread.messages.length - 1] : null;
+                  const current = activeThread?.id === thread.id;
+                  return (
+                    <button
+                      key={thread.id}
+                      onClick={() => { setActiveThread(thread); setChatInput(''); }}
+                      className={`block w-full overflow-hidden border-b border-slate-100 px-3 py-2.5 text-left transition ${current ? 'bg-teal-50' : 'hover:bg-slate-50'}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="min-w-0 flex-1 truncate text-[13.5px] font-medium text-slate-800">{thread.patientName || '患者'}</span>
+                        <span
+                          className="shrink-0 rounded-full px-2 py-[1px] text-[11px]"
+                          style={thread.status === '已回复' ? { backgroundColor: '#e8f8f4', color: '#2a8f80' } : { backgroundColor: '#fff5e6', color: '#b7791f' }}
+                        >
+                          {thread.status || '待回复'}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 truncate text-[12px] text-slate-500">{thread.subject || thread.dept || '图文咨询'}</div>
+                      {last && (
+                        <div className="mt-0.5 truncate text-[12px] text-slate-400">
+                          {last.sender === 'doctor' ? '医生：' : ''}
+                          {String(last.text || '').replace(/\s+/g, ' ').slice(0, 60)}
+                        </div>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </aside>
+
+            <section className="flex min-w-0 flex-1 flex-col">
+              {activeThread ? (
+                <>
+                  <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                    <div className="min-w-0">
+                      <div className="truncate text-[15px] font-semibold text-slate-800">
+                        {activeThread.patientName || '患者'}
+                        <span className="ml-2 text-[12.5px] font-normal text-slate-500">{activeThread.patientNo || ''}</span>
+                      </div>
+                      <div className="mt-0.5 text-[12px] text-slate-500">
+                        {activeThread.subject || '图文咨询'} · {activeThread.dept || '精神病学科'} · {formatTime(activeThread.createdAt)}
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="rounded-full bg-slate-100 px-2.5 py-[2px] text-[12px] text-slate-600">{activeThread.status || '待回复'}</span>
+                      {(activeThread.status || '') !== '已拒诊' && (
+                        <button
+                          type="button"
+                          onClick={() => { setRejectReason(''); setRejectOpen(true); }}
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1 text-[12.5px] text-rose-600 hover:bg-rose-100"
+                        >
+                          拒诊患者
+                        </button>
+                      )}
+                      {(activeThread.status || '') !== '已拒诊' && (
+                        <button
+                          type="button"
+                          onClick={() => { setGiftExtra('10'); setGiftNote(''); setGiftOpen(true); }}
+                          className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-1 text-[12.5px] text-teal-700 hover:bg-teal-100"
+                        >
+                          赠送对话次数
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  {notifyStatus ? (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-100 bg-[#f7fbfa] px-4 py-1.5 text-[11.5px] text-slate-500">
+                      <span className="text-slate-600">
+                        回复通知邮箱：<span className="font-medium text-teal-700">{notifyStatus.email}</span>
+                        {notifyStatus.fallback ? '（患者未登记邮箱，转发院方邮箱）' : ''}
+                      </span>
+                      <span>邮件服务：{notifyStatus.smtpConfigured ? '正常' : '未连接'}</span>
+                      {notifyStatus.last ? (
+                        <span className={notifyStatus.last.ok ? 'text-teal-700' : 'text-rose-600'}>
+                          最近一次：{notifyStatus.last.ok ? '已发出' : `失败（${notifyStatus.last.error || '未知原因'}）`}
+                        </span>
+                      ) : (
+                        <span>最近一次：暂无发送记录</span>
+                      )}
+                    </div>
+                  ) : null}
+                  <div ref={chatScrollRef} className="hide-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#f7f9fb] px-4 py-4">
+                    <div className="rounded-xl border border-teal-100 bg-white px-3.5 py-3">
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <span className="text-[13px] font-semibold text-slate-800">患者提交的问诊信息</span>
+                        <span className="text-[11.5px] text-slate-400">{activeThread.service || '图文咨询'} · {formatTime(activeThread.createdAt)}</span>
+                      </div>
+                      <div className="grid grid-cols-2 gap-x-4 gap-y-1 text-[12.5px] text-slate-600">
+                        <div>就诊人：{activeThread.patientName || '—'}</div>
+                        <div>就诊号：{activeThread.patientNo || '—'}</div>
+                        <div>科室：{activeThread.dept || '精神病学科'}</div>
+                        <div>手机号：{activeThread.phone || '—'}</div>
+                        <div className="col-span-2">预约医生：{activeThread.doctorName || '待分配'}</div>
+                      </div>
+                      <div className="mt-2 rounded-lg bg-[#f4f8f8] px-3 py-2 text-[13px] leading-[1.7] text-slate-700" style={{ whiteSpace: 'pre-wrap' }}>
+                        <span className="mr-1 font-medium text-slate-500">病情描述：</span>
+                        {activeThread.symptom || '患者未填写病情描述'}
+                      </div>
+                    </div>
+                    {(activeThread.messages || []).length === 0 && <div className="py-10 text-center text-[13px] text-slate-400">暂无消息</div>}
+                    {(activeThread.messages || []).map((msg) => {
+                      const mine = msg.sender === 'doctor';
+                      return (
+                        <div key={msg.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
+                          <div style={{ maxWidth: '72%' }}>
+                            <div className={`mb-1 text-[11px] text-slate-400 ${mine ? 'text-right' : ''}`}>
+                              {mine ? '我' : (msg.senderName || activeThread.patientName || '患者')} · {formatIsoDateTimeFull(msg.at).slice(5, 16)}
+                            </div>
+                            <div
+                              className="whitespace-pre-wrap break-words px-3 py-2 text-[13.5px] leading-[1.75]"
+                              style={{ borderRadius: 10, background: mine ? '#0d9488' : '#ffffff', color: mine ? '#ffffff' : '#1f2937', border: mine ? 'none' : '1px solid #e8edf2' }}
+                            >
+                              {msg.image ? (
+                                <a href={msg.image} target="_blank" rel="noreferrer">
+                                  <img src={msg.image} alt="对话图片" style={{ display: 'block', maxWidth: '100%', borderRadius: 6 }} />
+                                </a>
+                              ) : null}
+                              {Array.isArray(msg.images) && msg.images.length > 0 ? (
+                                <div style={{ display: 'grid', gridTemplateColumns: msg.images.length > 1 ? 'repeat(3, 1fr)' : '1fr', gap: 4, marginTop: msg.image ? 6 : 0 }}>
+                                  {msg.images.map((src, idx) => (
+                                    <a key={`${msg.id}_img_${idx}`} href={src} target="_blank" rel="noreferrer" style={{ display: 'block' }}>
+                                      <img
+                                        src={src}
+                                        alt={`对话图片${idx + 1}`}
+                                        style={{ display: 'block', width: '100%', height: msg.images && msg.images.length > 1 ? 68 : 'auto', maxHeight: 200, objectFit: 'cover', borderRadius: 6, background: '#f5f7f9' }}
+                                      />
+                                    </a>
+                                  ))}
+                                </div>
+                              ) : null}
+                              {Array.isArray(msg.videos) && msg.videos.length > 0 ? (
+                                <div style={{ marginTop: msg.image || (msg.images && msg.images.length) ? 6 : 0 }}>
+                                  {msg.videos.map((src, idx) => (
+                                    <video
+                                      key={`${msg.id}_vid_${idx}`}
+                                      src={src}
+                                      controls
+                                      playsInline
+                                      preload="metadata"
+                                      style={{ display: 'block', width: '100%', maxHeight: 220, borderRadius: 6, marginTop: idx === 0 ? 0 : 6, background: '#000' }}
+                                    />
+                                  ))}
+                                </div>
+                              ) : null}
+                              {msg.text && !/^\[图片\s*\d+\s*张/.test(msg.text) ? (
+                                <span style={{ display: msg.image || (msg.images && msg.images.length) || (msg.videos && msg.videos.length) ? 'block' : 'inline', marginTop: msg.image || (msg.images && msg.images.length) || (msg.videos && msg.videos.length) ? 6 : 0 }}>{msg.text}</span>
+                              ) : null}
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                    <div ref={chatEndRef} />
+                  </div>
+                  <div className="border-t border-slate-200 px-3 py-2">
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                      {ORDER_BUTTONS.map((item) => (
+                        <button
+                          key={item.kind}
+                          onClick={() => setOrderKind(item.kind)}
+                          className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-1 text-[13px] text-teal-700 hover:bg-teal-100"
+                        >
+                          {item.label}
+                        </button>
+                      ))}
+                      <span className="ml-auto text-[11.5px] text-slate-400">开药/医嘱/治疗/手术/检查/住院证均与模拟门诊同规格，开具后下发到患者端</span>
+                    </div>
+                    {chatImage ? (
+                      <div className="relative mb-2 inline-block">
+                        <img src={chatImage} alt="待发送图片" style={{ height: 64, borderRadius: 6, border: '1px solid #e6eaee' }} />
+                        <button
+                          type="button"
+                          onClick={() => setChatImage('')}
+                          className="absolute flex items-center justify-center rounded-full bg-black/60 text-white"
+                          style={{ width: 18, height: 18, right: -6, top: -6, fontSize: 12, lineHeight: 1 }}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ) : null}
+                    <textarea
+                      value={chatInput}
+                      onChange={(event) => setChatInput(event.target.value)}
+                      rows={3}
+                      placeholder="输入回复内容，患者端「就诊记录 → 线上问诊」实时可见（Ctrl+Enter 发送；也可直接发图片）"
+                      onKeyDown={(event) => {
+                        if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') void sendChatReply();
+                      }}
+                      className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13.5px] outline-none focus:border-teal-500"
+                    />
+                    <div className="mt-2 flex items-center justify-end gap-2">
+                      <label
+                        className="mr-auto flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-300 text-slate-600 hover:border-teal-500 hover:text-teal-600"
+                        style={{ width: 34, height: 32 }}
+                        title="发送图片"
+                      >
+                        <input
+                          type="file"
+                          accept="image/*"
+                          style={{ display: 'none' }}
+                          onChange={(event) => {
+                            pickChatImage(event.target.files && event.target.files[0] ? event.target.files[0] : null);
+                            event.target.value = '';
+                          }}
+                        />
+                        <ImagePlus className="h-4 w-4" />
+                      </label>
+                      <button onClick={() => { setChatInput(''); setChatImage(''); }} className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] text-slate-600 hover:border-slate-400">清空</button>
+                      <button
+                        onClick={() => void sendChatReply()}
+                        disabled={chatSending}
+                        className="flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-1.5 text-[13.5px] text-white hover:bg-teal-700 disabled:opacity-60"
+                      >
+                        {chatSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}发送回复
+                      </button>
+                    </div>
+                  </div>
+                </>
+              ) : (
+                <div className="flex flex-1 flex-col items-center justify-center text-slate-400">
+                  <MessageCircle className="mb-2 h-8 w-8" />
+                  <div className="text-[13.5px]">左侧选择一条患者图文咨询，直接在右侧对话回复</div>
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+
+        {rejectOpen ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+            <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+              <div className="text-[15.5px] font-semibold text-slate-800">拒诊患者</div>
+              <div className="mt-1 text-[12.5px] leading-[1.7] text-slate-500">
+                拒诊后该患者本次图文咨询结束，对应挂号记录置为「已退号」并全额退费，同时自动发送邮件告知患者拒诊原因与退款说明。
+              </div>
+              <div className="mt-3">
+                <div className="mb-1 text-[12.5px] text-slate-600">拒诊原因（会写进邮件告知患者）</div>
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {REJECT_REASON_PRESETS.map((preset) => {
+                    const active = rejectReason.trim() === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setRejectReason(active ? '' : preset)}
+                        className={`rounded-full border px-2.5 py-[3px] text-[11.5px] leading-[1.6] ${active ? 'border-rose-400 bg-rose-50 text-rose-600' : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-rose-300 hover:text-rose-600'}`}
+                      >
+                        {preset}
+                      </button>
+                    );
+                  })}
+                </div>
+                <textarea
+                  value={rejectReason}
+                  onChange={(event) => setRejectReason(event.target.value)}
+                  rows={3}
+                  placeholder="点上面的原因直接填入，也可以自己改写／补充（例如具体到院科室、预约时间）"
+                  className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none focus:border-rose-400"
+                />
+              </div>
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRejectOpen(false)}
+                  className="rounded-lg border border-slate-300 px-3.5 py-1.5 text-[13px] text-slate-600"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void submitReject()}
+                  disabled={rejecting}
+                  className="rounded-lg bg-rose-600 px-4 py-1.5 text-[13px] text-white hover:bg-rose-700 disabled:opacity-60"
+                >
+                  {rejecting ? '处理中…' : '确认拒诊并退费'}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {giftOpen ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+            <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+              <div className="text-[15.5px] font-semibold text-slate-800">赠送患者对话次数</div>
+              <div className="mt-1 text-[12.5px] leading-[1.7] text-slate-500">
+                图文咨询患者默认可发 20 条消息。赠送后该患者本次咨询的可发条数直接提升，患者端会收到系统提示。
+                {activeThread ? `当前上限：${Number(activeThread.messageLimit) > 0 ? Number(activeThread.messageLimit) : 20} 条，已赠送 ${Number(activeThread.giftMessages) || 0} 条。` : ''}
+              </div>
+              <div className="mt-3">
+                <div className="mb-1 text-[12.5px] text-slate-600">赠送条数</div>
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {GIFT_PRESETS.map((preset) => {
+                    const active = String(preset) === String(giftExtra);
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setGiftExtra(String(preset))}
+                        className={`rounded-full border px-3 py-[3px] text-[11.5px] leading-[1.6] ${active ? 'border-teal-500 bg-teal-50 text-teal-700' : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-teal-300 hover:text-teal-700'}`}
+                      >
+                        {preset} 条
+                      </button>
+                    );
+                  })}
+                </div>
+                <input
+                  value={giftExtra}
+                  onChange={(event) => setGiftExtra(event.target.value.replace(/[^\d]/g, ''))}
+                  inputMode="numeric"
+                  placeholder="也可以自己填条数"
+                  className="h-9 w-full rounded-lg border border-slate-200 px-3 text-[13px] outline-none focus:border-teal-400"
+                />
+                <textarea
+                  value={giftNote}
+                  onChange={(event) => setGiftNote(event.target.value)}
+                  rows={2}
+                  placeholder="给患者留一句话（可不填），例如：这几次问题比较多，多送你几条，慢慢问。"
+                  className="mt-2 w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none focus:border-teal-400"
+                />
+              </div>
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setGiftOpen(false)}
+                  className="rounded-lg border border-slate-300 px-3.5 py-1.5 text-[13px] text-slate-600"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void submitGift()}
+                  disabled={gifting}
+                  className="rounded-lg bg-teal-600 px-4 py-1.5 text-[13px] text-white hover:bg-teal-700 disabled:opacity-60"
+                >
+                  {gifting ? '赠送中…' : '确认赠送'}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        <ConsultOrderComposer
+          open={Boolean(orderKind)}
+          kind={(orderKind || 'drug') as OrderKind}
+          patient={{
+            name: activeThread?.patientName,
+            patientNo: activeThread?.patientNo,
+            dept: activeThread?.dept,
+            doctorName: activeThread?.doctorName,
+            phone: activeThread?.phone,
+          }}
+          submitting={orderSending}
+          onClose={() => setOrderKind('')}
+          onKindChange={(next) => setOrderKind(next)}
+          onSubmit={(text, payload) => void handleOrderSubmit(text, payload)}
+        />
         {tab === 'portal-config' && (
           <div>
             <PortalConfigPage embedded />

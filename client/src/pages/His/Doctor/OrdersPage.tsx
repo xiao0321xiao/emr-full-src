@@ -847,7 +847,7 @@ export default function OrdersPage() {
 
       // 药品医嘱同步到药房系统
       if (orderCategory === 'drug' && medicationItems.length > 0) {
-        const newDrugOrders = enriched.filter(
+        const newDrugOrders = data.filter(
           (o) => o.orderCategory === 'drug' && !orders.find((prev) => prev.id === o.id),
         );
         if (newDrugOrders.length > 0) {

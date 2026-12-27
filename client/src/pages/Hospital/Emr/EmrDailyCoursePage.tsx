@@ -57,7 +57,7 @@ import {
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
-import { formatCnDateTimeFull } from '@client/src/utils/format-cn-datetime';
+import { formatCnDateTimeFull, formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
 
 
 interface DailyCourseNote {

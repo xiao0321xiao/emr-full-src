@@ -569,6 +569,9 @@ const ClinicAssessmentTaskInner: React.FC = () => {
   const submittingRef = useRef(false);
   /* 正在作答的量表快照：待答清单会随「已完成」刷新变短，currentScale 可能瞬间为 undefined */
   const activeScaleRef = useRef<ScaleConfig | null>(null);
+  /* 当前量表：待答清单会随「已完成」刷新变短，这里按 validScales/currentIndex 现取，
+     必须在使用它的 useEffect 之前声明，否则触发 TDZ ReferenceError */
+  const currentScale = validScales[currentIndex];
   useEffect(() => {
     if (currentScale) activeScaleRef.current = currentScale;
   }, [currentScale]);
@@ -577,7 +580,6 @@ const ClinicAssessmentTaskInner: React.FC = () => {
   const [answers, setAnswers] = useState<number[]>([]);
   const [answerTimestamps, setAnswerTimestamps] = useState<number[]>([]);
 
-  const currentScale = validScales[currentIndex];
   const isLast = currentIndex === validScales.length - 1;
   const totalScales = pendingScaleItems.length;
 

@@ -65,6 +65,7 @@ import { toast } from 'sonner';
 import { DiagnosisPicker } from '@client/src/components/DiagnosisPicker';
 import { CANVAS_FIELD_FIELDS, CANVAS_FIELD_BASE } from '@client/src/utils/doc-template-html';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
+import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import { formatEmpNo } from '@client/src/utils/employee-no';
 import './CanvasDocEditor.css';
 
@@ -82,6 +83,57 @@ const ensureCrispCanvas = () => {
   }
 };
 ensureCrispCanvas();
+
+/* 文书里的空心方框（□/☐/▢）换成编辑器原生复选框：点一下打勾、再点取消，打印/导出图片都带勾。
+   之前这段逻辑只在“身高体重占位符”那条支线里跑，病史提供者、知情同意书这类纯文字模板进编辑器后
+   还是打不了勾的字符方框。这里做成独立函数，导入正文后统一扫一遍。 */
+let squareCheckboxSeq = 0;
+const convertSquaresToCheckbox = (instance: any): boolean => {
+  try {
+    const rows: any[] = instance?.command?.getValue?.()?.data?.main || [];
+    if (!Array.isArray(rows) || rows.length === 0) return false;
+    if (!rows.some((row) => /[□☐▢]/.test(String(row?.value || '')))) return true;
+    const out: any[] = [];
+    let changed = false;
+    rows.forEach((row) => {
+      if (!row || row.type === ElementType.IMAGE || row.type === ElementType.TABLE || row.type === ElementType.CONTROL) {
+        out.push(row);
+        return;
+      }
+      const text = String(row.value || '');
+      if (!/[□☐▢]/.test(text)) {
+        out.push(row);
+        return;
+      }
+      text.split(/([□☐▢])/).forEach((part) => {
+        if (!part) return;
+        if (/^[□☐▢]$/.test(part)) {
+          squareCheckboxSeq += 1;
+          const cid = `c_sq_${squareCheckboxSeq}`;
+          out.push({
+            value: '',
+            type: ElementType.CONTROL,
+            controlId: cid,
+            control: {
+              conceptId: `sq_${cid}`,
+              type: 'checkbox',
+              value: null,
+              size: 15,
+              checkbox: { code: null, flexDirection: 'row', valueSets: [{ code: 'cb1', value: '' }] },
+            },
+          });
+          changed = true;
+        } else {
+          out.push({ ...row, value: part });
+        }
+      });
+    });
+    if (changed) instance.command.executeSetValue({ main: out });
+    return true;
+  } catch {
+    return false;
+  }
+};
 
 /* 正文颜色统一压到纯黑：模板里的 rgb(31,34,41) 打印出来偏灰，浓度不如 WPS。
    只动“接近黑”的文字色，红色公章、蓝色链接等保持原样 */
@@ -1427,6 +1479,22 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
       if (value.includes('hospital-stamp')) {
         floatHospitalStamp(instance);
       }
+      /* 文书里的空心方框（□/☐/▢）一律换成编辑器原生复选框：点一下打勾、再点取消，
+         打印和导出图片都带勾。之前只在含身高体重占位符的文书里顺带转换，
+         病史提供者、知情同意书这类纯文字模板进编辑器后仍显示打不了勾的字符方框 */
+      if (/[□☐▢]/.test(value)) {
+        let squareTries = 0;
+        const runSquares = () => {
+          squareTries += 1;
+          try {
+            const done = convertSquaresToCheckbox(instance);
+            if (!done && squareTries < 12) window.setTimeout(runSquares, 120);
+          } catch {
+            if (squareTries < 12) window.setTimeout(runSquares, 150);
+          }
+        };
+        window.setTimeout(runSquares, 60);
+      }
       /* 正文最后若只剩下空段落/纯换行，内核仍会把它排进新的一页，打印出来就是一整页空白。
          这里把尾部这些空元素剪掉，只剪“纯空白”且不是控件/分页符的元素，不影响正文 */
       try {
@@ -1939,8 +2007,8 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
       return;
     }
     const baseName = (docName || '文书').replace(/[\\/:*?"<>|]/g, '_');
-    /* 只有 1 页：直接下载这张图片；2 页及以上：打包成一个 ZIP，
-       避免浏览器把连续多次下载当成弹窗拦截，最后只落了第一张。 */
+    /* 只有 1 页：直接导出这张图片；2 页及以上：打包成一个 ZIP。
+       逐张连续触发下载会被浏览器只放行第一张，第二张起被静默拦截。 */
     if (images.length === 1) {
       const link = document.createElement('a');
       link.href = images[0];
@@ -1953,7 +2021,7 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
     }
     try {
       const JSZipModule = await import('jszip');
-      const JSZipCtor = (JSZipModule as unknown as { default: typeof import('jszip') }).default || JSZipModule;
+      const JSZipCtor = (JSZipModule as unknown as { default?: typeof import('jszip') }).default || JSZipModule;
       const zip = new (JSZipCtor as unknown as typeof import('jszip'))();
       images.forEach((src, idx) => {
         const raw = typeof src === 'string' ? src : '';
@@ -2531,6 +2599,7 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
     return null;
   };
   const openImageSize = () => {
+    const inst = editorRef.current;
     let hit = pickSelectedImage();
     let targetSrc = String(hit?.el?.value || hit?.el?.src || '');
     let targetIndex = hit?.index ?? -1;
@@ -2599,9 +2668,9 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
     if (!target.imgDisplay) target.imgDisplay = 'inline';
     try {
       inst.command.executeSetValue({ main: rows });
-      inst.command.executePageMode?.(PAGING);
+      inst.command.executePageMode?.(PageMode.PAGING);
     } catch (err) {
-      logger.error('[EMR] 设置图片尺寸失败', { err });
+      console.error('[EMR] 设置图片尺寸失败', err);
       toast.error('设置图片大小失败，请重试');
       return;
     }
@@ -3095,7 +3164,7 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderBottom: '1px solid #e2e8f0' }}>
               <span style={{ fontSize: 13, fontWeight: 600, color: '#111827' }}>打印预览 · 共 {previewImages.length} 页</span>
               <div style={{ display: 'flex', gap: 8 }}>
-                <button type="button" onClick={downloadAllPreviewImages} style={{ height: 28, padding: '0 12px', borderRadius: 6, border: '1px solid #d5dce8', background: '#fff', cursor: 'pointer', fontSize: 12 }}>下载全部图片(ZIP)</button>
+                <button type="button" onClick={() => { void downloadAllPreviewImages(); }} style={{ height: 28, padding: '0 12px', borderRadius: 6, border: '1px solid #d5dce8', background: '#fff', cursor: 'pointer', fontSize: 12 }}>下载全部图片</button>
                 <button type="button" onClick={() => setPreviewOpen(false)} style={{ height: 28, padding: '0 12px', borderRadius: 6, border: '1px solid #d5dce8', background: '#fff', cursor: 'pointer', fontSize: 12 }}>关闭</button>
                 <button type="button" onClick={() => { printImages(previewImages); setPreviewOpen(false); }} style={{ height: 28, padding: '0 14px', borderRadius: 6, border: '1px solid #1d4ed8', background: '#1d4ed8', color: '#fff', cursor: 'pointer', fontSize: 12 }}>打印</button>
               </div>

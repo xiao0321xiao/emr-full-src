@@ -1,4 +1,5 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { X, Search, ChevronDown } from 'lucide-react';
 import { searchIcd, loadIcd10, loadIcd11 } from '@client/src/data/icd-search';
 import type { IcdEntry } from '@client/src/data/icd-search';
@@ -310,6 +311,30 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
     }
   };
 
+  /* 面板脱离文档流渲染到 body：避免被弹窗的 overflow-hidden / max-h 裁切出多余空白带 */
+  const [panelPos, setPanelPos] = useState<{ top: number; left: number; width: number } | null>(null);
+  useEffect(() => {
+    if (!open) {
+      setPanelPos(null);
+      return;
+    }
+    const update = () => {
+      const el = wrapperRef.current;
+      if (!el) return;
+      const rect = el.getBoundingClientRect();
+      const below = window.innerHeight - rect.bottom - 12;
+      const top = below >= 200 ? rect.bottom + 4 : Math.max(8, Math.min(rect.top - 8, window.innerHeight - 320));
+      setPanelPos({ top, left: rect.left, width: rect.width });
+    };
+    update();
+    window.addEventListener('resize', update);
+    window.addEventListener('scroll', update, true);
+    return () => {
+      window.removeEventListener('resize', update);
+      window.removeEventListener('scroll', update, true);
+    };
+  }, [open]);
+
   const hasSelected = selectedItems.length > 0;
 
   return (
@@ -353,14 +378,16 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
         />
       </button>
 
-      {open && (
+      {open && panelPos
+        ? createPortal(
         <>
           <div
             className="fixed inset-0 z-50 bg-transparent"
             onClick={handleClose}
           />
           <div
-            className="absolute left-0 right-0 top-full mt-1 z-[60] bg-white border border-slate-200 rounded-md shadow-lg overflow-hidden"
+            className="fixed z-[60] bg-white border border-slate-200 rounded-md shadow-lg overflow-hidden"
+            style={{ top: panelPos.top, left: panelPos.left, width: panelPos.width }}
             onMouseDown={handlePanelMouseDown}
             onPointerDown={handlePanelMouseDown}
           >
@@ -455,8 +482,10 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
               )}
             </div>
           </div>
-        </>
-      )}
+        </>,
+        document.body,
+      )
+        : null}
     </div>
   );
 }
