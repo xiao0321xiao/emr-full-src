@@ -37,6 +37,14 @@ export class PortalController {
     return this.portalService.getNotifyStatus({ patientNo, patientName });
   }
 
+  @Post('consult-threads/:id/reject')
+  rejectConsult(
+    @Param('id') id: string,
+    @Body() body: { reason?: string; doctorName?: string; refundFee?: boolean },
+  ) {
+    return this.portalService.rejectConsultThread(id, body || {});
+  }
+
   @Get('consult-threads')
   listConsults(@Query('patientName') patientName?: string) {
     return this.portalService.listConsults(patientName);

@@ -16,6 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import {
+  rejectConsultThread,
   listPortalServiceRequests,
   replyPortalServiceRequest,
   type PortalServiceRequestRecord,
@@ -26,6 +27,7 @@ import PortalAccountsPage from '@client/src/pages/Hospital/Appointment/PortalAcc
 import {
   getReplyNotifyStatus,
   listConsultThreads,
+  rejectConsultThread,
   sendConsultMessage,
   type ConsultThread,
   type ReplyNotifyStatus,
@@ -91,9 +93,14 @@ export default function OutpatientWorkstationPage() {
   const [activeThread, setActiveThread] = useState<ConsultThread | null>(null);
   const [chatInput, setChatInput] = useState('');
   const [chatImage, setChatImage] = useState('');
+  /* 拒诊：填写原因 → 退号退费 → 邮件告知患者 */
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejecting, setRejecting] = useState(false);
   const [chatSending, setChatSending] = useState(false);
   /* 换会话/收到新消息时自动滚到最新一条，别停在最上面 */
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
   const [notifyStatus, setNotifyStatus] = useState<ReplyNotifyStatus | null>(null);
   /* 开单面板：开药/医嘱/治疗/手术/检查/住院证，字段与模拟门诊一致 */
   const [orderKind, setOrderKind] = useState<OrderKind | ''>('');
@@ -314,33 +321,43 @@ export default function OutpatientWorkstationPage() {
   const threadId = activeThread?.id || '';
   const messageCount = activeThread?.messages?.length || 0;
   useLayoutEffect(() => {
-    const box = chatScrollRef.current;
-    if (!box) return;
-    /* 打开会话/收发消息后要停在最新一条：图片是异步加载的，滚动要跟着高度变化再校正几次 */
-    const toBottom = () => {
+    /* 打开会话 / 收到新消息后必须停在最新一条：图片与字体是异步撑高的，反复校正到高度稳定为止 */
+    const stuckTo = () => {
+      const box = chatScrollRef.current;
+      if (!box) return;
       box.scrollTop = box.scrollHeight;
-      /* 会话区有时不是自身滚动，而是外层容器在滚：逐级把祖先也推到底，避免重开对话停在最上面 */
       let node: HTMLElement | null = box.parentElement;
       while (node && node !== document.body) {
-        if (node.scrollHeight > node.clientHeight + 8) node.scrollTop = node.scrollHeight;
+        if (node.scrollHeight > node.clientHeight + 4) node.scrollTop = node.scrollHeight;
         node = node.parentElement;
       }
       const scroller = document.scrollingElement as HTMLElement | null;
-      if (scroller && scroller.scrollHeight > scroller.clientHeight + 8) {
-        scroller.scrollTop = scroller.scrollHeight;
-      }
+      if (scroller && scroller.scrollHeight > scroller.clientHeight + 4) scroller.scrollTop = scroller.scrollHeight;
+      chatEndRef.current?.scrollIntoView({ block: 'end' });
     };
-    toBottom();
-    const raf = window.requestAnimationFrame(toBottom);
-    const timers = [60, 200, 500].map((ms) => window.setTimeout(toBottom, ms));
-    const imgs = Array.from(box.querySelectorAll('img'));
+    let lastHeight = -1;
+    let sameCount = 0;
+    let ticks = 0;
+    const timer = window.setInterval(() => {
+      stuckTo();
+      const box = chatScrollRef.current;
+      const height = box ? box.scrollHeight : 0;
+      ticks += 1;
+      if (height === lastHeight) sameCount += 1;
+      else sameCount = 0;
+      lastHeight = height;
+      /* 高度连续几轮不变或已校正 25 轮（约 1.5 秒）就收手 */
+      if ((sameCount >= 3 && ticks > 6) || ticks >= 25) window.clearInterval(timer);
+    }, 60);
+    stuckTo();
+    const imgs = Array.from(chatScrollRef.current ? chatScrollRef.current.querySelectorAll('img') : []);
+    const onLoad = () => stuckTo();
     imgs.forEach((img) => {
-      if (!img.complete) img.addEventListener('load', toBottom, { once: true });
+      if (!img.complete) img.addEventListener('load', onLoad, { once: true });
     });
     return () => {
-      window.cancelAnimationFrame(raf);
-      timers.forEach((timer) => window.clearTimeout(timer));
-      imgs.forEach((img) => img.removeEventListener('load', toBottom));
+      window.clearInterval(timer);
+      imgs.forEach((img) => img.removeEventListener('load', onLoad));
     };
   }, [threadId, messageCount]);
 
@@ -379,6 +396,31 @@ export default function OutpatientWorkstationPage() {
       toast.error('发送失败，请稍后重试');
     } finally {
       setChatSending(false);
+    }
+  };
+
+  const submitReject = async () => {
+    if (!activeThread) return;
+    setRejecting(true);
+    try {
+      const res = await rejectConsultThread(activeThread.id, {
+        reason: rejectReason.trim(),
+        doctorName: activeThread.doctorName || '',
+        refundFee: true,
+      });
+      if (res.thread) setActiveThread(res.thread);
+      setRejectOpen(false);
+      setRejectReason('');
+      await loadThreads();
+      toast.success(
+        res.refunded
+          ? `已拒诊，挂号费 ¥${Number(res.fee || 0).toFixed(2)} 已退回，邮件已告知患者`
+          : '已拒诊并邮件告知患者（未找到待退费挂号记录）',
+      );
+    } catch {
+      toast.error('拒诊失败，请稍后重试');
+    } finally {
+      setRejecting(false);
     }
   };
 
@@ -706,7 +748,18 @@ export default function OutpatientWorkstationPage() {
                         {activeThread.subject || '图文咨询'} · {activeThread.dept || '精神病学科'} · {formatTime(activeThread.createdAt)}
                       </div>
                     </div>
-                    <span className="rounded-full bg-slate-100 px-2.5 py-[2px] text-[12px] text-slate-600">{activeThread.status || '待回复'}</span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="rounded-full bg-slate-100 px-2.5 py-[2px] text-[12px] text-slate-600">{activeThread.status || '待回复'}</span>
+                      {(activeThread.status || '') !== '已拒诊' && (
+                        <button
+                          type="button"
+                          onClick={() => { setRejectReason(''); setRejectOpen(true); }}
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1 text-[12.5px] text-rose-600 hover:bg-rose-100"
+                        >
+                          拒诊患者
+                        </button>
+                      )}
+                    </div>
                   </div>
                   {notifyStatus ? (
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-100 bg-[#f7fbfa] px-4 py-1.5 text-[11.5px] text-slate-500">
@@ -766,6 +819,7 @@ export default function OutpatientWorkstationPage() {
                         </div>
                       );
                     })}
+                    <div ref={chatEndRef} />
                   </div>
                   <div className="border-t border-slate-200 px-3 py-2">
                     <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -840,6 +894,44 @@ export default function OutpatientWorkstationPage() {
             </section>
           </div>
         )}
+
+        {rejectOpen ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+            <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+              <div className="text-[15.5px] font-semibold text-slate-800">拒诊患者</div>
+              <div className="mt-1 text-[12.5px] leading-[1.7] text-slate-500">
+                拒诊后该患者本次图文咨询结束，对应挂号记录置为「已退号」并全额退费，同时自动发送邮件告知患者拒诊原因与退款说明。
+              </div>
+              <div className="mt-3">
+                <div className="mb-1 text-[12.5px] text-slate-600">拒诊原因（会写进邮件告知患者）</div>
+                <textarea
+                  value={rejectReason}
+                  onChange={(event) => setRejectReason(event.target.value)}
+                  rows={3}
+                  placeholder="例如：本次症状需面诊评估，线上无法安全接诊，建议到院就诊。"
+                  className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none focus:border-rose-400"
+                />
+              </div>
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRejectOpen(false)}
+                  className="rounded-lg border border-slate-300 px-3.5 py-1.5 text-[13px] text-slate-600"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void submitReject()}
+                  disabled={rejecting}
+                  className="rounded-lg bg-rose-600 px-4 py-1.5 text-[13px] text-white hover:bg-rose-700 disabled:opacity-60"
+                >
+                  {rejecting ? '处理中…' : '确认拒诊并退费'}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         <ConsultOrderComposer
           open={Boolean(orderKind)}

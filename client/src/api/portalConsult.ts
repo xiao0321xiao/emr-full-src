@@ -71,3 +71,12 @@ export async function getReplyNotifyStatus(params: { patientNo?: string; patient
   const res = await http.get('/api/portal/notify-status', { params });
   return res.data;
 }
+
+/** 医生拒诊：置为已拒诊、退号退费，并发邮件告知患者 */
+export async function rejectConsultThread(
+  id: string,
+  payload: { reason?: string; doctorName?: string; refundFee?: boolean } = {},
+): Promise<{ thread: ConsultThread | null; refunded: boolean; fee: number; regNo: string }> {
+  const res = await http.post(`/api/portal/consult-threads/${encodeURIComponent(id)}/reject`, payload);
+  return res.data;
+}

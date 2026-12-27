@@ -1,6 +1,6 @@
 import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { appSettings, patientMaster } from '@server/database/schema';
 import { MailService } from '../mail/mail.service';
 
@@ -43,6 +43,10 @@ export interface PortalConsultThread {
   updatedAt?: string;
   reply?: string;
   messages: PortalConsultMessage[];
+  /** 医生拒诊：拒诊时间、原因、退款状态 */
+  rejectedAt?: string;
+  rejectReason?: string;
+  refundStatus?: string;
 }
 
 const STORAGE_KEY = 'portal_service_requests';
@@ -153,8 +157,8 @@ export class PortalService {
     return `
       <div style="font-family: Arial, 'Microsoft YaHei', sans-serif; max-width: 580px; margin: 0 auto; color: #222; font-size: 14px; line-height: 1.9;">
         <div style="border-bottom: 2px solid #1fac93; padding-bottom: 10px; margin-bottom: 18px;">
-          <div style="font-size: 17px; font-weight: bold;">奶龙国奶蛙市第一人民医院</div>
-          <div style="font-size: 11px; color: #888; letter-spacing: 1px;">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>
+          <div style="font-size: 17px; font-weight: bold; letter-spacing: 5px;">奶龙国奶蛙市第一人民医院</div>
+          <div style="font-size: 9px; color: #888; letter-spacing: 0.6px; white-space: nowrap;">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>
         </div>
         <p>${safeName}，您好：</p>
         <p>您在<b>${sceneText}</b>中提交的「${safeSubject}」，<b>${safeDoctor}</b> 已回复，请及时查看消息。</p>
@@ -506,5 +510,180 @@ export class PortalService {
       });
     }
     return next;
+  }
+
+  /* ============ 拒诊患者：退号退费 + 邮件告知 ============ */
+
+  /** 拒诊邮件：说明拒诊原因、退费到账方式，附患者端入口 */
+  private buildRejectEmailHtml(params: {
+    patientName: string;
+    doctorName: string;
+    subject: string;
+    reason: string;
+    refundText: string;
+  }): string {
+    const link = `${PORTAL_PUBLIC_BASE}/patient`;
+    const safeName = (params.patientName || '您好').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeDoctor = (params.doctorName || '接诊医生').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeSubject = (params.subject || '图文咨询').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    const safeReason = (params.reason || '不符合线上接诊条件').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br />');
+    const safeRefund = (params.refundText || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+    return `
+      <div style="font-family: Arial, 'Microsoft YaHei', sans-serif; max-width: 580px; margin: 0 auto; color: #222; font-size: 14px; line-height: 1.9;">
+        <div style="border-bottom: 2px solid #1fac93; padding-bottom: 10px; margin-bottom: 18px;">
+          <div style="font-size: 17px; font-weight: bold; letter-spacing: 5px;">奶龙国奶蛙市第一人民医院</div>
+          <div style="font-size: 9px; color: #888; letter-spacing: 0.6px; white-space: nowrap;">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>
+        </div>
+        <p>${safeName}，您好：</p>
+        <p>您在<b>图文咨询</b>中提交的「${safeSubject}」，经 <b>${safeDoctor}</b> 评估后<b>暂不适合线上接诊</b>，本次咨询已由医生拒诊，挂号费用<b>全额退回</b>。</p>
+        <div style="background: #fff7f5; border-left: 4px solid #e0734f; padding: 12px 14px; margin: 14px 0; border-radius: 4px;">
+          <div style="font-size: 12px; color: #8a6a60; margin-bottom: 6px;">拒诊原因</div>
+          <div style="font-size: 14px; color: #1a1a1a;">${safeReason}</div>
+        </div>
+        <div style="background: #f5fbf9; border-left: 4px solid #1fac93; padding: 12px 14px; margin: 14px 0; border-radius: 4px;">
+          <div style="font-size: 12px; color: #6b7c76; margin-bottom: 6px;">退款说明</div>
+          <div style="font-size: 14px; color: #1a1a1a;">${safeRefund}</div>
+        </div>
+        <p>如病情需要，请到院现场就诊或重新预约挂号；如有疑问可在患者端「在线咨询」留言。</p>
+        <p style="margin: 22px 0;">
+          <a href="${link}" style="display: inline-block; background: #1fac93; color: #fff; text-decoration: none; padding: 10px 22px; border-radius: 6px; font-size: 14px;">进入患者端查看</a>
+        </p>
+        <p style="font-size: 12px; color: #888;">若按钮无法点击，请复制链接在浏览器打开：<br />${link}</p>
+        <p style="font-size: 12px; color: #888; margin-top: 18px;">本邮件由系统自动发送，请勿直接回复。</p>
+      </div>
+    `;
+  }
+
+  /** 找到该患者待就诊的挂号记录（优先同名+同科室/同医生，取最新一条） */
+  private async findRegistrationForRefund(params: {
+    patientNo?: string;
+    patientName?: string;
+    dept?: string;
+    doctorName?: string;
+  }): Promise<Record<string, unknown> | null> {
+    const rows = await this.db
+      .select({ settingKey: appSettings.settingKey, settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(sql`${appSettings.settingKey} LIKE ${'his_registration:%'}`);
+    const name = String(params.patientName || '').trim();
+    const no = String(params.patientNo || '').trim();
+    const candidates = rows
+      .map((row) => {
+        try {
+          return { key: row.settingKey, record: JSON.parse(row.settingValue) as Record<string, unknown> };
+        } catch {
+          return null;
+        }
+      })
+      .filter((item): item is { key: string; record: Record<string, unknown> } => Boolean(item))
+      .filter((item) => {
+        const st = String(item.record.status ?? '');
+        if (!['已挂号', '待就诊', '待支付'].includes(st)) return false;
+        const rNo = String(item.record.patientNo ?? '').trim();
+        const rName = String(item.record.patientName ?? '').trim();
+        if (no && rNo) return rNo === no;
+        return Boolean(name) && rName === name;
+      })
+      .sort((a, b) => String(b.record.regTime ?? '').localeCompare(String(a.record.regTime ?? '')));
+    if (candidates.length === 0) return null;
+    const dept = String(params.dept || '').trim();
+    const doctor = String(params.doctorName || '').trim();
+    const sameDept = candidates.find((item) => (!dept || String(item.record.department ?? '') === dept) && (!doctor || String(item.record.doctor ?? '') === doctor));
+    const picked = sameDept || candidates[0];
+    return { ...picked.record, __settingKey: picked.key };
+  }
+
+  /** 医生拒诊：会话置为已拒诊、退号退费、邮件告知患者 */
+  async rejectConsultThread(
+    id: string,
+    dto: { reason?: string; doctorName?: string; refundFee?: boolean } = {},
+  ): Promise<{ thread: PortalConsultThread | null; refunded: boolean; fee: number; regNo: string }> {
+    const list = await this.readStore<PortalConsultThread>(CONSULT_KEY);
+    const idx = list.findIndex((item) => String(item.id) === String(id));
+    if (idx < 0) return { thread: null, refunded: false, fee: 0, regNo: '' };
+    const current = list[idx];
+    const at = new Date().toISOString();
+    const reason = String(dto.reason || '').trim() || '经医生评估，本次线上图文咨询暂不适合接诊，建议到院现场就诊';
+    const doctorName = String(dto.doctorName || current.doctorName || '').trim();
+
+    /* 退号退费：把对应的挂号记录置为已退号，并记录退款时间与原因 */
+    let fee = 0;
+    let regNo = '';
+    let refunded = false;
+    if (dto.refundFee !== false) {
+      const reg = await this.findRegistrationForRefund({
+        patientNo: current.patientNo,
+        patientName: current.patientName,
+        dept: current.dept,
+        doctorName,
+      });
+      if (reg) {
+        const key = String(reg.__settingKey || '');
+        const record: Record<string, unknown> = { ...reg };
+        delete record.__settingKey;
+        fee = Number(record.fee ?? record.regFee ?? record.amount ?? 0) || 0;
+        regNo = String(record.regNo ?? '');
+        record.status = '已退号';
+        record.refundedAt = at;
+        record.refundReason = reason;
+        record.refundAmount = fee;
+        record.refundSource = '医生拒诊';
+        if (key) {
+          await this.db
+            .update(appSettings)
+            .set({ settingValue: JSON.stringify(record) })
+            .where(eq(appSettings.settingKey, key));
+          refunded = true;
+        }
+      }
+    }
+
+    const refundText = refunded
+      ? `本次挂号费 ¥${fee.toFixed(2)}（挂号单 ${regNo}）已全额退回原支付渠道，通常 1-3 个工作日到账。`
+      : '本次未查询到待退费挂号记录；如已缴费，请联系挂号处核对后退回。';
+    const messages = Array.isArray(current.messages) ? current.messages.slice() : [];
+    messages.push({
+      id: `msg_${Date.now()}_${messages.length + 1}`,
+      sender: 'doctor',
+      senderName: doctorName || '接诊医生',
+      text: `【拒诊通知】${reason}
+${refundText}`,
+      at,
+    });
+    const next: PortalConsultThread = {
+      ...current,
+      messages,
+      updatedAt: at,
+      status: '已拒诊',
+      rejectedAt: at,
+      rejectReason: reason,
+      refundStatus: refunded ? '已退费' : '未退费',
+    };
+    list[idx] = next;
+    await this.writeStore(CONSULT_KEY, list);
+
+    /* 邮件告知患者：拒诊原因 + 退款说明 */
+    try {
+      const to = (await this.resolveNotifyEmail({ patientNo: next.patientNo, patientName: next.patientName }))
+        || (await this.resolveFallbackNotifyEmail());
+      if (to) {
+        const result = await this.mailService.sendRawHtmlEmail({
+          to,
+          subject: `【拒诊通知】${doctorName || '接诊医生'} 未接诊您的图文咨询，挂号费已退回`,
+          html: this.buildRejectEmailHtml({
+            patientName: String(next.patientName || ''),
+            doctorName,
+            subject: String(next.subject || '图文咨询'),
+            reason,
+            refundText,
+          }),
+        });
+        if (!result.success) this.logger.warn(`拒诊邮件发送失败(${to}): ${result.error || '未知错误'}`);
+        await this.recordNotifyResult({ patientNo: next.patientNo, patientName: next.patientName }, { to, ok: result.success, error: result.error || '' });
+      }
+    } catch (err) {
+      this.logger.warn(`拒诊邮件通知异常: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    return { thread: next, refunded, fee, regNo };
   }
 }
