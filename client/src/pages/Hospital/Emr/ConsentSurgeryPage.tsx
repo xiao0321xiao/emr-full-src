@@ -684,21 +684,26 @@ export default function ConsentSurgeryPage() {
     const extraStyles = `
       .xy-seal-wrap {
         position: relative;
-        display: inline-block;
-        min-width: 50mm;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        width: 44mm;
+        min-width: 44mm;
+        height: 44mm;
         text-align: center;
-        padding: 4mm;
+        padding: 0;
+        margin: 0;
         break-inside: avoid;
-        page-break-inside: auto;
-        overflow: visible;
+        page-break-inside: avoid;
+        overflow: hidden;
       }
       .xy-seal-img {
         position: absolute;
         left: 50%;
         top: 50%;
         transform: translate(-50%, -50%);
-        width: 50mm;
-        height: 50mm;
+        width: 44mm;
+        height: 44mm;
         z-index: 0;
         opacity: 0.9;
         pointer-events: none;
