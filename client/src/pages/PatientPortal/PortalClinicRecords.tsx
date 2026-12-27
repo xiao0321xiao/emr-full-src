@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, FileText, Loader2, Printer, RefreshCw, Stethoscope } from 'lucide-react';
 import { listMyClinicRecords } from '@client/src/api/clinic';
 import type { ClinicRecord } from '@shared/api.interface';
@@ -44,13 +44,77 @@ const diagText = (record: ClinicRecord): string => {
   return list.length > 0 ? list.join('、') : '暂未填写诊断';
 };
 
+/** 底部弹层里的滚轮选择列（上下滑动选择，点击行也可直接选中） */
+const WheelColumn = ({
+  items,
+  value,
+  suffix,
+  onChange,
+}: {
+  items: number[];
+  value: number;
+  suffix: string;
+  onChange: (index: number) => void;
+}) => {
+  const ITEM_HEIGHT = 40;
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const index = Math.max(0, items.indexOf(value));
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el) return;
+    el.scrollTop = Math.max(0, items.indexOf(value)) * ITEM_HEIGHT;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const handleScroll = () => {
+    const el = listRef.current;
+    if (!el) return;
+    const next = Math.max(0, Math.min(items.length - 1, Math.round(el.scrollTop / ITEM_HEIGHT)));
+    if (items[next] !== undefined && items[next] !== value) onChange(next);
+  };
+
+  return (
+    <div className="relative flex-1">
+      <div
+        ref={listRef}
+        onScroll={handleScroll}
+        className="h-[220px] overflow-y-auto overflow-x-hidden py-[90px]"
+        style={{ scrollSnapType: 'y mandatory', scrollbarWidth: 'none' }}
+      >
+        {items.map((item, idx) => (
+          <button
+            key={item}
+            type="button"
+            onClick={() => {
+              onChange(idx);
+              const el = listRef.current;
+              if (el) el.scrollTo({ top: idx * ITEM_HEIGHT, behavior: 'smooth' });
+            }}
+            className="flex h-[40px] w-full items-center justify-center text-[16px]"
+            style={{
+              scrollSnapAlign: 'center',
+              color: idx === index ? '#1a1a1a' : '#b6bcbc',
+              fontWeight: idx === index ? 600 : 400,
+            }}
+          >
+            {item}{suffix}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+};
+
 /** 患者端「门诊病历」自助查询：只读查看医生开具的模拟门诊病历，可打印/存为 PDF */
 const PortalClinicRecords = ({ patient, onBack }: Props) => {
   const [records, setRecords] = useState<ClinicRecord[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [month, setMonth] = useState(currentMonth());
-  const [monthOpen, setMonthOpen] = useState(false);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const [pickerYear, setPickerYear] = useState(Number(currentMonth().slice(0, 4)));
+  const [pickerMonth, setPickerMonth] = useState(Number(currentMonth().slice(5, 7)));
   const [activeId, setActiveId] = useState('');
   const [printing, setPrinting] = useState(false);
 
@@ -93,6 +157,16 @@ const PortalClinicRecords = ({ patient, onBack }: Props) => {
     set.add(currentMonth());
     return Array.from(set).sort((a, b) => (a < b ? 1 : -1));
   }, [records]);
+
+  const monthList = useMemo(() => Array.from({ length: 12 }, (_, i) => i + 1), []);
+
+  const years = useMemo(() => {
+    const set = new Set<number>();
+    months.forEach((item) => set.add(Number(item.slice(0, 4))));
+    set.add(new Date().getFullYear());
+    set.add(pickerYear);
+    return Array.from(set).filter((item) => Number.isFinite(item) && item > 1900).sort((a, b) => b - a);
+  }, [months, pickerYear]);
 
   const monthRecords = useMemo(
     () => records.filter((item) => (monthOf(item.visitDate) || monthOf(item.createdAt)) === month),
@@ -229,31 +303,20 @@ const PortalClinicRecords = ({ patient, onBack }: Props) => {
           </div>
         </header>
 
-        <div className="relative">
+        <div>
           <button
             type="button"
-            onClick={() => setMonthOpen((prev) => !prev)}
+            onClick={() => {
+              setPickerYear(Number(month.slice(0, 4)));
+              setPickerMonth(Number(month.slice(5, 7)));
+              setPickerOpen(true);
+            }}
             className="flex h-[46px] w-full items-center justify-center gap-1.5 text-[16px] text-white"
             style={{ background: '#38cbb5' }}
           >
             {month.replace('-', '-')}
             <ChevronDown size={16} />
           </button>
-          {monthOpen && (
-            <div className="absolute left-0 right-0 top-[46px] z-30 max-h-[240px] overflow-y-auto border-b border-[#ececec] bg-white shadow-lg">
-              {months.map((item) => (
-                <button
-                  key={item}
-                  type="button"
-                  onClick={() => { setMonth(item); setMonthOpen(false); }}
-                  className="flex h-[44px] w-full items-center justify-center border-b border-[#f5f5f5] text-[15px]"
-                  style={{ color: item === month ? TEAL : '#333' }}
-                >
-                  {item}
-                </button>
-              ))}
-            </div>
-          )}
         </div>
 
         <div className="px-3 py-3">
@@ -301,6 +364,42 @@ const PortalClinicRecords = ({ patient, onBack }: Props) => {
           )}
         </div>
       </div>
+
+      {pickerOpen && (
+        <div className="fixed inset-0 z-[80] flex flex-col justify-end bg-black/35">
+          <div className="bg-white pb-[env(safe-area-inset-bottom)]">
+            <div className="flex h-[52px] items-center justify-between border-b border-[#eff0f0] px-4 text-[16px]">
+              <button type="button" onClick={() => setPickerOpen(false)} className="h-9 text-[#38cbb5]">取消</button>
+              <span className="text-[15px] text-[#333]">选择日期</span>
+              <button
+                type="button"
+                onClick={() => {
+                  setMonth(`${pickerYear}-${String(pickerMonth).padStart(2, '0')}`);
+                  setPickerOpen(false);
+                }}
+                className="h-9 text-[#38cbb5]"
+              >
+                确定
+              </button>
+            </div>
+            <div className="relative flex h-[220px] items-stretch">
+              <div className="pointer-events-none absolute left-0 right-0 top-1/2 h-[40px] -translate-y-1/2 border-y border-[#eef1f1] bg-[#f6fbfa]" />
+              <WheelColumn
+                items={years}
+                value={pickerYear}
+                suffix="年"
+                onChange={(index) => setPickerYear(Number(years[index]))}
+              />
+              <WheelColumn
+                items={monthList}
+                value={pickerMonth}
+                suffix="月"
+                onChange={(index) => setPickerMonth(Number(monthList[index]))}
+              />
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

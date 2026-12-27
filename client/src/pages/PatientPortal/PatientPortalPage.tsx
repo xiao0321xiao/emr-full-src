@@ -64,6 +64,7 @@ import icPay from '@client/src/assets/patient-portal/ic-pay.png';
 import icReport from '@client/src/assets/patient-portal/ic-report.png';
 import icInternet from '@client/src/assets/patient-portal/ic-internet.png';
 import icAddPatient from '@client/src/assets/patient-portal/ic-add-patient.png';
+import icClinicRecords from '@client/src/assets/patient-portal/portal-clinic-records.png';
 import icRecords from '@client/src/assets/patient-portal/ic-records.png';
 import icPayrecords from '@client/src/assets/patient-portal/ic-payrecords.png';
 import icClinical from '@client/src/assets/patient-portal/ic-clinical.png';
@@ -3805,7 +3806,7 @@ export default function PatientPortalPage() {
                   { label: '临床试验专区', image: icClinical, action: () => { setClinicalIntroOpen(true); setView('clinical-trials'); } },
                   { label: '排班查询', image: icSchedule, action: () => setView('schedule-dept') },
                   { label: '电子住院证', image: icCert, action: openCertificateList },
-                  { label: '门诊病历', icon: <FileText size={22} />, from: '#9fe3d7', to: '#1fac93', action: () => setView('clinic-records') },
+                  { label: '门诊病历', image: icClinicRecords, action: () => setView('clinic-records') },
                   { label: '自助量表检查', icon: <ClipboardList size={22} />, from: '#6fe0c2', to: '#1fac93', action: () => setView('self-scales') },
                   { label: '健康体检', image: icCheckup, action: () => setView('checkup-center') },
                   { label: '在线咨询', image: icConsult, action: () => setIhJumpConfirm('consult') },
