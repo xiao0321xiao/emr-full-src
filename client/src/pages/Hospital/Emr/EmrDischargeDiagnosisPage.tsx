@@ -199,6 +199,11 @@ function withSerialNumbers(value?: string): string {
     .join('\n');
 }
 
+/** 出院医嘱按原样输出：不自动分条、不加序号，只统一换行符，保留医生自己敲的排版 */
+function adviceAsTyped(value?: string): string {
+  return String(value ?? '').replace(/\r\n?/g, '\n').replace(/^\n+/, '').replace(/\s+$/, '');
+}
+
 /** 诊断文本与 ICD 字典匹配结果缓存，避免每帧重复全表扫描 */
 const icdLookupCache = new Map<string, string | undefined>();
 
@@ -612,7 +617,7 @@ export default function EmrDischargeDiagnosisPage() {
     <tr>
       <td colspan="10" class="dx-body-cell">
         <div class="dx-line">出院诊断：${escapePrintHtml(withSerialNumbersAndIcd(form.diagnosis, icdCodeMap, showIcd))}</div>
-        <div class="dx-line" style="margin-top:1.2mm;">出院医嘱：${escapePrintHtml(withSerialNumbers(form.advice))}</div>
+        <div class="dx-line" style="margin-top:1.2mm;">出院医嘱：${escapePrintHtml(adviceAsTyped(form.advice))}</div>
       </td>
     </tr>
     <tr class="dx-sign-row">
@@ -930,7 +935,7 @@ export default function EmrDischargeDiagnosisPage() {
                     <div className="mt-[4px] flex items-start gap-0">
                       <span className="shrink-0 pt-[1px]">出院医嘱：</span>
                       {preview ? (
-                        <span className="min-w-0 flex-1 whitespace-pre-wrap">{withSerialNumbers(form.advice)}</span>
+                        <span className="min-w-0 flex-1 whitespace-pre-wrap">{adviceAsTyped(form.advice)}</span>
                       ) : (
                         <>
                           <textarea value={form.advice} onChange={(e) => update('advice', e.target.value)} rows={1} onInput={(e) => { const t = e.currentTarget; t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px`; }} className="min-h-[26px] min-w-0 flex-1 resize-none overflow-hidden bg-transparent px-1 text-[14px] leading-[1.9] outline-none" />
