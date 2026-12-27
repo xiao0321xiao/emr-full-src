@@ -49,6 +49,7 @@ const BOOK_SPLIT_OVERRIDES: Record<string, string> = (() => {
 const PIN_TEMPLATE_IDS = [1000, 1001, 1002, 1003, 1004, 1005, 1006, 1007, 1008, 1010, 1011, 1012, 1013, 1014, 1015, 1016];
 /* 置顶文书下的二级文件夹：这 16 份本院自排的同意书统一收进这个文件夹 */
 const CONSENT_FOLDER_CAT = '知情同意书（湘雅二医院同款）';
+const INPATIENT_TALK_FOLDER_CAT = '住院病案（湘雅二医院同款）';
 /* 新建文书时的默认首行缩进：按锚点句定位到那一段，模板里的 text-indent 内核不认，必须落到元素属性。
    只对新开的模板生效；已保存记录按存盘里的缩进标记显示，用户取消了缩进也不会被顶回来 */
 const NEW_DOC_DEFAULT_INDENTS = [
@@ -479,6 +480,8 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
      编辑器隐藏输入框失焦，用户连打几个数字只有第一个生效 */
   const nativeEditedRef = useRef('');
   const [nativeDocName, setNativeDocName] = useState('');
+  /* 每次打开文书都自增，强制画布整体重挂载：避免"标题换了、正文还是上一份" */
+  const [nativeDocEpoch, setNativeDocEpoch] = useState(0);
 /* 当前编辑器里是新开模板（false）还是打开的历史记录（true） */
   const [nativeIsRecord, setNativeIsRecord] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState('');
@@ -907,6 +910,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
         })
       : html;
     nativeEditedRef.current = filledHtml;
+    setNativeDocEpoch((n) => n + 1);
     setNativeHtml(filledHtml);
   };
 
@@ -928,6 +932,8 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
       /* 入院须知与入院宣教属于整册同意书内的连续内容，不再单独列出 */
       if (t.name === '入院须知与入院宣教') continue;
       if (typeof t.pin === 'number') continue;
+      /* 入院医患谈话记录归入「湘雅二医院同款文书 → 住院病案（湘雅二医院同款）」文件夹 */
+      if (Number(t.id) === 1100) continue;
       if (!map.has(t.cat)) {
         map.set(t.cat, []);
         order.push(t.cat);
@@ -944,6 +950,10 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
       items: Array<{ id: number; name: string }>;
       folders?: Array<{ cat: string; items: Array<{ id: number; name: string }> }>;
     }> = [];
+    /* 住院病案类里与湘雅二医院同款的那份空白文书（入院医患谈话记录），单列成一个二级文件夹 */
+    const talkFolderItems = docTemplates
+      .filter((t) => Number(t.id) === 1100)
+      .map((t) => ({ id: t.id, name: t.name }));
     if (pinned.length) {
       /* 置顶文书（第一组）保留在最上方；本院自排的同意书整组下移到第二组“湘雅二医院同款文书”，
          组内再套一个文件夹“知情同意书（湘雅二医院同款）” */
@@ -951,7 +961,10 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
       groups.push({
         cat: '湘雅二医院同款文书',
         items: [],
-        folders: [{ cat: CONSENT_FOLDER_CAT, items: pinned }],
+        folders: [
+          { cat: CONSENT_FOLDER_CAT, items: pinned },
+          ...(talkFolderItems.length ? [{ cat: INPATIENT_TALK_FOLDER_CAT, items: talkFolderItems }] : []),
+        ],
       });
     }
     for (const cat of [...head, ...ordered]) {
@@ -1147,6 +1160,8 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
       setNativeIsRecord(true);
       setNativeDocName(rec.templateName);
       nativeEditedRef.current = html;
+      /* 同一份文书名/同 id 再次打开历史记录时 key 不变，画布不会重挂载 */
+      setNativeDocEpoch((n) => n + 1);
     setNativeHtml(html);
       toast.success(`已打开：${rec.templateName}`);
     } catch (err) {
@@ -2630,7 +2645,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
                 }}
               >
                 <CanvasDocEditor
-                  key={`native-${nativeDocRef.current?.id ?? 'none'}-${nativeDocName ?? ''}`}
+                  key={`native-${nativeDocRef.current?.id ?? 'none'}-${nativeDocName ?? ''}-${nativeDocEpoch}`}
                   value={nativeHtml}
                   onChange={(html) => { nativeEditedRef.current = html; }}
                   docName={nativeDocName}

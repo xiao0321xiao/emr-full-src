@@ -4,6 +4,7 @@ import { P_OFFLABEL, P_ADMISSION } from './consent-offlabel';
 import { P_VOLUNTARY } from './consent-voluntary';
 import { P_VOLUNTARY2 } from './consent-voluntary2';
 import { RECORD_HOME_HTML } from './record-home-html';
+import { HOSPITAL_HEADER_SRC, DOC_RULE_SRC } from '@client/src/utils/hospital-assets';
 
 export interface DocField {
   key: string;
@@ -12370,25 +12371,49 @@ export const docTemplates: DocTemplate[] = [
     name: '入院医患谈话记录',
     desc: '入院时医患沟通谈话内容记录（空白文书，可直接编辑书写）',
     hideSectionTitles: true,
-    fields: [
-      { key: 'patientName', label: '患者姓名', type: 'text', span: 1, section: '基本信息' },
-      { key: 'gender', label: '性别', type: 'select', options: ['男', '女'], span: 1, section: '基本信息' },
-      { key: 'age', label: '年龄', type: 'text', span: 1, section: '基本信息' },
-      { key: 'inpatientNo', label: '住院号', type: 'text', span: 1, section: '基本信息' },
-      { key: 'department', label: '科室', type: 'department', span: 1, section: '基本信息' },
-      { key: 'bedNo', label: '床号', type: 'text', span: 1, section: '基本信息' },
-      { key: 'talkTime', label: '谈话时间', type: 'date', span: 1, section: '基本信息' },
-      { key: 'talkPlace', label: '谈话地点', type: 'text', span: 1, section: '基本信息' },
-    ],
-    fixedHtml: [
-      CH('谈话内容'),
-      CP('　'), CP('　'), CP('　'), CP('　'), CP('　'), CP('　'), CP('　'), CP('　'),
-      CP('　'), CP('　'), CP('　'), CP('　'), CP('　'), CP('　'),
-      CH('医师意见'),
-      CP('　'), CP('　'),
-      CP('医师签名：＿＿＿＿＿＿＿＿　　患者/家属签名：＿＿＿＿＿＿＿＿　　与患者关系：＿＿＿＿＿＿', false),
-      CP('谈话时间：＿＿＿＿年＿＿月＿＿日　　　　　　　　记录医师：＿＿＿＿＿＿＿＿', false),
-    ].join(''),
+    /* 患者信息栏由 canvasInpatientInfo 按当前就诊人自动带出，这里不再重复配置字段 */
+    fields: [],
+    barePage: true,
+    /* 用户样张版式：内嵌内核快照（CDEJSON）。标题居中、一二三首行缩进两字、段间留空行、
+       患者意见加粗；姓名/性别/年龄、住院号/病区/床号由 fillPatientInSnapshot 自动回填 */
+    fixedHtml: (() => {
+      const toB64 = (str: string) => btoa(encodeURIComponent(str));
+      const TALK_SIZE = { size: 16 };
+      const TALK_BOLD = { size: 16, bold: true };
+      const TALK_BLANK = '\n';
+      const mainRaw: any[] = [
+        { type: 'image', value: HOSPITAL_HEADER_SRC, width: 540, height: 67 },
+        { value: '\n入院医患谈话记录\n', style: { size: 20, bold: true, rowFlex: 'center' } },
+        { value: '姓名：　　　　　　　　　　性别：　　　　　　　　年龄：\n', style: TALK_SIZE },
+        { value: '住院号：　　　　　　　　　病区：　　　　　　　　床号：\n', style: TALK_SIZE },
+        { type: 'image', value: DOC_RULE_SRC, width: 680, height: 2 },
+        { value: '\n　　一、入院初步诊断：\n', style: TALK_BOLD },
+        { value: TALK_BLANK, style: TALK_SIZE },
+        { value: '　　二、初步诊疗计划：\n', style: TALK_BOLD },
+        { value: TALK_BLANK, style: TALK_SIZE },
+        { value: '　　三、住院期间病情的几种可能变化：\n', style: TALK_BOLD },
+        { value: '好转，加重等。\n', style: TALK_SIZE },
+        { value: '四、限于医疗技术水平发展现状，目前还有许多疾病是医务人员难以解决或无法治愈的，即使医务人员尽了最大的努力，治疗效果未必令人满意。因此，不论治疗结果如何，都请相信和理解医院。若有疑虑，应谋求正常途径协商解决或通过法律手段解决医疗争议，决不聚众闹事，不围攻医务人员，不妨碍医院的正常医疗秩序、其它病友的治疗。否则，将承担后果及法律责任。\n', style: TALK_SIZE },
+        { value: TALK_BLANK, style: TALK_SIZE },
+        { value: '患者或法定代理人意见：\n', style: TALK_BOLD },
+        { value: TALK_BLANK, style: TALK_SIZE },
+        { value: '　　我们已逐条详细阅读以上告知内容，并得到医师通俗、详细、具体、明确的解释，已充分清楚和理解以上各点，同意配合医院，接受诊断和治疗。\n', style: TALK_SIZE },
+        { value: TALK_BLANK, style: TALK_SIZE },
+        { value: '患者或法定代理人签字：　　　　　　　　医师签字：\n', style: TALK_SIZE },
+        { value: '与患者本人关系：　　　　　　　　　　　谈话地点：医生办公室\n', style: TALK_SIZE },
+        { value: '　　　　年　　月　　日　　时　　分　　　　　　　　　年　　月　　日　　时　　分\n', style: TALK_SIZE },
+        { value: TALK_BLANK, style: TALK_SIZE },
+        { value: TALK_BLANK, style: TALK_SIZE },
+      ];
+      const main = mainRaw.map((el: any) => {
+        if (el.type === 'image') return el;
+        const { style, ...rest } = el;
+        return { color: 'rgb(0, 0, 0)', italic: false, ...(style || {}), ...rest };
+      });
+      return '<!--CDEJSON:' + toB64(JSON.stringify({ header: [], main, footer: [], graffiti: [] })) + '-->';
+    })(),
+
+
   },
   /* 单页版：整册 16 页正文拆成 16 份独立文书，每份天然只占一页 A4，
      互不挤压、可单独编辑打印；合并册保留作合订用。 */

@@ -7576,6 +7576,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
         initialDept={ihEntryDept}
         onOpenHome={() => setView('home')}
         onOpenPreparations={() => setView('preparations')}
+        onOpenPayments={() => setView('payments')}
       />
     );
   }
