@@ -1,4 +1,5 @@
 import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
+import { normalizeClinicRecord } from '@client/src/api/clinic';
 
 const http = axiosForBackend;
 
@@ -154,6 +155,17 @@ export interface PortalServiceRequestRecord {
 export async function listPortalServiceRequests(params: { patientName?: string } = {}): Promise<PortalServiceRequestRecord[]> {
   const res = await http.get('/api/portal/service-requests', { params });
   return Array.isArray(res.data) ? res.data : [];
+}
+
+/**
+ * 患者端门诊病历查询：走患者端专用接口，按就诊人姓名取医生开具的病历。
+ * 不能用 /api/clinic/records/mine——那接口按开单医生 userId 过滤，患者登录后永远是空。
+ */
+export async function listPortalClinicRecords(params: { name: string; idCard?: string }): Promise<{ items: any[]; total: number }> {
+  const res = await http.get('/api/patient-portal/clinic-records', { params });
+  const data = res.data || {};
+  const items = (Array.isArray(data.items) ? data.items : []).map((item: unknown) => normalizeClinicRecord(item));
+  return { items, total: Number(data.total) || items.length };
 }
 
 export async function createPortalServiceRequest(payload: {

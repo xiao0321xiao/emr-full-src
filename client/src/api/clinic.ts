@@ -55,7 +55,7 @@ const SNAKE_TO_CAMEL: Array<[string, string]> = [
   ['updatedAt', 'updated_at'],
 ];
 
-function normalizeClinicRecord<T>(raw: T): T {
+export function normalizeClinicRecord<T>(raw: T): T {
   if (!raw || typeof raw !== 'object') return raw;
   const source = raw as Record<string, unknown>;
   const out: Record<string, unknown> = { ...source };

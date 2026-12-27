@@ -352,6 +352,27 @@ export class ClinicService {
     );
   }
 
+  /**
+   * 患者端只读查询：按姓名取本人门诊病历。
+   * 患者端账号和医生端不是同一个登录账号，listByUser 会按 userId 过滤，
+   * 导致医生开好的病历在患者端永远查不到；这里按姓名精确匹配，不按开单医生过滤。
+   */
+  async listByPatientName(params: {
+    patientName: string;
+    limit?: number;
+  }): Promise<ClinicRecord[]> {
+    const name = String(params.patientName || '').trim();
+    if (!name) return [];
+    const take = Math.min(200, Math.max(1, Number(params.limit) || 100));
+    const rows = await this.db
+      .select()
+      .from(clinicRecords)
+      .where(eq(clinicRecords.patientName, name))
+      .orderBy(desc(clinicRecords.createdAt))
+      .limit(take);
+    return rows.map((r) => this.mapRow(r));
+  }
+
   async listByUser(
     userId: string,
     params: ClinicRecordListParams,
