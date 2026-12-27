@@ -215,6 +215,9 @@ const SELF_ORDER_NOTICE: string[] = [
   '7、就诊信息：请如实填写症状、既往病史等，提供或上传本院或者外院相关病历资料图片。',
 ];
 
+/* 单次图文咨询默认可发送条数，医生可赠送叠加 */
+const DEFAULT_CONSULT_LIMIT = 20;
+
 const SERVICE_META: Record<IhService, { label: string; tip: string }> = {  consult: { label: '图文咨询', tip: '向医生发送图文消息，医生在 24 小时内回复' },
   followup: { label: '图文复诊', tip: '需 3 个月内在本院同一科室有线下就诊记录' },
   video: { label: '视频问诊', tip: '医生确认接诊后，按约定时间进入视频诊室' },
@@ -1266,7 +1269,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       ? '该对话已结束'
       : expired
         ? `本次咨询已超过 ${CONSULT_VALID_HOURS} 小时有效期，对话已结束`
-        : `已发送 ${sentCount} 条 · 本次咨询发送条数不限`;
+        : `已发送 ${sentCount} 条 · 剩余 ${Math.max(0, (Number((activeThread as any).messageLimit) > 0 ? Number((activeThread as any).messageLimit) : DEFAULT_CONSULT_LIMIT) - sentCount)} 条（用完可由医生赠送）`;
     const sendChat = async () => {
       const text = chatText.trim();
       const hasMedia = chatImages.length > 0 || chatVideos.length > 0;
