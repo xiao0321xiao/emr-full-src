@@ -12363,6 +12363,33 @@ export const docTemplates: DocTemplate[] = [
     fields: [],
     hidden: true,
   },
+  {
+    /* 入院医患谈话记录：空白文书，由医师在编辑器内直接书写 */
+    id: 1100,
+    cat: '住院病案',
+    name: '入院医患谈话记录',
+    desc: '入院时医患沟通谈话内容记录（空白文书，可直接编辑书写）',
+    hideSectionTitles: true,
+    fields: [
+      { key: 'patientName', label: '患者姓名', type: 'text', span: 1, section: '基本信息' },
+      { key: 'gender', label: '性别', type: 'select', options: ['男', '女'], span: 1, section: '基本信息' },
+      { key: 'age', label: '年龄', type: 'text', span: 1, section: '基本信息' },
+      { key: 'inpatientNo', label: '住院号', type: 'text', span: 1, section: '基本信息' },
+      { key: 'department', label: '科室', type: 'department', span: 1, section: '基本信息' },
+      { key: 'bedNo', label: '床号', type: 'text', span: 1, section: '基本信息' },
+      { key: 'talkTime', label: '谈话时间', type: 'date', span: 1, section: '基本信息' },
+      { key: 'talkPlace', label: '谈话地点', type: 'text', span: 1, section: '基本信息' },
+    ],
+    fixedHtml: [
+      CH('谈话内容'),
+      CP('　'), CP('　'), CP('　'), CP('　'), CP('　'), CP('　'), CP('　'), CP('　'),
+      CP('　'), CP('　'), CP('　'), CP('　'), CP('　'), CP('　'),
+      CH('医师意见'),
+      CP('　'), CP('　'),
+      CP('医师签名：＿＿＿＿＿＿＿＿　　患者/家属签名：＿＿＿＿＿＿＿＿　　与患者关系：＿＿＿＿＿＿', false),
+      CP('谈话时间：＿＿＿＿年＿＿月＿＿日　　　　　　　　记录医师：＿＿＿＿＿＿＿＿', false),
+    ].join(''),
+  },
   /* 单页版：整册 16 页正文拆成 16 份独立文书，每份天然只占一页 A4，
      互不挤压、可单独编辑打印；合并册保留作合订用。 */
 ];

@@ -479,6 +479,8 @@ export async function listExamRequests(params?: {
   requestType?: string;
   status?: string;
   inpatientId?: string;
+  billingStatus?: string;
+  patientName?: string;
 }): Promise<HisExamRequest[]> {
   const res = await axiosForBackend.get('/api/his/exam-requests', { params });
   return res.data;

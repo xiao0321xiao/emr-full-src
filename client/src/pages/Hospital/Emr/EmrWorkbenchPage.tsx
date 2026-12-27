@@ -2360,7 +2360,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
                                   }}
                                 >
                                   <FileText size={12} style={{ flexShrink: 0, color: '#a0aec0' }} />
-                                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  <span style={{ flex: 1, minWidth: 0, whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.35, padding: '1px 0' }}>
                                     {tpl.name}
                                   </span>
                                 </button>
@@ -2393,7 +2393,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
                                       <ChevronRight size={12} style={{ color: '#909399' }} />
                                     )}
                                     <FolderOpen size={13} style={{ flexShrink: 0, color: '#c58b2a' }} />
-                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                    <span style={{ flex: 1, minWidth: 0, whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.35, padding: '1px 0' }}>
                                       {folder.cat}
                                     </span>
                                     <span
@@ -2418,7 +2418,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
                                           style={{
                                             width: '100%',
                                             display: 'flex',
-                                            alignItems: 'center',
+                                            alignItems: 'flex-start',
                                             gap: '6px',
                                             padding: '6px 10px 6px 6px',
                                             fontSize: '12.5px',
@@ -2431,7 +2431,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
                                           }}
                                         >
                                           <FileText size={12} style={{ flexShrink: 0, color: '#a0aec0' }} />
-                                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                          <span style={{ flex: 1, minWidth: 0, whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.35, padding: '1px 0' }}>
                                             {tpl.name}
                                           </span>
                                         </button>
