@@ -165,3 +165,27 @@ export async function replyPortalServiceRequest(id: string, payload: { reply?: s
   return res.data;
 }
 
+
+/** 会话状态：账号被停用/删除时返回 disabled，患者端据此立即踢出并弹窗 */
+export async function getAccountSessionState(
+  accountId: string,
+): Promise<{ exists: boolean; status: 'active' | 'disabled'; message: string }> {
+  const res = await http.get(`/api/patient-portal/accounts/${encodeURIComponent(accountId)}/session-state`);
+  return res.data;
+}
+
+/* 任何接口返回「账号已停用」类 403 时，广播事件，患者端立即整站拦截 */
+if (!(http as unknown as { __portalDisabledHooked?: boolean }).__portalDisabledHooked) {
+  (http as unknown as { __portalDisabledHooked?: boolean }).__portalDisabledHooked = true;
+  http.interceptors.response.use(
+    (response) => response,
+    (error: { response?: { status?: number; data?: { error?: { message?: string } } } }) => {
+      const status = error?.response?.status;
+      const message = String(error?.response?.data?.error?.message || '');
+      if (status === 403 && /停用|禁用/.test(message)) {
+        window.dispatchEvent(new CustomEvent('portal-account-disabled', { detail: { message: '你的账号因违规已被停用' } }));
+      }
+      return Promise.reject(error);
+    },
+  );
+}

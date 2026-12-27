@@ -477,6 +477,17 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
     return { success: true, account: this.mask(account), patient: this.toPatientPayload(patient), patients: await this.boundPatients(account) };
   }
 
+  /** 会话状态：供患者端轮询，账号被停用即返回 disabled，前端立刻踢出 */
+  async getAccountSessionState(id: string): Promise<{ exists: boolean; status: 'active' | 'disabled'; message: string }> {
+    const accounts = await this.readAll();
+    const account = accounts.find((item) => String(item.id) === String(id));
+    if (!account) return { exists: false, status: 'disabled', message: '该账号不存在或已被删除' };
+    if (account.status === 'disabled') {
+      return { exists: true, status: 'disabled', message: '你的账号因违规已被停用' };
+    }
+    return { exists: true, status: 'active', message: '' };
+  }
+
   async list() {
     const accounts = await this.readAll();
     const items = [];

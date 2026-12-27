@@ -320,6 +320,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
 
   /* ---------- 互联网医院内部路由：每页一个 #/patient/internet-hospital/<view> ---------- */
   const ihViewRef = useRef<IhView>(view);
+  /* 对话页底部锚点：进入会话 / 收发消息后必须停在最新一条 */
+  const chatBottomRef = useRef<HTMLDivElement | null>(null);
   ihViewRef.current = view;
   const ihDepthRef = useRef(0);
   const setView = useCallback((next: IhView) => {
@@ -419,19 +421,37 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     window.setTimeout(() => setToast(''), 2200);
   };
 
-  /* 进入对话/收到新消息时停在最新一条，别让患者每次都要往下翻 */
+  /* 进入对话/收到新消息时停在最新一条：外层容器可能才是滚动容器，逐级推到底并保持校正到高度稳定 */
   useEffect(() => {
     if (view !== 'chat') return undefined;
     const toBottom = () => {
+      const anchor = chatBottomRef.current;
+      if (!anchor) return;
+      anchor.scrollIntoView({ block: 'end' });
+      let node: HTMLElement | null = anchor.parentElement;
+      while (node && node !== document.body) {
+        if (node.scrollHeight > node.clientHeight + 4) node.scrollTop = node.scrollHeight;
+        node = node.parentElement;
+      }
+      const scroller = document.scrollingElement as HTMLElement | null;
+      if (scroller && scroller.scrollHeight > scroller.clientHeight + 4) scroller.scrollTop = scroller.scrollHeight;
       window.scrollTo(0, Math.max(document.body.scrollHeight, document.documentElement.scrollHeight));
     };
+    let last = -1;
+    let same = 0;
+    let ticks = 0;
+    const timer = window.setInterval(() => {
+      toBottom();
+      const anchor = chatBottomRef.current;
+      const height = anchor && anchor.parentElement ? anchor.parentElement.scrollHeight : 0;
+      ticks += 1;
+      if (height === last) same += 1;
+      else same = 0;
+      last = height;
+      if ((same >= 3 && ticks > 6) || ticks >= 25) window.clearInterval(timer);
+    }, 60);
     toBottom();
-    const raf = window.requestAnimationFrame(toBottom);
-    const timers = [60, 200, 500].map((ms) => window.setTimeout(toBottom, ms));
-    return () => {
-      window.cancelAnimationFrame(raf);
-      timers.forEach((timer) => window.clearTimeout(timer));
-    };
+    return () => window.clearInterval(timer);
   }, [view, activeThread?.id, activeThread?.messages?.length]);
 
   /* 就诊记录 / 对话页轮询会话：医生在门诊工作站回复后，患者端 5 秒内可见 */
@@ -1236,6 +1256,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                 </div>
               );
             })}
+            <div ref={chatBottomRef} />
           </div>
           <div className="sticky bottom-0 bg-white px-3 py-2" style={{ borderTop: '1px solid #eceff2' }}>
             <div className="mb-1.5 text-center" style={{ fontSize: 11.5, color: canSend ? '#8a94a6' : '#d0453f' }}>{quotaText}</div>
