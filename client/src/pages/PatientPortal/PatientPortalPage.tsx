@@ -85,8 +85,8 @@ import {
   PortalCopyRecordsPage,
   PortalFeedbackPage,
   PortalNoticePage,
-  PortalPreparationsPage,
 } from './PortalExtraPages';
+import { PortalPreparationsFlow } from './PortalPreparationPages';
 import InvoiceVerifyPage from './InvoiceVerifyPage';
 import { buildPortalInvoices, encodeInvoicePayload, type PortalInvoice } from './invoice-builder';
 import labWatermark from '@client/src/assets/patient-portal/lab-watermark.png';
@@ -1428,6 +1428,8 @@ export default function PatientPortalPage() {
   const [ihEntryService, setIhEntryService] = useState<'consult' | 'followup' | 'video' | 'home'>('home');
   /* 底部「就诊记录」直接进互联网医院的就诊记录整页，其它入口保持各自默认页 */
   const [ihEntryView, setIhEntryView] = useState<'records' | 'mine' | undefined>(undefined);
+  /* 从「医院制剂-医师处方」进来时直接落到该科室的科室页 */
+  const [ihEntryDept, setIhEntryDept] = useState<string | undefined>(undefined);
   /* 每次从患者端入口进入互联网医院时递增，用于重置专区内页（否则会停在上次停留的「我的」） */
   const [ihEntrySeq, setIhEntrySeq] = useState(0);
   /* 底部「就诊记录」统一落到互联网医院的就诊记录整页（线上问诊/视频诊疗/团队问诊/退号记录） */
@@ -7557,6 +7559,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
         onOpenPrescriptions={() => openPrescriptions('internet-hospital')}
         initialService={ihEntryService === 'home' ? undefined : ihEntryService}
         initialView={ihEntryView}
+        initialDept={ihEntryDept}
         onOpenHome={() => setView('home')}
         onOpenPreparations={() => setView('preparations')}
       />
@@ -7588,9 +7591,16 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
 
   if (view === 'preparations') {
     return (
-      <PortalPreparationsPage
-        onBack={() => goBack('internet-hospital')}
-        onPick={(group) => setToast(`${group.title}：挂号费 ${group.fee} 元`)}
+      <PortalPreparationsFlow
+        patient={patient ? { name: patient.name, patientNo: patient.patientNo, gender: patient.gender, age: patient.age } : null}
+        onBack={() => setView('internet-hospital')}
+        onDoctorVisit={() => {
+          setIhEntryDept('全科医学科');
+          setIhEntryView(undefined);
+          setIhEntryService('consult');
+          setIhEntrySeq((n) => n + 1);
+          setView('internet-hospital');
+        }}
       />
     );
   }
