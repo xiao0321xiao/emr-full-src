@@ -299,10 +299,13 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const [activeThread, setActiveThread] = useState<ConsultThread | null>(null);
   const [chatText, setChatText] = useState('');
   const [chatSending, setChatSending] = useState(false);
-  const [chatImage, setChatImage] = useState('');
   /* 批量发送：图片最多 9 张，视频最多 3 个（单文件建议 ≤ 20MB） */
   const [chatImages, setChatImages] = useState<string[]>([]);
   const [chatVideos, setChatVideos] = useState<string[]>([]);
+  /* 一次性发送上限：图片 9 张、视频 3 个；单个视频不超过 20MB */
+  const CHAT_MAX_IMAGES = 9;
+  const CHAT_MAX_VIDEOS = 3;
+  const CHAT_VIDEO_MAX_BYTES = 20 * 1024 * 1024;
   /* 「就诊记录」页四个 tab 与「我的」页共用的界面状态 */
   const [recordsTab, setRecordsTab] = useState<'consult' | 'video' | 'team' | 'refund'>('consult');
   /* 护理服务 / 自助开单：先选项目，再填预约信息 */
@@ -1111,27 +1114,21 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   /* ---------------- 图文咨询对话（患者端与门诊工作站同一条会话） ---------------- */
   if (view === 'chat' && activeThread) {
     const msgs = activeThread.messages || [];
-    /* 对话规则：医生首次回复后 24 小时内有效，患者侧最多发 20 条；两个条件任一用尽即结束 */
-    const patientSent = msgs.filter((msg) => msg.sender === 'patient').length;
+    /* 对话规则：医生首次回复后 24 小时内有效；发送条数不设上限 */
     const firstDoctorMsg = msgs.find((msg) => msg.sender === 'doctor');
     const validUntil = firstDoctorMsg ? new Date(firstDoctorMsg.at).getTime() + CONSULT_VALID_HOURS * 3600 * 1000 : null;
     const expired = validUntil !== null && Date.now() > validUntil;
-    /* 医生可赠送额度：上限读会话里的 messageLimit，默认 20 */
-    const msgLimit = Number(activeThread.messageLimit) > 0 ? Number(activeThread.messageLimit) : CONSULT_PATIENT_MSG_LIMIT;
-    const remainMsgs = Math.max(0, msgLimit - patientSent);
-    /* 医生已拒诊：对话直接结束，剩余条数按 0 计，输入框不再出现 */
+    /* 医生已拒诊：对话直接结束，输入区只提示「该对话已结束」 */
     const rejected = String(activeThread.status || '') === '已拒诊';
-    const canSend = !rejected && remainMsgs > 0 && !expired;
+    const canSend = !rejected && !expired;
     const quotaText = rejected
       ? '该对话已结束'
       : expired
         ? `本次咨询已超过 ${CONSULT_VALID_HOURS} 小时有效期，对话已结束`
-        : remainMsgs > 0
-          ? `本次咨询还可发送 ${remainMsgs} 条（医生回复后 ${CONSULT_VALID_HOURS} 小时内有效）`
-          : `本次咨询的 ${msgLimit} 条消息已用完，对话已结束`;
+        : '';
     const sendChat = async () => {
       const text = chatText.trim();
-      const hasMedia = Boolean(chatImage) || chatImages.length > 0 || chatVideos.length > 0;
+      const hasMedia = chatImages.length > 0 || chatVideos.length > 0;
       if ((!text && !hasMedia) || chatSending) return;
       if (!canSend) {
         showToast(quotaText);
@@ -1143,7 +1140,6 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
           sender: 'patient',
           text,
           senderName: patient?.name || '',
-          ...(chatImage ? { image: chatImage } : {}),
           ...(chatImages.length ? { images: chatImages } : {}),
           ...(chatVideos.length ? { videos: chatVideos } : {}),
         });
@@ -1157,7 +1153,6 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
         }
         if (merged) setActiveThread(merged);
         setChatText('');
-        setChatImage('');
         setChatImages([]);
         setChatVideos([]);
       } catch (error) {
@@ -1167,15 +1162,16 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
         setChatSending(false);
       }
     };
-    const pickChatImage = (file: File | null) => {
-      if (!file) return;
-      if (!/^image\//.test(file.type)) {
-        showToast('请选择图片文件');
-        return;
-      }
+    const readFileAsDataUrl = (file: File) => new Promise<string>((resolve, reject) => {
       const reader = new FileReader();
-      reader.onload = () => {
-        const raw = String(reader.result || '');
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('读取文件失败'));
+      reader.readAsDataURL(file);
+    });
+    /* 图片批量发送：最多 9 张，单张压缩到 900px */
+    const compressChatImage = async (file: File) => {
+      const raw = await readFileAsDataUrl(file);
+      return await new Promise<string>((resolve) => {
         const img = new Image();
         img.onload = () => {
           const max = 900;
@@ -1185,20 +1181,71 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
           canvas.height = Math.max(1, Math.round(img.height * scale));
           const ctx = canvas.getContext('2d');
           if (!ctx) {
-            setChatImage(raw);
+            resolve(raw);
             return;
           }
           ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
           try {
-            setChatImage(canvas.toDataURL('image/jpeg', 0.72));
+            resolve(canvas.toDataURL('image/jpeg', 0.72));
           } catch {
-            setChatImage(raw);
+            resolve(raw);
           }
         };
-        img.onerror = () => setChatImage(raw);
+        img.onerror = () => resolve(raw);
         img.src = raw;
-      };
-      reader.readAsDataURL(file);
+      });
+    };
+    const pickChatImages = async (files: FileList | null) => {
+      if (!files || !files.length) return;
+      const list = Array.from(files).filter((file) => /^image\//.test(file.type));
+      if (!list.length) {
+        showToast('请选择图片文件');
+        return;
+      }
+      const room = CHAT_MAX_IMAGES - chatImages.length;
+      if (room <= 0) {
+        showToast(`一次最多发送 ${CHAT_MAX_IMAGES} 张图片`);
+        return;
+      }
+      const picked = list.slice(0, room);
+      if (list.length > room) showToast(`一次最多发送 ${CHAT_MAX_IMAGES} 张图片，已添加前 ${room} 张`);
+      const urls: string[] = [];
+      for (const file of picked) {
+        try {
+          urls.push(await compressChatImage(file));
+        } catch {
+          /* 单张读取失败不阻断其余图片 */
+        }
+      }
+      if (urls.length) setChatImages((prev) => [...prev, ...urls].slice(0, CHAT_MAX_IMAGES));
+    };
+    /* 视频批量发送：最多 3 个，单个不超过 20MB */
+    const pickChatVideos = async (files: FileList | null) => {
+      if (!files || !files.length) return;
+      const list = Array.from(files).filter((file) => /^video\//.test(file.type));
+      if (!list.length) {
+        showToast('请选择视频文件');
+        return;
+      }
+      const tooBig = list.filter((file) => file.size > CHAT_VIDEO_MAX_BYTES);
+      if (tooBig.length) showToast(`单个视频不能超过 ${Math.round(CHAT_VIDEO_MAX_BYTES / 1024 / 1024)}MB`);
+      const usable = list.filter((file) => file.size <= CHAT_VIDEO_MAX_BYTES);
+      const room = CHAT_MAX_VIDEOS - chatVideos.length;
+      if (room <= 0) {
+        showToast(`一次最多发送 ${CHAT_MAX_VIDEOS} 个视频`);
+        return;
+      }
+      const picked = usable.slice(0, room);
+      if (usable.length > room) showToast(`一次最多发送 ${CHAT_MAX_VIDEOS} 个视频`);
+      const urls: string[] = [];
+      for (const file of picked) {
+        try {
+          urls.push(await readFileAsDataUrl(file));
+        } catch {
+          /* 单个视频读取失败不阻断其余视频 */
+        }
+      }
+      if (urls.length) setChatVideos((prev) => [...prev, ...urls].slice(0, CHAT_MAX_VIDEOS));
     };
     return (
       <div className="patient-portal flex min-h-screen flex-col bg-[#f0f2f5] text-slate-800">
@@ -1309,35 +1356,70 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
               </div>
             ) : (
               <>
-            {chatImage ? (
-              <div className="relative mb-2 inline-block">
-                <img src={chatImage} alt="待发送图片" style={{ height: 64, borderRadius: 6, border: '1px solid #e6eaee' }} />
-                <button
-                  type="button"
-                  onClick={() => setChatImage('')}
-                  className="absolute flex items-center justify-center rounded-full bg-black/60 text-white"
-                  style={{ width: 18, height: 18, right: -6, top: -6, fontSize: 12, lineHeight: 1 }}
-                >
-                  ×
-                </button>
+            {(chatImages.length > 0 || chatVideos.length > 0) ? (
+              <div className="mb-2 flex flex-wrap gap-2">
+                {chatImages.map((src, idx) => (
+                  <div key={`pend_img_${idx}`} className="relative">
+                    <img src={src} alt={`待发送图片${idx + 1}`} style={{ height: 64, borderRadius: 6, border: '1px solid #e6eaee' }} />
+                    <button
+                      type="button"
+                      onClick={() => setChatImages((prev) => prev.filter((_, i) => i !== idx))}
+                      className="absolute flex items-center justify-center rounded-full bg-black/60 text-white"
+                      style={{ width: 18, height: 18, right: -6, top: -6, fontSize: 12, lineHeight: 1 }}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+                {chatVideos.map((src, idx) => (
+                  <div key={`pend_vid_${idx}`} className="relative">
+                    <video src={src} muted playsInline style={{ height: 64, borderRadius: 6, border: '1px solid #e6eaee', background: '#000' }} />
+                    <button
+                      type="button"
+                      onClick={() => setChatVideos((prev) => prev.filter((_, i) => i !== idx))}
+                      className="absolute flex items-center justify-center rounded-full bg-black/60 text-white"
+                      style={{ width: 18, height: 18, right: -6, top: -6, fontSize: 12, lineHeight: 1 }}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
               </div>
             ) : null}
             <div className="flex items-end gap-2">
               <label
                 className="flex shrink-0 items-center justify-center rounded-lg border"
                 style={{ width: 40, height: 40, borderColor: '#dde3e9', color: '#5b6472' }}
-                title="发送图片"
+                title="发送图片（可批量选择）"
               >
                 <input
                   type="file"
                   accept="image/*"
+                  multiple
                   style={{ display: 'none' }}
                   onChange={(event) => {
-                    pickChatImage(event.target.files && event.target.files[0] ? event.target.files[0] : null);
+                    void pickChatImages(event.target.files);
                     event.target.value = '';
                   }}
                 />
-                <span style={{ fontSize: 18, lineHeight: 1 }}>＋</span>
+                <Upload size={17} strokeWidth={1.8} />
+              </label>
+              <label
+                className="flex shrink-0 items-center justify-center rounded-lg border"
+                style={{ width: 40, height: 40, borderColor: '#dde3e9', color: '#5b6472' }}
+                title={`发送视频（可批量选择，最多 ${CHAT_MAX_VIDEOS} 个，单个不超过 20MB）`}
+              >
+                <input
+                  type="file"
+                  accept="video/*"
+                  multiple
+                  style={{ display: 'none' }}
+                  onChange={(event) => {
+                    void pickChatVideos(event.target.files);
+                    event.target.value = '';
+                  }}
+                />
+                <Video size={17} strokeWidth={1.8} />
               </label>
               <textarea
                 value={chatText}
@@ -1350,7 +1432,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
               <button
                 type="button"
                 onClick={() => void sendChat()}
-                disabled={chatSending || (!chatText.trim() && !chatImage)}
+                disabled={chatSending || (!chatText.trim() && chatImages.length === 0 && chatVideos.length === 0)}
                 className="rounded-lg px-4 py-2 text-white disabled:opacity-50"
                 style={{ background: TEAL, fontSize: 14 }}
               >
