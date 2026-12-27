@@ -84,6 +84,8 @@ export class PortalController {
       text: body?.text as string,
       senderName: body?.senderName as string,
       image: body?.image as string,
+      images: Array.isArray(body?.images) ? (body.images as string[]) : undefined,
+      videos: Array.isArray(body?.videos) ? (body.videos as string[]) : undefined,
     });
   }
 }

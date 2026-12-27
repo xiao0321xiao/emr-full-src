@@ -300,6 +300,9 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const [chatText, setChatText] = useState('');
   const [chatSending, setChatSending] = useState(false);
   const [chatImage, setChatImage] = useState('');
+  /* 批量发送：图片最多 9 张，视频最多 3 个（单文件建议 ≤ 20MB） */
+  const [chatImages, setChatImages] = useState<string[]>([]);
+  const [chatVideos, setChatVideos] = useState<string[]>([]);
   /* 「就诊记录」页四个 tab 与「我的」页共用的界面状态 */
   const [recordsTab, setRecordsTab] = useState<'consult' | 'video' | 'team' | 'refund'>('consult');
   /* 护理服务 / 自助开单：先选项目，再填预约信息 */
@@ -1128,14 +1131,22 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
           : `本次咨询的 ${msgLimit} 条消息已用完，对话已结束`;
     const sendChat = async () => {
       const text = chatText.trim();
-      if ((!text && !chatImage) || chatSending) return;
+      const hasMedia = Boolean(chatImage) || chatImages.length > 0 || chatVideos.length > 0;
+      if ((!text && !hasMedia) || chatSending) return;
       if (!canSend) {
         showToast(quotaText);
         return;
       }
       setChatSending(true);
       try {
-        const updated = await sendConsultMessage(activeThread.id, { sender: 'patient', text, senderName: patient?.name || '', ...(chatImage ? { image: chatImage } : {}) });
+        const updated = await sendConsultMessage(activeThread.id, {
+          sender: 'patient',
+          text,
+          senderName: patient?.name || '',
+          ...(chatImage ? { image: chatImage } : {}),
+          ...(chatImages.length ? { images: chatImages } : {}),
+          ...(chatVideos.length ? { videos: chatVideos } : {}),
+        });
         let merged = updated;
         if (!merged || !Array.isArray(merged.messages) || merged.messages.length === 0) {
           try {
@@ -1147,6 +1158,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
         if (merged) setActiveThread(merged);
         setChatText('');
         setChatImage('');
+        setChatImages([]);
+        setChatVideos([]);
       } catch (error) {
         const serverMsg = (error as { response?: { data?: { message?: string } } })?.response?.data?.message;
         showToast(typeof serverMsg === 'string' && serverMsg ? serverMsg : '发送失败，请检查网络后重试');
@@ -1224,12 +1237,24 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                         wordBreak: 'break-word',
                       }}
                     >
-                      {msg.image ? (
-                        <a href={msg.image} target="_blank" rel="noreferrer">
-                          <img src={msg.image} alt="病情图片" style={{ display: 'block', maxWidth: '100%', borderRadius: 6 }} />
-                        </a>
+                      {(msg.image || (msg.images && msg.images.length) || (msg.videos && msg.videos.length)) ? (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: bubbleText ? 6 : 0 }}>
+                          {msg.image ? (
+                            <a href={msg.image} target="_blank" rel="noreferrer">
+                              <img src={msg.image} alt="病情图片" style={{ display: 'block', maxWidth: 150, maxHeight: 150, borderRadius: 6, objectFit: 'cover' }} />
+                            </a>
+                          ) : null}
+                          {(msg.images || []).map((src, idx) => (
+                            <a key={`img_${idx}`} href={src} target="_blank" rel="noreferrer">
+                              <img src={src} alt={`图片${idx + 1}`} style={{ display: 'block', maxWidth: 150, maxHeight: 150, borderRadius: 6, objectFit: 'cover' }} />
+                            </a>
+                          ))}
+                          {(msg.videos || []).map((src, idx) => (
+                            <video key={`vid_${idx}`} src={src} controls playsInline style={{ display: 'block', width: 200, maxWidth: '100%', borderRadius: 6, background: '#000' }} />
+                          ))}
+                        </div>
                       ) : null}
-                      {bubbleText ? <span style={{ display: msg.image ? 'block' : 'inline', marginTop: msg.image ? 6 : 0 }}>{bubbleText}</span> : null}
+                      {bubbleText ? <span style={{ display: (msg.image || (msg.images && msg.images.length) || (msg.videos && msg.videos.length)) ? 'block' : 'inline' }}>{bubbleText}</span> : null}
                       {scaleKeys.length > 0 ? (
                         <button
                           type="button"

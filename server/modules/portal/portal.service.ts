@@ -24,7 +24,12 @@ export interface PortalConsultMessage {
   sender: 'patient' | 'doctor';
   senderName?: string;
   text: string;
+  /** 单张图片（旧字段，兼容历史消息） */
   image?: string;
+  /** 批量图片（最多 9 张，data URL） */
+  images?: string[];
+  /** 批量视频（最多 3 个，data URL） */
+  videos?: string[];
   at: string;
 }
 
@@ -484,7 +489,7 @@ export class PortalService {
 
   async appendConsultMessage(
     id: string,
-    dto: { sender?: string; text?: string; senderName?: string; image?: string },
+    dto: { sender?: string; text?: string; senderName?: string; image?: string; images?: string[]; videos?: string[] },
   ): Promise<PortalConsultThread | null> {
     const list = await this.readStore<PortalConsultThread>(CONSULT_KEY);
     const idx = list.findIndex((item) => String(item.id) === String(id));
@@ -492,7 +497,9 @@ export class PortalService {
     const current = list[idx];
     const text = String(dto.text || '').trim();
     const image = String(dto.image || '').trim();
-    if (!text && !image) return current;
+    const images = (Array.isArray(dto.images) ? dto.images : []).map((item) => String(item || '')).filter(Boolean).slice(0, 9);
+    const videos = (Array.isArray(dto.videos) ? dto.videos : []).map((item) => String(item || '')).filter(Boolean).slice(0, 3);
+    if (!text && !image && images.length === 0 && videos.length === 0) return current;
     const at = new Date().toISOString();
     const sender: 'patient' | 'doctor' = dto.sender === 'doctor' ? 'doctor' : 'patient';
     const messages = Array.isArray(current.messages) ? current.messages.slice() : [];
@@ -512,12 +519,19 @@ export class PortalService {
         throw new BadRequestException('本次图文咨询已超过 24 小时有效期，对话已结束，如需继续请重新发起咨询');
       }
     }
+    /* 邮件/列表摘要用：有图有视频时补一句文字说明，避免邮件里只剩空白 */
+    const mediaSummary = [
+      images.length || image ? `图片 ${images.length + (image ? 1 : 0)} 张` : '',
+      videos.length ? `视频 ${videos.length} 个` : '',
+    ].filter(Boolean).join('、');
     messages.push({
       id: `msg_${Date.now()}_${messages.length + 1}`,
       sender,
       senderName: dto.senderName ? String(dto.senderName) : '',
-      text,
+      text: text || (mediaSummary ? `[${mediaSummary}]` : ''),
       ...(image ? { image } : {}),
+      ...(images.length ? { images } : {}),
+      ...(videos.length ? { videos } : {}),
       at,
     });
     const next: PortalConsultThread = {
@@ -525,7 +539,7 @@ export class PortalService {
       messages,
       updatedAt: at,
       status: sender === 'doctor' ? '已回复' : '待回复',
-      reply: sender === 'doctor' ? (text || '[图片]') : current.reply || '',
+      reply: sender === 'doctor' ? (text || (mediaSummary ? `[${mediaSummary}]` : '[消息]')) : current.reply || '',
     };
     list[idx] = next;
     await this.writeStore(CONSULT_KEY, list);
@@ -536,7 +550,7 @@ export class PortalService {
         patientName: next.patientName,
         doctorName: dto.senderName ? String(dto.senderName) : String(next.doctorName || ''),
         subject: next.subject || '图文咨询',
-        replyText: text || '[图片]',
+        replyText: text || (mediaSummary ? `[${mediaSummary}]` : '[消息]'),
         scene: 'consult',
       });
     }
