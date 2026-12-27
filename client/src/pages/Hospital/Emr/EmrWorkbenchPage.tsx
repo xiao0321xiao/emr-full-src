@@ -1160,6 +1160,8 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
       setNativeIsRecord(true);
       setNativeDocName(rec.templateName);
       nativeEditedRef.current = html;
+      /* 同一份文书名/同 id 再次打开历史记录时 key 不变，画布不会重挂载 */
+      setNativeDocEpoch((n) => n + 1);
     setNativeHtml(html);
       toast.success(`已打开：${rec.templateName}`);
     } catch (err) {
