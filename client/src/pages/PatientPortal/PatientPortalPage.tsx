@@ -1318,11 +1318,20 @@ export default function PatientPortalPage() {
   const setView = useCallback((next: PortalView | ((prev: PortalView) => PortalView)) => {
     const target = typeof next === 'function' ? (next as (prev: PortalView) => PortalView)(viewRef.current) : next;
     if (target === viewRef.current) return;
-    navStackRef.current = [...navStackRef.current, viewRef.current];
+    /* 回到首页就清空返回栈：否则「首页→返回」会被拽回上一页（挂号详情等）来回横跳 */
+    if (target === 'home') {
+      navStackRef.current = [];
+    } else {
+      /* 同一个页面连续进入两次不重复压栈，避免「返回」在原地打转 */
+      const stack = navStackRef.current;
+      if (stack[stack.length - 1] !== viewRef.current) {
+        navStackRef.current = [...stack, viewRef.current].slice(-30);
+      }
+    }
     viewRef.current = target;
     try {
       navDepthRef.current += 1;
-      window.history.pushState({ portalView: target }, '', `#/patient/${target}`);
+      window.history.replaceState({ portalView: target }, '', `#/patient/${target}`);
     } catch {}
     setViewRaw(target);
   }, []);
@@ -1334,7 +1343,7 @@ export default function PatientPortalPage() {
       navStackRef.current = stack.slice(0, -1);
       viewRef.current = prev;
       try {
-        window.history.pushState({ portalView: prev }, '', `#/patient/${prev}`);
+        window.history.replaceState({ portalView: prev }, '', `#/patient/${prev}`);
       } catch {}
       setViewRaw(prev);
       return;
