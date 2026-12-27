@@ -133,13 +133,18 @@ export default function LoginPage() {
             <Image src={nailongEmblem} alt="医院院徽" className="h-10 w-10 rounded-full object-cover" />
           </div>
           <div className="min-w-0">
-            <div className="flex flex-wrap items-baseline gap-x-2 text-[15px] font-semibold leading-6 text-slate-900">
-              <span className="whitespace-nowrap">{hospitalName}</span>
+            <div className="flex items-center gap-x-2">
+              <div className="inline-block align-top">
+                <div className="whitespace-nowrap text-[15px] font-semibold leading-6 text-slate-900">{hospitalName}</div>
+                <div
+                  className="mt-0.5 w-full text-[9.5px] font-medium uppercase text-slate-400"
+                  style={{ textAlign: 'justify', textAlignLast: 'justify', letterSpacing: '0' }}
+                >
+                  {hospitalEnName}
+                </div>
+              </div>
               <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[11px] font-semibold tracking-[0.12em] text-blue-700">HIS 系统</span>
             </div>
-            <p className="mt-0.5 whitespace-nowrap text-[10px] font-medium uppercase tracking-[0.12em] text-slate-400">
-              {hospitalEnName} · HIS SYSTEM
-            </p>
           </div>
         </div>
         <span className="hidden items-center gap-1.5 rounded-full border border-slate-200/80 bg-white/70 px-3 py-1.5 text-[11px] text-slate-500 backdrop-blur sm:inline-flex">
@@ -152,12 +157,20 @@ export default function LoginPage() {
       <main className="relative z-10 flex flex-1 items-center justify-center px-5 py-8">
         <div className="w-full max-w-[430px]">
           <div className="rounded-[26px] border border-slate-200/80 bg-white/95 p-7 shadow-[0_30px_80px_-52px_rgba(15,42,74,0.55)] backdrop-blur sm:p-9">
-            <div className="mb-8">
-              <div className="mb-5 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 ring-1 ring-blue-100">
-                <Image src={nailongEmblem} alt="医院院徽" className="h-11 w-11 rounded-full object-cover" />
+            <div className="mb-8 text-center">
+              <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-white shadow-[0_10px_26px_-18px_rgba(15,42,74,0.5)] ring-1 ring-slate-200">
+                <Image src={nailongEmblem} alt="医院院徽" className="h-[52px] w-[52px] rounded-full object-cover" />
               </div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-blue-600">WELCOME BACK</p>
-              <h1 className="mt-2 text-[27px] font-bold tracking-tight text-slate-900">欢迎登录</h1>
+              <div className="inline-block max-w-full align-top">
+                <div className="whitespace-nowrap text-[17px] font-bold tracking-wide text-slate-900">{hospitalName}</div>
+                <div
+                  className="mt-1 w-full text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-500"
+                  style={{ textAlign: 'justify', textAlignLast: 'justify' }}
+                >
+                  {hospitalEnName}
+                </div>
+              </div>
+              <h1 className="mt-4 text-[26px] font-bold tracking-tight text-slate-900">欢迎登录</h1>
               <p className="mt-2 text-[13px] leading-6 text-slate-500">请使用院内工号与密码登录 HIS 系统</p>
             </div>
 

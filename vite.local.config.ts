@@ -39,7 +39,7 @@ function localTailwindCss() {
         .replace(/\{\{\{__platform__\}\}\}/g, '{}')
         .replace(
           '</head>',
-          '  <link rel="stylesheet" href="/local-tailwind.css?v=20261227a">\n  <link rel="stylesheet" href="/local-responsive.css?v=20261227a">\n</head>',
+          '  <link rel="stylesheet" href="/local-tailwind.css?v=20261227b">\n  <link rel="stylesheet" href="/local-responsive.css?v=20261227b">\n</head>',
         );
     },
   };

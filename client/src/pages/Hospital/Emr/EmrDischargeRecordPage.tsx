@@ -13,7 +13,7 @@ import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { escapePrintHtml, printDocument, getPrintSignBlockCss } from './utils/print-utils';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import * as hisApi from '@client/src/api/his';
-import type { HisProgressNote } from '@shared/api.interface';
+import type { HisProgressNote, HisOrder } from '@shared/api.interface';
 import hospitalEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { DiagnosisPicker } from '@client/src/components/DiagnosisPicker';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@client/src/components/ui/dialog';
@@ -100,6 +100,124 @@ function parseContent(content: string): Fields {
   f.advice = sec('出院医嘱', '签名日期');
   f.signDate = get('签名日期');
   return f;
+}
+
+/* ============ 从入院记录 / 病程记录 / 医嘱自动汇总四段正文 ============ */
+function htmlToPlain(input: string): string {
+  let s = String(input || '');
+  if (!/<\/?[a-zA-Z][^>]*>/.test(s)) return s.replace(/\r\n/g, '\n').trim();
+  s = s
+    .replace(/<br\s*\/?>/gi, '\n')
+    .replace(/<\/p>/gi, '\n')
+    .replace(/<\/div>/gi, '\n')
+    .replace(/<\/li>/gi, '\n')
+    .replace(/<[^>]+>/g, '');
+  s = s
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"');
+  return s.replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
+/** 从【主 诉】【现病史】这类整数标题里取一段正文，取不到返回空串 */
+function pickSection(text: string, labels: string[]): string {
+  for (const label of labels) {
+    const idx = text.indexOf(label);
+    if (idx < 0) continue;
+    const after = text.slice(idx + label.length).replace(/^[：:\s]+/, '');
+    const next = after.search(/\n?【[^】\n]{1,12}】/);
+    let body = (next >= 0 ? after.slice(0, next) : after).trim();
+    body = body.replace(/^[（(]\s*(未填写|无)\s*[)）]$/, '').trim();
+    if (body) return body;
+  }
+  return '';
+}
+
+function sentenceSlice(text: string, max: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (clean.length <= max) return clean;
+  const cut = clean.slice(0, max);
+  const stop = cut.search(/[。！？；]/g);
+  return stop > 12 ? cut.slice(0, stop + 1) : cut + '…';
+}
+
+function dateOfNote(n: HisProgressNote): string {
+  const raw = String((n as unknown as { noteTime?: string; signatureTime?: string }).noteTime
+    || (n as unknown as { signatureTime?: string }).signatureTime
+    || '');
+  const m = raw.match(/(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+  return m ? `${Number(m[2])}月${Number(m[3])}日` : '';
+}
+
+interface AutoSummaryInput {
+  admissionNote?: HisProgressNote;
+  courseNotes: HisProgressNote[];
+  orders: Array<{ orderType?: string; orderCategory?: string; content?: string; dosage?: string; frequency?: string; status?: string }>;
+  dischargeDiag: string;
+}
+
+function buildAutoSummary(src: AutoSummaryInput): Partial<Fields> {
+  const admitText = htmlToPlain(src.admissionNote?.content || '');
+  const complain = pickSection(admitText, ['【主　诉】', '【主 诉】', '【主诉】', '主　诉', '主诉']);
+  const nowIll = pickSection(admitText, ['【现病史】', '现病史']);
+  const pastIll = pickSection(admitText, ['【既往史】', '既往史']);
+  const special = pickSection(admitText, ['【专科情况】', '【体格检查】', '专科情况']);
+
+  const admitParts: string[] = [];
+  if (complain) admitParts.push(`患者因“${sentenceSlice(complain, 60).replace(/[。；;]$/, '')}”入院。`);
+  if (nowIll) admitParts.push(`现病史：${sentenceSlice(nowIll, 220)}`);
+  if (pastIll) admitParts.push(`既往史：${sentenceSlice(pastIll, 90)}`);
+  if (!nowIll && special) admitParts.push(`入院查体：${sentenceSlice(special, 120)}`);
+
+  const courseSorted = src.courseNotes
+    .slice()
+    .sort((a, b) => String(a.noteTime || '').localeCompare(String(b.noteTime || '')));
+  const courseTrail: string[] = [];
+  courseSorted.forEach((n) => {
+    const text = htmlToPlain(n.content || '');
+    const body = pickSection(text, ['【病程记录】', '【查房记录】']) || text;
+    const one = sentenceSlice(body, 70);
+    if (!one) return;
+    const d = dateOfNote(n);
+    courseTrail.push(`${d ? d + '：' : ''}${one}`);
+  });
+
+  const drugOrders = src.orders.filter((o) => o.orderCategory === 'drug' && o.content && o.status !== 'stopped' && o.status !== 'cancelled');
+  const drugLine = drugOrders
+    .slice(0, 6)
+    .map((o) => `${o.content}${o.dosage ? ' ' + o.dosage : ''}${o.frequency ? ' ' + o.frequency : ''}`)
+    .join('；');
+
+  const courseParts: string[] = [];
+  courseParts.push('入院后完善血常规、生化、心电图等常规检查，结合精神检查明确诊断。');
+  if (drugLine) courseParts.push(`予${drugLine}等药物治疗`);
+  if (courseTrail.length) courseParts.push(`病程记录摘要：${courseTrail.slice(-6).join('；')}。`);
+  courseParts.push('经治疗病情较入院时改善，经上级医师同意办理出院。');
+  const course = courseParts.join('，').replace(/，，/g, '，').replace(/。，/g, '。');
+
+  const lastNote = courseSorted[courseSorted.length - 1];
+  const lastText = lastNote ? htmlToPlain(lastNote.content || '') : '';
+  const lastBody = pickSection(lastText, ['【病程记录】', '【查房记录】']) || lastText;
+  const dischargeStatus = [
+    lastBody ? `末次病程（${dateOfNote(lastNote!)}）：${sentenceSlice(lastBody, 160)}` : '',
+    '出院时神志清楚，精神可，情绪较入院时平稳，饮食睡眠可，生活自理，无特殊不适。',
+  ].filter(Boolean).join('\n');
+
+  const adviceItems: string[] = [];
+  if (drugLine) adviceItems.push(`继续按原方案服药：${drugLine}，不得自行停药或减量。`);
+  adviceItems.push('规律作息，避免熬夜、劳累及情绪刺激，家属陪同服药并观察病情变化。');
+  adviceItems.push('每周门诊复诊一次，如出现情绪明显波动、冲动或自伤观念随时就诊。');
+  if (src.dischargeDiag) adviceItems.push(`出院诊断：${src.dischargeDiag}，出院后继续随访治疗。`);
+  const advice = adviceItems.map((t, i) => `${i + 1}. ${t}`).join('\n');
+
+  return {
+    admitStatus: admitParts.join(''),
+    course,
+    dischargeStatus,
+    advice,
+  };
 }
 
 function calcDays(admit: string, discharge: string): string {
@@ -266,6 +384,8 @@ export default function EmrDischargeRecordPage() {
   const [patient, setPatient] = useEmrPatientSafe();
   const [fields, setFields] = useState<Fields>(EMPTY);
   const [notes, setNotes] = useState<HisProgressNote[]>([]);
+  const [allNotes, setAllNotes] = useState<HisProgressNote[]>([]);
+  const [orders, setOrders] = useState<HisOrder[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -304,6 +424,8 @@ export default function EmrDischargeRecordPage() {
     if (!patient?.id) {
       setFields(EMPTY);
       setNotes([]);
+      setAllNotes([]);
+      setOrders([]);
       setEditingId(null);
       return;
     }
@@ -314,8 +436,17 @@ export default function EmrDischargeRecordPage() {
         if (!cancelled) setIpd(row);
         const all = await hisApi.listProgressNotes(patient.id);
         if (cancelled) return;
+        setAllNotes(all || []);
         const mine = (all || []).filter((n) => n.noteType === NOTE_TYPE);
         setNotes(mine);
+        let ords: HisOrder[] = [];
+        try {
+          ords = await hisApi.listOrders({ inpatientId: patient.id });
+        } catch {
+          ords = [];
+        }
+        if (cancelled) return;
+        setOrders(ords);
         const rowAny = row as unknown as {
           admissionDate?: string; dischargeDate?: string; diagnosis?: string; admissionDiagnosis?: string; dischargeDiagnosis?: string;
         } | null;
@@ -324,13 +455,27 @@ export default function EmrDischargeRecordPage() {
           const parsedNow = parseContent(latest.content);
           const admitFix = parsedNow.admitDate || (rowAny?.admissionDate || '').slice(0, 10);
           const disFix = parsedNow.dischargeDate || (rowAny?.dischargeDate || '').slice(0, 10);
+          const disDiagNow = parsedNow.dischargeDiag || rowAny?.dischargeDiagnosis || rowAny?.diagnosis || '';
+          /* 已存但四段正文有空缺的，用入院记录 / 病程记录 / 医嘱自动补齐空缺段 */
+          const autoFill = buildAutoSummary({
+            admissionNote: (all || []).find((n) => n.noteType === 'admission'),
+            courseNotes: (all || []).filter((n) =>
+              ['first_progress', 'daily', 'senior_rounding', 'consultation'].includes(String(n.noteType || '')),
+            ),
+            orders: ords,
+            dischargeDiag: disDiagNow,
+          });
           setFields({
             ...parsedNow,
+            admitStatus: parsedNow.admitStatus || autoFill.admitStatus || '',
+            course: parsedNow.course || autoFill.course || '',
+            dischargeStatus: parsedNow.dischargeStatus || autoFill.dischargeStatus || '',
+            advice: parsedNow.advice || autoFill.advice || '',
             admitDate: admitFix,
             dischargeDate: disFix,
             stayDays: parsedNow.stayDays || calcDays(admitFix, disFix),
             admitDiag: parsedNow.admitDiag || rowAny?.diagnosis || '',
-            dischargeDiag: parsedNow.dischargeDiag || rowAny?.dischargeDiagnosis || rowAny?.diagnosis || '',
+            dischargeDiag: disDiagNow,
             doctor: latest.doctorName || '',
             signDate: parsedNow.signDate || cnDateTime(disFix),
           });
@@ -339,13 +484,24 @@ export default function EmrDischargeRecordPage() {
           const admit = rowAny?.admissionDate || (patient as unknown as { admissionDate?: string }).admissionDate || '';
           const dischargeDate = rowAny?.dischargeDate || (patient as unknown as { dischargeDate?: string }).dischargeDate || '';
           const diag = rowAny?.diagnosis || (patient as unknown as { diagnosis?: string }).diagnosis || '';
+          const dischargeDiag = rowAny?.dischargeDiagnosis || diag;
+          /* 没有已存出院记录时：四段正文自动从入院记录 / 病程记录 / 医嘱汇总 */
+          const auto = buildAutoSummary({
+            admissionNote: (all || []).find((n) => n.noteType === 'admission'),
+            courseNotes: (all || []).filter((n) =>
+              ['first_progress', 'daily', 'senior_rounding', 'consultation'].includes(String(n.noteType || '')),
+            ),
+            orders: ords,
+            dischargeDiag,
+          });
           setFields({
             ...EMPTY,
+            ...auto,
             admitDate: admit ? admit.slice(0, 10) : '',
             dischargeDate: dischargeDate ? dischargeDate.slice(0, 10) : '',
             stayDays: calcDays(admit, dischargeDate),
             admitDiag: rowAny?.admissionDiagnosis || diag,
-            dischargeDiag: rowAny?.dischargeDiagnosis || diag,
+            dischargeDiag,
             signDate: cnDateTime(dischargeDate),
           });
           setEditingId(null);
@@ -405,6 +561,29 @@ export default function EmrDischargeRecordPage() {
     } catch {
       toast.error('保存失败，请重试');
     }
+  };
+
+  const handleAutoSummary = () => {
+    if (!patient?.id) {
+      toast.error('请先选择患者');
+      return;
+    }
+    const auto = buildAutoSummary({
+      admissionNote: allNotes.find((n) => n.noteType === 'admission'),
+      courseNotes: allNotes.filter((n) =>
+        ['first_progress', 'daily', 'senior_rounding', 'consultation'].includes(String(n.noteType || '')),
+      ),
+      orders,
+      dischargeDiag: fields.dischargeDiag,
+    });
+    setFields((prev) => ({
+      ...prev,
+      admitStatus: prev.admitStatus || auto.admitStatus || '',
+      course: prev.course || auto.course || '',
+      dischargeStatus: prev.dischargeStatus || auto.dischargeStatus || '',
+      advice: prev.advice || auto.advice || '',
+    }));
+    toast.success('已按入院记录、病程记录与医嘱汇总');
   };
 
   const handleDelete = async () => {
@@ -851,6 +1030,9 @@ export default function EmrDischargeRecordPage() {
               </Button>
               <Button variant="outline" size="sm" onClick={() => setSignPickerOpen(true)} disabled={!patient}>
                 医师签名{fields.doctor ? `：${fields.doctor}` : ''}
+              </Button>
+              <Button variant="outline" size="sm" onClick={handleAutoSummary} disabled={!patient}>
+                从病程汇总
               </Button>
               <Button variant="outline" size="sm" onClick={() => setPreview((v) => !v)}>
                 {preview ? <Edit3 className="w-4 h-4 mr-1" /> : <Eye className="w-4 h-4 mr-1" />}
