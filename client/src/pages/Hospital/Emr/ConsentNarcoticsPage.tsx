@@ -247,11 +247,11 @@ export default function ConsentNarcoticsPage() {
         /* 仅弹窗预览时用 body padding 模拟 @page 的 20mm 页边距；打印和导出仍走各自页边距，避免双层留白 */
         ${forPreview ? '@media screen { body { padding: 10mm; } }' : ''}
         .print-header { text-align: center; margin-bottom: 20px; }
-        .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 4px; }
-        .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-        .print-hospital-col { text-align: center; width: 429px; min-width: 429px; margin-left: -32px; }
-        .print-hospital-name { display: flex; justify-content: space-between; align-items: center; width: 429px; font-size: 30px; font-weight: bold; letter-spacing: 0; line-height: 1.2; text-align: center; }
-        .print-hospital-en { display: flex; justify-content: space-between; align-items: center; width: 429px; font-size: 11px; letter-spacing: 0; color: #555; margin-top: 5px; font-family: Georgia, 'Times New Roman', serif; }
+        .print-emblem-row { position: relative; width: 429px; margin: 0 auto 4px; display: block; }
+        .print-emblem { position: absolute; left: -62px; top: 0; width: 52px; height: 52px; border-radius: 50%; object-fit: cover; }
+        .print-hospital-col { text-align: center; width: 429px; }
+        .print-hospital-name { width: 429px; box-sizing: border-box; font-size: 28px; font-weight: bold; letter-spacing: 0; line-height: 1.15; text-align: justify; text-align-last: justify; }
+        .print-hospital-en { width: 429px; box-sizing: border-box; font-size: 12px; letter-spacing: 0; color: #555; margin-top: 2px; line-height: 1.2; text-align: justify; text-align-last: justify; font-family: Georgia, 'Times New Roman', serif; }
         .print-title { font-size: 22px; font-weight: bold; margin: 20px 0; letter-spacing: 0.15em; text-align: center; color: #b91c1c; }
         .xy-section-title {
           display: block;
@@ -316,11 +316,11 @@ export default function ConsentNarcoticsPage() {
         .ai-notes-title { font-weight: bold; margin-bottom: 1mm; }
         .ai-notes p { margin: 0 0 1mm; line-height: 1.9; }
         /* 签名区：打印体名字在左 + 电子签名图在右 */
-        .print-signature-block { margin-top: 30px; page-break-inside: avoid; }
-        .print-signature-row { display: flex; justify-content: space-between; margin-bottom: 14px; gap: 20px; }
+        .print-signature-block { margin-top: 10px; }
+        .print-signature-row { display: flex; justify-content: space-between; margin-bottom: 8px; gap: 20px; page-break-inside: avoid; }
         .print-signature-col { flex: 1; display: flex; align-items: baseline; }
         .print-signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; text-align: right; padding-right: 4px; }
-        .print-signature-line { flex: 1; display: inline-block; min-height: 40px; position: relative; margin-left: 10px; vertical-align: baseline; border-bottom: 1px solid #94a3b8; }
+        .print-signature-line { flex: 1; display: inline-block; min-height: 30px; position: relative; margin-left: 10px; vertical-align: baseline; border-bottom: 1px solid #94a3b8; }
         .print-signature-name { position: absolute; bottom: 2px; left: 6px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
         .print-signature-img { position: absolute; bottom: 2px; right: 4px; max-width: 60%; max-height: 36px; width: auto; height: auto; object-fit: contain; background: transparent; }
         .print-signature-date { position: absolute; bottom: 2px; left: 6px; font-size: 13px; font-family: "SimSun", "宋体", serif; white-space: nowrap; }
