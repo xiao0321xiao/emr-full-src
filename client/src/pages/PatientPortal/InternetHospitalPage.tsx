@@ -302,6 +302,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   /* 批量发送：图片最多 9 张，视频最多 3 个（单文件建议 ≤ 20MB） */
   const [chatImages, setChatImages] = useState<string[]>([]);
   const [chatVideos, setChatVideos] = useState<string[]>([]);
+  /* 图片放大预览：data:URL 在浏览器里新窗口打开会被拦截，改为页内全屏预览 */
+  const [previewImage, setPreviewImage] = useState('');
   /* 一次性发送上限：图片 9 张、视频 3 个；单个视频不超过 20MB */
   const CHAT_MAX_IMAGES = 9;
   const CHAT_MAX_VIDEOS = 3;
@@ -1265,7 +1267,11 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             {msgs.map((msg) => {
               const mine = msg.sender === 'patient';
               const scaleKeys = mine ? [] : pickScaleKeys(msg.text);
-              const bubbleText = stripScaleMarker(msg.text);
+              const rawBubbleText = stripScaleMarker(msg.text);
+              const hasMedia = Boolean(msg.image || (msg.images && msg.images.length) || (msg.videos && msg.videos.length));
+              /* 纯媒体消息服务端会写入「[图片 N 张、视频 M 个]」占位摘要，气泡里已有缩略图就不再重复显示 */
+              const mediaOnlyText = /^\[图片\s*\d+\s*张(?:、视频\s*\d+\s*个)?\]$/.test(rawBubbleText.trim());
+              const bubbleText = hasMedia && mediaOnlyText ? '' : rawBubbleText;
               return (
                 <div key={msg.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                   <div style={{ maxWidth: '76%' }}>
@@ -1287,14 +1293,21 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                       {(msg.image || (msg.images && msg.images.length) || (msg.videos && msg.videos.length)) ? (
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: bubbleText ? 6 : 0 }}>
                           {msg.image ? (
-                            <a href={msg.image} target="_blank" rel="noreferrer">
-                              <img src={msg.image} alt="病情图片" style={{ display: 'block', maxWidth: 150, maxHeight: 150, borderRadius: 6, objectFit: 'cover' }} />
-                            </a>
+                            <img
+                              src={msg.image}
+                              alt="病情图片"
+                              onClick={() => setPreviewImage(msg.image as string)}
+                              style={{ display: 'block', maxWidth: 150, maxHeight: 150, borderRadius: 6, objectFit: 'cover', cursor: 'zoom-in' }}
+                            />
                           ) : null}
                           {(msg.images || []).map((src, idx) => (
-                            <a key={`img_${idx}`} href={src} target="_blank" rel="noreferrer">
-                              <img src={src} alt={`图片${idx + 1}`} style={{ display: 'block', maxWidth: 150, maxHeight: 150, borderRadius: 6, objectFit: 'cover' }} />
-                            </a>
+                            <img
+                              key={`img_${idx}`}
+                              src={src}
+                              alt={`图片${idx + 1}`}
+                              onClick={() => setPreviewImage(src)}
+                              style={{ display: 'block', maxWidth: 150, maxHeight: 150, borderRadius: 6, objectFit: 'cover', cursor: 'zoom-in' }}
+                            />
                           ))}
                           {(msg.videos || []).map((src, idx) => (
                             <video key={`vid_${idx}`} src={src} controls playsInline style={{ display: 'block', width: 200, maxWidth: '100%', borderRadius: 6, background: '#000' }} />
@@ -1443,6 +1456,23 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             )}
           </div>
         </div>
+        {previewImage ? (
+          <div
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-black/90"
+            onClick={() => setPreviewImage('')}
+            style={{ touchAction: 'none' }}
+          >
+            <img src={previewImage} alt="查看大图" style={{ maxWidth: '94vw', maxHeight: '88vh', objectFit: 'contain' }} />
+            <button
+              type="button"
+              onClick={() => setPreviewImage('')}
+              className="absolute text-white"
+              style={{ top: 14, right: 14, width: 36, height: 36, fontSize: 24, lineHeight: '36px' }}
+            >
+              ×
+            </button>
+          </div>
+        ) : null}
         {toast && (
           <div className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 text-[12.5px] text-white">
             {toast}

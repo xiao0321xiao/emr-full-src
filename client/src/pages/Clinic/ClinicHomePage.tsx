@@ -10,8 +10,9 @@ import {
   CLINIC_DEPARTMENTS as DEPARTMENTS,
   getClinicDepartmentName as getDepartmentName,
 } from '@client/src/data/departments-extra';
-import { searchPatients, addPatient } from '@client/src/store/patientStore';
+import { fetchPatients, addPatient } from '@client/src/store/patientStore';
 import type { Patient } from '@client/src/store/patientStore';
+import * as hisApi from '@client/src/api/his';
 
 const ClinicHomePage = () => {
   const navigate = useNavigate();
@@ -40,12 +41,15 @@ const ClinicHomePage = () => {
   const [showPatientDropdown, setShowPatientDropdown] = useState(false);
   const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
   const [patientHighlightIdx, setPatientHighlightIdx] = useState(-1);
-  const [patientSearchLoading, setPatientSearchLoading] = useState(false);
   /* 患者列表分类：全部 / 住院 / 门诊 / 出院 / 自建账号（患者端自助注册的账号，卡号 LEKE 开头） */
   const [patientTab, setPatientTab] = useState<'all' | 'portal' | 'inpatient' | 'outpatient' | 'discharged'>('all');
   const patientInputRef = useRef<HTMLInputElement>(null);
   const patientDropdownRef = useRef<HTMLDivElement>(null);
   const patientSearchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /* 打开姓名下拉时一次性拉全量患者（含住院、出院、患者端自建账号），之后只在本地过滤，不用再检索 */
+  const [allPatients, setAllPatients] = useState<Patient[]>([]);
+  const [allLoading, setAllLoading] = useState(false);
+  const allLoadedRef = useRef(false);
 
   // 科室下拉：按视口剩余空间决定向下或向上展开，避免列表被浏览器底部裁掉
   const toggleDeptDropdown = () => {
@@ -114,7 +118,7 @@ const ClinicHomePage = () => {
     }
   };
 
-  // 患者搜索防抖
+  // 患者搜索：全量名单已在内存，输入即在本地过滤
   const handlePatientNameChange = (value: string) => {
     update('patientName', value);
     setPatientSearchQuery(value);
@@ -126,43 +130,90 @@ const ClinicHomePage = () => {
       clearTimeout(patientSearchTimer.current);
     }
 
-    const kw = value.trim();
-    if (!kw) {
-      setPatientResults([]);
-      setShowPatientDropdown(false);
-      return;
-    }
-
-    patientSearchTimer.current = setTimeout(async () => {
-      try {
-        setPatientSearchLoading(true);
-        const results = await searchPatients(kw);
-        setPatientResults(results.slice(0, 6));
-        setShowPatientDropdown(true);
-        setPatientHighlightIdx(-1);
-      } catch (err) {
-        logger.error('搜索患者失败', err);
-        setPatientResults([]);
-        setShowPatientDropdown(false);
-      } finally {
-        setPatientSearchLoading(false);
-      }
-    }, 200);
+    setPatientResults(filterPatients(allPatients, value));
+    setShowPatientDropdown(true);
+    if (!allLoadedRef.current) void loadAllPatients();
   };
 
-  /** 登记台需要「按分类翻页看人」时（例如找患者端自助注册的账号），只按关键字检索，不再无差别全库列出 */
-  const loadPortalAccounts = async () => {
+  const filterPatients = (list: Patient[], keyword: string): Patient[] => {
+    const kw = keyword.trim().toLowerCase();
+    if (!kw) return list;
+    return list.filter((p) => {
+      const anyP = p as Patient & { outpatientNo?: string; inpatientNo?: string };
+      return (
+        String(p.name || '').toLowerCase().includes(kw)
+        || String(p.patientNo || '').toLowerCase().includes(kw)
+        || String(anyP.outpatientNo || '').toLowerCase().includes(kw)
+        || String(anyP.inpatientNo || '').toLowerCase().includes(kw)
+        || String(p.phone || '').includes(kw)
+        || String(p.idCard || '').toLowerCase().includes(kw)
+      );
+    });
+  };
+
+  /** 全量患者：患者主档（门诊 / 自建账号 / 已出院）+ 在院住院记录，按患者与住院号去重 */
+  const loadAllPatients = async () => {
+    if (allLoading) return;
+    setAllLoading(true);
+    const merged = new Map<string, Patient>();
     try {
-      setPatientSearchLoading(true);
-      const results = await searchPatients('');
-      setPatientResults(results.filter((item) => /^LEKE/i.test(String(item.patientNo || ''))).slice(0, 30));
-      setPatientHighlightIdx(-1);
-    } catch (err) {
-      logger.error('加载自建账号列表失败', err);
-      setPatientResults([]);
+      try {
+        const list = await fetchPatients({ page: 1, pageSize: 500 });
+        for (const p of list) {
+          const key = `${p.id}#${(p as Patient & { inpatientNo?: string }).inpatientNo || ''}`;
+          if (!merged.has(key)) merged.set(key, p);
+        }
+      } catch (err) {
+        logger.warn('加载患者主档失败', err);
+      }
+      try {
+        const res = await hisApi.listInpatients({ page: 1, pageSize: 300 });
+        for (const ip of res.items || []) {
+          const item = ip as unknown as {
+            id: string; patientId?: string; patientName?: string; gender?: string; age?: string | number;
+            phone?: string; idCard?: string; address?: string; inpatientNo?: string; bedNo?: string;
+            currentDeptName?: string; admittingDeptName?: string; admissionDate?: string; dischargeDate?: string;
+            diagnosis?: string; status?: string;
+          };
+          const pid = String(item.patientId || item.id || '');
+          const key = `${pid}#${item.inpatientNo || ''}`;
+          if (merged.has(key)) continue;
+          merged.set(key, {
+            id: pid,
+            patientNo: item.inpatientNo || pid,
+            inpatientNo: item.inpatientNo,
+            name: item.patientName || '',
+            gender: (item.gender as Patient['gender']) || '男',
+            age: item.age != null ? String(item.age) : '',
+            phone: item.phone || '',
+            idCard: item.idCard || '',
+            address: item.address || '',
+            department: item.currentDeptName || item.admittingDeptName || '',
+            bedNo: item.bedNo,
+            diagnosis: item.diagnosis || '',
+            patientType: '住院',
+            status: item.status,
+            admissionDate: item.admissionDate,
+            ...(item.dischargeDate ? { dischargeDate: item.dischargeDate } : {}),
+          } as Patient);
+        }
+      } catch (err) {
+        logger.warn('加载住院患者失败', err);
+      }
+      allLoadedRef.current = true;
+      const all = [...merged.values()];
+      setAllPatients(all);
+      setPatientResults(filterPatients(all, patientSearchQuery));
     } finally {
-      setPatientSearchLoading(false);
+      setAllLoading(false);
     }
+  };
+
+  /** 点开姓名输入框就展示全部分类与患者，不需要先输关键字 */
+  const openPatientDropdown = () => {
+    setShowPatientDropdown(true);
+    setPatientHighlightIdx(-1);
+    if (!allLoadedRef.current) void loadAllPatients();
   };
 
   /** 住院/门诊判定：patientType 为空的历史数据，按“有住院号/床号/入院日期”算住院，其余算门诊 */
@@ -174,6 +225,24 @@ const ClinicHomePage = () => {
 
   /** 患者端自助注册的账号：就诊卡号 LEKE 开头（见 patient-portal.service 发卡规则） */
   const isPortalAccount = (p: Patient) => /^LEKE/i.test(String(p.patientNo || ''));
+
+  /** 已办理出院：主档 discharged 或已有出院日期 */
+  const isDischargedPatient = (p: Patient) => {
+    const raw = p as unknown as { status?: string; dischargeDate?: string };
+    return isInpatient(p) && (raw.status === 'discharged' || !!raw.dischargeDate);
+  };
+
+  /** 各分类人数：按全量患者统计，避免分类数字都是 0 */
+  const tabCounts = useMemo(
+    () => ({
+      all: allPatients.length,
+      portal: allPatients.filter(isPortalAccount).length,
+      inpatient: allPatients.filter((p) => isInpatient(p) && !isDischargedPatient(p)).length,
+      outpatient: allPatients.filter((p) => !isInpatient(p)).length,
+      discharged: allPatients.filter(isDischargedPatient).length,
+    }),
+    [allPatients],
+  );
 
   /** 按“全部 / 自建账号 / 住院 / 门诊 / 出院”过滤当前结果（只看类型，不改检索结果） */
   const tabPatients = useMemo(() => {
@@ -406,9 +475,8 @@ const ClinicHomePage = () => {
                     value={patientSearchQuery}
                     onChange={(e) => handlePatientNameChange(e.target.value)}
                     onFocus={() => {
-                      /* 只允许按姓名/就诊卡号检索后点选，绝不把全库患者直接摊开，
-                         避免"搜一下就全部人出来、点一下就当本人绑上"的越权绑定 */
-                      if (patientSearchQuery.trim()) setShowPatientDropdown(true);
+                      /* 点开姓名即展示全部分类与患者（门诊/住院/出院/自建账号），不需要先检索 */
+                      openPatientDropdown();
                     }}
                     onKeyDown={handlePatientKeyDown}
                     placeholder="输入姓名搜索患者"
@@ -440,30 +508,11 @@ const ClinicHomePage = () => {
                         {/* 分类：全部 / 自建账号 / 住院 / 门诊 / 出院 */}
                         <div className="flex items-center gap-1 px-2 pt-2 pb-1 bg-white">
                           {([
-                            { k: 'all', label: '全部', n: patientResults.length },
-                            {
-                              k: 'portal',
-                              label: '自建账号',
-                              n: patientResults.filter(isPortalAccount).length,
-                            },
-                            {
-                              k: 'inpatient',
-                              label: '住院',
-                              n: patientResults.filter(isInpatient).length,
-                            },
-                            {
-                              k: 'outpatient',
-                              label: '门诊',
-                              n: patientResults.filter((p) => !isInpatient(p)).length,
-                            },
-                            {
-                              k: 'discharged',
-                              label: '出院',
-                              n: patientResults.filter((p) => {
-                                const raw = p as unknown as { status?: string; dischargeDate?: string };
-                                return isInpatient(p) && (raw.status === 'discharged' || !!raw.dischargeDate);
-                              }).length,
-                            },
+                            { k: 'all', label: '全部', n: tabCounts.all },
+                            { k: 'portal', label: '自建账号', n: tabCounts.portal },
+                            { k: 'inpatient', label: '住院', n: tabCounts.inpatient },
+                            { k: 'outpatient', label: '门诊', n: tabCounts.outpatient },
+                            { k: 'discharged', label: '出院', n: tabCounts.discharged },
                           ] as const).map((tab) => (
                             <button
                               key={tab.k}
@@ -471,7 +520,7 @@ const ClinicHomePage = () => {
                               onClick={() => {
                                 setPatientTab(tab.k);
                                 setPatientHighlightIdx(-1);
-                                if (tab.k === 'portal' && patientResults.length === 0) void loadPortalAccounts();
+                                if (!allLoadedRef.current) void loadAllPatients();
                               }}
                               className={`px-3 py-1 text-xs rounded-[2px] border transition-colors ${
                                 patientTab === tab.k
@@ -554,7 +603,7 @@ const ClinicHomePage = () => {
 
                     {patientResults.length === 0 && !patientSearchQuery.trim() && (
                       <div className="px-3 py-3 text-center text-xs leading-relaxed text-[#a0aec0]">
-                        请输入姓名或就诊卡号检索后点选；患者端自助注册的账号可在「自建账号」里查找。
+                        {allLoading ? '正在加载患者名单…' : '患者库暂无数据；新患者可直接填写姓名、性别、年龄后开始问诊。'}
                       </div>
                     )}
                   </div>
