@@ -26,14 +26,17 @@ export function getPatientStayInfo(patientId?: string): PatientStayInfo {
   try {
     const patient = getAllGlobalPatients().find((item) => item.id === patientId);
     if (!patient) return empty;
+    /* 出院日期优先取主档，主档缺失时退到最近一次住院记录 */
+    const admissions = ((patient as unknown as { admissions?: Array<{ dischargeDate?: string; admissionDate?: string }> }).admissions) || [];
+    const latest = admissions[0] || {};
     return {
       department: patient.department || '',
       ward: patient.ward || deriveWardFromDept(patient.department || ''),
       bedNo: patient.bedNo || '',
       gender: patient.gender || '',
       age: patient.age,
-      admissionDate: formatCnDate(patient.admissionDate),
-      dischargeDate: formatCnDate(patient.dischargeDate),
+      admissionDate: formatCnDate(patient.admissionDate || latest.admissionDate),
+      dischargeDate: formatCnDate(patient.dischargeDate || latest.dischargeDate),
     };
   } catch {
     return empty;

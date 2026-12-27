@@ -247,8 +247,8 @@ export default function ConsentNarcoticsPage() {
         /* 仅弹窗预览时用 body padding 模拟 @page 的 20mm 页边距；打印和导出仍走各自页边距，避免双层留白 */
         ${forPreview ? '@media screen { body { padding: 10mm; } }' : ''}
         .print-header { text-align: center; margin-bottom: 20px; }
-        .print-emblem-row { position: relative; width: 429px; margin: 0 auto 4px; display: block; }
-        .print-emblem { position: absolute; left: -62px; top: 0; width: 52px; height: 52px; border-radius: 50%; object-fit: cover; }
+        .print-emblem-row { display: flex; align-items: flex-start; justify-content: center; gap: 10px; margin: 0 auto 4px; width: 100%; }
+        .print-emblem { width: 52px; height: 52px; margin-top: 4px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
         .print-hospital-col { text-align: center; width: 429px; }
         .print-hospital-name { width: 429px; box-sizing: border-box; font-size: 28px; font-weight: bold; letter-spacing: 0; line-height: 1.15; text-align: justify; text-align-last: justify; }
         .print-hospital-en { width: 429px; box-sizing: border-box; font-size: 12px; letter-spacing: 0; color: #555; margin-top: 2px; line-height: 1.2; text-align: justify; text-align-last: justify; font-family: Georgia, 'Times New Roman', serif; }

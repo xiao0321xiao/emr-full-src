@@ -317,8 +317,8 @@ export default function ConsentSelfPayPage() {
         .print-signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; }
       </style></head><body>
        <div class="print-header">
-         <div style="position:relative;width:377px;margin:0 auto 4px;">
-           <img src="${new URL(nailongEmblem, window.location.href).href}" style="position:absolute;left:-58px;top:0;width:48px;height:48px;border-radius:50%;object-fit:cover;" alt="院徽" />
+         <div style="display:flex;align-items:flex-start;justify-content:center;gap:10px;width:100%;margin:0 auto 4px;">
+           <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:48px;height:48px;margin-top:4px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
            <div style="text-align:center;width:377px;">
               <div style="width:377px;box-sizing:border-box;font-size:25px;font-weight:bold;letter-spacing:0;line-height:1.15;text-align:justify;text-align-last:justify;">${hospitalName}</div>
               <div style="font-size:11.5px;letter-spacing:0;color:#555;margin-top:2px;width:377px;line-height:1.2;text-align:justify;text-align-last:justify;font-family:Georgia,'Times New Roman',serif;">${hospitalEnName}</div>
