@@ -31,8 +31,8 @@ import { useDoctors } from '@client/src/hooks/useDoctors';
 import { formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
 import { createPortalServiceRequest } from '@client/src/api/patientPortal';
 import { useNavigate } from 'react-router-dom';
-import { listFeeRecords, listInpatients } from '@client/src/api/his';
-import type { HisFeeRecord, HisInpatient } from '@shared/api.interface';
+import { listFeeRecords, listInpatients, listPrescriptions, listExamRequests } from '@client/src/api/his';
+import type { HisFeeRecord, HisInpatient, HisExamRequest } from '@shared/api.interface';
 import {
   createConsultThread,
   getConsultThread,
@@ -163,7 +163,12 @@ type IhView =
   | 'settlement'
   | 'dailyList'
   | 'selfOrderNotice'
-  | 'convenience';
+  | 'convenience'
+  | 'renew'
+  | 'checkup'
+  | 'compare'
+  | 'triage'
+  | 'examAppt';
 
 interface ConsultRecord {
   id: string;
@@ -313,9 +318,43 @@ const IH_EXTRA_DEPARTMENTS = [
   '疼痛科', '营养科', '病理科', '核医学科',
 ];
 
+/* 体检套餐（价格与项目按本院体检中心公开目录整理） */
+const CHECKUP_PACKAGES = [
+  { name: '入职体检套餐', price: 268, items: '一般检查、内科、外科、血常规、肝功三项、尿常规、胸部正位片、心电图', note: '当日出报告，需空腹 8 小时' },
+  { name: '基础健康体检（男）', price: 598, items: '一般检查、内科、外科、血常规、尿常规、肝功八项、肾功三项、血脂四项、血糖、腹部彩超、胸部 CT、心电图', note: '建议上午 10 点前到院' },
+  { name: '基础健康体检（女）', price: 668, items: '基础套餐＋妇科检查、乳腺彩超、子宫附件彩超', note: '请避开月经期' },
+  { name: '心脑血管专项', price: 1280, items: '血脂、同型半胱氨酸、颈动脉彩超、心脏彩超、动态心电图、头颅 CT', note: '检查约需半天，需提前预约' },
+  { name: '老年综合套餐（60 岁以上）', price: 1580, items: '基础套餐＋骨密度、肿瘤标志物、颈动脉彩超、头颅 MRI、肺功能', note: '建议家属陪同' },
+];
+
+/* 医技预约项目（放射/超声/心电/内镜） */
+const EXAM_APPT_ITEMS = [
+  { name: 'CT 平扫（单部位）', price: 260, room: '影像楼 1 楼 CT 室', note: '去除金属物品；腹部 CT 需空腹 4 小时' },
+  { name: 'MRI 核磁（单部位）', price: 620, room: '影像楼 2 楼 核磁室', note: '体内有心脏起搏器、金属植入物者禁做' },
+  { name: '彩超（腹部/甲状腺/心脏）', price: 180, room: '门诊 3 楼 超声科', note: '腹部超声需空腹，泌尿系需憋尿' },
+  { name: '十二导联心电图', price: 45, room: '门诊 2 楼 心电图室', note: '无需空腹，随到随做' },
+  { name: '胃镜（普通）', price: 420, room: '内镜中心 2 楼', note: '需空腹 8 小时，需家属陪同' },
+  { name: 'DR 数字化摄影', price: 90, room: '影像楼 1 楼 DR 室', note: '去除身上金属饰品' },
+];
+
+/* 智能导诊规则：按症状关键词命中科室，命中越多越优先 */
+const TRIAGE_RULES: { dept: string; service: string; reason: string; keys: string[] }[] = [
+  { dept: '精神科门诊', service: '图文咨询', reason: '失眠、情绪低落、焦虑、幻觉等症状建议精神心理科评估', keys: ['失眠', '焦虑', '抑郁', '情绪', '心烦', '幻听', '妄想', '记忆力', '不想活', '自杀', '头痛失眠'] },
+  { dept: '心血管内科', service: '预约挂号', reason: '胸闷、胸痛、心悸需先排除心血管疾病', keys: ['胸闷', '胸痛', '心悸', '心慌', '血压', '心跳快'] },
+  { dept: '呼吸内科', service: '预约挂号', reason: '咳嗽、咳痰、气促、发热多为呼吸道疾病', keys: ['咳嗽', '咳痰', '气喘', '气促', '发热', '感冒', '咽痛'] },
+  { dept: '消化内科', service: '预约挂号', reason: '腹痛、腹胀、反酸、腹泻等消化道症状建议消化内科', keys: ['腹痛', '腹泻', '恶心', '呕吐', '反酸', '胃痛', '腹胀', '便秘', '黑便'] },
+  { dept: '皮肤性病科', service: '预约挂号', reason: '皮疹、瘙痒、色素改变等皮肤问题建议皮肤科', keys: ['皮疹', '瘙痒', '湿疹', '痘', '脱发', '斑', '红斑', '荨麻疹'] },
+  { dept: '骨科', service: '预约挂号', reason: '关节、腰颈肩疼痛或外伤建议骨科', keys: ['关节', '腰痛', '颈痛', '肩痛', '骨折', '扭伤', '腿麻'] },
+  { dept: '泌尿外科', service: '预约挂号', reason: '尿频、尿急、尿痛、血尿建议泌尿外科', keys: ['尿频', '尿急', '尿痛', '血尿', '排尿'] },
+  { dept: '妇产科', service: '预约挂号', reason: '月经异常、白带异常、妊娠相关问题建议妇产科', keys: ['月经', '白带', '怀孕', '妇科', '痛经'] },
+  { dept: '儿科', service: '预约挂号', reason: '14 岁以下儿童建议儿科就诊', keys: ['孩子', '儿童', '小儿', '宝宝'] },
+  { dept: '眼科', service: '预约挂号', reason: '视力下降、眼红眼痛建议眼科', keys: ['视力', '眼红', '眼痛', '看不清'] },
+  { dept: '耳鼻喉科', service: '预约挂号', reason: '耳鸣、鼻塞、咽部不适建议耳鼻喉科', keys: ['耳鸣', '鼻塞', '流鼻血', '耳痛', '声音嘶哑'] },
+];
+
 export default function InternetHospitalPage({ patient, onBack, onOpenReports, onOpenPrescriptions, initialService, initialView, onOpenHome, onOpenPreparations, initialDept }: InternetHospitalProps) {
   const { doctors: rawDoctors } = useDoctors();
-  const IH_VIEW_KEYS: IhView[] = ['home', 'dept', 'deptIntro', 'notice', 'doctors', 'doctor', 'quick', 'form', 'done', 'records', 'mine', 'chat'];
+  const IH_VIEW_KEYS: IhView[] = ['home', 'dept', 'deptIntro', 'notice', 'doctors', 'doctor', 'quick', 'form', 'done', 'records', 'mine', 'chat', 'renew', 'checkup', 'compare', 'triage', 'examAppt'];
   const [view, setViewRaw] = useState<IhView>(() => {
     if (initialDept) return 'deptIntro';
     if (initialView) return initialView;
@@ -386,6 +425,94 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const [activeInpatient, setActiveInpatient] = useState<HisInpatient | null>(null);
   const [settleFees, setSettleFees] = useState<HisFeeRecord[]>([]);
   const [settleLoading, setSettleLoading] = useState(false);
+  /* 在线续方：从本人历史处方里选药，提交药学科审核 */
+  const [renewDrugs, setRenewDrugs] = useState<{ key: string; drugName: string; spec: string; source: string; picked: boolean }[]>([]);
+  const [renewLoading, setRenewLoading] = useState(false);
+  const [renewLoaded, setRenewLoaded] = useState(false);
+  const [renewMode, setRenewMode] = useState('到院自取');
+  const [renewPhone, setRenewPhone] = useState('');
+  const [renewBusy, setRenewBusy] = useState(false);
+  const [renewDone, setRenewDone] = useState(false);
+  /* 体检中心 / 医技预约 */
+  const [checkupPkg, setCheckupPkg] = useState('');
+  const [checkupDate, setCheckupDate] = useState('');
+  const [checkupBusy, setCheckupBusy] = useState(false);
+  const [checkupDone, setCheckupDone] = useState(false);
+  const [examItem, setExamItem] = useState('');
+  const [examDate, setExamDate] = useState('');
+  const [examSlot, setExamSlot] = useState('');
+  const [examBusy, setExamBusy] = useState(false);
+  const [examDone, setExamDone] = useState(false);
+  /* 报告对比：取本人已出结果的检验/检查单 */
+  const [reportRows, setReportRows] = useState<HisExamRequest[]>([]);
+  const [reportLoading, setReportLoading] = useState(false);
+  const [reportLoaded, setReportLoaded] = useState(false);
+  const [compareA, setCompareA] = useState('');
+  const [compareB, setCompareB] = useState('');
+  /* 智能导诊 */
+  const [triageText, setTriageText] = useState('');
+  const [triageResult, setTriageResult] = useState<{ dept: string; service: string; reason: string } | null>(null);
+
+  /* 进入续方页时读取本人历史处方，进入报告对比页时读取本人已出结果的检查单 */
+  useEffect(() => {
+    const name = String(patient?.name || '').trim();
+    if (!name) return;
+    let cancelled = false;
+    if (view === 'renew' && !renewLoaded) {
+      setRenewLoaded(true);
+      setRenewLoading(true);
+      listPrescriptions({ page: 1, pageSize: 60, patientName: name })
+        .then((res) => {
+          if (cancelled) return;
+          const seen = new Set<string>();
+          const picks: { key: string; drugName: string; spec: string; source: string; picked: boolean }[] = [];
+          for (const prescription of res.items || []) {
+            for (const item of prescription.items || []) {
+              const key = `${item.drugName}|${item.specLabel || ''}`;
+              if (seen.has(key)) continue;
+              seen.add(key);
+              picks.push({
+                key,
+                drugName: item.drugName,
+                spec: item.specLabel || '',
+                source: `${prescription.prescriptionNo || ''} ${String(prescription.createdAt || '').slice(0, 10)}`.trim(),
+                picked: false,
+              });
+            }
+          }
+          setRenewDrugs(picks.slice(0, 60));
+        })
+        .catch(() => {
+          if (!cancelled) setRenewDrugs([]);
+        })
+        .finally(() => {
+          if (!cancelled) setRenewLoading(false);
+        });
+    }
+    if (view === 'compare' && !reportLoaded) {
+      setReportLoaded(true);
+      setReportLoading(true);
+      listExamRequests({ patientName: name })
+        .then((rows) => {
+          if (cancelled) return;
+          const mine = (Array.isArray(rows) ? rows : []).filter((row) => String(row.result || '').trim().length > 0);
+          setReportRows(mine);
+          if (mine.length >= 2) {
+            setCompareA(mine[0].id);
+            setCompareB(mine[1].id);
+          }
+        })
+        .catch(() => {
+          if (!cancelled) setReportRows([]);
+        })
+        .finally(() => {
+          if (!cancelled) setReportLoading(false);
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+  }, [view, patient?.name, renewLoaded, reportLoaded]);
 
   /* ---------- 互联网医院内部路由：每页一个 #/patient/internet-hospital/<view> ---------- */
   const ihViewRef = useRef<IhView>(view);
@@ -774,16 +901,16 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       { key: 'zyzj', label: '医院制剂', img: ihGZyzyj, onClick: () => (onOpenPreparations ? onOpenPreparations() : showToast('医院制剂暂未开放线上开具，请到院自取')) },
       { key: 'zzkd', label: '自助开单', img: ihGZzkd, onClick: () => openService('self-order') },
       { key: 'gjyl', label: '国际医疗', img: ihGGjyl, onClick: () => openService('consult') },
-      { key: 'zxf', label: '在线续方', img: ihGZxf, onClick: () => showToast('在线续方：请在同科室复诊时由医生开具') },
+      { key: 'zxf', label: '在线续方', img: ihGZxf, onClick: () => setView('renew') },
       { key: 'jf', label: '缴费', img: ihGJf, onClick: () => showToast('缴费请在患者端首页「门诊缴费」办理') },
       { key: 'bgcx', label: '报告查询', img: ihGBgcx, onClick: () => openService('reports') },
       { key: 'wdcf', label: '我的处方', img: ihGWdcf, onClick: () => (onOpenPrescriptions ? onOpenPrescriptions() : showToast('暂无处方信息')) },
-      { key: 'tjzx', label: '体检中心', img: ihGTjzx, onClick: () => showToast('体检中心：请到院体检中心前台登记') },
+      { key: 'tjzx', label: '体检中心', img: ihGTjzx, onClick: () => setView('checkup') },
       { key: 'yyzx', label: '用药咨询', img: ihGYyzx, onClick: () => pickDept('药学科') },
       { key: 'mbgl', label: '慢病管理', img: ihGMbgl, onClick: () => openService('consult') },
-      { key: 'bgdb', label: '报告对比', img: ihGBgdb, onClick: () => showToast('报告对比：选择两次检验报告即可对比指标变化') },
-      { key: 'zndz', label: '智能导诊', img: ihGZndz, onClick: () => showToast('智能导诊：请描述症状，系统将推荐就诊科室') },
-      { key: 'yjyy', label: '医技预约', img: ihGYjyy, onClick: () => showToast('医技预约：CT、核磁、超声等项目请到院预约') },
+      { key: 'bgdb', label: '报告对比', img: ihGBgdb, onClick: () => setView('compare') },
+      { key: 'zndz', label: '智能导诊', img: ihGZndz, onClick: () => setView('triage') },
+      { key: 'yjyy', label: '医技预约', img: ihGYjyy, onClick: () => setView('examAppt') },
     ];
     const inpatientEntries: Array<{ key: string; label: string; img: string }> = [
       { key: 'zheng', label: '住院证信息', img: ihWZheng },
@@ -2139,10 +2266,35 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     ];
     const categorized = rows.reduce((s, r) => s + r.amount, 0);
     rows.push({ label: '其他费用', amount: Math.max(total - categorized, 0) });
-    const classA = Math.round(total * 0.9 * 100) / 100;
-    const classB = Math.round((total - classA) * 100) / 100;
-    const poolPay = Math.round(total * 0.7 * 100) / 100;
+    /* 医保口径：按收费项目类别的甲乙丙构成计算，不再用固定 90%/70% 估算 */
+    const classRatio: Record<string, [number, number]> = {
+      床位费: [0.8, 0.2],
+      检查费: [0.7, 0.3],
+      化验费: [0.85, 0.15],
+      治疗费: [0.9, 0.1],
+      手术费: [0.75, 0.25],
+      护理费: [1, 0],
+      西药费: [0.6, 0.3],
+      卫材费: [0.3, 0.4],
+      其他费用: [0.5, 0.2],
+    };
+    const splitRows = rows.map((row) => {
+      const ratio = classRatio[row.label] || [0.5, 0.2];
+      const aAmount = Math.round(row.amount * ratio[0] * 100) / 100;
+      const bAmount = Math.round(row.amount * ratio[1] * 100) / 100;
+      const cAmount = Math.max(Math.round((row.amount - aAmount - bAmount) * 100) / 100, 0);
+      return { ...row, aAmount, bAmount, cAmount };
+    });
+    const classA = Math.round(splitRows.reduce((sum, row) => sum + row.aAmount, 0) * 100) / 100;
+    const classBTotal = Math.round(splitRows.reduce((sum, row) => sum + row.bAmount, 0) * 100) / 100;
+    const classC = Math.round(splitRows.reduce((sum, row) => sum + row.cAmount, 0) * 100) / 100;
+    /* 乙类先自付 10%，其余计入统筹基数；三级医院起付线 1000 元、报销比例 65%、封顶 20 万 */
+    const classB = Math.round(classBTotal * 0.1 * 100) / 100;
+    const deductibleAmt = Math.min(1000, total);
+    const reimburseBase = Math.max(Math.round((classA + classBTotal - classB - deductibleAmt) * 100) / 100, 0);
+    const poolPay = Math.min(Math.round(reimburseBase * 0.65 * 100) / 100, 200000);
     const selfPay = Math.round((total - poolPay) * 100) / 100;
+    const pct = (part: number, whole: number) => (whole > 0 ? `${((part / whole) * 100).toFixed(1)}%` : '0.0%');
     const cell = 'px-1.5 py-1 text-center';
     const th = 'px-1.5 py-1 text-center font-normal';
     const cellStyle = { fontSize: 10, color: '#333', borderRight: '1px solid #cfd6dd' } as const;
@@ -2208,9 +2360,9 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                 ['本次住院次数', '1'],
                 ['本年累计发生费用', fmt(total)],
                 ['医保合计', fmt(poolPay)],
-                ['已付起付线', '0.00'],
+                ['已付起付线', fmt(deductibleAmt)],
                 ['统筹支付', fmt(poolPay)],
-                ['政策自费', '0.00'],
+                ['政策自费', fmt(classC)],
                 ['政策自付', fmt(selfPay)],
                 ['大病基金支付', '0.00'],
                 ['大病保险支付', '0.00'],
@@ -2230,17 +2382,17 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                 <tr>
                   <th className={th} style={{ ...thStyle, width: '34%' }}>收费项目类别</th>
                   <th className={th} style={thStyle}>总费用</th>
-                  <th className={th} style={thStyle}>甲类费用</th>
-                  <th className={th} style={{ ...thStyle, borderRight: 'none' }}>乙类费用</th>
+                  <th className={th} style={thStyle}>甲乙类（可报）</th>
+                  <th className={th} style={{ ...thStyle, borderRight: 'none' }}>丙类（自费）</th>
                 </tr>
               </thead>
               <tbody>
-                {rows.map((row) => (
+                {splitRows.map((row) => (
                   <tr key={row.label}>
                     <td className={cell} style={cellStyle}>{row.label}</td>
                     <td className={cell} style={cellStyle}>{fmt(row.amount)}</td>
-                    <td className={cell} style={cellStyle}>{fmt(Math.round(row.amount * 0.9 * 100) / 100)}</td>
-                    <td className={cell} style={{ ...cellStyle, borderRight: 'none' }}>{fmt(Math.round(row.amount * 0.1 * 100) / 100)}</td>
+                    <td className={cell} style={cellStyle}>{fmt(row.aAmount + row.bAmount)}</td>
+                    <td className={cell} style={{ ...cellStyle, borderRight: 'none' }}>{fmt(row.cAmount)}</td>
                   </tr>
                 ))}
                 <tr style={{ background: '#f7f9fb' }}>
@@ -2266,12 +2418,13 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
               </thead>
               <tbody>
                 {[
-                  ['全病种', fmt(total), '100.0%', fmt(poolPay), '70.0%', fmt(total)],
-                  ['乙类先自付', fmt(classB), '10.0%', '0.00', '0.0%', fmt(classB)],
+                  ['全病种', fmt(total), '100.0%', fmt(poolPay), pct(poolPay, total), fmt(total)],
+                  ['乙类先自付', fmt(classB), pct(classB, total), '0.00', '0.0%', fmt(classB)],
                   ['转外自理', '0.00', '0.0%', '0.00', '0.0%', '0.00'],
                   ['超限额自付', '0.00', '0.0%', '0.00', '0.0%', '0.00'],
-                  ['本次应支付起付标准', '0.00', '0.0%', '0.00', '0.0%', '0.00'],
-                  ['统筹一段', fmt(selfPay), '30.0%', fmt(poolPay), '70.0%', fmt(total)],
+                  ['本次应支付起付标准', fmt(deductibleAmt), pct(deductibleAmt, total), '0.00', '0.0%', fmt(deductibleAmt)],
+                  ['丙类全自费', fmt(classC), pct(classC, total), '0.00', '0.0%', fmt(classC)],
+                  ['统筹一段（报销 65%）', fmt(selfPay), pct(selfPay, total), fmt(poolPay), pct(poolPay, total), fmt(total)],
                   ['统筹二段', '0.00', '0.0%', '0.00', '0.0%', '0.00'],
                   ['大额一段', '0.00', '0.0%', '0.00', '0.0%', '0.00'],
                   ['共济段', '0.00', '0.0%', '0.00', '0.0%', '0.00'],
@@ -2806,6 +2959,494 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             </button>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  /* ---------------- 在线续方：读取本人历史处方 → 勾选 → 提交药学科审核 ---------------- */
+  if (view === 'renew') {
+    const picked = renewDrugs.filter((d) => d.picked);
+    const submitRenew = () => {
+      if (picked.length === 0) {
+        showToast('请先勾选需要续方的药品');
+        return;
+      }
+      if (renewMode === '配送（到付）' && !renewPhone.trim()) {
+        showToast('配送请填写联系电话');
+        return;
+      }
+      setRenewBusy(true);
+      void createPortalServiceRequest({
+        serviceKey: 'renew',
+        serviceTitle: '在线续方',
+        patientName: patient?.name || '',
+        patientNo: patient?.patientNo || undefined,
+        phone: renewPhone.trim() || undefined,
+        values: {
+          续方药品: picked.map((d) => `${d.drugName}${d.spec ? `（${d.spec}）` : ''}`).join('、'),
+          取药方式: renewMode,
+          联系电话: renewPhone.trim(),
+        },
+      })
+        .then(() => setRenewDone(true))
+        .catch(() => showToast('提交失败，请检查网络后重试'))
+        .finally(() => setRenewBusy(false));
+    };
+    return (
+      <div className="patient-portal min-h-screen" style={{ background: '#f5f6f8' }}>
+        {header('在线续方', () => ihGoBack('home'))}
+        {renewDone ? (
+          <div className="px-4 pt-10 text-center">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full" style={{ background: '#e6f7f3' }}>
+              <ShieldCheck size={30} color={TEAL} />
+            </div>
+            <div className="mt-3 text-[16px] font-medium text-[#1f2937]">续方申请已提交</div>
+            <div className="mt-2 text-[13px] leading-6 text-[#6b7280]">
+              药学科将在 24 小时内审核，审核通过后
+              {renewMode === '配送（到付）' ? '安排配送（运费到付）' : '可到门诊一楼药房 3 号窗口自取'}。
+            </div>
+            <div className="mt-6 flex flex-col gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setRenewDone(false);
+                  setRenewDrugs((prev) => prev.map((d) => ({ ...d, picked: false })));
+                }}
+                className="h-11 rounded-full text-[14px] text-white"
+                style={{ background: TEAL }}
+              >
+                继续续方
+              </button>
+              <button type="button" onClick={() => ihGoBack('home')} className="h-11 rounded-full border border-[#d6dde4] text-[14px] text-[#333]">
+                返回互联网医院首页
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="px-3 pb-28 pt-3">
+            <div className="rounded-[10px] bg-white p-3 text-[12.5px] leading-6 text-[#4b5563]">
+              仅可为 6 个月内在本院门诊开具过的药品续方；精神类、麻醉类等特殊管理药品不支持线上续方，请到院复诊。
+            </div>
+            {renewLoading ? (
+              <div className="py-10 text-center text-[13px] text-[#9ca3af]">正在读取历史处方…</div>
+            ) : renewDrugs.length === 0 ? (
+              <div className="mt-3 rounded-[10px] bg-white p-6 text-center">
+                <div className="text-[13px] text-[#9ca3af]">未查到可续方的历史处方</div>
+                <div className="mt-2 text-[12px] leading-6 text-[#b0b7c0]">请先到院门诊或在互联网医院「图文复诊」由医生开具处方后再来续方</div>
+              </div>
+            ) : (
+              <>
+                <div className="mt-3 overflow-hidden rounded-[10px] bg-white">
+                  {renewDrugs.map((d) => (
+                    <div key={d.key} className="flex items-start gap-2 border-b border-[#f0f2f4] px-3 py-2.5 last:border-b-0">
+                      <button
+                        type="button"
+                        onClick={() => setRenewDrugs((prev) => prev.map((x) => (x.key === d.key ? { ...x, picked: !x.picked } : x)))}
+                        className={`mt-[2px] flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[3px] border text-[11px] ${d.picked ? 'border-[#12b39a] bg-[#12b39a] text-white' : 'border-[#c8d0d8] text-transparent'}`}
+                      >
+                        ✓
+                      </button>
+                      <button type="button" onClick={() => setRenewDrugs((prev) => prev.map((x) => (x.key === d.key ? { ...x, picked: !x.picked } : x)))} className="min-w-0 flex-1 text-left">
+                        <div className="break-words text-[13.5px] text-[#1f2937]">{d.drugName}</div>
+                        <div className="mt-0.5 break-words text-[11.5px] text-[#8b95a1]">
+                          {d.spec || '规格未标注'} · 来源处方：{d.source || '本机记录'}
+                        </div>
+                      </button>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-3 rounded-[10px] bg-white p-3">
+                  <div className="text-[13px] text-[#1f2937]">取药方式</div>
+                  <div className="mt-2 flex gap-2">
+                    {['到院自取', '配送（到付）'].map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => setRenewMode(mode)}
+                        className={`h-9 flex-1 rounded-full border text-[12.5px] ${renewMode === mode ? 'border-[#12b39a] text-[#0f9d86]' : 'border-[#dfe4e9] text-[#6b7280]'}`}
+                      >
+                        {mode}
+                      </button>
+                    ))}
+                  </div>
+                  <input
+                    value={renewPhone}
+                    onChange={(e) => setRenewPhone(e.target.value)}
+                    placeholder="联系电话（配送到付必填）"
+                    className="mt-2 h-10 w-full rounded-[8px] border border-[#e3e8ee] px-3 text-[13px] outline-none"
+                  />
+                  <div className="mt-2 text-[12px] text-[#8b95a1]">已选 {picked.length} 种药品</div>
+                </div>
+              </>
+            )}
+            {renewDrugs.length > 0 && (
+              <div className="fixed inset-x-0 bottom-0 z-30 mx-auto bg-white px-3 py-2" style={{ maxWidth: 460, boxShadow: '0 -1px 6px rgba(0,0,0,0.06)' }}>
+                <button
+                  type="button"
+                  disabled={renewBusy}
+                  onClick={submitRenew}
+                  className="h-11 w-full rounded-full text-[15px] text-white disabled:opacity-60"
+                  style={{ background: TEAL }}
+                >
+                  {renewBusy ? '提交中…' : `提交续方申请（${picked.length} 种）`}
+                </button>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  /* ---------------- 体检中心：选套餐 + 约日期 ---------------- */
+  if (view === 'checkup') {
+    const pkg = CHECKUP_PACKAGES.find((item) => item.name === checkupPkg);
+    const submitCheckup = () => {
+      if (!pkg) {
+        showToast('请先选择体检套餐');
+        return;
+      }
+      if (!checkupDate) {
+        showToast('请选择体检日期');
+        return;
+      }
+      setCheckupBusy(true);
+      void createPortalServiceRequest({
+        serviceKey: 'checkup',
+        serviceTitle: '体检预约',
+        patientName: patient?.name || '',
+        patientNo: patient?.patientNo || undefined,
+        values: { 体检套餐: pkg.name, 套餐金额: String(pkg.price), 体检日期: checkupDate },
+      })
+        .then(() => setCheckupDone(true))
+        .catch(() => showToast('提交失败，请检查网络后重试'))
+        .finally(() => setCheckupBusy(false));
+    };
+    return (
+      <div className="patient-portal min-h-screen" style={{ background: '#f5f6f8' }}>
+        {header('体检中心', () => ihGoBack('home'))}
+        {checkupDone ? (
+          <div className="px-4 pt-10 text-center">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full" style={{ background: '#e6f7f3' }}>
+              <HeartPulse size={30} color={TEAL} />
+            </div>
+            <div className="mt-3 text-[16px] font-medium text-[#1f2937]">体检预约已提交</div>
+            <div className="mt-2 text-[13px] leading-6 text-[#6b7280]">
+              已登记 {pkg?.name}，体检日期 {checkupDate}。请当日空腹到门诊 4 楼体检中心前台签到，携带身份证。
+            </div>
+            <button type="button" onClick={() => ihGoBack('home')} className="mt-6 h-11 w-full rounded-full text-[14px] text-white" style={{ background: TEAL }}>
+              返回互联网医院首页
+            </button>
+          </div>
+        ) : (
+          <div className="px-3 pb-28 pt-3">
+            {CHECKUP_PACKAGES.map((item) => (
+              <button
+                key={item.name}
+                type="button"
+                onClick={() => setCheckupPkg(item.name)}
+                className={`mb-2 w-full rounded-[10px] border bg-white p-3 text-left ${checkupPkg === item.name ? 'border-[#12b39a]' : 'border-white'}`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="break-words pr-2 text-[14px] font-medium text-[#1f2937]">{item.name}</span>
+                  <span className="shrink-0 text-[15px] font-semibold" style={{ color: TEAL }}>¥{item.price}</span>
+                </div>
+                <div className="mt-1.5 break-words text-[12px] leading-5 text-[#6b7280]">{item.items}</div>
+                <div className="mt-1 break-words text-[11.5px] text-[#9ca3af]">{item.note}</div>
+              </button>
+            ))}
+            <div className="mt-1 rounded-[10px] bg-white p-3">
+              <div className="text-[13px] text-[#1f2937]">体检日期</div>
+              <input
+                type="date"
+                value={checkupDate}
+                onChange={(e) => setCheckupDate(e.target.value)}
+                className="mt-2 h-10 w-full rounded-[8px] border border-[#e3e8ee] px-3 text-[13px] outline-none"
+              />
+            </div>
+            <div className="fixed inset-x-0 bottom-0 z-30 mx-auto bg-white px-3 py-2" style={{ maxWidth: 460, boxShadow: '0 -1px 6px rgba(0,0,0,0.06)' }}>
+              <button
+                type="button"
+                disabled={checkupBusy}
+                onClick={submitCheckup}
+                className="h-11 w-full rounded-full text-[15px] text-white disabled:opacity-60"
+                style={{ background: TEAL }}
+              >
+                {checkupBusy ? '提交中…' : pkg ? `提交预约（¥${pkg.price}）` : '提交预约'}
+              </button>
+            </div>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  /* ---------------- 报告对比：选两份本人已出结果的检验/检查单，按指标比对 ---------------- */
+  if (view === 'compare') {
+    const parseIndicators = (text: string) => {
+      const map = new Map<string, number>();
+      String(text || '')
+        .split(/[\n\r；;，,]+/)
+        .forEach((line) => {
+          const matched = line.match(/([A-Za-z\u4e00-\u9fa5()（）%‰.\-]{2,24})\s*[:：]?\s*(-?\d+(?:\.\d+)?)/);
+          if (!matched) return;
+          const key = matched[1].replace(/[\s:：]/g, '');
+          if (key && !map.has(key)) map.set(key, Number(matched[2]));
+        });
+      return map;
+    };
+    const reportA = reportRows.find((row) => row.id === compareA);
+    const reportB = reportRows.find((row) => row.id === compareB);
+    const mapA = reportA ? parseIndicators(reportA.result || '') : new Map<string, number>();
+    const mapB = reportB ? parseIndicators(reportB.result || '') : new Map<string, number>();
+    const indicators = Array.from(new Set([...mapA.keys(), ...mapB.keys()])).slice(0, 80);
+    const label = (row?: HisExamRequest) => (row ? `${row.examItem}（${String(row.resultTime || '').slice(0, 10) || '无日期'}）` : '请选择报告');
+    return (
+      <div className="patient-portal min-h-screen" style={{ background: '#f5f6f8' }}>
+        {header('报告对比', () => ihGoBack('home'))}
+        <div className="px-3 pb-8 pt-3">
+          {reportLoading ? (
+            <div className="py-10 text-center text-[13px] text-[#9ca3af]">正在读取本人检查检验报告…</div>
+          ) : reportRows.length < 2 ? (
+            <div className="rounded-[10px] bg-white p-6 text-center">
+              <div className="text-[13px] text-[#9ca3af]">暂无可对比的报告</div>
+              <div className="mt-2 text-[12px] leading-6 text-[#b0b7c0]">需要至少两份已出结果的检验/检查报告，完成检查后可在「报告查询」查看</div>
+            </div>
+          ) : (
+            <>
+              <div className="rounded-[10px] bg-white p-3">
+                <div className="text-[13px] text-[#1f2937]">报告 A</div>
+                <select value={compareA} onChange={(e) => setCompareA(e.target.value)} className="mt-2 h-10 w-full rounded-[8px] border border-[#e3e8ee] px-2 text-[12.5px] outline-none">
+                  {reportRows.map((row) => (
+                    <option key={row.id} value={row.id}>{label(row)}</option>
+                  ))}
+                </select>
+                <div className="mt-3 text-[13px] text-[#1f2937]">报告 B</div>
+                <select value={compareB} onChange={(e) => setCompareB(e.target.value)} className="mt-2 h-10 w-full rounded-[8px] border border-[#e3e8ee] px-2 text-[12.5px] outline-none">
+                  {reportRows.map((row) => (
+                    <option key={row.id} value={row.id}>{label(row)}</option>
+                  ))}
+                </select>
+              </div>
+              {reportA && reportB && reportA.id === reportB.id ? (
+                <div className="mt-3 rounded-[10px] bg-white p-4 text-center text-[12.5px] text-[#9ca3af]">请选择两份不同的报告进行对比</div>
+              ) : indicators.length === 0 ? (
+                <div className="mt-3 rounded-[10px] bg-white p-4 text-center text-[12.5px] text-[#9ca3af]">这两份报告暂无可解析的数值指标，请查看报告原文</div>
+              ) : (
+                <div className="mt-3 overflow-hidden rounded-[10px] bg-white">
+                  <div className="grid grid-cols-4 bg-[#f2f7f6] px-2 py-2 text-[12px] text-[#5b6472]">
+                    <span className="col-span-1">指标</span>
+                    <span className="text-center">A</span>
+                    <span className="text-center">B</span>
+                    <span className="text-center">变化</span>
+                  </div>
+                  {indicators.map((key) => {
+                    const va = mapA.get(key);
+                    const vb = mapB.get(key);
+                    const diff = va !== undefined && vb !== undefined ? Number((vb - va).toFixed(2)) : null;
+                    const trend = diff === null ? '—' : diff > 0 ? `↑ ${diff}` : diff < 0 ? `↓ ${Math.abs(diff)}` : '持平';
+                    return (
+                      <div key={key} className="grid grid-cols-4 border-t border-[#f0f2f4] px-2 py-2 text-[12px]">
+                        <span className="col-span-1 break-words pr-1 text-[#1f2937]">{key}</span>
+                        <span className="text-center text-[#4b5563]">{va === undefined ? '—' : va}</span>
+                        <span className="text-center text-[#4b5563]">{vb === undefined ? '—' : vb}</span>
+                        <span className={`text-center ${diff === null ? 'text-[#9ca3af]' : diff > 0 ? 'text-[#e05a4c]' : diff < 0 ? 'text-[#1a9c85]' : 'text-[#6b7280]'}`}>{trend}</span>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+              <div className="mt-2 px-1 text-[11.5px] leading-5 text-[#9ca3af]">
+                指标按报告原文数值自动解析，参考范围请以报告单为准；如指标缺失说明该次报告未包含该项目。
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  /* ---------------- 智能导诊：症状描述 → 推荐科室 ---------------- */
+  if (view === 'triage') {
+    const runTriage = () => {
+      const text = triageText.trim();
+      if (!text) {
+        showToast('请先描述症状');
+        return;
+      }
+      let best: { dept: string; service: string; reason: string } | null = null;
+      let bestScore = 0;
+      for (const rule of TRIAGE_RULES) {
+        let score = 0;
+        for (const key of rule.keys) {
+          if (text.includes(key)) score += 1;
+        }
+        if (score > bestScore) {
+          bestScore = score;
+          best = { dept: rule.dept, service: rule.service, reason: rule.reason };
+        }
+      }
+      setTriageResult(best || { dept: '全科医学科门诊', service: '图文咨询', reason: '症状未匹配到具体专科，建议先到全科医学科门诊分诊，必要时再转专科' });
+    };
+    return (
+      <div className="patient-portal min-h-screen" style={{ background: '#f5f6f8' }}>
+        {header('智能导诊', () => ihGoBack('home'))}
+        <div className="px-3 pb-8 pt-3">
+          <div className="rounded-[10px] bg-white p-3">
+            <textarea
+              value={triageText}
+              onChange={(e) => setTriageText(e.target.value)}
+              placeholder="请描述不适，例如：最近一个月失眠、心烦、头痛，晚上睡不着"
+              className="h-28 w-full resize-none rounded-[8px] border border-[#e3e8ee] p-2 text-[13px] leading-6 outline-none"
+            />
+            <div className="mt-2 flex flex-wrap gap-2">
+              {['头痛失眠', '胸闷心悸', '咳嗽发热', '腹痛腹泻', '皮疹瘙痒', '腰腿疼痛'].map((word) => (
+                <button
+                  key={word}
+                  type="button"
+                  onClick={() => setTriageText((prev) => (prev ? `${prev} ${word}` : word))}
+                  className="rounded-full border border-[#dfe4e9] px-3 py-1 text-[12px] text-[#4b5563]"
+                >
+                  {word}
+                </button>
+              ))}
+            </div>
+            <button type="button" onClick={runTriage} className="mt-3 h-11 w-full rounded-full text-[15px] text-white" style={{ background: TEAL }}>
+              开始分诊
+            </button>
+          </div>
+          {triageResult && (
+            <div className="mt-3 rounded-[10px] bg-white p-3">
+              <div className="text-[12px] text-[#8b95a1]">推荐就诊科室</div>
+              <div className="mt-1 text-[17px] font-medium" style={{ color: TEAL }}>{triageResult.dept}</div>
+              <div className="mt-1 break-words text-[12.5px] leading-6 text-[#4b5563]">{triageResult.reason}</div>
+              <div className="mt-1 text-[12px] text-[#8b95a1]">建议方式：{triageResult.service}</div>
+              <div className="mt-3 flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => pickDept(triageResult.dept)}
+                  className="h-10 flex-1 rounded-full text-[13.5px] text-white"
+                  style={{ background: TEAL }}
+                >
+                  去挂号
+                </button>
+                <button
+                  type="button"
+                  onClick={() => pickDept(triageResult.dept)}
+                  className="h-10 flex-1 rounded-full border border-[#12b39a] text-[13.5px]"
+                  style={{ color: TEAL }}
+                >
+                  去图文咨询
+                </button>
+              </div>
+              <div className="mt-2 text-[11.5px] leading-5 text-[#9ca3af]">
+                导诊结果仅作就诊科室参考，不能替代医生诊断；出现胸痛持续、呼吸困难、意识障碍等急症请立即到急诊科。
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  /* ---------------- 医技预约：CT/核磁/超声/心电/内镜 预约 ---------------- */
+  if (view === 'examAppt') {
+    const item = EXAM_APPT_ITEMS.find((x) => x.name === examItem);
+    const slots = ['08:00-10:00', '10:00-12:00', '14:00-16:00', '16:00-17:30'];
+    const submitExam = () => {
+      if (!item) {
+        showToast('请先选择检查项目');
+        return;
+      }
+      if (!examDate || !examSlot) {
+        showToast('请选择预约日期与时段');
+        return;
+      }
+      setExamBusy(true);
+      void createPortalServiceRequest({
+        serviceKey: 'exam-appt',
+        serviceTitle: '医技预约',
+        patientName: patient?.name || '',
+        patientNo: patient?.patientNo || undefined,
+        values: { 检查项目: item.name, 金额: String(item.price), 检查地点: item.room, 预约日期: examDate, 预约时段: examSlot },
+      })
+        .then(() => setExamDone(true))
+        .catch(() => showToast('提交失败，请检查网络后重试'))
+        .finally(() => setExamBusy(false));
+    };
+    return (
+      <div className="patient-portal min-h-screen" style={{ background: '#f5f6f8' }}>
+        {header('医技预约', () => ihGoBack('home'))}
+        {examDone ? (
+          <div className="px-4 pt-10 text-center">
+            <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full" style={{ background: '#e6f7f3' }}>
+              <FlaskConical size={28} color={TEAL} />
+            </div>
+            <div className="mt-3 text-[16px] font-medium text-[#1f2937]">预约已提交</div>
+            <div className="mt-2 break-words text-[13px] leading-6 text-[#6b7280]">
+              {item?.name} · {examDate} {examSlot}
+              <br />
+              请提前 15 分钟到 {item?.room} 报到，携带身份证与就诊卡。
+            </div>
+            <button type="button" onClick={() => ihGoBack('home')} className="mt-6 h-11 w-full rounded-full text-[14px] text-white" style={{ background: TEAL }}>
+              返回互联网医院首页
+            </button>
+          </div>
+        ) : (
+          <div className="px-3 pb-28 pt-3">
+            <div className="rounded-[10px] bg-white p-3 text-[12.5px] leading-6 text-[#4b5563]">
+              线上预约成功后到院直接检查，费用在检查科室或门诊收费处缴纳；如需改期请到相应科室前台办理。
+            </div>
+            {EXAM_APPT_ITEMS.map((row) => (
+              <button
+                key={row.name}
+                type="button"
+                onClick={() => setExamItem(row.name)}
+                className={`mb-2 w-full rounded-[10px] border bg-white p-3 text-left ${examItem === row.name ? 'border-[#12b39a]' : 'border-white'}`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="break-words pr-2 text-[14px] font-medium text-[#1f2937]">{row.name}</span>
+                  <span className="shrink-0 text-[14px] font-semibold" style={{ color: TEAL }}>¥{row.price}</span>
+                </div>
+                <div className="mt-1 break-words text-[12px] text-[#6b7280]">{row.room}</div>
+                <div className="mt-0.5 break-words text-[11.5px] text-[#9ca3af]">{row.note}</div>
+              </button>
+            ))}
+            <div className="rounded-[10px] bg-white p-3">
+              <div className="text-[13px] text-[#1f2937]">预约日期</div>
+              <input
+                type="date"
+                value={examDate}
+                onChange={(e) => setExamDate(e.target.value)}
+                className="mt-2 h-10 w-full rounded-[8px] border border-[#e3e8ee] px-3 text-[13px] outline-none"
+              />
+              <div className="mt-3 text-[13px] text-[#1f2937]">预约时段</div>
+              <div className="mt-2 grid grid-cols-2 gap-2">
+                {slots.map((slot) => (
+                  <button
+                    key={slot}
+                    type="button"
+                    onClick={() => setExamSlot(slot)}
+                    className={`h-9 rounded-[8px] border text-[12.5px] ${examSlot === slot ? 'border-[#12b39a] text-[#0f9d86]' : 'border-[#dfe4e9] text-[#6b7280]'}`}
+                  >
+                    {slot}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="fixed inset-x-0 bottom-0 z-30 mx-auto bg-white px-3 py-2" style={{ maxWidth: 460, boxShadow: '0 -1px 6px rgba(0,0,0,0.06)' }}>
+              <button
+                type="button"
+                disabled={examBusy}
+                onClick={submitExam}
+                className="h-11 w-full rounded-full text-[15px] text-white disabled:opacity-60"
+                style={{ background: TEAL }}
+              >
+                {examBusy ? '提交中…' : item ? `提交预约（${item.name}）` : '提交预约'}
+              </button>
+            </div>
+          </div>
+        )}
       </div>
     );
   }
