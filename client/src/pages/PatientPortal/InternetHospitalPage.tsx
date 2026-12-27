@@ -40,7 +40,7 @@ import {
   sendConsultMessage,
   type ConsultThread,
 } from '@client/src/api/portalConsult';
-import { notifyIfRestricted } from '@client/src/utils/portal-account-guard';
+import { blockIfPortalRestricted, notifyIfRestricted } from '@client/src/utils/portal-account-guard';
 /* 首页图标全部取自患者端录屏截图裁切（720px 原图 1:1 裁出），保证图案与录屏一致 */
 import ihBanner from '@client/src/assets/patient-portal/ih/banner_manual.jpg';
 import ihPsychBanner from '@client/src/assets/patient-portal/ih/banner_psych.jpg';
@@ -838,6 +838,12 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       createdAt: new Date().toISOString(),
       appointmentDate: payload.appointmentDate || appointmentDate || undefined,
     };
+    /* 提交前先自查永久拒诊：命中直接弹窗并中止，不建单、不写本机记录 */
+    if (await blockIfPortalRestricted('consult', {
+      patientName: patient?.name || '',
+      patientNo: patient?.patientNo || '',
+      phone: (patient as (IhPatient & { phone?: string }) | null)?.phone || '',
+    })) return;
     /* 先建后端会话线程：账号被「永久拒诊图文咨询」时服务端返回 403，
        这里直接弹「你已被限制使用在线问诊」并中止提交，不再写入本机记录 */
     try {
@@ -1297,6 +1303,11 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
           || null;
       }
       if (!target && record) {
+        if (await blockIfPortalRestricted('consult', {
+          patientName: patient?.name || record.patientName || '',
+          patientNo: patient?.patientNo || '',
+          phone: (patient as (IhPatient & { phone?: string }) | null)?.phone || '',
+        })) return;
         try {
           const created = await createConsultThread({
             patientName: patient?.name || record.patientName || '',

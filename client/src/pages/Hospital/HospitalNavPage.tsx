@@ -358,24 +358,23 @@ export default function HospitalNavPage() {
               backgroundSize: '44px 44px',
             }}
           />
-          <div className="relative flex flex-col gap-6 md:flex-row md:items-center">
-            <div className="flex min-w-0 items-center gap-5">
-              <div className="relative shrink-0">
+          <div style={{ position: 'relative', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 24, flexWrap: 'nowrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 20, minWidth: 0 }}>
+              <div style={{ position: 'relative', flexShrink: 0 }}>
                 <span className="absolute -inset-3 rounded-full bg-blue-200/40 blur-xl" aria-hidden="true" />
                 <img
                   src={nailongEmblem}
                   alt="奶龙国奶蛙市第一人民医院院徽"
-                  className="relative h-[82px] w-[82px] rounded-full bg-white object-cover ring-[5px] ring-white shadow-[0_16px_34px_-20px_rgba(15,42,74,0.55)]"
+                  style={{ position: 'relative', height: 82, width: 82, borderRadius: '50%', background: '#fff', objectFit: 'cover', boxShadow: '0 16px 34px -20px rgba(15,42,74,.55)', border: '5px solid #fff' }}
                 />
               </div>
-              <div className="min-w-0">
-                <div className="inline-grid max-w-full grid-cols-[min-content]">
-                  <h1 className="whitespace-nowrap text-[clamp(20px,2.5vw,31px)] font-bold leading-tight tracking-[0.1em] text-slate-900">
+              <div style={{ minWidth: 0 }}>
+                <div style={{ display: 'inline-grid', gridTemplateColumns: 'min-content', maxWidth: '100%' }}>
+                  <h1 style={{ margin: 0, whiteSpace: 'nowrap', fontSize: 'clamp(21px, 2.5vw, 31px)', fontWeight: 700, lineHeight: 1.15, letterSpacing: '0.08em', color: '#0f172a' }}>
                     奶龙国奶蛙市第一人民医院HIS系统
                   </h1>
                   <p
-                    className="mt-2 flex w-full items-baseline justify-between font-extrabold uppercase leading-snug text-[#0b1220]"
-                    style={{ fontSize: 'max(11px, calc(clamp(20px, 2.5vw, 31px) * 0.47))', letterSpacing: '-0.05em' }}
+                    style={{ marginTop: 8, display: 'flex', width: '100%', alignItems: 'baseline', justifyContent: 'space-between', gap: 4, fontSize: 'max(11px, calc(clamp(21px, 2.5vw, 31px) * 0.46))', fontWeight: 800, textTransform: 'uppercase', lineHeight: 1.35, color: '#0b1220', letterSpacing: 0 }}
                     aria-label="NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL HIS SYSTEM"
                   >
                     <span>NAILONGGUO</span>
@@ -390,18 +389,18 @@ export default function HospitalNavPage() {
                 </div>
               </div>
             </div>
-            <div className="flex flex-1 flex-col items-start gap-3 md:items-end">
+            <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 12, marginLeft: 'auto', flexShrink: 0 }}>
               <Link
                 to="/"
                 className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1.5 text-xs font-medium text-slate-600 transition hover:border-blue-300 hover:bg-blue-50 hover:text-blue-700"
               >
                 ← 返回心理测评
               </Link>
-              <div className="text-left md:text-right">
-                <div className="font-mono text-[27px] font-semibold tracking-[0.12em] text-slate-900">
+              <div style={{ textAlign: 'right' }}>
+                <div style={{ fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace', fontSize: 27, fontWeight: 600, letterSpacing: '0.12em', color: '#0f172a' }}>
                   {formatTime(currentTime)}
                 </div>
-                <div className="mt-1 text-xs text-slate-500">{formatDate(currentTime)}</div>
+                <div style={{ marginTop: 4, fontSize: 12, color: '#64748b' }}>{formatDate(currentTime)}</div>
               </div>
             </div>
           </div>

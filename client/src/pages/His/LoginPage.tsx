@@ -84,10 +84,22 @@ function BrandTitles({
 
     fit();
     const timer = window.setTimeout(fit, 120);
+    const timer2 = window.setTimeout(fit, 400);
     window.addEventListener('resize', fit);
+    // 字体加载完成后中文宽度会变，重新对齐一次，避免英文比中文短
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => fit()).catch(() => undefined);
+    }
+    let ro: ResizeObserver | null = null;
+    if (typeof ResizeObserver !== 'undefined' && nameRef.current) {
+      ro = new ResizeObserver(() => fit());
+      ro.observe(nameRef.current);
+    }
     return () => {
       window.clearTimeout(timer);
+      window.clearTimeout(timer2);
       window.removeEventListener('resize', fit);
+      if (ro) ro.disconnect();
     };
   }, [name, en, enFontSize]);
 

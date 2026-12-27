@@ -39,7 +39,7 @@ function localTailwindCss() {
         .replace(/\{\{\{__platform__\}\}\}/g, '{}')
         .replace(
           '</head>',
-          '  <link rel="stylesheet" href="/local-tailwind.css?v=list-ui-20261220a">\n  <link rel="stylesheet" href="/local-responsive.css?v=list-ui-20261220a">\n</head>',
+          '  <link rel="stylesheet" href="/local-tailwind.css?v=list-ui-20261228d">\n  <link rel="stylesheet" href="/local-responsive.css?v=list-ui-20261228d">\n</head>',
         );
     },
   };
@@ -83,3 +83,5 @@ export default defineConfig({
     },
   },
 });
+
+

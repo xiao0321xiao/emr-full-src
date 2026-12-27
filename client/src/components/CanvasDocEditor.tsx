@@ -451,7 +451,9 @@ function fillPatientLine(text: string, values: Record<string, string>): string {
     if (!val) continue;
     /* 只处理“标签 + 冒号 + 两个以上空白”的信息栏写法，避免误改正文里的普通叙述 */
     const wide = new RegExp(`(${label}\\s*[：:])([ \\u3000\\u00a0]{2,})`);
-    out = out.replace(wide, (_m, head: string, blanks: string) => head + padToWidth(val, textUnits(blanks)));
+    out = out.replace(wide, (_m, head: string, blanks: string) =>
+      head + padToWidth(val, textUnits(blanks)) + (textUnits(val) >= textUnits(blanks) ? '\u3000' : ''),
+    );
     /* 标签后没有留白（本行到此结束）时，把值补在行尾 */
     const tail = new RegExp(`(${label}\\s*[：:])(?=\\n|$)`);
     out = out.replace(tail, (_m, head: string) => head + val);

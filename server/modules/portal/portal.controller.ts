@@ -37,6 +37,18 @@ export class PortalController {
     return this.portalService.getNotifyStatus({ patientNo, patientName });
   }
 
+  @Get('restriction')
+  restriction(
+    @Query('patientName') patientName?: string,
+    @Query('patientNo') patientNo?: string,
+    @Query('phone') phone?: string,
+    @Query('patientId') patientId?: string,
+    @Query('accountId') accountId?: string,
+    @Query('idCard') idCard?: string,
+  ) {
+    return this.portalService.getRestriction({ patientName, patientNo, phone, patientId, accountId, idCard });
+  }
+
   @Post('consult-threads/:id/reject')
   rejectConsult(
     @Param('id') id: string,
