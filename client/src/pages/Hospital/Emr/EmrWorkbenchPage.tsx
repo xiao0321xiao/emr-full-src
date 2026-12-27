@@ -480,6 +480,8 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
      编辑器隐藏输入框失焦，用户连打几个数字只有第一个生效 */
   const nativeEditedRef = useRef('');
   const [nativeDocName, setNativeDocName] = useState('');
+  /* 每次打开文书都自增，强制画布整体重挂载：避免"标题换了、正文还是上一份" */
+  const [nativeDocEpoch, setNativeDocEpoch] = useState(0);
 /* 当前编辑器里是新开模板（false）还是打开的历史记录（true） */
   const [nativeIsRecord, setNativeIsRecord] = useState(false);
   const [lastSavedAt, setLastSavedAt] = useState('');
@@ -908,6 +910,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
         })
       : html;
     nativeEditedRef.current = filledHtml;
+    setNativeDocEpoch((n) => n + 1);
     setNativeHtml(filledHtml);
   };
 
@@ -2640,7 +2643,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
                 }}
               >
                 <CanvasDocEditor
-                  key={`native-${nativeDocRef.current?.id ?? 'none'}-${nativeDocName ?? ''}`}
+                  key={`native-${nativeDocRef.current?.id ?? 'none'}-${nativeDocName ?? ''}-${nativeDocEpoch}`}
                   value={nativeHtml}
                   onChange={(html) => { nativeEditedRef.current = html; }}
                   docName={nativeDocName}
