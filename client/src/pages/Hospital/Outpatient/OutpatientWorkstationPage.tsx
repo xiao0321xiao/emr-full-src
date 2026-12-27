@@ -1,9 +1,10 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { toast } from 'sonner';
 import {
   Activity,
   Building2,
+  ImagePlus,
   Inbox,
   Loader2,
   MessageCircle,
@@ -23,9 +24,12 @@ import PortalConfigPage from '@client/src/pages/Hospital/Appointment/PortalConfi
 import { portalFieldLabel } from '@client/src/utils/portal-field-labels';
 import PortalAccountsPage from '@client/src/pages/Hospital/Appointment/PortalAccountsPage';
 import {
+  getReplyNotifyStatus,
   listConsultThreads,
+  rejectConsultThread,
   sendConsultMessage,
   type ConsultThread,
+  type ReplyNotifyStatus,
 } from '@client/src/api/portalConsult';
 import { createHospitalCertificate } from '@client/src/api/clinic';
 import { createPrescription, sendPrescriptionsToPayment } from '@client/src/api/his';
@@ -87,7 +91,16 @@ export default function OutpatientWorkstationPage() {
   const [threadLoading, setThreadLoading] = useState(false);
   const [activeThread, setActiveThread] = useState<ConsultThread | null>(null);
   const [chatInput, setChatInput] = useState('');
+  const [chatImage, setChatImage] = useState('');
+  /* 拒诊：填写原因 → 退号退费 → 邮件告知患者 */
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejecting, setRejecting] = useState(false);
   const [chatSending, setChatSending] = useState(false);
+  /* 换会话/收到新消息时自动滚到最新一条，别停在最上面 */
+  const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  const chatEndRef = useRef<HTMLDivElement | null>(null);
+  const [notifyStatus, setNotifyStatus] = useState<ReplyNotifyStatus | null>(null);
   /* 开单面板：开药/医嘱/治疗/手术/检查/住院证，字段与模拟门诊一致 */
   const [orderKind, setOrderKind] = useState<OrderKind | ''>('');
   const [orderSending, setOrderSending] = useState(false);
@@ -269,24 +282,144 @@ export default function OutpatientWorkstationPage() {
     return () => window.clearInterval(timer);
   }, [tab, loadThreads]);
 
+  /* 医生发图：与患者端一致，压缩到长边 900 再转 base64，随消息一起下发 */
+  const pickChatImage = (file: File | null) => {
+    if (!file) return;
+    if (!/^image\//.test(file.type)) {
+      toast.error('请选择图片文件');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const raw = String(reader.result || '');
+      const img = new Image();
+      img.onload = () => {
+        const max = 900;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          setChatImage(raw);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        try {
+          setChatImage(canvas.toDataURL('image/jpeg', 0.72));
+        } catch {
+          setChatImage(raw);
+        }
+      };
+      img.onerror = () => setChatImage(raw);
+      img.src = raw;
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const threadId = activeThread?.id || '';
+  const messageCount = activeThread?.messages?.length || 0;
+  useLayoutEffect(() => {
+    /* 打开会话 / 收到新消息后必须停在最新一条：图片与字体是异步撑高的，反复校正到高度稳定为止 */
+    const stuckTo = () => {
+      const box = chatScrollRef.current;
+      if (!box) return;
+      box.scrollTop = box.scrollHeight;
+      let node: HTMLElement | null = box.parentElement;
+      while (node && node !== document.body) {
+        if (node.scrollHeight > node.clientHeight + 4) node.scrollTop = node.scrollHeight;
+        node = node.parentElement;
+      }
+      const scroller = document.scrollingElement as HTMLElement | null;
+      if (scroller && scroller.scrollHeight > scroller.clientHeight + 4) scroller.scrollTop = scroller.scrollHeight;
+      chatEndRef.current?.scrollIntoView({ block: 'end' });
+    };
+    let lastHeight = -1;
+    let sameCount = 0;
+    let ticks = 0;
+    const timer = window.setInterval(() => {
+      stuckTo();
+      const box = chatScrollRef.current;
+      const height = box ? box.scrollHeight : 0;
+      ticks += 1;
+      if (height === lastHeight) sameCount += 1;
+      else sameCount = 0;
+      lastHeight = height;
+      /* 高度连续几轮不变或已校正 25 轮（约 1.5 秒）就收手 */
+      if ((sameCount >= 3 && ticks > 6) || ticks >= 25) window.clearInterval(timer);
+    }, 60);
+    stuckTo();
+    const imgs = Array.from(chatScrollRef.current ? chatScrollRef.current.querySelectorAll('img') : []);
+    const onLoad = () => stuckTo();
+    imgs.forEach((img) => {
+      if (!img.complete) img.addEventListener('load', onLoad, { once: true });
+    });
+    return () => {
+      window.clearInterval(timer);
+      imgs.forEach((img) => img.removeEventListener('load', onLoad));
+    };
+  }, [threadId, messageCount]);
+
+  useEffect(() => {
+    if (!threadId) {
+      setNotifyStatus(null);
+      return;
+    }
+    let cancelled = false;
+    getReplyNotifyStatus({ patientNo: activeThread?.patientNo, patientName: activeThread?.patientName })
+      .then((res) => { if (!cancelled) setNotifyStatus(res); })
+      .catch(() => { if (!cancelled) setNotifyStatus(null); });
+    return () => { cancelled = true; };
+  }, [threadId, activeThread?.patientNo, activeThread?.patientName]);
+
   const sendChatReply = async () => {
     if (!activeThread) return;
     const text = chatInput.trim();
-    if (!text) {
-      toast.error('请输入回复内容');
+    if (!text && !chatImage) {
+      toast.error('请输入回复内容或选择图片');
       return;
     }
     setChatSending(true);
     try {
-      const updated = await sendConsultMessage(activeThread.id, { sender: 'doctor', text });
+      const updated = await sendConsultMessage(activeThread.id, {
+        sender: 'doctor',
+        text,
+        ...(chatImage ? { image: chatImage } : {}),
+      });
       if (updated) setActiveThread(updated);
       setChatInput('');
+      setChatImage('');
       await loadThreads();
       toast.success('已发送，患者端「就诊记录 → 线上问诊」可见');
     } catch {
       toast.error('发送失败，请稍后重试');
     } finally {
       setChatSending(false);
+    }
+  };
+
+  const submitReject = async () => {
+    if (!activeThread) return;
+    setRejecting(true);
+    try {
+      const res = await rejectConsultThread(activeThread.id, {
+        reason: rejectReason.trim(),
+        doctorName: activeThread.doctorName || '',
+        refundFee: true,
+      });
+      if (res.thread) setActiveThread(res.thread);
+      setRejectOpen(false);
+      setRejectReason('');
+      await loadThreads();
+      toast.success(
+        res.refunded
+          ? `已拒诊，挂号费 ¥${Number(res.fee || 0).toFixed(2)} 已退回，邮件已告知患者`
+          : '已拒诊并邮件告知患者（未找到待退费挂号记录）',
+      );
+    } catch {
+      toast.error('拒诊失败，请稍后重试');
+    } finally {
+      setRejecting(false);
     }
   };
 
@@ -614,9 +747,36 @@ export default function OutpatientWorkstationPage() {
                         {activeThread.subject || '图文咨询'} · {activeThread.dept || '精神病学科'} · {formatTime(activeThread.createdAt)}
                       </div>
                     </div>
-                    <span className="rounded-full bg-slate-100 px-2.5 py-[2px] text-[12px] text-slate-600">{activeThread.status || '待回复'}</span>
+                    <div className="flex shrink-0 items-center gap-2">
+                      <span className="rounded-full bg-slate-100 px-2.5 py-[2px] text-[12px] text-slate-600">{activeThread.status || '待回复'}</span>
+                      {(activeThread.status || '') !== '已拒诊' && (
+                        <button
+                          type="button"
+                          onClick={() => { setRejectReason(''); setRejectOpen(true); }}
+                          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1 text-[12.5px] text-rose-600 hover:bg-rose-100"
+                        >
+                          拒诊患者
+                        </button>
+                      )}
+                    </div>
                   </div>
-                  <div className="hide-scrollbar flex-1 space-y-3 overflow-y-auto bg-[#f7f9fb] px-4 py-4">
+                  {notifyStatus ? (
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-100 bg-[#f7fbfa] px-4 py-1.5 text-[11.5px] text-slate-500">
+                      <span className="text-slate-600">
+                        回复通知邮箱：<span className="font-medium text-teal-700">{notifyStatus.email}</span>
+                        {notifyStatus.fallback ? '（患者未登记邮箱，转发院方邮箱）' : ''}
+                      </span>
+                      <span>邮件服务：{notifyStatus.smtpConfigured ? '正常' : '未连接'}</span>
+                      {notifyStatus.last ? (
+                        <span className={notifyStatus.last.ok ? 'text-teal-700' : 'text-rose-600'}>
+                          最近一次：{notifyStatus.last.ok ? '已发出' : `失败（${notifyStatus.last.error || '未知原因'}）`}
+                        </span>
+                      ) : (
+                        <span>最近一次：暂无发送记录</span>
+                      )}
+                    </div>
+                  ) : null}
+                  <div ref={chatScrollRef} className="hide-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#f7f9fb] px-4 py-4">
                     <div className="rounded-xl border border-teal-100 bg-white px-3.5 py-3">
                       <div className="mb-1.5 flex items-center justify-between">
                         <span className="text-[13px] font-semibold text-slate-800">患者提交的问诊信息</span>
@@ -649,7 +809,7 @@ export default function OutpatientWorkstationPage() {
                             >
                               {msg.image ? (
                                 <a href={msg.image} target="_blank" rel="noreferrer">
-                                  <img src={msg.image} alt="患者图片" style={{ display: 'block', maxWidth: '100%', borderRadius: 6 }} />
+                                  <img src={msg.image} alt="对话图片" style={{ display: 'block', maxWidth: '100%', borderRadius: 6 }} />
                                 </a>
                               ) : null}
                               {msg.text ? <span style={{ display: msg.image ? 'block' : 'inline', marginTop: msg.image ? 6 : 0 }}>{msg.text}</span> : null}
@@ -658,6 +818,7 @@ export default function OutpatientWorkstationPage() {
                         </div>
                       );
                     })}
+                    <div ref={chatEndRef} />
                   </div>
                   <div className="border-t border-slate-200 px-3 py-2">
                     <div className="mb-2 flex flex-wrap items-center gap-2">
@@ -672,18 +833,47 @@ export default function OutpatientWorkstationPage() {
                       ))}
                       <span className="ml-auto text-[11.5px] text-slate-400">开药/医嘱/治疗/手术/检查/住院证均与模拟门诊同规格，开具后下发到患者端</span>
                     </div>
+                    {chatImage ? (
+                      <div className="relative mb-2 inline-block">
+                        <img src={chatImage} alt="待发送图片" style={{ height: 64, borderRadius: 6, border: '1px solid #e6eaee' }} />
+                        <button
+                          type="button"
+                          onClick={() => setChatImage('')}
+                          className="absolute flex items-center justify-center rounded-full bg-black/60 text-white"
+                          style={{ width: 18, height: 18, right: -6, top: -6, fontSize: 12, lineHeight: 1 }}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ) : null}
                     <textarea
                       value={chatInput}
                       onChange={(event) => setChatInput(event.target.value)}
                       rows={3}
-                      placeholder="输入回复内容，患者端「就诊记录 → 线上问诊」实时可见（Ctrl+Enter 发送）"
+                      placeholder="输入回复内容，患者端「就诊记录 → 线上问诊」实时可见（Ctrl+Enter 发送；也可直接发图片）"
                       onKeyDown={(event) => {
                         if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') void sendChatReply();
                       }}
                       className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13.5px] outline-none focus:border-teal-500"
                     />
                     <div className="mt-2 flex items-center justify-end gap-2">
-                      <button onClick={() => setChatInput('')} className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] text-slate-600 hover:border-slate-400">清空</button>
+                      <label
+                        className="mr-auto flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-300 text-slate-600 hover:border-teal-500 hover:text-teal-600"
+                        style={{ width: 34, height: 32 }}
+                        title="发送图片"
+                      >
+                        <input
+                          type="file"
+                          accept="image/*"
+                          style={{ display: 'none' }}
+                          onChange={(event) => {
+                            pickChatImage(event.target.files && event.target.files[0] ? event.target.files[0] : null);
+                            event.target.value = '';
+                          }}
+                        />
+                        <ImagePlus className="h-4 w-4" />
+                      </label>
+                      <button onClick={() => { setChatInput(''); setChatImage(''); }} className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] text-slate-600 hover:border-slate-400">清空</button>
                       <button
                         onClick={() => void sendChatReply()}
                         disabled={chatSending}
@@ -703,6 +893,44 @@ export default function OutpatientWorkstationPage() {
             </section>
           </div>
         )}
+
+        {rejectOpen ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+            <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+              <div className="text-[15.5px] font-semibold text-slate-800">拒诊患者</div>
+              <div className="mt-1 text-[12.5px] leading-[1.7] text-slate-500">
+                拒诊后该患者本次图文咨询结束，对应挂号记录置为「已退号」并全额退费，同时自动发送邮件告知患者拒诊原因与退款说明。
+              </div>
+              <div className="mt-3">
+                <div className="mb-1 text-[12.5px] text-slate-600">拒诊原因（会写进邮件告知患者）</div>
+                <textarea
+                  value={rejectReason}
+                  onChange={(event) => setRejectReason(event.target.value)}
+                  rows={3}
+                  placeholder="例如：本次症状需面诊评估，线上无法安全接诊，建议到院就诊。"
+                  className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none focus:border-rose-400"
+                />
+              </div>
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setRejectOpen(false)}
+                  className="rounded-lg border border-slate-300 px-3.5 py-1.5 text-[13px] text-slate-600"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void submitReject()}
+                  disabled={rejecting}
+                  className="rounded-lg bg-rose-600 px-4 py-1.5 text-[13px] text-white hover:bg-rose-700 disabled:opacity-60"
+                >
+                  {rejecting ? '处理中…' : '确认拒诊并退费'}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         <ConsultOrderComposer
           open={Boolean(orderKind)}

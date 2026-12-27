@@ -58,3 +58,25 @@ export async function sendConsultMessage(
   const res = await http.post(`/api/portal/consult-threads/${encodeURIComponent(id)}/messages`, payload);
   return res.data || null;
 }
+
+/** 医生回复邮件通知状态：发给谁、邮件服务是否可用、最近一次发送结果 */
+export interface ReplyNotifyStatus {
+  email: string;
+  fallback: boolean;
+  smtpConfigured: boolean;
+  last: { to: string; ok: boolean; error?: string; at: string } | null;
+}
+
+export async function getReplyNotifyStatus(params: { patientNo?: string; patientName?: string } = {}): Promise<ReplyNotifyStatus> {
+  const res = await http.get('/api/portal/notify-status', { params });
+  return res.data;
+}
+
+/** 医生拒诊：置为已拒诊、退号退费，并发邮件告知患者 */
+export async function rejectConsultThread(
+  id: string,
+  payload: { reason?: string; doctorName?: string; refundFee?: boolean } = {},
+): Promise<{ thread: ConsultThread | null; refunded: boolean; fee: number; regNo: string }> {
+  const res = await http.post(`/api/portal/consult-threads/${encodeURIComponent(id)}/reject`, payload);
+  return res.data;
+}

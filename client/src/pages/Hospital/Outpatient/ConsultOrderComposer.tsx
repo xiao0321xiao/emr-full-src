@@ -4,7 +4,7 @@ import { DrugSelect } from '@client/src/components/selectors/DrugSelect';
 import { ExamItemSelect } from '@client/src/components/selectors/ExamItemSelect';
 import { SurgerySelect } from '@client/src/components/selectors/SurgerySelect';
 import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
-import { DiagnosisSelect } from '@client/src/components/selectors/DiagnosisSelect';
+import { DiagnosisSelect, type DiagnosisItem } from '@client/src/components/selectors/DiagnosisSelect';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import { TREATMENT_ITEMS, TREATMENT_CATEGORIES } from '@client/src/data/treatment-items';
 import { ANESTHESIA_OPTIONS } from '@client/src/data/anesthesia-options';
@@ -246,7 +246,9 @@ export default function ConsultOrderComposer({
   const [certDept, setCertDept] = useState(patient.dept || '精神病学科');
   const [certWard, setCertWard] = useState('');
   const [certBed, setCertBed] = useState('');
-  const [certDiagnosis, setCertDiagnosis] = useState('');
+  /* 初步诊断支持多选：住院证上按「、」并列 */
+  const [certDiagnosisItems, setCertDiagnosisItems] = useState<DiagnosisItem[]>([]);
+  const certDiagnosis = useMemo(() => certDiagnosisItems.map((item) => item.name).join('、'), [certDiagnosisItems]);
   const [certCondition, setCertCondition] = useState<'normal' | 'urgent' | 'critical'>('normal');
   const [certDaycare, setCertDaycare] = useState(false);
   const [certDeposit, setCertDeposit] = useState('2000');
@@ -1037,9 +1039,11 @@ export default function ConsultOrderComposer({
               <div className="col-span-2">
                 <span className={labelCls}>初步诊断<span className="ml-0.5 text-rose-500">*</span></span>
                 <DiagnosisSelect
-                  value={certDiagnosis}
-                  onChange={(item) => setCertDiagnosis(item.name)}
-                  placeholder="搜索诊断 / ICD 编码，如 抑郁障碍"
+                  multiple
+                  value={certDiagnosisItems.map((item) => item.id)}
+                  selected={certDiagnosisItems}
+                  onChange={(items) => setCertDiagnosisItems(items)}
+                  placeholder="可多选：搜索诊断 / ICD 编码，也可直接新建自定义诊断"
                   allowCreate
                 />
               </div>

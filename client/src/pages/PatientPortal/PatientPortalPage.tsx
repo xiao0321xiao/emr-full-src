@@ -44,8 +44,9 @@ import * as api from '@client/src/api/his';
 import type { HisRegistrationRecord } from '@client/src/api/his';
 import InternetHospitalPage from '@client/src/pages/PatientPortal/InternetHospitalPage';
 import PortalClinicRecords from '@client/src/pages/PatientPortal/PortalClinicRecords';
-import { loginPortalAccount, registerPortalAccount, sendRegisterCode, listPortalServiceRequests, createPortalServiceRequest, portalErrorMessage, listPortalAccountPatients, bindPortalPatient } from '@client/src/api/patientPortal';
+import { loginPortalAccount, registerPortalAccount, sendRegisterCode, listPortalServiceRequests, createPortalServiceRequest, portalErrorMessage, listPortalAccountPatients, bindPortalPatient, getAccountSessionState } from '@client/src/api/patientPortal';
 import type { PortalAccount } from '@client/src/api/patientPortal';
+import { installPortalAccountGuard } from '@client/src/utils/portal-account-guard';
 import { invalidateDoctorsCache, useDoctors } from '@client/src/hooks/useDoctors';
 import { loadPortalConfig } from '@client/src/data/patient-portal-config';
 import type { Doctor } from '@client/src/data/doctors';
@@ -1492,6 +1493,11 @@ export default function PatientPortalPage() {
   const [clinicalDept, setClinicalDept] = useState('全部');
   const [doctorTab, setDoctorTab] = useState<'booking' | 'intro'>('booking');
   const [portalConfig] = useState(() => loadPortalConfig());
+  /* 账号被管理员停用：轮询/接口 403 命中后立即清登录态并弹窗拦截全站功能 */
+  useEffect(() => {
+    installPortalAccountGuard();
+  }, []);
+
   const [patient, setPatient] = useState<PortalPatient | null>(() => {
     try {
       const raw = localStorage.getItem('portal_current_patient');

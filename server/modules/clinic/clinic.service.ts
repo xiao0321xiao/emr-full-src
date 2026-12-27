@@ -1445,6 +1445,58 @@ export class ClinicService {
     };
   }
 
+  /**
+   * 批量补齐自定义诊断（跨端同步用）：按名称去重，缺的补上，已有但缺编码的补编码。
+   * 用于本地端新增的自定义诊断同步到云端，保证两端诊断选择器一致。
+   */
+  async bulkUpsertCustomDiagnoses(
+    items: { name?: string; code?: string; department?: string; createdByName?: string }[],
+    operator = 'sync',
+  ): Promise<{ inserted: number; updated: number; total: number }> {
+    let inserted = 0;
+    let updated = 0;
+    for (const item of Array.isArray(items) ? items : []) {
+      const name = String(item?.name || '').trim();
+      if (!name) continue;
+      const code = String(item?.code || '').trim();
+      const department = item?.department ? String(item.department).trim() : '';
+      const where = department
+        ? and(eq(customDiagnoses.name, name), eq(customDiagnoses.department, department), isNull(customDiagnoses.deletedAt))
+        : and(eq(customDiagnoses.name, name), isNull(customDiagnoses.department), isNull(customDiagnoses.deletedAt));
+      const existing = await this.db.select().from(customDiagnoses).where(where).limit(1);
+      if (existing.length > 0) {
+        const row = existing[0];
+        await this.rememberCreator(row.id, item?.createdByName);
+        if (code) {
+          const codes = await this.readCodeMap();
+          if (String(codes[row.id] || '') !== code) {
+            codes[row.id] = code;
+            await this.writeCodeMap(codes);
+            updated += 1;
+          }
+        }
+        continue;
+      }
+      const [row] = await this.db
+        .insert(customDiagnoses)
+        .values({
+          name,
+          department: department || null,
+          createdBy: operator,
+          updatedBy: operator,
+        } as typeof customDiagnoses.$inferInsert)
+        .returning();
+      await this.rememberCreator(row.id, item?.createdByName);
+      if (code) {
+        const codes = await this.readCodeMap();
+        codes[row.id] = code;
+        await this.writeCodeMap(codes);
+      }
+      inserted += 1;
+    }
+    return { inserted, updated, total: inserted + updated };
+  }
+
   async updateCustomDiagnosis(
     userId: string,
     id: string,
