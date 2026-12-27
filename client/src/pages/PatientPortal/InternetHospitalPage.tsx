@@ -141,6 +141,8 @@ interface InternetHospitalProps {
   onOpenHome?: () => void;
   /* 医院制剂：自助选药 / 医师处方（跳到患者端制剂页） */
   onOpenPreparations?: () => void;
+  /* 门诊缴费：跳到患者端缴费页（待缴费用/缴费记录） */
+  onOpenPayments?: () => void;
   /* 指定科室：从「医院制剂-医师处方」「用药咨询」等入口进来时直接落到该科室页 */
   initialDept?: string;
 }
@@ -352,7 +354,7 @@ const TRIAGE_RULES: { dept: string; service: string; reason: string; keys: strin
   { dept: '耳鼻喉科', service: '预约挂号', reason: '耳鸣、鼻塞、咽部不适建议耳鼻喉科', keys: ['耳鸣', '鼻塞', '流鼻血', '耳痛', '声音嘶哑'] },
 ];
 
-export default function InternetHospitalPage({ patient, onBack, onOpenReports, onOpenPrescriptions, initialService, initialView, onOpenHome, onOpenPreparations, initialDept }: InternetHospitalProps) {
+export default function InternetHospitalPage({ patient, onBack, onOpenReports, onOpenPrescriptions, onOpenPayments, initialService, initialView, onOpenHome, onOpenPreparations, initialDept }: InternetHospitalProps) {
   const { doctors: rawDoctors } = useDoctors();
   const IH_VIEW_KEYS: IhView[] = ['home', 'dept', 'deptIntro', 'notice', 'doctors', 'doctor', 'quick', 'form', 'done', 'records', 'mine', 'chat', 'renew', 'checkup', 'compare', 'triage', 'examAppt'];
   const [view, setViewRaw] = useState<IhView>(() => {
@@ -433,6 +435,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const [renewPhone, setRenewPhone] = useState('');
   const [renewBusy, setRenewBusy] = useState(false);
   const [renewDone, setRenewDone] = useState(false);
+  /* 被永久拒诊/限制的账号：提交问诊直接出「已被限制」整页提示，不再显示提交成功 */
+  const [blockedNotice, setBlockedNotice] = useState('');
   /* 体检中心 / 医技预约 */
   const [checkupPkg, setCheckupPkg] = useState('');
   const [checkupDate, setCheckupDate] = useState('');
@@ -853,7 +857,10 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       setRecords(loadConsultRecords());
       setView('done');
     } catch (error) {
-      if (notifyIfRestricted(error)) return;
+      if (notifyIfRestricted(error)) {
+        setBlockedNotice('你因违规行为已被限制使用在线问诊服务，本次提交未成功。如有疑问请携带身份证到门诊一楼服务台咨询。');
+        return;
+      }
       /* 后端不可用时仍保留本机记录，门诊工作站下次同步会补上 */
       saveConsultRecord(record);
       setRecords(loadConsultRecords());
@@ -882,6 +889,31 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   );
 
   /* ---------------- 首页 ---------------- */
+  if (blockedNotice) {
+    return (
+      <div className="patient-portal min-h-screen" style={{ background: '#f5f6f8' }}>
+        {header('在线问诊', () => { setBlockedNotice(''); setView('home'); })}
+        <div className="px-5 pt-14 text-center">
+          <div className="mx-auto flex h-[64px] w-[64px] items-center justify-center rounded-full" style={{ background: '#fee2e2' }}>
+            <ShieldCheck size={30} color="#dc2626" />
+          </div>
+          <div className="mt-4 text-[17px] font-medium" style={{ color: '#b91c1c' }}>你已被限制使用在线问诊</div>
+          <div className="mt-3 break-words text-[13px] leading-6 text-[#4b5563]">{blockedNotice}</div>
+          <div className="mt-6 flex flex-col gap-2">
+            <button type="button" onClick={() => { setBlockedNotice(''); setView('home'); }} className="h-11 rounded-full text-[14px] text-white" style={{ background: TEAL }}>
+              返回互联网医院首页
+            </button>
+            {onOpenHome && (
+              <button type="button" onClick={() => { setBlockedNotice(''); onOpenHome(); }} className="h-11 rounded-full border border-[#d6dde4] text-[14px] text-[#333]">
+                返回患者端首页
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (view === 'home') {
     const homeTabs: Array<{ key: 'clinic' | 'inpatient' | 'convenience'; label: string }> = [
       { key: 'clinic', label: '互联网诊疗' },
@@ -893,7 +925,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       { key: 'fz', label: '图文复诊', img: ihIcFz, onClick: () => openService('followup') },
       { key: 'zj', label: '医院制剂', img: ihIcZj, onClick: () => (onOpenPreparations ? onOpenPreparations() : showToast('医院制剂暂未开放线上开具，请到院自取')) },
       { key: 'zd', label: '自助开单', img: ihIcZd, onClick: () => openService('self-order') },
-      { key: 'jf', label: '缴费', img: ihIcJf, onClick: () => showToast('缴费请在患者端首页「门诊缴费」办理') },
+      { key: 'jf', label: '缴费', img: ihIcJf, onClick: () => (onOpenPayments ? onOpenPayments() : showToast('缴费请在患者端首页「门诊缴费」办理')) },
     ];
     const clinicEntries: Array<{ key: string; label: string; img: string; onClick: () => void }> = [
       { key: 'zjtd', label: '专家团队', img: ihGZjtd, onClick: () => openService('consult') },
@@ -902,7 +934,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       { key: 'zzkd', label: '自助开单', img: ihGZzkd, onClick: () => openService('self-order') },
       { key: 'gjyl', label: '国际医疗', img: ihGGjyl, onClick: () => openService('consult') },
       { key: 'zxf', label: '在线续方', img: ihGZxf, onClick: () => setView('renew') },
-      { key: 'jf', label: '缴费', img: ihGJf, onClick: () => showToast('缴费请在患者端首页「门诊缴费」办理') },
+      { key: 'jf', label: '缴费', img: ihGJf, onClick: () => (onOpenPayments ? onOpenPayments() : showToast('缴费请在患者端首页「门诊缴费」办理')) },
       { key: 'bgcx', label: '报告查询', img: ihGBgcx, onClick: () => openService('reports') },
       { key: 'wdcf', label: '我的处方', img: ihGWdcf, onClick: () => (onOpenPrescriptions ? onOpenPrescriptions() : showToast('暂无处方信息')) },
       { key: 'tjzx', label: '体检中心', img: ihGTjzx, onClick: () => setView('checkup') },
