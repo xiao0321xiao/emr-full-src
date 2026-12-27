@@ -1,7 +1,8 @@
-import { BadRequestException, Inject, Injectable } from '@nestjs/common';
+import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq } from 'drizzle-orm';
-import { appSettings } from '@server/database/schema';
+import { appSettings, patientMaster } from '@server/database/schema';
+import { MailService } from '../mail/mail.service';
 
 export interface PortalServiceRequestRecord {
   id: string;
@@ -47,9 +48,142 @@ export interface PortalConsultThread {
 const STORAGE_KEY = 'portal_service_requests';
 const CONSULT_KEY = 'portal_consult_threads';
 
+const PORTAL_NOTIFY_ACCOUNT_KEY = 'patient_portal_accounts';
+const PORTAL_PUBLIC_BASE =
+  process.env.APP_BASE_URL || 'https://4m9azbudyy6c0.doubaoapps.com/app/app_17g2wq2fxk3';
+
 @Injectable()
 export class PortalService {
-  constructor(@Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
+  private readonly logger = new Logger(PortalService.name);
+
+  constructor(
+    @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
+    private readonly mailService: MailService,
+  ) {}
+
+  /* ============ 医生回复邮件通知 ============ */
+  /** 解析收件邮箱：优先患者端账号邮箱（账号姓名/绑定卡号匹配），其次病历主索引 */
+  private async resolveNotifyEmail(params: {
+    patientNo?: string;
+    patientName?: string;
+  }): Promise<string> {
+    const name = String(params.patientName || '').trim();
+    const no = String(params.patientNo || '').trim();
+    try {
+      const accounts = await this.readStore<Record<string, unknown>>(PORTAL_NOTIFY_ACCOUNT_KEY);
+      const matched = accounts.find((item) => {
+        const accountName = String(item?.name || '').trim();
+        const accountNo = String(item?.patientNo || '').trim();
+        const boundNames = Array.isArray(item?.patientNames)
+          ? (item.patientNames as unknown[]).map((v) => String(v || '').trim())
+          : [];
+        if (name && (accountName === name || boundNames.includes(name))) return true;
+        if (no && accountNo === no) return true;
+        return false;
+      });
+      const email = String(matched?.email || '').trim();
+      if (email) return email;
+    } catch (err) {
+      this.logger.warn(`读取患者端账号邮箱失败: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    try {
+      if (no) {
+        const byNo = await this.mailService.getPatientEmailByNo(no);
+        if (byNo) return byNo;
+      }
+      if (name) {
+        const [row] = await this.db
+          .select({ email: patientMaster.email })
+          .from(patientMaster)
+          .where(eq(patientMaster.name, name))
+          .limit(1);
+        if (row?.email) return row.email;
+      }
+    } catch (err) {
+      this.logger.warn(`按病历主索引取邮箱失败: ${err instanceof Error ? err.message : String(err)}`);
+    }
+    return '';
+  }
+
+  private buildReplyEmailHtml(params: {
+    patientName: string;
+    doctorName: string;
+    subject: string;
+    replyText: string;
+    scene: 'consult' | 'request';
+  }): string {
+    const { patientName, doctorName, subject, replyText } = params;
+    const sceneText = params.scene === 'consult' ? '图文咨询' : '在线留言';
+    const link = `${PORTAL_PUBLIC_BASE}/patient`;
+    const safeName = patientName || '您好';
+    const safeDoctor = doctorName || '接诊医生';
+    const safeSubject = subject || sceneText;
+    const safeReply = (replyText || '[医生回复了图片/语音]')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/\n/g, '<br />');
+    return `
+      <div style="font-family: Arial, 'Microsoft YaHei', sans-serif; max-width: 580px; margin: 0 auto; color: #222; font-size: 14px; line-height: 1.9;">
+        <div style="border-bottom: 2px solid #1fac93; padding-bottom: 10px; margin-bottom: 18px;">
+          <div style="font-size: 17px; font-weight: bold;">奶龙国奶蛙市第一人民医院</div>
+          <div style="font-size: 11px; color: #888; letter-spacing: 1px;">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>
+        </div>
+        <p>${safeName}，您好：</p>
+        <p>您在<b>${sceneText}</b>中提交的「${safeSubject}」，<b>${safeDoctor}</b> 已回复，请及时查看消息。</p>
+        <div style="background: #f5fbf9; border-left: 4px solid #1fac93; padding: 12px 14px; margin: 14px 0; border-radius: 4px;">
+          <div style="font-size: 12px; color: #6b7c76; margin-bottom: 6px;">医生回复内容</div>
+          <div style="font-size: 14px; color: #1a1a1a;">${safeReply}</div>
+        </div>
+        <p style="margin: 22px 0;">
+          <a href="${link}" style="display: inline-block; background: #1fac93; color: #fff; text-decoration: none; padding: 10px 22px; border-radius: 6px; font-size: 14px;">进入患者端查看消息</a>
+        </p>
+        <p style="font-size: 12px; color: #888;">若按钮无法点击，请复制链接在浏览器打开：<br />${link}</p>
+        <p style="font-size: 12px; color: #888; margin-top: 18px;">本邮件由系统自动发送，请勿直接回复。</p>
+      </div>
+    `;
+  }
+
+  /** 医生回复后发邮件通知患者（失败只记日志，不影响回复本身） */
+  private async notifyReplyByEmail(params: {
+    patientNo?: string;
+    patientName?: string;
+    doctorName?: string;
+    subject?: string;
+    replyText?: string;
+    scene: 'consult' | 'request';
+  }): Promise<void> {
+    try {
+      const to = await this.resolveNotifyEmail({
+        patientNo: params.patientNo,
+        patientName: params.patientName,
+      });
+      if (!to) {
+        this.logger.warn(`医生回复邮件未发送：患者「${params.patientName || '-'}」未登记邮箱`);
+        return;
+      }
+      const subject =
+        params.scene === 'consult'
+          ? `【医生回复】${params.doctorName || '接诊医生'} 已回复您的图文咨询`
+          : `【医生回复】您的在线留言已有回复`;
+      const result = await this.mailService.sendRawHtmlEmail({
+        to,
+        subject,
+        html: this.buildReplyEmailHtml({
+          patientName: String(params.patientName || ''),
+          doctorName: String(params.doctorName || ''),
+          subject: String(params.subject || ''),
+          replyText: String(params.replyText || ''),
+          scene: params.scene,
+        }),
+      });
+      if (!result.success) {
+        this.logger.warn(`医生回复邮件发送失败(${to}): ${result.error || '未知错误'}`);
+      }
+    } catch (err) {
+      this.logger.warn(`医生回复邮件通知异常: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
 
   private async readAll(): Promise<PortalServiceRequestRecord[]> {
     const [row] = await this.db
@@ -153,6 +287,16 @@ export class PortalService {
     }
     list[idx] = next;
     await this.writeAll(list);
+    /* 医生回复在线留言后，邮件通知患者及时查看 */
+    if (dto.reply !== undefined && String(dto.reply).trim()) {
+      await this.notifyReplyByEmail({
+        patientNo: next.patientNo,
+        patientName: next.patientName,
+        subject: next.serviceTitle || '在线留言',
+        replyText: String(dto.reply),
+        scene: 'request',
+      });
+    }
     return next;
   }
 
@@ -276,6 +420,17 @@ export class PortalService {
     };
     list[idx] = next;
     await this.writeStore(CONSULT_KEY, list);
+    /* 医生回复图文咨询后，邮件通知患者及时查看 */
+    if (sender === 'doctor') {
+      await this.notifyReplyByEmail({
+        patientNo: next.patientNo,
+        patientName: next.patientName,
+        doctorName: dto.senderName ? String(dto.senderName) : String(next.doctorName || ''),
+        subject: next.subject || '图文咨询',
+        replyText: text || '[图片]',
+        scene: 'consult',
+      });
+    }
     return next;
   }
 }
