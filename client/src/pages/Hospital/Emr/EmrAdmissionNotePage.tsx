@@ -21,6 +21,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { printDocument, buildPrintInfoBar, escapePrintHtml } from './utils/print-utils';
+import { REPEAT_HEADER_CSS } from './utils/print-utils';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import PatientSelect from '@client/src/components/PatientSelect';
 import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
@@ -228,14 +229,15 @@ export default function EmrAdmissionNotePage() {
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
-</style></head><body>
+
+  ${REPEAT_HEADER_CSS}
+</style></head><body><table class="print-repeat-table"><thead><tr><td class="print-repeat-head">
   <div class="print-letterhead">
     ${buildPrintHeaderHtml({
       emblemUrl,
       hospitalName: hName,
       hospitalEn: hEn,
       title: '入院记录',
-      showDivider: false,
       cnFontSize: 22,
       enFontSize: 11,
       titleFontSize: 22,
@@ -256,7 +258,7 @@ export default function EmrAdmissionNotePage() {
       { label: '出院日期', value: formatCnDateTimeFull(patient?.dischargeDate) || '' },
     ], 6, true)}
   </div>
-  <div class="print-body">
+  </td></tr></thead><tbody><tr><td class="print-repeat-body"><div class="print-body">
     <pre class="print-pre">${escapePrintHtml(content)}</pre>
   </div>
   <div class="print-sign-block">
@@ -269,7 +271,7 @@ export default function EmrAdmissionNotePage() {
       <div class="print-sign-value">${today}</div>
     </div>
   </div>
-</body></html>
+</td></tr></tbody></table></body></html>
     `;
   };
 

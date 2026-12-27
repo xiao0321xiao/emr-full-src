@@ -20,7 +20,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { useEmrPatient } from './EmrPatientContext';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { printDocument, getPrintSignBlockCss, buildPrintInfoBar } from './utils/print-utils';
+import { printDocument, getPrintSignBlockCss, buildPrintInfoBar, REPEAT_HEADER_CSS } from './utils/print-utils';
 import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -832,9 +832,10 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <title>病程记录</title>
-<style>${EMR_HEADER_CSS}${COURSE_RECORD_STYLES}${getPrintSignBlockCss()}</style>
+<style>${EMR_HEADER_CSS}${REPEAT_HEADER_CSS}${COURSE_RECORD_STYLES}${getPrintSignBlockCss()}</style>
 </head><body>
   <div class="cr-page">
+    <table class="print-repeat-table"><thead><tr><td class="print-repeat-head">
     <!-- 表头直接复用「首次病程记录」的 print-letterhead + print-info-bar，保证与其它子目录完全一致 -->
     <div class="print-letterhead">
       ${buildPrintHeaderHtml({
@@ -863,11 +864,13 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
         { label: '出院日期', value: formatCourseDate(String((patient as any)?.dischargeDate || '')) },
       ], 6)}
     </div>
+    </td></tr></thead><tbody><tr><td class="print-repeat-body">
 
     <!-- 正文 -->
     <div class="cr-body">
       ${notesHtml}
     </div>
+    </td></tr></tbody></table>
   </div>
 </body></html>
   `;

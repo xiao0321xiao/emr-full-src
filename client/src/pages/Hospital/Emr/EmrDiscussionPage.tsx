@@ -25,13 +25,14 @@ import { splitNarrativeSections } from '@client/src/utils/ai-doc-writer';
 import { type Patient } from '@client/src/data/patients';
 import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { printDocument, escapePrintHtml } from './utils/print-utils';
+import { printDocument, buildEmrLetterhead, EMR_LETTERHEAD_CSS, escapePrintHtml } from './utils/print-utils';
+import { REPEAT_HEADER_CSS } from './utils/print-utils';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { formatCnDateTimeFull, formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { Image } from '@client/src/components/ui/image';
 import { useEmrPatientSafe } from './EmrPatientContext';
-import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+import { DEFAULT_HOSPITAL_EN, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 
 
 interface DiscussionRecord {
@@ -226,14 +227,7 @@ export default function EmrDiscussionPage() {
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .std-head { text-align: center; }
-  .std-hospital { display: flex; align-items: center; justify-content: center; gap: 10px; }
-  .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
-  .std-hname { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .std-hen { font-size: 10px; color: #64748b; letter-spacing: 0.2em; margin-top: 2px; font-family: Georgia, serif; }
-  .std-title { font-size: 22px; font-weight: bold; color: #1e293b; margin: 8px 0 10px 0; letter-spacing: 0.15em; }
-  .std-info { text-align: left; font-size: 12.5px; line-height: 1.95; color: #000; border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 3px 0; margin-bottom: 14px; }
-  .std-info > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  ${EMR_HEADER_CSS}${EMR_LETTERHEAD_CSS}
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
   .print-note-item { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px dashed #cbd5e1; }
@@ -246,23 +240,21 @@ export default function EmrDiscussionPage() {
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
-</style></head><body>
-  <div class="std-head">
-    <div class="std-hospital">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="std-hname">${hName}</div>
-        <div class="std-hen">${hEn}</div>
-      </div>
-    </div>
-    <div class="std-title">疑难病例讨论记录</div>
-    <div class="std-info">
-      <div>姓名：${escapePrintHtml(patient?.name || '')}　性别：${escapePrintHtml(patient?.gender || '')}　年龄：${formatAge(patient?.age)}　科别：${escapePrintHtml(deptName)}　病区：${escapePrintHtml(wardName)}　床号：${escapePrintHtml(patient?.bedNo || '')}</div>
-      <div>住院号：${escapePrintHtml(patient?.patientNo || '')}　入院日期：${escapePrintHtml(admissionDate)}　出院日期：${escapePrintHtml(dischargeDate)}</div>
-    </div>
-  </div>
-  <div class="print-body">${recordsHtml}</div>
-</body></html>
+
+  ${REPEAT_HEADER_CSS}
+</style></head><body><table class="print-repeat-table"><thead><tr><td class="print-repeat-head">
+  ${buildEmrLetterhead({
+    emblemUrl,
+    hospitalName: hName,
+    hospitalEn: hEn,
+    title: '疑难病例讨论记录',
+    patient,
+    extraItems: [
+      { label: '出院日期', value: dischargeDate || '' },
+    ],
+  })}
+  </td></tr></thead><tbody><tr><td class="print-repeat-body"><div class="print-body">${recordsHtml}</div>
+</td></tr></tbody></table></body></html>
     `;
   };
 

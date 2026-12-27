@@ -113,9 +113,10 @@ export function DocumentPrintHeader({
           className="doc-header-divider"
           style={{
             width: '100%',
-            height: 2,
+            height: 0,
+            lineHeight: 0,
             margin: '12px 0 0',
-            background: '#1f2937',
+            borderBottom: '2px solid #1f2937',
             display: 'block',
           }}
         />
@@ -160,7 +161,7 @@ export function buildDocumentHeaderHtml(
     <div class="doc-record-title" data-role="cn-title">${title}</div>
     ${titleEnHtml}
   </div>
-  ${showDivider ? `<div class="doc-header-divider" style="width:100%;height:2px;margin:12px 0 0;background:#1f2937;display:block;"></div>` : ''}
+  ${showDivider ? `<div class="doc-header-divider" style="width:100%;height:0;line-height:0;margin:12px 0 0;border-bottom:2px solid #1f2937;display:block;"></div>` : ''}
 </div>`;
 }
 

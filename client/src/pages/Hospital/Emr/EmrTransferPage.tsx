@@ -27,7 +27,7 @@ import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSel
 import { DiagnosisSelect } from '@client/src/components/selectors/DiagnosisSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { EmrSignatureBlock, formatDateTime, getTodayDateString } from './components/EmrDocumentHeader';
-import { printDocument, escapePrintHtml } from './utils/print-utils';
+import { printDocument, buildPrintInfoBar, EMR_LETTERHEAD_CSS, escapePrintHtml } from './utils/print-utils';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
@@ -210,8 +210,7 @@ export default function EmrTransferPage() {
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  ${DOCUMENT_HEADER_CSS}
-  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; margin-bottom: 16px; }
+  ${DOCUMENT_HEADER_CSS}${EMR_LETTERHEAD_CSS}
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
   .print-note-item { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px dashed #cbd5e1; }
@@ -230,11 +229,16 @@ export default function EmrTransferPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
-  ${buildDocumentHeaderHtml({ title: '转科记录', titleEn: 'TRANSFER RECORD', emblemUrl })}
-  <div class="print-patient-info">
-    <div>姓名：${escapePrintHtml(patient?.name || '')}　性别：${escapePrintHtml(patient?.gender || '')}　年龄：${formatAge(patient?.age)}　科别：${escapePrintHtml(patient?.department || '')}　病区：${escapePrintHtml(resolveWard(patient?.ward, patient?.department))}　床号：${escapePrintHtml(patient?.bedNo || '')}</div>
-    <div>${formatPatientLine({ patientNo: patient?.patientNo }, { escape: true })}</div>
-  </div>
+  ${buildDocumentHeaderHtml({ title: '转科记录', titleEn: 'TRANSFER RECORD', emblemUrl, hospitalName: hName, hospitalEnName: hEn })}
+  ${buildPrintInfoBar([
+    { label: '姓名', value: patient?.name || '' },
+    { label: '性别', value: patient?.gender || '' },
+    { label: '年龄', value: formatAge(patient?.age) },
+    { label: '科别', value: patient?.department || '' },
+    { label: '病区', value: resolveWard(patient?.ward, patient?.department) },
+    { label: '床号', value: patient?.bedNo || '' },
+    { label: '住院号', value: patient?.patientNo || '' },
+  ])}
   <div class="print-body">${recordsHtml}</div>
   <div class="print-signature-block">
     <div class="print-sign-group">

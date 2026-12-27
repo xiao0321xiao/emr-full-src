@@ -30,7 +30,8 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import { EmrDocumentHeader, formatDateTime } from './components/EmrDocumentHeader';
-import { printDocument, escapePrintHtml } from './utils/print-utils';
+import { printDocument, buildPrintInfoBar, EMR_LETTERHEAD_CSS, escapePrintHtml } from './utils/print-utils';
+import { REPEAT_HEADER_CSS } from './utils/print-utils';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { buildDocumentHeaderHtml, DOCUMENT_HEADER_CSS } from '@client/src/components/print/DocumentPrintHeader';
 
@@ -233,13 +234,7 @@ export default function EmrDeathRecordPage() {
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  ${DOCUMENT_HEADER_CSS}
-  .print-patient-info { font-size: 13px; line-height: 1.8; color: #000; margin: 2px 0 10px 0; font-family: "SimSun", "宋体", serif; }
-  .pi-row { display: flex; align-items: center; justify-content: space-between; }
-  .pi-row + .pi-row { margin-top: 2px; }
-  .pi-item { display: flex; align-items: center; white-space: nowrap; }
-  .pi-val { display: inline-block; flex: 1; padding: 0 2px; line-height: 1.4; text-align: center; overflow: hidden; text-overflow: ellipsis; }
-  .pi-sep { margin: 0 4px; flex-shrink: 0; }
+  ${DOCUMENT_HEADER_CSS}${EMR_LETTERHEAD_CSS}
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 8px 0; }
   .print-section-block { margin-bottom: 28px; padding-bottom: 20px; border-bottom: 1px dashed #cbd5e1; }
@@ -256,32 +251,23 @@ export default function EmrDeathRecordPage() {
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
-</style></head><body>
-  ${buildDocumentHeaderHtml({ title: '死亡记录', titleEn: 'DEATH RECORD', emblemUrl })}
-  <div class="print-patient-info">
-    <div class="pi-row">
-      <div class="pi-item" style="flex:1;">姓名：<span class="pi-val" style="max-width:6em;">${escapePrintHtml(patientName) || '—'}</span></div>
-      <span class="pi-sep">　</span>
-      <div class="pi-item" style="flex:1;">性别：<span class="pi-val" style="max-width:6em;">${escapePrintHtml(patientGender) || '—'}</span></div>
-      <span class="pi-sep">　</span>
-      <div class="pi-item" style="flex:1;">年龄：<span class="pi-val" style="max-width:6em;">${formatAge(patientAge) || '—'}</span></div>
-      <span class="pi-sep">　</span>
-      <div class="pi-item" style="flex:1.5;">科别：<span class="pi-val" style="min-width:5em;">${escapePrintHtml(deptDisplay) || '—'}</span></div>
-      <span class="pi-sep">　</span>
-      <div class="pi-item" style="flex:1.5;">病区：<span class="pi-val" style="min-width:5em;">${escapePrintHtml(wardDisplay) || '—'}</span></div>
-      <span class="pi-sep">　</span>
-      <div class="pi-item" style="flex:1;">床号：<span class="pi-val" style="max-width:6em;">${escapePrintHtml(bedNo) || '—'}</span></div>
-    </div>
-    <div class="pi-row">
-      <div class="pi-item" style="flex:2;">${patientNoLabel}：<span class="pi-val" style="min-width:8em;">${escapePrintHtml(patientNo) || '—'}</span></div>
-      <span class="pi-sep">　</span>
-      <div class="pi-item" style="flex:3;">入院日期：<span class="pi-val" style="min-width:12em;">${escapePrintHtml(admitText) || '—'}</span></div>
-      <span class="pi-sep">　</span>
-      <div class="pi-item" style="flex:3;">出院日期：<span class="pi-val" style="min-width:12em;">${escapePrintHtml(dischargeText) || '—'}</span></div>
-    </div>
-  </div>
-  <div class="print-body">${bodyHtml}</div>
-</body></html>
+
+  ${REPEAT_HEADER_CSS}
+</style></head><body><table class="print-repeat-table"><thead><tr><td class="print-repeat-head">
+  ${buildDocumentHeaderHtml({ title: '死亡记录', titleEn: 'DEATH RECORD', emblemUrl, hospitalName: hName, hospitalEnName: hEn })}
+  ${buildPrintInfoBar([
+    { label: '姓名', value: patientName || '' },
+    { label: '性别', value: patientGender || '' },
+    { label: '年龄', value: formatAge(patientAge) },
+    { label: '科别', value: deptDisplay || '' },
+    { label: '病区', value: wardDisplay || '' },
+    { label: '床号', value: bedNo || '' },
+    { label: patientNoLabel, value: patientNo || '' },
+    { label: '入院日期', value: admitText || '' },
+    { label: '出院日期', value: dischargeText || '' },
+  ])}
+  </td></tr></thead><tbody><tr><td class="print-repeat-body"><div class="print-body">${bodyHtml}</div>
+</td></tr></tbody></table></body></html>
     `;
   };
 

@@ -46,6 +46,8 @@ const SHEET_CSS = `
 .rh-form td.diag { white-space: normal; word-break: break-all; font-size: 9pt; line-height: 1.2; }
 .rh-form td.hdr { vertical-align: middle; }
 .rh-form td.fee-cell { vertical-align: top; padding: 2pt 5pt; height: auto; white-space: normal; }
+/* 「说明」作为表格外的脚注：无左、右、下边框线 */
+.rh-note { font-family: "SimSun", "宋体", serif; font-size: 8.5pt; line-height: 1.5; color: #000; padding: 2pt 5pt 0; border: 0; }
 .rh-form tr { page-break-inside: avoid; break-inside: avoid; }
 /* 「□」内填序号：有选择值时用带框数字替换空框 */
 .rh-box { display: inline-block; width: 1.15em; height: 1.15em; line-height: 1.15em; border: 0.75pt solid #000; text-align: center; vertical-align: -1px; font-size: 9.5pt; }

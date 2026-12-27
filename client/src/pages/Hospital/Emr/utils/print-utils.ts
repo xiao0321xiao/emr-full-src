@@ -1,5 +1,9 @@
 import { printHtml, printHtmlViaBridge } from '@client/src/utils/print-iframe';
 import { getSignatureByName, getSigningPeople, splitSigningNames } from '@client/src/utils/signature-utils';
+import { buildPrintHeaderHtml } from '@client/src/utils/print-header';
+import { formatAge } from '@shared/utils/age';
+import { normalizeDepartmentName, resolveWard } from '@client/src/utils/patient-info';
+import { formatCnDateTime } from '@client/src/utils/format-cn-datetime';
 
 export function printDocument(bodyHtml: string, title = '打印'): void {
   const trimmed = bodyHtml.trim();
@@ -373,3 +377,77 @@ export function buildPrintInfoBar(items: PrintInfoItem[], splitIndex = 6, withDi
     : "display:block;font-size:13px;color:#000;padding:3px 0;line-height:1.8;font-family:'SimSun','宋体',serif;border:none;margin:2px 0 10px;";
   return `<div class="print-patient-bar" style="${barStyle}">${rows.join('')}</div>`;
 }
+
+/** 住院文书表头统一入参：患者信息只需可变字段，缺省自动留空 */
+export interface EmrLetterheadPatient {
+  name?: string | null;
+  gender?: string | null;
+  age?: string | number | null;
+  department?: string | null;
+  ward?: string | null;
+  bedNo?: string | null;
+  patientNo?: string | null;
+  inpatientNo?: string | null;
+  admissionDate?: string | null;
+}
+
+export interface BuildEmrLetterheadOptions {
+  emblemUrl: string;
+  hospitalName: string;
+  hospitalEn: string;
+  title: string;
+  patient?: EmrLetterheadPatient | null;
+  /** 追加到第二行末尾的额外信息项（如手术名称、转科科室） */
+  extraItems?: PrintInfoItem[];
+}
+
+/**
+ * 住院文书统一表头：整张院徽+院名横幅（居中）+ 文书标题 + 两行患者信息栏。
+ * 所有住院病历子目录的打印/导出都走这里，避免各页各写一套导致表头错位、文字重叠。
+ */
+export function buildEmrLetterhead(opts: BuildEmrLetterheadOptions): string {
+  const { emblemUrl, hospitalName, hospitalEn, title, patient, extraItems = [] } = opts;
+  const patientNo = String(patient?.inpatientNo || patient?.patientNo || '');
+  const items: PrintInfoItem[] = [
+    { label: '姓名', value: String(patient?.name || '') },
+    { label: '性别', value: String(patient?.gender || '') },
+    { label: '年龄', value: formatAge(patient?.age) },
+    { label: '科别', value: normalizeDepartmentName(patient?.department || '') },
+    { label: '病区', value: resolveWard(patient?.ward || '', patient?.department || '') || '' },
+    { label: '床号', value: patient?.bedNo || '' },
+    { label: '住院号', value: patientNo },
+    { label: '入院日期', value: formatCnDateTime(patient?.admissionDate || '') },
+    ...extraItems,
+  ];
+  return `<div class="print-letterhead">${buildPrintHeaderHtml({
+    emblemUrl,
+    hospitalName,
+    hospitalEn,
+    title,
+  })}${buildPrintInfoBar(items)}</div>`;
+}
+
+/**
+ * 让表头在每一页重复出现：把表头放进表格 thead，正文放进 tbody。
+ * Chrome/Edge 打印时 thead 会自动在每一页顶部重绘，从而第二页及以后都带表头与患者信息栏。
+ */
+export function buildRepeatingPrintBody(letterheadHtml: string, bodyHtml: string): string {
+  return `<table class="print-repeat-table"><thead><tr><td class="print-repeat-head">${letterheadHtml}</td></tr></thead><tbody><tr><td class="print-repeat-body">${bodyHtml}</td></tr></tbody></table>`;
+}
+
+export const REPEAT_HEADER_CSS = `
+.print-repeat-table { width: 100%; border-collapse: collapse; table-layout: fixed; border: none; margin: 0; }
+.print-repeat-table > thead { display: table-header-group; }
+.print-repeat-table > tbody { display: table-row-group; }
+.print-repeat-table > thead > tr > td,
+.print-repeat-table > tbody > tr > td { padding: 0; margin: 0; border: none; vertical-align: top; }
+.print-repeat-head .print-letterhead { margin-bottom: 8px; padding-bottom: 0; }
+`;
+
+export const EMR_LETTERHEAD_CSS = `
+.print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; }
+.print-patient-bar { display: block; font-size: 13px; color: #000; padding: 4px 0; line-height: 1.8; font-family: "SimSun", "宋体", serif; }
+.print-patient-bar .print-info-item { display: inline-flex; align-items: center; white-space: nowrap; margin-right: 16px; font-size: 13px; line-height: 1.8; box-sizing: border-box; }
+.print-patient-bar .print-info-label { font-weight: 700; margin-right: 2px; }
+.print-patient-bar .print-info-value { flex: none; }
+`;

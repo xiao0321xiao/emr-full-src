@@ -23,7 +23,10 @@ import {
   printDocument,
   getPrintSignBlockCss,
   buildPrintSignatureBlock,
+  buildPrintInfoBar,
+  EMR_LETTERHEAD_CSS,
 } from './utils/print-utils';
+import { REPEAT_HEADER_CSS } from './utils/print-utils';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
@@ -172,26 +175,33 @@ export default function EmrPostopCoursePage() {
 <style>
 @page { size: A4 portrait; margin: 15mm; }
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
-${DOCUMENT_HEADER_CSS}
-.print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; margin-bottom: 4mm; }
+${DOCUMENT_HEADER_CSS}${EMR_LETTERHEAD_CSS}
 .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
 .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
 ${getPrintSignBlockCss()}
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 img { max-width: 100%; }
-</style></head><body>
+
+  ${REPEAT_HEADER_CSS}
+</style></head><body><table class="print-repeat-table"><thead><tr><td class="print-repeat-head">
 <div class="a4-page">
-  ${buildDocumentHeaderHtml({ title: '术后首次病程记录', emblemUrl })}
-  <div class="print-patient-info">
-    <div>姓名：${escapeHtml(patient?.name || '')} &nbsp; 性别：${escapeHtml(patient?.gender || '')} &nbsp; 年龄：${formatAge(patient?.age)}</div>
-    <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo }, { escape: true })} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
-  </div>
-  <div class="print-body">
+  ${buildDocumentHeaderHtml({ title: '术后首次病程记录', emblemUrl, hospitalName, hospitalEnName })}
+  ${buildPrintInfoBar([
+    { label: '姓名', value: patient?.name || '' },
+    { label: '性别', value: patient?.gender || '' },
+    { label: '年龄', value: formatAge(patient?.age) },
+    { label: '科别', value: patient?.department || '' },
+    { label: '病区', value: patient?.ward || '' },
+    { label: '床号', value: patient?.bedNo || '' },
+    { label: '住院号', value: patient?.patientNo || '' },
+    { label: '入院日期', value: formatDateTime(patient?.admissionDate) },
+  ])}
+  </td></tr></thead><tbody><tr><td class="print-repeat-body"><div class="print-body">
     <pre class="print-pre">${contentHtml}</pre>
   </div>
   ${buildPrintSignatureBlock(signingDoctor, signImg, dateStr)}
 </div>
-</body></html>`;
+</td></tr></tbody></table></body></html>`;
   };
 
   const handlePrint = () => {

@@ -23,7 +23,8 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
 import SignatureSelect from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { printDocument } from './utils/print-utils';
+import { printDocument, buildEmrLetterhead, EMR_LETTERHEAD_CSS } from './utils/print-utils';
+import { EMR_HEADER_CSS } from '@client/src/utils/print-header';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
@@ -275,13 +276,7 @@ export default function EmrAnesthesiaNotePage() {
 <style>
 @page { size: A4 portrait; margin: 15mm; }
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
-.print-header { display: flex; align-items: center; justify-content: space-between; }
-.print-emblem-col { display: flex; align-items: center; gap: 12px; }
-.print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
-.print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-.print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; text-align: justify; text-align-last: justify; }
-.print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-.print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
+${EMR_HEADER_CSS}${EMR_LETTERHEAD_CSS}
 .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
 .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
 .print-sign-block { width: 298px; margin-left: auto; margin-top: 18px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
@@ -294,21 +289,14 @@ body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8
 img { max-width: 100%; }
 </style></head><body>
 <div class="a4-page">
-  <div class="print-header">
-    <div class="print-emblem-col">
-      <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hospitalName}</div>
-        <div class="print-hospital-en">${hospitalEnName}</div>
-      </div>
-    </div>
-    <div class="print-patient-info">
-      <div>姓名：${escapeHtml(patient?.name || '')} &nbsp; 性别：${escapeHtml(patient?.gender || '')} &nbsp; 年龄：${formatAge(patient?.age)}</div>
-      <div>科室：${escapeHtml(patient?.department || '')} &nbsp; 手术：${escapeHtml(surgeryDisplayText || '-')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${escapeHtml(patient?.patientNo || '')}</div>
-    </div>
-  </div>
-  <div style="width:100%;height:2px;background:#1f2937;margin:12px 0 20px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
-  <h1 class="print-title">麻 醉 记 录</h1>
+  ${buildEmrLetterhead({
+    emblemUrl,
+    hospitalName,
+    hospitalEn: hospitalEnName,
+    title: '麻 醉 记 录',
+    patient,
+    extraItems: [{ label: '手术名称', value: surgeryDisplayText || '-' }],
+  })}
   <div class="print-body">
     <pre class="print-pre">${contentHtml}</pre>
   </div>

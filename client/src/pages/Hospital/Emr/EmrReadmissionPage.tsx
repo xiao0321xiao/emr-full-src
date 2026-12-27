@@ -376,7 +376,6 @@ export default function EmrReadmissionPage() {
       hospitalName: hName,
       hospitalEn: hEn,
       title: titleText,
-      showDivider: false,
       cnFontSize: 22,
       enFontSize: 11,
       titleFontSize: 22,

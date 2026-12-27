@@ -19,6 +19,7 @@ import { normalizeDepartmentName } from '@client/src/utils/patient-info';
 import { AddressField } from '@client/src/components/selectors/AddressField';
 import { ETHNIC_GROUPS } from '@client/src/data/ethnic-groups';
 import { CHINA_ADDRESS_OPTIONS, CHINA_NATIVE_PLACE_OPTIONS } from '@client/src/data/china-regions';
+import { lookupPostcode } from '@client/src/data/zip-code';
 import type {
   RecordHomeValues,
   RecordHomeSurgery,
@@ -114,6 +115,23 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
 
   const set = (k: keyof RecordHomeValues, v: string) =>
     setDraft((d) => ({ ...d, [k]: v }));
+
+  /* 地址变化时按区县自动带出 6 位邮编；手工改过的邮编不再被覆盖 */
+  const autoZip = useRef<Record<string, string>>({});
+  const setAddressWithZip =
+    (addrKey: 'address' | 'hukouAddress' | 'workUnit', zipKey: 'zip' | 'hukouZip' | 'workZip') =>
+    (v: string) =>
+      setDraft((d) => {
+        const next = { ...d, [addrKey]: v } as RecordHomeValues;
+        const found = lookupPostcode(v);
+        const cur = String(d[zipKey] || '').trim();
+        const auto = autoZip.current[zipKey] || '';
+        if (found && (!cur || cur === auto)) {
+          (next as unknown as Record<string, string>)[zipKey] = found;
+          autoZip.current[zipKey] = found;
+        }
+        return next;
+      });
 
   /* 选科别：科别栏统一为父科室，病房保留已填写的完整病区名，避免把“临床心理一病区”改写成“精神病学科一病区” */
   const setDeptWithWard = (
@@ -226,7 +244,7 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
 
           <Section title="联系方式">
             <Field label="现住址（省 / 市 / 区县 / 详细地址）">
-              <AddressField value={draft.address || ''} onChange={(v) => set('address', v)} options={CHINA_ADDRESS_OPTIONS} placeholder="搜索省 / 市 / 区县 / 街道，选择后自动拆分" />
+              <AddressField value={draft.address || ''} onChange={setAddressWithZip('address', 'zip')} options={CHINA_ADDRESS_OPTIONS} placeholder="搜索省 / 市 / 区县 / 街道，选择后自动拆分" />
             </Field>
             <Field label="电话">
               <Input value={draft.phone || ''} onChange={(e) => set('phone', e.target.value)} />
@@ -235,13 +253,13 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
               <Input value={draft.zip || ''} onChange={(e) => set('zip', e.target.value)} />
             </Field>
             <Field label="户口地址（省 / 市 / 区县 / 详细地址）">
-              <AddressField value={draft.hukouAddress || ''} onChange={(v) => set('hukouAddress', v)} options={CHINA_ADDRESS_OPTIONS} placeholder="搜索省 / 市 / 区县 / 街道，选择后自动拆分" />
+              <AddressField value={draft.hukouAddress || ''} onChange={setAddressWithZip('hukouAddress', 'hukouZip')} options={CHINA_ADDRESS_OPTIONS} placeholder="搜索省 / 市 / 区县 / 街道，选择后自动拆分" />
             </Field>
             <Field label="户口邮编">
               <Input value={draft.hukouZip || ''} onChange={(e) => set('hukouZip', e.target.value)} />
             </Field>
             <Field label="工作单位及地址">
-              <SearchableInput value={draft.workUnit || ''} onChange={(v) => set('workUnit', v)} options={CHINA_ADDRESS_OPTIONS} placeholder="单位名称 + 地址，可搜索地址" />
+              <SearchableInput value={draft.workUnit || ''} onChange={setAddressWithZip('workUnit', 'workZip')} options={CHINA_ADDRESS_OPTIONS} placeholder="单位名称 + 地址，可搜索地址" />
             </Field>
             <Field label="单位电话">
               <Input value={draft.workPhone || ''} onChange={(e) => set('workPhone', e.target.value)} />
