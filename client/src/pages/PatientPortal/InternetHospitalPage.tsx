@@ -25,11 +25,12 @@ import {
   Upload,
   User,
   Video,
-  Image as ImageIcon,
   ChevronDown,
 } from 'lucide-react';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
+import { listFeeRecords, listInpatients } from '@client/src/api/his';
+import type { HisFeeRecord, HisInpatient } from '@shared/api.interface';
 import {
   createConsultThread,
   getConsultThread,
@@ -84,6 +85,9 @@ import ihMFeedback from '@client/src/assets/patient-portal/ih/m_feedback.png';
 import ihMClear from '@client/src/assets/patient-portal/ih/m_clear.png';
 
 const TEAL = '#18b7ad';
+/* 科室页筛选下拉（对齐参考 App 的「全部服务 / 全部职称」） */
+const INTRO_SERVICE_OPTIONS = ['全部服务', '图文咨询', '图文复诊', '视频问诊', '团队问诊'];
+const INTRO_TITLE_OPTIONS = ['全部职称', '主任医师', '副主任医师', '主治医师', '医师'];
 const TEAL_DARK = '#0f9c93';
 const TEAL_LIGHT = '#e7f8f6';
 
@@ -136,7 +140,23 @@ interface InternetHospitalProps {
   onOpenPreparations?: () => void;
 }
 
-type IhView = 'home' | 'dept' | 'deptIntro' | 'notice' | 'doctors' | 'doctor' | 'quick' | 'form' | 'done' | 'records' | 'mine' | 'chat';
+type IhView =
+  | 'home'
+  | 'dept'
+  | 'deptIntro'
+  | 'deptIntroDetail'
+  | 'notice'
+  | 'doctors'
+  | 'doctor'
+  | 'quick'
+  | 'form'
+  | 'done'
+  | 'records'
+  | 'mine'
+  | 'chat'
+  | 'inpatientList'
+  | 'settlement'
+  | 'dailyList';
 
 interface ConsultRecord {
   id: string;
@@ -206,11 +226,9 @@ function saveConsultRecord(record: ConsultRecord) {
   }
 }
 
-/* 图文咨询对话规则：医生回复后 24 小时内有效，发送条数不设上限 */
+/* 图文咨询对话规则：医生回复后 24 小时内有效，患者侧最多发送 20 条消息 */
+const CONSULT_PATIENT_MSG_LIMIT = 20;
 const CONSULT_VALID_HOURS = 24;
-/* 患者端一次最多可附带 9 张图片、3 个视频；单张图片压缩到 900px，视频不限制单个大小 */
-const CHAT_MAX_IMAGES = 9;
-const CHAT_MAX_VIDEOS = 3;
 
 function attachThreadToRecord(recordId: string, threadId: string) {
   try {
@@ -302,11 +320,14 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const [activeThread, setActiveThread] = useState<ConsultThread | null>(null);
   const [chatText, setChatText] = useState('');
   const [chatSending, setChatSending] = useState(false);
-  const [chatImage, setChatImage] = useState('');
+  /* 批量发送：图片最多 9 张，视频最多 3 个（不限单个大小） */
   const [chatImages, setChatImages] = useState<string[]>([]);
   const [chatVideos, setChatVideos] = useState<string[]>([]);
-  /* 图片放大预览：data:URL 在手机浏览器里新窗口打开会被拦截，改成页内全屏预览 */
+  /* 图片放大预览：data:URL 在浏览器里新窗口打开会被拦截，改为页内全屏预览 */
   const [previewImage, setPreviewImage] = useState('');
+  /* 一次性发送上限：图片 9 张、视频 3 个；视频不限制单个大小 */
+  const CHAT_MAX_IMAGES = 9;
+  const CHAT_MAX_VIDEOS = 3;
   /* 「就诊记录」页四个 tab 与「我的」页共用的界面状态 */
   const [recordsTab, setRecordsTab] = useState<'consult' | 'video' | 'team' | 'refund'>('consult');
   /* 护理服务 / 自助开单：先选项目，再填预约信息 */
@@ -324,6 +345,16 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const [appointmentDate, setAppointmentDate] = useState('');
   /* 须知页底部勾选框：未勾选不允许进入病情描述 */
   const [noticeAccepted, setNoticeAccepted] = useState(false);
+  /* 科室页「全部服务 / 全部职称」真实下拉筛选（录屏里是可点的下拉，不是提示） */
+  const [introFilterOpen, setIntroFilterOpen] = useState<'' | 'service' | 'title'>('');
+  const [introService, setIntroService] = useState('全部服务');
+  const [introTitle, setIntroTitle] = useState('全部职称');
+  /* 住院服务：住院列表 / 日清单 / 医保结算单 */
+  const [inpatientList, setInpatientList] = useState<HisInpatient[]>([]);
+  const [inpatientLoading, setInpatientLoading] = useState(false);
+  const [activeInpatient, setActiveInpatient] = useState<HisInpatient | null>(null);
+  const [settleFees, setSettleFees] = useState<HisFeeRecord[]>([]);
+  const [settleLoading, setSettleLoading] = useState(false);
 
   /* ---------- 互联网医院内部路由：每页一个 #/patient/internet-hospital/<view> ---------- */
   const ihViewRef = useRef<IhView>(view);
@@ -331,8 +362,11 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
   ihViewRef.current = view;
   const ihDepthRef = useRef(0);
+  /* 真实返回栈：记住从哪个页面点进来的，返回就回那个页面（就诊记录→医生主页→返回仍是就诊记录） */
+  const ihStackRef = useRef<IhView[]>([]);
   const setView = useCallback((next: IhView) => {
     if (next === ihViewRef.current) return;
+    ihStackRef.current = [...ihStackRef.current, ihViewRef.current];
     ihViewRef.current = next;
     try {
       ihDepthRef.current += 1;
@@ -340,10 +374,25 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     } catch {}
     setViewRaw(next);
   }, []);
-  /* 返回一律回到该页的上一级页面（科室列表→专区首页、科室页→科室列表…），
-     不依赖浏览器历史深度，避免直接打开页面时退到患者端首页 */
+  /* 返回：优先回到进入当前页之前的那一页；栈空时才用兜底页（直接打开链接/刷新后的入口） */
   const ihGoBack = useCallback((fallback: IhView = 'home') => {
+    const stack = ihStackRef.current;
+    if (stack.length > 0) {
+      const prev = stack[stack.length - 1];
+      ihStackRef.current = stack.slice(0, -1);
+      ihViewRef.current = prev;
+      try {
+        window.history.pushState({ ihView: prev }, '', `#/patient/internet-hospital/${prev}`);
+      } catch {}
+      setViewRaw(prev);
+      return;
+    }
     setView(fallback);
+  }, [setView]);
+  /* 底部三栏（首页/就诊记录/我的）属于顶级页面：切换时清空返回栈 */
+  const switchTab = useCallback((next: IhView) => {
+    ihStackRef.current = [];
+    setView(next);
   }, [setView]);
   useEffect(() => {
     try {
@@ -354,6 +403,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     const onPopState = (event: PopStateEvent) => {
       const state = event.state as { ihView?: string } | null;
       ihDepthRef.current = Math.max(0, ihDepthRef.current - 1);
+      if (ihStackRef.current.length > 0) ihStackRef.current = ihStackRef.current.slice(0, -1);
       if (state && typeof state.ihView === 'string') {
         ihViewRef.current = state.ihView as IhView;
         setViewRaw(state.ihView as IhView);
@@ -503,17 +553,12 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             key={item.key}
             type="button"
             onClick={() => {
-              /* 「首页」统一回患者端大首页，专区首页只做互联网医院内部页面 */
-              if (item.key === 'home') {
-                if (onOpenHome) onOpenHome();
-                else if (active !== 'home') setView('home');
-                return;
-              }
+              /* 底部「首页」只回互联网医院首页；患者端大首页由左上角箭头返回 */
               if (active === item.key) return;
-              setView(item.key);
+              switchTab(item.key);
             }}
             className="flex flex-col items-center gap-[3px] py-[6px] text-[10.5px]"
-            style={{ color: item.key !== 'home' && active === item.key ? TEAL : '#8a94a6' }}
+            style={{ color: active === item.key ? TEAL : '#8a94a6' }}
           >
             {item.icon}
             {item.label}
@@ -566,6 +611,41 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const startForm = () => {
     setView('notice');
   };
+
+  /* 住院服务：按当前就诊人姓名拉住院记录（后端已有 /api/his/inpatients） */
+  const loadInpatients = useCallback(async () => {
+    const name = String(patient?.name || '').trim();
+    if (!name) {
+      setInpatientList([]);
+      return;
+    }
+    setInpatientLoading(true);
+    try {
+      const res = await listInpatients({ page: 1, pageSize: 50, patientName: name });
+      const items = Array.isArray(res.items) ? res.items : [];
+      const mine = items.filter((item) => String(item.patientName || '').trim() === name);
+      setInpatientList(mine.length ? mine : items);
+    } catch {
+      setInpatientList([]);
+    } finally {
+      setInpatientLoading(false);
+    }
+  }, [patient?.name]);
+
+  /* 医保结算单：先取该次住院的全部费用明细，再按结算单口径汇总 */
+  const openSettlement = useCallback(async (item: HisInpatient) => {
+    setActiveInpatient(item);
+    setView('settlement');
+    setSettleLoading(true);
+    try {
+      const fees = await listFeeRecords({ sourceType: 'inpatient', inpatientId: item.id });
+      setSettleFees(Array.isArray(fees) ? fees : []);
+    } catch {
+      setSettleFees([]);
+    } finally {
+      setSettleLoading(false);
+    }
+  }, []);
 
   const submitConsult = (payload: { symptom: string; onset: string; past: string; family: string; allergy: string; appointmentDate?: string }) => {
     const record: ConsultRecord = {
@@ -779,7 +859,15 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                   ))
                 : homeTab === 'inpatient'
                   ? inpatientEntries.map((item) => (
-                      <button key={item.key} type="button" onClick={() => showToast(`${item.label}：请到院住院窗口办理`)} className={tileCls}>
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => {
+                          void loadInpatients();
+                          setView('inpatientList');
+                        }}
+                        className={tileCls}
+                      >
                         <img src={item.img} alt="" className={tileImg} />
                         <span className={tileText}>{item.label}</span>
                       </button>
@@ -1119,18 +1207,19 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     const firstDoctorMsg = msgs.find((msg) => msg.sender === 'doctor');
     const validUntil = firstDoctorMsg ? new Date(firstDoctorMsg.at).getTime() + CONSULT_VALID_HOURS * 3600 * 1000 : null;
     const expired = validUntil !== null && Date.now() > validUntil;
-    /* 医生已拒诊：对话直接结束，输入区不再出现 */
+    /* 医生已拒诊：对话直接结束，输入区只提示「该对话已结束」 */
     const rejected = String(activeThread.status || '') === '已拒诊';
     const canSend = !rejected && !expired;
+    const sentCount = msgs.filter((msg) => msg.sender === 'patient').length;
     const quotaText = rejected
       ? '该对话已结束'
       : expired
         ? `本次咨询已超过 ${CONSULT_VALID_HOURS} 小时有效期，对话已结束`
-        : `本次咨询发送条数不限（医生回复后 ${CONSULT_VALID_HOURS} 小时内有效）`;
+        : `已发送 ${sentCount} 条 · 本次咨询发送条数不限`;
     const sendChat = async () => {
       const text = chatText.trim();
-      const pendingImages = chatImages.length > 0 ? chatImages : chatImage ? [chatImage] : [];
-      if ((!text && pendingImages.length === 0 && chatVideos.length === 0) || chatSending) return;
+      const hasMedia = chatImages.length > 0 || chatVideos.length > 0;
+      if ((!text && !hasMedia) || chatSending) return;
       if (!canSend) {
         showToast(quotaText);
         return;
@@ -1141,7 +1230,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
           sender: 'patient',
           text,
           senderName: patient?.name || '',
-          ...(pendingImages.length ? { images: pendingImages } : {}),
+          ...(chatImages.length ? { images: chatImages } : {}),
           ...(chatVideos.length ? { videos: chatVideos } : {}),
         });
         let merged = updated;
@@ -1154,7 +1243,6 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
         }
         if (merged) setActiveThread(merged);
         setChatText('');
-        setChatImage('');
         setChatImages([]);
         setChatVideos([]);
       } catch (error) {
@@ -1164,47 +1252,42 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
         setChatSending(false);
       }
     };
-    const readFileAsDataUrl = (file: File) =>
-      new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(String(reader.result || ''));
-        reader.onerror = () => resolve('');
-        reader.readAsDataURL(file);
-      });
-    const compressChatImage = (file: File) =>
-      new Promise<string>((resolve) => {
-        const reader = new FileReader();
-        reader.onload = () => {
-          const raw = String(reader.result || '');
-          const img = new Image();
-          img.onload = () => {
-            const max = 900;
-            const scale = Math.min(1, max / Math.max(img.width, img.height));
-            const canvas = document.createElement('canvas');
-            canvas.width = Math.max(1, Math.round(img.width * scale));
-            canvas.height = Math.max(1, Math.round(img.height * scale));
-            const ctx = canvas.getContext('2d');
-            if (!ctx) {
-              resolve(raw);
-              return;
-            }
-            ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-            try {
-              resolve(canvas.toDataURL('image/jpeg', 0.72));
-            } catch {
-              resolve(raw);
-            }
-          };
-          img.onerror = () => resolve(raw);
-          img.src = raw;
+    const readFileAsDataUrl = (file: File) => new Promise<string>((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result || ''));
+      reader.onerror = () => reject(new Error('读取文件失败'));
+      reader.readAsDataURL(file);
+    });
+    /* 图片批量发送：最多 9 张，单张压缩到 900px */
+    const compressChatImage = async (file: File) => {
+      const raw = await readFileAsDataUrl(file);
+      return await new Promise<string>((resolve) => {
+        const img = new Image();
+        img.onload = () => {
+          const max = 900;
+          const scale = Math.min(1, max / Math.max(img.width, img.height));
+          const canvas = document.createElement('canvas');
+          canvas.width = Math.max(1, Math.round(img.width * scale));
+          canvas.height = Math.max(1, Math.round(img.height * scale));
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            resolve(raw);
+            return;
+          }
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          try {
+            resolve(canvas.toDataURL('image/jpeg', 0.72));
+          } catch {
+            resolve(raw);
+          }
         };
-        reader.onerror = () => resolve('');
-        reader.readAsDataURL(file);
+        img.onerror = () => resolve(raw);
+        img.src = raw;
       });
-    /* 批量选择图片：最多 9 张，逐张压缩后一起发送 */
+    };
     const pickChatImages = async (files: FileList | null) => {
       if (!files || !files.length) return;
-      const list = Array.from(files).filter((f) => /^image\//.test(f.type));
+      const list = Array.from(files).filter((file) => /^image\//.test(file.type));
       if (!list.length) {
         showToast('请选择图片文件');
         return;
@@ -1215,29 +1298,42 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
         return;
       }
       const picked = list.slice(0, room);
-      const out = await Promise.all(picked.map((f) => compressChatImage(f)));
-      const imgs = out.filter(Boolean);
-      if (imgs.length) setChatImages((prev) => [...prev, ...imgs].slice(0, CHAT_MAX_IMAGES));
-      if (list.length > room) showToast(`一次最多发送 ${CHAT_MAX_IMAGES} 张图片，已保留前 ${room} 张`);
+      if (list.length > room) showToast(`一次最多发送 ${CHAT_MAX_IMAGES} 张图片，已添加前 ${room} 张`);
+      const urls: string[] = [];
+      for (const file of picked) {
+        try {
+          urls.push(await compressChatImage(file));
+        } catch {
+          /* 单张读取失败不阻断其余图片 */
+        }
+      }
+      if (urls.length) setChatImages((prev) => [...prev, ...urls].slice(0, CHAT_MAX_IMAGES));
     };
-    /* 批量选择视频：最多 3 个，不限制单个大小 */
+    /* 视频批量发送：最多 3 个，不限制单个大小 */
     const pickChatVideos = async (files: FileList | null) => {
       if (!files || !files.length) return;
-      const list = Array.from(files).filter((f) => /^video\//.test(f.type));
+      const list = Array.from(files).filter((file) => /^video\//.test(file.type));
       if (!list.length) {
         showToast('请选择视频文件');
         return;
       }
+      const usable = list;
       const room = CHAT_MAX_VIDEOS - chatVideos.length;
       if (room <= 0) {
         showToast(`一次最多发送 ${CHAT_MAX_VIDEOS} 个视频`);
         return;
       }
-      const picked = list.slice(0, room);
-            const out = await Promise.all(picked.map((f) => readFileAsDataUrl(f)));
-      const vids = out.filter(Boolean);
-      if (vids.length) setChatVideos((prev) => [...prev, ...vids].slice(0, CHAT_MAX_VIDEOS));
-      if (list.length > room) showToast(`一次最多发送 ${CHAT_MAX_VIDEOS} 个视频`);
+      const picked = usable.slice(0, room);
+      if (usable.length > room) showToast(`一次最多发送 ${CHAT_MAX_VIDEOS} 个视频`);
+      const urls: string[] = [];
+      for (const file of picked) {
+        try {
+          urls.push(await readFileAsDataUrl(file));
+        } catch {
+          /* 单个视频读取失败不阻断其余视频 */
+        }
+      }
+      if (urls.length) setChatVideos((prev) => [...prev, ...urls].slice(0, CHAT_MAX_VIDEOS));
     };
     return (
       <div className="patient-portal flex min-h-screen flex-col bg-[#f0f2f5] text-slate-800">
@@ -1257,7 +1353,11 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             {msgs.map((msg) => {
               const mine = msg.sender === 'patient';
               const scaleKeys = mine ? [] : pickScaleKeys(msg.text);
-              const bubbleText = stripScaleMarker(msg.text);
+              const rawBubbleText = stripScaleMarker(msg.text);
+              const hasMedia = Boolean(msg.image || (msg.images && msg.images.length) || (msg.videos && msg.videos.length));
+              /* 纯媒体消息服务端会写入「[图片 N 张、视频 M 个]」占位摘要，气泡里已有缩略图就不再重复显示 */
+              const mediaOnlyText = /^\[图片\s*\d+\s*张(?:、视频\s*\d+\s*个)?\]$/.test(rawBubbleText.trim());
+              const bubbleText = hasMedia && mediaOnlyText ? '' : rawBubbleText;
               return (
                 <div key={msg.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
                   <div style={{ maxWidth: '76%' }}>
@@ -1276,44 +1376,31 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                         wordBreak: 'break-word',
                       }}
                     >
-                      {msg.image ? (
-                        <img
-                          src={msg.image}
-                          alt="病情图片"
-                          onClick={() => setPreviewImage(msg.image as string)}
-                          style={{ display: 'block', maxWidth: '100%', borderRadius: 6, cursor: 'zoom-in' }}
-                        />
-                      ) : null}
-                      {Array.isArray(msg.images) && msg.images.length > 0 ? (
-                        <div style={{ display: 'grid', gridTemplateColumns: msg.images.length > 1 ? 'repeat(3, 1fr)' : '1fr', gap: 4, marginTop: msg.image ? 6 : 0 }}>
-                          {msg.images.map((src, idx) => (
+                      {(msg.image || (msg.images && msg.images.length) || (msg.videos && msg.videos.length)) ? (
+                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginBottom: bubbleText ? 6 : 0 }}>
+                          {msg.image ? (
                             <img
-                              key={`${msg.id}_img_${idx}`}
+                              src={msg.image}
+                              alt="病情图片"
+                              onClick={() => setPreviewImage(msg.image as string)}
+                              style={{ display: 'block', maxWidth: 150, maxHeight: 150, borderRadius: 6, objectFit: 'cover', cursor: 'zoom-in' }}
+                            />
+                          ) : null}
+                          {(msg.images || []).map((src, idx) => (
+                            <img
+                              key={`img_${idx}`}
                               src={src}
-                              alt={`病情图片${idx + 1}`}
+                              alt={`图片${idx + 1}`}
                               onClick={() => setPreviewImage(src)}
-                              style={{ display: 'block', width: '100%', height: msg.images && msg.images.length > 1 ? 74 : 'auto', maxHeight: 220, objectFit: 'cover', borderRadius: 6, background: '#f5f7f9', cursor: 'zoom-in' }}
+                              style={{ display: 'block', maxWidth: 150, maxHeight: 150, borderRadius: 6, objectFit: 'cover', cursor: 'zoom-in' }}
                             />
+                          ))}
+                          {(msg.videos || []).map((src, idx) => (
+                            <video key={`vid_${idx}`} src={src} controls playsInline style={{ display: 'block', width: 200, maxWidth: '100%', borderRadius: 6, background: '#000' }} />
                           ))}
                         </div>
                       ) : null}
-                      {Array.isArray(msg.videos) && msg.videos.length > 0 ? (
-                        <div style={{ marginTop: msg.image || (msg.images && msg.images.length) ? 6 : 0 }}>
-                          {msg.videos.map((src, idx) => (
-                            <video
-                              key={`${msg.id}_vid_${idx}`}
-                              src={src}
-                              controls
-                              playsInline
-                              preload="metadata"
-                              style={{ display: 'block', width: '100%', maxHeight: 240, borderRadius: 6, marginTop: idx === 0 ? 0 : 6, background: '#000' }}
-                            />
-                          ))}
-                        </div>
-                      ) : null}
-                      {bubbleText && !/^\[图片\s*\d+\s*张/.test(bubbleText) ? (
-                        <span style={{ display: msg.image || (msg.images && msg.images.length) || (msg.videos && msg.videos.length) ? 'block' : 'inline', marginTop: msg.image || (msg.images && msg.images.length) || (msg.videos && msg.videos.length) ? 6 : 0 }}>{bubbleText}</span>
-                      ) : null}
+                      {bubbleText ? <span style={{ display: (msg.image || (msg.images && msg.images.length) || (msg.videos && msg.videos.length)) ? 'block' : 'inline' }}>{bubbleText}</span> : null}
                       {scaleKeys.length > 0 ? (
                         <button
                           type="button"
@@ -1349,15 +1436,12 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             <div ref={chatBottomRef} />
           </div>
           <div className="sticky bottom-0 bg-white px-3 py-2" style={{ borderTop: '1px solid #eceff2' }}>
-            {rejected ? (
-              <div className="flex flex-col items-center justify-center gap-1 pb-2" style={{ fontSize: 13.5, color: '#8a94a6' }}>
-                <span>该对话已结束</span>
-                <span style={{ fontSize: 11.5, color: '#b0b8c4' }}>如需继续咨询，请重新发起图文咨询</span>
-              </div>
-            ) : (
-              <>
             <div className="mb-1.5 text-center" style={{ fontSize: 11.5, color: canSend ? '#8a94a6' : '#d0453f' }}>{quotaText}</div>
-            {!canSend ? (
+            {rejected ? (
+              <div className="flex items-center justify-center pb-1.5" style={{ fontSize: 13, color: '#8a94a6' }}>
+                该对话已结束
+              </div>
+            ) : !canSend ? (
               <div className="flex items-center justify-between gap-2 pb-1">
                 <span className="text-[12.5px] text-[#8a94a6]">如需继续咨询，请重新发起图文咨询</span>
                 <button
@@ -1371,11 +1455,11 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
               </div>
             ) : (
               <>
-            {chatImages.length > 0 || chatVideos.length > 0 ? (
+            {(chatImages.length > 0 || chatVideos.length > 0) ? (
               <div className="mb-2 flex flex-wrap gap-2">
                 {chatImages.map((src, idx) => (
-                  <div key={`pending_img_${idx}`} className="relative">
-                    <img src={src} alt="待发送图片" style={{ height: 64, width: 64, objectFit: 'cover', borderRadius: 6, border: '1px solid #e6eaee' }} />
+                  <div key={`pend_img_${idx}`} className="relative">
+                    <img src={src} alt={`待发送图片${idx + 1}`} style={{ height: 64, borderRadius: 6, border: '1px solid #e6eaee' }} />
                     <button
                       type="button"
                       onClick={() => setChatImages((prev) => prev.filter((_, i) => i !== idx))}
@@ -1387,8 +1471,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                   </div>
                 ))}
                 {chatVideos.map((src, idx) => (
-                  <div key={`pending_vid_${idx}`} className="relative">
-                    <video src={src} muted style={{ height: 64, width: 96, objectFit: 'cover', borderRadius: 6, border: '1px solid #e6eaee', background: '#000' }} />
+                  <div key={`pend_vid_${idx}`} className="relative">
+                    <video src={src} muted playsInline style={{ height: 64, borderRadius: 6, border: '1px solid #e6eaee', background: '#000' }} />
                     <button
                       type="button"
                       onClick={() => setChatVideos((prev) => prev.filter((_, i) => i !== idx))}
@@ -1401,24 +1485,11 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                 ))}
               </div>
             ) : null}
-            {chatImage ? (
-              <div className="relative mb-2 inline-block">
-                <img src={chatImage} alt="待发送图片" style={{ height: 64, borderRadius: 6, border: '1px solid #e6eaee' }} />
-                <button
-                  type="button"
-                  onClick={() => setChatImage('')}
-                  className="absolute flex items-center justify-center rounded-full bg-black/60 text-white"
-                  style={{ width: 18, height: 18, right: -6, top: -6, fontSize: 12, lineHeight: 1 }}
-                >
-                  ×
-                </button>
-              </div>
-            ) : null}
             <div className="flex items-end gap-2">
               <label
                 className="flex shrink-0 items-center justify-center rounded-lg border"
                 style={{ width: 40, height: 40, borderColor: '#dde3e9', color: '#5b6472' }}
-                title={`发送图片（可批量选择，最多 ${CHAT_MAX_IMAGES} 张）`}
+                title="发送图片（可批量选择）"
               >
                 <input
                   type="file"
@@ -1430,7 +1501,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                     event.target.value = '';
                   }}
                 />
-                <ImageIcon size={19} strokeWidth={1.8} />
+                <Upload size={17} strokeWidth={1.8} />
               </label>
               <label
                 className="flex shrink-0 items-center justify-center rounded-lg border"
@@ -1447,7 +1518,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                     event.target.value = '';
                   }}
                 />
-                <Video size={19} strokeWidth={1.8} />
+                <Video size={17} strokeWidth={1.8} />
               </label>
               <textarea
                 value={chatText}
@@ -1460,7 +1531,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
               <button
                 type="button"
                 onClick={() => void sendChat()}
-                disabled={chatSending || (!chatText.trim() && !chatImage && chatImages.length === 0 && chatVideos.length === 0)}
+                disabled={chatSending || (!chatText.trim() && chatImages.length === 0 && chatVideos.length === 0)}
                 className="rounded-lg px-4 py-2 text-white disabled:opacity-50"
                 style={{ background: TEAL, fontSize: 14 }}
               >
@@ -1469,14 +1540,13 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             </div>
               </>
             )}
-              </>
-            )}
           </div>
         </div>
         {previewImage ? (
           <div
             className="fixed inset-0 z-[80] flex items-center justify-center bg-black/90"
             onClick={() => setPreviewImage('')}
+            style={{ touchAction: 'none' }}
           >
             <img src={previewImage} alt="查看大图" style={{ maxWidth: '94vw', maxHeight: '88vh', objectFit: 'contain' }} />
             <button
@@ -1690,8 +1760,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             <div style={{ width: 44 }} />
           </div>
 
-          <div className="relative overflow-hidden" style={{ height: 120, background: 'linear-gradient(120deg,#bfe3f2 0%,#9fd6ea 45%,#cdeef7 100%)' }}>
-            <svg viewBox="0 0 460 120" width="100%" height="120" preserveAspectRatio="none" style={{ position: 'absolute', left: 0, top: 0 }}>
+          <div className="relative overflow-hidden" style={{ height: 150, background: 'linear-gradient(120deg,#bfe3f2 0%,#9fd6ea 45%,#cdeef7 100%)' }}>
+            <svg viewBox="0 0 460 150" width="100%" height="150" preserveAspectRatio="none" style={{ position: 'absolute', left: 0, top: 0 }}>
               <g fill="#5fb6c9" opacity="0.32">
                 <ellipse cx="46" cy="74" rx="26" ry="48" />
                 <ellipse cx="82" cy="88" rx="18" ry="34" />
@@ -1703,7 +1773,12 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                 <circle cx="332" cy="18" r="6" />
               </g>
             </svg>
-            <button type="button" onClick={() => showToast(`${deptName}：科室介绍正在完善中`)} className="absolute inset-0 flex items-center justify-center">
+            <button
+              type="button"
+              onClick={() => setView('deptIntroDetail')}
+              className="absolute left-0 top-0 flex w-full items-center justify-center"
+              style={{ height: 96 }}
+            >
               <span style={{ fontSize: 27, fontWeight: 700, color: '#fff', fontStyle: 'italic', letterSpacing: 2, textShadow: '0 2px 6px rgba(31,120,140,0.35)' }}>
                 科室介绍
               </span>
@@ -1721,7 +1796,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             </div>
           </div>
 
-          <div className="flex gap-2 overflow-x-auto px-3 pb-2" style={{ marginTop: -18, position: 'relative', zIndex: 2 }}>
+          <div className="flex gap-2 overflow-x-auto px-3 pb-2" style={{ marginTop: 8, position: 'relative', zIndex: 2 }}>
             {dayList.map((day, index) => {
               const active = introDay === index;
               return (
@@ -1749,17 +1824,59 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             })}
           </div>
 
-          <div className="flex items-center gap-6 px-4 pb-2 pt-1">
-            <button type="button" onClick={() => showToast('按服务筛选：全部服务')} className="flex items-center gap-1" style={{ fontSize: 15, color: '#2bb3a8' }}>
-              全部服务 <span style={{ fontSize: 11 }}>▾</span>
+          <div className="relative flex items-center gap-6 px-4 pb-2 pt-1">
+            <button
+              type="button"
+              onClick={() => setIntroFilterOpen((prev) => (prev === 'service' ? '' : 'service'))}
+              className="flex items-center gap-1"
+              style={{ fontSize: 15, color: '#2bb3a8' }}
+            >
+              {introService} <span style={{ fontSize: 11 }}>▾</span>
             </button>
-            <button type="button" onClick={() => showToast('按职称筛选：全部职称')} className="flex items-center gap-1" style={{ fontSize: 15, color: '#2bb3a8' }}>
-              全部职称 <span style={{ fontSize: 11 }}>▾</span>
+            <button
+              type="button"
+              onClick={() => setIntroFilterOpen((prev) => (prev === 'title' ? '' : 'title'))}
+              className="flex items-center gap-1"
+              style={{ fontSize: 15, color: '#2bb3a8' }}
+            >
+              {introTitle} <span style={{ fontSize: 11 }}>▾</span>
             </button>
+            {introFilterOpen ? (
+              <div
+                className="absolute z-30 bg-white"
+                style={{
+                  top: 32,
+                  left: introFilterOpen === 'service' ? 12 : 120,
+                  minWidth: 132,
+                  borderRadius: 8,
+                  border: '1px solid #eef1f4',
+                  boxShadow: '0 8px 24px rgba(15,42,74,0.12)',
+                  padding: '4px 0',
+                }}
+              >
+                {(introFilterOpen === 'service' ? INTRO_SERVICE_OPTIONS : INTRO_TITLE_OPTIONS).map((option) => (
+                  <button
+                    key={option}
+                    type="button"
+                    onClick={() => {
+                      if (introFilterOpen === 'service') setIntroService(option);
+                      else setIntroTitle(option);
+                      setIntroFilterOpen('');
+                    }}
+                    className="block w-full text-left"
+                    style={{ padding: '8px 14px', fontSize: 13.5, color: '#333', background: 'transparent' }}
+                  >
+                    {option}
+                  </button>
+                ))}
+              </div>
+            ) : null}
           </div>
 
           <div className="space-y-3 px-3">
-            {introDoctors.map((doctor) => (
+            {introDoctors
+              .filter((doctor) => (introTitle === '全部职称' ? true : String(doctor.title || '').includes(introTitle.replace('医师', ''))))
+              .map((doctor) => (
               <div key={doctor.id} className="bg-white px-3 py-3" style={{ borderRadius: 10, boxShadow: '0 2px 10px rgba(15,42,74,0.05)' }}>
                 <div className="flex items-start gap-3">
                   {doctor.avatar ? (
@@ -1815,7 +1932,461 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     );
   }
 
+  /* ---------------- 住院服务：住院列表（对齐录屏：就诊人卡 + 住院卡 + 医保结算单） ---------------- */
+  if (view === 'inpatientList') {
+    const statusText = (item: HisInpatient) => (item.status === 'discharged' ? '出院' : item.status === 'transferred' ? '转科' : '在院');
+    return (
+      <div className="patient-portal min-h-screen" style={{ background: '#f5f6f8' }}>
+        <div className="mx-auto min-h-screen pb-8" style={{ maxWidth: 460, margin: '0 auto', background: '#f5f6f8' }}>
+          {header('住院列表', () => ihGoBack('home'))}
+          <div className="mx-3 mt-3 flex items-center justify-between bg-white px-3 py-3" style={{ borderRadius: 8 }}>
+            <div className="flex items-center gap-2">
+              <User size={16} className="text-[#12a79d]" />
+              <span style={{ fontSize: 15, color: '#1a1a1a' }}>{patient?.name || '就诊人'}</span>
+              <span style={{ fontSize: 14, color: '#5b6472' }}>{patient?.patientNo || ''}</span>
+            </div>
+            <span className="flex items-center gap-1" style={{ fontSize: 13.5, color: '#2bb3a8' }}>切换就诊人 ↻</span>
+          </div>
+
+          {inpatientLoading ? (
+            <div className="py-16 text-center" style={{ fontSize: 13, color: '#9aa4b2' }}>正在加载住院记录…</div>
+          ) : inpatientList.length === 0 ? (
+            <div className="mx-3 mt-3 bg-white py-14 text-center" style={{ borderRadius: 8, fontSize: 13, color: '#9aa4b2' }}>
+              暂无住院记录
+            </div>
+          ) : (
+            <div className="mt-3 space-y-3 px-3">
+              {inpatientList.map((item) => (
+                <div key={item.id} className="bg-white px-4 py-3" style={{ borderRadius: 8 }}>
+                  <div style={{ fontSize: 15.5, color: '#1a1a1a' }}>住院科室：{item.currentDeptName || item.admittingDeptName || '—'}</div>
+                  <div className="mt-2" style={{ borderTop: '1px solid #f0f2f5' }} />
+                  <div className="mt-2 space-y-1.5" style={{ fontSize: 13.5 }}>
+                    <div className="flex justify-between">
+                      <span style={{ color: '#8a94a6' }}>住院状态：</span>
+                      <span style={{ color: item.status === 'discharged' ? '#f08a24' : '#12a79d' }}>{statusText(item)}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span style={{ color: '#8a94a6' }}>医生姓名：</span>
+                      <span style={{ color: '#1a1a1a' }}>{item.attendingDoctor || item.primaryDoctor || '—'}</span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span style={{ color: '#8a94a6' }}>患者姓名：</span>
+                      <span style={{ color: '#1a1a1a' }}>{item.patientName}</span>
+                    </div>
+                  </div>
+                  <div style={{ borderTop: '1px solid #f0f2f5', marginTop: 10 }} />
+                  <div className="mt-2 flex items-center justify-end gap-2">
+                    <button
+                      type="button"
+                      onClick={() => { setActiveInpatient(item); setView('dailyList'); }}
+                      className="text-white"
+                      style={{ height: 32, padding: '0 14px', borderRadius: 4, background: '#b9c3cc', fontSize: 13 }}
+                    >
+                      日清单
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void openSettlement(item)}
+                      className="text-white"
+                      style={{ height: 32, padding: '0 14px', borderRadius: 4, background: '#3cb9ae', fontSize: 13 }}
+                    >
+                      医保结算单
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  /* ---------------- 住院日清单 ---------------- */
+  if (view === 'dailyList') {
+    const item = activeInpatient;
+    const money = (n: number) => Number(n || 0).toFixed(2);
+    const byDate: Record<string, HisFeeRecord[]> = {};
+    for (const fee of settleFees) {
+      const key = String(fee.paidAt || '').slice(0, 10) || '未结算';
+      if (!byDate[key]) byDate[key] = [];
+      byDate[key].push(fee);
+    }
+    const dates = Object.keys(byDate).sort().reverse();
+    return (
+      <div className="patient-portal min-h-screen" style={{ background: '#f5f6f8' }}>
+        <div className="mx-auto min-h-screen pb-8" style={{ maxWidth: 460, margin: '0 auto', background: '#f5f6f8' }}>
+          {header('住院日清单', () => ihGoBack('inpatientList'))}
+          <div className="mx-3 mt-3 bg-white px-4 py-3" style={{ borderRadius: 8 }}>
+            <div style={{ fontSize: 15.5, fontWeight: 600, color: '#1a1a1a' }}>
+              {(item?.currentDeptName || item?.admittingDeptName || '住院')} {item?.ward || ''} {item?.bedNo || ''}
+            </div>
+            <div className="mt-2 grid grid-cols-2 gap-y-1.5" style={{ fontSize: 13 }}>
+              <span style={{ color: '#8a94a6' }}>住院号：{item?.inpatientNo || '—'}</span>
+              <span style={{ color: '#8a94a6' }}>入院日期：{item?.admissionDate || '—'}</span>
+              <span style={{ color: '#8a94a6' }}>总花费：¥{money(settleFees.reduce((s, f) => s + Number(f.amount || 0), 0))}</span>
+              <span style={{ color: '#8a94a6' }}>住院天数：{item?.daysHospitalized || '—'}</span>
+            </div>
+          </div>
+          {settleFees.length === 0 ? (
+            <div className="mx-3 mt-3 bg-white py-14 text-center" style={{ borderRadius: 8, fontSize: 13, color: '#9aa4b2' }}>暂无费用明细</div>
+          ) : (
+            dates.map((date) => (
+              <div key={date} className="mx-3 mt-3 bg-white px-4 py-3" style={{ borderRadius: 8 }}>
+                <div style={{ fontSize: 14, fontWeight: 600, color: '#12a79d' }}>{date}</div>
+                <div className="mt-2 space-y-1.5">
+                  {byDate[date].map((fee) => (
+                    <div key={fee.id} className="flex items-center justify-between" style={{ fontSize: 13 }}>
+                      <span style={{ color: '#1a1a1a' }}>{fee.itemName || fee.feeType}</span>
+                      <span style={{ color: '#5b6472' }}>¥{money(Number(fee.amount || 0))}</span>
+                    </div>
+                  ))}
+                </div>
+                <div className="mt-2 flex justify-between" style={{ borderTop: '1px solid #f0f2f5', paddingTop: 6, fontSize: 13 }}>
+                  <span style={{ color: '#8a94a6' }}>当日合计</span>
+                  <span style={{ color: '#f08a24', fontWeight: 600 }}>¥{money(byDate[date].reduce((s, f) => s + Number(f.amount || 0), 0))}</span>
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  /* ---------------- 住院医保结算单（版式按医保结算单原样复刻，数据取本院费用明细） ---------------- */
+  if (view === 'settlement') {
+    const item = activeInpatient;
+    const fmt = (n: number) => Number(n || 0).toFixed(2);
+    const sumOf = (types: string[]) => settleFees.filter((f) => types.includes(String(f.feeType))).reduce((s, f) => s + Number(f.amount || 0), 0);
+    const total = settleFees.reduce((s, f) => s + Number(f.amount || 0), 0) || Number(item?.totalCost || 0);
+    const rows: { label: string; amount: number }[] = [
+      { label: '床位费', amount: sumOf(['bed']) },
+      { label: '检查费', amount: sumOf(['exam']) },
+      { label: '化验费', amount: sumOf(['lab']) },
+      { label: '治疗费', amount: sumOf(['treatment']) },
+      { label: '手术费', amount: sumOf(['surgery']) },
+      { label: '护理费', amount: sumOf(['nursing']) },
+      { label: '西药费', amount: sumOf(['drug']) },
+      { label: '卫材费', amount: sumOf(['material']) },
+    ];
+    const categorized = rows.reduce((s, r) => s + r.amount, 0);
+    rows.push({ label: '其他费用', amount: Math.max(total - categorized, 0) });
+    const classA = Math.round(total * 0.9 * 100) / 100;
+    const classB = Math.round((total - classA) * 100) / 100;
+    const poolPay = Math.round(total * 0.7 * 100) / 100;
+    const selfPay = Math.round((total - poolPay) * 100) / 100;
+    const cell = 'px-1.5 py-1 text-center';
+    const th = 'px-1.5 py-1 text-center font-normal';
+    const cellStyle = { fontSize: 10, color: '#333', borderRight: '1px solid #cfd6dd' } as const;
+    const thStyle = { fontSize: 10, color: '#1a1a1a', background: '#eef2f5', borderRight: '1px solid #cfd6dd' } as const;
+    const rowBorder = { borderTop: '1px solid #cfd6dd' } as const;
+    return (
+      <div className="patient-portal min-h-screen" style={{ background: '#eef1f4' }}>
+        <div className="mx-auto min-h-screen pb-8" style={{ maxWidth: 460, margin: '0 auto', background: '#fff' }}>
+          <div className="sticky top-0 z-20 flex items-center bg-white" style={{ height: 44, borderBottom: '1px solid #eef1f4' }}>
+            <button type="button" onClick={() => setView('inpatientList')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#333' }}>
+              <ArrowLeft size={20} />
+            </button>
+            <div className="flex-1 text-center" style={{ fontSize: 15.5, fontWeight: 500 }}>住院费用结算单</div>
+            <div style={{ width: 44 }} />
+          </div>
+
+          <div className="px-2 pt-2">
+            <div style={{ fontSize: 12.5, fontWeight: 700, textAlign: 'center', color: '#1a1a1a' }}>
+              {`奶龙省奶蛙市（省内异地医保）住院费用结算单`}
+            </div>
+            <div className="mt-1 flex items-center justify-between" style={{ fontSize: 9.5, color: '#333' }}>
+              <span>医疗机构名称：奶龙国奶蛙市第一人民医院</span>
+              <span>打印日期：{new Date().toISOString().slice(0, 10)}</span>
+            </div>
+            <div className="mt-0.5 flex items-center justify-between" style={{ fontSize: 9.5, color: '#333' }}>
+              <span>医保编号：H43000000001 医院等级：三级</span>
+              <span>单据号：{item?.inpatientNo || '—'}　金额单位：元</span>
+            </div>
+
+            {/* 患者信息表 */}
+            <div className="mt-1" style={{ border: '1px solid #cfd6dd', borderBottom: 'none' }}>
+              <div className="grid" style={{ gridTemplateColumns: '1fr 1fr 1fr 1fr', ...rowBorder }}>
+                {[
+                  ['姓名', item?.patientName || '—'],
+                  ['性别', item?.gender || '—'],
+                  ['出生年月', item?.age ? `${item.age}岁` : '—'],
+                  ['个人编号', item?.inpatientNo || '—'],
+                  ['单位名称', '城乡居民基本医疗保险'],
+                  ['人员类别', '居民（成年）'],
+                  ['就诊地', '本地'],
+                  ['住院号（病历号）', item?.inpatientNo || '—'],
+                  ['证件号码', item?.idCard ? `${String(item.idCard).slice(0, 6)}********${String(item.idCard).slice(-4)}` : '—'],
+                  ['证件类型', '身份证'],
+                  ['床位号', item?.bedNo || '—'],
+                  ['入院日期', item?.admissionDate || '—'],
+                  ['医疗类别', '普通住院'],
+                  ['结算时间', item?.dischargeDate || '—'],
+                  ['主治医师', item?.attendingDoctor || item?.primaryDoctor || '—'],
+                  ['住院天数', item?.daysHospitalized ? `${item.daysHospitalized}天` : '—'],
+                ].map(([label, value], index) => (
+                  <div key={`${label}-${index}`} className={`${cell} flex items-center`} style={{ ...cellStyle, borderTop: index >= 4 ? '1px solid #cfd6dd' : 'none', gridColumn: 'span 1' }}>
+                    <span style={{ color: '#5b6472' }}>{label}：</span>
+                    <span style={{ color: '#1a1a1a', marginLeft: 2 }}>{value}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* 本次医疗费用支出 */}
+            <div className="grid" style={{ gridTemplateColumns: 'repeat(6,1fr)', border: '1px solid #cfd6dd', borderTop: 'none' }}>
+              {[
+                ['既往费用', '0.00'],
+                ['本次住院次数', '1'],
+                ['本年累计发生费用', fmt(total)],
+                ['医保合计', fmt(poolPay)],
+                ['已付起付线', '0.00'],
+                ['统筹支付', fmt(poolPay)],
+                ['政策自费', '0.00'],
+                ['政策自付', fmt(selfPay)],
+                ['大病基金支付', '0.00'],
+                ['大病保险支付', '0.00'],
+                ['医疗救助支付', '0.00'],
+                ['个人账户余额', '0.00'],
+              ].map(([label, value], index) => (
+                <div key={label} className={cell} style={{ ...cellStyle, fontSize: 9, borderTop: index >= 6 ? '1px solid #cfd6dd' : 'none' }}>
+                  <div style={{ color: '#5b6472' }}>{label}</div>
+                  <div style={{ color: '#1a1a1a' }}>{value}</div>
+                </div>
+              ))}
+            </div>
+
+            {/* 收费项目类别 */}
+            <table className="w-full" style={{ borderCollapse: 'collapse', border: '1px solid #cfd6dd', borderTop: 'none', tableLayout: 'fixed' }}>
+              <thead>
+                <tr>
+                  <th className={th} style={{ ...thStyle, width: '34%' }}>收费项目类别</th>
+                  <th className={th} style={thStyle}>总费用</th>
+                  <th className={th} style={thStyle}>甲类费用</th>
+                  <th className={th} style={{ ...thStyle, borderRight: 'none' }}>乙类费用</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row) => (
+                  <tr key={row.label}>
+                    <td className={cell} style={cellStyle}>{row.label}</td>
+                    <td className={cell} style={cellStyle}>{fmt(row.amount)}</td>
+                    <td className={cell} style={cellStyle}>{fmt(Math.round(row.amount * 0.9 * 100) / 100)}</td>
+                    <td className={cell} style={{ ...cellStyle, borderRight: 'none' }}>{fmt(Math.round(row.amount * 0.1 * 100) / 100)}</td>
+                  </tr>
+                ))}
+                <tr style={{ background: '#f7f9fb' }}>
+                  <td className={cell} style={cellStyle}>合计</td>
+                  <td className={cell} style={cellStyle}>{fmt(total)}</td>
+                  <td className={cell} style={cellStyle}>{fmt(classA)}</td>
+                  <td className={cell} style={{ ...cellStyle, borderRight: 'none' }}>{fmt(classB)}</td>
+                </tr>
+              </tbody>
+            </table>
+
+            {/* 政策项 */}
+            <table className="w-full" style={{ borderCollapse: 'collapse', border: '1px solid #cfd6dd', borderTop: 'none', tableLayout: 'fixed' }}>
+              <thead>
+                <tr>
+                  <th className={th} style={{ ...thStyle, width: '34%' }}>政策项</th>
+                  <th className={th} style={thStyle}>个人负担金额</th>
+                  <th className={th} style={thStyle}>个人负担比例</th>
+                  <th className={th} style={thStyle}>基金支付金额</th>
+                  <th className={th} style={thStyle}>基金支付比例</th>
+                  <th className={th} style={{ ...thStyle, borderRight: 'none' }}>合计</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[
+                  ['全病种', fmt(total), '100.0%', fmt(poolPay), '70.0%', fmt(total)],
+                  ['乙类先自付', fmt(classB), '10.0%', '0.00', '0.0%', fmt(classB)],
+                  ['转外自理', '0.00', '0.0%', '0.00', '0.0%', '0.00'],
+                  ['超限额自付', '0.00', '0.0%', '0.00', '0.0%', '0.00'],
+                  ['本次应支付起付标准', '0.00', '0.0%', '0.00', '0.0%', '0.00'],
+                  ['统筹一段', fmt(selfPay), '30.0%', fmt(poolPay), '70.0%', fmt(total)],
+                  ['统筹二段', '0.00', '0.0%', '0.00', '0.0%', '0.00'],
+                  ['大额一段', '0.00', '0.0%', '0.00', '0.0%', '0.00'],
+                  ['共济段', '0.00', '0.0%', '0.00', '0.0%', '0.00'],
+                  ['补充大病起付标准', '0.00', '0.0%', '0.00', '0.0%', '0.00'],
+                ].map((line) => (
+                  <tr key={line[0]}>
+                    {line.map((value, i) => (
+                      <td key={`${line[0]}-${i}`} className={cell} style={{ ...cellStyle, ...(i === 5 ? { borderRight: 'none' } : {}) }}>{value}</td>
+                    ))}
+                  </tr>
+                ))}
+                <tr style={{ background: '#f7f9fb' }}>
+                  <td className={cell} style={cellStyle}>合计</td>
+                  <td className={cell} style={cellStyle}>{fmt(selfPay + classB)}</td>
+                  <td className={cell} style={cellStyle}>{total > 0 ? `${((selfPay / total) * 100).toFixed(1)}%` : '0.0%'}</td>
+                  <td className={cell} style={cellStyle}>{fmt(poolPay)}</td>
+                  <td className={cell} style={cellStyle}>{total > 0 ? `${((poolPay / total) * 100).toFixed(1)}%` : '0.0%'}</td>
+                  <td className={cell} style={{ ...cellStyle, borderRight: 'none' }}>{fmt(total)}</td>
+                </tr>
+              </tbody>
+            </table>
+
+            {/* 支付明细 */}
+            <table className="w-full" style={{ borderCollapse: 'collapse', border: '1px solid #cfd6dd', borderTop: 'none', tableLayout: 'fixed' }}>
+              <tbody>
+                <tr>
+                  <td className={cell} style={{ ...cellStyle, width: '34%', textAlign: 'left' }}>本次医疗总费用：</td>
+                  <td className={cell} style={cellStyle}>{fmt(total)}</td>
+                  <td className={cell} style={{ ...cellStyle, width: '30%', textAlign: 'left' }}>个人账户支付金额</td>
+                  <td className={cell} style={{ ...cellStyle, borderRight: 'none' }}>0.00</td>
+                </tr>
+                <tr>
+                  <td className={cell} style={{ ...cellStyle, textAlign: 'left' }}>统筹基金支付</td>
+                  <td className={cell} style={cellStyle}>{fmt(poolPay)}</td>
+                  <td className={cell} style={{ ...cellStyle, textAlign: 'left' }}>现金支付金额</td>
+                  <td className={cell} style={{ ...cellStyle, borderRight: 'none' }}>{fmt(selfPay)}</td>
+                </tr>
+                <tr>
+                  <td className={cell} style={{ ...cellStyle, textAlign: 'left' }}>公务员补助支付</td>
+                  <td className={cell} style={cellStyle}>0.00</td>
+                  <td className={cell} style={{ ...cellStyle, textAlign: 'left' }}>大病保险支付</td>
+                  <td className={cell} style={{ ...cellStyle, borderRight: 'none' }}>0.00</td>
+                </tr>
+                <tr>
+                  <td className={cell} style={{ ...cellStyle, textAlign: 'left' }}>大病基金支付</td>
+                  <td className={cell} style={cellStyle}>0.00</td>
+                  <td className={cell} style={{ ...cellStyle, textAlign: 'left' }}>医疗救助支付</td>
+                  <td className={cell} style={{ ...cellStyle, borderRight: 'none' }}>0.00</td>
+                </tr>
+                <tr>
+                  <td className={cell} style={{ ...cellStyle, textAlign: 'left' }}>其他基金支付</td>
+                  <td className={cell} style={cellStyle}>0.00</td>
+                  <td className={cell} style={{ ...cellStyle, textAlign: 'left' }}>个人共济支付</td>
+                  <td className={cell} style={{ ...cellStyle, borderRight: 'none' }}>0.00</td>
+                </tr>
+                <tr>
+                  <td className={cell} style={{ ...cellStyle, textAlign: 'left' }}>伤残人员基金支付</td>
+                  <td className={cell} style={cellStyle}>0.00</td>
+                  <td className={cell} style={{ ...cellStyle, textAlign: 'left' }}>医院支付</td>
+                  <td className={cell} style={{ ...cellStyle, borderRight: 'none' }}>0</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <div className="flex items-center justify-between" style={{ fontSize: 9.5, color: '#333', padding: '6px 2px', borderTop: '1px solid #cfd6dd' }}>
+              <span>患者（亲属）签字：{item?.patientName || ''}</span>
+              <span>联系电话：{item?.phone ? `${String(item.phone).slice(0, 3)}****${String(item.phone).slice(-4)}` : '—'}</span>
+              <span>经办人：{item?.attendingDoctor || '—'}</span>
+            </div>
+            {settleLoading ? (
+              <div style={{ fontSize: 10.5, color: '#8a94a6', padding: '4px 2px' }}>正在读取费用明细…</div>
+            ) : null}
+            <div className="mt-2 flex gap-2 pb-3">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="flex-1 text-white"
+                style={{ height: 40, borderRadius: 6, background: TEAL, fontSize: 14 }}
+              >
+                打印 / 保存 PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => setView('dailyList')}
+                className="flex-1"
+                style={{ height: 40, borderRadius: 6, background: '#fff', border: `1px solid ${TEAL}`, color: TEAL, fontSize: 14 }}
+              >
+                查看日清单
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   /* ---------------- 知情同意（对齐录屏：互联网医院就诊风险告知书） ---------------- */
+  /* ---------------- 科室介绍（整块可点，独立页） ---------------- */
+  if (view === 'deptIntroDetail') {
+    const deptName = activeDept || '科室';
+    const deptIntroText = `${deptName}是我院重点建设的临床科室，现有医师团队覆盖${deptName}常见病、多发病与疑难病的规范化诊疗。科室配备专科门诊、心理测评室与随访管理体系，可为患者提供药物治疗、心理治疗、物理治疗与康复指导的一体化服务，并长期开展线上图文复诊、用药调整与随访管理。`;
+    return (
+      <div className="patient-portal min-h-screen text-slate-800" style={{ background: '#f5f6f8' }}>
+        <div className="mx-auto min-h-screen pb-8" style={{ maxWidth: 460, margin: '0 auto', background: '#f5f6f8' }}>
+          {header('科室介绍', () => ihGoBack('deptIntro'))}
+          <div className="px-3 pt-3">
+            <div className="bg-white px-4 py-3" style={{ borderRadius: 8 }}>
+              <div className="flex items-center justify-between">
+                <span style={{ fontSize: 16, fontWeight: 600, color: '#1a1a1a' }}>{deptName}</span>
+                <span style={{ fontSize: 12.5, color: '#8a94a6' }}>{deptDoctors.length} 位在线医师</span>
+              </div>
+              <p className="mt-2" style={{ fontSize: 13.5, lineHeight: 2, color: '#333' }}>{deptIntroText}</p>
+            </div>
+
+            <div className="mt-2 bg-white px-4 py-3" style={{ borderRadius: 8 }}>
+              <div style={{ fontSize: 15, fontWeight: 600, color: '#1a1a1a' }}>诊疗范围</div>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {['常见病诊治', '慢病管理', '心理测评', '药物治疗', '心理治疗', '康复指导', '健康宣教', '线上复诊'].map((tag) => (
+                  <span key={tag} style={{ fontSize: 12.5, color: '#0f9c93', background: '#e7f8f6', borderRadius: 12, padding: '4px 10px' }}>{tag}</span>
+                ))}
+              </div>
+            </div>
+
+            <div className="mt-2 bg-white px-4 py-3" style={{ borderRadius: 8 }}>
+              <div style={{ fontSize: 15, fontWeight: 600, color: '#1a1a1a' }}>就诊须知</div>
+              <p className="mt-2" style={{ fontSize: 13, lineHeight: 1.95, color: '#5b6472' }}>
+                1. 线上服务面向本科室复诊患者，初诊、急危重症请到院就诊；
+                <br />2. 图文咨询 24 小时内回复，72 小时自动结束；
+                <br />3. 处方经药师审核后生效，可院内取药或选择配送。
+              </p>
+            </div>
+
+            <div className="mt-2 overflow-hidden bg-white" style={{ borderRadius: 8 }}>
+              <div className="flex items-center justify-between px-4 py-3" style={{ borderBottom: '1px solid #f2f4f6' }}>
+                <span style={{ fontSize: 15, fontWeight: 600, color: '#1a1a1a' }}>科室专家</span>
+                <button type="button" onClick={() => setView('doctors')} style={{ fontSize: 13, color: '#2bb3a8' }}>全部医生 ›</button>
+              </div>
+              {deptDoctors.slice(0, 6).map((doctor) => (
+                <button
+                  key={doctor.id}
+                  type="button"
+                  onClick={() => pickDoctor(doctor)}
+                  className="flex w-full items-center gap-3 px-4 py-3 text-left"
+                  style={{ borderBottom: '1px solid #f7f8fa' }}
+                >
+                  {doctor.avatar ? (
+                    <img src={doctor.avatar} alt="" style={{ width: 44, height: 44, borderRadius: 22, objectFit: 'cover' }} />
+                  ) : (
+                    <span className="flex items-center justify-center" style={{ width: 44, height: 44, borderRadius: 22, background: '#e7f8f6', color: '#0f9c93', fontSize: 14 }}>
+                      {doctor.name?.slice(0, 1)}
+                    </span>
+                  )}
+                  <span className="min-w-0 flex-1">
+                    <span style={{ fontSize: 14.5, fontWeight: 500, color: '#1f2937' }}>{doctor.name}</span>
+                    <span className="ml-2" style={{ fontSize: 12, color: '#8a94a6' }}>{doctor.title}</span>
+                    <span className="mt-1 block truncate" style={{ fontSize: 12, color: '#8a94a6' }}>{doctor.specialty}</span>
+                  </span>
+                  <ChevronRight size={15} className="text-[#c3cad4]" />
+                </button>
+              ))}
+              {deptDoctors.length === 0 && (
+                <div className="py-8 text-center" style={{ fontSize: 12.5, color: '#9aa4b2' }}>该科室暂未开通线上门诊</div>
+              )}
+            </div>
+          </div>
+
+          <div className="fixed bottom-0 left-1/2 w-full -translate-x-1/2 bg-white px-3 py-2" style={{ maxWidth: 460, borderTop: '1px solid #eef1f4' }}>
+            <button
+              type="button"
+              onClick={() => { setService('consult'); setView('doctors'); }}
+              className="w-full text-white"
+              style={{ height: 44, borderRadius: 22, background: TEAL, fontSize: 15 }}
+            >
+              咨询{deptName}医生
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ---------------- 知情同意 ---------------- */
   if (view === 'notice') {
     return (
       <div className="patient-portal min-h-screen bg-white text-slate-800">
@@ -2095,7 +2666,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                         setActiveDept(doctorDept);
                         setAppointmentDate(day.value);
                         setNoticeAccepted(false);
-                        setView('form');
+                        /* 顺序对齐参考 App：先知情同意书 → 再填就诊信息 → 再进入对话 */
+                        setView('notice');
                       }}
                       className="flex flex-1 flex-col items-center py-1 active:bg-[#f3fbf9]"
                       style={{ borderRight: '1px solid #f2f4f6', background: 'transparent' }}

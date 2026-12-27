@@ -87,7 +87,8 @@ export async function listPortalAccountPatients(accountId: string): Promise<{ it
 /** 实名申领电子健康卡并绑定到已有账号：按身份证号+姓名核验，不再按姓名模糊搜索 */
 export async function bindPortalPatient(accountId: string, payload: {
   name: string;
-  idCard: string;
+  email?: string;
+  idCard?: string;
   phone?: string;
   address?: string;
   relation?: string;

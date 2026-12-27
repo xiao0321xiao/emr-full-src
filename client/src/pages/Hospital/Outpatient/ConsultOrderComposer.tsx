@@ -57,7 +57,7 @@ interface DrugRow {
   qty: string;
   qtyUnit: string;
   note: string;
-  /** 单价（元）：医生可按实际收费自行填写，留空则取药品规格库价格 */
+  /** 单价（元）：医生可按本院实际收费自行填写，留空取药品规格库价格 */
   price: string;
 }
 
@@ -237,7 +237,7 @@ export default function ConsultOrderComposer({
   const [examDiagnosis, setExamDiagnosis] = useState('');
   const [examUrgent, setExamUrgent] = useState(false);
   const [examNote, setExamNote] = useState('');
-  /** 检查项目单价覆盖：项目库里没定价（0 元）时，医生可在这里按本院收费自行填写 */
+  /** 检查项目单价覆盖：项目库没定价（0 元）时，医生可按本院收费自行填写 */
   const [examPriceMap, setExamPriceMap] = useState<Record<string, string>>({});
   /* 量表 */
   const [scaleKeys, setScaleKeys] = useState<string[]>([]);

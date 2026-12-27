@@ -24,8 +24,11 @@ export interface PortalConsultMessage {
   sender: 'patient' | 'doctor';
   senderName?: string;
   text: string;
+  /** 单张图片（旧字段，兼容历史消息） */
   image?: string;
+  /** 批量图片（最多 9 张，data URL） */
   images?: string[];
+  /** 批量视频（最多 3 个，data URL） */
   videos?: string[];
   at: string;
 }
@@ -49,7 +52,7 @@ export interface PortalConsultThread {
   rejectedAt?: string;
   rejectReason?: string;
   refundStatus?: string;
-  /** 患者可发送消息条数上限（默认 20，医生可赠送提高） */
+  /** 患者可发送消息条数：不设上限，此字段仅记录医生赠送的累计条数 */
   messageLimit?: number;
   /** 医生累计赠送的条数 */
   giftMessages?: number;
@@ -494,15 +497,9 @@ export class PortalService {
     const current = list[idx];
     const text = String(dto.text || '').trim();
     const image = String(dto.image || '').trim();
-    const images = (Array.isArray(dto.images) ? dto.images : []).map((item) => String(item || '').trim()).filter(Boolean).slice(0, 9);
-    const videos = (Array.isArray(dto.videos) ? dto.videos : []).map((item) => String(item || '').trim()).filter(Boolean).slice(0, 3);
+    const images = (Array.isArray(dto.images) ? dto.images : []).map((item) => String(item || '')).filter(Boolean).slice(0, 9);
+    const videos = (Array.isArray(dto.videos) ? dto.videos : []).map((item) => String(item || '')).filter(Boolean).slice(0, 3);
     if (!text && !image && images.length === 0 && videos.length === 0) return current;
-    /* 只有图片/视频时生成可读摘要，避免邮件与消息列表出现空白 */
-    const mediaSummary = [
-      images.length || image ? `图片 ${images.length + (image ? 1 : 0)} 张` : '',
-      videos.length ? `视频 ${videos.length} 个` : '',
-    ].filter(Boolean).join('、');
-    const summaryText = text || (mediaSummary ? `[${mediaSummary}]` : '');
     const at = new Date().toISOString();
     const sender: 'patient' | 'doctor' = dto.sender === 'doctor' ? 'doctor' : 'patient';
     const messages = Array.isArray(current.messages) ? current.messages.slice() : [];
@@ -510,18 +507,23 @@ export class PortalService {
     if (String(current.status || '') === '已拒诊') {
       throw new BadRequestException('该对话已结束');
     }
-    /* 图文咨询对话规则在服务端强制：医生首次回复后 24 小时内有效，发送条数不设上限 */
+    /* 图文咨询对话规则在服务端强制：医生首次回复后 24 小时内有效；患者发送条数不设上限 */
     if (sender === 'patient') {
       const firstDoctor = messages.find((msg) => msg.sender === 'doctor');
       if (firstDoctor && Date.now() - new Date(firstDoctor.at).getTime() > 24 * 3600 * 1000) {
         throw new BadRequestException('本次图文咨询已超过 24 小时有效期，对话已结束，如需继续请重新发起咨询');
       }
     }
+    /* 邮件/列表摘要用：有图有视频时补一句文字说明，避免邮件里只剩空白 */
+    const mediaSummary = [
+      images.length || image ? `图片 ${images.length + (image ? 1 : 0)} 张` : '',
+      videos.length ? `视频 ${videos.length} 个` : '',
+    ].filter(Boolean).join('、');
     messages.push({
       id: `msg_${Date.now()}_${messages.length + 1}`,
       sender,
       senderName: dto.senderName ? String(dto.senderName) : '',
-      text: summaryText,
+      text: text || (mediaSummary ? `[${mediaSummary}]` : ''),
       ...(image ? { image } : {}),
       ...(images.length ? { images } : {}),
       ...(videos.length ? { videos } : {}),
@@ -532,7 +534,7 @@ export class PortalService {
       messages,
       updatedAt: at,
       status: sender === 'doctor' ? '已回复' : '待回复',
-      reply: sender === 'doctor' ? (summaryText || '[消息]') : current.reply || '',
+      reply: sender === 'doctor' ? (text || (mediaSummary ? `[${mediaSummary}]` : '[消息]')) : current.reply || '',
     };
     list[idx] = next;
     await this.writeStore(CONSULT_KEY, list);
@@ -543,7 +545,7 @@ export class PortalService {
         patientName: next.patientName,
         doctorName: dto.senderName ? String(dto.senderName) : String(next.doctorName || ''),
         subject: next.subject || '图文咨询',
-        replyText: summaryText || '[消息]',
+        replyText: text || (mediaSummary ? `[${mediaSummary}]` : '[消息]'),
         scene: 'consult',
       });
     }
@@ -631,7 +633,7 @@ export class PortalService {
     return { ...picked.record, __settingKey: picked.key };
   }
 
-  /** 医生赠送图文咨询对话次数：提高患者可发送消息上限，并在会话里留一条系统提示 */
+  /** 医生赠送图文咨询对话次数：留一条系统提示并累计赠送条数（发送条数本身不设上限） */
   async grantConsultMessages(
     id: string,
     dto: { extra?: number; doctorName?: string; note?: string },
@@ -643,7 +645,7 @@ export class PortalService {
     const extra = Math.min(200, Math.floor(Number(dto.extra) || 0));
     if (extra <= 0) throw new BadRequestException('赠送次数必须大于 0');
     const at = new Date().toISOString();
-    const prevLimit = Number(current.messageLimit) > 0 ? Number(current.messageLimit) : 20;
+    const prevLimit = Number(current.messageLimit) > 0 ? Number(current.messageLimit) : 0;
     const messages = Array.isArray(current.messages) ? current.messages.slice() : [];
     const doctorName = String(dto.doctorName || current.doctorName || '医生');
     const note = String(dto.note || '').trim();
@@ -651,7 +653,7 @@ export class PortalService {
       id: `msg_${Date.now()}_${messages.length + 1}`,
       sender: 'doctor',
       senderName: doctorName,
-      text: `【系统提示】医生已为您额外赠送 ${extra} 条消息次数，本次咨询可发送消息上限提升为 ${prevLimit + extra} 条。${note ? `\n${note}` : ''}`,
+      text: `【系统提示】医生已为您额外赠送 ${extra} 条消息次数（本次咨询发送条数不限）。${note ? `\n${note}` : ''}`,
       at,
     });
     const next: PortalConsultThread = {
