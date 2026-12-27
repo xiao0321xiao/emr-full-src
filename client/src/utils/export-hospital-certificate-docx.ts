@@ -1,9 +1,8 @@
 import type { HospitalCertificate } from '@shared/api.interface';
-import stampImg from '@client/src/assets/hospital-stamp.png';
+import stampImg from '@client/src/assets/hospital-stamp.gif';
 import { stripIcdCodeFromText } from '@client/src/utils/icd-diagnosis-map';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
-import { CERT_STAMP_SIZE_MM, resolveCertificateRegNo, resolveWardName, stripDeptHierarchyPrefix } from '@client/src/utils/certificate-constants';
-import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { CERT_STAMP_SIZE_MM, resolveCertificateRegNo } from '@client/src/utils/certificate-constants';
 
 // docx 库按需加载（首次导出住院证 Word 时才引入，约 300KB+）
 interface DocxModule {
@@ -317,7 +316,7 @@ export async function exportHospitalCertificateToDocx(
     new Paragraph({
       children: [
         new TextRun({ text: '预约科室：', size: BODY_SIZE, font: FONT_SONG }),
-        new TextRun({ text: stripDeptHierarchyPrefix(data.appointmentDepartment), size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: data.appointmentDepartment || '', size: BODY_SIZE, font: FONT_SONG }),
       ],
       spacing: LINE_SPACING,
     }),
@@ -328,7 +327,7 @@ export async function exportHospitalCertificateToDocx(
     new Paragraph({
       children: [
         new TextRun({ text: '预约病区：', size: BODY_SIZE, font: FONT_SONG }),
-        new TextRun({ text: resolveWardName(data.appointmentWard, data.appointmentDepartment), size: BODY_SIZE, font: FONT_SONG }),
+        new TextRun({ text: data.appointmentWard || '', size: BODY_SIZE, font: FONT_SONG }),
         // 与网页预览一致：有床位时同一行补「床位：xxx床」
         ...(data.appointmentBed
           ? [new TextRun({ text: `\u3000\u3000床位：${data.appointmentBed}床`, size: BODY_SIZE, font: FONT_SONG })]
@@ -429,12 +428,9 @@ export async function exportHospitalCertificateToDocx(
 
   // ========== 医生签字区（表格实现：一条横线 + 签名在横线上方） ==========
   let signatureContent: unknown;
-  /* 库里不存 base64 签名（太大），导出 Word 时按开证医师姓名从本地签名库取真迹 */
-  const sigSource = data.doctorSignature
-    || getDoctorSignature(String(data.prescribingDoctorName || ''));
-  if (sigSource) {
+  if (data.doctorSignature) {
     try {
-      const sig = await loadImageBase64(sigSource);
+      const sig = await loadImageBase64(data.doctorSignature);
       const maxHeight = 40;
       const scale = maxHeight / sig.height;
       const finalWidth = Math.round(sig.width * scale);

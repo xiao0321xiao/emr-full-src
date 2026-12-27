@@ -73,38 +73,23 @@ function loadLegacy(): LegacyCustomDiagnosisItem[] {
   }
 }
 
-/** 把本地遗留的自定义诊断补录到云端（按名称去重，可重复执行，不受迁移标志限制） */
-async function syncLegacyInto(items: CustomDiagnosis[]): Promise<CustomDiagnosis[]> {
+async function migrateLegacyIfNeeded(): Promise<void> {
   try {
+    const flag = localStorage.getItem(MIGRATE_FLAG_KEY);
+    if (flag === '1') return;
     const legacy = loadLegacy();
-    if (legacy.length === 0) return items;
-    const names = new Set(items.map((it) => String(it.name || '').trim()).filter(Boolean));
-    const result = items.slice();
-    for (const item of legacy) {
-      const nm = String(item.name || '').trim();
-      if (!nm || names.has(nm)) continue;
-      try {
-        const created = await createCustomDiagnosis({
-          name: nm,
-          ...(item.icd10 ? { code: String(item.icd10).trim() } : {}),
-        });
-        if (created) {
-          names.add(nm);
-          if (!result.some((r) => r.id === created.id)) result.unshift(created);
+    if (legacy.length > 0) {
+      for (const item of legacy) {
+        try {
+          await createCustomDiagnosis({ name: item.name });
+        } catch (e) {
+          logger.error('迁移自定义诊断失败', item.name, e);
         }
-      } catch (e) {
-        logger.error('补录本地自定义诊断失败', nm, e);
       }
     }
-    try {
-      localStorage.setItem(MIGRATE_FLAG_KEY, '1');
-    } catch {
-      /* 忽略 */
-    }
-    return result;
+    localStorage.setItem(MIGRATE_FLAG_KEY, '1');
   } catch (e) {
-    logger.error('补录本地自定义诊断异常', e);
-    return items;
+    logger.error('检查自定义诊断迁移状态失败', e);
   }
 }
 
@@ -114,10 +99,8 @@ export async function getAllCustomDiagnoses(department?: string): Promise<Custom
 
   const promise = (async () => {
     try {
-      let items = await listCustomDiagnoses(department);
-      if (!department) {
-        items = await syncLegacyInto(items);
-      }
+      await migrateLegacyIfNeeded();
+      const items = await listCustomDiagnoses(department);
       for (const it of items) { if (it && it.id && it.name) registerCustomName(String(it.id), String(it.name)); }
       if (!department) {
         cache = items;

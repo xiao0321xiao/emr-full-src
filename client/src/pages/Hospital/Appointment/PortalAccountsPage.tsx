@@ -10,7 +10,7 @@ import {
 import type { PortalAccount } from '@client/src/api/patientPortal';
 import { login as hisLogin } from '@client/src/api/his';
 
-const emptyForm = { name: '', email: '', password: '', idCard: '', relation: '本人', gender: '', age: '' };
+const emptyForm = { name: '', email: '', password: '', idCard: '', relation: '本人' };
 
 export default function PortalAccountsPage({ embedded = false }: { embedded?: boolean }) {
   const [items, setItems] = useState<PortalAccount[]>([]);
@@ -22,12 +22,6 @@ export default function PortalAccountsPage({ embedded = false }: { embedded?: bo
   const [saving, setSaving] = useState(false);
   const [resetTarget, setResetTarget] = useState<PortalAccount | null>(null);
   const [resetPassword, setResetPassword] = useState('');
-  /* 就诊卡号 + 性别/年龄：后台可手工设置，格式 LEKE + 8 位日期 + 4 位序号 */
-  const [cardTarget, setCardTarget] = useState<PortalAccount | null>(null);
-  const [cardNo, setCardNo] = useState('');
-  const [cardGender, setCardGender] = useState('');
-  const [cardAge, setCardAge] = useState('');
-  const [cardSaving, setCardSaving] = useState(false);
   /* 二次登录：进入患者账号敏感区前必须再次校验工号密码 */
   const [unlocked, setUnlocked] = useState(false);
   const [gateAccount, setGateAccount] = useState('');
@@ -105,8 +99,6 @@ export default function PortalAccountsPage({ embedded = false }: { embedded?: bo
         password: form.password,
         idCard: form.idCard.trim() || undefined,
         relation: form.relation,
-        gender: form.gender || undefined,
-        age: form.age.trim() || undefined,
         status: 'active',
       });
       setForm(emptyForm);
@@ -135,44 +127,6 @@ export default function PortalAccountsPage({ embedded = false }: { embedded?: bo
       await load();
     } catch (err) {
       setError(portalErrorMessage(err, '删除账号失败，请稍后重试'));
-    }
-  };
-
-  const openCardEditor = (account: PortalAccount) => {
-    setCardTarget(account);
-    setCardNo((account.patientNo || account.patient?.patientNo || '').trim());
-    setCardGender(String(account.gender || account.patient?.gender || '').trim());
-    const age = account.age ?? account.patient?.age;
-    setCardAge(age === undefined || age === null ? '' : String(age));
-    setError('');
-  };
-
-  const saveCardNo = async () => {
-    if (!cardTarget) return;
-    const value = cardNo.trim().toUpperCase();
-    if (!/^LEKE\d{12}$/.test(value)) {
-      setError('就诊卡号格式应为 LEKE + 8 位日期 + 4 位序号，例如 LEKE202612190001');
-      return;
-    }
-    if (cardAge.trim() && !/^\d{1,3}$/.test(cardAge.trim())) {
-      setError('年龄请填写 0-120 的数字');
-      return;
-    }
-    setCardSaving(true);
-    try {
-      await updatePortalAccount(cardTarget.id, {
-        patientNo: value,
-        gender: cardGender.trim(),
-        age: cardAge.trim(),
-      });
-      setCardTarget(null);
-      setCardNo('');
-      setError('');
-      await load();
-    } catch (err) {
-      setError(portalErrorMessage(err, '保存就诊信息失败，请稍后重试'));
-    } finally {
-      setCardSaving(false);
     }
   };
 
@@ -302,18 +256,7 @@ export default function PortalAccountsPage({ embedded = false }: { embedded?: bo
                     </div>
                   ) : <span className="text-slate-400">未绑定</span>}
                 </td>
-                <td className="px-3 py-3 font-mono text-xs text-slate-600">
-                  <div className="flex flex-col gap-1">
-                    <span>{(account.patientNo || account.patient?.patientNo) || '—'}</span>
-                    <button
-                      type="button"
-                      onClick={() => openCardEditor(account)}
-                      className="w-fit rounded border border-slate-300 px-2 py-[1px] text-[11px] text-slate-600 hover:bg-slate-100"
-                    >
-                      {(account.patientNo || account.patient?.patientNo) ? '改卡号/性别年龄' : '设置卡号/性别年龄'}
-                    </button>
-                  </div>
-                </td>
+                <td className="px-3 py-3 font-mono text-xs text-slate-600">{account.patientNo || account.patient?.patientNo || '—'}</td>
                 <td className="px-3 py-3">
                   <span className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${account.status === 'active' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>
                     {account.status === 'active' ? <CheckCircle2 size={12} /> : <Ban size={12} />}
@@ -363,23 +306,6 @@ export default function PortalAccountsPage({ embedded = false }: { embedded?: bo
                   {['本人', '配偶', '子女', '父母', '其他'].map((item) => <option key={item}>{item}</option>)}
                 </select>
               </label>
-              <label className="block text-sm text-slate-600">
-                性别
-                <select value={form.gender} onChange={(event) => setForm((prev) => ({ ...prev, gender: event.target.value }))} className="mt-1 h-9 w-full rounded border border-slate-300 px-2 text-sm outline-none">
-                  <option value="">未设置</option>
-                  <option value="男">男</option>
-                  <option value="女">女</option>
-                </select>
-              </label>
-              <label className="block text-sm text-slate-600">
-                年龄
-                <input
-                  value={form.age}
-                  onChange={(event) => setForm((prev) => ({ ...prev, age: event.target.value.replace(/[^\d]/g, '').slice(0, 3) }))}
-                  placeholder="例如 28"
-                  className="mt-1 h-9 w-full rounded border border-slate-300 px-2 text-sm outline-none focus:border-blue-500"
-                />
-              </label>
             </div>
             <p className="mt-3 text-xs text-slate-400">按身份证号自动匹配门诊患者；未匹配到时自动新建门诊患者档案。</p>
             <div className="mt-5 flex justify-end gap-2">
@@ -399,49 +325,6 @@ export default function PortalAccountsPage({ embedded = false }: { embedded?: bo
             <div className="mt-5 flex justify-end gap-2">
               <button type="button" onClick={() => setResetTarget(null)} className="h-9 rounded border border-slate-300 px-4 text-sm text-slate-600">取消</button>
               <button type="button" onClick={() => void savePassword()} className="h-9 rounded bg-blue-600 px-4 text-sm text-white">保存</button>
-            </div>
-          </div>
-        </div>
-      )}
-      {cardTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/35 px-4">
-          <div className="w-full max-w-[420px] rounded-lg bg-white p-5 shadow-xl">
-            <h2 className="text-lg font-semibold text-slate-800">就诊卡号与就诊人信息</h2>
-            <p className="mt-1 text-sm text-slate-500">{cardTarget.name} · {cardTarget.email}</p>
-            <input
-              value={cardNo}
-              onChange={(event) => setCardNo(event.target.value)}
-              placeholder="LEKE202612190001"
-              className="mt-4 h-9 w-full rounded border border-slate-300 px-2 font-mono text-sm outline-none focus:border-blue-500"
-            />
-            <p className="mt-2 text-xs text-slate-400">格式：LEKE + 8 位日期 + 4 位序号，设置后患者端挂号、开住院证都用这张卡号。</p>
-            <div className="mt-3 grid grid-cols-2 gap-3">
-              <label className="block text-sm text-slate-600">
-                性别
-                <select
-                  value={cardGender}
-                  onChange={(event) => setCardGender(event.target.value)}
-                  className="mt-1 h-9 w-full rounded border border-slate-300 px-2 text-sm outline-none"
-                >
-                  <option value="">未设置</option>
-                  <option value="男">男</option>
-                  <option value="女">女</option>
-                </select>
-              </label>
-              <label className="block text-sm text-slate-600">
-                年龄
-                <input
-                  value={cardAge}
-                  onChange={(event) => setCardAge(event.target.value.replace(/[^\d]/g, '').slice(0, 3))}
-                  placeholder="例如 28"
-                  className="mt-1 h-9 w-full rounded border border-slate-300 px-2 text-sm outline-none focus:border-blue-500"
-                />
-              </label>
-            </div>
-            <p className="mt-2 text-xs text-slate-400">性别与年龄会写回门诊患者档案，患者端「我的」与挂号信息同步显示。</p>
-            <div className="mt-5 flex justify-end gap-2">
-              <button type="button" onClick={() => setCardTarget(null)} className="h-9 rounded border border-slate-300 px-4 text-sm text-slate-600">取消</button>
-              <button type="button" disabled={cardSaving} onClick={() => void saveCardNo()} className="h-9 rounded bg-blue-600 px-4 text-sm text-white disabled:opacity-60">{cardSaving ? '保存中…' : '保存'}</button>
             </div>
           </div>
         </div>

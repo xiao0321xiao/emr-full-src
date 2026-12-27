@@ -42,6 +42,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { ConsentPatientInfoBar } from './components/ConsentPatientInfoBar';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { HOSPITAL_HEADER_SRC } from '@client/src/utils/hospital-assets';
 import { type Patient } from '@client/src/data/patients';
 import { DiagnosisSelect } from '@client/src/components/selectors/DiagnosisSelect';
 import { formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd-search';
@@ -52,7 +53,7 @@ import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintH
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import {
   xiangyaWrapHtml,
-  xiangyaHeaderHtml,
+  consentHeaderHtml,
   xiangyaPatientInfoHtml,
   xiangyaSignatureLineHtml,
   formatDateChinese,
@@ -329,7 +330,7 @@ export default function ConsentAnesthesiaPage() {
 
     const stay = getPatientStayInfo(d.selectedPatientId);
     const body = `
-      ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '麻醉知情同意书', 'ANESTHESIA CONSENT FORM')}
+      ${consentHeaderHtml(hospitalName, hospitalEnName, '麻醉知情同意书', 'ANESTHESIA CONSENT FORM')}
       ${xiangyaPatientInfoHtml({
         name: d.patientName,
         gender: d.patientGender,
@@ -343,7 +344,7 @@ export default function ConsentAnesthesiaPage() {
         dischargeDate: stay.dischargeDate,
       })}
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">术前诊断</div>
+      <div class="xy-section-title" style="display:block;width:100%;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">术前诊断</div>
       <div style="display:flex;flex-wrap:wrap;gap:4px 24px;margin-bottom:10px;">${diagnosisItemsHtml}</div>
 
       <div style="margin:6px 0;font-family:'SimSun','宋体',serif;">
@@ -353,13 +354,13 @@ export default function ConsentAnesthesiaPage() {
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">拟施麻醉方式：</span>${d.anesthesia || '—'}
       </div>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">麻醉风险及可能发生的并发症</div>
+      <div class="xy-section-title" style="display:block;width:100%;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">麻醉风险及可能发生的并发症</div>
       <ul style="margin:8px 0;padding-left:20px;column-count:2;column-gap:24px;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${riskItemsHtml}
         ${otherRiskHtml}
       </ul>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者/家属意见</div>
+      <div class="xy-section-title" style="display:block;width:100%;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者/家属意见</div>
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.consentOpinion === 'agree'
           ? '我已详细阅读并理解以上内容，自愿同意麻醉。'
@@ -486,7 +487,7 @@ export default function ConsentAnesthesiaPage() {
       </div>
 
       {/* 编辑弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog inline showCloseButton={false}
         open={editOpen}
         onOpenChange={setEditOpen}
         title="麻醉知情同意书"
@@ -507,23 +508,8 @@ export default function ConsentAnesthesiaPage() {
         <div className="w-full" data-print-content>
          {/* 打印抬头 */}
          <div className="print-header hidden flex-col items-center mb-3">
-           <div className="flex items-center gap-3">
-             <Image
-               src={nailongEmblem}
-               alt="医院logo"
-               className="print-header-logo rounded-full object-cover"
-               style={{ height: '44px', width: '44px' }}
-             />
-             <div style={{ textAlign: 'center', minWidth: '340px' }}>
-                <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
-                  {hospitalName}
-                </div>
-                <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
-                  {hospitalEnName}
-                </div>
-              </div>
-            </div>
-            <div className="text-right text-xs text-slate-600 mt-2 w-full">
+                       <img src={HOSPITAL_HEADER_SRC} alt="医院院徽与院名" style={{ display: 'block', width: 520, maxWidth: '100%', height: 'auto', aspectRatio: '814 / 104', margin: '0 auto 4px' }} />
+<div className="text-right text-xs text-slate-600 mt-2 w-full">
               <ConsentPatientInfoBar
                 patientId={form.selectedPatientId}
                 name={form.patientName}
@@ -535,7 +521,6 @@ export default function ConsentAnesthesiaPage() {
               />
            </div>
          </div>
-         <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
         <Card>
           <CardContent className="p-0">
             <div className="print:hidden pb-2">
@@ -918,7 +903,7 @@ export default function ConsentAnesthesiaPage() {
       />
 
       {/* 查看/预览弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog inline showCloseButton={false}
         open={viewOpen}
         paperPadding="0"
         onOpenChange={setViewOpen}

@@ -55,6 +55,7 @@ import {
 } from '@client/src/api/his';
 import type { HisPrescription, HisPrescriptionStatus } from '@shared/api.interface';
 import { getPatientNoLabel } from '@client/src/utils/patient-info';
+import { drugPieceInfo } from '@client/src/utils/drug-dosage';
 import {
   getDispenseQueue,
   updateDispenseStatus,
@@ -550,24 +551,53 @@ export default function OutpatientPharmacyPage() {
                       </TableRow>
                     </TableHeader>
                     <TableBody>
-                      {detail.items?.map((item, idx) => (
-                        <TableRow key={item.id || idx}>
-                          <TableCell className="text-sm">{item.drugName}</TableCell>
-                          <TableCell className="text-xs text-slate-600">{item.specLabel || '-'}</TableCell>
-                          <TableCell className="text-xs text-slate-600">{item.dosage || '-'}</TableCell>
-                          <TableCell className="text-xs text-slate-600">{item.frequency || '-'}</TableCell>
-                          <TableCell className="text-xs text-slate-600">{item.route || '-'}</TableCell>
-                          <TableCell className="text-right text-sm">
-                            {item.quantity} {item.unit || ''}
-                          </TableCell>
-                          <TableCell className="text-right text-sm">
-                            ¥{(item.unitPrice ?? 0).toFixed(2)}
-                          </TableCell>
-                          <TableCell className="text-right text-sm font-medium">
-                            ¥{(item.subtotal ?? (item.quantity || 0) * (item.unitPrice || 0)).toFixed(2)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
+                      {detail.items?.map((item, idx) => {
+                        /* 医院药品库价格是整盒价，药房明细同时给出折算片数与每片单价，便于核对收费 */
+                        const piece = drugPieceInfo({
+                          name: item.drugName,
+                          specification: item.specLabel || undefined,
+                          dosage: item.dosage || undefined,
+                          frequency: item.frequency || undefined,
+                          packPrice: item.unitPrice || undefined,
+                          packageSpec: item.specLabel || undefined,
+                        });
+                        const unitText = String(item.unit || '');
+                        const unitIsPiece = /片|粒|丸|支|瓶|袋|包|枚|贴|栓/.test(unitText);
+                        const totalPieces = piece
+                          ? Math.round(
+                              (unitIsPiece ? Number(item.quantity) || 0 : (Number(item.quantity) || 0) * piece.packCount) * 100,
+                            ) / 100
+                          : 0;
+                        const piecePriceText = piece
+                          ? `¥${piece.unitPrice < 1 ? piece.unitPrice.toFixed(3) : piece.unitPrice.toFixed(2)}/${piece.pieceUnit}`
+                          : '';
+                        return (
+                          <TableRow key={item.id || idx}>
+                            <TableCell className="text-sm">{item.drugName}</TableCell>
+                            <TableCell className="text-xs text-slate-600">{item.specLabel || '-'}</TableCell>
+                            <TableCell className="text-xs text-slate-600">{item.dosage || '-'}</TableCell>
+                            <TableCell className="text-xs text-slate-600">{item.frequency || '-'}</TableCell>
+                            <TableCell className="text-xs text-slate-600">{item.route || '-'}</TableCell>
+                            <TableCell className="text-right text-sm">
+                              {item.quantity} {item.unit || ''}
+                              {piece && totalPieces > 0 && (
+                                <div className="text-[11px] text-slate-400">
+                                  ≈ {totalPieces} {piece.pieceUnit}
+                                </div>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right text-sm">
+                              ¥{(item.unitPrice ?? 0).toFixed(2)}
+                              {piecePriceText && (
+                                <div className="text-[11px] text-slate-400">{piecePriceText}</div>
+                              )}
+                            </TableCell>
+                            <TableCell className="text-right text-sm font-medium">
+                              ¥{(item.subtotal ?? (item.quantity || 0) * (item.unitPrice || 0)).toFixed(2)}
+                            </TableCell>
+                          </TableRow>
+                        );
+                      })}
                       {(!detail.items || detail.items.length === 0) && (
                         <TableRow>
                           <TableCell colSpan={8} className="text-center py-4 text-slate-400 text-sm">

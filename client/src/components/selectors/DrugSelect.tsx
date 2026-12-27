@@ -102,21 +102,6 @@ interface DrugSelectMultiProps extends DrugSelectBaseProps {
 type DrugSelectProps = DrugSelectSingleProps | DrugSelectMultiProps;
 
 /**
- * 医保库条目本身不带价格，选药后若价格恒为 0，处方总额就会是 0、患者端无法缴费。
- * 先按通用名在本院药品规格库里找同规格价格，找不到再用同通用名的最低有效价兜底。
- */
-function resolveNhsaDrugPrice(d: NhsaDrugItem): number {
-  const name = String(d.genericName || '').trim();
-  if (!name) return 0;
-  const candidates = DRUG_SPEC_LIST.filter((item) => String(item.genericName || '').trim() === name);
-  if (candidates.length === 0) return 0;
-  const specText = String(d.spec || '').replace(/\s/g, '');
-  const exact = candidates.find((item) => String(item.spec || '').replace(/\s/g, '') === specText);
-  const picked = exact || candidates.find((item) => Number(item.price) > 0) || candidates[0];
-  return Number(picked?.price) || 0;
-}
-
-/**
  * 将医保库药品转换为 DrugSpecItem 格式（兼容核心字段）
  */
 function nhsaDrugToDrugSpec(d: NhsaDrugItem): DrugSpecItem {
@@ -129,7 +114,7 @@ function nhsaDrugToDrugSpec(d: NhsaDrugItem): DrugSpecItem {
     packageSpec: '',
     manufacturer: d.manufacturer,    // 厂家
     unit: '盒',
-    price: resolveNhsaDrugPrice(d),
+    price: 0,
     stock: 0,
     defaultUsage: '',
     defaultFrequency: '',
@@ -141,20 +126,6 @@ function nhsaDrugToDrugSpec(d: NhsaDrugItem): DrugSpecItem {
 /**
  * 将 HIS 药品库存数据转换为 DrugSpecItem 格式
  */
-/** HIS 库存条目也可能缺单价，缺价时回落到本院药品规格库，避免处方金额为 0 */
-function resolveHisDrugPrice(inv: HisDrugInventory): number {
-  const base = Number(inv.unitPrice) || 0;
-  if (base > 0) return base;
-  const name = String(inv.drugName || '').trim();
-  if (!name) return 0;
-  const candidates = DRUG_SPEC_LIST.filter((item) => String(item.genericName || '').trim() === name);
-  if (candidates.length === 0) return 0;
-  const specText = String(inv.specLabel || '').replace(/\s/g, '');
-  const exact = specText ? candidates.find((item) => String(item.spec || '').replace(/\s/g, '') === specText) : undefined;
-  const picked = exact || candidates.find((item) => Number(item.price) > 0) || candidates[0];
-  return Number(picked?.price) || 0;
-}
-
 function hisDrugToDrugSpec(inv: HisDrugInventory): DrugSpecItem {
   return {
     id: inv.id,
@@ -165,7 +136,7 @@ function hisDrugToDrugSpec(inv: HisDrugInventory): DrugSpecItem {
     packageSpec: '',
     manufacturer: inv.manufacturer || '',
     unit: inv.unit,
-    price: resolveHisDrugPrice(inv),
+    price: inv.unitPrice,
     stock: inv.quantity,
     defaultUsage: '',
     defaultFrequency: '',

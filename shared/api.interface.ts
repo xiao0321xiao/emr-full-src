@@ -1139,6 +1139,12 @@ export interface HisOrder {
   route?: string;
   startTime?: string;
   stopTime?: string;
+  /** 执行停嘱的医生（谁操作停组就签谁） */
+  stopDoctor?: string;
+  stopDoctorSignatureUrl?: string;
+  /** 停嘱护士（执行护士自动带出） */
+  stopNurse?: string;
+  stopNurseSignatureUrl?: string;
   status: 'pending' | 'active' | 'verified' | 'executed' | 'stopped' | 'cancelled';
   orderUrgency?: 'normal' | 'stat';
   billingStatus?: 'unbilled' | 'billed';

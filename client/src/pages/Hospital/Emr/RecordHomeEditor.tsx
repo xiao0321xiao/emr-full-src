@@ -19,12 +19,12 @@ import { normalizeDepartmentName } from '@client/src/utils/patient-info';
 import { AddressField } from '@client/src/components/selectors/AddressField';
 import { ETHNIC_GROUPS } from '@client/src/data/ethnic-groups';
 import { CHINA_ADDRESS_OPTIONS, CHINA_NATIVE_PLACE_OPTIONS } from '@client/src/data/china-regions';
+import { lookupPostcode } from '@client/src/data/zip-code';
 import type {
   RecordHomeValues,
   RecordHomeSurgery,
   RecordHomeOtherDiag,
 } from '@client/src/data/record-home-form';
-import { normalizeSurgeryLevel } from '@client/src/data/record-home-form';
 
 const PAY_TYPES = [
   '1.城镇职工基本医疗保险',
@@ -64,22 +64,7 @@ const RELATIONS = [
   '7.兄、弟、姐、妹',
   '8.其他',
 ];
-/* 入院病情按国标存数字编码：1 有 / 2 临床未确定 / 3 情况不明 / 4 无
-   编辑页下拉显示「编码.中文」方便认，纸质首页/打印只印编码 */
-const DIAG_STATUS = ['1', '2', '3', '4'];
-const DIAG_STATUS_LABEL: Record<string, string> = {
-  '1': '有',
-  '2': '临床未确定',
-  '3': '情况不明',
-  '4': '无',
-};
-/* 历史数据里可能存成 “1.有”“2.临床未确定”，统一收敛成数字编码 */
-function diagStatusCode(v?: string): string {
-  const raw = String(v ?? '').trim();
-  if (!raw) return '';
-  const m = raw.match(/^[1-4]/);
-  return m ? m[0] : raw;
-}
+const DIAG_STATUS = ['1.有', '2.临床未确定', '3.情况不明', '4.无'];
 const BLOOD_TYPES = ['1.A', '2.B', '3.O', '4.AB', '5.不详', '6.未查'];
 const RH_TYPES = ['1.阴', '2.阳', '3.不详', '4.未查'];
 const AUTopsy = ['1.是', '2.否'];
@@ -88,18 +73,7 @@ const LEAVE_TYPES = ['1.医嘱离院', '2.医嘱转院', '3.医嘱转社区/乡�
 const RE_ADMIT = ['1.无', '2.有'];
 const CUT_GRADES = ['0类', 'Ⅰ/甲', 'Ⅰ/乙', 'Ⅰ/丙', 'Ⅰ/其他', 'Ⅱ/甲', 'Ⅱ/乙', 'Ⅱ/丙', 'Ⅱ/其他', 'Ⅲ/甲', 'Ⅲ/乙', 'Ⅲ/丙', 'Ⅲ/其他'];
 const ANESTHESIA = ['全麻', '局麻', '硬膜外麻', '腰麻', '椎管内麻醉', '静脉麻醉', '其他'];
-const SURGERY_LEVELS = ['一级', '二级', '三级', '四级'];
-
-/** 手术目录里的级别可能是 1/2/3/4、'2.二级' 或 '二级'，统一成下拉选项值 */
-function normalizeGrade(grade?: string | number): string {
-  const raw = String(grade ?? '').trim();
-  if (!raw) return '';
-  const cn = raw.match(/[一二三四]级/);
-  if (cn) return cn[0];
-  const digit = raw.match(/^[1-4](?![0-9])/);
-  if (digit) return SURGERY_LEVELS[Number(digit[0]) - 1] || '';
-  return '';
-}
+const SURGERY_LEVELS = ['1.一级', '2.二级', '3.三级', '4.四级'];
 
 const selectCls =
   'h-9 w-full rounded-md border border-input bg-transparent px-2 text-sm outline-none focus-visible:border-ring';
@@ -136,21 +110,28 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
 
   useEffect(() => {
     /* 打开弹窗时按父页最新的回填结果初始化；父页异步回填完成后再同步一次 */
-    if (open) {
-      const next = JSON.parse(JSON.stringify(valuesRef.current)) as RecordHomeValues;
-      next.surgeries = (next.surgeries || []).map((s) => ({
-        ...s,
-        level: normalizeSurgeryLevel(s?.level),
-      }));
-      /* 入院病情统一成数字编码 */
-      next.mainStatus = diagStatusCode(next.mainStatus);
-      next.otherDiags = (next.otherDiags || []).map((d) => ({ ...d, status: diagStatusCode(d?.status) }));
-      setDraft(next);
-    }
+    if (open) setDraft(JSON.parse(JSON.stringify(valuesRef.current)) as RecordHomeValues);
   }, [open, values]);
 
   const set = (k: keyof RecordHomeValues, v: string) =>
     setDraft((d) => ({ ...d, [k]: v }));
+
+  /* 地址变化时按区县自动带出 6 位邮编；手工改过的邮编不再被覆盖 */
+  const autoZip = useRef<Record<string, string>>({});
+  const setAddressWithZip =
+    (addrKey: 'address' | 'hukouAddress' | 'workUnit', zipKey: 'zip' | 'hukouZip' | 'workZip') =>
+    (v: string) =>
+      setDraft((d) => {
+        const next = { ...d, [addrKey]: v } as RecordHomeValues;
+        const found = lookupPostcode(v);
+        const cur = String(d[zipKey] || '').trim();
+        const auto = autoZip.current[zipKey] || '';
+        if (found && (!cur || cur === auto)) {
+          (next as unknown as Record<string, string>)[zipKey] = found;
+          autoZip.current[zipKey] = found;
+        }
+        return next;
+      });
 
   /* 选科别：科别栏统一为父科室，病房保留已填写的完整病区名，避免把“临床心理一病区”改写成“精神病学科一病区” */
   const setDeptWithWard = (
@@ -189,14 +170,14 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-5xl max-h-[90vh] overflow-y-auto"
+        className="max-w-5xl max-h-[90vh] flex flex-col overflow-hidden"
         style={{ animation: 'none', opacity: 1 }}
       >
-        <DialogHeader>
+        <DialogHeader className="shrink-0">
           <DialogTitle>编辑住院病案首页</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-5 py-1">
+        <div className="space-y-5 py-1 flex-1 min-h-0 overflow-y-auto pr-1">
           <Section title="抬头 / 基本信息">
             <Field label="病案号">
               <Input value={draft.recordNo || ''} onChange={(e) => set('recordNo', e.target.value)} />
@@ -263,7 +244,7 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
 
           <Section title="联系方式">
             <Field label="现住址（省 / 市 / 区县 / 详细地址）">
-              <AddressField value={draft.address || ''} onChange={(v) => set('address', v)} options={CHINA_ADDRESS_OPTIONS} placeholder="搜索省 / 市 / 区县 / 街道，选择后自动拆分" />
+              <AddressField value={draft.address || ''} onChange={setAddressWithZip('address', 'zip')} options={CHINA_ADDRESS_OPTIONS} placeholder="搜索省 / 市 / 区县 / 街道，选择后自动拆分" />
             </Field>
             <Field label="电话">
               <Input value={draft.phone || ''} onChange={(e) => set('phone', e.target.value)} />
@@ -272,13 +253,13 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
               <Input value={draft.zip || ''} onChange={(e) => set('zip', e.target.value)} />
             </Field>
             <Field label="户口地址（省 / 市 / 区县 / 详细地址）">
-              <AddressField value={draft.hukouAddress || ''} onChange={(v) => set('hukouAddress', v)} options={CHINA_ADDRESS_OPTIONS} placeholder="搜索省 / 市 / 区县 / 街道，选择后自动拆分" />
+              <AddressField value={draft.hukouAddress || ''} onChange={setAddressWithZip('hukouAddress', 'hukouZip')} options={CHINA_ADDRESS_OPTIONS} placeholder="搜索省 / 市 / 区县 / 街道，选择后自动拆分" />
             </Field>
             <Field label="户口邮编">
               <Input value={draft.hukouZip || ''} onChange={(e) => set('hukouZip', e.target.value)} />
             </Field>
             <Field label="工作单位及地址">
-              <SearchableInput value={draft.workUnit || ''} onChange={(v) => set('workUnit', v)} options={CHINA_ADDRESS_OPTIONS} placeholder="单位名称 + 地址，可搜索地址" />
+              <SearchableInput value={draft.workUnit || ''} onChange={setAddressWithZip('workUnit', 'workZip')} options={CHINA_ADDRESS_OPTIONS} placeholder="单位名称 + 地址，可搜索地址" />
             </Field>
             <Field label="单位电话">
               <Input value={draft.workPhone || ''} onChange={(e) => set('workPhone', e.target.value)} />
@@ -382,9 +363,9 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
               <Input value={draft.mainDiagCode || ''} onChange={(e) => set('mainDiagCode', e.target.value)} />
             </Field>
             <Field label="入院病情">
-              <select className={selectCls} value={diagStatusCode(draft.mainStatus) || ''} onChange={(e) => set('mainStatus', e.target.value)}>
+              <select className={selectCls} value={draft.mainStatus || ''} onChange={(e) => set('mainStatus', e.target.value)}>
                 <option value="">未填写</option>
-                {DIAG_STATUS.map((o) => <option key={o} value={o}>{o}.{DIAG_STATUS_LABEL[o]}</option>)}
+                {DIAG_STATUS.map((o) => <option key={o} value={o}>{o}</option>)}
               </select>
             </Field>
             <Field label="损伤、中毒外部原因">
@@ -453,11 +434,11 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
                   />
                   <select
                     className={selectCls}
-                    value={diagStatusCode(others[i]?.status) || ''}
+                    value={others[i]?.status || ''}
                     onChange={(e) => setOther(i, 'status', e.target.value)}
                   >
                     <option value="">入院病情</option>
-                    {DIAG_STATUS.map((o) => <option key={o} value={o}>{o}.{DIAG_STATUS_LABEL[o]}</option>)}
+                    {DIAG_STATUS.map((o) => <option key={o} value={o}>{o}</option>)}
                   </select>
                 </div>
               ))}
@@ -476,7 +457,11 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
                         const it = Array.isArray(item) ? item[0] : item;
                         setSurgery(i, 'name', it?.name || '');
                         setSurgery(i, 'code', it?.icd9Code || '');
-                        if (it?.grade) setSurgery(i, 'level', normalizeGrade(it.grade));
+                        if (it?.grade) {
+                          // 手术目录的 grade 是「一级/二级…」，下拉选项是「1.一级/2.二级…」，需带上编号才能回显
+                          const mapped = SURGERY_LEVELS.find((v) => v.replace(/^\s*\d+\s*[.、]\s*/, '') === it.grade);
+                          setSurgery(i, 'level', mapped || `${it.grade}`);
+                        }
                       }}
                       placeholder={`手术及操作名称 ${i + 1}`}
                       width="100%"
@@ -595,7 +580,7 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
           </div>
         </div>
 
-        <DialogFooter className="gap-2">
+        <DialogFooter className="gap-2 shrink-0 sticky bottom-0 bg-white border-t pt-3 -mx-6 px-6 pb-1 z-10">
           <Button variant="outline" onClick={() => onOpenChange(false)}>取消</Button>
           <Button onClick={() => onSave(draft)}>保存</Button>
         </DialogFooter>

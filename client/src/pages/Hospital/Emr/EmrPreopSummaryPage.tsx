@@ -23,8 +23,11 @@ import {
   printDocument,
   getPrintSignBlockCss,
   buildPrintSignatureBlock,
+  buildEmrLetterhead,
+  EMR_LETTERHEAD_CSS,
   escapePrintHtml,
 } from './utils/print-utils';
+import { REPEAT_HEADER_CSS } from './utils/print-utils';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
@@ -33,7 +36,7 @@ import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import { EmrDocumentHeader, EmrSignatureBlock, formatDateTime, getNowDateTimeString, getTodayDateString } from './components/EmrDocumentHeader';
-import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
+import { DEFAULT_HOSPITAL_EN, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 
 
 const BLANK_PREOP_SUMMARY_TEMPLATE = `【一般项目】
@@ -172,40 +175,28 @@ export default function EmrPreopSummaryPage() {
 <style>
   @page { size: A4 portrait; margin: 15mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  .print-header { display: flex; align-items: center; justify-content: space-between; }
-  .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.22em; margin-top: 2px; font-family: Georgia, serif; }
-  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 22px; font-weight: bold; color: #1e293b; margin: 10px 0 24px 0; letter-spacing: 0.15em; }
+  ${EMR_HEADER_CSS}${EMR_LETTERHEAD_CSS}
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
   ${getPrintSignBlockCss()}
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
-</style></head><body>
-  <div class="print-header">
-    <div class="print-logo-wrap">
-      <img src="${emblemUrl}" class="print-logo" alt="院徽" />
-      <div>
-        <div class="print-hospital-name">${hName}</div>
-        <div class="print-hospital-en">${hEn}</div>
-      </div>
-    </div>
-    <div class="print-patient-info">
-      <div>姓名：${escapePrintHtml(patient?.name || '')} &nbsp; 性别：${escapePrintHtml(patient?.gender || '')} &nbsp; 年龄：${formatAge(patient?.age)}</div>
-      <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo }, { escape: true })} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
-    </div>
-  </div>
-  <div style="width:100%;height:2px;background:#1f2937;margin:12px 0 20px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
-  <h1 class="print-title">术 前 小 结</h1>
-  <div class="print-body">
+
+  ${REPEAT_HEADER_CSS}
+</style></head><body><table class="print-repeat-table"><thead><tr><td class="print-repeat-head">
+  ${buildEmrLetterhead({
+    emblemUrl,
+    hospitalName: hName,
+    hospitalEn: hEn,
+    title: '术 前 小 结',
+    patient,
+  })}
+  </td></tr></thead><tbody><tr><td class="print-repeat-body"><div class="print-body">
     <pre class="print-pre">${escapePrintHtml(content)}</pre>
   </div>
   ${buildPrintSignatureBlock(signingDoctor, signImgUrl, today)}
-</body></html>
+</td></tr></tbody></table></body></html>
     `;
   };
 

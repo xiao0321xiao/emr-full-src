@@ -35,6 +35,7 @@ import { ConsentPatientInfoBar } from './components/ConsentPatientInfoBar';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { HOSPITAL_HEADER_SRC } from '@client/src/utils/hospital-assets';
 import { printDocument } from './utils/print-utils';
 import { exportXiangyaImage } from '@client/src/utils/xiangya-print';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -220,8 +221,8 @@ export default function ConsentSelfPayPage() {
         .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; margin: 0 auto; display: block; }
         .print-title { font-size: 22px; font-weight: bold; margin: 10px 0 5px; letter-spacing: 0.15em; }
         .print-subtitle { font-size: 12px; color: #666; margin-bottom: 10px; }
-        .print-divider { height: 2px; background: #1f2937; margin: 10px 0 20px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-        .section-title { font-weight: bold; font-size: 16px; margin: 10px 0 5px; padding: 0 0 2px; border-bottom: 1.5px solid #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+        
+        .section-title { font-weight: bold; font-size: 16px; margin: 10px 0 5px; padding: 0 0 2px;  -webkit-print-color-adjust: exact; print-color-adjust: exact; }
         /* 患者基本信息栏：print-label-row + print-label + print-value */
         .patient-info { margin-bottom: 16px; }
         .patient-info-title { font-weight: bold; margin-bottom: 8px; font-size: 14px; }
@@ -317,15 +318,8 @@ export default function ConsentSelfPayPage() {
         .print-signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; }
       </style></head><body>
        <div class="print-header">
-         <div style="display:inline-flex;align-items:center;gap:12px;">
-           <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:48px;height:48px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
-           <div style="text-align:center;min-width:340px;">
-              <div style="font-size:26px;font-weight:bold;letter-spacing:3px;text-align:center;line-height:1.2;">${hospitalName}</div>
-              <div style="font-size:11px;letter-spacing:2px;color:#555;margin-top:5px;text-align:center;font-family:Georgia,'Times New Roman',serif;">${hospitalEnName}</div>
-           </div>
-         </div>
+         <img src="${HOSPITAL_HEADER_SRC}" alt="医院院徽与院名" style="display:block;width:470px;max-width:100%;height:auto;aspect-ratio:814/104;margin:0 auto 4px;" />
          <div class="print-title">自费项目知情同意书</div>
-         <div class="print-divider"></div>
        </div>
       <div class="patient-info" style="border:none;padding:0;margin-bottom:12px;">
         <div style="display:flex;align-items:baseline;gap:8px;width:100%;line-height:1.8;">
@@ -342,15 +336,15 @@ export default function ConsentSelfPayPage() {
           <div style="display:flex;flex:1.2;min-width:0;"><span class="print-label">出院日期：</span><span class="print-value">${dischargeDate}</span></div>
         </div>
       </div>
-      <div class="section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;font-weight:bold;font-size:16px;">自费项目明细</div>
+      <div class="section-title" style="display:block;width:100%;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;font-weight:bold;font-size:16px;">自费项目明细</div>
       <table class="print-table">
         <thead><tr><th>项目名称</th><th>规格</th><th>单价（元）</th><th>数量</th><th>金额（元）</th></tr></thead>
         <tbody>${itemsHtml || '<tr><td colspan="5" style="text-align:center;padding:8px;">暂无</td></tr>'}</tbody>
       </table>
       <div style="text-align:right;margin-bottom:16px;"><span class="info-label">合计金额：</span>${total.toFixed(2)} 元</div>
-      <div class="section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;font-weight:bold;font-size:16px;">告知内容</div>
+      <div class="section-title" style="display:block;width:100%;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;font-weight:bold;font-size:16px;">告知内容</div>
       <div class="print-input">${d.noticeContent || '根据患者病情诊治需要，以下项目属于医保支付范围外的自费项目，需由患者个人承担全部费用。'}</div>
-      <div class="section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;font-weight:bold;font-size:16px;">患者/家属意见</div>
+      <div class="section-title" style="display:block;width:100%;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;font-weight:bold;font-size:16px;">患者/家属意见</div>
       <div>${d.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿使用上述自费项目，费用自行承担。' : d.consentOpinion === 'disagree' ? '我已详细阅读并理解以上内容，不同意使用自费项目。' : ''}</div>
        <div class="print-signature-block">
           <div class="print-signature-col">
@@ -465,7 +459,7 @@ export default function ConsentSelfPayPage() {
       </div>
 
       {/* 编辑弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog inline showCloseButton={false}
         open={editOpen}
         onOpenChange={setEditOpen}
         title="自费项目知情同意书"
@@ -485,23 +479,8 @@ export default function ConsentSelfPayPage() {
       >
         <div className="w-full" data-print-content>
          <div className="print-header hidden flex-col items-center mb-3">
-           <div className="flex items-center gap-3">
-             <Image
-                src={nailongEmblem}
-               alt="医院院徽"
-               className="print-header-logo rounded-full object-cover"
-               style={{ height: '52px', width: '52px' }}
-             />
-             <div style={{ textAlign: 'center', minWidth: '340px' }}>
-                <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
-                  {hospitalName}
-                </div>
-                <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
-                  {hospitalEnName}
-                </div>
-              </div>
-            </div>
-            <div className="text-right text-xs text-slate-500 mt-2 w-full">
+                       <img src={HOSPITAL_HEADER_SRC} alt="医院院徽与院名" style={{ display: 'block', width: 470, maxWidth: '100%', height: 'auto', aspectRatio: '814 / 104', margin: '0 auto 4px' }} />
+<div className="text-right text-xs text-slate-500 mt-2 w-full">
               <ConsentPatientInfoBar
                 patientId={form.selectedPatientId}
                 name={form.patientName}
@@ -513,7 +492,6 @@ export default function ConsentSelfPayPage() {
               />
            </div>
          </div>
-         <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
         <Card className="overflow-hidden">
           <CardContent className="p-0">
@@ -780,7 +758,7 @@ export default function ConsentSelfPayPage() {
       </A4DocumentDialog>
 
       {/* 查看/预览弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog inline showCloseButton={false}
         open={viewOpen}
         paperPadding="0"
         onOpenChange={setViewOpen}

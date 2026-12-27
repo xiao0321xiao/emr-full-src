@@ -44,12 +44,13 @@ import { ConsentPatientInfoBar } from './components/ConsentPatientInfoBar';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { HOSPITAL_HEADER_SRC } from '@client/src/utils/hospital-assets';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
 import {
   xiangyaWrapHtml,
-  xiangyaHeaderHtml,
+  consentHeaderHtml,
   xiangyaPatientInfoHtml,
   xiangyaSignatureLineHtml,
   formatDateChinese,
@@ -369,7 +370,7 @@ export default function ConsentSpecialPage() {
       ? `我已详细阅读并理解以上内容，不同意进行本${typeText}。`
       : '拒绝治疗。';
     const refusalStatementHtml = d.patientRefusesTreatment
-      ? `<div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者拒绝治疗声明</div>
+      ? `<div class="xy-section-title" style="display:block;width:100%;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者拒绝治疗声明</div>
         <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">患者明确表示拒绝接受 ${d.itemName || '上述'}${typeText}。${d.refusedTreatmentDetail ? `拒绝原因/补充说明：${d.refusedTreatmentDetail}。` : ''}医师已充分告知拒绝治疗可能导致的病情加重、并发症甚至危及生命等不良后果，患者仍坚持拒绝，一切后果由患者本人/家属自行承担。</div>`
       : '';
     const refuseReasonHtml = d.consentOpinion === 'refuse' && d.refuseReason
@@ -380,7 +381,7 @@ export default function ConsentSpecialPage() {
 
     const stay = getPatientStayInfo(d.selectedPatientId);
     const body = `
-      ${xiangyaHeaderHtml(hospitalName, hospitalEnName, title, titleEn)}
+      ${consentHeaderHtml(hospitalName, hospitalEnName, title, titleEn)}
       ${xiangyaPatientInfoHtml({
         name: d.patientName,
         gender: d.patientGender,
@@ -403,7 +404,7 @@ export default function ConsentSpecialPage() {
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">${typeText}项目：</span>${d.itemName || typeText || '—'}
       </div>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">风险及可能发生的并发症</div>
+      <div class="xy-section-title" style="display:block;width:100%;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">风险及可能发生的并发症</div>
       <ul style="margin:8px 0;padding-left:20px;column-count:2;column-gap:24px;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${riskItemsHtml}
         ${otherRiskHtml}
@@ -411,7 +412,7 @@ export default function ConsentSpecialPage() {
 
       ${refusalStatementHtml}
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者/家属意见</div>
+      <div class="xy-section-title" style="display:block;width:100%;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者/家属意见</div>
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">${opinionText}</div>
       ${refuseReasonHtml}
 
@@ -544,7 +545,7 @@ export default function ConsentSpecialPage() {
       </div>
 
       {/* 编辑弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog inline showCloseButton={false}
         open={editOpen}
         onOpenChange={setEditOpen}
         title={`${typeText}知情同意书`}
@@ -564,23 +565,8 @@ export default function ConsentSpecialPage() {
       >
         <div className="w-full" data-print-content>
          <div className="print-header hidden flex-col items-center mb-3">
-           <div className="flex items-center gap-3">
-             <Image
-               src={nailongEmblem}
-               alt="医院院徽"
-               className="print-header-logo rounded-full object-cover"
-               style={{ height: '52px', width: '52px' }}
-             />
-             <div style={{ textAlign: 'center', minWidth: '340px' }}>
-                  <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
-                    {hospitalName}
-                  </div>
-                  <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
-                    {hospitalEnName}
-                  </div>
-               </div>
-            </div>
-            <div className="text-right text-xs text-slate-500 mt-2 w-full">
+                       <img src={HOSPITAL_HEADER_SRC} alt="医院院徽与院名" style={{ display: 'block', width: 520, maxWidth: '100%', height: 'auto', aspectRatio: '814 / 104', margin: '0 auto 4px' }} />
+<div className="text-right text-xs text-slate-500 mt-2 w-full">
               <ConsentPatientInfoBar
                 patientId={form.selectedPatientId}
                 name={form.patientName}
@@ -592,7 +578,6 @@ export default function ConsentSpecialPage() {
               />
            </div>
          </div>
-         <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
         <Card className="overflow-hidden">
           <CardContent className="p-0">
@@ -1084,7 +1069,7 @@ export default function ConsentSpecialPage() {
               alt="院徽"
               style={{ width: '48px', height: '48px', borderRadius: '50%', objectFit: 'cover', flexShrink: 0 }}
             />
-            <div style={{ textAlign: 'center', minWidth: '340px' }}>
+            <div style={{ textAlign: 'center', width: '429px', marginLeft: '-32px' }}>
               <div style={{ fontSize: '26px', fontWeight: 'bold', letterSpacing: '3px', textAlign: 'center', lineHeight: 1.2 }}>
                 {hospitalName}
               </div>
@@ -1270,7 +1255,7 @@ export default function ConsentSpecialPage() {
       </div>
 
       {/* 查看/预览弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog inline showCloseButton={false}
         open={viewOpen}
         paperPadding="0"
         onOpenChange={setViewOpen}

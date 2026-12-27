@@ -25,7 +25,9 @@ import { Badge } from '@client/src/components/ui/badge';
 import { Textarea } from '@client/src/components/ui/textarea';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { printDocument } from './utils/print-utils';
+import { printDocument, buildPrintInfoBar } from './utils/print-utils';
+import { REPEAT_HEADER_CSS } from './utils/print-utils';
+import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 import { showConfirm } from '@lark-apaas/client-toolkit';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
@@ -266,91 +268,7 @@ export default function EmrSurgeryNotePage() {
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
 * { -webkit-print-color-adjust: exact; print-color-adjust: exact; box-sizing: border-box; }
 img { max-width: 100%; }
-.print-header { position: relative; margin-bottom: 12px; }
-.print-header-row {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
-  width: 100%;
-}
-.print-emblem {
-  width: 64px;
-  height: 64px;
-  border-radius: 50%;
-  object-fit: contain;
-  flex-shrink: 0;
-  display: block;
-  background: transparent;
-}
-.hospital-block {
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
-  justify-content: center;
-  flex-shrink: 0;
-  width: 340px;
-  min-width: 340px;
-}
-.hospital-cn {
-  font-family: "SimHei", "微软雅黑", "黑体", sans-serif;
-  font-size: 24pt;
-  font-weight: bold;
-  color: #000;
-  letter-spacing: normal;
-  line-height: 1.2;
-  text-align: left;
-  width: auto;
-  display: block;
-  white-space: nowrap !important;
-  flex-shrink: 0;
-}
-.hospital-en {
-  font-family: Georgia, serif;
-  font-size: 11pt;
-  font-weight: normal;
-  color: #000;
-  font-style: normal;
-  letter-spacing: normal;
-  word-spacing: normal;
-  line-height: 1.2;
-  margin-top: 4px;
-  text-align: left;
-  width: auto;
-  display: block;
-  white-space: nowrap !important;
-  overflow: visible !important;
-  flex-shrink: 0;
-}
-.print-patient-info {
-  position: absolute;
-  right: 0;
-  bottom: 4px;
-  font-size: 13px;
-  color: #000;
-  text-align: right;
-  line-height: 1.8;
-  font-family: "SimSun", "宋体", serif;
-}
-.print-title {
-  font-size: 16pt;
-  font-weight: bold;
-  text-align: center;
-  letter-spacing: normal;
-  font-family: "SimHei", "黑体", "STHeiti", sans-serif;
-  color: #000;
-  margin-top: 6px;
-  margin-bottom: 6px;
-  line-height: 1.3;
-}
-.print-header-divider {
-  height: 2px;
-  background: #1f2937;
-  margin-bottom: 12px;
-  -webkit-print-color-adjust: exact;
-  print-color-adjust: exact;
-}
+  ${EMR_HEADER_CSS}
 .print-body { font-size: 14px; line-height: 1.8; color: #000; }
 .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; }
 .print-signature-block { margin-top: 40px; display: flex; justify-content: flex-end; gap: 20px; page-break-inside: avoid; }
@@ -365,24 +283,28 @@ img { max-width: 100%; }
 .print-date-inner { flex: 1; display: flex; align-items: flex-end; gap: 4px; }
 .print-date-label { white-space: nowrap; flex-shrink: 0; font-size: 14px; color: #000; }
 .print-date-value { flex: 1; border-bottom: 1px solid #000; padding: 0 4px; font-size: 14px; min-height: 22px; }
-</style></head><body>
+
+  ${REPEAT_HEADER_CSS}
+</style></head><body><table class="print-repeat-table"><thead><tr><td class="print-repeat-head">
 <div class="a4-page">
-  <div class="print-header">
-    <div class="print-header-row">
-      <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
-      <div class="hospital-block">
-        <div class="hospital-cn">${hospitalName}</div>
-        <div class="hospital-en">${hospitalEnName}</div>
-      </div>
-      <div class="print-patient-info">
-        <div>姓名：${escapeHtml(patient?.name || '')} &nbsp; 性别：${escapeHtml(patient?.gender || '')} &nbsp; 年龄：${formatAge(patient?.age)} &nbsp;</div>
-        <div>科室：${escapeHtml(patient?.department || '')} &nbsp; 手术：${escapeHtml(surgeryDisplayText || '-')} &nbsp; ${getPatientNoLabel(patient?.patientNo || '')}：${escapeHtml(patient?.patientNo || '')} &nbsp; 入院：${formatDateTime(patient?.admissionDate)}</div>
-      </div>
-    </div>
-    <div class="print-title">手 术 记 录</div>
-    <div class="print-header-divider"></div>
-  </div>
-  <div class="print-body">
+  ${buildPrintHeaderHtml({
+    emblemUrl,
+    hospitalName,
+    hospitalEn: hospitalEnName,
+    title: '手 术 记 录',
+  })}
+  ${buildPrintInfoBar([
+    { label: '姓名', value: patient?.name || '' },
+    { label: '性别', value: patient?.gender || '' },
+    { label: '年龄', value: formatAge(patient?.age) },
+    { label: '科别', value: patient?.department || '' },
+    { label: '病区', value: patient?.ward || '' },
+    { label: '床号', value: patient?.bedNo || '' },
+    { label: getPatientNoLabel(patient?.patientNo || ''), value: patient?.patientNo || '' },
+    { label: '入院日期', value: formatDateTime(patient?.admissionDate) },
+    { label: '手术名称', value: surgeryDisplayText || '-' },
+  ])}
+  </td></tr></thead><tbody><tr><td class="print-repeat-body"><div class="print-body">
     <pre class="print-pre">${contentHtml}</pre>
   </div>
   <div class="print-signature-block">
@@ -404,7 +326,7 @@ img { max-width: 100%; }
     </div>
   </div>
 </div>
-</body></html>`;
+</td></tr></tbody></table></body></html>`;
   };
 
   const handlePrint = () => {
