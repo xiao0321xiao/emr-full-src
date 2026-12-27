@@ -42,6 +42,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { ConsentPatientInfoBar } from './components/ConsentPatientInfoBar';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { HOSPITAL_HEADER_SRC } from '@client/src/utils/hospital-assets';
 import { type Patient } from '@client/src/data/patients';
 import { DiagnosisSelect } from '@client/src/components/selectors/DiagnosisSelect';
 import { formatDiagnosisDualCode, lookupIcd11ByName } from '@client/src/data/icd-search';
@@ -52,7 +53,7 @@ import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintH
 import { SurgeryPicker } from '@client/src/components/SurgeryPicker';
 import {
   xiangyaWrapHtml,
-  xiangyaHeaderHtml,
+  consentHeaderHtml,
   xiangyaPatientInfoHtml,
   xiangyaSignatureLineHtml,
   formatDateChinese,
@@ -329,7 +330,7 @@ export default function ConsentAnesthesiaPage() {
 
     const stay = getPatientStayInfo(d.selectedPatientId);
     const body = `
-      ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '麻醉知情同意书', 'ANESTHESIA CONSENT FORM')}
+      ${consentHeaderHtml(hospitalName, hospitalEnName, '麻醉知情同意书', 'ANESTHESIA CONSENT FORM')}
       ${xiangyaPatientInfoHtml({
         name: d.patientName,
         gender: d.patientGender,
@@ -507,23 +508,8 @@ export default function ConsentAnesthesiaPage() {
         <div className="w-full" data-print-content>
          {/* 打印抬头 */}
          <div className="print-header hidden flex-col items-center mb-3">
-           <div className="flex items-center gap-3">
-             <Image
-               src={nailongEmblem}
-               alt="医院logo"
-               className="print-header-logo rounded-full object-cover"
-               style={{ height: '44px', width: '44px' }}
-             />
-             <div style={{ textAlign: 'center', width: '429px', marginLeft: '-32px' }}>
-                <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
-                  {hospitalName}
-                </div>
-                <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: 0, marginTop: '5px', width: '429px', textAlign: 'justify', textAlignLast: 'justify', fontFamily: 'Georgia, "Times New Roman", serif' }}>
-                  {hospitalEnName}
-                </div>
-              </div>
-            </div>
-            <div className="text-right text-xs text-slate-600 mt-2 w-full">
+                       <img src={HOSPITAL_HEADER_SRC} alt="医院院徽与院名" style={{ display: 'block', width: 520, maxWidth: '100%', height: 'auto', aspectRatio: '814 / 104', margin: '0 auto 4px' }} />
+<div className="text-right text-xs text-slate-600 mt-2 w-full">
               <ConsentPatientInfoBar
                 patientId={form.selectedPatientId}
                 name={form.patientName}

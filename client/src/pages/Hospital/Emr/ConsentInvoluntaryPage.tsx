@@ -42,6 +42,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { ConsentPatientInfoBar } from './components/ConsentPatientInfoBar';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { HOSPITAL_HEADER_SRC } from '@client/src/utils/hospital-assets';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { DocumentPrintHeader } from '@client/src/components/print/DocumentPrintHeader';
 import { type Patient } from '@client/src/data/patients';
@@ -50,7 +51,7 @@ import { getIcd10Entries, loadIcd10, type IcdEntry } from '@client/src/data/icd-
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import {
   xiangyaWrapHtml,
-  xiangyaHeaderHtml,
+  consentHeaderHtml,
   xiangyaPatientInfoHtml,
   xiangyaSignatureLineHtml,
   formatDateChinese,
@@ -453,7 +454,7 @@ export default function ConsentInvoluntaryPage() {
     `;
 
     const body = `
-      ${xiangyaHeaderHtml(hospitalName, hospitalEnName, '非自愿住院治疗通知书', 'INVOLUNTARY HOSPITALIZATION NOTICE')}
+      ${consentHeaderHtml(hospitalName, hospitalEnName, '非自愿住院治疗通知书', 'INVOLUNTARY HOSPITALIZATION NOTICE')}
       ${xiangyaPatientInfoHtml({
         name: d.patientName,
         gender: d.patientGender,
@@ -597,23 +598,8 @@ export default function ConsentInvoluntaryPage() {
       >
         <div className="w-full" data-print-content>
         <div className="print-header hidden flex-col items-center mb-3">
-          <div className="flex items-center gap-3">
-            <Image
-              src={nailongEmblem}
-              alt="医院logo"
-              className="print-header-logo rounded-full object-cover"
-              style={{ height: '44px', width: '44px' }}
-            />
-            <div style={{ textAlign: 'center', width: '429px', marginLeft: '-28px' }}>
-              <div className="font-bold text-slate-800" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '429px', fontSize: '28px', lineHeight: 1.2, letterSpacing: 0, whiteSpace: 'nowrap' }}>
-                 {Array.from(hospitalName).map((ch, i) => <span key={i}>{ch}</span>)}
-               </div>
-               <div className="text-slate-500" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '429px', fontSize: '11px', letterSpacing: 0, marginTop: '5px', fontFamily: 'Georgia, "Times New Roman", serif' }}>
-                 {Array.from(hospitalEnName).map((ch, i) => <span key={i}>{ch === ' ' ? '\u00A0' : ch}</span>)}
-               </div>
-             </div>
-           </div>
-            <div className="text-right text-xs text-slate-600 mt-2 w-full">
+                      <img src={HOSPITAL_HEADER_SRC} alt="医院院徽与院名" style={{ display: 'block', width: 520, maxWidth: '100%', height: 'auto', aspectRatio: '814 / 104', margin: '0 auto 4px' }} />
+<div className="text-right text-xs text-slate-600 mt-2 w-full">
               <ConsentPatientInfoBar
                 patientId={selectedPatientId}
                 name={patientName}

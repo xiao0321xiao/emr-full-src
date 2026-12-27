@@ -88,7 +88,7 @@ export function DocumentPrintHeader({
           width: 'calc(100% - 120px)',
           maxWidth: '540px',
           height: 'auto',
-          aspectRatio: '689 / 85',
+          aspectRatio: '814 / 104',
           objectFit: 'contain',
           margin: '0 auto',
         }}
@@ -155,7 +155,7 @@ export function buildDocumentHeaderHtml(
 
   return `
 <div class="${cls} is-ready" style="width:100%;display:block;visibility:visible;opacity:1;" data-emblem-mode="${emblemMode}" data-name-row-scale="${nameRowScale}" data-measured="true">
-  <img src="${hospitalHeaderImg}" alt="医院院徽与院名" style="display:block;width:calc(100% - 120px);max-width:540px;height:auto;aspect-ratio:689/85;object-fit:contain;margin:0 auto;" />
+  <img src="${hospitalHeaderImg}" alt="医院院徽与院名" style="display:block;width:calc(100% - 120px);max-width:540px;height:auto;aspect-ratio:814/104;object-fit:contain;margin:0 auto;" />
   <div class="doc-record-title-wrap">
     <div class="doc-record-title" data-role="cn-title">${title}</div>
     ${titleEnHtml}

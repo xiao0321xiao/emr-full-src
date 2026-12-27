@@ -406,6 +406,19 @@ export function xiangyaHeaderHtml(
   });
 }
 
+/** 知情同意书专用页眉：与全站统一为同一张院名横幅，并去掉标题下的粗横线 */
+export function consentHeaderHtml(
+  hospitalName: string,
+  hospitalEnName: string,
+  title: string,
+  subtitleEn?: string
+): string {
+  return xiangyaHeaderHtml(hospitalName, hospitalEnName, title, subtitleEn).replace(
+    /<div class="doc-header-divider"[^>]*><\/div>/g,
+    '',
+  );
+}
+
 /**
  * 构建两行式患者信息区 HTML（图 2 版式）
  * 第一行：姓名 / 性别 / 年龄 / 科别 / 病区 / 床号

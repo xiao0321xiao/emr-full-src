@@ -35,6 +35,7 @@ import { ConsentPatientInfoBar } from './components/ConsentPatientInfoBar';
 import { type Patient } from '@client/src/data/patients';
 import { Image } from '@client/src/components/ui/image';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { HOSPITAL_HEADER_SRC } from '@client/src/utils/hospital-assets';
 import { printDocument } from './utils/print-utils';
 import { exportXiangyaImage } from '@client/src/utils/xiangya-print';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -317,13 +318,7 @@ export default function ConsentSelfPayPage() {
         .print-signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; }
       </style></head><body>
        <div class="print-header">
-         <div style="display:flex;align-items:flex-start;justify-content:center;gap:10px;width:100%;margin:0 auto 4px;">
-           <img src="${new URL(nailongEmblem, window.location.href).href}" style="width:48px;height:48px;margin-top:4px;border-radius:50%;object-fit:cover;flex-shrink:0;" alt="院徽" />
-           <div style="text-align:center;width:377px;">
-              <div style="width:377px;box-sizing:border-box;font-size:25px;font-weight:bold;letter-spacing:0;line-height:1.15;text-align:justify;text-align-last:justify;">${hospitalName}</div>
-              <div style="font-size:11.5px;letter-spacing:0;color:#555;margin-top:2px;width:377px;line-height:1.2;text-align:justify;text-align-last:justify;font-family:Georgia,'Times New Roman',serif;">${hospitalEnName}</div>
-           </div>
-         </div>
+         <img src="${HOSPITAL_HEADER_SRC}" alt="医院院徽与院名" style="display:block;width:470px;max-width:100%;height:auto;aspect-ratio:814/104;margin:0 auto 4px;" />
          <div class="print-title">自费项目知情同意书</div>
        </div>
       <div class="patient-info" style="border:none;padding:0;margin-bottom:12px;">
@@ -484,23 +479,8 @@ export default function ConsentSelfPayPage() {
       >
         <div className="w-full" data-print-content>
          <div className="print-header hidden flex-col items-center mb-3">
-           <div className="flex items-center gap-3">
-             <Image
-                src={nailongEmblem}
-               alt="医院院徽"
-               className="print-header-logo rounded-full object-cover"
-               style={{ height: '52px', width: '52px' }}
-             />
-             <div style={{ textAlign: 'center', minWidth: '340px' }}>
-                <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
-                  {hospitalName}
-                </div>
-                <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
-                  {hospitalEnName}
-                </div>
-              </div>
-            </div>
-            <div className="text-right text-xs text-slate-500 mt-2 w-full">
+                       <img src={HOSPITAL_HEADER_SRC} alt="医院院徽与院名" style={{ display: 'block', width: 470, maxWidth: '100%', height: 'auto', aspectRatio: '814 / 104', margin: '0 auto 4px' }} />
+<div className="text-right text-xs text-slate-500 mt-2 w-full">
               <ConsentPatientInfoBar
                 patientId={form.selectedPatientId}
                 name={form.patientName}
