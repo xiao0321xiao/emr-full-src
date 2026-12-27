@@ -52,7 +52,7 @@ export interface PortalConsultThread {
   rejectedAt?: string;
   rejectReason?: string;
   refundStatus?: string;
-  /** 患者可发送消息条数上限（默认 20，医生可赠送提高） */
+  /** 患者可发送消息条数：不设上限，此字段仅记录医生赠送的累计条数 */
   messageLimit?: number;
   /** 医生累计赠送的条数 */
   giftMessages?: number;
@@ -638,7 +638,7 @@ export class PortalService {
     return { ...picked.record, __settingKey: picked.key };
   }
 
-  /** 医生赠送图文咨询对话次数：提高患者可发送消息上限，并在会话里留一条系统提示 */
+  /** 医生赠送图文咨询对话次数：留一条系统提示并累计赠送条数（发送条数本身不设上限） */
   async grantConsultMessages(
     id: string,
     dto: { extra?: number; doctorName?: string; note?: string },
@@ -650,7 +650,7 @@ export class PortalService {
     const extra = Math.min(200, Math.floor(Number(dto.extra) || 0));
     if (extra <= 0) throw new BadRequestException('赠送次数必须大于 0');
     const at = new Date().toISOString();
-    const prevLimit = Number(current.messageLimit) > 0 ? Number(current.messageLimit) : 20;
+    const prevLimit = Number(current.messageLimit) > 0 ? Number(current.messageLimit) : 0;
     const messages = Array.isArray(current.messages) ? current.messages.slice() : [];
     const doctorName = String(dto.doctorName || current.doctorName || '医生');
     const note = String(dto.note || '').trim();
@@ -658,7 +658,7 @@ export class PortalService {
       id: `msg_${Date.now()}_${messages.length + 1}`,
       sender: 'doctor',
       senderName: doctorName,
-      text: `【系统提示】医生已为您额外赠送 ${extra} 条消息次数，本次咨询可发送消息上限提升为 ${prevLimit + extra} 条。${note ? `\n${note}` : ''}`,
+      text: `【系统提示】医生已为您额外赠送 ${extra} 条消息次数（本次咨询发送条数不限）。${note ? `\n${note}` : ''}`,
       at,
     });
     const next: PortalConsultThread = {

@@ -280,6 +280,33 @@ export default function OutpatientWorkstationPage() {
       setOrderSending(false);
     }
   };
+  /* 赠送对话次数：给该患者本次图文咨询追加赠送条数并通知患者端 */
+  const submitGift = async () => {
+    if (!activeThread) return;
+    const extra = Math.floor(Number(giftExtra) || 0);
+    if (!(extra > 0)) {
+      toast.error('请填写要赠送的次数');
+      return;
+    }
+    setGifting(true);
+    try {
+      const next = await grantConsultMessages(activeThread.id, {
+        extra,
+        doctorName: activeThread.doctorName || '医生',
+        note: giftNote.trim(),
+      });
+      if (next) setActiveThread(next);
+      setGiftOpen(false);
+      setGiftNote('');
+      await loadThreads();
+      toast.success(`已赠送 ${extra} 条对话次数，患者端已同步提示`);
+    } catch {
+      toast.error('赠送失败，请稍后重试');
+    } finally {
+      setGifting(false);
+    }
+  };
+
   const loadThreads = useCallback(async () => {
     setThreadLoading(true);
     try {
@@ -979,8 +1006,8 @@ export default function OutpatientWorkstationPage() {
             <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
               <div className="text-[15.5px] font-semibold text-slate-800">赠送患者对话次数</div>
               <div className="mt-1 text-[12.5px] leading-[1.7] text-slate-500">
-                图文咨询患者默认可发 20 条消息。赠送后该患者本次咨询的可发条数直接提升，患者端会收到系统提示。
-                {activeThread ? `当前上限：${Number(activeThread.messageLimit) > 0 ? Number(activeThread.messageLimit) : 20} 条，已赠送 ${Number(activeThread.giftMessages) || 0} 条。` : ''}
+                图文咨询发送条数不设上限，患者可以一直发送（医生首次回复后 24 小时内有效）。下方赠送只作为额外提示发给患者，不影响可发条数。
+                {activeThread ? `已赠送 ${Number(activeThread.giftMessages) || 0} 条。` : ''}
               </div>
               <div className="mt-3">
                 <div className="mb-1 text-[12.5px] text-slate-600">赠送条数</div>
