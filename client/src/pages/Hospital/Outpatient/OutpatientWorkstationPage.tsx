@@ -15,6 +15,7 @@ import {
   UserCog,
   Video,
   X,
+  ChevronLeft,
 } from 'lucide-react';
 import {
   listPortalServiceRequests,
@@ -33,7 +34,7 @@ import {
   type ConsultThread,
   type ReplyNotifyStatus,
 } from '@client/src/api/portalConsult';
-import { createHospitalCertificate } from '@client/src/api/clinic';
+import { createHospitalCertificate, adminListClinicRecords } from '@client/src/api/clinic';
 import { createPrescription, sendPrescriptionsToPayment } from '@client/src/api/his';
 import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
@@ -120,6 +121,27 @@ export default function OutpatientWorkstationPage() {
   const [chatSending, setChatSending] = useState(false);
   /* 换会话/收到新消息时自动滚到最新一条，别停在最上面 */
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
+  /* 右侧患者档案栏：本次/既往量表检查与相关检查 */
+  const [sideRecords, setSideRecords] = useState<any[]>([]);
+  const sidePatientName = activeThread?.patientName || '';
+  useEffect(() => {
+    if (tab !== 'chat' || !sidePatientName) {
+      setSideRecords([]);
+      return;
+    }
+    let alive = true;
+    adminListClinicRecords({ page: 1, pageSize: 20, patientName: sidePatientName } as any)
+      .then((res: any) => {
+        const rows = Array.isArray(res) ? res : (res?.items || res?.records || []);
+        if (alive) setSideRecords(rows);
+      })
+      .catch(() => {
+        if (alive) setSideRecords([]);
+      });
+    return () => {
+      alive = false;
+    };
+  }, [tab, sidePatientName]);
   const chatEndRef = useRef<HTMLDivElement | null>(null);
   const [notifyStatus, setNotifyStatus] = useState<ReplyNotifyStatus | null>(null);
   /* 开单面板：开药/医嘱/治疗/手术/检查/住院证，字段与模拟门诊一致 */
@@ -817,6 +839,13 @@ export default function OutpatientWorkstationPage() {
               {activeThread ? (
                 <>
                   <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
+                    <button
+                      type="button"
+                      onClick={() => setActiveThread(null)}
+                      className="mr-2 flex shrink-0 items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[12.5px] text-slate-600 hover:border-slate-300 hover:text-slate-800"
+                    >
+                      <ChevronLeft className="h-3.5 w-3.5" />返回列表
+                    </button>
                     <div className="min-w-0">
                       <div className="truncate text-[15px] font-semibold text-slate-800">
                         {activeThread.patientName || '患者'}
@@ -1045,6 +1074,57 @@ export default function OutpatientWorkstationPage() {
                 </div>
               )}
             </section>
+
+            {/* 右侧患者档案栏：历史咨询 + 本次/既往量表 + 既往相关检查 */}
+            {activeThread && (
+              <aside className="hidden w-[272px] shrink-0 flex-col overflow-hidden border-l border-slate-200 bg-[#f8fafb] xl:flex">
+                <div className="border-b border-slate-200 px-3 py-2.5 text-[13px] font-semibold text-slate-800">患者档案 · {activeThread.patientName || '患者'}</div>
+                <div className="hide-scrollbar flex-1 space-y-3 overflow-y-auto px-3 py-3 text-[12.5px] leading-[1.7] text-slate-600">
+                  <div>
+                    <div className="mb-1 font-medium text-slate-700">历史咨询记录（{threads.filter((item) => item.patientName === activeThread.patientName).length}）</div>
+                    {threads.filter((item) => item.patientName === activeThread.patientName).slice(0, 6).map((item) => (
+                      <button
+                        key={`side-thread-${item.id}`}
+                        type="button"
+                        onClick={() => setActiveThread(item)}
+                        className={`mb-1 block w-full truncate rounded-md px-2 py-1 text-left ${item.id === activeThread.id ? 'bg-teal-50 text-teal-700' : 'hover:bg-slate-100'}`}
+                      >
+                        {(item.subject || '图文咨询').slice(0, 14)} · {(item.createdAt || '').slice(5, 10)}
+                      </button>
+                    ))}
+                    {threads.filter((item) => item.patientName === activeThread.patientName).length === 0 && <div className="text-slate-400">暂无历史咨询</div>}
+                  </div>
+                  <div>
+                    <div className="mb-1 font-medium text-slate-700">量表检查</div>
+                    {sideRecords.length === 0 && <div className="text-slate-400">暂无量表记录</div>}
+                    {sideRecords.slice(0, 8).map((row) => {
+                      const scaleNames = (row.scales || row.scaleItems || []).map((item: any) => item?.scaleName || item?.name || item).filter(Boolean);
+                      if (scaleNames.length === 0) return null;
+                      return (
+                        <div key={`side-scale-${row.id}`} className="mb-1.5 rounded-md bg-white px-2 py-1">
+                          <div className="text-[11.5px] text-slate-400">{(row.visitDate || row.createdAt || '').slice(0, 10)}</div>
+                          <div>{scaleNames.join('、')}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                  <div>
+                    <div className="mb-1 font-medium text-slate-700">既往相关检查</div>
+                    {sideRecords.length === 0 && <div className="text-slate-400">暂无检查记录</div>}
+                    {sideRecords.slice(0, 8).map((row) => {
+                      const examNames = (row.examItems || row.examinations || []).map((item: any) => item?.examName || item?.name || item).filter(Boolean);
+                      if (examNames.length === 0) return null;
+                      return (
+                        <div key={`side-exam-${row.id}`} className="mb-1.5 rounded-md bg-white px-2 py-1">
+                          <div className="text-[11.5px] text-slate-400">{(row.visitDate || row.createdAt || '').slice(0, 10)}</div>
+                          <div>{examNames.join('、')}</div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              </aside>
+            )}
           </div>
         )}
 
