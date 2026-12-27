@@ -1,4 +1,4 @@
-import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Inject, Injectable, Logger } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, sql } from 'drizzle-orm';
 import { appSettings, patientMaster } from '@server/database/schema';
@@ -47,6 +47,12 @@ export interface PortalConsultThread {
   rejectedAt?: string;
   rejectReason?: string;
   refundStatus?: string;
+  /** 患者可发送消息条数上限（默认 20，医生可赠送提高） */
+  messageLimit?: number;
+  /** 医生累计赠送的条数 */
+  giftMessages?: number;
+  /** 赠送记录 */
+  giftLog?: Array<{ at: string; extra: number; by?: string; note?: string }>;
 }
 
 const STORAGE_KEY = 'portal_service_requests';
@@ -421,6 +427,25 @@ export class PortalService {
     return all.find((item) => String(item.id) === String(id)) || null;
   }
 
+  /** 挂号端账号被「图文咨询永久拒诊」后，任何入口都不再放行图文咨询 */
+  private async assertConsultAllowed(dto: { patientName?: string; patientNo?: string; phone?: string }): Promise<void> {
+    const accounts = await this.readStore<Record<string, unknown>>(PORTAL_NOTIFY_ACCOUNT_KEY);
+    const no = String(dto.patientNo || '').trim().toUpperCase();
+    const phone = String(dto.phone || '').trim();
+    const name = String(dto.patientName || '').trim();
+    if (!no && !phone && !name) return;
+    const hit = accounts.find((item) => {
+      if (!item) return false;
+      if (no && String(item.patientNo || '').toUpperCase() === no) return true;
+      if (phone && String(item.phone || '').trim() === phone) return true;
+      if (!no && !phone && name && String(item.name || '').trim() === name) return true;
+      return false;
+    });
+    if (hit && hit.consultBlocked) {
+      throw new ForbiddenException('该账号已被永久拒诊图文咨询，无法使用在线问诊服务，请到院现场就诊');
+    }
+  }
+
   async createConsult(dto: {
     patientName?: string;
     patientNo?: string;
@@ -431,6 +456,7 @@ export class PortalService {
     subject?: string;
     symptom?: string;
   }): Promise<PortalConsultThread> {
+    await this.assertConsultAllowed(dto);
     const list = await this.readStore<PortalConsultThread>(CONSULT_KEY);
     const now = new Date().toISOString();
     const symptom = String(dto.symptom || '').trim();
@@ -470,11 +496,12 @@ export class PortalService {
     const at = new Date().toISOString();
     const sender: 'patient' | 'doctor' = dto.sender === 'doctor' ? 'doctor' : 'patient';
     const messages = Array.isArray(current.messages) ? current.messages.slice() : [];
-    /* 图文咨询对话规则在服务端强制：医生首次回复后 24 小时内有效，患者侧最多 20 条 */
+    /* 图文咨询对话规则在服务端强制：医生首次回复后 24 小时内有效，患者侧默认最多 20 条，医生可赠送提高上限 */
     if (sender === 'patient') {
       const patientSent = messages.filter((msg) => msg.sender === 'patient').length;
-      if (patientSent >= 20) {
-        throw new BadRequestException('本次图文咨询已发送 20 条消息，对话已结束，如需继续请重新发起咨询');
+      const limit = Number(current.messageLimit) > 0 ? Number(current.messageLimit) : 20;
+      if (patientSent >= limit) {
+        throw new BadRequestException(`本次图文咨询已发送 ${patientSent} 条消息（上限 ${limit} 条），对话已结束，如需继续请医生赠送次数或重新发起咨询`);
       }
       const firstDoctor = messages.find((msg) => msg.sender === 'doctor');
       if (firstDoctor && Date.now() - new Date(firstDoctor.at).getTime() > 24 * 3600 * 1000) {
@@ -591,6 +618,42 @@ export class PortalService {
     const sameDept = candidates.find((item) => (!dept || String(item.record.department ?? '') === dept) && (!doctor || String(item.record.doctor ?? '') === doctor));
     const picked = sameDept || candidates[0];
     return { ...picked.record, __settingKey: picked.key };
+  }
+
+  /** 医生赠送图文咨询对话次数：提高患者可发送消息上限，并在会话里留一条系统提示 */
+  async grantConsultMessages(
+    id: string,
+    dto: { extra?: number; doctorName?: string; note?: string },
+  ): Promise<PortalConsultThread | null> {
+    const list = await this.readStore<PortalConsultThread>(CONSULT_KEY);
+    const idx = list.findIndex((item) => String(item.id) === String(id));
+    if (idx < 0) return null;
+    const current = list[idx];
+    const extra = Math.min(200, Math.floor(Number(dto.extra) || 0));
+    if (extra <= 0) throw new BadRequestException('赠送次数必须大于 0');
+    const at = new Date().toISOString();
+    const prevLimit = Number(current.messageLimit) > 0 ? Number(current.messageLimit) : 20;
+    const messages = Array.isArray(current.messages) ? current.messages.slice() : [];
+    const doctorName = String(dto.doctorName || current.doctorName || '医生');
+    const note = String(dto.note || '').trim();
+    messages.push({
+      id: `msg_${Date.now()}_${messages.length + 1}`,
+      sender: 'doctor',
+      senderName: doctorName,
+      text: `【系统提示】医生已为您额外赠送 ${extra} 条消息次数，本次咨询可发送消息上限提升为 ${prevLimit + extra} 条。${note ? `\n${note}` : ''}`,
+      at,
+    });
+    const next: PortalConsultThread = {
+      ...current,
+      messageLimit: prevLimit + extra,
+      giftMessages: (Number(current.giftMessages) || 0) + extra,
+      giftLog: [...(Array.isArray(current.giftLog) ? current.giftLog : []), { at, extra, by: doctorName, note: note || undefined }],
+      messages,
+      updatedAt: at,
+    };
+    list[idx] = next;
+    await this.writeStore(CONSULT_KEY, list);
+    return next;
   }
 
   /** 医生拒诊：会话置为已拒诊、退号退费、邮件告知患者 */

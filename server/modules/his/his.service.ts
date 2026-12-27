@@ -4506,7 +4506,37 @@ export class HisService implements OnModuleInit {
       .sort((a, b) => String(b.regTime ?? '').localeCompare(String(a.regTime ?? '')));
   }
 
+  /** 挂号端账号被「挂号永久拒诊」后，线上自助挂号直接拒绝 */
+  private async assertRegistrationAllowed(dto: Record<string, unknown>): Promise<void> {
+    const rows = await this.db
+      .select({ settingValue: appSettings.settingValue })
+      .from(appSettings)
+      .where(eq(appSettings.settingKey, 'patient_portal_accounts'))
+      .limit(1);
+    if (rows.length === 0 || !rows[0].settingValue) return;
+    let accounts: Array<Record<string, unknown>> = [];
+    try {
+      const parsed = JSON.parse(rows[0].settingValue);
+      accounts = Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return;
+    }
+    const no = String(dto.outpatientNo ?? dto.patientNo ?? '').trim().toUpperCase();
+    const name = String(dto.patientName ?? '').trim();
+    if (!no && !name) return;
+    const hit = accounts.find((item) => {
+      if (!item) return false;
+      if (no && String(item.patientNo || '').toUpperCase() === no) return true;
+      if (name && String(item.name || '').trim() === name) return true;
+      return false;
+    });
+    if (hit && hit.registrationBlocked) {
+      throw new ForbiddenException('该账号已被永久拒诊挂号服务，无法在挂号端自助挂号，请到院现场办理');
+    }
+  }
+
   async createRegistration(dto: Record<string, unknown>): Promise<Record<string, unknown>> {
+    await this.assertRegistrationAllowed(dto);
     const now = new Date();
     const day = now.toISOString().slice(0, 10).replace(/-/g, '');
     const existing = await this.listRegistrations();

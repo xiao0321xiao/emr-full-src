@@ -2106,7 +2106,16 @@ export default function PatientPortalPage() {
       setSwitchingAccount(false);
       setToast('登录成功，已切换到该账号');
     } catch (error) {
-      setLoginError(portalErrorMessage(error, '登录失败，请检查邮箱和密码'));
+      /* 账号被管理员停用（违规）：必须明确告知，不能笼统提示邮箱密码不对 */
+      const err = error as { response?: { status?: number; data?: { error?: { message?: string }; message?: string } }; message?: string };
+      const status = err?.response?.status;
+      const serverMsg = err?.response?.data?.error?.message || err?.response?.data?.message || '';
+      const disabled = status === 403 && /停用|禁用/.test(String(serverMsg));
+      if (disabled) {
+        setLoginError('你的账号因违规已被停用，无法登录；如有疑问请联系门诊服务台');
+      } else {
+        setLoginError(portalErrorMessage(error, '登录失败，请检查邮箱和密码'));
+      }
     } finally {
       setLoginSubmitting(false);
     }

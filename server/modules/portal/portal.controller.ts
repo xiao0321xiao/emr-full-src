@@ -45,6 +45,14 @@ export class PortalController {
     return this.portalService.rejectConsultThread(id, body || {});
   }
 
+  @Post('consult-threads/:id/grant-messages')
+  grantConsultMessages(
+    @Param('id') id: string,
+    @Body() body: { extra?: number; doctorName?: string; note?: string },
+  ) {
+    return this.portalService.grantConsultMessages(id, body || {});
+  }
+
   @Get('consult-threads')
   listConsults(@Query('patientName') patientName?: string) {
     return this.portalService.listConsults(patientName);

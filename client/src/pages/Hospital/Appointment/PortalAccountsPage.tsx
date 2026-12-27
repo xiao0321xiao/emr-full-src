@@ -120,6 +120,24 @@ export default function PortalAccountsPage({ embedded = false }: { embedded?: bo
     }
   };
 
+  /* 永久拒诊：图文咨询 / 挂号 分别独立开关，命中后患者端对应功能被拦截 */
+  const toggleBlock = async (account: PortalAccount, feature: 'consult' | 'registration') => {
+    const blocked = feature === 'consult' ? Boolean(account.consultBlocked) : Boolean(account.registrationBlocked);
+    const label = feature === 'consult' ? '图文咨询' : '挂号';
+    const tip = blocked
+      ? `确认解除 ${account.name} 的${label}永久拒诊？解除后该账号可继续使用${label}服务。`
+      : `确认对 ${account.name} 永久拒诊${label}？该账号将无法使用${label}服务，需你手动解除才能恢复。`;
+    if (!window.confirm(tip)) return;
+    try {
+      await updatePortalAccount(account.id, feature === 'consult'
+        ? { consultBlocked: !blocked }
+        : { registrationBlocked: !blocked });
+      await load();
+    } catch (err) {
+      setError(portalErrorMessage(err, `${blocked ? '解除' : '设置'}${label}永久拒诊失败，请稍后重试`));
+    }
+  };
+
   const remove = async (account: PortalAccount) => {
     if (!window.confirm(`确认删除账号 ${account.name}（${account.email}）？删除后患者将无法登录。`)) return;
     try {
@@ -231,15 +249,16 @@ export default function PortalAccountsPage({ embedded = false }: { embedded?: bo
               <th className="px-3 py-3 font-medium">绑定就诊人</th>
               <th className="w-[140px] px-3 py-3 font-medium">就诊卡号</th>
               <th className="w-[90px] px-3 py-3 font-medium">状态</th>
+              <th className="w-[130px] px-3 py-3 font-medium">永久拒诊</th>
               <th className="w-[160px] px-3 py-3 font-medium">注册时间</th>
-              <th className="w-[190px] px-3 py-3 font-medium">操作</th>
+              <th className="w-[250px] px-3 py-3 font-medium">操作</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-100">
             {loading ? (
-              <tr><td colSpan={8} className="py-16 text-center text-slate-400"><Loader2 className="mx-auto animate-spin" size={22} /></td></tr>
+              <tr><td colSpan={9} className="py-16 text-center text-slate-400"><Loader2 className="mx-auto animate-spin" size={22} /></td></tr>
             ) : filtered.length === 0 ? (
-              <tr><td colSpan={8} className="py-16 text-center text-slate-400">暂无患者账号，点击右上角“新增账号”创建</td></tr>
+              <tr><td colSpan={9} className="py-16 text-center text-slate-400">暂无患者账号，点击右上角“新增账号”创建</td></tr>
             ) : filtered.map((account) => (
               <tr key={account.id} className="align-top hover:bg-slate-50/60">
                 <td className="px-3 py-3">
@@ -263,11 +282,36 @@ export default function PortalAccountsPage({ embedded = false }: { embedded?: bo
                     {account.status === 'active' ? '启用' : '禁用'}
                   </span>
                 </td>
+                <td className="px-3 py-3">
+                  <div className="flex flex-col gap-1">
+                    {account.consultBlocked ? (
+                      <span className="inline-flex w-fit items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-xs text-rose-600"><Ban size={12} /> 图文咨询已拒诊</span>
+                    ) : null}
+                    {account.registrationBlocked ? (
+                      <span className="inline-flex w-fit items-center gap-1 rounded-full bg-rose-50 px-2 py-0.5 text-xs text-rose-600"><Ban size={12} /> 挂号已拒诊</span>
+                    ) : null}
+                    {!account.consultBlocked && !account.registrationBlocked ? <span className="text-xs text-slate-400">未拒诊</span> : null}
+                  </div>
+                </td>
                 <td className="px-3 py-3 text-xs text-slate-500">{(account.createdAt || '').replace('T', ' ').slice(0, 16) || '—'}</td>
                 <td className="px-3 py-3">
                   <div className="flex flex-wrap gap-1.5">
                     <button type="button" onClick={() => { setResetTarget(account); setResetPassword(''); }} className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-xs text-slate-600 hover:bg-slate-100"><KeyRound size={12} /> 改密码</button>
                     <button type="button" onClick={() => void toggleStatus(account)} className="inline-flex items-center gap-1 rounded border border-slate-300 px-2 py-1 text-xs text-slate-600 hover:bg-slate-100">{account.status === 'active' ? '禁用' : '启用'}</button>
+                    <button
+                      type="button"
+                      onClick={() => void toggleBlock(account, 'consult')}
+                      className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-xs ${account.consultBlocked ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-slate-300 text-slate-600 hover:bg-slate-100'}`}
+                    >
+                      <Ban size={12} /> {account.consultBlocked ? '解除咨询拒诊' : '图文咨询永久拒诊'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void toggleBlock(account, 'registration')}
+                      className={`inline-flex items-center gap-1 rounded border px-2 py-1 text-xs ${account.registrationBlocked ? 'border-rose-300 bg-rose-50 text-rose-700' : 'border-slate-300 text-slate-600 hover:bg-slate-100'}`}
+                    >
+                      <Ban size={12} /> {account.registrationBlocked ? '解除挂号拒诊' : '挂号永久拒诊'}
+                    </button>
                     <button type="button" onClick={() => void remove(account)} className="inline-flex items-center gap-1 rounded border border-red-200 px-2 py-1 text-xs text-red-600 hover:bg-red-50"><Trash2 size={12} /> 删除</button>
                   </div>
                 </td>

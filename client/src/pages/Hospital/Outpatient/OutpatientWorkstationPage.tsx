@@ -25,6 +25,7 @@ import { portalFieldLabel } from '@client/src/utils/portal-field-labels';
 import PortalAccountsPage from '@client/src/pages/Hospital/Appointment/PortalAccountsPage';
 import {
   getReplyNotifyStatus,
+  grantConsultMessages,
   listConsultThreads,
   rejectConsultThread,
   sendConsultMessage,
@@ -38,6 +39,18 @@ import { formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
 import ConsultOrderComposer from './ConsultOrderComposer';
 
 const STATUS_FILTERS = ['全部', '待处理', '已回复'] as const;
+
+/** 拒诊原因预设短语：点一下填进输入框，医生仍可自行改写或补充 */
+const REJECT_REASON_PRESETS = [
+  '本次症状需面诊评估，线上无法安全接诊，建议尽快到院就诊',
+  '病情复杂，需结合面诊与辅助检查明确诊断，建议到院专科门诊',
+  '存在自伤/伤人风险，线上无法保障安全，请立即到院急诊处置',
+  '该病种不属于本医生执业范围，建议改约相应专科医师',
+  '资料不完整（缺量表/检查结果），建议完善后重新发起咨询',
+];
+
+/** 赠送对话次数的快捷档位 */
+const GIFT_PRESETS = [5, 10, 20, 50];
 
 /** 药品单价兜底：库存/医保目录缺价时按通用名（再按规格）回本院药品规格库取价，避免处方金额为 0 */
 function resolveDrugUnitPrice(drug: Record<string, unknown>): number {
@@ -96,6 +109,11 @@ export default function OutpatientWorkstationPage() {
   const [rejectOpen, setRejectOpen] = useState(false);
   const [rejectReason, setRejectReason] = useState('');
   const [rejecting, setRejecting] = useState(false);
+  /* 赠送对话次数：提高该患者本次图文咨询可发消息条数 */
+  const [giftOpen, setGiftOpen] = useState(false);
+  const [giftExtra, setGiftExtra] = useState('10');
+  const [giftNote, setGiftNote] = useState('');
+  const [gifting, setGifting] = useState(false);
   const [chatSending, setChatSending] = useState(false);
   /* 换会话/收到新消息时自动滚到最新一条，别停在最上面 */
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
@@ -758,6 +776,15 @@ export default function OutpatientWorkstationPage() {
                           拒诊患者
                         </button>
                       )}
+                      {(activeThread.status || '') !== '已拒诊' && (
+                        <button
+                          type="button"
+                          onClick={() => { setGiftExtra('10'); setGiftNote(''); setGiftOpen(true); }}
+                          className="rounded-lg border border-teal-200 bg-teal-50 px-3 py-1 text-[12.5px] text-teal-700 hover:bg-teal-100"
+                        >
+                          赠送对话次数
+                        </button>
+                      )}
                     </div>
                   </div>
                   {notifyStatus ? (
@@ -903,11 +930,26 @@ export default function OutpatientWorkstationPage() {
               </div>
               <div className="mt-3">
                 <div className="mb-1 text-[12.5px] text-slate-600">拒诊原因（会写进邮件告知患者）</div>
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {REJECT_REASON_PRESETS.map((preset) => {
+                    const active = rejectReason.trim() === preset;
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setRejectReason(active ? '' : preset)}
+                        className={`rounded-full border px-2.5 py-[3px] text-[11.5px] leading-[1.6] ${active ? 'border-rose-400 bg-rose-50 text-rose-600' : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-rose-300 hover:text-rose-600'}`}
+                      >
+                        {preset}
+                      </button>
+                    );
+                  })}
+                </div>
                 <textarea
                   value={rejectReason}
                   onChange={(event) => setRejectReason(event.target.value)}
                   rows={3}
-                  placeholder="例如：本次症状需面诊评估，线上无法安全接诊，建议到院就诊。"
+                  placeholder="点上面的原因直接填入，也可以自己改写／补充（例如具体到院科室、预约时间）"
                   className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none focus:border-rose-400"
                 />
               </div>
@@ -926,6 +968,67 @@ export default function OutpatientWorkstationPage() {
                   className="rounded-lg bg-rose-600 px-4 py-1.5 text-[13px] text-white hover:bg-rose-700 disabled:opacity-60"
                 >
                   {rejecting ? '处理中…' : '确认拒诊并退费'}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
+        {giftOpen ? (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
+            <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+              <div className="text-[15.5px] font-semibold text-slate-800">赠送患者对话次数</div>
+              <div className="mt-1 text-[12.5px] leading-[1.7] text-slate-500">
+                图文咨询患者默认可发 20 条消息。赠送后该患者本次咨询的可发条数直接提升，患者端会收到系统提示。
+                {activeThread ? `当前上限：${Number(activeThread.messageLimit) > 0 ? Number(activeThread.messageLimit) : 20} 条，已赠送 ${Number(activeThread.giftMessages) || 0} 条。` : ''}
+              </div>
+              <div className="mt-3">
+                <div className="mb-1 text-[12.5px] text-slate-600">赠送条数</div>
+                <div className="mb-2 flex flex-wrap gap-1.5">
+                  {GIFT_PRESETS.map((preset) => {
+                    const active = String(preset) === String(giftExtra);
+                    return (
+                      <button
+                        key={preset}
+                        type="button"
+                        onClick={() => setGiftExtra(String(preset))}
+                        className={`rounded-full border px-3 py-[3px] text-[11.5px] leading-[1.6] ${active ? 'border-teal-500 bg-teal-50 text-teal-700' : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-teal-300 hover:text-teal-700'}`}
+                      >
+                        {preset} 条
+                      </button>
+                    );
+                  })}
+                </div>
+                <input
+                  value={giftExtra}
+                  onChange={(event) => setGiftExtra(event.target.value.replace(/[^\d]/g, ''))}
+                  inputMode="numeric"
+                  placeholder="也可以自己填条数"
+                  className="h-9 w-full rounded-lg border border-slate-200 px-3 text-[13px] outline-none focus:border-teal-400"
+                />
+                <textarea
+                  value={giftNote}
+                  onChange={(event) => setGiftNote(event.target.value)}
+                  rows={2}
+                  placeholder="给患者留一句话（可不填），例如：这几次问题比较多，多送你几条，慢慢问。"
+                  className="mt-2 w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none focus:border-teal-400"
+                />
+              </div>
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setGiftOpen(false)}
+                  className="rounded-lg border border-slate-300 px-3.5 py-1.5 text-[13px] text-slate-600"
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void submitGift()}
+                  disabled={gifting}
+                  className="rounded-lg bg-teal-600 px-4 py-1.5 text-[13px] text-white hover:bg-teal-700 disabled:opacity-60"
+                >
+                  {gifting ? '赠送中…' : '确认赠送'}
                 </button>
               </div>
             </div>

@@ -25,6 +25,10 @@ export interface ConsultThread {
   updatedAt?: string;
   reply?: string;
   messages: ConsultMessage[];
+  /** 患者可发送消息上限（默认 20，医生可赠送提高） */
+  messageLimit?: number;
+  /** 医生累计赠送条数 */
+  giftMessages?: number;
 }
 
 export async function listConsultThreads(params: { patientName?: string } = {}): Promise<ConsultThread[]> {
@@ -73,6 +77,15 @@ export async function getReplyNotifyStatus(params: { patientNo?: string; patient
 }
 
 /** 医生拒诊：置为已拒诊、退号退费，并发邮件告知患者 */
+/** 医生赠送对话次数：提高患者可发送消息上限，并在会话里留一条系统提示 */
+export async function grantConsultMessages(
+  id: string,
+  payload: { extra: number; doctorName?: string; note?: string },
+): Promise<ConsultThread | null> {
+  const res = await http.post(`/api/portal/consult-threads/${encodeURIComponent(id)}/grant-messages`, payload);
+  return res.data || null;
+}
+
 export async function rejectConsultThread(
   id: string,
   payload: { reason?: string; doctorName?: string; refundFee?: boolean } = {},
