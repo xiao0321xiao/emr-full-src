@@ -1,0 +1,1159 @@
+diff --git a/client/src/api/patientPortal.ts b/client/src/api/patientPortal.ts
+index 4322b294..31e39620 100644
+--- a/client/src/api/patientPortal.ts
++++ b/client/src/api/patientPortal.ts
+@@ -165,3 +165,27 @@ export async function replyPortalServiceRequest(id: string, payload: { reply?: s
+   return res.data;
+ }
+ 
++
++/** 会话状态：账号被停用/删除时返回 disabled，患者端据此立即踢出并弹窗 */
++export async function getAccountSessionState(
++  accountId: string,
++): Promise<{ exists: boolean; status: 'active' | 'disabled'; message: string }> {
++  const res = await http.get(`/api/patient-portal/accounts/${encodeURIComponent(accountId)}/session-state`);
++  return res.data;
++}
++
++/* 任何接口返回「账号已停用」类 403 时，广播事件，患者端立即整站拦截 */
++if (!(http as unknown as { __portalDisabledHooked?: boolean }).__portalDisabledHooked) {
++  (http as unknown as { __portalDisabledHooked?: boolean }).__portalDisabledHooked = true;
++  http.interceptors.response.use(
++    (response) => response,
++    (error: { response?: { status?: number; data?: { error?: { message?: string } } } }) => {
++      const status = error?.response?.status;
++      const message = String(error?.response?.data?.error?.message || '');
++      if (status === 403 && /停用|禁用/.test(message)) {
++        window.dispatchEvent(new CustomEvent('portal-account-disabled', { detail: { message: '你的账号因违规已被停用' } }));
++      }
++      return Promise.reject(error);
++    },
++  );
++}
+diff --git a/client/src/api/portalConsult.ts b/client/src/api/portalConsult.ts
+index 1b41fdb4..9335a3ad 100644
+--- a/client/src/api/portalConsult.ts
++++ b/client/src/api/portalConsult.ts
+@@ -58,3 +58,25 @@ export async function sendConsultMessage(
+   const res = await http.post(`/api/portal/consult-threads/${encodeURIComponent(id)}/messages`, payload);
+   return res.data || null;
+ }
++
++/** 医生回复邮件通知状态：发给谁、邮件服务是否可用、最近一次发送结果 */
++export interface ReplyNotifyStatus {
++  email: string;
++  fallback: boolean;
++  smtpConfigured: boolean;
++  last: { to: string; ok: boolean; error?: string; at: string } | null;
++}
++
++export async function getReplyNotifyStatus(params: { patientNo?: string; patientName?: string } = {}): Promise<ReplyNotifyStatus> {
++  const res = await http.get('/api/portal/notify-status', { params });
++  return res.data;
++}
++
++/** 医生拒诊：置为已拒诊、退号退费，并发邮件告知患者 */
++export async function rejectConsultThread(
++  id: string,
++  payload: { reason?: string; doctorName?: string; refundFee?: boolean } = {},
++): Promise<{ thread: ConsultThread | null; refunded: boolean; fee: number; regNo: string }> {
++  const res = await http.post(`/api/portal/consult-threads/${encodeURIComponent(id)}/reject`, payload);
++  return res.data;
++}
+diff --git a/client/src/components/selectors/DiagnosisSelect.tsx b/client/src/components/selectors/DiagnosisSelect.tsx
+index 615fc960..62456135 100644
+--- a/client/src/components/selectors/DiagnosisSelect.tsx
++++ b/client/src/components/selectors/DiagnosisSelect.tsx
+@@ -1,4 +1,5 @@
+ import { useState, useMemo, useEffect, useCallback, useRef } from 'react';
++import { createPortal } from 'react-dom';
+ import { X, Search, ChevronDown } from 'lucide-react';
+ import { searchIcd, loadIcd10, loadIcd11 } from '@client/src/data/icd-search';
+ import type { IcdEntry } from '@client/src/data/icd-search';
+@@ -310,6 +311,30 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
+     }
+   };
+ 
++  /* 面板脱离文档流渲染到 body：避免被弹窗的 overflow-hidden / max-h 裁切出多余空白带 */
++  const [panelPos, setPanelPos] = useState<{ top: number; left: number; width: number } | null>(null);
++  useEffect(() => {
++    if (!open) {
++      setPanelPos(null);
++      return;
++    }
++    const update = () => {
++      const el = wrapperRef.current;
++      if (!el) return;
++      const rect = el.getBoundingClientRect();
++      const below = window.innerHeight - rect.bottom - 12;
++      const top = below >= 200 ? rect.bottom + 4 : Math.max(8, Math.min(rect.top - 8, window.innerHeight - 320));
++      setPanelPos({ top, left: rect.left, width: rect.width });
++    };
++    update();
++    window.addEventListener('resize', update);
++    window.addEventListener('scroll', update, true);
++    return () => {
++      window.removeEventListener('resize', update);
++      window.removeEventListener('scroll', update, true);
++    };
++  }, [open]);
++
+   const hasSelected = selectedItems.length > 0;
+ 
+   return (
+@@ -353,14 +378,16 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
+         />
+       </button>
+ 
+-      {open && (
++      {open && panelPos
++        ? createPortal(
+         <>
+           <div
+             className="fixed inset-0 z-50 bg-transparent"
+             onClick={handleClose}
+           />
+           <div
+-            className="absolute left-0 right-0 top-full mt-1 z-[60] bg-white border border-slate-200 rounded-md shadow-lg overflow-hidden"
++            className="fixed z-[60] bg-white border border-slate-200 rounded-md shadow-lg overflow-hidden"
++            style={{ top: panelPos.top, left: panelPos.left, width: panelPos.width }}
+             onMouseDown={handlePanelMouseDown}
+             onPointerDown={handlePanelMouseDown}
+           >
+@@ -455,8 +482,10 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
+               )}
+             </div>
+           </div>
+-        </>
+-      )}
++        </>,
++        document.body,
++      )
++        : null}
+     </div>
+   );
+ }
+diff --git a/client/src/pages/Hospital/Outpatient/ConsultOrderComposer.tsx b/client/src/pages/Hospital/Outpatient/ConsultOrderComposer.tsx
+index 97b4b327..5971e2cd 100644
+--- a/client/src/pages/Hospital/Outpatient/ConsultOrderComposer.tsx
++++ b/client/src/pages/Hospital/Outpatient/ConsultOrderComposer.tsx
+@@ -4,7 +4,7 @@ import { DrugSelect } from '@client/src/components/selectors/DrugSelect';
+ import { ExamItemSelect } from '@client/src/components/selectors/ExamItemSelect';
+ import { SurgerySelect } from '@client/src/components/selectors/SurgerySelect';
+ import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
+-import { DiagnosisSelect } from '@client/src/components/selectors/DiagnosisSelect';
++import { DiagnosisSelect, type DiagnosisItem } from '@client/src/components/selectors/DiagnosisSelect';
+ import { DoctorSelect } from '@client/src/components/selectors/DoctorSelect';
+ import { TREATMENT_ITEMS, TREATMENT_CATEGORIES } from '@client/src/data/treatment-items';
+ import { ANESTHESIA_OPTIONS } from '@client/src/data/anesthesia-options';
+@@ -246,7 +246,9 @@ export default function ConsultOrderComposer({
+   const [certDept, setCertDept] = useState(patient.dept || '精神病学科');
+   const [certWard, setCertWard] = useState('');
+   const [certBed, setCertBed] = useState('');
+-  const [certDiagnosis, setCertDiagnosis] = useState('');
++  /* 初步诊断支持多选：住院证上按「、」并列 */
++  const [certDiagnosisItems, setCertDiagnosisItems] = useState<DiagnosisItem[]>([]);
++  const certDiagnosis = useMemo(() => certDiagnosisItems.map((item) => item.name).join('、'), [certDiagnosisItems]);
+   const [certCondition, setCertCondition] = useState<'normal' | 'urgent' | 'critical'>('normal');
+   const [certDaycare, setCertDaycare] = useState(false);
+   const [certDeposit, setCertDeposit] = useState('2000');
+@@ -1037,9 +1039,11 @@ export default function ConsultOrderComposer({
+               <div className="col-span-2">
+                 <span className={labelCls}>初步诊断<span className="ml-0.5 text-rose-500">*</span></span>
+                 <DiagnosisSelect
+-                  value={certDiagnosis}
+-                  onChange={(item) => setCertDiagnosis(item.name)}
+-                  placeholder="搜索诊断 / ICD 编码，如 抑郁障碍"
++                  multiple
++                  value={certDiagnosisItems.map((item) => item.id)}
++                  selected={certDiagnosisItems}
++                  onChange={(items) => setCertDiagnosisItems(items)}
++                  placeholder="可多选：搜索诊断 / ICD 编码，也可直接新建自定义诊断"
+                   allowCreate
+                 />
+               </div>
+diff --git a/client/src/pages/Hospital/Outpatient/OutpatientWorkstationPage.tsx b/client/src/pages/Hospital/Outpatient/OutpatientWorkstationPage.tsx
+index e95ec0c3..d848ae6c 100644
+--- a/client/src/pages/Hospital/Outpatient/OutpatientWorkstationPage.tsx
++++ b/client/src/pages/Hospital/Outpatient/OutpatientWorkstationPage.tsx
+@@ -1,4 +1,4 @@
+-import { useCallback, useEffect, useMemo, useState } from 'react';
++import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+ import { Link } from 'react-router-dom';
+ import { toast } from 'sonner';
+ import {
+@@ -16,6 +16,7 @@ import {
+   X,
+ } from 'lucide-react';
+ import {
++  rejectConsultThread,
+   listPortalServiceRequests,
+   replyPortalServiceRequest,
+   type PortalServiceRequestRecord,
+@@ -24,9 +25,12 @@ import PortalConfigPage from '@client/src/pages/Hospital/Appointment/PortalConfi
+ import { portalFieldLabel } from '@client/src/utils/portal-field-labels';
+ import PortalAccountsPage from '@client/src/pages/Hospital/Appointment/PortalAccountsPage';
+ import {
++  getReplyNotifyStatus,
+   listConsultThreads,
++  rejectConsultThread,
+   sendConsultMessage,
+   type ConsultThread,
++  type ReplyNotifyStatus,
+ } from '@client/src/api/portalConsult';
+ import { createHospitalCertificate } from '@client/src/api/clinic';
+ import { createPrescription, sendPrescriptionsToPayment } from '@client/src/api/his';
+@@ -89,7 +93,15 @@ export default function OutpatientWorkstationPage() {
+   const [activeThread, setActiveThread] = useState<ConsultThread | null>(null);
+   const [chatInput, setChatInput] = useState('');
+   const [chatImage, setChatImage] = useState('');
++  /* 拒诊：填写原因 → 退号退费 → 邮件告知患者 */
++  const [rejectOpen, setRejectOpen] = useState(false);
++  const [rejectReason, setRejectReason] = useState('');
++  const [rejecting, setRejecting] = useState(false);
+   const [chatSending, setChatSending] = useState(false);
++  /* 换会话/收到新消息时自动滚到最新一条，别停在最上面 */
++  const chatScrollRef = useRef<HTMLDivElement | null>(null);
++  const chatEndRef = useRef<HTMLDivElement | null>(null);
++  const [notifyStatus, setNotifyStatus] = useState<ReplyNotifyStatus | null>(null);
+   /* 开单面板：开药/医嘱/治疗/手术/检查/住院证，字段与模拟门诊一致 */
+   const [orderKind, setOrderKind] = useState<OrderKind | ''>('');
+   const [orderSending, setOrderSending] = useState(false);
+@@ -306,6 +318,61 @@ export default function OutpatientWorkstationPage() {
+     reader.readAsDataURL(file);
+   };
+ 
++  const threadId = activeThread?.id || '';
++  const messageCount = activeThread?.messages?.length || 0;
++  useLayoutEffect(() => {
++    /* 打开会话 / 收到新消息后必须停在最新一条：图片与字体是异步撑高的，反复校正到高度稳定为止 */
++    const stuckTo = () => {
++      const box = chatScrollRef.current;
++      if (!box) return;
++      box.scrollTop = box.scrollHeight;
++      let node: HTMLElement | null = box.parentElement;
++      while (node && node !== document.body) {
++        if (node.scrollHeight > node.clientHeight + 4) node.scrollTop = node.scrollHeight;
++        node = node.parentElement;
++      }
++      const scroller = document.scrollingElement as HTMLElement | null;
++      if (scroller && scroller.scrollHeight > scroller.clientHeight + 4) scroller.scrollTop = scroller.scrollHeight;
++      chatEndRef.current?.scrollIntoView({ block: 'end' });
++    };
++    let lastHeight = -1;
++    let sameCount = 0;
++    let ticks = 0;
++    const timer = window.setInterval(() => {
++      stuckTo();
++      const box = chatScrollRef.current;
++      const height = box ? box.scrollHeight : 0;
++      ticks += 1;
++      if (height === lastHeight) sameCount += 1;
++      else sameCount = 0;
++      lastHeight = height;
++      /* 高度连续几轮不变或已校正 25 轮（约 1.5 秒）就收手 */
++      if ((sameCount >= 3 && ticks > 6) || ticks >= 25) window.clearInterval(timer);
++    }, 60);
++    stuckTo();
++    const imgs = Array.from(chatScrollRef.current ? chatScrollRef.current.querySelectorAll('img') : []);
++    const onLoad = () => stuckTo();
++    imgs.forEach((img) => {
++      if (!img.complete) img.addEventListener('load', onLoad, { once: true });
++    });
++    return () => {
++      window.clearInterval(timer);
++      imgs.forEach((img) => img.removeEventListener('load', onLoad));
++    };
++  }, [threadId, messageCount]);
++
++  useEffect(() => {
++    if (!threadId) {
++      setNotifyStatus(null);
++      return;
++    }
++    let cancelled = false;
++    getReplyNotifyStatus({ patientNo: activeThread?.patientNo, patientName: activeThread?.patientName })
++      .then((res) => { if (!cancelled) setNotifyStatus(res); })
++      .catch(() => { if (!cancelled) setNotifyStatus(null); });
++    return () => { cancelled = true; };
++  }, [threadId, activeThread?.patientNo, activeThread?.patientName]);
++
+   const sendChatReply = async () => {
+     if (!activeThread) return;
+     const text = chatInput.trim();
+@@ -332,6 +399,31 @@ export default function OutpatientWorkstationPage() {
+     }
+   };
+ 
++  const submitReject = async () => {
++    if (!activeThread) return;
++    setRejecting(true);
++    try {
++      const res = await rejectConsultThread(activeThread.id, {
++        reason: rejectReason.trim(),
++        doctorName: activeThread.doctorName || '',
++        refundFee: true,
++      });
++      if (res.thread) setActiveThread(res.thread);
++      setRejectOpen(false);
++      setRejectReason('');
++      await loadThreads();
++      toast.success(
++        res.refunded
++          ? `已拒诊，挂号费 ¥${Number(res.fee || 0).toFixed(2)} 已退回，邮件已告知患者`
++          : '已拒诊并邮件告知患者（未找到待退费挂号记录）',
++      );
++    } catch {
++      toast.error('拒诊失败，请稍后重试');
++    } finally {
++      setRejecting(false);
++    }
++  };
++
+   const load = useCallback(async () => {
+     setLoading(true);
+     try {
+@@ -656,9 +748,36 @@ export default function OutpatientWorkstationPage() {
+                         {activeThread.subject || '图文咨询'} · {activeThread.dept || '精神病学科'} · {formatTime(activeThread.createdAt)}
+                       </div>
+                     </div>
+-                    <span className="rounded-full bg-slate-100 px-2.5 py-[2px] text-[12px] text-slate-600">{activeThread.status || '待回复'}</span>
++                    <div className="flex shrink-0 items-center gap-2">
++                      <span className="rounded-full bg-slate-100 px-2.5 py-[2px] text-[12px] text-slate-600">{activeThread.status || '待回复'}</span>
++                      {(activeThread.status || '') !== '已拒诊' && (
++                        <button
++                          type="button"
++                          onClick={() => { setRejectReason(''); setRejectOpen(true); }}
++                          className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1 text-[12.5px] text-rose-600 hover:bg-rose-100"
++                        >
++                          拒诊患者
++                        </button>
++                      )}
++                    </div>
+                   </div>
+-                  <div className="hide-scrollbar flex-1 space-y-3 overflow-y-auto bg-[#f7f9fb] px-4 py-4">
++                  {notifyStatus ? (
++                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-slate-100 bg-[#f7fbfa] px-4 py-1.5 text-[11.5px] text-slate-500">
++                      <span className="text-slate-600">
++                        回复通知邮箱：<span className="font-medium text-teal-700">{notifyStatus.email}</span>
++                        {notifyStatus.fallback ? '（患者未登记邮箱，转发院方邮箱）' : ''}
++                      </span>
++                      <span>邮件服务：{notifyStatus.smtpConfigured ? '正常' : '未连接'}</span>
++                      {notifyStatus.last ? (
++                        <span className={notifyStatus.last.ok ? 'text-teal-700' : 'text-rose-600'}>
++                          最近一次：{notifyStatus.last.ok ? '已发出' : `失败（${notifyStatus.last.error || '未知原因'}）`}
++                        </span>
++                      ) : (
++                        <span>最近一次：暂无发送记录</span>
++                      )}
++                    </div>
++                  ) : null}
++                  <div ref={chatScrollRef} className="hide-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#f7f9fb] px-4 py-4">
+                     <div className="rounded-xl border border-teal-100 bg-white px-3.5 py-3">
+                       <div className="mb-1.5 flex items-center justify-between">
+                         <span className="text-[13px] font-semibold text-slate-800">患者提交的问诊信息</span>
+@@ -700,6 +819,7 @@ export default function OutpatientWorkstationPage() {
+                         </div>
+                       );
+                     })}
++                    <div ref={chatEndRef} />
+                   </div>
+                   <div className="border-t border-slate-200 px-3 py-2">
+                     <div className="mb-2 flex flex-wrap items-center gap-2">
+@@ -775,6 +895,44 @@ export default function OutpatientWorkstationPage() {
+           </div>
+         )}
+ 
++        {rejectOpen ? (
++          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
++            <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
++              <div className="text-[15.5px] font-semibold text-slate-800">拒诊患者</div>
++              <div className="mt-1 text-[12.5px] leading-[1.7] text-slate-500">
++                拒诊后该患者本次图文咨询结束，对应挂号记录置为「已退号」并全额退费，同时自动发送邮件告知患者拒诊原因与退款说明。
++              </div>
++              <div className="mt-3">
++                <div className="mb-1 text-[12.5px] text-slate-600">拒诊原因（会写进邮件告知患者）</div>
++                <textarea
++                  value={rejectReason}
++                  onChange={(event) => setRejectReason(event.target.value)}
++                  rows={3}
++                  placeholder="例如：本次症状需面诊评估，线上无法安全接诊，建议到院就诊。"
++                  className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none focus:border-rose-400"
++                />
++              </div>
++              <div className="mt-4 flex justify-end gap-2">
++                <button
++                  type="button"
++                  onClick={() => setRejectOpen(false)}
++                  className="rounded-lg border border-slate-300 px-3.5 py-1.5 text-[13px] text-slate-600"
++                >
++                  取消
++                </button>
++                <button
++                  type="button"
++                  onClick={() => void submitReject()}
++                  disabled={rejecting}
++                  className="rounded-lg bg-rose-600 px-4 py-1.5 text-[13px] text-white hover:bg-rose-700 disabled:opacity-60"
++                >
++                  {rejecting ? '处理中…' : '确认拒诊并退费'}
++                </button>
++              </div>
++            </div>
++          </div>
++        ) : null}
++
+         <ConsultOrderComposer
+           open={Boolean(orderKind)}
+           kind={(orderKind || 'drug') as OrderKind}
+diff --git a/client/src/pages/PatientPortal/InternetHospitalPage.tsx b/client/src/pages/PatientPortal/InternetHospitalPage.tsx
+index ecb91cc4..46ac0080 100644
+--- a/client/src/pages/PatientPortal/InternetHospitalPage.tsx
++++ b/client/src/pages/PatientPortal/InternetHospitalPage.tsx
+@@ -320,6 +320,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
+ 
+   /* ---------- 互联网医院内部路由：每页一个 #/patient/internet-hospital/<view> ---------- */
+   const ihViewRef = useRef<IhView>(view);
++  /* 对话页底部锚点：进入会话 / 收发消息后必须停在最新一条 */
++  const chatBottomRef = useRef<HTMLDivElement | null>(null);
+   ihViewRef.current = view;
+   const ihDepthRef = useRef(0);
+   const setView = useCallback((next: IhView) => {
+@@ -419,6 +421,39 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
+     window.setTimeout(() => setToast(''), 2200);
+   };
+ 
++  /* 进入对话/收到新消息时停在最新一条：外层容器可能才是滚动容器，逐级推到底并保持校正到高度稳定 */
++  useEffect(() => {
++    if (view !== 'chat') return undefined;
++    const toBottom = () => {
++      const anchor = chatBottomRef.current;
++      if (!anchor) return;
++      anchor.scrollIntoView({ block: 'end' });
++      let node: HTMLElement | null = anchor.parentElement;
++      while (node && node !== document.body) {
++        if (node.scrollHeight > node.clientHeight + 4) node.scrollTop = node.scrollHeight;
++        node = node.parentElement;
++      }
++      const scroller = document.scrollingElement as HTMLElement | null;
++      if (scroller && scroller.scrollHeight > scroller.clientHeight + 4) scroller.scrollTop = scroller.scrollHeight;
++      window.scrollTo(0, Math.max(document.body.scrollHeight, document.documentElement.scrollHeight));
++    };
++    let last = -1;
++    let same = 0;
++    let ticks = 0;
++    const timer = window.setInterval(() => {
++      toBottom();
++      const anchor = chatBottomRef.current;
++      const height = anchor && anchor.parentElement ? anchor.parentElement.scrollHeight : 0;
++      ticks += 1;
++      if (height === last) same += 1;
++      else same = 0;
++      last = height;
++      if ((same >= 3 && ticks > 6) || ticks >= 25) window.clearInterval(timer);
++    }, 60);
++    toBottom();
++    return () => window.clearInterval(timer);
++  }, [view, activeThread?.id, activeThread?.messages?.length]);
++
+   /* 就诊记录 / 对话页轮询会话：医生在门诊工作站回复后，患者端 5 秒内可见 */
+   useEffect(() => {
+     if (view !== 'records' && view !== 'chat') return undefined;
+@@ -1221,6 +1256,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
+                 </div>
+               );
+             })}
++            <div ref={chatBottomRef} />
+           </div>
+           <div className="sticky bottom-0 bg-white px-3 py-2" style={{ borderTop: '1px solid #eceff2' }}>
+             <div className="mb-1.5 text-center" style={{ fontSize: 11.5, color: canSend ? '#8a94a6' : '#d0453f' }}>{quotaText}</div>
+diff --git a/client/src/pages/PatientPortal/PatientPortalPage.tsx b/client/src/pages/PatientPortal/PatientPortalPage.tsx
+index 819ddc3a..7092391d 100644
+--- a/client/src/pages/PatientPortal/PatientPortalPage.tsx
++++ b/client/src/pages/PatientPortal/PatientPortalPage.tsx
+@@ -44,8 +44,9 @@ import * as api from '@client/src/api/his';
+ import type { HisRegistrationRecord } from '@client/src/api/his';
+ import InternetHospitalPage from '@client/src/pages/PatientPortal/InternetHospitalPage';
+ import PortalClinicRecords from '@client/src/pages/PatientPortal/PortalClinicRecords';
+-import { loginPortalAccount, registerPortalAccount, sendRegisterCode, listPortalServiceRequests, createPortalServiceRequest, portalErrorMessage, listPortalAccountPatients, bindPortalPatient } from '@client/src/api/patientPortal';
++import { loginPortalAccount, registerPortalAccount, sendRegisterCode, listPortalServiceRequests, createPortalServiceRequest, portalErrorMessage, listPortalAccountPatients, bindPortalPatient, getAccountSessionState } from '@client/src/api/patientPortal';
+ import type { PortalAccount } from '@client/src/api/patientPortal';
++import { installPortalAccountGuard } from '@client/src/utils/portal-account-guard';
+ import { invalidateDoctorsCache, useDoctors } from '@client/src/hooks/useDoctors';
+ import { loadPortalConfig } from '@client/src/data/patient-portal-config';
+ import type { Doctor } from '@client/src/data/doctors';
+@@ -1492,6 +1493,11 @@ export default function PatientPortalPage() {
+   const [clinicalDept, setClinicalDept] = useState('全部');
+   const [doctorTab, setDoctorTab] = useState<'booking' | 'intro'>('booking');
+   const [portalConfig] = useState(() => loadPortalConfig());
++  /* 账号被管理员停用：轮询/接口 403 命中后立即清登录态并弹窗拦截全站功能 */
++  useEffect(() => {
++    installPortalAccountGuard();
++  }, []);
++
+   const [patient, setPatient] = useState<PortalPatient | null>(() => {
+     try {
+       const raw = localStorage.getItem('portal_current_patient');
+diff --git a/client/src/utils/portal-account-guard.ts b/client/src/utils/portal-account-guard.ts
+new file mode 100644
+index 00000000..59cccf68
+--- /dev/null
++++ b/client/src/utils/portal-account-guard.ts
+@@ -0,0 +1,135 @@
++/**
++ * 患者端账号停用守卫
++ * 管理员在「患者端账号管理」里停用账号后，患者端要立刻被踢出：
++ * 1）定时轮询 /api/patient-portal/accounts/:id/session-state；2）任何接口返回「账号已停用」403 时由拦截器广播事件。
++ * 命中后清空本地登录态，并在页面上盖一层不可穿透的弹窗，只提示「你的账号因违规已被停用」，其余功能一律不可用。
++ */
++import { getAccountSessionState } from '@client/src/api/patientPortal';
++
++const OVERLAY_ID = 'portal-account-guard-overlay';
++let pollTimer: number | null = null;
++let shown = false;
++
++function clearPortalSession() {
++  const keys = [
++    'portal_current_account',
++    'portal_current_patient',
++    'portal_logged_accounts',
++    'portal_account_patients',
++    'portal_bound_patients',
++  ];
++  keys.forEach((key) => {
++    try {
++      localStorage.removeItem(key);
++    } catch {
++      /* ignore */
++    }
++  });
++}
++
++function renderOverlay(message: string) {
++  if (document.getElementById(OVERLAY_ID)) return;
++  const wrap = document.createElement('div');
++  wrap.id = OVERLAY_ID;
++  wrap.setAttribute(
++    'style',
++    [
++      'position:fixed', 'inset:0', 'z-index:2147483600',
++      'background:rgba(15,23,42,0.55)', 'backdrop-filter:blur(2px)',
++      'display:flex', 'align-items:center', 'justify-content:center',
++      'padding:24px', 'font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif',
++    ].join(';'),
++  );
++  const card = document.createElement('div');
++  card.setAttribute(
++    'style',
++    [
++      'width:100%', 'max-width:330px', 'background:#fff', 'border-radius:16px',
++      'padding:26px 22px 18px', 'text-align:center', 'box-shadow:0 18px 50px rgba(0,0,0,0.22)',
++    ].join(';'),
++  );
++  const icon = document.createElement('div');
++  icon.textContent = '!';
++  icon.setAttribute(
++    'style',
++    [
++      'width:56px', 'height:56px', 'margin:0 auto 14px', 'border-radius:50%',
++      'background:#fee2e2', 'color:#dc2626', 'font-size:30px', 'font-weight:700',
++      'line-height:56px',
++    ].join(';'),
++  );
++  const title = document.createElement('div');
++  title.textContent = message || '你的账号因违规已被停用';
++  title.setAttribute('style', 'font-size:17px;font-weight:600;color:#111827;line-height:1.6;');
++  const desc = document.createElement('div');
++  desc.textContent = '当前账号已无法使用挂号、缴费、报告、在线咨询等全部功能，如有疑问请联系医院管理员。';
++  desc.setAttribute('style', 'margin-top:10px;font-size:13px;color:#6b7280;line-height:1.8;text-align:left;');
++  const btn = document.createElement('button');
++  btn.type = 'button';
++  btn.textContent = '我知道了';
++  btn.setAttribute(
++    'style',
++    [
++      'margin-top:20px', 'width:100%', 'height:42px', 'border:none', 'border-radius:10px',
++      'background:#1fac93', 'color:#fff', 'font-size:15px', 'font-weight:600', 'cursor:pointer',
++    ].join(';'),
++  );
++  btn.onclick = () => {
++    /* 只允许刷新回登录页，不允许继续使用任何功能 */
++    window.location.reload();
++  };
++  card.appendChild(icon);
++  card.appendChild(title);
++  card.appendChild(desc);
++  card.appendChild(btn);
++  wrap.appendChild(card);
++  document.body.appendChild(wrap);
++}
++
++export function blockPortalAccount(message = '你的账号因违规已被停用') {
++  if (shown) return;
++  shown = true;
++  clearPortalSession();
++  if (pollTimer !== null) {
++    window.clearInterval(pollTimer);
++    pollTimer = null;
++  }
++  renderOverlay(message);
++}
++
++async function checkOnce() {
++  let accountId = '';
++  try {
++    const raw = localStorage.getItem('portal_current_account');
++    const account = raw ? (JSON.parse(raw) as { id?: string }) : null;
++    accountId = String(account?.id || '');
++  } catch {
++    accountId = '';
++  }
++  if (!accountId) return;
++  try {
++    const data = await getAccountSessionState(accountId);
++    if (data?.status === 'disabled') blockPortalAccount(data.message || '你的账号因违规已被停用');
++  } catch {
++    /* 网络异常不算停用 */
++  }
++}
++
++/** 挂载守卫：只需在患者端入口调用一次 */
++export function installPortalAccountGuard() {
++  if (typeof window === 'undefined') return;
++  if ((window as unknown as { __portalGuardInstalled?: boolean }).__portalGuardInstalled) return;
++  (window as unknown as { __portalGuardInstalled?: boolean }).__portalGuardInstalled = true;
++  window.addEventListener('portal-account-disabled', (event) => {
++    const detail = (event as CustomEvent<{ message?: string }>).detail;
++    blockPortalAccount(detail?.message || '你的账号因违规已被停用');
++  });
++  window.addEventListener('storage', (event) => {
++    if (event.key === 'portal_current_account' && event.newValue) void checkOnce();
++  });
++  void checkOnce();
++  pollTimer = window.setInterval(() => void checkOnce(), 6000);
++  document.addEventListener('visibilitychange', () => {
++    if (document.visibilityState === 'visible') void checkOnce();
++  });
++}
+diff --git a/client/src/utils/share-url.ts b/client/src/utils/share-url.ts
+index 4ac6a47e..a9df0d4c 100644
+--- a/client/src/utils/share-url.ts
++++ b/client/src/utils/share-url.ts
+@@ -17,11 +17,21 @@ export function isLocalDeployment(): boolean {
+   return LOCAL_HOSTS.includes(window.location.hostname);
+ }
+ 
++/** 部署基路径：云端跑在 /app/<appId> 子路径下，本地部署是根路径 */
++export function appBasePath(): string {
++  if (typeof window === 'undefined') return '';
++  const envBase = String((import.meta as any)?.env?.CLIENT_BASE_PATH || '');
++  if (envBase && envBase !== '/') return envBase.replace(/\/$/, '');
++  const m = /^\/app\/[A-Za-z0-9_-]+/.exec(window.location.pathname || '');
++  return m ? m[0] : '';
++}
++
+ /** path 以 / 开头，返回可对外分享的绝对地址 */
+ export function resolveShareUrl(path: string): string {
+   const p = path.startsWith('/') ? path : '/' + path;
+   if (isLocalDeployment()) return ONLINE_APP_BASE.replace(/\/$/, '') + p;
+-  return (typeof window !== 'undefined' ? window.location.origin : '') + p;
++  if (typeof window === 'undefined') return p;
++  return window.location.origin + appBasePath() + p;
+ }
+ 
+ /** 线上接口前缀：本地走 vite 的 /spark 反代，线上直接用同源 /api */
+diff --git a/server/modules/clinic/clinic.controller.ts b/server/modules/clinic/clinic.controller.ts
+index b6645a26..9005f7c4 100644
+--- a/server/modules/clinic/clinic.controller.ts
++++ b/server/modules/clinic/clinic.controller.ts
+@@ -8,7 +8,9 @@ import {
+   Query,
+   Body,
+   Req,
++  Headers,
+   NotFoundException,
++  ForbiddenException,
+ } from '@nestjs/common';
+ import { NeedLogin } from '@lark-apaas/fullstack-nestjs-core';
+ import type { Request } from 'express';
+@@ -360,6 +362,16 @@ export class ClinicController {
+     return this.clinicService.getById(id);
+   }
+ 
++  /** 批量补齐（本地端 → 云端同步自定义诊断），需带同步令牌 */
++  @Post('bulk-upsert')
++  async bulkUpsert(
++    @Headers('x-sync-token') token: string,
++    @Body() body: { items?: { name?: string; code?: string; department?: string; createdByName?: string }[] },
++  ): Promise<{ inserted: number; updated: number; total: number }> {
++    if (token !== 'sync_emr_2026') throw new ForbiddenException('同步令牌无效');
++    return this.clinicService.bulkUpsertCustomDiagnoses(body?.items || []);
++  }
++
+   @NeedLogin()
+   @Patch(':id')
+   async update(
+diff --git a/server/modules/clinic/clinic.service.ts b/server/modules/clinic/clinic.service.ts
+index be8aefb8..20489346 100644
+--- a/server/modules/clinic/clinic.service.ts
++++ b/server/modules/clinic/clinic.service.ts
+@@ -1445,6 +1445,58 @@ export class ClinicService {
+     };
+   }
+ 
++  /**
++   * 批量补齐自定义诊断（跨端同步用）：按名称去重，缺的补上，已有但缺编码的补编码。
++   * 用于本地端新增的自定义诊断同步到云端，保证两端诊断选择器一致。
++   */
++  async bulkUpsertCustomDiagnoses(
++    items: { name?: string; code?: string; department?: string; createdByName?: string }[],
++    operator = 'sync',
++  ): Promise<{ inserted: number; updated: number; total: number }> {
++    let inserted = 0;
++    let updated = 0;
++    for (const item of Array.isArray(items) ? items : []) {
++      const name = String(item?.name || '').trim();
++      if (!name) continue;
++      const code = String(item?.code || '').trim();
++      const department = item?.department ? String(item.department).trim() : '';
++      const where = department
++        ? and(eq(customDiagnoses.name, name), eq(customDiagnoses.department, department), isNull(customDiagnoses.deletedAt))
++        : and(eq(customDiagnoses.name, name), isNull(customDiagnoses.department), isNull(customDiagnoses.deletedAt));
++      const existing = await this.db.select().from(customDiagnoses).where(where).limit(1);
++      if (existing.length > 0) {
++        const row = existing[0];
++        await this.rememberCreator(row.id, item?.createdByName);
++        if (code) {
++          const codes = await this.readCodeMap();
++          if (String(codes[row.id] || '') !== code) {
++            codes[row.id] = code;
++            await this.writeCodeMap(codes);
++            updated += 1;
++          }
++        }
++        continue;
++      }
++      const [row] = await this.db
++        .insert(customDiagnoses)
++        .values({
++          name,
++          department: department || null,
++          createdBy: operator,
++          updatedBy: operator,
++        } as typeof customDiagnoses.$inferInsert)
++        .returning();
++      await this.rememberCreator(row.id, item?.createdByName);
++      if (code) {
++        const codes = await this.readCodeMap();
++        codes[row.id] = code;
++        await this.writeCodeMap(codes);
++      }
++      inserted += 1;
++    }
++    return { inserted, updated, total: inserted + updated };
++  }
++
+   async updateCustomDiagnosis(
+     userId: string,
+     id: string,
+diff --git a/server/modules/patient-portal/patient-portal.controller.ts b/server/modules/patient-portal/patient-portal.controller.ts
+index 44c132d2..7ceefe22 100644
+--- a/server/modules/patient-portal/patient-portal.controller.ts
++++ b/server/modules/patient-portal/patient-portal.controller.ts
+@@ -30,6 +30,12 @@ export class PatientPortalController {
+     return this.service.create(body || {});
+   }
+ 
++  /** 会话状态：账号被停用后前端轮询到这里后立即踢出并弹窗 */
++  @Get('accounts/:id/session-state')
++  async sessionState(@Param('id') id: string) {
++    return this.service.getAccountSessionState(id);
++  }
++
+   @Get('accounts/:id/patients')
+   listPatients(@Param('id') id: string) {
+     return this.service.listPatients(id);
+diff --git a/server/modules/patient-portal/patient-portal.service.ts b/server/modules/patient-portal/patient-portal.service.ts
+index b13696cc..d41b33c0 100644
+--- a/server/modules/patient-portal/patient-portal.service.ts
++++ b/server/modules/patient-portal/patient-portal.service.ts
+@@ -477,6 +477,17 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
+     return { success: true, account: this.mask(account), patient: this.toPatientPayload(patient), patients: await this.boundPatients(account) };
+   }
+ 
++  /** 会话状态：供患者端轮询，账号被停用即返回 disabled，前端立刻踢出 */
++  async getAccountSessionState(id: string): Promise<{ exists: boolean; status: 'active' | 'disabled'; message: string }> {
++    const accounts = await this.readAll();
++    const account = accounts.find((item) => String(item.id) === String(id));
++    if (!account) return { exists: false, status: 'disabled', message: '该账号不存在或已被删除' };
++    if (account.status === 'disabled') {
++      return { exists: true, status: 'disabled', message: '你的账号因违规已被停用' };
++    }
++    return { exists: true, status: 'active', message: '' };
++  }
++
+   async list() {
+     const accounts = await this.readAll();
+     const items = [];
+diff --git a/server/modules/portal/portal.controller.ts b/server/modules/portal/portal.controller.ts
+index 0a55a45e..765b00c5 100644
+--- a/server/modules/portal/portal.controller.ts
++++ b/server/modules/portal/portal.controller.ts
+@@ -27,6 +27,24 @@ export class PortalController {
+     return this.portalService.update(id, body || {});
+   }
+ 
++  @Get('notify-email')
++  notifyEmail(@Query('patientNo') patientNo?: string, @Query('patientName') patientName?: string) {
++    return this.portalService.getReplyNotifyEmail({ patientNo, patientName });
++  }
++
++  @Get('notify-status')
++  notifyStatus(@Query('patientNo') patientNo?: string, @Query('patientName') patientName?: string) {
++    return this.portalService.getNotifyStatus({ patientNo, patientName });
++  }
++
++  @Post('consult-threads/:id/reject')
++  rejectConsult(
++    @Param('id') id: string,
++    @Body() body: { reason?: string; doctorName?: string; refundFee?: boolean },
++  ) {
++    return this.portalService.rejectConsultThread(id, body || {});
++  }
++
+   @Get('consult-threads')
+   listConsults(@Query('patientName') patientName?: string) {
+     return this.portalService.listConsults(patientName);
+diff --git a/server/modules/portal/portal.service.ts b/server/modules/portal/portal.service.ts
+index d3a49afb..875fed50 100644
+--- a/server/modules/portal/portal.service.ts
++++ b/server/modules/portal/portal.service.ts
+@@ -1,6 +1,6 @@
+ import { BadRequestException, Inject, Injectable, Logger } from '@nestjs/common';
+ import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
+-import { eq } from 'drizzle-orm';
++import { eq, sql } from 'drizzle-orm';
+ import { appSettings, patientMaster } from '@server/database/schema';
+ import { MailService } from '../mail/mail.service';
+ 
+@@ -43,12 +43,18 @@ export interface PortalConsultThread {
+   updatedAt?: string;
+   reply?: string;
+   messages: PortalConsultMessage[];
++  /** 医生拒诊：拒诊时间、原因、退款状态 */
++  rejectedAt?: string;
++  rejectReason?: string;
++  refundStatus?: string;
+ }
+ 
+ const STORAGE_KEY = 'portal_service_requests';
+ const CONSULT_KEY = 'portal_consult_threads';
+ 
+ const PORTAL_NOTIFY_ACCOUNT_KEY = 'patient_portal_accounts';
++/** 最近一次「医生回复邮件」发送结果，按患者归档，供门诊工作站展示 */
++const PORTAL_NOTIFY_STATUS_KEY = 'portal_reply_notify_status';
+ const PORTAL_PUBLIC_BASE =
+   process.env.APP_BASE_URL || 'https://4m9azbudyy6c0.doubaoapps.com/app/app_17g2wq2fxk3';
+ 
+@@ -105,6 +111,31 @@ export class PortalService {
+     return '';
+   }
+ 
++  /** 备用通知邮箱：患者没登记邮箱时，至少让院方邮箱收到一封，避免「回复了但没人知道」 */
++  private static readonly FALLBACK_NOTIFY_EMAIL = 'nailongguodyrmyy@163.com';
++
++  private async resolveFallbackNotifyEmail(): Promise<string> {
++    try {
++      const [row] = await this.db
++        .select()
++        .from(appSettings)
++        .where(eq(appSettings.settingKey, 'portal_reply_notify_fallback_email'))
++        .limit(1);
++      const value = String(row?.settingValue || '').trim();
++      if (value) return value;
++    } catch {
++      /* 读不到就走默认 */
++    }
++    return PortalService.FALLBACK_NOTIFY_EMAIL;
++  }
++
++  /** 对外查询：这条会话回复后邮件会发到哪个邮箱（门诊工作站展示给医生看） */
++  async getReplyNotifyEmail(params: { patientNo?: string; patientName?: string }): Promise<{ email: string; fallback: boolean }> {
++    const email = await this.resolveNotifyEmail(params);
++    if (email) return { email, fallback: false };
++    return { email: await this.resolveFallbackNotifyEmail(), fallback: true };
++  }
++
+   private buildReplyEmailHtml(params: {
+     patientName: string;
+     doctorName: string;
+@@ -126,8 +157,8 @@ export class PortalService {
+     return `
+       <div style="font-family: Arial, 'Microsoft YaHei', sans-serif; max-width: 580px; margin: 0 auto; color: #222; font-size: 14px; line-height: 1.9;">
+         <div style="border-bottom: 2px solid #1fac93; padding-bottom: 10px; margin-bottom: 18px;">
+-          <div style="font-size: 17px; font-weight: bold;">奶龙国奶蛙市第一人民医院</div>
+-          <div style="font-size: 11px; color: #888; letter-spacing: 1px;">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>
++          <div style="font-size: 17px; font-weight: bold; letter-spacing: 5px;">奶龙国奶蛙市第一人民医院</div>
++          <div style="font-size: 9px; color: #888; letter-spacing: 0.6px; white-space: nowrap;">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>
+         </div>
+         <p>${safeName}，您好：</p>
+         <p>您在<b>${sceneText}</b>中提交的「${safeSubject}」，<b>${safeDoctor}</b> 已回复，请及时查看消息。</p>
+@@ -158,7 +189,8 @@ export class PortalService {
+         patientNo: params.patientNo,
+         patientName: params.patientName,
+       });
+-      if (!to) {
++      const target = to || (await this.resolveFallbackNotifyEmail());
++      if (!target) {
+         this.logger.warn(`医生回复邮件未发送：患者「${params.patientName || '-'}」未登记邮箱`);
+         return;
+       }
+@@ -167,7 +199,7 @@ export class PortalService {
+           ? `【医生回复】${params.doctorName || '接诊医生'} 已回复您的图文咨询`
+           : `【医生回复】您的在线留言已有回复`;
+       const result = await this.mailService.sendRawHtmlEmail({
+-        to,
++        to: target,
+         subject,
+         html: this.buildReplyEmailHtml({
+           patientName: String(params.patientName || ''),
+@@ -178,13 +210,59 @@ export class PortalService {
+         }),
+       });
+       if (!result.success) {
+-        this.logger.warn(`医生回复邮件发送失败(${to}): ${result.error || '未知错误'}`);
++        this.logger.warn(`医生回复邮件发送失败(${target}): ${result.error || '未知错误'}`);
+       }
++      await this.recordNotifyResult(params, { to: target, ok: result.success, error: result.error || '' });
+     } catch (err) {
+       this.logger.warn(`医生回复邮件通知异常: ${err instanceof Error ? err.message : String(err)}`);
+     }
+   }
+ 
++  /** 归档最近一次邮件发送结果（每个患者只留一条） */
++  private async recordNotifyResult(
++    params: { patientNo?: string; patientName?: string },
++    result: { to: string; ok: boolean; error?: string },
++  ): Promise<void> {
++    try {
++      const list = await this.readStore<{
++        key: string;
++        to: string;
++        ok: boolean;
++        error?: string;
++        at: string;
++      }>(PORTAL_NOTIFY_STATUS_KEY);
++      const key = String(params.patientNo || '').trim() || String(params.patientName || '').trim();
++      if (!key) return;
++      const next = list.filter((item) => item.key !== key);
++      next.unshift({ key, to: result.to, ok: result.ok, error: result.error || '', at: new Date().toISOString() });
++      await this.writeStore(PORTAL_NOTIFY_STATUS_KEY, next.slice(0, 300));
++    } catch (err) {
++      this.logger.warn(`记录邮件通知结果失败: ${err instanceof Error ? err.message : String(err)}`);
++    }
++  }
++
++  /** 门诊工作站展示：会发给谁 + 邮件服务状态 + 最近一次发送结果 */
++  async getNotifyStatus(params: { patientNo?: string; patientName?: string }): Promise<{
++    email: string;
++    fallback: boolean;
++    smtpConfigured: boolean;
++    last: { to: string; ok: boolean; error?: string; at: string } | null;
++  }> {
++    const email = await this.resolveNotifyEmail({ patientNo: params.patientNo, patientName: params.patientName });
++    const target = email || (await this.resolveFallbackNotifyEmail());
++    const status = this.mailService.getSmtpConfigStatus();
++    let last: { to: string; ok: boolean; error?: string; at: string } | null = null;
++    try {
++      const list = await this.readStore<{ key: string; to: string; ok: boolean; error?: string; at: string }>(PORTAL_NOTIFY_STATUS_KEY);
++      const key = String(params.patientNo || '').trim() || String(params.patientName || '').trim();
++      const hit = list.find((item) => item.key === key);
++      if (hit) last = { to: hit.to, ok: hit.ok, error: hit.error, at: hit.at };
++    } catch {
++      /* 读不到就没有历史记录 */
++    }
++    return { email: target, fallback: !email, smtpConfigured: Boolean(status.configured), last };
++  }
++
+   private async readAll(): Promise<PortalServiceRequestRecord[]> {
+     const [row] = await this.db
+       .select()
+@@ -433,4 +511,179 @@ export class PortalService {
+     }
+     return next;
+   }
++
++  /* ============ 拒诊患者：退号退费 + 邮件告知 ============ */
++
++  /** 拒诊邮件：说明拒诊原因、退费到账方式，附患者端入口 */
++  private buildRejectEmailHtml(params: {
++    patientName: string;
++    doctorName: string;
++    subject: string;
++    reason: string;
++    refundText: string;
++  }): string {
++    const link = `${PORTAL_PUBLIC_BASE}/patient`;
++    const safeName = (params.patientName || '您好').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
++    const safeDoctor = (params.doctorName || '接诊医生').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
++    const safeSubject = (params.subject || '图文咨询').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
++    const safeReason = (params.reason || '不符合线上接诊条件').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\n/g, '<br />');
++    const safeRefund = (params.refundText || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
++    return `
++      <div style="font-family: Arial, 'Microsoft YaHei', sans-serif; max-width: 580px; margin: 0 auto; color: #222; font-size: 14px; line-height: 1.9;">
++        <div style="border-bottom: 2px solid #1fac93; padding-bottom: 10px; margin-bottom: 18px;">
++          <div style="font-size: 17px; font-weight: bold; letter-spacing: 5px;">奶龙国奶蛙市第一人民医院</div>
++          <div style="font-size: 9px; color: #888; letter-spacing: 0.6px; white-space: nowrap;">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>
++        </div>
++        <p>${safeName}，您好：</p>
++        <p>您在<b>图文咨询</b>中提交的「${safeSubject}」，经 <b>${safeDoctor}</b> 评估后<b>暂不适合线上接诊</b>，本次咨询已由医生拒诊，挂号费用<b>全额退回</b>。</p>
++        <div style="background: #fff7f5; border-left: 4px solid #e0734f; padding: 12px 14px; margin: 14px 0; border-radius: 4px;">
++          <div style="font-size: 12px; color: #8a6a60; margin-bottom: 6px;">拒诊原因</div>
++          <div style="font-size: 14px; color: #1a1a1a;">${safeReason}</div>
++        </div>
++        <div style="background: #f5fbf9; border-left: 4px solid #1fac93; padding: 12px 14px; margin: 14px 0; border-radius: 4px;">
++          <div style="font-size: 12px; color: #6b7c76; margin-bottom: 6px;">退款说明</div>
++          <div style="font-size: 14px; color: #1a1a1a;">${safeRefund}</div>
++        </div>
++        <p>如病情需要，请到院现场就诊或重新预约挂号；如有疑问可在患者端「在线咨询」留言。</p>
++        <p style="margin: 22px 0;">
++          <a href="${link}" style="display: inline-block; background: #1fac93; color: #fff; text-decoration: none; padding: 10px 22px; border-radius: 6px; font-size: 14px;">进入患者端查看</a>
++        </p>
++        <p style="font-size: 12px; color: #888;">若按钮无法点击，请复制链接在浏览器打开：<br />${link}</p>
++        <p style="font-size: 12px; color: #888; margin-top: 18px;">本邮件由系统自动发送，请勿直接回复。</p>
++      </div>
++    `;
++  }
++
++  /** 找到该患者待就诊的挂号记录（优先同名+同科室/同医生，取最新一条） */
++  private async findRegistrationForRefund(params: {
++    patientNo?: string;
++    patientName?: string;
++    dept?: string;
++    doctorName?: string;
++  }): Promise<Record<string, unknown> | null> {
++    const rows = await this.db
++      .select({ settingKey: appSettings.settingKey, settingValue: appSettings.settingValue })
++      .from(appSettings)
++      .where(sql`${appSettings.settingKey} LIKE ${'his_registration:%'}`);
++    const name = String(params.patientName || '').trim();
++    const no = String(params.patientNo || '').trim();
++    const candidates = rows
++      .map((row) => {
++        try {
++          return { key: row.settingKey, record: JSON.parse(row.settingValue) as Record<string, unknown> };
++        } catch {
++          return null;
++        }
++      })
++      .filter((item): item is { key: string; record: Record<string, unknown> } => Boolean(item))
++      .filter((item) => {
++        const st = String(item.record.status ?? '');
++        if (!['已挂号', '待就诊', '待支付'].includes(st)) return false;
++        const rNo = String(item.record.patientNo ?? '').trim();
++        const rName = String(item.record.patientName ?? '').trim();
++        if (no && rNo) return rNo === no;
++        return Boolean(name) && rName === name;
++      })
++      .sort((a, b) => String(b.record.regTime ?? '').localeCompare(String(a.record.regTime ?? '')));
++    if (candidates.length === 0) return null;
++    const dept = String(params.dept || '').trim();
++    const doctor = String(params.doctorName || '').trim();
++    const sameDept = candidates.find((item) => (!dept || String(item.record.department ?? '') === dept) && (!doctor || String(item.record.doctor ?? '') === doctor));
++    const picked = sameDept || candidates[0];
++    return { ...picked.record, __settingKey: picked.key };
++  }
++
++  /** 医生拒诊：会话置为已拒诊、退号退费、邮件告知患者 */
++  async rejectConsultThread(
++    id: string,
++    dto: { reason?: string; doctorName?: string; refundFee?: boolean } = {},
++  ): Promise<{ thread: PortalConsultThread | null; refunded: boolean; fee: number; regNo: string }> {
++    const list = await this.readStore<PortalConsultThread>(CONSULT_KEY);
++    const idx = list.findIndex((item) => String(item.id) === String(id));
++    if (idx < 0) return { thread: null, refunded: false, fee: 0, regNo: '' };
++    const current = list[idx];
++    const at = new Date().toISOString();
++    const reason = String(dto.reason || '').trim() || '经医生评估，本次线上图文咨询暂不适合接诊，建议到院现场就诊';
++    const doctorName = String(dto.doctorName || current.doctorName || '').trim();
++
++    /* 退号退费：把对应的挂号记录置为已退号，并记录退款时间与原因 */
++    let fee = 0;
++    let regNo = '';
++    let refunded = false;
++    if (dto.refundFee !== false) {
++      const reg = await this.findRegistrationForRefund({
++        patientNo: current.patientNo,
++        patientName: current.patientName,
++        dept: current.dept,
++        doctorName,
++      });
++      if (reg) {
++        const key = String(reg.__settingKey || '');
++        const record: Record<string, unknown> = { ...reg };
++        delete record.__settingKey;
++        fee = Number(record.fee ?? record.regFee ?? record.amount ?? 0) || 0;
++        regNo = String(record.regNo ?? '');
++        record.status = '已退号';
++        record.refundedAt = at;
++        record.refundReason = reason;
++        record.refundAmount = fee;
++        record.refundSource = '医生拒诊';
++        if (key) {
++          await this.db
++            .update(appSettings)
++            .set({ settingValue: JSON.stringify(record) })
++            .where(eq(appSettings.settingKey, key));
++          refunded = true;
++        }
++      }
++    }
++
++    const refundText = refunded
++      ? `本次挂号费 ¥${fee.toFixed(2)}（挂号单 ${regNo}）已全额退回原支付渠道，通常 1-3 个工作日到账。`
++      : '本次未查询到待退费挂号记录；如已缴费，请联系挂号处核对后退回。';
++    const messages = Array.isArray(current.messages) ? current.messages.slice() : [];
++    messages.push({
++      id: `msg_${Date.now()}_${messages.length + 1}`,
++      sender: 'doctor',
++      senderName: doctorName || '接诊医生',
++      text: `【拒诊通知】${reason}
++${refundText}`,
++      at,
++    });
++    const next: PortalConsultThread = {
++      ...current,
++      messages,
++      updatedAt: at,
++      status: '已拒诊',
++      rejectedAt: at,
++      rejectReason: reason,
++      refundStatus: refunded ? '已退费' : '未退费',
++    };
++    list[idx] = next;
++    await this.writeStore(CONSULT_KEY, list);
++
++    /* 邮件告知患者：拒诊原因 + 退款说明 */
++    try {
++      const to = (await this.resolveNotifyEmail({ patientNo: next.patientNo, patientName: next.patientName }))
++        || (await this.resolveFallbackNotifyEmail());
++      if (to) {
++        const result = await this.mailService.sendRawHtmlEmail({
++          to,
++          subject: `【拒诊通知】${doctorName || '接诊医生'} 未接诊您的图文咨询，挂号费已退回`,
++          html: this.buildRejectEmailHtml({
++            patientName: String(next.patientName || ''),
++            doctorName,
++            subject: String(next.subject || '图文咨询'),
++            reason,
++            refundText,
++          }),
++        });
++        if (!result.success) this.logger.warn(`拒诊邮件发送失败(${to}): ${result.error || '未知错误'}`);
++        await this.recordNotifyResult({ patientNo: next.patientNo, patientName: next.patientName }, { to, ok: result.success, error: result.error || '' });
++      }
++    } catch (err) {
++      this.logger.warn(`拒诊邮件通知异常: ${err instanceof Error ? err.message : String(err)}`);
++    }
++    return { thread: next, refunded, fee, regNo };
++  }
+ }
