@@ -13889,6 +13889,10 @@ a:focus-visible {
 
 /* local-fixups: shadcn 语义边框色（本地静态编译补丁） */
 :root { --input: hsl(220 14% 89%); --border: hsl(220 14% 89%); }
+@layer base {
+  /* v3 口径：未显式指定颜色的 border 工具类用浅灰，避免回落到 currentColor（黑框） */
+  *, ::after, ::before, ::backdrop, ::file-selector-button { border-color: hsl(220 14% 89%); }
+}
 @layer utilities {
   .border-input { border-color: var(--input); }
   .border-border { border-color: var(--border); }

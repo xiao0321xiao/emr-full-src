@@ -433,19 +433,24 @@ export class PortalService {
   }
 
   /** 挂号端账号被「图文咨询永久拒诊」后，任何入口都不再放行图文咨询 */
-  private async assertConsultAllowed(dto: { patientName?: string; patientNo?: string; phone?: string }): Promise<void> {
+  private async assertConsultAllowed(dto: { patientName?: string; patientNo?: string; phone?: string; patientId?: string; accountId?: string; idCard?: string }): Promise<void> {
     const accounts = await this.readStore<Record<string, unknown>>(PORTAL_NOTIFY_ACCOUNT_KEY);
     const no = String(dto.patientNo || '').trim().toUpperCase();
     const phone = String(dto.phone || '').trim();
-    const name = String(dto.patientName || '').trim();
-    if (!no && !phone && !name) return;
-    /* 三个字段任意命中即视为同一账号：原来只在“两者都为空”时才比姓名，
-       病人档案号格式一变就漏判，导致被永久拒诊的账号还能提交咨询 */
+    const name = String(dto.patientName || '').trim().replace(/\s+/g, '');
+    const patientId = String(dto.patientId || '').trim();
+    const accountId = String(dto.accountId || '').trim();
+    const idCard = String(dto.idCard || '').trim().toUpperCase();
+    if (!no && !phone && !name && !patientId && !idCard) return;
+    /* 任意身份字段命中即视为同一账号：账号ID / 患者主档ID / 身份证 / 就诊卡号 / 手机 / 姓名 */
     const hit = accounts.find((item) => {
       if (!item) return false;
+      if (accountId && String(item.id || '') === accountId) return true;
+      if (patientId && String(item.patientId || '') === patientId) return true;
+      if (idCard && String(item.idCard || '').trim().toUpperCase() === idCard) return true;
       if (no && String(item.patientNo || '').trim().toUpperCase() === no) return true;
       if (phone && String(item.phone || '').trim() === phone) return true;
-      if (name && String(item.name || '').trim() === name) return true;
+      if (name && String(item.name || '').trim().replace(/\s+/g, '') === name) return true;
       return false;
     });
     if (hit && hit.consultBlocked) {

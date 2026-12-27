@@ -673,7 +673,9 @@ function padInfoCell(text: string, units: number): string {
 }
 
 function canvasInfoLine(cells: Array<[string, string]>): string {
-  const COL_UNITS = 18; /* 12.5px 字号下一个全角字=2 units，18 units ≈ 9 个全角字宽 */
+  /* 12.5px 字号下一个全角字=2 units；按整页可用宽度平均分成三列，
+     让姓名/性别/年龄（或登记号/科室/日期）分散铺满整行，不再挤在左侧 */
+  const COL_UNITS = 36;
   const labels = cells.map(([label, value]) => `${label}：${value || ''}`);
   const rows: string[] = [];
   for (let i = 0; i < labels.length; i += 3) {
