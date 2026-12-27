@@ -12381,9 +12381,9 @@ export const docTemplates: DocTemplate[] = [
       const TALK_SIZE = { size: 16 };
       const TALK_BOLD = { size: 16, bold: true };
       const TALK_BLANK = '\n';
-      const main: any[] = [
+      const mainRaw: any[] = [
         { type: 'image', value: HOSPITAL_HEADER_SRC, width: 540, height: 67 },
-        { value: '\n入院医患谈话记录\n', style: { size: 16, rowFlex: 'center' } },
+        { value: '\n入院医患谈话记录\n', style: { size: 20, bold: true, rowFlex: 'center' } },
         { value: '姓名：　　　　　　　　　　性别：　　　　　　　　年龄：\n', style: TALK_SIZE },
         { value: '住院号：　　　　　　　　　病区：　　　　　　　　床号：\n', style: TALK_SIZE },
         { type: 'image', value: DOC_RULE_SRC, width: 680, height: 2 },
@@ -12405,6 +12405,11 @@ export const docTemplates: DocTemplate[] = [
         { value: TALK_BLANK, style: TALK_SIZE },
         { value: TALK_BLANK, style: TALK_SIZE },
       ];
+      const main = mainRaw.map((el: any) => {
+        if (el.type === 'image') return el;
+        const { style, ...rest } = el;
+        return { color: 'rgb(0, 0, 0)', italic: false, ...(style || {}), ...rest };
+      });
       return '<!--CDEJSON:' + toB64(JSON.stringify({ header: [], main, footer: [], graffiti: [] })) + '-->';
     })(),
 
