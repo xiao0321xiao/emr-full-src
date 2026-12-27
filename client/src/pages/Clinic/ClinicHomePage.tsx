@@ -13,6 +13,7 @@ import {
 import { fetchPatients, addPatient } from '@client/src/store/patientStore';
 import type { Patient } from '@client/src/store/patientStore';
 import * as hisApi from '@client/src/api/his';
+import { listPortalAccounts } from '@client/src/api/patientPortal';
 
 const ClinicHomePage = () => {
   const navigate = useNavigate();
@@ -201,6 +202,40 @@ const ClinicHomePage = () => {
       } catch (err) {
         logger.warn('加载住院患者失败', err);
       }
+      try {
+        /* 患者端自助注册账号单独存在账号表里，不在患者主档，必须并进来才会出现在「自建账号」分类 */
+        const res = await listPortalAccounts();
+        for (const acc of res.items || []) {
+          const info = acc.patient || null;
+          const patientNo = String(acc.patientNo || info?.patientNo || '');
+          const name = String(info?.name || acc.name || '');
+          if (!name) continue;
+          const key = patientNo ? `portal#${patientNo}` : `portal#${acc.id}`;
+          if (merged.has(key)) continue;
+          /* 主档里已经有同一个卡号的，不再重复列一遍 */
+          if (patientNo && [...merged.values()].some((p) => String(p.patientNo || '') === patientNo)) continue;
+          merged.set(key, {
+            id: acc.patientId || `portal-${acc.id}`,
+            patientNo,
+            outpatientNo: patientNo,
+            name,
+            gender: (info?.gender as Patient['gender']) || (acc.gender as Patient['gender']) || '男',
+            age: info?.age != null ? String(info.age) : (acc.age != null ? String(acc.age) : ''),
+            phone: info?.phone || '',
+            idCard: info?.idCard || '',
+            address: '',
+            department: info?.department || '互联网医院',
+            bedNo: info?.bedNo,
+            inpatientNo: info?.inpatientNo,
+            diagnosis: '',
+            patientType: '门诊',
+            status: acc.status === 'disabled' ? 'disabled' : 'active',
+            isPortalAccount: true,
+          } as unknown as Patient);
+        }
+      } catch (err) {
+        logger.warn('加载患者端自建账号失败', err);
+      }
       allLoadedRef.current = true;
       const all = [...merged.values()];
       setAllPatients(all);
@@ -226,8 +261,10 @@ const ClinicHomePage = () => {
     Boolean((p as Patient & { bedNo?: string }).bedNo) ||
     Boolean((p as Patient & { admissionDate?: string }).admissionDate);
 
-  /** 患者端自助注册的账号：就诊卡号 LEKE 开头（见 patient-portal.service 发卡规则） */
-  const isPortalAccount = (p: Patient) => /^LEKE/i.test(String(p.patientNo || ''));
+  /** 患者端自助注册的账号：账号表带标记，或就诊卡号 LEKE 开头（兼容历史数据） */
+  const isPortalAccount = (p: Patient) =>
+    Boolean((p as Patient & { isPortalAccount?: boolean }).isPortalAccount)
+    || /^LEKE/i.test(String(p.patientNo || ''));
 
   /** 已办理出院：主档 discharged 或已有出院日期 */
   const isDischargedPatient = (p: Patient) => {
