@@ -12378,34 +12378,36 @@ export const docTemplates: DocTemplate[] = [
        患者意见加粗；姓名/性别/年龄、住院号/病区/床号由 fillPatientInSnapshot 自动回填 */
     fixedHtml: (() => {
       const toB64 = (str: string) => btoa(encodeURIComponent(str));
-      const TALK_INLINE = (value: string, extra: Record<string, unknown> = {}) => ({ value, ...extra });
+      const TALK_SIZE = { size: 16 };
+      const TALK_BOLD = { size: 16, bold: true };
       const TALK_BLANK = '\n';
       const main: any[] = [
         { type: 'image', value: HOSPITAL_HEADER_SRC, width: 540, height: 67 },
         { value: '\n入院医患谈话记录\n', style: { size: 16, rowFlex: 'center' } },
-        TALK_INLINE('姓名：　　　　　　　　　　性别：　　　　　　　　年龄：\n'),
-        TALK_INLINE('住院号：　　　　　　　　　病区：　　　　　　　　床号：\n'),
+        { value: '姓名：　　　　　　　　　　性别：　　　　　　　　年龄：\n', style: TALK_SIZE },
+        { value: '住院号：　　　　　　　　　病区：　　　　　　　　床号：\n', style: TALK_SIZE },
         { type: 'image', value: DOC_RULE_SRC, width: 680, height: 2 },
-        TALK_INLINE('\n　　一、入院初步诊断：\n'),
-        TALK_INLINE(TALK_BLANK),
-        TALK_INLINE('　　二、初步诊疗计划：\n'),
-        TALK_INLINE(TALK_BLANK),
-        TALK_INLINE('　　三、住院期间病情的几种可能变化：\n'),
-        TALK_INLINE('好转，加重等。\n'),
-        TALK_INLINE('四、限于医疗技术水平发展现状，目前还有许多疾病是医务人员难以解决或无法治愈的，即使医务人员尽了最大的努力，治疗效果未必令人满意。因此，不论治疗结果如何，都请相信和理解医院。若有疑虑，应谋求正常途径协商解决或通过法律手段解决医疗争议，决不聚众闹事，不围攻医务人员，不妨碍医院的正常医疗秩序、其它病友的治疗。否则，将承担后果及法律责任。\n'),
-        TALK_INLINE(TALK_BLANK),
-        TALK_INLINE('患者或法定代理人意见：\n', { style: { bold: true } }),
-        TALK_INLINE(TALK_BLANK),
-        TALK_INLINE('　　我们已逐条详细阅读以上告知内容，并得到医师通俗、详细、具体、明确的解释，已充分清楚和理解以上各点，同意配合医院，接受诊断和治疗。\n'),
-        TALK_INLINE(TALK_BLANK),
-        TALK_INLINE('患者或法定代理人签字：　　　　　　　　医师签字：\n'),
-        TALK_INLINE('与患者本人关系：　　　　　　　　　　谈话地点：医生办公室\n'),
-        TALK_INLINE('　　　　年　　月　　日　　时　　分　　　　　　年　　月　　日　　时　　分\n'),
-        TALK_INLINE(TALK_BLANK),
-        TALK_INLINE(TALK_BLANK),
+        { value: '\n　　一、入院初步诊断：\n', style: TALK_BOLD },
+        { value: TALK_BLANK, style: TALK_SIZE },
+        { value: '　　二、初步诊疗计划：\n', style: TALK_BOLD },
+        { value: TALK_BLANK, style: TALK_SIZE },
+        { value: '　　三、住院期间病情的几种可能变化：\n', style: TALK_BOLD },
+        { value: '好转，加重等。\n', style: TALK_SIZE },
+        { value: '四、限于医疗技术水平发展现状，目前还有许多疾病是医务人员难以解决或无法治愈的，即使医务人员尽了最大的努力，治疗效果未必令人满意。因此，不论治疗结果如何，都请相信和理解医院。若有疑虑，应谋求正常途径协商解决或通过法律手段解决医疗争议，决不聚众闹事，不围攻医务人员，不妨碍医院的正常医疗秩序、其它病友的治疗。否则，将承担后果及法律责任。\n', style: TALK_SIZE },
+        { value: TALK_BLANK, style: TALK_SIZE },
+        { value: '患者或法定代理人意见：\n', style: TALK_BOLD },
+        { value: TALK_BLANK, style: TALK_SIZE },
+        { value: '　　我们已逐条详细阅读以上告知内容，并得到医师通俗、详细、具体、明确的解释，已充分清楚和理解以上各点，同意配合医院，接受诊断和治疗。\n', style: TALK_SIZE },
+        { value: TALK_BLANK, style: TALK_SIZE },
+        { value: '患者或法定代理人签字：　　　　　　　　医师签字：\n', style: TALK_SIZE },
+        { value: '与患者本人关系：　　　　　　　　　　　谈话地点：医生办公室\n', style: TALK_SIZE },
+        { value: '　　　　年　　月　　日　　时　　分　　　　　　　　　年　　月　　日　　时　　分\n', style: TALK_SIZE },
+        { value: TALK_BLANK, style: TALK_SIZE },
+        { value: TALK_BLANK, style: TALK_SIZE },
       ];
       return '<!--CDEJSON:' + toB64(JSON.stringify({ header: [], main, footer: [], graffiti: [] })) + '-->';
     })(),
+
 
   },
   /* 单页版：整册 16 页正文拆成 16 份独立文书，每份天然只占一页 A4，
