@@ -552,7 +552,7 @@ class CreateHospitalCertificateDto implements CreateHospitalCertificateRequest {
 
   @IsString()
   @IsOptional()
-  @IsIn(['normal', 'urgent'])
+  @IsIn(['normal', 'urgent', 'critical'])
   @MaxLength(20)
   condition?: 'normal' | 'urgent';
 
@@ -650,7 +650,7 @@ class UpdateHospitalCertificateDto implements UpdateHospitalCertificateRequest {
 
   @IsString()
   @IsOptional()
-  @IsIn(['normal', 'urgent'])
+  @IsIn(['normal', 'urgent', 'critical'])
   @MaxLength(20)
   condition?: 'normal' | 'urgent';
 
@@ -4356,3 +4356,4 @@ export class HisController {
     await this.hisService.getCurrentUser(token);
   }
 }
+
