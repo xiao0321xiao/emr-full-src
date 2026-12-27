@@ -212,7 +212,7 @@ export default function EmrAdmissionNotePage() {
   ${EMR_HEADER_CSS}
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 12px; }
   .print-title { color: #1e293b; }
-  .print-patient-bar { display: block; font-size: 13px; color: #000; padding: 4px 0 6px; line-height: 1.8; font-family: "SimSun", "宋体", serif; border-bottom: 1.5px solid #000; }
+  .print-patient-bar { display: block; font-size: 13px; color: #000; padding: 4px 0 6px; line-height: 1.8; font-family: "SimSun", "宋体", serif; border-bottom: none; }
   .print-info-row { display: flex; flex-wrap: wrap; align-items: center; }
   .print-info-row + .print-info-row { margin-top: 2px; }
   .print-patient-bar .print-info-item { display: inline-flex; align-items: center; white-space: nowrap; margin-right: 16px; font-size: 13px; line-height: 1.8; box-sizing: border-box; }
@@ -256,7 +256,7 @@ export default function EmrAdmissionNotePage() {
       { label: patientNoLabel, value: patientNo || '' },
       { label: '入院日期', value: admitDateStr || '' },
       { label: '出院日期', value: formatCnDateTimeFull(patient?.dischargeDate) || '' },
-    ], 6, true)}
+    ], 6)}
   </div>
   </td></tr></thead><tbody><tr><td class="print-repeat-body"><div class="print-body">
     <pre class="print-pre">${escapePrintHtml(content)}</pre>
