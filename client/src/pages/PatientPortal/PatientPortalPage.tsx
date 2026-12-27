@@ -46,7 +46,7 @@ import InternetHospitalPage from '@client/src/pages/PatientPortal/InternetHospit
 import PortalClinicRecords from '@client/src/pages/PatientPortal/PortalClinicRecords';
 import { loginPortalAccount, registerPortalAccount, sendRegisterCode, listPortalServiceRequests, createPortalServiceRequest, portalErrorMessage, listPortalAccountPatients, bindPortalPatient, getAccountSessionState } from '@client/src/api/patientPortal';
 import type { PortalAccount } from '@client/src/api/patientPortal';
-import { installPortalAccountGuard, notifyIfRestricted } from '@client/src/utils/portal-account-guard';
+import { blockIfPortalRestricted, installPortalAccountGuard, notifyIfRestricted } from '@client/src/utils/portal-account-guard';
 import { invalidateDoctorsCache, useDoctors } from '@client/src/hooks/useDoctors';
 import { loadPortalConfig } from '@client/src/data/patient-portal-config';
 import type { Doctor } from '@client/src/data/doctors';
@@ -2235,6 +2235,14 @@ export default function PatientPortalPage() {
     if (!patient) {
       setPickerOpen(true);
       setToast('请先选择就诊人');
+      return;
+    }
+    /* 挂号前先自查永久拒诊：命中直接弹窗，绝不往下发请求 */
+    if (await blockIfPortalRestricted('registration', {
+      patientName: patient.name,
+      patientNo: patient.patientNo,
+    })) {
+      setBookingOpen(false);
       return;
     }
     setSubmitting(true);
@@ -5182,7 +5190,15 @@ export default function PatientPortalPage() {
                   <button
                     key={slot.label}
                     type="button"
-                    onClick={() => { setSelectedSlot(slot.label); setBookingOpen(true); }}
+                    onClick={async () => {
+                      /* 点挂号先查永久拒诊：命中直接弹窗，连挂号确认页都不进 */
+                      if (await blockIfPortalRestricted('registration', {
+                        patientName: patient?.name || '',
+                        patientNo: patient?.patientNo || '',
+                      })) return;
+                      setSelectedSlot(slot.label);
+                      setBookingOpen(true);
+                    }}
                     className="flex h-[42px] w-full items-center justify-between border-b border-[#ededed] px-4 text-left active:bg-[#fafafa]"
                   >
                     <span className="text-[14px] text-[#222]">{text}</span>

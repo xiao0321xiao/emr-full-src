@@ -5,6 +5,7 @@
  * 命中后清空本地登录态，并在页面上盖一层不可穿透的弹窗，只提示「你的账号因违规已被停用」，其余功能一律不可用。
  */
 import { getAccountSessionState } from '@client/src/api/patientPortal';
+import { axiosForBackend } from '@lark-apaas/client-toolkit/utils/getAxiosForBackend';
 
 const OVERLAY_ID = 'portal-account-guard-overlay';
 let pollTimer: number | null = null;
@@ -228,6 +229,58 @@ export function notifyIfRestricted(error: unknown): boolean {
     showPortalRestrictedDialog(
       '你已被限制自助挂号',
       '该账号已被设为挂号永久拒诊，无法在线预约挂号。如需就诊，请携带证件到院现场挂号。',
+    );
+  }
+  return true;
+}
+
+export interface PortalRestriction {
+  consultBlocked: boolean;
+  registrationBlocked: boolean;
+  matched?: string;
+}
+
+/** 提交前自查：读服务端该账号的永久拒诊标记 */
+export async function fetchPortalRestriction(params: {
+  patientName?: string;
+  patientNo?: string;
+  phone?: string;
+  patientId?: string;
+  idCard?: string;
+}): Promise<PortalRestriction> {
+  try {
+    const res = await axiosForBackend.get('/api/portal/restriction', { params });
+    const data = (res?.data || {}) as { consultBlocked?: boolean; registrationBlocked?: boolean; matched?: string };
+    return {
+      consultBlocked: Boolean(data.consultBlocked),
+      registrationBlocked: Boolean(data.registrationBlocked),
+      matched: String(data.matched || ''),
+    };
+  } catch {
+    return { consultBlocked: false, registrationBlocked: false };
+  }
+}
+
+/**
+ * 提交前拦截：命中永久拒诊就弹窗并返回 true，调用方必须立刻 return，不发请求。
+ * 挂号、图文咨询都要先过这一关，避免「看起来提交成功了」的错觉。
+ */
+export async function blockIfPortalRestricted(
+  scope: 'consult' | 'registration',
+  params: { patientName?: string; patientNo?: string; phone?: string; patientId?: string; idCard?: string },
+): Promise<boolean> {
+  const info = await fetchPortalRestriction(params);
+  const blocked = scope === 'consult' ? info.consultBlocked : info.registrationBlocked;
+  if (!blocked) return false;
+  if (scope === 'consult') {
+    showPortalRestrictedDialog(
+      '你已被永久拒诊，提交失败',
+      '因违反医院规定，该账号已被永久拉黑，无法提交图文咨询（在线问诊）。',
+    );
+  } else {
+    showPortalRestrictedDialog(
+      '你已被永久拒诊，挂号失败',
+      '因违反医院规定，该账号已被永久拉黑，无法在线挂号。如需就诊，请携带证件到院现场办理。',
     );
   }
   return true;

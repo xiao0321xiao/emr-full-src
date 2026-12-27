@@ -12396,7 +12396,7 @@ export const docTemplates: DocTemplate[] = [
            这里插一个极矮的靠左空行把行切断，信息行才真正贴左边距 */
         { value: '\n', style: { size: 8, rowFlex: 'left' } },
         { value: '姓名：　　　　　　　　　　　性别：　　　　　　　　　　　年龄：\n', style: { size: 16, rowFlex: 'left' } },
-        { value: '住院号：　　　　　　　　　　病区：　　　　　　　　　　　床号：\n', style: { size: 16, rowFlex: 'left' } },
+        { value: '住院号：　　　　　　　　　　 病区：　　　　　　　　　　　床号：\n', style: { size: 16, rowFlex: 'left' } },
         { type: 'image', value: DOC_RULE_SRC, width: 680, height: 2, style: { rowFlex: 'center' } },
         { value: '\n　　一、入院初步诊断：\n', style: TALK_BOLD },
         { value: TALK_BLANK, style: TALK_SIZE },
