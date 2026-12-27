@@ -46,7 +46,7 @@ import InternetHospitalPage from '@client/src/pages/PatientPortal/InternetHospit
 import PortalClinicRecords from '@client/src/pages/PatientPortal/PortalClinicRecords';
 import { loginPortalAccount, registerPortalAccount, sendRegisterCode, listPortalServiceRequests, createPortalServiceRequest, portalErrorMessage, listPortalAccountPatients, bindPortalPatient, getAccountSessionState } from '@client/src/api/patientPortal';
 import type { PortalAccount } from '@client/src/api/patientPortal';
-import { installPortalAccountGuard } from '@client/src/utils/portal-account-guard';
+import { installPortalAccountGuard, notifyIfRestricted } from '@client/src/utils/portal-account-guard';
 import { invalidateDoctorsCache, useDoctors } from '@client/src/hooks/useDoctors';
 import { loadPortalConfig } from '@client/src/data/patient-portal-config';
 import type { Doctor } from '@client/src/data/doctors';
@@ -2262,6 +2262,11 @@ export default function PatientPortalPage() {
       setBookingOpen(false);
       setView('payment');
     } catch (error) {
+      /* 账号被「挂号永久拒诊」：服务端返回 403，直接弹「你已被限制自助挂号」 */
+      if (notifyIfRestricted(error)) {
+        setBookingOpen(false);
+        return;
+      }
       const message = portalErrorMessage(error, '挂号失败，请稍后重试');
       setToast(message || '挂号失败，请稍后重试');
     } finally {
