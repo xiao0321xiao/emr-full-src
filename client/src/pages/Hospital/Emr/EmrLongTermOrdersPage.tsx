@@ -380,21 +380,21 @@ export default function EmrLongTermOrdersPage() {
           if (order.frequency) detailParts.push(escapeHtml(order.frequency));
           const contentLines: string[] = [];
           contentLines.push(`<div style="font-weight:bold;">${escapeHtml(order.content)}</div>`);
-          if (detailParts.length > 0) contentLines.push(`<div style="font-size:12px;color:#64748b;">${detailParts.join('　')}</div>`);
-          contentLines.push(`<div style="font-size:11px;color:#64748b;">${categoryCn}</div>`);
-          if (order.remark) contentLines.push(`<div style="font-size:11px;color:#64748b;">${escapeHtml(order.remark)}</div>`);
+          if (detailParts.length > 0) contentLines.push(`<div style="font-size:10px;color:#64748b;">${detailParts.join('　')}</div>`);
+          contentLines.push(`<div style="font-size:9px;color:#64748b;">${categoryCn}</div>`);
+          if (order.remark) contentLines.push(`<div style="font-size:9px;color:#64748b;">${escapeHtml(order.remark)}</div>`);
           const docSigUrl = order.doctorName ? getDoctorSignature(order.doctorName) : '';
           const nurseSigUrl = order.nurseSignatureUrl || '';
           const sigCell = (name?: string) => `
-                <div style="display:flex;align-items:flex-end;justify-content:center;min-height:30px;overflow:hidden;">
-                  ${docSigUrl && name ? `<img src="${docSigUrl}" alt="签名" style="height:24px;width:auto;object-fit:contain;background:transparent;" />` : ''}
+                <div style="display:flex;align-items:flex-end;justify-content:center;min-height:16px;overflow:hidden;">
+                  ${docSigUrl && name ? `<img src="${docSigUrl}" alt="签名" style="height:16px;width:auto;object-fit:contain;background:transparent;" />` : ''}
                 </div>
-                <div style="font-size:11px;color:#64748b;text-align:center;margin-top:2px;">${name ? escapeHtml(name) : ''}</div>`;
+                <div style="font-size:9px;color:#64748b;text-align:center;margin-top:0;">${name ? escapeHtml(name) : ''}</div>`;
           const nurseSigCell = (name?: string) => `
-                <div style="display:flex;align-items:flex-end;justify-content:center;min-height:30px;overflow:hidden;">
-                  ${nurseSigUrl && name ? `<img src="${nurseSigUrl}" alt="护士签名" style="height:22px;width:auto;object-fit:contain;background:transparent;" />` : ''}
+                <div style="display:flex;align-items:flex-end;justify-content:center;min-height:16px;overflow:hidden;">
+                  ${nurseSigUrl && name ? `<img src="${nurseSigUrl}" alt="护士签名" style="height:15px;width:auto;object-fit:contain;background:transparent;" />` : ''}
                 </div>
-                <div style="font-size:11px;color:#64748b;text-align:center;margin-top:2px;">${name ? escapeHtml(name) : ''}</div>`;
+                <div style="font-size:9px;color:#64748b;text-align:center;margin-top:0;">${name ? escapeHtml(name) : ''}</div>`;
           return `
             <tr style="${rowStyle}">
               <td style="text-align:center;white-space:nowrap;">${startDate || '-'}</td>
@@ -415,20 +415,20 @@ export default function EmrLongTermOrdersPage() {
 <html><head><meta charset="utf-8">
 <title>长期医嘱单</title>
 <style>
-  @page { size: A4 landscape; margin: 12mm 10mm; }
-  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 13px; line-height: 1.6; color: #1a202c; margin: 0; padding: 0; }
+  @page { size: A4 landscape; margin: 8mm 8mm; }
+  body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.2; color: #1a202c; margin: 0; padding: 0; }
   .print-header { display: flex; align-items: center; justify-content: space-between; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 67px; height: 67px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 24px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
-  .print-hospital-en { font-size: 10px; color: #64748b; letter-spacing: 0.5px; margin-top: 2px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; font-weight: 500; }
-  .print-patient-info { text-align: right; font-size: 12px; color: #475569; line-height: 1.8; }
-  .print-title { text-align: center; font-size: 20px; font-weight: bold; color: #1e293b; margin: 4px 0 16px 0; letter-spacing: 0.15em; }
-  .print-patient-bar { font-size: 13px; padding: 8px 12px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 12px; white-space: normal; line-height: 1.9; }
+  .print-logo { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 17px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
+  .print-hospital-en { font-size: 8px; color: #64748b; letter-spacing: 0.5px; margin-top: 2px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; font-weight: 500; }
+  .print-patient-info { text-align: right; font-size: 10.5px; color: #475569; line-height: 1.3; }
+  .print-title { text-align: center; font-size: 15px; font-weight: bold; color: #1e293b; margin: 2px 0 5px 0; letter-spacing: 0.15em; }
+  .print-patient-bar { font-size: 10.5px; padding: 3px 6px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 4px; white-space: normal; line-height: 1.3; }
   .print-patient-bar > div { display: flex; flex-wrap: wrap; column-gap: 18px; row-gap: 2px; }
-  .print-table { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
-  .print-table th, .print-table td { border: 1px solid #000; padding: 5px 4px; text-align: left; vertical-align: middle; }
-  .print-table th { background: transparent; font-weight: bold; text-align: center; color: #000; white-space: nowrap; font-size: 11.5px; }
+  .print-table { width: 100%; border-collapse: collapse; font-size: 10px; table-layout: fixed; }
+  .print-table th, .print-table td { border: 1px solid #000; padding: 1.5px 3px; text-align: left; vertical-align: middle; }
+  .print-table th { background: transparent; font-weight: bold; text-align: center; color: #000; white-space: nowrap; font-size: 9.5px; }
   .print-table thead { display: table-header-group; }
   .print-table tbody { display: table-row-group; }
   .print-table tr { page-break-inside: avoid; break-inside: avoid; }
@@ -451,7 +451,7 @@ export default function EmrLongTermOrdersPage() {
       <div>${formatPatientLine({ department: patient?.department, bedNo: patient?.bedNo, patientNo: patient?.patientNo }, { escape: true })}</div>
     </div>
   </div>
-  <div style="width:100%;height:2px;background:#1f2937;margin:10px 0 16px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
+  <div style="width:100%;height:1.5px;background:#1f2937;margin:4px 0 5px;display:block;-webkit-print-color-adjust:exact;print-color-adjust:exact;"></div>
   <h1 class="print-title">长期医嘱单</h1>
   <div class="print-patient-bar">
     <div>

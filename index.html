@@ -8,14 +8,21 @@
   <link rel="icon" href="/favicon.png">
   <title>奶龙国奶蛙市第一人民医院</title>
   <script>
-    /* 医院系统固定浅色：平板/手机 WebView 的系统深色模式不再影响站点，
-       仅在用户显式保存过 dark 时才允许深色。 */
+    /* 医院系统固定浅色：平板/手机 WebView 的系统深色模式不得影响站点。
+       同时清掉本地残留的 dark/system 记录，避免旧设置把整站变黑。 */
     try {
-      if (localStorage.getItem('app-theme-mode') !== 'dark') {
+      if (localStorage.getItem('app-theme-mode') !== 'light') {
+        localStorage.setItem('app-theme-mode', 'light');
+      }
+      document.documentElement.classList.remove('dark');
+      document.documentElement.style.colorScheme = 'light';
+    } catch (e) { /* 隐私模式下忽略 */ }
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) {
         document.documentElement.classList.remove('dark');
         document.documentElement.style.colorScheme = 'light';
       }
-    } catch (e) { /* 隐私模式下忽略 */ }
+    });
     try {
       window.__platform__ = JSON.parse('{{{__platform__}}}');
     } catch (e) {

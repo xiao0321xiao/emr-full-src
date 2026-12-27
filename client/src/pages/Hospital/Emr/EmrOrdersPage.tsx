@@ -242,14 +242,21 @@ const ORDER_CATEGORIES = [
 ];
 
 /* 分类 key → 医嘱类型中文名（与 OrderItem.type 对齐） */
+/* 前端标签 key（drug/exam/lab…）与后端 orderCategory（examination/nursing…）都要能翻译，
+   否则后端返回的 examination 会落到兜底值，检查类医嘱被显示成「药品」。 */
 const CATEGORY_KEY_TO_LABEL: Record<string, string> = {
   drug: '药品',
+  medication: '药品',
   exam: '检查',
+  examination: '检查',
   lab: '检验',
+  laboratory: '检验',
   treatment: '治疗',
+  surgery: '手术',
   nursing: '护理',
   monitor: '监护',
   diet: '饮食',
+  other: '其他',
 };
 
 const TEMPLATE_CATEGORIES = [
@@ -273,7 +280,7 @@ const formatBackendDateTime = (value?: string | Date): string => {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 };
 
-const categoryLabel = (category?: string): string => CATEGORY_KEY_TO_LABEL[category || ''] || '药品';
+const categoryLabel = (category?: string): string => CATEGORY_KEY_TO_LABEL[category || ''] || '其他';
 
 const categoryToBackend = (label: string): CreateHisOrderRequest['orderCategory'] => {
   switch (label) {
@@ -284,6 +291,7 @@ const categoryToBackend = (label: string): CreateHisOrderRequest['orderCategory'
     case '检查':
     case '检验':
     case '量表': return 'examination';
+    case '其他': return 'monitor';
     default: return 'treatment';
   }
 };
