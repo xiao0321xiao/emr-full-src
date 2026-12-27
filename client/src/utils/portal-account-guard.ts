@@ -133,3 +133,102 @@ export function installPortalAccountGuard() {
     if (document.visibilityState === 'visible') void checkOnce();
   });
 }
+
+/* 永久拒诊（图文咨询 / 挂号）：不是封号，只是某项服务被限制。
+   命中 403 时弹一个不可穿透的提示层，讲清「你已被限制」以及去哪里办，再让用户自己关掉。 */
+const RESTRICT_OVERLAY_ID = 'portal-restricted-overlay';
+
+export function showPortalRestrictedDialog(title: string, desc: string) {
+  if (typeof document === 'undefined') return;
+  const exist = document.getElementById(RESTRICT_OVERLAY_ID);
+  if (exist) exist.remove();
+  const wrap = document.createElement('div');
+  wrap.id = RESTRICT_OVERLAY_ID;
+  wrap.setAttribute(
+    'style',
+    [
+      'position:fixed', 'inset:0', 'z-index:2147483600',
+      'background:rgba(15,23,42,0.55)', 'backdrop-filter:blur(2px)',
+      'display:flex', 'align-items:center', 'justify-content:center',
+      'padding:24px', 'font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif',
+    ].join(';'),
+  );
+  const card = document.createElement('div');
+  card.setAttribute(
+    'style',
+    [
+      'width:100%', 'max-width:340px', 'background:#fff', 'border-radius:16px',
+      'padding:26px 22px 18px', 'text-align:center', 'box-shadow:0 18px 50px rgba(0,0,0,0.22)',
+    ].join(';'),
+  );
+  const icon = document.createElement('div');
+  icon.textContent = '!';
+  icon.setAttribute(
+    'style',
+    [
+      'width:56px', 'height:56px', 'margin:0 auto 14px', 'border-radius:50%',
+      'background:#fee2e2', 'color:#dc2626', 'font-size:30px', 'font-weight:700',
+      'line-height:56px',
+    ].join(';'),
+  );
+  const titleEl = document.createElement('div');
+  titleEl.textContent = title;
+  titleEl.setAttribute('style', 'font-size:17px;font-weight:600;color:#111827;line-height:1.6;');
+  const descEl = document.createElement('div');
+  descEl.textContent = desc;
+  descEl.setAttribute('style', 'margin-top:10px;font-size:13px;color:#6b7280;line-height:1.8;text-align:left;');
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.textContent = '我知道了';
+  btn.setAttribute(
+    'style',
+    [
+      'margin-top:20px', 'width:100%', 'height:42px', 'border:none', 'border-radius:10px',
+      'background:#1fac93', 'color:#fff', 'font-size:15px', 'font-weight:600', 'cursor:pointer',
+    ].join(';'),
+  );
+  btn.onclick = () => wrap.remove();
+  wrap.onclick = (event) => { if (event.target === wrap) wrap.remove(); };
+  card.appendChild(icon);
+  card.appendChild(titleEl);
+  card.appendChild(descEl);
+  card.appendChild(btn);
+  wrap.appendChild(card);
+  document.body.appendChild(wrap);
+}
+
+/** 服务端 403 且属于永久拒诊：返回被限制的服务名，否则返回空串 */
+export function portalRestrictedScope(error: unknown): '' | 'consult' | 'registration' {
+  const status = Number((error as { status?: number; response?: { status?: number } })?.status
+    || (error as { response?: { status?: number } })?.response?.status
+    || 0);
+  const text = String(
+    (error as { response?: { data?: { error?: { message?: string }; message?: string } } })?.response?.data?.error?.message
+    || (error as { response?: { data?: { message?: string } } })?.response?.data?.message
+    || (error as Error)?.message
+    || '',
+  );
+  if (!/拒诊|限制/.test(text)) return '';
+  if (/图文咨询|在线问诊|咨询/.test(text)) return 'consult';
+  if (/挂号/.test(text)) return 'registration';
+  if (status === 403) return 'consult';
+  return '';
+}
+
+/** 统一弹「已被限制」提示；命中返回 true */
+export function notifyIfRestricted(error: unknown): boolean {
+  const scope = portalRestrictedScope(error);
+  if (!scope) return false;
+  if (scope === 'consult') {
+    showPortalRestrictedDialog(
+      '你已被限制使用在线问诊',
+      '该账号已被设为图文咨询永久拒诊，无法提交或继续在线问诊。如需恢复，请到医院门诊服务台或联系管理员办理。',
+    );
+  } else {
+    showPortalRestrictedDialog(
+      '你已被限制自助挂号',
+      '该账号已被设为挂号永久拒诊，无法在线预约挂号。如需就诊，请携带证件到院现场挂号。',
+    );
+  }
+  return true;
+}

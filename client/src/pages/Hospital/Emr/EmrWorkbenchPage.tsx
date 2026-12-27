@@ -89,7 +89,28 @@ import { generateCanvasDocumentHtml } from '@client/src/utils/doc-template-html'
    两处是给患方手写的空格，历史文书里曾被填入“我不同意”“由医院处置”这类选项文字，读入与打印时统一清掉，只留空线 */
 const stripConsentChoiceFillers = (html: string) => String(html)
     .replace(/经慎重考虑[，、,]?\s*(我不同意|我同意)\s*/g, '经慎重考虑，')
-    .replace(/人体废弃物\s*(由医院处置|自行处置)\s*/g, '人体废弃物 ');
+    .replace(/人体废弃物\s*(由医院处置|自行处置)\s*/g, '人体废弃物 ')
+    /* 编辑器存档里的内容在 <!--CDEJSON:base64--> 中，普通文本替换碰不到，
+       这里先解码、清掉历史填入的“我不同意/由医院处置”，再按原格式编码回去 */
+    .replace(/<!--CDEJSON:([A-Za-z0-9+/=]+)-->/g, (whole: string, b64: string) => {
+      try {
+        const text = decodeURIComponent(
+          Array.prototype.map
+            .call(atob(b64), (c: string) => `%${`00${c.charCodeAt(0).toString(16)}`.slice(-2)}`)
+            .join(''),
+        );
+        const cleaned = text
+          .replace(/经慎重考虑，我不同意/g, '经慎重考虑，')
+          .replace(/人体废弃物 由医院处置/g, '人体废弃物 ');
+        if (cleaned === text) return whole;
+        const reencoded = btoa(
+          encodeURIComponent(cleaned).replace(/%([0-9A-F]{2})/g, (_m, hex: string) => String.fromCharCode(parseInt(hex, 16))),
+        );
+        return `<!--CDEJSON:${reencoded}-->`;
+      } catch {
+        return whole;
+      }
+    });
 
 const preserveWhitespace = (html: string) =>  stripConsentChoiceFillers(String(html))
     .replace(/<span([^>]*?)style="([^"]*)"([^>]*)>([^<]*\n[^<]*)<\/span>/g, '<span$1style="$2;white-space:pre-wrap;"$3>$4</span>')

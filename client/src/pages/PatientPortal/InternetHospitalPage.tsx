@@ -40,6 +40,7 @@ import {
   sendConsultMessage,
   type ConsultThread,
 } from '@client/src/api/portalConsult';
+import { notifyIfRestricted } from '@client/src/utils/portal-account-guard';
 /* 首页图标全部取自患者端录屏截图裁切（720px 原图 1:1 裁出），保证图案与录屏一致 */
 import ihBanner from '@client/src/assets/patient-portal/ih/banner_manual.jpg';
 import ihPsychBanner from '@client/src/assets/patient-portal/ih/banner_psych.jpg';
@@ -689,7 +690,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     }
   }, []);
 
-  const submitConsult = (payload: { symptom: string; onset: string; past: string; family: string; allergy: string; appointmentDate?: string }) => {
+  const submitConsult = async (payload: { symptom: string; onset: string; past: string; family: string; allergy: string; appointmentDate?: string }) => {
     const record: ConsultRecord = {
       id: `IH${Date.now()}`,
       service,
@@ -700,26 +701,31 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       createdAt: new Date().toISOString(),
       appointmentDate: payload.appointmentDate || appointmentDate || undefined,
     };
-    saveConsultRecord(record);
-    setRecords(loadConsultRecords());
-    /* 同时建一条后端会话线程，门诊工作站的「图文咨询」里就能看到并回复 */
-    void createConsultThread({
-      patientName: patient?.name || '',
-      patientNo: patient?.patientNo || '',
-      phone: (patient as (IhPatient & { phone?: string }) | null)?.phone || '',
-      dept: activeDept,
-      service,
-      doctorName: activeDoctor?.name || '',
+    /* 先建后端会话线程：账号被「永久拒诊图文咨询」时服务端返回 403，
+       这里直接弹「你已被限制使用在线问诊」并中止提交，不再写入本机记录 */
+    try {
+      const thread = await createConsultThread({
+        patientName: patient?.name || '',
+        patientNo: patient?.patientNo || '',
+        phone: (patient as (IhPatient & { phone?: string }) | null)?.phone || '',
+        dept: activeDept,
+        service,
+        doctorName: activeDoctor?.name || '',
       subject: `${SERVICE_META[service]?.label || '图文咨询'} · ${activeDept}${appointmentDate ? ` · 预约 ${appointmentDate}` : ''}`,
-      symptom: payload.symptom,
-    }).then((thread) => {
+        symptom: payload.symptom,
+      });
       setThreads((prev) => [thread, ...prev.filter((item) => item.id !== thread.id)]);
+      saveConsultRecord(record);
       attachThreadToRecord(record.id, thread.id);
       setRecords(loadConsultRecords());
-    }).catch(() => {
-      /* 后端不可用时仍保留本机记录 */
-    });
-    setView('done');
+      setView('done');
+    } catch (error) {
+      if (notifyIfRestricted(error)) return;
+      /* 后端不可用时仍保留本机记录，门诊工作站下次同步会补上 */
+      saveConsultRecord(record);
+      setRecords(loadConsultRecords());
+      setView('done');
+    }
   };
 
   const goHome = () => {
@@ -1140,7 +1146,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
           target = created;
           setThreads((prev) => [created, ...prev.filter((item) => item.id !== created.id)]);
           attachThreadToRecord(record.id, created.id);
-        } catch {
+        } catch (error) {
+          if (notifyIfRestricted(error)) return;
           showToast('打开对话失败，请检查网络后重试');
           return;
         }
