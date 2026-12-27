@@ -433,6 +433,37 @@ function padToWidth(val: string, width: number): string {
   return out;
 }
 
+/* 信息栏里拉丁字母/数字在 16px 下比“半个全角”略宽，
+   纯按字符数补空格会累积几像素误差，导致第二、三列对不齐。
+   这里用真实字宽测量后按像素补齐（全角空格 16px、半角空格 ≈4.4px）。 */
+let measureCtx: CanvasRenderingContext2D | null = null;
+function measurePx(text: string): number {
+  if (typeof document === 'undefined') return textUnits(text) * 8;
+  if (!measureCtx) {
+    const c = document.createElement('canvas');
+    measureCtx = c.getContext('2d');
+  }
+  if (!measureCtx) return textUnits(text) * 8;
+  measureCtx.font = '16px "Microsoft YaHei", "PingFang SC", "SimSun", sans-serif';
+  return measureCtx.measureText(text).width;
+}
+
+function padToPx(val: string, targetPx: number): string {
+  let out = val;
+  let w = measurePx(val);
+  const fw = measurePx('\u3000');
+  const hw = measurePx(' ');
+  while (w + fw <= targetPx - 0.5) {
+    out += '\u3000';
+    w += fw;
+  }
+  while (w + hw <= targetPx - 0.5) {
+    out += ' ';
+    w += hw;
+  }
+  return out;
+}
+
 function fillPatientLine(text: string, values: Record<string, string>): string {
   /* 联系人姓名单独填，再连同“监护人/委托代理人姓名”一起打掩码，
      否则“姓名”规则会把患者本人姓名填进监护人、联系人栏 */
@@ -451,9 +482,16 @@ function fillPatientLine(text: string, values: Record<string, string>): string {
     if (!val) continue;
     /* 只处理“标签 + 冒号 + 两个以上空白”的信息栏写法，避免误改正文里的普通叙述 */
     const wide = new RegExp(`(${label}\\s*[：:])([ \\u3000\\u00a0]{2,})`);
-    out = out.replace(wide, (_m, head: string, blanks: string) =>
-      head + padToWidth(val, textUnits(blanks)) + (textUnits(val) >= textUnits(blanks) ? '\u3000' : ''),
-    );
+    out = out.replace(wide, (_m, head: string, blanks: string) => {
+      const blanksUnits = textUnits(blanks);
+      let padded = padToWidth(val, blanksUnits);
+      /* 拉丁字母/数字在 16px 下比“半个全角”宽约 0.4px，长档案号会把后面的列
+         顶偏几像素；此时把末尾一个全角空格换成两个半角空格，抵消这部分误差 */
+      if (/^[\x20-\x7E]{10,}$/.test(val) && padded.endsWith('\u3000')) {
+        padded = padded.slice(0, -1) + '  ';
+      }
+      return head + padded + (textUnits(val) >= blanksUnits ? '\u3000' : '');
+    });
     /* 标签后没有留白（本行到此结束）时，把值补在行尾 */
     const tail = new RegExp(`(${label}\\s*[：:])(?=\\n|$)`);
     out = out.replace(tail, (_m, head: string) => head + val);
