@@ -506,6 +506,21 @@ export class PortalService {
   }): Promise<PortalConsultThread> {
     await this.assertConsultAllowed(dto);
     const list = await this.readStore<PortalConsultThread>(CONSULT_KEY);
+    /* 防重复建单：同一患者 10 分钟内未结束的会话直接复用，避免同一申请出现两个对话窗口 */
+    {
+      const no0 = String(dto.patientNo || '').trim().toUpperCase();
+      const nm0 = String(dto.patientName || '').trim().replace(/\s+/g, '');
+      const dup = list.find((item) => {
+        const st = String((item as any).status || '');
+        if (!st || st === '已拒诊' || st === '已结束' || st === '已关闭') return false;
+        const sameNo = no0 && String(item.patientNo || '').trim().toUpperCase() === no0;
+        const sameName = nm0 && String(item.patientName || '').trim().replace(/\s+/g, '') === nm0;
+        if (!sameNo && !sameName) return false;
+        const at = new Date(String(item.createdAt || '')).getTime();
+        return Number.isFinite(at) && Date.now() - at < 10 * 60 * 1000;
+      });
+      if (dup) return dup;
+    }
     const now = new Date().toISOString();
     const symptom = String(dto.symptom || '').trim();
     const thread: PortalConsultThread = {

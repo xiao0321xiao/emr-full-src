@@ -827,7 +827,11 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     }
   }, []);
 
+  /* 防重复提交：连点/重复触发会各建一条会话，患者端就出现两个对话窗口 */
+  const consultSubmittingRef = useRef(false);
+
   const submitConsult = async (payload: { symptom: string; onset: string; past: string; family: string; allergy: string; appointmentDate?: string }) => {
+    if (consultSubmittingRef.current) return;
     const record: ConsultRecord = {
       id: `IH${Date.now()}`,
       service,
@@ -846,6 +850,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     })) return;
     /* 先建后端会话线程：账号被「永久拒诊图文咨询」时服务端返回 403，
        这里直接弹「你已被限制使用在线问诊」并中止提交，不再写入本机记录 */
+    consultSubmittingRef.current = true;
     try {
       const thread = await createConsultThread({
         patientName: patient?.name || '',
@@ -871,6 +876,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       saveConsultRecord(record);
       setRecords(loadConsultRecords());
       setView('done');
+    } finally {
+      consultSubmittingRef.current = false;
     }
   };
 

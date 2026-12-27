@@ -471,8 +471,15 @@ export default function OutpatientWorkstationPage() {
     return () => { cancelled = true; };
   }, [threadId, activeThread?.patientNo, activeThread?.patientName]);
 
+  /* 已拒诊 = 会话结束：患者、医生都不能再发消息 */
+  const threadClosed = /已拒诊/.test(String(activeThread?.status || ''));
+
   const sendChatReply = async () => {
     if (!activeThread) return;
+    if (threadClosed) {
+      toast.error('该对话已拒诊结束，医生也不能再发送消息');
+      return;
+    }
     const text = chatInput.trim();
     if (!text && chatImages.length === 0 && chatVideos.length === 0) {
       toast.error('请输入回复内容，或选择图片/视频');
@@ -1009,15 +1016,21 @@ export default function OutpatientWorkstationPage() {
                         ))}
                       </div>
                     ) : null}
+                    {threadClosed && (
+                      <div className="mb-2 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-[13px] text-rose-700">
+                        该患者本次图文咨询已被拒诊，会话已结束，双方均不能再发送消息。如需继续沟通，请让患者重新挂号发起咨询。
+                      </div>
+                    )}
                     <textarea
                       value={chatInput}
                       onChange={(event) => setChatInput(event.target.value)}
                       rows={3}
-                      placeholder="输入回复内容，患者端「就诊记录 → 线上问诊」实时可见（Ctrl+Enter 发送；也可直接发图片/视频）"
+                      disabled={threadClosed}
+                      placeholder={threadClosed ? '该对话已拒诊结束，不能再发送消息' : '输入回复内容，患者端「就诊记录 → 线上问诊」实时可见（Ctrl+Enter 发送；也可直接发图片/视频）'}
                       onKeyDown={(event) => {
                         if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') void sendChatReply();
                       }}
-                      className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13.5px] outline-none focus:border-teal-500"
+                      className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13.5px] outline-none focus:border-teal-500 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-400"
                     />
                     <div className="mt-2 flex items-center justify-end gap-2">
                       <div className="mr-auto flex items-center gap-2">
@@ -1059,8 +1072,8 @@ export default function OutpatientWorkstationPage() {
                       <button onClick={() => { setChatInput(''); setChatImages([]); setChatVideos([]); }} className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] text-slate-600 hover:border-slate-400">清空</button>
                       <button
                         onClick={() => void sendChatReply()}
-                        disabled={chatSending}
-                        className="flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-1.5 text-[13.5px] text-white hover:bg-teal-700 disabled:opacity-60"
+                        disabled={chatSending || threadClosed}
+                        className="flex items-center gap-1.5 rounded-lg bg-teal-600 px-4 py-1.5 text-[13.5px] text-white hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         {chatSending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}发送回复
                       </button>
