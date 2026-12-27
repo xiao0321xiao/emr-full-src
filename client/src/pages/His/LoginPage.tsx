@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { User, Lock, Eye, EyeOff, AlertCircle, ChevronRight, ShieldCheck } from 'lucide-react';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
@@ -32,6 +32,71 @@ function readRemembered(): RememberedLogin | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * 院名双行品牌区：中文院名定宽度，英文院名按实测宽度缩放到与中文名完全等长。
+ * 用实测而不是纯 CSS 两端对齐，是因为中文字号大于英文时英文自然宽度会撑大容器，
+ * 导致 text-align:justify 失效（末行没有可拉伸的空间）。
+ */
+function BrandTitles({
+  name,
+  en,
+  nameClassName,
+  enClassName,
+  enFontSize,
+  center = false,
+}: {
+  name: string;
+  en: string;
+  nameClassName: string;
+  enClassName: string;
+  enFontSize: number;
+  center?: boolean;
+}) {
+  const nameRef = useRef<HTMLDivElement | null>(null);
+  const enRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const fit = () => {
+      const nameEl = nameRef.current;
+      const enEl = enRef.current;
+      if (!nameEl || !enEl) return;
+      const target = nameEl.getBoundingClientRect().width;
+      if (!target) return;
+
+      enEl.style.whiteSpace = 'nowrap';
+      enEl.style.width = 'max-content';
+      enEl.style.letterSpacing = '0px';
+      enEl.style.fontSize = `${enFontSize}px`;
+      const natural = enEl.getBoundingClientRect().width;
+      if (!natural) return;
+
+      // 先把英文字号缩到恰好与中文名等宽，再用字间距补齐取整误差
+      const scaled = Math.max(enFontSize * 0.68, Math.min(enFontSize, (enFontSize * target) / natural));
+      enEl.style.fontSize = `${Math.round(scaled * 100) / 100}px`;
+      const natural2 = enEl.getBoundingClientRect().width;
+      const gaps = Math.max(1, en.trim().length - 1);
+      const spacing = (target - natural2) / gaps;
+      enEl.style.width = `${target}px`;
+      enEl.style.letterSpacing = `${Math.round(Math.max(0, spacing) * 1000) / 1000}px`;
+    };
+
+    fit();
+    const timer = window.setTimeout(fit, 120);
+    window.addEventListener('resize', fit);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('resize', fit);
+    };
+  }, [name, en, enFontSize]);
+
+  return (
+    <div className={center ? 'inline-block align-top text-center' : 'inline-block align-top'}>
+      <div ref={nameRef} className={nameClassName}>{name}</div>
+      <div ref={enRef} className={enClassName}>{en}</div>
+    </div>
+  );
 }
 
 export default function LoginPage() {
@@ -134,16 +199,14 @@ export default function LoginPage() {
           </div>
           <div className="min-w-0">
             <div className="flex items-center gap-x-2">
-              <div className="inline-block align-top">
-                <div className="whitespace-nowrap text-[15px] font-semibold leading-6 text-slate-900">{hospitalName}</div>
-                <div
-                  className="mt-0.5 w-full text-[9.5px] font-medium uppercase text-slate-400"
-                  style={{ textAlign: 'justify', textAlignLast: 'justify', letterSpacing: '0' }}
-                >
-                  {hospitalEnName}
-                </div>
-              </div>
-              <span className="rounded-md bg-blue-50 px-1.5 py-0.5 text-[11px] font-semibold tracking-[0.12em] text-blue-700">HIS 系统</span>
+              <BrandTitles
+                name={hospitalName}
+                en={hospitalEnName}
+                nameClassName="whitespace-nowrap text-[15px] font-semibold leading-6 text-slate-900"
+                enClassName="mt-0.5 text-[9.5px] font-medium uppercase text-slate-400"
+                enFontSize={9.5}
+              />
+              <span className="shrink-0 rounded-md bg-blue-50 px-1.5 py-0.5 text-[11px] font-semibold tracking-[0.12em] text-blue-700">HIS 系统</span>
             </div>
           </div>
         </div>
@@ -161,15 +224,14 @@ export default function LoginPage() {
               <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-white shadow-[0_10px_26px_-18px_rgba(15,42,74,0.5)] ring-1 ring-slate-200">
                 <Image src={nailongEmblem} alt="医院院徽" className="h-[52px] w-[52px] rounded-full object-cover" />
               </div>
-              <div className="inline-block max-w-full align-top">
-                <div className="whitespace-nowrap text-[17px] font-bold tracking-wide text-slate-900">{hospitalName}</div>
-                <div
-                  className="mt-1 w-full text-[10.5px] font-medium uppercase tracking-[0.06em] text-slate-500"
-                  style={{ textAlign: 'justify', textAlignLast: 'justify' }}
-                >
-                  {hospitalEnName}
-                </div>
-              </div>
+              <BrandTitles
+                center
+                name={hospitalName}
+                en={hospitalEnName}
+                nameClassName="whitespace-nowrap text-[17px] font-bold tracking-wide text-slate-900"
+                enClassName="mt-1 text-[10.5px] font-medium uppercase text-slate-500"
+                enFontSize={10.5}
+              />
               <h1 className="mt-4 text-[26px] font-bold tracking-tight text-slate-900">欢迎登录</h1>
               <p className="mt-2 text-[13px] leading-6 text-slate-500">请使用院内工号与密码登录 HIS 系统</p>
             </div>
