@@ -254,7 +254,7 @@ const LINE_H = 29.3; // 15px × 1.95
 const FOOT_H = 26;
 const HEAD_H = 118; // 院徽行 + 文书名
 const BAR_H = 34; // 姓名/病区/床号/住院号
-const INFO_H = 100; // 三行两列基本信息
+const INFO_H = 108; // 三行两列基本信息（2 列网格，3 行）
 const SIGN_H = 96; // 签名区 + 留白
 
 const FIRST_PAGE_LINES = Math.floor((A4_H - SHEET_PAD_Y * 2 - FOOT_H - HEAD_H - BAR_H - INFO_H) / LINE_H); // 25
@@ -692,7 +692,8 @@ export default function EmrDischargeRecordPage() {
     css.push('.dr-h-en{font-size:15px;margin-top:0;line-height:1.1;font-family:"Times New Roman",serif;text-align:justify;text-align-last:justify;width:100%;letter-spacing:.5px;}');
     css.push('.dr-title{text-align:center;font-size:21px;font-weight:700;letter-spacing:.1em;margin:10px 0 2mm;font-family:"SimHei","黑体",sans-serif;}');
     css.push('.dr-bar{font-size:15px;line-height:2;padding:0 0 1mm;border-bottom:1.5px solid #000;display:flex;justify-content:space-between;align-items:flex-end;gap:10mm;}');
-    css.push('.dr-info-grid{margin:2mm 0 2mm;font-size:15px;line-height:2;}');
+    css.push('.dr-info-grid{margin:2mm 0;font-size:15px;line-height:2;display:grid;grid-template-columns:1fr 1fr;column-gap:10mm;}');
+    css.push('.dr-cell{white-space:nowrap;}');
     css.push('.dr-info-row{display:flex;justify-content:space-between;gap:10mm;}');
     css.push(`.dr-line{text-indent:0;text-align:left;margin:0;font-size:15px;line-height:${LINE_H}px;white-space:nowrap;overflow:visible;}`);
     css.push('.dr-para-label{font-weight:700;}');
