@@ -55,6 +55,7 @@ export const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> =
       if (img.srcset) img.srcset = '';
       img.style.display = 'inline-block';
       img.style.visibility = 'visible';
+      img.style.opacity = '1';
       promises.push(
         new Promise<void>((resolve) => {
           if (img.complete && img.naturalWidth > 0) {
@@ -72,18 +73,18 @@ export const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> =
       );
       return;
     }
-    const originalSrc = img.src;
-    const originalDisplay = img.style.display;
-    const originalVisibility = img.style.visibility;
+    /* 电子签名/公章用 <Image> 组件渲染，未触发 onLoad 时会挂 opacity-0，
+       导出图里就变成"签名不见了"。导出前统一强制可见。 */
+    const originalSrc = img.currentSrc || img.src;
     img.loading = 'eager';
     img.decoding = 'sync';
     img.style.display = 'inline-block';
     img.style.visibility = 'visible';
+    img.style.opacity = '1';
     if (img.srcset) img.srcset = '';
     promises.push(
       new Promise<void>((resolve) => {
         const loader = new Image();
-        loader.crossOrigin = 'anonymous';
         const finishWithFallback = (): void => {
           try {
             const w = img.clientWidth || img.width || 100;
@@ -102,43 +103,53 @@ export const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> =
               img.src = placeholder;
             } else {
               img.src = originalSrc;
-              img.style.display = originalDisplay;
-              img.style.visibility = originalVisibility;
             }
           } catch (_e) {
             img.src = originalSrc;
-            img.style.display = originalDisplay;
-            img.style.visibility = originalVisibility;
           }
           resolve();
         };
-        loader.onload = () => {
-          if (loader.naturalWidth > 0 && loader.naturalHeight > 0) {
-            try {
-              const canvas = document.createElement('canvas');
-              canvas.width = loader.naturalWidth;
-              canvas.height = loader.naturalHeight;
-              const ctx = canvas.getContext('2d');
-              if (ctx && canvas.width > 0 && canvas.height > 0) {
-                ctx.drawImage(loader, 0, 0);
-                const dataUrl = canvas.toDataURL('image/png');
-                if (dataUrl && dataUrl.length > 100) {
-                  img.src = dataUrl;
-                  resolve();
-                  return;
-                }
+        /* 跨域签名图（本地 API 3000 端口）加 crossOrigin 会直接失败；
+           失败后去掉 crossOrigin 再试一次，能画就转成 dataURL，画不了就保留原图，
+           绝不因为 canvas 被污染就把签名替换成灰块。 */
+        const useLoadedImage = (): void => {
+          try {
+            const canvas = document.createElement('canvas');
+            canvas.width = loader.naturalWidth;
+            canvas.height = loader.naturalHeight;
+            const ctx = canvas.getContext('2d');
+            if (ctx && canvas.width > 0 && canvas.height > 0) {
+              ctx.drawImage(loader, 0, 0);
+              const dataUrl = canvas.toDataURL('image/png');
+              if (dataUrl && dataUrl.length > 100) {
+                img.src = dataUrl;
+                resolve();
+                return;
               }
-              finishWithFallback();
-            } catch (_e) {
-              finishWithFallback();
             }
-          } else {
-            finishWithFallback();
+            img.src = originalSrc;
+            resolve();
+          } catch (_e) {
+            img.src = originalSrc;
+            resolve();
           }
         };
+        loader.onload = () => {
+          if (loader.naturalWidth > 0 && loader.naturalHeight > 0) {
+            useLoadedImage();
+            return;
+          }
+          useLoadedImage();
+        };
         loader.onerror = () => {
+          if (loader.crossOrigin) {
+            loader.crossOrigin = null;
+            loader.src = originalSrc;
+            return;
+          }
           finishWithFallback();
         };
+        loader.crossOrigin = 'anonymous';
         loader.src = originalSrc;
       }),
     );

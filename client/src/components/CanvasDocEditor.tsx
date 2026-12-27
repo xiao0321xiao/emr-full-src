@@ -1932,6 +1932,62 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
     }, 450);
   };
 
+  const downloadAllPreviewImages = async () => {
+    const images = previewImages;
+    if (!images.length) {
+      toast.error('没有可下载的页面图片');
+      return;
+    }
+    const baseName = (docName || '文书').replace(/[\\/:*?"<>|]/g, '_');
+    /* 只有 1 页：直接下载这张图片；2 页及以上：打包成一个 ZIP，
+       避免浏览器把连续多次下载当成弹窗拦截，最后只落了第一张。 */
+    if (images.length === 1) {
+      const link = document.createElement('a');
+      link.href = images[0];
+      link.download = `${baseName}.jpg`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toast.success('已下载图片');
+      return;
+    }
+    try {
+      const JSZipModule = await import('jszip');
+      const JSZipCtor = (JSZipModule as unknown as { default: typeof import('jszip') }).default || JSZipModule;
+      const zip = new (JSZipCtor as unknown as typeof import('jszip'))();
+      images.forEach((src, idx) => {
+        const raw = typeof src === 'string' ? src : '';
+        const comma = raw.indexOf(',');
+        const meta = comma >= 0 ? raw.slice(0, comma) : '';
+        const pure = comma >= 0 ? raw.slice(comma + 1) : raw;
+        const ext = /png/i.test(meta) ? 'png' : 'jpg';
+        if (pure) zip.file(`${baseName}_第${idx + 1}页.${ext}`, pure, { base64: true });
+      });
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${baseName}_全部图片.zip`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(url), 8000);
+      toast.success(`已打包 ${images.length} 张图片，请到下载目录查看`);
+    } catch {
+      images.forEach((src, idx) => {
+        window.setTimeout(() => {
+          const link = document.createElement('a');
+          link.href = src;
+          link.download = `${baseName}_第${idx + 1}页.jpg`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        }, idx * 900);
+      });
+      toast.message('已逐张下载，如浏览器提示“是否允许下载多个文件”，请选择允许');
+    }
+  };
+
   const openPrintPreview = async () => {
     if (printImagePages && printImagePages.length) {
       setPreviewImages(printImagePages);
@@ -3039,16 +3095,7 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderBottom: '1px solid #e2e8f0' }}>
               <span style={{ fontSize: 13, fontWeight: 600, color: '#111827' }}>打印预览 · 共 {previewImages.length} 页</span>
               <div style={{ display: 'flex', gap: 8 }}>
-                <button type="button" onClick={() => {
-                  previewImages.forEach((src, idx) => {
-                    const a = document.createElement('a');
-                    a.href = src;
-                    a.download = `${(docName || '文书').replace(/[\\/:*?"<>|]/g, '_')}_第${idx + 1}页.jpg`;
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                  });
-                }} style={{ height: 28, padding: '0 12px', borderRadius: 6, border: '1px solid #d5dce8', background: '#fff', cursor: 'pointer', fontSize: 12 }}>下载全部图片</button>
+                <button type="button" onClick={downloadAllPreviewImages} style={{ height: 28, padding: '0 12px', borderRadius: 6, border: '1px solid #d5dce8', background: '#fff', cursor: 'pointer', fontSize: 12 }}>下载全部图片(ZIP)</button>
                 <button type="button" onClick={() => setPreviewOpen(false)} style={{ height: 28, padding: '0 12px', borderRadius: 6, border: '1px solid #d5dce8', background: '#fff', cursor: 'pointer', fontSize: 12 }}>关闭</button>
                 <button type="button" onClick={() => { printImages(previewImages); setPreviewOpen(false); }} style={{ height: 28, padding: '0 14px', borderRadius: 6, border: '1px solid #1d4ed8', background: '#1d4ed8', color: '#fff', cursor: 'pointer', fontSize: 12 }}>打印</button>
               </div>

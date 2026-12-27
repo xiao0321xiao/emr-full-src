@@ -75,40 +75,38 @@ export const HospitalCertificatePrint: React.FC<HospitalCertificatePrintProps> =
       <div id="admission-cert-paper" style={outerStyle}>
         {/* 顶部区域：医院名 + 住院证（均居中），登记号（右上角小字号） */}
         <div style={{ position: 'relative', textAlign: 'center', marginBottom: 4 }}>
-          {/* 医院名称 */}
-          <div
-            style={{
-              fontFamily: 'SimHei, "黑体", sans-serif',
-              fontSize: 36,
-              fontWeight: 'bold',
-              color: '#000',
-              letterSpacing: '2px',
-              lineHeight: 1.3,
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              paddingRight: 120,
-              paddingLeft: 120,
-            }}
-          >
-            奶龙国奶蛙市第一人民医院
-          </div>
-          {/* 医院英文副标题 */}
-          <div
-            style={{
-              fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
-              fontSize: 14,
-              fontWeight: 'normal',
-              color: '#000',
-              letterSpacing: '1.5px',
-              lineHeight: 1.4,
-              textAlign: 'justify',
-              textAlignLast: 'justify',
-              paddingRight: 120,
-              paddingLeft: '122px',
-              marginTop: 4,
-            }}
-          >
-            NAILONGGUO NAIWA CITY FIRST PEOPLE&apos;S HOSPITAL
+          {/* 医院名称 + 英文副标题：同一 inline-block 容器，中文一行写完，英文宽度严格等于中文宽度 */}
+          <div style={{ display: 'inline-block', textAlign: 'center' }}>
+            <div
+              style={{
+                fontFamily: 'SimHei, "黑体", sans-serif',
+                fontSize: 30,
+                fontWeight: 'bold',
+                color: '#000',
+                letterSpacing: '1px',
+                lineHeight: 1.25,
+                whiteSpace: 'nowrap',
+                textAlign: 'center',
+              }}
+            >
+              奶龙国奶蛙市第一人民医院
+            </div>
+            <div
+              style={{
+                fontFamily: "'Palatino', 'Palatino Linotype', Georgia, 'Times New Roman', serif",
+                fontSize: 11,
+                fontWeight: 'normal',
+                color: '#000',
+                letterSpacing: '0.5px',
+                lineHeight: 1.5,
+                width: '100%',
+                textAlign: 'justify',
+                textAlignLast: 'justify',
+                marginTop: 4,
+              }}
+            >
+              NAILONGGUO NAIWA CITY FIRST PEOPLE&apos;S HOSPITAL
+            </div>
           </div>
           {/* 住院证标题行：包含居中的住院证 + 右侧登记号 */}
           <div
