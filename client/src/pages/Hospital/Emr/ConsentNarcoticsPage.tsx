@@ -249,9 +249,9 @@ export default function ConsentNarcoticsPage() {
         .print-header { text-align: center; margin-bottom: 20px; }
         .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 4px; }
         .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-        .print-hospital-col { text-align: center; width: 300px; min-width: 300px; }
-        .print-hospital-name { display: flex; justify-content: space-between; align-items: center; width: 300px; font-size: 30px; font-weight: bold; letter-spacing: 0; line-height: 1.2; text-align: center; }
-        .print-hospital-en { display: flex; justify-content: space-between; align-items: center; width: 300px; font-size: 11px; letter-spacing: 0; color: #555; margin-top: 5px; font-family: Georgia, 'Times New Roman', serif; }
+        .print-hospital-col { text-align: center; width: 429px; min-width: 429px; margin-left: -32px; }
+        .print-hospital-name { display: flex; justify-content: space-between; align-items: center; width: 429px; font-size: 30px; font-weight: bold; letter-spacing: 0; line-height: 1.2; text-align: center; }
+        .print-hospital-en { display: flex; justify-content: space-between; align-items: center; width: 429px; font-size: 11px; letter-spacing: 0; color: #555; margin-top: 5px; font-family: Georgia, 'Times New Roman', serif; }
         .print-title { font-size: 22px; font-weight: bold; margin: 20px 0; letter-spacing: 0.15em; text-align: center; color: #b91c1c; }
         .xy-section-title {
           display: block;
@@ -262,11 +262,11 @@ export default function ConsentNarcoticsPage() {
           line-height: 1.5;
           margin: 14px 0 8px;
           padding-bottom: 5px;
-          border-bottom: 1.5px solid #000;
-          background-image: linear-gradient(#000,#000);
-          background-repeat: no-repeat;
-          background-position: left bottom;
-          background-size: 100% 1.5px;
+          
+          
+          
+          
+          
           -webkit-print-color-adjust: exact;
           print-color-adjust: exact;
         }

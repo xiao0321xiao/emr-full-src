@@ -343,7 +343,7 @@ export default function ConsentAnesthesiaPage() {
         dischargeDate: stay.dischargeDate,
       })}
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">术前诊断</div>
+      <div class="xy-section-title" style="display:block;width:100%;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">术前诊断</div>
       <div style="display:flex;flex-wrap:wrap;gap:4px 24px;margin-bottom:10px;">${diagnosisItemsHtml}</div>
 
       <div style="margin:6px 0;font-family:'SimSun','宋体',serif;">
@@ -353,13 +353,13 @@ export default function ConsentAnesthesiaPage() {
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">拟施麻醉方式：</span>${d.anesthesia || '—'}
       </div>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">麻醉风险及可能发生的并发症</div>
+      <div class="xy-section-title" style="display:block;width:100%;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">麻醉风险及可能发生的并发症</div>
       <ul style="margin:8px 0;padding-left:20px;column-count:2;column-gap:24px;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${riskItemsHtml}
         ${otherRiskHtml}
       </ul>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者/家属意见</div>
+      <div class="xy-section-title" style="display:block;width:100%;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者/家属意见</div>
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.consentOpinion === 'agree'
           ? '我已详细阅读并理解以上内容，自愿同意麻醉。'
@@ -514,11 +514,11 @@ export default function ConsentAnesthesiaPage() {
                className="print-header-logo rounded-full object-cover"
                style={{ height: '44px', width: '44px' }}
              />
-             <div style={{ textAlign: 'center', minWidth: '340px' }}>
+             <div style={{ textAlign: 'center', width: '429px', marginLeft: '-32px' }}>
                 <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
                   {hospitalName}
                 </div>
-                <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
+                <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: 0, marginTop: '5px', width: '429px', textAlign: 'justify', textAlignLast: 'justify', fontFamily: 'Georgia, "Times New Roman", serif' }}>
                   {hospitalEnName}
                 </div>
               </div>
@@ -535,7 +535,6 @@ export default function ConsentAnesthesiaPage() {
               />
            </div>
          </div>
-         <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
         <Card>
           <CardContent className="p-0">
             <div className="print:hidden pb-2">

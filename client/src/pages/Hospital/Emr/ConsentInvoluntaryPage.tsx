@@ -388,7 +388,7 @@ export default function ConsentInvoluntaryPage() {
       }
       .xy-legal-notice p:first-child { margin-top: 0; }
       .xy-section-title {
-        border-bottom: 1.5px solid #000 !important;
+        
         padding: 0 0 2px !important;
         margin: 12px 0 6px !important;
         line-height: 1.25 !important;
@@ -465,16 +465,16 @@ export default function ConsentInvoluntaryPage() {
         hideStayFields: true,
       })}
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding-bottom:2px;margin:10px 0 5px;">诊断</div>
+      <div class="xy-section-title" style="display:block;width:100%;padding-bottom:2px;margin:10px 0 5px;">诊断</div>
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.75;">${diagnosisStr || d.diagnosisText || '—'}</div>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding-bottom:2px;margin:10px 0 5px;">非自愿住院依据</div>
+      <div class="xy-section-title" style="display:block;width:100%;padding-bottom:2px;margin:10px 0 5px;">非自愿住院依据</div>
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.75;">${baseLabels || '—'}${d.customBasisDetail ? `\n${d.customBasisDetail}` : ''}</div>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding-bottom:2px;margin:10px 0 5px;">医学诊断意见</div>
+      <div class="xy-section-title" style="display:block;width:100%;padding-bottom:2px;margin:10px 0 5px;">医学诊断意见</div>
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.75;">${d.medicalOpinion || '根据《奶龙国精神卫生法》第三十条规定，建议对患者实施非自愿住院治疗。'}</div>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding-bottom:2px;margin:10px 0 5px;">法律告知</div>
+      <div class="xy-section-title" style="display:block;width:100%;padding-bottom:2px;margin:10px 0 5px;">法律告知</div>
       <div class="xy-legal-notice">
         ${LEGAL_NOTICE_ITEMS.map((item: string) => `<p>${item}</p>`).join('')}
       </div>
@@ -604,11 +604,11 @@ export default function ConsentInvoluntaryPage() {
               className="print-header-logo rounded-full object-cover"
               style={{ height: '44px', width: '44px' }}
             />
-            <div style={{ textAlign: 'center', minWidth: '260px', width: '260px' }}>
-              <div className="font-bold text-slate-800" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '260px', fontSize: '28px', lineHeight: 1.2, letterSpacing: 0, whiteSpace: 'nowrap' }}>
+            <div style={{ textAlign: 'center', width: '429px', marginLeft: '-28px' }}>
+              <div className="font-bold text-slate-800" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '429px', fontSize: '28px', lineHeight: 1.2, letterSpacing: 0, whiteSpace: 'nowrap' }}>
                  {Array.from(hospitalName).map((ch, i) => <span key={i}>{ch}</span>)}
                </div>
-               <div className="text-slate-500" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '260px', fontSize: '9px', letterSpacing: 0, marginTop: '5px', fontFamily: 'Georgia, "Times New Roman", serif' }}>
+               <div className="text-slate-500" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '429px', fontSize: '11px', letterSpacing: 0, marginTop: '5px', fontFamily: 'Georgia, "Times New Roman", serif' }}>
                  {Array.from(hospitalEnName).map((ch, i) => <span key={i}>{ch === ' ' ? '\u00A0' : ch}</span>)}
                </div>
              </div>
@@ -625,7 +625,6 @@ export default function ConsentInvoluntaryPage() {
               />
           </div>
         </div>
-        <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
         <Card>
           <CardContent className="p-0">

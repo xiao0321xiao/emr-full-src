@@ -267,17 +267,17 @@ export default function ConsentCriticalPage() {
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">诊断：</span>${d.diagnosis || '—'}
       </div>
 
-      <div class="xy-section-title" style="display:block;width:100%;color:#b91c1c;border-bottom:1.5px solid #b91c1c;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">病情告知</div>
+      <div class="xy-section-title" style="display:block;width:100%;color:#b91c1c;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">病情告知</div>
       <div class="xy-warning-box" style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;">
         ${d.condition || '患者目前病情危重，随时可能出现生命体征变化，甚至危及生命。'}
       </div>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">拟采取的救治措施</div>
+      <div class="xy-section-title" style="display:block;width:100%;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">拟采取的救治措施</div>
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.measures || '积极抢救治疗，包括但不限于心肺复苏、气管插管、机械通气、心电监护、血管活性药物等。'}
       </div>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">家属知情意见</div>
+      <div class="xy-section-title" style="display:block;width:100%;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">家属知情意见</div>
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${knownText || '家属未明确表态。'}
       </div>
@@ -454,11 +454,11 @@ export default function ConsentCriticalPage() {
                className="print-header-logo rounded-full object-cover"
                style={{ height: '52px', width: '52px' }}
              />
-             <div style={{ textAlign: 'center', minWidth: '340px' }}>
+             <div style={{ textAlign: 'center', width: '429px', marginLeft: '-32px' }}>
                 <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
                   {hospitalName}
                 </div>
-                <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
+                <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: 0, marginTop: '5px', width: '429px', textAlign: 'justify', textAlignLast: 'justify', fontFamily: 'Georgia, "Times New Roman", serif' }}>
                   {hospitalEnName}
                  </div>
               </div>
@@ -475,7 +475,6 @@ export default function ConsentCriticalPage() {
               />
            </div>
          </div>
-         <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
             <div className="print:hidden pb-2">
               <DocumentPrintHeader

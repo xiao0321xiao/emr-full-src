@@ -202,7 +202,7 @@ export default function LoginPage() {
               <BrandTitles
                 name={hospitalName}
                 en={hospitalEnName}
-                nameClassName="whitespace-nowrap text-[15px] font-semibold leading-6 text-slate-900"
+                nameClassName="inline-block w-max whitespace-nowrap text-[15px] font-semibold leading-6 text-slate-900"
                 enClassName="mt-0.5 text-[9.5px] font-medium uppercase text-slate-400"
                 enFontSize={9.5}
               />
@@ -228,7 +228,7 @@ export default function LoginPage() {
                 center
                 name={hospitalName}
                 en={hospitalEnName}
-                nameClassName="whitespace-nowrap text-[17px] font-bold tracking-wide text-slate-900"
+                nameClassName="inline-block w-max whitespace-nowrap text-[17px] font-bold tracking-wide text-slate-900"
                 enClassName="mt-1 text-[10.5px] font-medium uppercase text-slate-500"
                 enFontSize={10.5}
               />

@@ -727,33 +727,33 @@ export default function ConsentSurgeryPage() {
         dischargeDate: stay.dischargeDate,
       })}
 
-      <div style="margin:6px 0;font-family:'SimSun','宋体',serif;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding-bottom:3px;">
+      <div style="margin:6px 0;font-family:'SimSun','宋体',serif;padding-bottom:3px;">
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">术前诊断：</span>
       </div>
       <div style="display:flex;flex-wrap:wrap;gap:4px 24px;margin-bottom:8px;">${diagnosisItemsHtml}</div>
 
-      <div style="margin:6px 0;font-family:'SimSun','宋体',serif;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding-bottom:3px;">
+      <div style="margin:6px 0;font-family:'SimSun','宋体',serif;padding-bottom:3px;">
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">拟行手术：</span>${d.surgeryDisplayText || '—'}
       </div>
-      <div style="margin:6px 0;font-family:'SimSun','宋体',serif;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding-bottom:3px;">
+      <div style="margin:6px 0;font-family:'SimSun','宋体',serif;padding-bottom:3px;">
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">手术分级：</span>${d.surgeryGrade || '—'}
       </div>
-      <div style="margin:6px 0 10px;font-family:'SimSun','宋体',serif;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding-bottom:3px;">
+      <div style="margin:6px 0 10px;font-family:'SimSun','宋体',serif;padding-bottom:3px;">
         <span style="font-family:'SimHei','黑体',sans-serif;font-weight:bold;">麻醉方式：</span>${d.anesthesia || '—'}
       </div>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">手术风险及可能发生的并发症</div>
+      <div class="xy-section-title" style="display:block;width:100%;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">手术风险及可能发生的并发症</div>
       <ul style="margin:8px 0;padding-left:20px;column-count:2;column-gap:24px;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${riskItemsHtml}
         ${otherRiskHtml}
       </ul>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">替代治疗方案</div>
+      <div class="xy-section-title" style="display:block;width:100%;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">替代治疗方案</div>
       <div style="white-space:pre-wrap;font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.alternative || '—'}
       </div>
 
-      <div class="xy-section-title" style="display:block;width:100%;border-bottom:1.5px solid #000;background-image:linear-gradient(#000,#000);background-repeat:no-repeat;background-position:left bottom;background-size:100% 1.5px;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者/家属意见</div>
+      <div class="xy-section-title" style="display:block;width:100%;padding:0 0 2px;margin:10px 0 5px;line-height:1.25;">患者/家属意见</div>
       <div style="font-family:'SimSun','宋体',serif;line-height:1.9;">
         ${d.consentOpinion === 'agree' ? '我已详细阅读并理解以上内容，自愿同意手术。' : d.consentOpinion === 'disagree' ? '我已详细阅读并理解以上内容，不同意手术。' : ''}
       </div>
@@ -1114,11 +1114,11 @@ export default function ConsentSurgeryPage() {
                 className="print-header-logo rounded-full object-cover"
                 style={{ height: '44px', width: '44px' }}
               />
-               <div style={{ textAlign: 'center', minWidth: '340px' }}>
+               <div style={{ textAlign: 'center', width: '429px', marginLeft: '-32px' }}>
                  <div className="text-3xl font-bold text-slate-800" style={{ letterSpacing: '3px', textAlign: 'center' }}>
                    {hospitalName}
                   </div>
-                 <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: '2px', marginTop: '5px', textAlign: 'center', fontFamily: 'Georgia, "Times New Roman", serif' }}>
+                 <div className="text-slate-500" style={{ fontSize: '11px', letterSpacing: 0, marginTop: '5px', width: '429px', textAlign: 'justify', textAlignLast: 'justify', fontFamily: 'Georgia, "Times New Roman", serif' }}>
                    {hospitalEnName}
                  </div>
                </div>
@@ -1139,7 +1139,6 @@ export default function ConsentSurgeryPage() {
               扫码查看病历
             </div>
           </div>
-          <div className="hidden print:block h-[2px] w-full bg-[#1f2937] mb-4" style={{ printColorAdjust: 'exact', WebkitPrintColorAdjust: 'exact' }} />
 
         <Card>
           <CardContent className="p-0">
