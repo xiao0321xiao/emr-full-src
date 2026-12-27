@@ -397,11 +397,17 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const ihStackRef = useRef<IhView[]>([]);
   const setView = useCallback((next: IhView) => {
     if (next === ihViewRef.current) return;
-    ihStackRef.current = [...ihStackRef.current, ihViewRef.current];
+    /* 回互联网医院首页清空返回栈，避免和挂号详情/咨询页互相横跳 */
+    if (next === 'home') {
+      ihStackRef.current = [];
+    } else {
+      const st = ihStackRef.current;
+      if (st[st.length - 1] !== ihViewRef.current) ihStackRef.current = [...st, ihViewRef.current].slice(-30);
+    }
     ihViewRef.current = next;
     try {
       ihDepthRef.current += 1;
-      window.history.pushState({ ihView: next }, '', `#/patient/internet-hospital/${next}`);
+      window.history.replaceState({ ihView: next }, '', `#/patient/internet-hospital/${next}`);
     } catch {}
     setViewRaw(next);
   }, []);
@@ -413,7 +419,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       ihStackRef.current = stack.slice(0, -1);
       ihViewRef.current = prev;
       try {
-        window.history.pushState({ ihView: prev }, '', `#/patient/internet-hospital/${prev}`);
+        window.history.replaceState({ ihView: prev }, '', `#/patient/internet-hospital/${prev}`);
       } catch {}
       setViewRaw(prev);
       return;

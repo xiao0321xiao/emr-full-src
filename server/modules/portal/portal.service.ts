@@ -439,11 +439,13 @@ export class PortalService {
     const phone = String(dto.phone || '').trim();
     const name = String(dto.patientName || '').trim();
     if (!no && !phone && !name) return;
+    /* 三个字段任意命中即视为同一账号：原来只在“两者都为空”时才比姓名，
+       病人档案号格式一变就漏判，导致被永久拒诊的账号还能提交咨询 */
     const hit = accounts.find((item) => {
       if (!item) return false;
-      if (no && String(item.patientNo || '').toUpperCase() === no) return true;
+      if (no && String(item.patientNo || '').trim().toUpperCase() === no) return true;
       if (phone && String(item.phone || '').trim() === phone) return true;
-      if (!no && !phone && name && String(item.name || '').trim() === name) return true;
+      if (name && String(item.name || '').trim() === name) return true;
       return false;
     });
     if (hit && hit.consultBlocked) {
