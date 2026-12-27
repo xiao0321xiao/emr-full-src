@@ -133,6 +133,57 @@ export function installPortalAccountGuard() {
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') void checkOnce();
   });
+  installPortalRestrictInterceptor();
+}
+
+/* ---------------------------------------------------------------------------
+   全局兜底：不管是哪个页面、哪个按钮发出的「挂号」「图文咨询」提交请求，
+   只要当前账号被永久拒诊，就在请求层直接拦掉并弹窗，谁都绕不过去。
+--------------------------------------------------------------------------- */
+const RESTRICTED_CONSULT_TEXT = '你已被永久拒诊，图文咨询提交失败';
+const RESTRICTED_REGISTRATION_TEXT = '你已被永久拒诊，挂号失败';
+
+function readPortalIdentity(): {
+  accountId?: string;
+  patientName?: string;
+  patientNo?: string;
+  phone?: string;
+} {
+  try {
+    const raw = localStorage.getItem('portal_current_account');
+    const account = raw ? (JSON.parse(raw) as Record<string, unknown>) : null;
+    if (!account) return {};
+    return {
+      accountId: String(account.id || ''),
+      patientName: String(account.name || ''),
+      patientNo: String(account.patientNo || ''),
+      phone: String(account.phone || ''),
+    };
+  } catch {
+    return {};
+  }
+}
+
+function installPortalRestrictInterceptor() {
+  const flag = window as unknown as { __portalRestrictInterceptor?: boolean };
+  if (flag.__portalRestrictInterceptor) return;
+  flag.__portalRestrictInterceptor = true;
+  axiosForBackend.interceptors.request.use(async (config) => {
+    const method = String(config?.method || 'get').toLowerCase();
+    const url = String(config?.url || '');
+    if (method !== 'post') return config;
+    let scope: 'consult' | 'registration' | null = null;
+    if (/\/api\/his\/registrations(\?|$)/.test(url)) scope = 'registration';
+    else if (/\/api\/portal\/consult-threads(\?|$)/.test(url)) scope = 'consult';
+    if (!scope) return config;
+    const blocked = await blockIfPortalRestricted(scope, readPortalIdentity());
+    if (!blocked) return config;
+    const error = new Error(
+      scope === 'consult' ? RESTRICTED_CONSULT_TEXT : RESTRICTED_REGISTRATION_TEXT,
+    ) as Error & { isPortalRestricted?: boolean };
+    error.isPortalRestricted = true;
+    throw error;
+  });
 }
 
 /* 永久拒诊（图文咨询 / 挂号）：不是封号，只是某项服务被限制。
