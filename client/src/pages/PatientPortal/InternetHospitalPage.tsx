@@ -138,6 +138,8 @@ interface InternetHospitalProps {
   onOpenHome?: () => void;
   /* 医院制剂：自助选药 / 医师处方（跳到患者端制剂页） */
   onOpenPreparations?: () => void;
+  /* 指定科室：从「医院制剂-医师处方」「用药咨询」等入口进来时直接落到该科室页 */
+  initialDept?: string;
 }
 
 type IhView =
@@ -292,10 +294,11 @@ const IH_EXTRA_DEPARTMENTS = [
   '疼痛科', '营养科', '病理科', '核医学科',
 ];
 
-export default function InternetHospitalPage({ patient, onBack, onOpenReports, onOpenPrescriptions, initialService, initialView, onOpenHome, onOpenPreparations }: InternetHospitalProps) {
+export default function InternetHospitalPage({ patient, onBack, onOpenReports, onOpenPrescriptions, initialService, initialView, onOpenHome, onOpenPreparations, initialDept }: InternetHospitalProps) {
   const { doctors: rawDoctors } = useDoctors();
   const IH_VIEW_KEYS: IhView[] = ['home', 'dept', 'deptIntro', 'notice', 'doctors', 'doctor', 'quick', 'form', 'done', 'records', 'mine', 'chat'];
   const [view, setViewRaw] = useState<IhView>(() => {
+    if (initialDept) return 'deptIntro';
     if (initialView) return initialView;
     /* 只恢复可回看的浏览页；「提交成功」「病情描述」「聊天」属于过程页，
        缓存恢复会把用户重新带回上一次的提交成功页 */
@@ -309,7 +312,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     return initialService === 'consult' || initialService === 'followup' || initialService === 'video' ? 'dept' : 'home';
   });
   const [service, setService] = useState<IhService>(initialService || 'consult');
-  const [activeDept, setActiveDept] = useState('');
+  const [activeDept, setActiveDept] = useState(initialDept || '');
   const [activeDoctor, setActiveDoctor] = useState<IhDoctor | null>(null);
   const [deptIntroOpen, setDeptIntroOpen] = useState(false);
   const [keyword, setKeyword] = useState('');
@@ -725,7 +728,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       { key: 'bgcx', label: '报告查询', img: ihGBgcx, onClick: () => openService('reports') },
       { key: 'wdcf', label: '我的处方', img: ihGWdcf, onClick: () => (onOpenPrescriptions ? onOpenPrescriptions() : showToast('暂无处方信息')) },
       { key: 'tjzx', label: '体检中心', img: ihGTjzx, onClick: () => showToast('体检中心：请到院体检中心前台登记') },
-      { key: 'yyzx', label: '用药咨询', img: ihGYyzx, onClick: () => openService('consult') },
+      { key: 'yyzx', label: '用药咨询', img: ihGYyzx, onClick: () => pickDept('药学科') },
       { key: 'mbgl', label: '慢病管理', img: ihGMbgl, onClick: () => openService('consult') },
       { key: 'bgdb', label: '报告对比', img: ihGBgdb, onClick: () => showToast('报告对比：选择两次检验报告即可对比指标变化') },
       { key: 'zndz', label: '智能导诊', img: ihGZndz, onClick: () => showToast('智能导诊：请描述症状，系统将推荐就诊科室') },

@@ -1,13 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowLeft, ChevronDown, FileText, Loader2, Printer, RefreshCw, Stethoscope } from 'lucide-react';
+import { ArrowLeft, ChevronDown, FileText, Loader2, RefreshCw, Stethoscope } from 'lucide-react';
 import { listPortalClinicRecords } from '@client/src/api/patientPortal';
 import type { ClinicRecord } from '@shared/api.interface';
-import { buildPrintHtml as buildClinicPrintHtml, preloadSignatureDataUrls } from '@client/src/utils/clinic-print';
-import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
-import { openPrintWindow } from '@client/src/utils/print-window';
 import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
-
-const TEAL = '#2fc7b4';
 
 export interface PortalClinicPatient {
   name: string;
@@ -116,7 +111,6 @@ const PortalClinicRecords = ({ patient, onBack }: Props) => {
   const [pickerYear, setPickerYear] = useState(Number(currentMonth().slice(0, 4)));
   const [pickerMonth, setPickerMonth] = useState(Number(currentMonth().slice(5, 7)));
   const [activeId, setActiveId] = useState('');
-  const [printing, setPrinting] = useState(false);
 
   const load = async () => {
     const name = (patient.name || '').trim();
@@ -188,22 +182,6 @@ const PortalClinicRecords = ({ patient, onBack }: Props) => {
 
   const active = records.find((item) => item.id === activeId) || null;
 
-  const handlePrint = async (record: ClinicRecord) => {
-    setPrinting(true);
-    try {
-      const doctors = (record.doctorName || '').split(/[,，、]/).map((n) => n.trim()).filter(Boolean);
-      const signatureDataUrls = doctors.length > 0 ? await preloadSignatureDataUrls(doctors) : {};
-      const html = buildClinicPrintHtml(record, undefined, undefined, signatureDataUrls, {
-        autoPrint: true,
-        emblemDataUrl: NAILONG_EMBLEM_DATA_URL,
-        stamped: false,
-      });
-      openPrintWindow(html, `门诊病历 - ${record.patientName || ''}`);
-    } finally {
-      setPrinting(false);
-    }
-  };
-
   const section = (title: string, body?: string) => {
     const text = String(body || '').trim();
     if (!text) return null;
@@ -219,6 +197,26 @@ const PortalClinicRecords = ({ patient, onBack }: Props) => {
     const diagnoses = (active.diagnoses || []).map((item) => getDiagnosisDisplayName(item.diseaseKey, item.customName || item.displayName)).filter(Boolean);
     const treatments = (active.treatmentPlan || []).filter((item) => item && (item.name || item.details));
     const prescriptions = (active.prescriptions || []).filter((item) => item && item.drugName);
+    const exams = (active.auxiliaryExamSpecialtyExams || []).filter((item) => item && item.name);
+    const exam = active.physicalExam;
+    const examLines: string[] = [];
+    if (exam) {
+      if (exam.general) examLines.push(`一般状况：${exam.general}`);
+      const neuro: Array<[string, string[] | undefined, string | undefined]> = [
+        ['意识', exam.consciousness, exam.consciousnessNotes],
+        ['定向力', exam.orientation, exam.orientationNotes],
+        ['感知觉', exam.perception, exam.perceptionNotes],
+        ['思维', exam.thinking, exam.thinkingNotes],
+        ['情感', exam.emotion, exam.emotionNotes],
+        ['认知功能', exam.cognition, exam.cognitionNotes],
+        ['意志行为', exam.behavior, exam.behaviorNotes],
+      ];
+      neuro.forEach(([label, values, notes]) => {
+        const text = [Array.isArray(values) ? values.filter(Boolean).join('、') : '', String(notes || '').trim()].filter(Boolean).join('，');
+        if (text) examLines.push(`${label}：${text}`);
+      });
+      if (exam.notes) examLines.push(`补充说明：${exam.notes}`);
+    }
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-[#333]">
         <div className="mx-auto min-h-screen max-w-[460px] bg-white">
@@ -228,15 +226,7 @@ const PortalClinicRecords = ({ patient, onBack }: Props) => {
                 <ArrowLeft size={22} strokeWidth={1.8} />
               </button>
               <div className="text-[18px] font-medium">门诊病历详情</div>
-              <button
-                type="button"
-                disabled={printing}
-                onClick={() => void handlePrint(active)}
-                className="flex h-9 items-center gap-1 px-2 text-[13px]"
-                style={{ color: TEAL }}
-              >
-                {printing ? <Loader2 size={15} className="animate-spin" /> : <Printer size={15} />} 打印
-              </button>
+              <span className="h-9 w-9" />
             </div>
           </header>
           <div className="bg-[#f3fbf9] px-4 py-3 text-[13px] leading-[1.7] text-[#2f8f80]">
@@ -254,7 +244,32 @@ const PortalClinicRecords = ({ patient, onBack }: Props) => {
           {section('既往史', active.pastHistory)}
           {section('个人史', active.personalHistory)}
           {section('家族史', active.familyHistory)}
+          {examLines.length > 0 && (
+            <section className="border-b border-[#f0f0f0] px-4 py-3">
+              <div className="mb-1 text-[13px] font-medium text-[#1f9e8c]">体格检查</div>
+              <div className="space-y-0.5 text-[14px] leading-[1.8] text-[#333]">
+                {examLines.map((line) => (
+                  <div key={line.slice(0, 12)}>{line}</div>
+                ))}
+              </div>
+            </section>
+          )}
           {section('辅助检查', active.auxiliaryExam)}
+          {exams.length > 0 && (
+            <section className="border-b border-[#f0f0f0] px-4 py-3">
+              <div className="mb-1 text-[13px] font-medium text-[#1f9e8c]">检查 / 量表项目</div>
+              <div className="space-y-1 text-[14px] leading-[1.8] text-[#333]">
+                {exams.map((item, index) => (
+                  <div key={`${item.id || item.name}-${index}`}>
+                    {index + 1}. {item.name}
+                    {item.category ? `（${item.category}）` : ''}
+                    {item.examSite ? ` · 部位：${item.examSite}` : ''}
+                    {item.result ? ` · 结果：${item.result}` : ''}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
           {diagnoses.length > 0 && (
             <section className="border-b border-[#f0f0f0] px-4 py-3">
               <div className="mb-1 text-[13px] font-medium text-[#1f9e8c]">诊断</div>
@@ -277,25 +292,50 @@ const PortalClinicRecords = ({ patient, onBack }: Props) => {
           )}
           {prescriptions.length > 0 && (
             <section className="border-b border-[#f0f0f0] px-4 py-3">
-              <div className="mb-1 text-[13px] font-medium text-[#1f9e8c]">用药（处方）</div>
-              <div className="space-y-1 text-[14px] leading-[1.8] text-[#333]">
-                {prescriptions.map((item, index) => (
-                  <div key={`${item.drugKey || item.drugName}-${index}`}>
-                    {index + 1}. {item.drugName}
-                    {item.specLabel ? ` ${item.specLabel}` : ''}
-                    {item.dosage ? ` · ${item.dosage}` : ''}
-                    {item.frequency ? ` · ${item.frequency}` : ''}
-                    {item.durationDays ? ` · ${item.durationDays} 天` : ''}
-                  </div>
-                ))}
+              <div className="mb-2 text-[13px] font-medium text-[#1f9e8c]">处方（用药明细）</div>
+              <div className="space-y-2.5">
+                {prescriptions.map((item, index) => {
+                  const doseParts = [
+                    item.dosage ? `用量 ${item.dosage}` : '',
+                    item.frequency ? `频次 ${item.frequency}` : '',
+                    item.timeOfDay ? `时间 ${item.timeOfDay}` : '',
+                    item.route ? `途径 ${item.route}` : '',
+                    item.usage ? `用法 ${item.usage}` : '',
+                  ].filter(Boolean);
+                  const daysDose = [
+                    item.morningDosage ? `早 ${item.morningDosage}` : '',
+                    item.noonDosage ? `中 ${item.noonDosage}` : '',
+                    item.eveningDosage ? `晚 ${item.eveningDosage}` : '',
+                    item.bedtimeDosage ? `睡前 ${item.bedtimeDosage}` : '',
+                  ].filter(Boolean);
+                  const meta = [
+                    item.durationDays ? `疗程 ${item.durationDays} 天` : '',
+                    item.quantity ? `数量 ${item.quantity}${item.quantityUnit || ''}` : '',
+                  ].filter(Boolean);
+                  return (
+                    <div key={`${item.drugKey || item.drugName}-${index}`} className="rounded-[4px] bg-[#fafbfb] px-3 py-2">
+                      <div className="text-[14.5px] font-medium text-[#222]">{index + 1}. {item.drugName}</div>
+                      <div className="mt-0.5 text-[12.5px] leading-[1.8] text-[#666]">
+                        {[item.form, item.specLabel, item.manufacturer].filter(Boolean).join(' · ') || '规格见药房包装'}
+                      </div>
+                      {doseParts.length > 0 && (
+                        <div className="mt-0.5 text-[12.5px] leading-[1.8] text-[#444]">{doseParts.join('；')}</div>
+                      )}
+                      {daysDose.length > 0 && (
+                        <div className="mt-0.5 text-[12.5px] leading-[1.8] text-[#444]">{daysDose.join('，')}</div>
+                      )}
+                      {meta.length > 0 && (
+                        <div className="mt-0.5 text-[12.5px] leading-[1.8] text-[#444]">{meta.join('；')}</div>
+                      )}
+                      {item.remark ? <div className="mt-0.5 text-[12.5px] leading-[1.8] text-[#8a8a8a]">备注：{item.remark}</div> : null}
+                    </div>
+                  );
+                })}
               </div>
             </section>
           )}
           {section('非药物治疗', active.nonDrugTreatment)}
           {section('健康宣教', active.healthEducation)}
-          <div className="px-4 py-5 text-center text-[12px] leading-[1.8] text-[#aaa]">
-            本页为医生开具的模拟门诊病历，仅供本人查询与打印留存，不作为报销凭证。
-          </div>
         </div>
       </div>
     );
