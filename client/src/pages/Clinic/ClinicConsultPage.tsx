@@ -1999,6 +1999,37 @@ const ClinicConsultPage = () => {
     };
   }, []);
 
+  // 编辑草稿兜底：门诊病历字段多，写了一半直接退出（或跳到别的页面）时，
+  // 内容只在内存里会全丢。这里边写边存 localStorage，重新进入时自动恢复。
+  const draftStorageKey = `clinic:consult-draft:${editId || 'new'}`;
+  const draftBaselineRef = useRef<string>('');
+  const draftTimerRef = useRef<number | null>(null);
+  const draftWrite = useCallback((value: ClinicRecord | null) => {
+    if (draftTimerRef.current) {
+      window.clearTimeout(draftTimerRef.current);
+      draftTimerRef.current = null;
+    }
+    try {
+      if (!value) window.localStorage.removeItem(draftStorageKey);
+      else window.localStorage.setItem(draftStorageKey, JSON.stringify({ savedAt: Date.now(), record: value }));
+    } catch {
+      /* localStorage 超限或被禁用时忽略，不能因此打断编辑 */
+    }
+  }, [draftStorageKey]);
+  const pickDraft = useCallback((loaded: ClinicRecord): ClinicRecord | null => {
+    try {
+      const raw = window.localStorage.getItem(draftStorageKey);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as { savedAt?: number; record?: ClinicRecord };
+      const draftRecord = parsed?.record;
+      if (!draftRecord || !draftRecord.id) return null;
+      if (JSON.stringify(draftRecord) === JSON.stringify(loaded)) return null;
+      return draftRecord;
+    } catch {
+      return null;
+    }
+  }, [draftStorageKey]);
+
   // 初始化：有 editId 时加载已有记录进入编辑模式；否则从待接诊信息创建新病历
   // 加载顺序：本地 localStorage → 服务端 API（仅 UUID）→ 待接诊信息 → 跳转回列表
   useEffect(() => {
@@ -2207,9 +2238,13 @@ const ClinicConsultPage = () => {
               localRecord.physicalExam = specMigrated.physicalExam;
               localRecord.auxiliaryExam = specMigrated.auxiliaryExam;
               localRecord.auxiliaryExamSpecialtyExams = specMigrated.auxiliaryExamSpecialtyExams;
-              // 缓存到本地，方便后续离线查看
-              saveRecord(localRecord);
-              setRecord(localRecord);
+              // 有未保存的编辑草稿时优先恢复，避免“退出去再进来内容全没了”
+              const restoredDraft = pickDraft(localRecord);
+              if (!cancelled) {
+                saveRecord(restoredDraft || localRecord);
+                setRecord(restoredDraft || localRecord);
+                if (restoredDraft) toast('已恢复上次未保存的编辑内容');
+              }
               return;
             }
           } catch (err: unknown) {
@@ -2260,7 +2295,12 @@ const ClinicConsultPage = () => {
         return;
       }
       if (!cancelled) {
-        setRecord(createEmptyRecord(pending));
+        const emptyRecord = createEmptyRecord(pending);
+        const pendingDraft = pickDraft(emptyRecord);
+        const samePatient = pendingDraft
+          && String(pendingDraft.patientName || '').trim() === String(pending.patientName || '').trim();
+        setRecord(samePatient && pendingDraft ? pendingDraft : emptyRecord);
+        if (samePatient && pendingDraft) toast('已恢复上次未保存的编辑内容');
         clearPendingRegistration();
       }
     };
@@ -2270,7 +2310,22 @@ const ClinicConsultPage = () => {
     return () => {
       cancelled = true;
     };
-  }, [navigate, editId]);
+  }, [navigate, editId, pickDraft]);
+
+  useEffect(() => {
+    if (!record) return;
+    const json = JSON.stringify(record);
+    if (!draftBaselineRef.current) {
+      draftBaselineRef.current = json;
+      return;
+    }
+    if (json === draftBaselineRef.current) return;
+    if (draftTimerRef.current) window.clearTimeout(draftTimerRef.current);
+    draftTimerRef.current = window.setTimeout(() => {
+      draftTimerRef.current = null;
+      draftWrite(record);
+    }, 600);
+  }, [record, draftWrite]);
 
   // 测评结果回填：编辑已有病历（UUID）时拉取已完成量表结果，写回辅助检查结果并隐藏扫码入口
   useEffect(() => {
@@ -6008,6 +6063,11 @@ const ClinicConsultPage = () => {
           logger.warn('同步患者到全局存储失败', err);
         }
         logger.info('病历已更新到后端', record.id);
+        draftWrite(null);
+        if (draftTimerRef.current) {
+          window.clearTimeout(draftTimerRef.current);
+          draftTimerRef.current = null;
+        }
         toast.success('保存成功，病历已更新');
         setRecord(record);
         navigate(`/clinic/record/${record.id}`, {
@@ -6035,6 +6095,11 @@ const ClinicConsultPage = () => {
           deleteRecord(oldLocalId);
         }
         logger.info('病历已保存到后端', result.id);
+        draftWrite(null);
+        if (draftTimerRef.current) {
+          window.clearTimeout(draftTimerRef.current);
+          draftTimerRef.current = null;
+        }
         let fromPendingLink = false;
         try {
           const raw = sessionStorage.getItem(PENDING_ASSESSMENT_LINK_KEY);

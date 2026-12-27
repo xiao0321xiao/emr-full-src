@@ -173,6 +173,19 @@ const PortalClinicRecords = ({ patient, onBack }: Props) => {
     [records, month],
   );
 
+  /* 当前月份没有病历时自动跳到最近一条病历所在月份：
+     否则「明明开过病历」却因为月份筛选停在空白月份，看起来像没保存。 */
+  useEffect(() => {
+    if (loading || records.length === 0) return;
+    if (monthRecords.length > 0) return;
+    const latest = records
+      .map((item) => monthOf(item.visitDate) || monthOf(item.createdAt))
+      .filter(Boolean)
+      .sort()
+      .reverse()[0];
+    if (latest && latest !== month) setMonth(latest);
+  }, [loading, records, monthRecords, month]);
+
   const active = records.find((item) => item.id === activeId) || null;
 
   const handlePrint = async (record: ClinicRecord) => {
