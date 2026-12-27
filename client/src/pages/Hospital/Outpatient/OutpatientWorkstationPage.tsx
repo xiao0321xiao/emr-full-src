@@ -105,6 +105,7 @@ export default function OutpatientWorkstationPage() {
   const [threadLoading, setThreadLoading] = useState(false);
   const [activeThread, setActiveThread] = useState<ConsultThread | null>(null);
   const [chatInput, setChatInput] = useState('');
+  const [chatPreview, setChatPreview] = useState('');
   const [chatImages, setChatImages] = useState<string[]>([]);
   const [chatVideos, setChatVideos] = useState<string[]>([]);
   /* 拒诊：填写原因 → 退号退费 → 邮件告知患者 */
@@ -903,20 +904,24 @@ export default function OutpatientWorkstationPage() {
                               style={{ borderRadius: 10, background: mine ? '#0d9488' : '#ffffff', color: mine ? '#ffffff' : '#1f2937', border: mine ? 'none' : '1px solid #e8edf2' }}
                             >
                               {msg.image ? (
-                                <a href={msg.image} target="_blank" rel="noreferrer">
-                                  <img src={msg.image} alt="对话图片" style={{ display: 'block', maxWidth: '100%', borderRadius: 6 }} />
-                                </a>
+                                <img
+                                  src={msg.image}
+                                  alt="对话图片"
+                                  onClick={() => setChatPreview(msg.image || '')}
+                                  style={{ display: 'block', maxWidth: '100%', borderRadius: 6, cursor: 'zoom-in' }}
+                                />
                               ) : null}
                               {Array.isArray(msg.images) && msg.images.length > 0 ? (
                                 <div style={{ display: 'grid', gridTemplateColumns: msg.images.length > 1 ? 'repeat(3, 1fr)' : '1fr', gap: 4, marginTop: msg.image ? 6 : 0 }}>
                                   {msg.images.map((src, idx) => (
-                                    <a key={`${msg.id}_img_${idx}`} href={src} target="_blank" rel="noreferrer" style={{ display: 'block' }}>
+                                    <span key={`${msg.id}_img_${idx}`} style={{ display: 'block', cursor: 'zoom-in' }}>
                                       <img
                                         src={src}
                                         alt={`对话图片${idx + 1}`}
                                         style={{ display: 'block', width: '100%', height: msg.images && msg.images.length > 1 ? 68 : 'auto', maxHeight: 200, objectFit: 'cover', borderRadius: 6, background: '#f5f7f9' }}
+                                        onClick={() => setChatPreview(src)}
                                       />
-                                    </a>
+                                    </span>
                                   ))}
                                 </div>
                               ) : null}
@@ -1018,7 +1023,7 @@ export default function OutpatientWorkstationPage() {
                       <label
                         className="flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-300 text-slate-600 hover:border-teal-500 hover:text-teal-600"
                         style={{ width: 34, height: 32 }}
-                        title="发送视频（可多选，单个不超过 20MB）"
+                        title="发送视频（可多选，不限制大小）"
                       >
                         <input
                           type="file"
@@ -1052,6 +1057,13 @@ export default function OutpatientWorkstationPage() {
             </section>
           </div>
         )}
+
+        {chatPreview ? (
+          <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/85 p-4" onClick={() => setChatPreview('')}>
+            <img src={chatPreview} alt="查看图片" style={{ maxWidth: '92vw', maxHeight: '90vh', borderRadius: 8, objectFit: 'contain' }} onClick={(event) => event.stopPropagation()} />
+            <button type="button" onClick={() => setChatPreview('')} className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-[18px] text-white" aria-label="关闭">×</button>
+          </div>
+        ) : null}
 
         {rejectOpen ? (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">

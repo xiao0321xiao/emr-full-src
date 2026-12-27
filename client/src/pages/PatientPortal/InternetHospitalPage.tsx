@@ -208,10 +208,9 @@ function saveConsultRecord(record: ConsultRecord) {
 
 /* 图文咨询对话规则：医生回复后 24 小时内有效，发送条数不设上限 */
 const CONSULT_VALID_HOURS = 24;
-/* 患者端一次最多可附带 9 张图片、3 个视频；单张图片压缩到 900px，单个视频不超过 20MB */
+/* 患者端一次最多可附带 9 张图片、3 个视频；单张图片压缩到 900px，视频不限制单个大小 */
 const CHAT_MAX_IMAGES = 9;
 const CHAT_MAX_VIDEOS = 3;
-const CHAT_VIDEO_MAX_BYTES = 20 * 1024 * 1024;
 
 function attachThreadToRecord(recordId: string, threadId: string) {
   try {
@@ -1221,7 +1220,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       if (imgs.length) setChatImages((prev) => [...prev, ...imgs].slice(0, CHAT_MAX_IMAGES));
       if (list.length > room) showToast(`一次最多发送 ${CHAT_MAX_IMAGES} 张图片，已保留前 ${room} 张`);
     };
-    /* 批量选择视频：最多 3 个，单个不超过 20MB */
+    /* 批量选择视频：最多 3 个，不限制单个大小 */
     const pickChatVideos = async (files: FileList | null) => {
       if (!files || !files.length) return;
       const list = Array.from(files).filter((f) => /^video\//.test(f.type));
@@ -1235,9 +1234,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
         return;
       }
       const picked = list.slice(0, room);
-      const tooBig = picked.filter((f) => f.size > CHAT_VIDEO_MAX_BYTES);
-      if (tooBig.length) showToast(`单个视频不能超过 ${Math.round(CHAT_VIDEO_MAX_BYTES / 1024 / 1024)}MB`);
-      const out = await Promise.all(picked.filter((f) => f.size <= CHAT_VIDEO_MAX_BYTES).map((f) => readFileAsDataUrl(f)));
+            const out = await Promise.all(picked.map((f) => readFileAsDataUrl(f)));
       const vids = out.filter(Boolean);
       if (vids.length) setChatVideos((prev) => [...prev, ...vids].slice(0, CHAT_MAX_VIDEOS));
       if (list.length > room) showToast(`一次最多发送 ${CHAT_MAX_VIDEOS} 个视频`);
@@ -1438,7 +1435,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
               <label
                 className="flex shrink-0 items-center justify-center rounded-lg border"
                 style={{ width: 40, height: 40, borderColor: '#dde3e9', color: '#5b6472' }}
-                title={`发送视频（可批量选择，最多 ${CHAT_MAX_VIDEOS} 个，单个不超过 20MB）`}
+                title={`发送视频（可批量选择，最多 ${CHAT_MAX_VIDEOS} 个，不限制大小）`}
               >
                 <input
                   type="file"
