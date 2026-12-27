@@ -49,6 +49,8 @@ const STORAGE_KEY = 'portal_service_requests';
 const CONSULT_KEY = 'portal_consult_threads';
 
 const PORTAL_NOTIFY_ACCOUNT_KEY = 'patient_portal_accounts';
+/** 最近一次「医生回复邮件」发送结果，按患者归档，供门诊工作站展示 */
+const PORTAL_NOTIFY_STATUS_KEY = 'portal_reply_notify_status';
 const PORTAL_PUBLIC_BASE =
   process.env.APP_BASE_URL || 'https://4m9azbudyy6c0.doubaoapps.com/app/app_17g2wq2fxk3';
 
@@ -105,6 +107,31 @@ export class PortalService {
     return '';
   }
 
+  /** 备用通知邮箱：患者没登记邮箱时，至少让院方邮箱收到一封，避免「回复了但没人知道」 */
+  private static readonly FALLBACK_NOTIFY_EMAIL = 'nailongguodyrmyy@163.com';
+
+  private async resolveFallbackNotifyEmail(): Promise<string> {
+    try {
+      const [row] = await this.db
+        .select()
+        .from(appSettings)
+        .where(eq(appSettings.settingKey, 'portal_reply_notify_fallback_email'))
+        .limit(1);
+      const value = String(row?.settingValue || '').trim();
+      if (value) return value;
+    } catch {
+      /* 读不到就走默认 */
+    }
+    return PortalService.FALLBACK_NOTIFY_EMAIL;
+  }
+
+  /** 对外查询：这条会话回复后邮件会发到哪个邮箱（门诊工作站展示给医生看） */
+  async getReplyNotifyEmail(params: { patientNo?: string; patientName?: string }): Promise<{ email: string; fallback: boolean }> {
+    const email = await this.resolveNotifyEmail(params);
+    if (email) return { email, fallback: false };
+    return { email: await this.resolveFallbackNotifyEmail(), fallback: true };
+  }
+
   private buildReplyEmailHtml(params: {
     patientName: string;
     doctorName: string;
@@ -158,7 +185,8 @@ export class PortalService {
         patientNo: params.patientNo,
         patientName: params.patientName,
       });
-      if (!to) {
+      const target = to || (await this.resolveFallbackNotifyEmail());
+      if (!target) {
         this.logger.warn(`医生回复邮件未发送：患者「${params.patientName || '-'}」未登记邮箱`);
         return;
       }
@@ -167,7 +195,7 @@ export class PortalService {
           ? `【医生回复】${params.doctorName || '接诊医生'} 已回复您的图文咨询`
           : `【医生回复】您的在线留言已有回复`;
       const result = await this.mailService.sendRawHtmlEmail({
-        to,
+        to: target,
         subject,
         html: this.buildReplyEmailHtml({
           patientName: String(params.patientName || ''),
@@ -178,11 +206,57 @@ export class PortalService {
         }),
       });
       if (!result.success) {
-        this.logger.warn(`医生回复邮件发送失败(${to}): ${result.error || '未知错误'}`);
+        this.logger.warn(`医生回复邮件发送失败(${target}): ${result.error || '未知错误'}`);
       }
+      await this.recordNotifyResult(params, { to: target, ok: result.success, error: result.error || '' });
     } catch (err) {
       this.logger.warn(`医生回复邮件通知异常: ${err instanceof Error ? err.message : String(err)}`);
     }
+  }
+
+  /** 归档最近一次邮件发送结果（每个患者只留一条） */
+  private async recordNotifyResult(
+    params: { patientNo?: string; patientName?: string },
+    result: { to: string; ok: boolean; error?: string },
+  ): Promise<void> {
+    try {
+      const list = await this.readStore<{
+        key: string;
+        to: string;
+        ok: boolean;
+        error?: string;
+        at: string;
+      }>(PORTAL_NOTIFY_STATUS_KEY);
+      const key = String(params.patientNo || '').trim() || String(params.patientName || '').trim();
+      if (!key) return;
+      const next = list.filter((item) => item.key !== key);
+      next.unshift({ key, to: result.to, ok: result.ok, error: result.error || '', at: new Date().toISOString() });
+      await this.writeStore(PORTAL_NOTIFY_STATUS_KEY, next.slice(0, 300));
+    } catch (err) {
+      this.logger.warn(`记录邮件通知结果失败: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  /** 门诊工作站展示：会发给谁 + 邮件服务状态 + 最近一次发送结果 */
+  async getNotifyStatus(params: { patientNo?: string; patientName?: string }): Promise<{
+    email: string;
+    fallback: boolean;
+    smtpConfigured: boolean;
+    last: { to: string; ok: boolean; error?: string; at: string } | null;
+  }> {
+    const email = await this.resolveNotifyEmail({ patientNo: params.patientNo, patientName: params.patientName });
+    const target = email || (await this.resolveFallbackNotifyEmail());
+    const status = this.mailService.getSmtpConfigStatus();
+    let last: { to: string; ok: boolean; error?: string; at: string } | null = null;
+    try {
+      const list = await this.readStore<{ key: string; to: string; ok: boolean; error?: string; at: string }>(PORTAL_NOTIFY_STATUS_KEY);
+      const key = String(params.patientNo || '').trim() || String(params.patientName || '').trim();
+      const hit = list.find((item) => item.key === key);
+      if (hit) last = { to: hit.to, ok: hit.ok, error: hit.error, at: hit.at };
+    } catch {
+      /* 读不到就没有历史记录 */
+    }
+    return { email: target, fallback: !email, smtpConfigured: Boolean(status.configured), last };
   }
 
   private async readAll(): Promise<PortalServiceRequestRecord[]> {

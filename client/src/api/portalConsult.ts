@@ -58,3 +58,16 @@ export async function sendConsultMessage(
   const res = await http.post(`/api/portal/consult-threads/${encodeURIComponent(id)}/messages`, payload);
   return res.data || null;
 }
+
+/** 医生回复邮件通知状态：发给谁、邮件服务是否可用、最近一次发送结果 */
+export interface ReplyNotifyStatus {
+  email: string;
+  fallback: boolean;
+  smtpConfigured: boolean;
+  last: { to: string; ok: boolean; error?: string; at: string } | null;
+}
+
+export async function getReplyNotifyStatus(params: { patientNo?: string; patientName?: string } = {}): Promise<ReplyNotifyStatus> {
+  const res = await http.get('/api/portal/notify-status', { params });
+  return res.data;
+}

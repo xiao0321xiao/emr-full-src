@@ -419,6 +419,21 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     window.setTimeout(() => setToast(''), 2200);
   };
 
+  /* 进入对话/收到新消息时停在最新一条，别让患者每次都要往下翻 */
+  useEffect(() => {
+    if (view !== 'chat') return undefined;
+    const toBottom = () => {
+      window.scrollTo(0, Math.max(document.body.scrollHeight, document.documentElement.scrollHeight));
+    };
+    toBottom();
+    const raf = window.requestAnimationFrame(toBottom);
+    const timers = [60, 200, 500].map((ms) => window.setTimeout(toBottom, ms));
+    return () => {
+      window.cancelAnimationFrame(raf);
+      timers.forEach((timer) => window.clearTimeout(timer));
+    };
+  }, [view, activeThread?.id, activeThread?.messages?.length]);
+
   /* 就诊记录 / 对话页轮询会话：医生在门诊工作站回复后，患者端 5 秒内可见 */
   useEffect(() => {
     if (view !== 'records' && view !== 'chat') return undefined;

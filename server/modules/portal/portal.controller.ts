@@ -27,6 +27,16 @@ export class PortalController {
     return this.portalService.update(id, body || {});
   }
 
+  @Get('notify-email')
+  notifyEmail(@Query('patientNo') patientNo?: string, @Query('patientName') patientName?: string) {
+    return this.portalService.getReplyNotifyEmail({ patientNo, patientName });
+  }
+
+  @Get('notify-status')
+  notifyStatus(@Query('patientNo') patientNo?: string, @Query('patientName') patientName?: string) {
+    return this.portalService.getNotifyStatus({ patientNo, patientName });
+  }
+
   @Get('consult-threads')
   listConsults(@Query('patientName') patientName?: string) {
     return this.portalService.listConsults(patientName);
