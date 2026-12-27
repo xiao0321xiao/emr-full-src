@@ -12410,7 +12410,7 @@ export const docTemplates: DocTemplate[] = [
         { value: TALK_BLANK, style: TALK_SIZE },
         { value: '患者或法定代理人签字：　　　　　　　　　　医师签字：\n', style: TALK_SIZE },
         { value: '与患者本人关系：　　　　　　　　　　　　　谈话地点：医生办公室\n', style: TALK_SIZE },
-        { value: '　　　　年　　月　　日　　时　　分　　　　　　　　　　年　　月　　日　　时　　分\n', style: TALK_SIZE },
+        { value: '　　　　年　　月　　日　　时　　分　　　　　　　　　　　年　　月　　日　　时　　分\n', style: TALK_SIZE },
         { value: TALK_BLANK, style: TALK_SIZE },
         { value: TALK_BLANK, style: TALK_SIZE },
       ];
