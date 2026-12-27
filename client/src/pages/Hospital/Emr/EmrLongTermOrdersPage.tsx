@@ -378,28 +378,32 @@ export default function EmrLongTermOrdersPage() {
           if (order.dosage) detailParts.push(escapeHtml(order.dosage));
           if (order.route) detailParts.push(escapeHtml(order.route));
           if (order.frequency) detailParts.push(escapeHtml(order.frequency));
-          const contentLines: string[] = [];
-          contentLines.push(`<div style="font-weight:bold;">${escapeHtml(order.content)}</div>`);
-          if (detailParts.length > 0) contentLines.push(`<div style="font-size:10px;color:#64748b;">${detailParts.join('　')}</div>`);
-          contentLines.push(`<div style="font-size:9px;color:#64748b;">${categoryCn}</div>`);
-          if (order.remark) contentLines.push(`<div style="font-size:9px;color:#64748b;">${escapeHtml(order.remark)}</div>`);
+          /* 一行流式排版：原来是 3~4 个 div 竖排，一行医嘱占 4 行高，页数翻倍 */
+          const detailText = detailParts.join('　');
+          const contentHtml = [
+            `<span style="font-weight:bold;">${escapeHtml(order.content)}</span>`,
+            detailText ? `<span style="color:#334155;">　${detailText}</span>` : '',
+            `<span style="color:#64748b;">　[${categoryCn}]</span>`,
+            order.remark ? `<span style="color:#64748b;">　备注：${escapeHtml(order.remark)}</span>` : '',
+          ].join('');
           const docSigUrl = order.doctorName ? getDoctorSignature(order.doctorName) : '';
           const nurseSigUrl = order.nurseSignatureUrl || '';
+          /* 签名图与姓名并排一行，避免每行被撑成两行高 */
           const sigCell = (name?: string) => `
-                <div style="display:flex;align-items:flex-end;justify-content:center;min-height:16px;overflow:hidden;">
-                  ${docSigUrl && name ? `<img src="${docSigUrl}" alt="签名" style="height:16px;width:auto;object-fit:contain;background:transparent;" />` : ''}
-                </div>
-                <div style="font-size:9px;color:#64748b;text-align:center;margin-top:0;">${name ? escapeHtml(name) : ''}</div>`;
+                <div style="display:flex;align-items:center;justify-content:center;gap:2px;height:13px;overflow:hidden;">
+                  ${docSigUrl && name ? `<img src="${docSigUrl}" alt="签名" style="height:13px;width:auto;object-fit:contain;background:transparent;" />` : ''}
+                  <span style="font-size:8px;color:#334155;white-space:nowrap;">${name ? escapeHtml(name) : ''}</span>
+                </div>`;
           const nurseSigCell = (name?: string) => `
-                <div style="display:flex;align-items:flex-end;justify-content:center;min-height:16px;overflow:hidden;">
-                  ${nurseSigUrl && name ? `<img src="${nurseSigUrl}" alt="护士签名" style="height:15px;width:auto;object-fit:contain;background:transparent;" />` : ''}
-                </div>
-                <div style="font-size:9px;color:#64748b;text-align:center;margin-top:0;">${name ? escapeHtml(name) : ''}</div>`;
+                <div style="display:flex;align-items:center;justify-content:center;gap:2px;height:12px;overflow:hidden;">
+                  ${nurseSigUrl && name ? `<img src="${nurseSigUrl}" alt="护士签名" style="height:12px;width:auto;object-fit:contain;background:transparent;" />` : ''}
+                  <span style="font-size:8px;color:#334155;white-space:nowrap;">${name ? escapeHtml(name) : ''}</span>
+                </div>`;
           return `
             <tr style="${rowStyle}">
               <td style="text-align:center;white-space:nowrap;">${startDate || '-'}</td>
               <td style="text-align:center;white-space:nowrap;">${startTime || '-'}</td>
-              <td>${contentLines.join('')}</td>
+              <td>${contentHtml}</td>
               <td>${sigCell(order.doctorName)}</td>
               <td>${nurseSigCell(order.nurseName)}</td>
               <td style="text-align:center;white-space:nowrap;padding-left:2px;padding-right:2px;">${stopDate || ''}</td>
@@ -415,24 +419,24 @@ export default function EmrLongTermOrdersPage() {
 <html><head><meta charset="utf-8">
 <title>长期医嘱单</title>
 <style>
-  @page { size: A4 landscape; margin: 8mm 8mm; }
+  @page { size: A4 portrait; margin: 6mm 6mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.2; color: #1a202c; margin: 0; padding: 0; }
   .print-header { display: flex; align-items: center; justify-content: space-between; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 17px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
-  .print-hospital-en { font-size: 8px; color: #64748b; letter-spacing: 0.5px; margin-top: 2px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; font-weight: 500; }
+  .print-logo { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 15px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
+  .print-hospital-en { font-size: 7px; color: #64748b; letter-spacing: 0.5px; margin-top: 2px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; font-weight: 500; }
   .print-patient-info { text-align: right; font-size: 10.5px; color: #475569; line-height: 1.3; }
-  .print-title { text-align: center; font-size: 15px; font-weight: bold; color: #1e293b; margin: 2px 0 5px 0; letter-spacing: 0.15em; }
-  .print-patient-bar { font-size: 10.5px; padding: 3px 6px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 4px; white-space: normal; line-height: 1.3; }
+  .print-title { text-align: center; font-size: 13.5px; font-weight: bold; color: #1e293b; margin: 1px 0 3px 0; letter-spacing: 0.12em; }
+  .print-patient-bar { font-size: 9px; padding: 2px 4px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 3px; white-space: normal; line-height: 1.2; }
   .print-patient-bar > div { display: flex; flex-wrap: wrap; column-gap: 18px; row-gap: 2px; }
-  .print-table { width: 100%; border-collapse: collapse; font-size: 10px; table-layout: fixed; }
-  .print-table th, .print-table td { border: 1px solid #000; padding: 1.5px 3px; text-align: left; vertical-align: middle; }
-  .print-table th { background: transparent; font-weight: bold; text-align: center; color: #000; white-space: nowrap; font-size: 9.5px; }
+  .print-table { width: 100%; border-collapse: collapse; font-size: 9px; line-height: 1.12; table-layout: fixed; }
+  .print-table th, .print-table td { border: 1px solid #000; padding: 1px 2px; text-align: left; vertical-align: middle; }
+  .print-table th { background: transparent; font-weight: bold; text-align: center; color: #000; white-space: nowrap; font-size: 8.5px; }
   .print-table thead { display: table-header-group; }
   .print-table tbody { display: table-row-group; }
   .print-table tr { page-break-inside: avoid; break-inside: avoid; }
-  .print-table td { word-break: break-word; overflow-wrap: anywhere; }
+  .print-table td { word-break: break-word; overflow-wrap: anywhere; line-height: 1.12; }
   .print-footer { margin-top: 16px; display: flex; justify-content: space-between; font-size: 12px; color: #64748b; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -472,14 +476,14 @@ export default function EmrLongTermOrdersPage() {
   <table class="print-table">
     <thead>
       <tr>
-        <th rowspan="2" style="width:10%;">日期</th>
-        <th rowspan="2" style="width:6%;">时间</th>
-        <th rowspan="2" style="width:32%;">医嘱</th>
-        <th rowspan="2" style="width:11%;">医生签名</th>
+        <th rowspan="2" style="width:8%;">日期</th>
+        <th rowspan="2" style="width:5%;">时间</th>
+        <th rowspan="2" style="width:44%;">医嘱</th>
+        <th rowspan="2" style="width:10%;">医生签名</th>
         <th rowspan="2" style="width:9%;">护士签名</th>
-        <th colspan="2" style="width:16%;">停止</th>
-        <th rowspan="2" style="width:8%;">医生签名</th>
-        <th rowspan="2" style="width:8%;">护士签名</th>
+        <th colspan="2" style="width:14%;">停止</th>
+        <th rowspan="2" style="width:5%;">医生签名</th>
+        <th rowspan="2" style="width:5%;">护士签名</th>
       </tr>
       <tr>
         <th style="width:9%;">日期</th>

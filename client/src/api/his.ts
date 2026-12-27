@@ -327,6 +327,38 @@ export async function verifyOrder(
   await axiosForBackend.post(`/api/his/orders/${id}/verify`, { nurseName, nurseSignatureUrl });
 }
 
+/* 批量核对/执行/签名：一次请求改多行，供勾选上千条时使用（逐条打接口会读到超时） */
+export interface HisOrderBatchResult {
+  requested: number;
+  updated: number;
+  missing: number;
+}
+
+async function postOrderBatch(
+  action: 'verify' | 'execute' | 'sign',
+  ids: string[],
+  nurseName: string,
+  nurseSignatureUrl?: string,
+): Promise<HisOrderBatchResult> {
+  const res = await axiosForBackend.post(`/api/his/orders/batch-${action}`, {
+    ids,
+    nurseName,
+    nurseSignatureUrl,
+  });
+  return res.data;
+}
+
+export function batchVerifyOrders(ids: string[], nurseName: string, nurseSignatureUrl?: string) {
+  return postOrderBatch('verify', ids, nurseName, nurseSignatureUrl);
+}
+
+export function batchExecuteOrders(ids: string[], nurseName: string, nurseSignatureUrl?: string) {
+  return postOrderBatch('execute', ids, nurseName, nurseSignatureUrl);
+}
+
+export function batchSignOrders(ids: string[], nurseName: string, nurseSignatureUrl?: string) {
+  return postOrderBatch('sign', ids, nurseName, nurseSignatureUrl);
+}
 /* 仅补护士签名，不改动医嘱状态（已执行/已核对的医嘱也能补签） */
 export async function signOrder(
   id: string,

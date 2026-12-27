@@ -294,23 +294,26 @@ export default function EmrTemporaryOrdersPage() {
           if (order.dosage) detailParts.push(escapeHtml(order.dosage));
           if (order.usage) detailParts.push(escapeHtml(order.usage));
           if (order.frequency) detailParts.push(escapeHtml(order.frequency));
-          const contentLines: string[] = [];
-          contentLines.push(`<div style="font-weight:bold;">${escapeHtml(order.content)}</div>`);
-          if (detailParts.length > 0) contentLines.push(`<div style="font-size:10px;color:#475569;">${detailParts.join('　')}</div>`);
-          contentLines.push(`<div style="font-size:9px;color:#64748b;">${escapeHtml(order.category)}</div>`);
-          if (order.remark) contentLines.push(`<div style="font-size:9px;color:#64748b;">备注：${escapeHtml(order.remark)}</div>`);
-          if (order.isRefused) contentLines.push(`<div style="font-size:11px;color:#dc2626;">患者拒绝${escapeHtml(order.refuseType)}${order.refuseReason ? `：${escapeHtml(order.refuseReason)}` : ''}</div>`);
+          /* 一行流式排版：原来是多个 div 竖排，一行医嘱占 4~5 行高，页数翻倍 */
+          const detailText = detailParts.join('　');
+          const contentHtml = [
+            `<span style="font-weight:bold;">${escapeHtml(order.content)}</span>`,
+            detailText ? `<span style="color:#334155;">　${detailText}</span>` : '',
+            `<span style="color:#64748b;">　[${escapeHtml(order.category)}]</span>`,
+            order.remark ? `<span style="color:#64748b;">　备注：${escapeHtml(order.remark)}</span>` : '',
+            order.isRefused ? `<span style="color:#dc2626;">　患者拒绝${escapeHtml(order.refuseType)}${order.refuseReason ? `：${escapeHtml(order.refuseReason)}` : ''}</span>` : '',
+          ].join('');
           const docSigUrl = order.doctorSigned && order.doctor ? getDoctorSignature(order.doctor) : '';
           return `
             <tr style="${rowStyle}">
               <td class="nowrap" style="text-align:center;white-space:nowrap;">${orderDate || '-'}</td>
               <td class="nowrap" style="text-align:center;white-space:nowrap;">${orderTime || '-'}</td>
-              <td>${contentLines.join('')}</td>
+              <td>${contentHtml}</td>
               <td>
-                <div style="display:flex;align-items:flex-end;justify-content:center;min-height:16px;overflow:hidden;">
-                  ${docSigUrl ? `<img src="${docSigUrl}" alt="签名" style="height:16px;width:auto;object-fit:contain;background:transparent;" />` : ''}
+                <div style="display:flex;align-items:center;justify-content:center;gap:2px;height:13px;overflow:hidden;">
+                  ${docSigUrl ? `<img src="${docSigUrl}" alt="签名" style="height:13px;width:auto;object-fit:contain;background:transparent;" />` : ''}
+                  <span style="font-size:8px;color:#334155;white-space:nowrap;">${escapeHtml(order.doctor || '')}</span>
                 </div>
-                <div style="font-size:9px;color:#64748b;text-align:center;margin-top:0;">${escapeHtml(order.doctor || '')}</div>
               </td>
               <td style="text-align:center;"></td>
               <td class="nowrap" style="text-align:center;white-space:nowrap;">${execDate || ''}</td>
@@ -325,24 +328,24 @@ export default function EmrTemporaryOrdersPage() {
 <html><head><meta charset="utf-8">
 <title>临时医嘱单</title>
 <style>
-  @page { size: A4 landscape; margin: 8mm 8mm; }
+  @page { size: A4 portrait; margin: 6mm 6mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 12px; line-height: 1.2; color: #1a202c; margin: 0; padding: 0; }
   .print-header { display: flex; align-items: center; justify-content: space-between; }
   .print-logo-wrap { display: flex; align-items: center; gap: 12px; }
-  .print-logo { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
-  .print-hospital-name { font-size: 17px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
-  .print-hospital-en { font-size: 8px; color: #64748b; letter-spacing: 0.5px; margin-top: 2px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; font-weight: 500; }
+  .print-logo { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; }
+  .print-hospital-name { font-size: 15px; font-weight: bold; color: #1a365d; line-height: 1.2; letter-spacing: 1px; }
+  .print-hospital-en { font-size: 7px; color: #64748b; letter-spacing: 0.5px; margin-top: 2px; font-family: 'Palatino, "Palatino Linotype", Georgia, "Times New Roman", serif'; font-style: italic; font-weight: 500; }
   .print-patient-info { text-align: right; font-size: 10.5px; color: #475569; line-height: 1.3; }
-  .print-title { text-align: center; font-size: 15px; font-weight: bold; color: #1e293b; margin: 2px 0 5px 0; letter-spacing: 0.15em; }
-  .print-patient-bar { font-size: 10.5px; padding: 3px 6px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 4px; white-space: normal; line-height: 1.3; }
+  .print-title { text-align: center; font-size: 13.5px; font-weight: bold; color: #1e293b; margin: 1px 0 3px 0; letter-spacing: 0.12em; }
+  .print-patient-bar { font-size: 9px; padding: 2px 4px; border: 1px solid #94a3b8; background: #f8fafc; margin-bottom: 3px; white-space: normal; line-height: 1.2; }
   .print-patient-bar > div { display: flex; flex-wrap: wrap; column-gap: 18px; row-gap: 2px; }
-  .print-table { width: 100%; border-collapse: collapse; font-size: 10px; table-layout: fixed; }
-  .print-table th, .print-table td { border: 1px solid #000; padding: 1.5px 3px; text-align: left; vertical-align: middle; }
-  .print-table th { font-weight: bold; text-align: center; color: #000; background: transparent; white-space: nowrap; font-size: 9.5px; }
+  .print-table { width: 100%; border-collapse: collapse; font-size: 9px; line-height: 1.12; table-layout: fixed; }
+  .print-table th, .print-table td { border: 1px solid #000; padding: 1px 2px; text-align: left; vertical-align: middle; }
+  .print-table th { font-weight: bold; text-align: center; color: #000; background: transparent; white-space: nowrap; font-size: 8.5px; }
   .print-table thead { display: table-header-group; }
   .print-table tbody { display: table-row-group; }
   .print-table tr { page-break-inside: avoid; break-inside: avoid; }
-  .print-table td { word-break: break-word; overflow-wrap: anywhere; }
+  .print-table td { word-break: break-word; overflow-wrap: anywhere; line-height: 1.12; }
   .print-table .nowrap { white-space: nowrap; }
   body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -382,14 +385,14 @@ export default function EmrTemporaryOrdersPage() {
   <table class="print-table">
     <thead>
       <tr>
-        <th style="width:10%;">日期</th>
-        <th style="width:7%;">时间</th>
-        <th style="width:34%;">医嘱</th>
+        <th style="width:8%;">日期</th>
+        <th style="width:5%;">时间</th>
+        <th style="width:46%;">医嘱</th>
         <th style="width:10%;">医生签名</th>
-        <th style="width:9%;">护士签名</th>
-        <th style="width:11%;">执行日期</th>
-        <th style="width:9%;">执行时间</th>
-        <th style="width:10%;">护士签名</th>
+        <th style="width:8%;">护士签名</th>
+        <th style="width:9%;">执行日期</th>
+        <th style="width:7%;">执行时间</th>
+        <th style="width:7%;">护士签名</th>
       </tr>
     </thead>
     <tbody>

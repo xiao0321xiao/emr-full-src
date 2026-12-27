@@ -24,6 +24,8 @@ import {
   RefreshCw,
   Download,
   Printer,
+  ChevronDown,
+  Check,
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -43,13 +45,8 @@ import {
   DialogTitle,
   DialogFooter,
 } from '@client/src/components/ui/dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@client/src/components/ui/select';
+
+import { Popover, PopoverContent, PopoverTrigger } from '@client/src/components/ui/popover';
 import { Label } from '@client/src/components/ui/label';
 import { Textarea } from '@client/src/components/ui/textarea';
 import type { HisOrder } from '@shared/api.interface';
@@ -68,6 +65,9 @@ import {
   signOrder,
   sendOrderToPharmacy,
   createOrder,
+  batchVerifyOrders,
+  batchExecuteOrders,
+  batchSignOrders,
 } from '@client/src/api/his';
 
 const NURSE_NAME = '当班护士';
@@ -244,9 +244,9 @@ export default function OrderExecutePage() {
   const [activeTab, setActiveTab] = useState('pending');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [searchKeyword, setSearchKeyword] = useState('');
-  /* 分页：一次最多渲染 50 行，全科几百条医嘱时不至于把护士站电脑拖卡 */
+  /* 分页：一页展示 5000 条医嘱，全科医嘱基本一页看完，不再频繁翻页 */
   const navigate = useNavigate();
-  const PAGE_SIZE = 50;
+  const PAGE_SIZE = 5000;
   const [page, setPage] = useState(1);
   const [showDetail, setShowDetail] = useState(false);
   const [selectedOrder, setSelectedOrder] = useState<HisOrder | null>(null);
@@ -283,7 +283,18 @@ export default function OrderExecutePage() {
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   /* 护士名单 + 当前执行护士：医嘱单签名必须落到具体护士，不能用固定占位名 */
   const [nurseOptions, setNurseOptions] = useState<NurseOption[]>([]);
-  const [activeNurse, setActiveNurse] = useState<string>('');
+  /* 执行护士默认沿用上一次选的人（localStorage 记忆），没有记忆时默认置顶护士「乐辰」 */
+  const LAST_NURSE_KEY = 'his_last_execute_nurse';
+  const PINNED_NURSE_NAME = '乐辰';
+  const [nursePickerOpen, setNursePickerOpen] = useState(false);
+  const [nurseKeyword, setNurseKeyword] = useState('');
+  const [activeNurse, setActiveNurse] = useState<string>(() => {
+    try {
+      return localStorage.getItem(LAST_NURSE_KEY) || PINNED_NURSE_NAME;
+    } catch {
+      return PINNED_NURSE_NAME;
+    }
+  });
   const listRef = useRef<HTMLDivElement>(null);
 
   /* 操作成功后把列表滚动回顶部：护士做完一条/一批，新结果直接出现在最上方，不用手动回滚 */
@@ -413,6 +424,12 @@ export default function OrderExecutePage() {
         .filter((n: NurseOption) => n.name && n.name !== NURSE_NAME);
       const dedup = Array.from(new Map(list.map((n) => [n.name, n])).values());
       dedup.sort((a, b) => a.name.localeCompare(b.name, 'zh-CN'));
+      /* 置顶护士「乐辰」永远排第一，其余按拼音 */
+      const pinnedIdx = dedup.findIndex((n) => n.name === PINNED_NURSE_NAME);
+      if (pinnedIdx > 0) {
+        const [pinned] = dedup.splice(pinnedIdx, 1);
+        dedup.unshift(pinned);
+      }
       setNurseOptions(dedup);
     } catch {
       /* 护士档案不可用时不阻断页面，但执行前仍必须手动填写实名护士 */
@@ -424,6 +441,15 @@ export default function OrderExecutePage() {
     void fetchPatients();
     void fetchNurses();
   }, []);
+
+  /* 记住上一次选择的执行护士：下次打开医嘱执行页自动带出 */
+  useEffect(() => {
+    const name = String(activeNurse || '').trim();
+    if (!name) return;
+    try {
+      localStorage.setItem(LAST_NURSE_KEY, name);
+    } catch { /* 隐私模式忽略 */ }
+  }, [activeNurse]);
 
   /* 医嘱集合变化时同步给 ref，供自动刷新比对新开医嘱 */
   useEffect(() => {
@@ -443,6 +469,11 @@ export default function OrderExecutePage() {
   }, []);
 
   const activeNurseSignatureUrl = nurseOptions.find((n) => n.name === activeNurse)?.signatureUrl;
+
+  /* 护士上千人，普通下拉既不能搜也卡：改成可输入搜索的浮层列表 */
+  const filteredNurseOptions = nurseKeyword.trim()
+    ? nurseOptions.filter((n) => n.name.includes(nurseKeyword.trim()))
+    : nurseOptions;
 
   /* 种子/历史医嘱可能缺 status、patientName、bedNo：状态缺省按待核对处理，患者信息按 inpatientId 回患者库补全 */
   /* 患者类型解析：患者映射里没有该患者时用床号兜底，避免「全部住院/全部门诊」把未知类型医嘱整段过滤成空表 */
@@ -514,11 +545,24 @@ export default function OrderExecutePage() {
   const safePage = Math.min(page, pageCount);
   const pagedOrders = filtered.slice((safePage - 1) * PAGE_SIZE, safePage * PAGE_SIZE);
 
+  /* 一页 5000 条是全量数据，但 DOM 一次性渲染几千行会卡死浏览器、
+     连护士下拉都点不动。这里改成分片渲染：先渲染 200 行，滚到底自动续 200 行，
+     仍是同一个「页」，只是分批挂到页面上。 */
+  const RENDER_CHUNK = 200;
+  const [renderLimit, setRenderLimit] = useState(RENDER_CHUNK);
+  const visibleOrders = pagedOrders.slice(0, renderLimit);
+  const hasMoreToRender = renderLimit < pagedOrders.length;
+
   /* 筛选条件一变就回到第一页并清空勾选，避免上一屏选中的医嘱被误批量执行 */
   useEffect(() => {
     setPage(1);
     setSelectedIds(new Set());
   }, [activeTab, scopeFilter, selectedPatientId, categoryFilter, searchKeyword, advRange, advUnsignedOnly, sortBy]);
+
+  /* 筛选或翻页后重新从第一片开始渲染 */
+  useEffect(() => {
+    setRenderLimit(RENDER_CHUNK);
+  }, [activeTab, scopeFilter, selectedPatientId, categoryFilter, searchKeyword, advRange, advUnsignedOnly, sortBy, safePage]);
 
   /* 统计卡与当前范围/患者筛选保持一致，避免顶部数字与列表条数对不上 */
   const scopeOrders = normalizedOrders.filter((o) => {
@@ -726,43 +770,85 @@ export default function OrderExecutePage() {
   const askBatchPharmacy = () => askBatch('pharmacy', filtered.filter((o) => selectedIds.has(o.id) && canSendToPharmacy(o)).length);
   const askBatchSign = () => askBatch('sign', unsignedCount);
 
-  const batchVerify = () => {
+  /* 勾选几百上千条时逐条打接口会慢到像没生效：草稿先并发补推落库，再按批提交后端一次改多行 */
+  const BATCH_SUBMIT_SIZE = 500;
+  const DRAFT_CONCURRENCY = 8;
+
+  const runBatchAction = async (
+    targets: HisOrder[],
+    action: 'verify' | 'execute' | 'sign',
+    successLabel: string,
+  ) => {
+    if (targets.length === 0) {
+      toast.info('当前勾选的医嘱无可执行操作');
+      return;
+    }
     if (!requireNamedNurse()) return;
-    return runBatch(
-      filtered.filter((o) => selectedIds.has(o.id) && canVerify(o)),
-      async (o) => {
-        const backendId = await ensureBackendOrder(o);
-        await verifyOrder(backendId, activeNurse, activeNurseSignatureUrl);
-      },
-      '核对',
-    );
+    const loadingId = toast.loading(`正在${successLabel} ${targets.length} 条医嘱，请稍候…`);
+    try {
+      const ids: string[] = [];
+      let draftFailed = 0;
+      for (let i = 0; i < targets.length; i += DRAFT_CONCURRENCY) {
+        const slice = targets.slice(i, i + DRAFT_CONCURRENCY);
+        const resolved = await Promise.all(
+          slice.map(async (order) => {
+            try {
+              return await ensureBackendOrder(order);
+            } catch {
+              draftFailed += 1;
+              return '';
+            }
+          }),
+        );
+        resolved.forEach((id) => { if (id) ids.push(id); });
+      }
+
+      const submit = action === 'verify'
+        ? batchVerifyOrders
+        : action === 'execute' ? batchExecuteOrders : batchSignOrders;
+      let updated = 0;
+      let missing = 0;
+      for (let i = 0; i < ids.length; i += BATCH_SUBMIT_SIZE) {
+        const chunk = ids.slice(i, i + BATCH_SUBMIT_SIZE);
+        const res = await submit(chunk, activeNurse, activeNurseSignatureUrl);
+        updated += Number(res?.updated || 0);
+        missing += Number(res?.missing || 0);
+      }
+
+      toast.dismiss(loadingId);
+      if (updated > 0) toast.success(`已${successLabel} ${updated} 条医嘱`);
+      if (missing + draftFailed > 0) {
+        toast.warning(`${missing + draftFailed} 条未处理（可能已被删除或状态不允许）`);
+      }
+      if (updated === 0 && missing + draftFailed === 0) toast.info('没有需要处理的医嘱');
+      clearSelection();
+      void fetchOrders(true);
+      scrollListTop();
+    } catch (err: any) {
+      toast.dismiss(loadingId);
+      const msg = err?.response?.data?.message || err?.message || `${successLabel}失败`;
+      toast.error(msg);
+    }
   };
 
-  const batchExecute = () => {
-    if (!requireNamedNurse()) return;
-    return runBatch(
-      filtered.filter((o) => selectedIds.has(o.id) && canExecute(o)),
-      async (o) => {
-        const backendId = await ensureBackendOrder(o);
-        await executeOrder(backendId, activeNurse, activeNurseSignatureUrl);
-      },
-      '执行',
-    );
-  };
+  const batchVerify = () => runBatchAction(
+    filtered.filter((o) => selectedIds.has(o.id) && canVerify(o)),
+    'verify',
+    '核对',
+  );
+
+  const batchExecute = () => runBatchAction(
+    filtered.filter((o) => selectedIds.has(o.id) && canExecute(o)),
+    'execute',
+    '执行',
+  );
 
   /* 一键签名：给当前列表里所有缺护士签名的医嘱补签当前护士（不改动医嘱状态） */
-  const batchSign = () => {
-    if (!requireNamedNurse()) return;
-    const targets = filtered.filter((o) => !String(o.nurseName || '').trim());
-    return runBatch(
-      targets,
-      async (o) => {
-        const backendId = await ensureBackendOrder(o);
-        await signOrder(backendId, activeNurse, activeNurseSignatureUrl);
-      },
-      '签名',
-    );
-  };
+  const batchSign = () => runBatchAction(
+    filtered.filter((o) => !String(o.nurseName || '').trim()),
+    'sign',
+    '签名',
+  );
   const unsignedCount = filtered.filter((o) => !String(o.nurseName || '').trim()).length;
 
   const batchSendToPharmacy = () =>
@@ -944,16 +1030,45 @@ ${headerHtml}
             <User className="w-4 h-4 text-slate-400" />
             <span className="text-xs text-slate-500 whitespace-nowrap">执行护士</span>
             {nurseOptions.length > 0 ? (
-              <Select value={activeNurse || undefined} onValueChange={setActiveNurse}>
-                <SelectTrigger className="h-7 w-[120px] border-0 shadow-none px-1 text-sm text-slate-700 focus:ring-0">
-                  <SelectValue placeholder="选择护士" />
-                </SelectTrigger>
-                <SelectContent className="max-h-[320px]">
-                  {nurseOptions.map((n) => (
-                    <SelectItem key={n.name} value={n.name}>{n.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
+              <Popover open={nursePickerOpen} onOpenChange={(v) => { setNursePickerOpen(v); if (!v) setNurseKeyword(''); }}>
+                <PopoverTrigger asChild>
+                  <button
+                    type="button"
+                    className="h-7 w-[120px] px-1 text-sm text-left text-slate-700 flex items-center justify-between gap-1 rounded hover:bg-slate-50"
+                  >
+                    <span className="truncate">{activeNurse || '选择护士'}</span>
+                    <ChevronDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                  </button>
+                </PopoverTrigger>
+                <PopoverContent align="end" className="w-64 p-0">
+                  <div className="p-2 border-b border-slate-100">
+                    <Input
+                      autoFocus
+                      value={nurseKeyword}
+                      onChange={(e) => setNurseKeyword(e.target.value)}
+                      placeholder="输入姓名搜索护士"
+                      className="h-8 text-sm"
+                    />
+                  </div>
+                  <div className="max-h-72 overflow-y-auto py-1">
+                    {filteredNurseOptions.length === 0 ? (
+                      <div className="px-3 py-2 text-xs text-slate-400">没有匹配的护士</div>
+                    ) : (
+                      filteredNurseOptions.map((n) => (
+                        <button
+                          key={n.name}
+                          type="button"
+                          onClick={() => { setActiveNurse(n.name); setNursePickerOpen(false); setNurseKeyword(''); }}
+                          className={`w-full flex items-center justify-between px-3 py-1.5 text-sm text-left hover:bg-slate-100 ${n.name === activeNurse ? 'text-blue-600 font-medium' : 'text-slate-700'}`}
+                        >
+                          <span className="truncate">{n.name}</span>
+                          {n.name === activeNurse && <Check className="w-3.5 h-3.5" />}
+                        </button>
+                      ))
+                    )}
+                  </div>
+                </PopoverContent>
+              </Popover>
             ) : (
               <Input
                 value={activeNurse}
@@ -1395,7 +1510,7 @@ ${headerHtml}
                       </td>
                     </tr>
                   ) : (
-                    pagedOrders.map((order) => {
+                    visibleOrders.map((order) => {
                       const selectable = canVerify(order) || canExecute(order) || canSendToPharmacy(order);
                       return (
                       <tr
@@ -1521,6 +1636,20 @@ ${headerHtml}
                 </tbody>
               </table>
             </div>
+            {/* 分片渲染进度：一页 5000 条仍是一页，只把 DOM 分批挂载，避免整页卡死 */}
+            {hasMoreToRender && (
+              <div className="flex items-center justify-center gap-3 px-4 py-2 border-t border-slate-200 bg-slate-50/60 text-xs text-slate-600">
+                <span>已显示 {visibleOrders.length}/{pagedOrders.length} 条</span>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={() => setRenderLimit((n) => n + RENDER_CHUNK)}
+                >
+                  继续加载 {RENDER_CHUNK} 条
+                </Button>
+              </div>
+            )}
             {/* 分页：只在超过一页时出现，避免空列表还占一行 */}
             {filtered.length > PAGE_SIZE && (
               <div className="flex items-center justify-between px-4 py-2 border-t border-slate-200 bg-slate-50/60 text-xs text-slate-600">

@@ -20,6 +20,33 @@ const _userCache = new Map<string, PersonInfo[]>();
 const _userPromises = new Map<string, Promise<PersonInfo[]>>();
 const _userExpiry = new Map<string, number>();
 
+/* 固定置顶名单：护士选择器里「乐辰」永久排第一（不受科室筛选与拼音排序影响） */
+const PINNED_BY_ROLE: Partial<Record<HisUserRole, string[]>> = {
+  nurse: ['乐辰'],
+};
+
+/* 固定人员信息覆盖：乐辰 主任护师 / 精神病学科 */
+const PERSON_OVERRIDES: Record<string, Partial<PersonInfo>> = {
+  乐辰: { title: '主任护师', department: '精神病学科' },
+};
+
+function applyPinnedAndOverrides(role: HisUserRole, list: PersonInfo[]): PersonInfo[] {
+  const overrideApplied = list.map((p) => {
+    const patch = PERSON_OVERRIDES[p.name];
+    return patch ? { ...p, ...patch } : p;
+  });
+  const pinned = PINNED_BY_ROLE[role];
+  if (!pinned || pinned.length === 0) return overrideApplied;
+  const head: PersonInfo[] = [];
+  const rest: PersonInfo[] = [];
+  for (const p of overrideApplied) {
+    if (pinned.includes(p.name) && !head.some((h) => h.name === p.name)) head.push(p);
+    else if (!pinned.includes(p.name)) rest.push(p);
+  }
+  head.sort((a, b) => pinned.indexOf(a.name) - pinned.indexOf(b.name));
+  return [...head, ...rest];
+}
+
 function hisUserToPerson(u: HisUser): PersonInfo {
   return {
     id: u.id,
@@ -40,7 +67,7 @@ function fetchRoleUsersCached(role: HisUserRole): Promise<PersonInfo[]> {
   const promise = listUsers({ role })
     .then((res) => {
       const items = (res.items || []).filter((u: HisUser) => u.isActive !== false);
-      const result = items.map(hisUserToPerson);
+      const result = applyPinnedAndOverrides(role, items.map(hisUserToPerson));
       _userCache.set(role, result);
       _userExpiry.set(role, Date.now() + CACHE_TTL);
       return result;

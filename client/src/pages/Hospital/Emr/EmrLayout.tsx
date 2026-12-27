@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { NavLink, useLocation, Outlet } from 'react-router-dom';
 import { EmrPatientProvider } from './EmrPatientContext';
 import '../hospital-tables.css';
@@ -180,15 +180,29 @@ function EmrSidebarNav({ onNavClick }: SidebarNavProps) {
   const location = useLocation();
   const [expandedKey, setExpandedKey] = useState<string | null>(null);
 
+  /* 只认「最长匹配」的那一个子目录为选中：
+     以前用 startsWith 判断，/hospital/emr/orders 会同时命中 /hospital/emr/orders/execution，
+     导致没点过的子目录也亮成蓝色选中态。 */
+  const activeChildPath = useMemo(() => {
+    let best = '';
+    for (const item of menuItems) {
+      for (const child of item.children ?? []) {
+        const hit = location.pathname === child.path || location.pathname.startsWith(`${child.path}/`);
+        if (hit && child.path.length > best.length) best = child.path;
+      }
+    }
+    return best;
+  }, [location.pathname]);
+
   useEffect(() => {
     for (const item of menuItems) {
-      if (item.children && item.children.some((c) => location.pathname.startsWith(c.path))) {
+      if (item.children && item.children.some((c) => c.path === activeChildPath)) {
         setExpandedKey(item.key);
         return;
       }
     }
     setExpandedKey(null);
-  }, [location.pathname]);
+  }, [activeChildPath]);
 
   const toggle = (key: string) => {
     setExpandedKey((prev) => (prev === key ? null : key));
@@ -196,7 +210,7 @@ function EmrSidebarNav({ onNavClick }: SidebarNavProps) {
 
   const isActive = (path?: string, children?: { path: string }[]) => {
     if (path && location.pathname === path) return true;
-    if (children && children.some((c) => location.pathname.startsWith(c.path))) return true;
+    if (children && children.some((c) => c.path === activeChildPath)) return true;
     return false;
   };
 
@@ -241,7 +255,7 @@ function EmrSidebarNav({ onNavClick }: SidebarNavProps) {
                   to={child.path}
                   onClick={onNavClick}
                   className={`flex items-center pl-11 pr-4 py-2 text-sm hover:bg-slate-700 transition-colors ${
-                    location.pathname.startsWith(child.path)
+                    child.path === activeChildPath
                       ? 'text-blue-400 bg-slate-700/50 border-l-2 border-blue-500'
                       : 'text-slate-400'
                   }`}

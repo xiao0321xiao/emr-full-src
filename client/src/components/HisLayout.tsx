@@ -423,19 +423,22 @@ export default function HisLayout() {
     return null;
   });
 
-  const childIsActive = (path: string) => {
-    const [pathnamePart, queryPart] = path.split('?');
-    if (queryPart) {
-      if (location.pathname !== pathnamePart) return false;
-      const wanted = new URLSearchParams(queryPart);
-      const current = new URLSearchParams(location.search);
-      for (const [key, value] of wanted.entries()) {
-        if (current.get(key) !== value) return false;
+  /* 菜单高亮只认「最长匹配」的那一个子菜单：
+     用 startsWith 时 /hospital/emr/orders 会把 /hospital/emr/orders/execution 也点亮，
+     出现没点过的子目录也是蓝色选中态。 */
+  const activeChildPath = useMemo(() => {
+    let best = '';
+    for (const item of visibleMenuItems) {
+      for (const child of item.children ?? []) {
+        const pathnamePart = child.path.split('?')[0];
+        const hit = location.pathname === pathnamePart || location.pathname.startsWith(`${pathnamePart}/`);
+        if (hit && child.path.length > best.length) best = child.path;
       }
-      return true;
     }
-    return location.pathname.startsWith(pathnamePart);
-  };
+    return best;
+  }, [location.pathname, visibleMenuItems]);
+
+  const childIsActive = (path: string) => path === activeChildPath;
 
   // 路由变化时自动展开匹配的菜单组（手风琴：只展开当前匹配的）
   useEffect(() => {
