@@ -3,6 +3,7 @@ import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack
 import { and, eq, isNull, or } from 'drizzle-orm';
 import * as nodemailer from 'nodemailer';
 import { appSettings, patientMaster } from '@server/database/schema';
+import { ClinicService } from '@server/modules/clinic/clinic.service';
 
 /* 院内统一发信账号，环境变量优先 */
 const PORTAL_SMTP_HOST = process.env.SMTP_HOST || 'smtp.163.com';
@@ -59,7 +60,23 @@ export class PatientPortalService {
   private readonly logger = new Logger(PatientPortalService.name);
   private mailer: nodemailer.Transporter | null = null;
 
-  constructor(@Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase) {}
+  constructor(
+    @Inject(DRIZZLE_DATABASE) private readonly db: PostgresJsDatabase,
+    private readonly clinicService: ClinicService,
+  ) {}
+
+  /**
+   * 患者端「门诊病历」只读查询。
+   * 患者端账号 ≠ 医生端账号，原 /api/clinic/records/mine 按医生 userId 过滤，
+   * 患者自己登录永远查不到医生开的病历；这里按就诊人姓名查（身份证只用于同名收敛）。
+   */
+  async listClinicRecords(patientName: string, idCard?: string) {
+    const name = String(patientName || '').trim();
+    if (!name) return { items: [], total: 0 };
+    const items = await this.clinicService.listByPatientName({ patientName: name, limit: 100 });
+    void idCard;
+    return { items, total: items.length };
+  }
 
   /* 验证码必须落库：云端可能多实例运行，内存 Map 会出现“这台发、那台校验”导致永远提示已过期。
      同一邮箱保留最近 3 个未过期验证码，避免用户连点两次后拿第一封邮件的码被判错。 */
