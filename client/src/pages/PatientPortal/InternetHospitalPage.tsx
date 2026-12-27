@@ -30,6 +30,7 @@ import {
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
 import { createPortalServiceRequest } from '@client/src/api/patientPortal';
+import { useNavigate } from 'react-router-dom';
 import { listFeeRecords, listInpatients } from '@client/src/api/his';
 import type { HisFeeRecord, HisInpatient } from '@shared/api.interface';
 import {
@@ -498,6 +499,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       return 0;
     });
   }, [doctors]);
+
+  const navigate = useNavigate();
 
   const showToast = (text: string) => {
     setToast(text);
@@ -1456,9 +1459,9 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                             const pnameQuery = patient?.name ? `&pname=${encodeURIComponent(patient.name)}` : '';
                             const target =
                               scaleKeys.length === 1
-                                ? `/assessment/${scaleKeys[0]}?from=portal${pnameQuery}`
-                                : `/assessment/${scaleKeys[0]}?batch=${encodeURIComponent(scaleKeys.join(','))}&from=portal${pnameQuery}`;
-                            window.location.hash = `#${target}`;
+                                ? `/patient/assessment/${scaleKeys[0]}?from=portal${pnameQuery}`
+                                : `/patient/assessment/${scaleKeys[0]}?batch=${encodeURIComponent(scaleKeys.join(','))}&from=portal${pnameQuery}`;
+                            navigate(target);
                           }}
                           style={{
                             display: 'block',

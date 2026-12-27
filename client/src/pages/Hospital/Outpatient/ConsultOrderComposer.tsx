@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { X, Plus, Trash2, Pill, ClipboardList, Activity, Scissors, FlaskConical, BedDouble, ClipboardCheck, Search, Send } from 'lucide-react';
 import { DrugSelect } from '@client/src/components/selectors/DrugSelect';
 import { ExamItemSelect } from '@client/src/components/selectors/ExamItemSelect';
@@ -242,6 +242,8 @@ export default function ConsultOrderComposer({
   /* 量表 */
   const [scaleKeys, setScaleKeys] = useState<string[]>([]);
   const [scaleKw, setScaleKw] = useState('');
+  /* 量表评定角色筛选：all 全部 / self 自评 / informant 知情者 / doctor 医师 / nurse 护士 */
+  const [scaleRole, setScaleRole] = useState<'all' | 'self' | 'informant' | 'doctor' | 'nurse'>('all');
   const [scaleNote, setScaleNote] = useState('');
   /* 住院证 */
   const [certName, setCertName] = useState(patient.name || '');
@@ -310,6 +312,8 @@ export default function ConsultOrderComposer({
     }
   };
 
+  /* 病区请求去重：同一患者重复打开面板时不再重复请求，避免请求堆积导致页面无响应 */
+  const wardLoadRef = useRef('');
   /* 患者标识：切换图文会话即换患者，所有开单表单必须整体重置，
      否则上一个患者的姓名、诊断、病区床位、门诊日期会残留并被原样开给下一个患者 */
   const patientKey = `${patient.patientNo || ''}|${patient.name || ''}|${patient.dept || ''}`;
@@ -356,9 +360,23 @@ export default function ConsultOrderComposer({
     setCertNote('');
     setWardOptions([]);
     setBedOptions([]);
-    void loadWards(patient.dept || '精神病学科');
+    const wardKey = `${patientKey}|${patient.dept || '精神病学科'}`;
+    if (wardLoadRef.current !== wardKey) {
+      wardLoadRef.current = wardKey;
+      void loadWards(patient.dept || '精神病学科');
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, patientKey]);
+
+  /* 弹窗可用 Esc 关闭，避免遮罩/按钮被卡住时无法退出 */
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [open, onClose]);
 
   const nowText = () => {
     const d = new Date();
@@ -377,12 +395,12 @@ export default function ConsultOrderComposer({
 
   const scaleList = useMemo(() => {
     const kw = scaleKw.trim().toLowerCase();
-    const rows = SCALE_LIST_FOR_EXAM.filter((item) => {
+    return SCALE_LIST_FOR_EXAM.filter((item) => {
+      if (scaleRole !== 'all' && (item.assessor || 'self') !== scaleRole) return false;
       if (!kw) return true;
       return `${item.name}${item.key}${item.category || ''}`.toLowerCase().includes(kw);
     });
-    return rows.slice(0, 60);
-  }, [scaleKw]);
+  }, [scaleKw, scaleRole]);
 
   const buildText = (): string => {
     const head = [
@@ -494,16 +512,26 @@ export default function ConsultOrderComposer({
     if (kind === 'scale') {
       const picked = SCALE_LIST_FOR_EXAM.filter((item) => scaleKeys.includes(item.key));
       if (picked.length === 0) return '';
+      /* 自评/知情者量表下发患者作答；医师、护士评定量表只通知患者，由医护在病历里录入评定结果 */
+      const selfPicked = picked.filter((item) => item.assessor !== 'doctor' && item.assessor !== 'nurse');
+      const staffPicked = picked.filter((item) => item.assessor === 'doctor' || item.assessor === 'nurse');
+      const roleLabel = (assessor?: string) => (assessor === 'doctor' ? '医师评定' : '护士评定');
       return [
         '【量表检查单】奶龙国奶蛙市第一人民医院 · 互联网医院',
         ...head,
         '————————————',
-        ...picked.map((item, index) => `${index + 1}. ${item.name}${item.category ? `（${item.category}）` : ''}`),
+        ...picked.map((item, index) => {
+          const who = item.assessor === 'doctor' || item.assessor === 'nurse' ? `〔${roleLabel(item.assessor as string)}〕` : '';
+          return `${index + 1}. ${item.name}${who}${item.category ? `（${item.category}）` : ''}`;
+        }),
         scaleNote.trim() ? `\n测评提示：${scaleNote.trim()}` : '',
         `开单医师：${patient.doctorName || '医生'}`,
         `开单时间：${nowText()}`,
-        '请点击下方「开始作答」，按实际情况逐题作答；提交后可在「报告查询」中查看报告。',
-        `[[scales:${picked.map((item) => item.key).join(',')}]]`,
+        staffPicked.length > 0
+          ? `其中 ${staffPicked.map((item) => item.name).join('、')} 需由${staffPicked.some((item) => item.assessor === 'doctor') ? '医师' : '护士'}面谈评定，无需您作答，评定结果由医护录入。`
+          : '',
+        selfPicked.length > 0 ? '请点击下方「开始作答」，按实际情况逐题作答；提交后可在「报告查询」中查看报告。' : '本次量表均由医护人员面谈评定，请在候诊区等候通知。',
+        selfPicked.length > 0 ? `[[scales:${selfPicked.map((item) => item.key).join(',')}]]` : '',
       ]
         .filter(Boolean)
         .join('\n');
@@ -613,14 +641,23 @@ export default function ConsultOrderComposer({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4 py-6">
-      <div className="flex max-h-full w-full max-w-[760px] flex-col overflow-hidden rounded-xl bg-white shadow-2xl">
+    <div
+      className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/40 px-4 py-6"
+      onClick={onClose}
+      role="presentation"
+    >
+      <div
+        className="relative flex max-h-full w-full max-w-[760px] flex-col overflow-hidden rounded-xl bg-white shadow-2xl"
+        onClick={(event) => event.stopPropagation()}
+        role="dialog"
+        aria-modal="true"
+      >
         <div className="flex items-center justify-between border-b border-slate-100 px-4 py-3">
           <div className="flex items-center gap-2">
             <span className="text-[15px] font-semibold text-slate-800">开单</span>
             <span className="text-[12.5px] text-slate-500">{patient.name || '患者'}{patient.patientNo ? ` · ${patient.patientNo}` : ''}</span>
           </div>
-          <button onClick={onClose} className="text-slate-400 hover:text-slate-600" aria-label="关闭">
+          <button type="button" onClick={onClose} className="relative z-10 text-slate-400 hover:text-slate-600" aria-label="关闭">
             <X className="h-4 w-4" />
           </button>
         </div>
