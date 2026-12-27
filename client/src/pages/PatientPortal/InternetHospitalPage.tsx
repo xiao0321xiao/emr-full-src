@@ -1113,13 +1113,19 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     const firstDoctorMsg = msgs.find((msg) => msg.sender === 'doctor');
     const validUntil = firstDoctorMsg ? new Date(firstDoctorMsg.at).getTime() + CONSULT_VALID_HOURS * 3600 * 1000 : null;
     const expired = validUntil !== null && Date.now() > validUntil;
-    const remainMsgs = Math.max(0, CONSULT_PATIENT_MSG_LIMIT - patientSent);
-    const canSend = remainMsgs > 0 && !expired;
-    const quotaText = expired
-      ? `本次咨询已超过 ${CONSULT_VALID_HOURS} 小时有效期，对话已结束`
-      : remainMsgs > 0
-        ? `本次咨询还可发送 ${remainMsgs} 条（医生回复后 ${CONSULT_VALID_HOURS} 小时内有效）`
-        : `本次咨询的 ${CONSULT_PATIENT_MSG_LIMIT} 条消息已用完，对话已结束`;
+    /* 医生可赠送额度：上限读会话里的 messageLimit，默认 20 */
+    const msgLimit = Number(activeThread.messageLimit) > 0 ? Number(activeThread.messageLimit) : CONSULT_PATIENT_MSG_LIMIT;
+    const remainMsgs = Math.max(0, msgLimit - patientSent);
+    /* 医生已拒诊：对话直接结束，剩余条数按 0 计，输入框不再出现 */
+    const rejected = String(activeThread.status || '') === '已拒诊';
+    const canSend = !rejected && remainMsgs > 0 && !expired;
+    const quotaText = rejected
+      ? '该对话已结束'
+      : expired
+        ? `本次咨询已超过 ${CONSULT_VALID_HOURS} 小时有效期，对话已结束`
+        : remainMsgs > 0
+          ? `本次咨询还可发送 ${remainMsgs} 条（医生回复后 ${CONSULT_VALID_HOURS} 小时内有效）`
+          : `本次咨询的 ${msgLimit} 条消息已用完，对话已结束`;
     const sendChat = async () => {
       const text = chatText.trim();
       if ((!text && !chatImage) || chatSending) return;
@@ -1260,7 +1266,11 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
           </div>
           <div className="sticky bottom-0 bg-white px-3 py-2" style={{ borderTop: '1px solid #eceff2' }}>
             <div className="mb-1.5 text-center" style={{ fontSize: 11.5, color: canSend ? '#8a94a6' : '#d0453f' }}>{quotaText}</div>
-            {!canSend ? (
+            {rejected ? (
+              <div className="flex items-center justify-center pb-1.5" style={{ fontSize: 13, color: '#8a94a6' }}>
+                该对话已结束
+              </div>
+            ) : !canSend ? (
               <div className="flex items-center justify-between gap-2 pb-1">
                 <span className="text-[12.5px] text-[#8a94a6]">如需继续咨询，请重新发起图文咨询</span>
                 <button

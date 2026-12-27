@@ -496,6 +496,10 @@ export class PortalService {
     const at = new Date().toISOString();
     const sender: 'patient' | 'doctor' = dto.sender === 'doctor' ? 'doctor' : 'patient';
     const messages = Array.isArray(current.messages) ? current.messages.slice() : [];
+    /* 已拒诊：会话结束，任何一方都不再接受新消息 */
+    if (String(current.status || '') === '已拒诊') {
+      throw new BadRequestException('该对话已结束');
+    }
     /* 图文咨询对话规则在服务端强制：医生首次回复后 24 小时内有效，患者侧默认最多 20 条，医生可赠送提高上限 */
     if (sender === 'patient') {
       const patientSent = messages.filter((msg) => msg.sender === 'patient').length;
