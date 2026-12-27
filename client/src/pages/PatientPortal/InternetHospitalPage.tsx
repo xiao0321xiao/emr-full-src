@@ -1406,7 +1406,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       <div className="patient-portal flex min-h-screen flex-col bg-[#f0f2f5] text-slate-800">
         <div className="mx-auto flex min-h-screen w-full flex-col" style={{ maxWidth: 460 }}>
           <div className="sticky top-0 z-30 flex items-center bg-white" style={{ height: 46 }}>
-            <button type="button" onClick={() => setView('records')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#222' }}>
+            <button type="button" onClick={() => ihGoBack('records')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#222' }}>
               <ArrowLeft size={21} strokeWidth={1.8} />
             </button>
             <div className="flex-1 text-center" style={{ fontSize: 17, fontWeight: 500, color: '#1a1a1a' }}>{activeThread.doctorName || '图文咨询'}</div>
@@ -2152,7 +2152,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       <div className="patient-portal min-h-screen" style={{ background: '#eef1f4' }}>
         <div className="mx-auto min-h-screen pb-8" style={{ maxWidth: 460, margin: '0 auto', background: '#fff' }}>
           <div className="sticky top-0 z-20 flex items-center bg-white" style={{ height: 44, borderBottom: '1px solid #eef1f4' }}>
-            <button type="button" onClick={() => setView('inpatientList')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#333' }}>
+            <button type="button" onClick={() => ihGoBack('inpatientList')} className="flex items-center justify-center" style={{ width: 44, height: 44, color: '#333' }}>
               <ArrowLeft size={20} />
             </button>
             <div className="flex-1 text-center" style={{ fontSize: 15.5, fontWeight: 500 }}>住院费用结算单</div>
@@ -3129,7 +3129,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
           <div className="mt-8 space-y-3">
             <button
               type="button"
-              onClick={() => setView('records')}
+              onClick={() => ihGoBack('records')}
               className="h-[42px] w-full rounded-full text-[14px] text-white"
               style={{ background: TEAL }}
             >
