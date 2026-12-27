@@ -85,7 +85,13 @@ import { generateCanvasDocumentHtml } from '@client/src/utils/doc-template-html'
 
 /* 编辑器导出的换行写在 span 文本里（裸 \n），浏览器重绘时会折成空格，导致重新打开少行、内容被挤到下一页。
    这里给含换行的 span 加 white-space:pre-wrap，换行与首行缩进的全角空格都原样保留 */
-const preserveWhitespace = (html: string) =>  String(html)
+/* 有创诊疗同意书等文书里「经慎重考虑，____（手写“我同意”或“我不同意”）」「人体废弃物 ____（手写“自行处置”或“由医院处置”）」
+   两处是给患方手写的空格，历史文书里曾被填入“我不同意”“由医院处置”这类选项文字，读入与打印时统一清掉，只留空线 */
+const stripConsentChoiceFillers = (html: string) => String(html)
+    .replace(/经慎重考虑[，、,]?\s*(我不同意|我同意)\s*/g, '经慎重考虑，')
+    .replace(/人体废弃物\s*(由医院处置|自行处置)\s*/g, '人体废弃物 ');
+
+const preserveWhitespace = (html: string) =>  stripConsentChoiceFillers(String(html))
     .replace(/<span([^>]*?)style="([^"]*)"([^>]*)>([^<]*\n[^<]*)<\/span>/g, '<span$1style="$2;white-space:pre-wrap;"$3>$4</span>')
     .replace(/<span(?![^>]*style=)([^>]*)>([^<]*\n[^<]*)<\/span>/g, '<span$1 style="white-space:pre-wrap;">$2</span>')
     /* 正文里的空心方框（□/☐/▢）统一换成编辑器原生复选框：点一下打勾、再点取消，
