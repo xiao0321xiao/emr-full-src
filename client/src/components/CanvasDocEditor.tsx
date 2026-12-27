@@ -433,8 +433,6 @@ function padToWidth(val: string, width: number): string {
   return out;
 }
 
-/* 信息栏列起点对齐：见 fillPatientLine 里按固定字宽补空格的实现 */
-
 function fillPatientLine(text: string, values: Record<string, string>): string {
   /* 联系人姓名单独填，再连同“监护人/委托代理人姓名”一起打掩码，
      否则“姓名”规则会把患者本人姓名填进监护人、联系人栏 */
@@ -453,27 +451,9 @@ function fillPatientLine(text: string, values: Record<string, string>): string {
     if (!val) continue;
     /* 只处理“标签 + 冒号 + 两个以上空白”的信息栏写法，避免误改正文里的普通叙述 */
     const wide = new RegExp(`(${label}\\s*[：:])([ \\u3000\\u00a0]{2,})`);
-    out = out.replace(wide, (_m, head: string, blanks: string) => {
-      const blanksUnits = textUnits(blanks);
-      /* 用固定字宽估算法补齐：全角 8px/单位、半角空格约 4.4px，
-         拉丁字母与数字在 16px 下约 8.4px（比半角略宽），
-         全角+半角混排把列起点误差压到 2px 以内 */
-      const asciiCount = (val.match(/[\x00-\xff]/g) || []).length;
-      const cjkUnits = textUnits(val) - asciiCount;
-      const valPx = cjkUnits * 8 + asciiCount * 8.4;
-      let left = blanksUnits * 8 - valPx;
-      let pad = '';
-      if (left > 0) {
-        const fulls = Math.floor(left / 16);
-        pad += '\u3000'.repeat(fulls);
-        left -= fulls * 16;
-        while (left >= 4.2) {
-          pad += ' ';
-          left -= 4.4;
-        }
-      }
-      return head + pad + (textUnits(val) >= blanksUnits ? '\u3000' : '');
-    });
+    out = out.replace(wide, (_m, head: string, blanks: string) =>
+      head + padToWidth(val, textUnits(blanks)) + (textUnits(val) >= textUnits(blanks) ? '\u3000' : ''),
+    );
     /* 标签后没有留白（本行到此结束）时，把值补在行尾 */
     const tail = new RegExp(`(${label}\\s*[：:])(?=\\n|$)`);
     out = out.replace(tail, (_m, head: string) => head + val);

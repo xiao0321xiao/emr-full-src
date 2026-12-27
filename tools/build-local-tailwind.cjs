@@ -20,6 +20,26 @@ const autoprefixer = require('autoprefixer');
     /@import\s+['"]tailwindcss['"];?/,
     "@import 'tailwindcss';\n@source './client/src';\n@source './index.html';",
   );
+  /* tailwind-theme.css 里的 @theme inline 在本地静态编译链里不生效（.bg-popover / .bg-card /
+     .bg-primary 这些语义色工具类根本不会被生成，导致下拉、弹层没有背景变透明），
+     这里在主输入里再显式声明一份同样的映射，保证工具类一定生成。 */
+  const themeTokens = [
+    'background', 'foreground', 'card', 'card-foreground', 'popover', 'popover-foreground',
+    'primary', 'primary-foreground', 'secondary', 'secondary-foreground', 'muted',
+    'muted-foreground', 'accent', 'accent-foreground', 'info', 'info-foreground',
+    'destructive', 'destructive-foreground', 'success', 'success-foreground',
+    'warning', 'warning-foreground', 'border', 'input', 'ring',
+    'chart-1', 'chart-2', 'chart-3', 'chart-4', 'chart-5',
+    'sidebar', 'sidebar-foreground', 'sidebar-primary', 'sidebar-primary-foreground',
+    'sidebar-accent', 'sidebar-accent-foreground', 'sidebar-border', 'sidebar-ring',
+  ];
+  css += [
+    '',
+    '@theme inline {',
+    ...themeTokens.map((t) => `  --color-${t}: var(--${t});`),
+    '}',
+    '',
+  ].join('\n');
   const result = await postcss([
     atImport({ path: [path.resolve(root, 'client/src'), path.resolve(root, 'node_modules')] }),
     tailwind({ base: root }),

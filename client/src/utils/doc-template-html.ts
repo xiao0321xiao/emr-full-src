@@ -758,7 +758,7 @@ function canvasOutpatientRecordHtml(info: PatientInfo, department: string, prima
     `<p style="margin:0 0 4px;font-size:15px;line-height:1.9;text-indent:2em;">&nbsp;</p>` +
     canvasSectionTitle('Rx') +
     `<p style="margin:0 0 2px;font-size:15px;line-height:1.9;text-indent:2em;">&nbsp;</p>` +
-    `<p style="margin:26px 0 0;font-size:15px;line-height:1.9;text-align:right;">医师签名：${escapeHtml(info.doctorName || '')}　　日期：${escapeHtml(todayCn())}</p>`
+    `<p style="margin:26px 0 0;font-size:15px;line-height:1.9;text-align:left;">医师签名：${escapeHtml(info.doctorName || '')}　　日期：${escapeHtml(todayCn())}</p>`
   );
 }
 
@@ -794,9 +794,9 @@ function canvasOutpatientCertificateHtml(info: PatientInfo, department: string, 
     `<p style="margin:0 0 4px;font-size:15px;line-height:2.0;text-indent:2em;">&nbsp;</p>` +
     `<p style="margin:0 0 4px;font-size:15px;line-height:2.0;text-indent:2em;">&nbsp;</p>` +
     `<p style="margin:0 0 4px;font-size:15px;line-height:2.0;text-indent:2em;">&nbsp;</p>` +
-    /* 落款两行右对齐：日期行内部补空格补到与签名行等宽，冒号上下对齐 */
-    `<p style="margin:24px 42px 0 0;font-size:15px;line-height:2.2;text-align:right;">${sigText}</p>` +
-    `<p style="margin:0 42px 0 0;font-size:15px;line-height:2.2;text-align:right;">${dateLine}</p>` +
+    /* 落款两行靠左、与正文同一起点 */
+    `<p style="margin:24px 0 0;font-size:15px;line-height:2.2;text-align:left;">${sigText}</p>` +
+    `<p style="margin:0;font-size:15px;line-height:2.2;text-align:left;">${dateLine}</p>` +
     `<p style="margin:6px 0 0;font-size:13px;line-height:1.9;">（未经本院盖章者无效）</p>`
   );
 }
@@ -871,7 +871,8 @@ export function generateCanvasDocumentHtml(template: DocTemplate, patientInfo?: 
                第二行及以后一律跳过，避免同页出现两个签名 */
             if (signatureEmitted) return '';
             signatureEmitted = true;
-            return lineOf(label, value, { align: 'right' });
+            /* 签名行与正文同一起点，一律靠左，不再右对齐（各文书统一） */
+            return lineOf(label, value);
           }
           /* 知情同意书：字段一律转成编辑器原生元素框，可点选/输入 */
           if (template.elementBoxes) {
@@ -913,7 +914,7 @@ export function generateCanvasDocumentHtml(template: DocTemplate, patientInfo?: 
     symptomNote +
     (hasSignatureRow || template.fixedHtml
       ? ''
-      : `<p style="margin:18px 42px 0 0;font-size:15px;line-height:2.0;text-align:right;">医师签名：${escapeHtml(info.doctorName || '')}　　日　期：${escapeHtml(todayCn())}</p>`)
+      : `<p style="margin:18px 0 0;font-size:15px;line-height:2.0;text-align:left;">医师签名：${escapeHtml(info.doctorName || '')}　　日　期：${escapeHtml(todayCn())}</p>`)
   );
 }
 /* ========================================================================
@@ -1294,12 +1295,11 @@ export const DOC_STYLES = `
   }
 }
 
-/* ---------- 签名字段右对齐 ---------- */
+/* ---------- 签名字段：与正文同一起点，靠左 ---------- */
 .doc-field-signature {
-  display: block;
-  width: 100%;
-  text-align: right;
+  display: inline-block;
   min-width: 120px;
+  text-align: left;
 }
 
 /* ---------- 打印优化 ---------- */
