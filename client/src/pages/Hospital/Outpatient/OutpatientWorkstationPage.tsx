@@ -16,7 +16,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  rejectConsultThread,
   listPortalServiceRequests,
   replyPortalServiceRequest,
   type PortalServiceRequestRecord,
