@@ -673,31 +673,63 @@ function padInfoCell(text: string, units: number): string {
 }
 
 function canvasInfoLine(cells: Array<[string, string]>): string {
-  /* 12.5px 字号下一个全角字=2 units；按整页可用宽度平均分成三列，
-     让姓名/性别/年龄（或登记号/科室/日期）分散铺满整行，不再挤在左侧 */
-  const COL_UNITS = 36;
+  /* 患者信息栏：逐列按“实测像素宽度”补空格，而不是按字符数估算。
+     字符数估算在中英混排（长住院号 ZY2026…、拉丁数字）时会偏差几像素，
+     表现就是第三列（年龄/床号）上下对不齐。这里把同一批行放在一起算：
+     每列取各行中最宽的那个，再补到统一宽度，上下两行的列起点严格一致。 */
+  const FONT_PX = 12.5;
   const labels = cells.map(([label, value]) => `${label}：${value || ''}`);
-  const rows: string[] = [];
-  for (let i = 0; i < labels.length; i += 3) {
-    const group = labels.slice(i, i + 3);
-    rows.push(
-      group
-        .map((text, idx) => {
-          if (idx === group.length - 1) return text;
-          /* 内容本身已超过列宽（长科别名、长住院号）时，仍要留一个全角空格，
-             否则下一个标签会直接粘在值后面，整行糊成一片 */
-          return infoUnits(text) >= COL_UNITS ? `${text}　` : padInfoCell(text, COL_UNITS);
-        })
-        .join(''),
-    );
+  const rows: string[][] = [];
+  for (let i = 0; i < labels.length; i += 3) rows.push(labels.slice(i, i + 3));
+
+  let measureCtx: CanvasRenderingContext2D | null = null;
+  try {
+    const cv = document.createElement('canvas');
+    measureCtx = cv.getContext('2d');
+    if (measureCtx) measureCtx.font = `${FONT_PX}px "SimSun", "Microsoft YaHei", sans-serif`;
+  } catch {
+    measureCtx = null;
   }
+  const measure = (text: string): number => {
+    if (!measureCtx) return infoUnits(text) * (FONT_PX / 2);
+    return measureCtx.measureText(text).width;
+  };
+
+  /* 每个逻辑列（0/1/2）在所有行里的最大宽度 */
+  const colCount = Math.max(...rows.map((r) => r.length));
+  const colWidth: number[] = new Array(colCount).fill(0);
+  rows.forEach((row) => {
+    row.forEach((text, idx) => {
+      if (idx === colCount - 1) return; /* 最后一列不用补 */
+      colWidth[idx] = Math.max(colWidth[idx], measure(text));
+    });
+  });
+  /* 列间留一个全角字宽的间隔，保证不粘连 */
+  const gap = FONT_PX;
+  const padTo = (text: string, targetPx: number): string => {
+    let out = text;
+    let width = measure(out);
+    while (width + FONT_PX <= targetPx + 0.5) {
+      out += '　';
+      width += FONT_PX;
+    }
+    while (width + FONT_PX / 2 <= targetPx + 0.5) {
+      out += ' ';
+      width += FONT_PX / 2;
+    }
+    return out;
+  };
   return rows
-    .map(
-      (line) =>
+    .map((row) => {
+      const line = row
+        .map((text, idx) => (idx === row.length - 1 ? text : padTo(text, colWidth[idx] + gap)))
+        .join('');
+      return (
         `<p style="margin:0 0 6px;font-size:12.5px;line-height:1.9;text-align:left;white-space:nowrap;">` +
         escapeHtml(line) +
-        `</p>`,
-    )
+        `</p>`
+      );
+    })
     .join('');
 }
 
@@ -717,12 +749,10 @@ function canvasInpatientInfo(info: PatientInfo, department: string, primaryNo: s
   return canvasInfoLine([
     ['姓名', info.name || ''],
     ['性别', info.gender || ''],
-    /* 年龄列整体右移半个字宽，使“年龄”与下一行“床号”上下对正 */
-    [' 年龄', info.age || ''],
+    ['年龄', info.age || ''],
     ['科别', normalizeDepartmentName(department) || ''],
     ['病区', resolveWard(info.ward, department) || ''],
     ['床号', info.bedNo || ''],
-  ]) + canvasInfoLine([
     ['住院号', primaryNo],
     ['入院日期', cnDateOf(info.admissionDate || '')],
     ['出院日期', cnDateOf(info.dischargeDate || '')],
@@ -758,7 +788,7 @@ function canvasOutpatientRecordHtml(info: PatientInfo, department: string, prima
     `<p style="margin:0 0 4px;font-size:15px;line-height:1.9;text-indent:2em;">&nbsp;</p>` +
     canvasSectionTitle('Rx') +
     `<p style="margin:0 0 2px;font-size:15px;line-height:1.9;text-indent:2em;">&nbsp;</p>` +
-    `<p style="margin:26px 0 0;font-size:15px;line-height:1.9;text-align:left;">医师签名：${escapeHtml(info.doctorName || '')}　　日期：${escapeHtml(todayCn())}</p>`
+    `<p style="margin:26px 42px 0 0;font-size:15px;line-height:1.9;text-align:right;">医师签名：${escapeHtml(info.doctorName || '')}　　日期：${escapeHtml(todayCn())}</p>`
   );
 }
 
@@ -794,9 +824,9 @@ function canvasOutpatientCertificateHtml(info: PatientInfo, department: string, 
     `<p style="margin:0 0 4px;font-size:15px;line-height:2.0;text-indent:2em;">&nbsp;</p>` +
     `<p style="margin:0 0 4px;font-size:15px;line-height:2.0;text-indent:2em;">&nbsp;</p>` +
     `<p style="margin:0 0 4px;font-size:15px;line-height:2.0;text-indent:2em;">&nbsp;</p>` +
-    /* 落款两行靠左、与正文同一起点 */
-    `<p style="margin:24px 0 0;font-size:15px;line-height:2.2;text-align:left;">${sigText}</p>` +
-    `<p style="margin:0;font-size:15px;line-height:2.2;text-align:left;">${dateLine}</p>` +
+    /* 落款两行靠右：日期行按签名行实测字宽补空格，冒号上下对齐 */
+    `<p style="margin:24px 42px 0 0;font-size:15px;line-height:2.2;text-align:right;">${sigText}</p>` +
+    `<p style="margin:0 42px 0 0;font-size:15px;line-height:2.2;text-align:right;">${dateLine}</p>` +
     `<p style="margin:6px 0 0;font-size:13px;line-height:1.9;">（未经本院盖章者无效）</p>`
   );
 }
@@ -871,8 +901,7 @@ export function generateCanvasDocumentHtml(template: DocTemplate, patientInfo?: 
                第二行及以后一律跳过，避免同页出现两个签名 */
             if (signatureEmitted) return '';
             signatureEmitted = true;
-            /* 签名行与正文同一起点，一律靠左，不再右对齐（各文书统一） */
-            return lineOf(label, value);
+            return lineOf(label, value, { align: 'right' });
           }
           /* 知情同意书：字段一律转成编辑器原生元素框，可点选/输入 */
           if (template.elementBoxes) {
@@ -914,7 +943,7 @@ export function generateCanvasDocumentHtml(template: DocTemplate, patientInfo?: 
     symptomNote +
     (hasSignatureRow || template.fixedHtml
       ? ''
-      : `<p style="margin:18px 0 0;font-size:15px;line-height:2.0;text-align:left;">医师签名：${escapeHtml(info.doctorName || '')}　　日　期：${escapeHtml(todayCn())}</p>`)
+      : `<p style="margin:18px 42px 0 0;font-size:15px;line-height:2.0;text-align:right;">医师签名：${escapeHtml(info.doctorName || '')}　　日　期：${escapeHtml(todayCn())}</p>`)
   );
 }
 /* ========================================================================
@@ -1295,11 +1324,12 @@ export const DOC_STYLES = `
   }
 }
 
-/* ---------- 签名字段：与正文同一起点，靠左 ---------- */
+/* ---------- 签名字段：整行靠右，与日期行同一右边界 ---------- */
 .doc-field-signature {
-  display: inline-block;
+  display: block;
+  width: 100%;
+  text-align: right;
   min-width: 120px;
-  text-align: left;
 }
 
 /* ---------- 打印优化 ---------- */
