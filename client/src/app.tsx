@@ -676,6 +676,8 @@ const RoutesComponent = () => {
         <Route path="clinic/assessment-task" element={<ClinicAssessmentTaskPage />} />
         <Route path="clinic/report-mail" element={<ClinicReportMailPage />} />
         <Route path="clinic/self-check" element={<SelfCheckPage />} />
+        {/* 患者端作答走独立路由，不套医生端 Layout，也不会被患者端 hash 监听打回首页 */}
+        <Route path="patient/assessment/:scaleKey" element={<AssessmentPage />} />
         <Route path="patient/*" element={<PatientPortalPage />} />
         <Route path="his/login" element={<HisLoginPage />} />
         <Route path="his" element={<HisAuthGuard><HisLayout /></HisAuthGuard>}>
