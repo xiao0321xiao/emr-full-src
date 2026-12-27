@@ -648,28 +648,50 @@ function canvasSectionTitle(title: string): string {
   return `<p style="margin:12px 0 4px;font-size:15px;line-height:1.8;font-weight:bold;text-align:left;">${title}</p>`;
 }
 
-/* 患者信息：单行、无表格线，按栏宽平均分散（左右两端对齐） */
-function canvasInfoLine(cells: Array<[string, string]>): string {
-  const labels = cells.map(([label, value]) => `${label}：${value || ''}`);
-  let gap = '　　';
-  try {
-    const ctx = document.createElement('canvas').getContext('2d');
-    if (ctx) {
-      ctx.font = '12.5px SimSun, serif';
-      const widths = labels.map((t) => ctx.measureText(t).width);
-      const sum = widths.reduce((a, b) => a + b, 0);
-      const spaceWidth = ctx.measureText(' ').width || 6.25;
-      const one = Math.max(1, Math.round((CANVAS_INNER_WIDTH - sum) / Math.max(1, labels.length - 1) / spaceWidth));
-      gap = ' '.repeat(one);
+/* 患者信息：每行固定三列，按“字符宽度”补齐到同一列宽，
+   保证上下两行的列起点严格对齐（年龄正对床号、性别正对病区、姓名正对住院号） */
+function infoUnits(s: string): number {
+  let n = 0;
+  for (const ch of s) n += /[\x00-\xff]/.test(ch) ? 1 : 2;
+  return n;
+}
+
+function padInfoCell(text: string, units: number): string {
+  let out = text;
+  let u = infoUnits(text);
+  while (u < units) {
+    const gap = units - u;
+    if (gap >= 2) {
+      out += '　';
+      u += 2;
+    } else {
+      out += ' ';
+      u += 1;
     }
-  } catch {
-    /* 测量失败时退回全角空格 */
   }
-  return (
-    `<p style="margin:0 0 6px;font-size:12.5px;line-height:1.9;text-align:left;white-space:nowrap;">` +
-    labels.map((t) => escapeHtml(t)).join(gap) +
-    `</p>`
-  );
+  return out;
+}
+
+function canvasInfoLine(cells: Array<[string, string]>): string {
+  const COL_UNITS = 18; /* 12.5px 字号下一个全角字=2 units，18 units ≈ 9 个全角字宽 */
+  const labels = cells.map(([label, value]) => `${label}：${value || ''}`);
+  const rows: string[] = [];
+  for (let i = 0; i < labels.length; i += 3) {
+    const group = labels.slice(i, i + 3);
+    rows.push(
+      group
+        .map((text, idx) => (idx === group.length - 1 ? text : padInfoCell(text, COL_UNITS)))
+        .join(''),
+    );
+  }
+  return rows
+    .map(
+      (line) =>
+        `<p style="margin:0 0 6px;font-size:12.5px;line-height:1.9;text-align:left;white-space:nowrap;">` +
+        escapeHtml(line) +
+        `</p>`,
+    )
+    .join('');
 }
 
 function canvasOutpatientInfo(info: PatientInfo, department: string, primaryNo: string): string {
