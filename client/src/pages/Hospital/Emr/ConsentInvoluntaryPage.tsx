@@ -578,7 +578,7 @@ export default function ConsentInvoluntaryPage() {
       </div>
 
       {/* 编辑弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog inline showCloseButton={false}
         open={editOpen}
         onOpenChange={setEditOpen}
         title="非自愿住院通知书"
@@ -978,7 +978,7 @@ export default function ConsentInvoluntaryPage() {
       `}</style>
 
       {/* 查看/预览弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog inline showCloseButton={false}
         open={viewOpen}
         paperPadding="0"
         onOpenChange={setViewOpen}

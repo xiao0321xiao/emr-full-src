@@ -423,7 +423,7 @@ export default function ConsentCriticalPage() {
       </div>
 
       {/* 编辑弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog inline showCloseButton={false}
         open={editOpen}
         onOpenChange={setEditOpen}
         title={levelText}
@@ -800,7 +800,7 @@ export default function ConsentCriticalPage() {
       `}</style>
 
       {/* 查看/预览弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog inline showCloseButton={false}
         open={viewOpen}
         paperPadding="0"
         onOpenChange={setViewOpen}

@@ -459,7 +459,7 @@ export default function ConsentSelfPayPage() {
       </div>
 
       {/* 编辑弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog inline showCloseButton={false}
         open={editOpen}
         onOpenChange={setEditOpen}
         title="自费项目知情同意书"
@@ -758,7 +758,7 @@ export default function ConsentSelfPayPage() {
       </A4DocumentDialog>
 
       {/* 查看/预览弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog inline showCloseButton={false}
         open={viewOpen}
         paperPadding="0"
         onOpenChange={setViewOpen}

@@ -685,9 +685,9 @@ export default function ConsentSurgeryPage() {
       .xy-seal-wrap {
         position: relative;
         display: inline-block;
-        min-width: 60mm;
+        min-width: 50mm;
         text-align: center;
-        padding: 10mm;
+        padding: 4mm;
         break-inside: avoid;
         page-break-inside: auto;
         overflow: visible;
@@ -797,7 +797,7 @@ export default function ConsentSurgeryPage() {
           ${xiangyaSignatureLineHtml('经治医师签名', surgeonSigUrl || undefined)}
           ${xiangyaSignatureLineHtml('上级医师签名', seniorSigUrl || undefined)}
         </div>
-        <div style="margin-top:20px;display:flex;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;">
+        <div style="margin-top:8px;display:flex;justify-content:flex-end;break-inside:avoid;page-break-inside:avoid;">
           <div class="xy-seal-wrap">
             <img src="${stampUrl}" class="xy-seal-img" alt="医院业务专用章" />
             <div class="xy-seal-text">日　　期：${doctorDateText}</div>
@@ -1088,7 +1088,7 @@ export default function ConsentSurgeryPage() {
       </div>
 
       {/* 编辑弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog inline showCloseButton={false}
         open={editOpen}
         onOpenChange={setEditOpen}
         title="手术知情同意书"
@@ -1629,7 +1629,7 @@ export default function ConsentSurgeryPage() {
       </Dialog>
 
       {/* 查看/预览弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog inline showCloseButton={false}
         open={viewOpen}
         paperPadding="0"
         onOpenChange={setViewOpen}
