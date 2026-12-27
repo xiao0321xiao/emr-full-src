@@ -12390,10 +12390,11 @@ export const docTemplates: DocTemplate[] = [
       const TALK_BOLD = { size: 16, bold: true };
       const TALK_BLANK = '\n';
       const mainRaw: any[] = [
-        { type: 'image', value: HOSPITAL_HEADER_SRC, width: 540, height: 67 },
+        { type: 'image', value: HOSPITAL_HEADER_SRC, width: 600, height: 74, style: { rowFlex: 'center' } },
         { value: '\n入院医患谈话记录\n', style: { size: 20, bold: true, rowFlex: 'center' } },
-        { value: '姓名：　　　　　　　　　　性别：　　　　　　　　年龄：\n', style: TALK_SIZE },
-        { value: '住院号：　　　　　　　　　病区：　　　　　　　　床号：\n', style: TALK_SIZE },
+        { value: '姓名：　　　　　　　　性别：　　　　　　年龄：\n', style: { size: 16, rowFlex: 'left' } },
+        { value: '住院号：　　　　　　　病区：　　　　　　床号：\n', style: { size: 16, rowFlex: 'left' } },
+        { type: 'image', value: DOC_RULE_SRC, width: 680, height: 2, style: { rowFlex: 'center' } },
         { type: 'image', value: DOC_RULE_SRC, width: 680, height: 2 },
         { value: '\n　　一、入院初步诊断：\n', style: TALK_BOLD },
         { value: TALK_BLANK, style: TALK_SIZE },
@@ -12417,9 +12418,10 @@ export const docTemplates: DocTemplate[] = [
          写成嵌套 style 会被内核忽略，表现为整篇回到默认 15 号且不加粗。
          这里统一把 style 摊平，并补上内核默认的文字色/斜体，保证小四与加粗生效。 */
       const main = mainRaw.map((el: any) => {
-        if (el.type === 'image') return el;
         const { style, ...rest } = el;
-        return { color: 'rgb(0, 0, 0)', italic: false, ...(style || {}), ...rest };
+        const flat: any = { color: 'rgb(0, 0, 0)', italic: false, ...(style || {}), ...rest };
+        if (el.type === 'image') delete flat.color, delete flat.italic;
+        return flat;
       });
       return '<!--CDEJSON:' + toB64(JSON.stringify({ header: [], main, footer: [], graffiti: [] })) + '-->';
     })(),
