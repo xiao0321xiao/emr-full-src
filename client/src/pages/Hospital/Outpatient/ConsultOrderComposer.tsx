@@ -347,7 +347,7 @@ export default function ConsultOrderComposer({
     setCertDept(patient.dept || '精神病学科');
     setCertWard('');
     setCertBed('');
-    setCertDiagnosis('');
+    setCertDiagnosisItems([]);
     setCertCondition('normal');
     setCertDaycare(false);
     setCertDeposit('2000');
