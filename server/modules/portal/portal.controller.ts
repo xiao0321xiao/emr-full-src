@@ -98,6 +98,13 @@ export class PortalController {
       image: body?.image as string,
       images: Array.isArray(body?.images) ? (body.images as string[]) : undefined,
       videos: Array.isArray(body?.videos) ? (body.videos as string[]) : undefined,
+      report: (body?.report as Record<string, unknown>) || undefined,
     });
+  }
+
+  /* 医生撤回自己发出的消息 */
+  @Post('consult-threads/:id/messages/:msgId/recall')
+  recallConsultMessage(@Param('id') id: string, @Param('msgId') msgId: string) {
+    return this.portalService.recallConsultMessage(id, msgId);
   }
 }

@@ -1,4 +1,4 @@
-import { BadRequestException, ForbiddenException, Inject, Injectable, Logger } from '@nestjs/common';
+import { BadRequestException, ForbiddenException, Inject, Injectable, Logger, NotFoundException } from '@nestjs/common';
 import { DRIZZLE_DATABASE, type PostgresJsDatabase } from '@lark-apaas/fullstack-nestjs-core';
 import { eq, sql } from 'drizzle-orm';
 import { appSettings, patientMaster } from '@server/database/schema';
@@ -494,6 +494,34 @@ export class PortalService {
     }
   }
 
+  /* 医生撤回自己发出的消息 */
+  async recallConsultMessage(id: string, msgId: string): Promise<PortalConsultThread> {
+    const list = await this.readStore<PortalConsultThread>(CONSULT_KEY);
+    const idx = list.findIndex((item) => String(item.id) === String(id));
+    if (idx < 0) throw new NotFoundException('会话不存在');
+    const thread = list[idx];
+    if (String((thread as any).status || '') === '已拒诊') throw new BadRequestException('该对话已结束');
+    const messages = Array.isArray(thread.messages) ? thread.messages.slice() : [];
+    const mi = messages.findIndex((msg) => String((msg as any).id) === String(msgId));
+    if (mi < 0) throw new NotFoundException('消息不存在');
+    if (String((messages[mi] as any).sender || '') !== 'doctor') {
+      throw new BadRequestException('只能撤回自己发出的消息');
+    }
+    messages[mi] = Object.assign({}, messages[mi], {
+      recalled: true,
+      recalledAt: new Date().toISOString(),
+      text: '医生撤回了一条消息',
+      image: undefined,
+      images: undefined,
+      videos: undefined,
+      report: undefined,
+    });
+    const next = { ...thread, messages, updatedAt: new Date().toISOString() };
+    list[idx] = next;
+    await this.writeStore(CONSULT_KEY, list);
+    return next;
+  }
+
   async createConsult(dto: {
     patientName?: string;
     patientNo?: string;
@@ -547,7 +575,7 @@ export class PortalService {
 
   async appendConsultMessage(
     id: string,
-    dto: { sender?: string; text?: string; senderName?: string; image?: string; images?: string[]; videos?: string[] },
+    dto: { sender?: string; text?: string; senderName?: string; image?: string; images?: string[]; videos?: string[]; report?: Record<string, unknown> },
   ): Promise<PortalConsultThread | null> {
     const list = await this.readStore<PortalConsultThread>(CONSULT_KEY);
     const idx = list.findIndex((item) => String(item.id) === String(id));
@@ -585,6 +613,7 @@ export class PortalService {
       ...(image ? { image } : {}),
       ...(images.length ? { images } : {}),
       ...(videos.length ? { videos } : {}),
+      ...(dto.report ? { report: dto.report } : {}),
       at,
     });
     const next: PortalConsultThread = {
@@ -821,3 +850,4 @@ ${refundText}`,
     return { thread: next, refunded, fee, regNo };
   }
 }
+

@@ -49,6 +49,8 @@ const CONDITIONS = [
 interface DrugRow {
   key: string;
   drug: DrugSpecItem | null;
+  /** 自定义药品名称（未从规格库选中时使用） */
+  customName: string;
   doseValue: string;
   doseUnit: string;
   freq: string;
@@ -64,6 +66,7 @@ interface DrugRow {
 const emptyDrugRow = (): DrugRow => ({
   key: `r_${Math.random().toString(36).slice(2, 9)}`,
   drug: null,
+  customName: '',
   doseValue: '',
   doseUnit: 'mg',
   freq: '',
@@ -411,10 +414,10 @@ export default function ConsultOrderComposer({
 
     if (kind === 'drug') {
       const lines = drugs
-        .filter((row) => row.drug || row.doseValue || row.note)
+        .filter((row) => row.drug || row.customName.trim() || row.doseValue || row.note)
         .map((row, index) => {
           const d = row.drug;
-          const title = d ? `${d.genericName}${d.dose === d.genericName ? '' : ''}（${d.brandName}） ${d.spec}×${d.packageSpec}` : '自定义用药';
+          const title = d ? `${d.genericName}${d.dose === d.genericName ? '' : ''}（${d.brandName}） ${d.spec}×${d.packageSpec}` : (row.customName.trim() || '自定义用药');
           const doseText = row.doseValue ? `${row.doseValue}${row.doseUnit}` : '';
           const usage = [row.route, doseText, row.freq, row.days ? `共${row.days}天` : '', row.qty ? `数量${row.qty}${row.qtyUnit || d?.unit || ''}` : '']
             .filter(Boolean)
@@ -569,7 +572,7 @@ export default function ConsultOrderComposer({
       drugs:
         kind === 'drug'
           ? drugs
-              .filter((row) => row.drug)
+              .filter((row) => row.drug || row.customName.trim())
               .map((row) => ({
                 ...row,
                 drug: row.drug
@@ -584,7 +587,19 @@ export default function ConsultOrderComposer({
                       unit: row.drug.unit,
                       price: row.price.trim() ? Number(row.price) : row.drug.price,
                     }
-                  : null,
+                  : row.customName.trim()
+                    ? {
+                        id: `custom_${row.key}`,
+                        name: row.customName.trim(),
+                        genericName: row.customName.trim(),
+                        brandName: '',
+                        spec: '',
+                        packageSpec: '',
+                        manufacturer: '',
+                        unit: row.qtyUnit || '盒',
+                        price: Number(row.price) || 0,
+                      }
+                    : null,
               }))
           : undefined,
       exams: kind === 'exam'
@@ -805,6 +820,17 @@ export default function ConsultOrderComposer({
                       <span className="mt-0.5 block text-[10.5px] text-slate-400">按 每次剂量×频次×疗程 自动折算</span>
                     </label>
                   </div>
+                  {!row.drug && (
+                    <label className="mt-2 block">
+                      <span className={labelCls}>自定义药品名称<span className="ml-0.5 text-rose-500">*</span></span>
+                      <input
+                        className={fieldCls}
+                        value={row.customName}
+                        onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, customName: e.target.value } : it)))}
+                        placeholder="如 阿立哌唑口崩片 5mg（不在规格库的药品在此填写名称）"
+                      />
+                    </label>
+                  )}
                   <label className="mt-2 block">
                     <span className={labelCls}>该药备注</span>
                     <input className={fieldCls} value={row.note} onChange={(e) => setDrugs((prev) => prev.map((it) => (it.key === row.key ? { ...it, note: e.target.value } : it)))} placeholder="如 饭后服 / 监测血药浓度" />
@@ -1235,4 +1261,5 @@ export default function ConsultOrderComposer({
     </div>
   );
 }
+
 

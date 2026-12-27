@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import {
   Activity,
   Building2,
+  FileText,
   ImagePlus,
   Inbox,
   Loader2,
@@ -31,6 +32,7 @@ import {
   listConsultThreads,
   rejectConsultThread,
   sendConsultMessage,
+  recallConsultMessage,
   type ConsultThread,
   type ReplyNotifyStatus,
 } from '@client/src/api/portalConsult';
@@ -41,6 +43,20 @@ import { formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
 import ConsultOrderComposer from './ConsultOrderComposer';
 
 const STATUS_FILTERS = ['全部', '待处理', '已回复'] as const;
+
+/** 回填检查报告的常用检查项目（点一下直接填入报告单） */
+const COMMON_EXAM_REPORTS = [
+  '血常规（五分类）',
+  '肝肾功能',
+  '电解质',
+  '心电图',
+  '腹部彩超',
+  '甲状腺彩超',
+  '头颅CT',
+  '胸部CT',
+  '心理量表（SCL-90）',
+  '阴茎长度测量',
+];
 
 /** 拒诊原因预设短语：点一下填进输入框，医生仍可自行改写或补充 */
 const REJECT_REASON_PRESETS = [
@@ -119,6 +135,13 @@ export default function OutpatientWorkstationPage() {
   const [giftNote, setGiftNote] = useState('');
   const [gifting, setGifting] = useState(false);
   const [chatSending, setChatSending] = useState(false);
+  /* 回填检查报告单：给自建账号患者直接填写并发送检查报告 */
+  const [reportOpen, setReportOpen] = useState(false);
+  const [reportItem, setReportItem] = useState('');
+  const [reportFindings, setReportFindings] = useState('');
+  const [reportConclusion, setReportConclusion] = useState('');
+  const [reportDoctor, setReportDoctor] = useState('');
+  const [reportSending, setReportSending] = useState(false);
   /* 换会话/收到新消息时自动滚到最新一条，别停在最上面 */
   const chatScrollRef = useRef<HTMLDivElement | null>(null);
   /* 右侧患者档案栏：本次/既往量表检查与相关检查 */
@@ -503,6 +526,73 @@ export default function OutpatientWorkstationPage() {
       toast.error('发送失败，请稍后重试');
     } finally {
       setChatSending(false);
+    }
+  };
+
+  /* 回填检查报告单：把检查项目、所见、结论作为一条报告消息发给患者 */
+  const sendExamReport = async () => {
+    if (!activeThread) return;
+    if (threadClosed) {
+      toast.error('该对话已拒诊结束，不能再发送报告');
+      return;
+    }
+    const item = reportItem.trim();
+    if (!item) {
+      toast.error('请填写或选择检查项目');
+      return;
+    }
+    if (!reportFindings.trim() && !reportConclusion.trim()) {
+      toast.error('请填写检查所见或检查结论');
+      return;
+    }
+    setReportSending(true);
+    try {
+      const dateStr = new Date().toLocaleDateString('zh-CN');
+      const text = [
+        `【检查报告单】${item}`,
+        `患者：${activeThread.patientName || ''}${activeThread.patientNo ? `（${activeThread.patientNo}）` : ''}`,
+        reportFindings.trim() ? `检查所见：${reportFindings.trim()}` : '',
+        reportConclusion.trim() ? `检查结论：${reportConclusion.trim()}` : '',
+        `报告医师：${reportDoctor.trim() || activeThread.doctorName || '医生'}　报告日期：${dateStr}`,
+      ].filter(Boolean).join('\n');
+      const updated = await sendConsultMessage(activeThread.id, {
+        sender: 'doctor',
+        senderName: reportDoctor.trim() || activeThread.doctorName || '医生',
+        text,
+        report: {
+          item,
+          findings: reportFindings.trim(),
+          conclusion: reportConclusion.trim(),
+          doctor: reportDoctor.trim() || activeThread.doctorName || '医生',
+          date: dateStr,
+          patientName: activeThread.patientName || '',
+          patientNo: activeThread.patientNo || '',
+        },
+      });
+      if (updated) setActiveThread(updated);
+      setReportOpen(false);
+      setReportItem('');
+      setReportFindings('');
+      setReportConclusion('');
+      await loadThreads();
+      toast.success('检查报告已发送给患者');
+    } catch {
+      toast.error('报告发送失败，请稍后重试');
+    } finally {
+      setReportSending(false);
+    }
+  };
+
+  /* 撤回自己发出的消息 */
+  const recallMessage = async (msgId: string) => {
+    if (!activeThread) return;
+    try {
+      const updated = await recallConsultMessage(activeThread.id, msgId);
+      if (updated) setActiveThread(updated);
+      await loadThreads();
+      toast.success('已撤回');
+    } catch {
+      toast.error('撤回失败，请稍后重试');
     }
   };
 
@@ -967,6 +1057,17 @@ export default function OutpatientWorkstationPage() {
                               ) : null}
                               {msg.text ? <span style={{ display: msg.image || (msg.images && msg.images.length) || (msg.videos && msg.videos.length) ? 'block' : 'inline', marginTop: msg.image || (msg.images && msg.images.length) || (msg.videos && msg.videos.length) ? 6 : 0 }}>{msg.text}</span> : null}
                             </div>
+                            {mine && !(msg as { recalled?: boolean }).recalled && !threadClosed ? (
+                              <div className="mt-1 text-right">
+                                <button
+                                  type="button"
+                                  onClick={() => void recallMessage(msg.id)}
+                                  className="text-[11px] text-slate-400 hover:text-rose-500"
+                                >
+                                  撤回
+                                </button>
+                              </div>
+                            ) : null}
                           </div>
                         </div>
                       );
@@ -1068,6 +1169,16 @@ export default function OutpatientWorkstationPage() {
                         />
                         <Video className="h-4 w-4" />
                       </label>
+                      <button
+                        type="button"
+                        onClick={() => { setReportDoctor(activeThread.doctorName || ''); setReportOpen(true); }}
+                        disabled={threadClosed}
+                        className="flex shrink-0 items-center gap-1 rounded-lg border border-teal-300 px-2.5 text-[12.5px] text-teal-700 hover:border-teal-500 hover:bg-teal-50 disabled:cursor-not-allowed disabled:opacity-50"
+                        style={{ height: 32 }}
+                        title="给该患者填写并发送检查报告单"
+                      >
+                        <FileText className="h-4 w-4" />回填检查报告
+                      </button>
                       </div>
                       <button onClick={() => { setChatInput(''); setChatImages([]); setChatVideos([]); }} className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] text-slate-600 hover:border-slate-400">清空</button>
                       <button
@@ -1148,6 +1259,87 @@ export default function OutpatientWorkstationPage() {
           </div>
         ) : null}
 
+        {reportOpen ? (
+          <div className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/40 px-4">
+            <div className="w-full max-w-2xl rounded-2xl bg-white p-5 shadow-xl">
+              <div className="flex items-center justify-between">
+                <div className="text-[15.5px] font-semibold text-slate-800">回填检查报告</div>
+                <button type="button" onClick={() => setReportOpen(false)} className="text-slate-400 hover:text-slate-600"><X className="h-4 w-4" /></button>
+              </div>
+              <div className="mt-1 text-[12.5px] text-slate-500">
+                患者：{activeThread?.patientName || ''}{activeThread?.patientNo ? `（${activeThread.patientNo}）` : ''} · 填写后以「检查报告单」形式发送到患者端「线上问诊」
+              </div>
+              <div className="mt-3">
+                <div className="mb-1 text-[12.5px] text-slate-600">检查项目<span className="text-rose-500">*</span>（可直接输入任意检查项目名）</div>
+                <input
+                  list="exam-report-items"
+                  value={reportItem}
+                  onChange={(event) => setReportItem(event.target.value)}
+                  placeholder="输入或选择检查项目，例如：阴茎长度测量"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none focus:border-teal-500"
+                />
+                <datalist id="exam-report-items">
+                  {COMMON_EXAM_REPORTS.map((name) => <option key={name} value={name} />)}
+                </datalist>
+                <div className="mt-2 flex flex-wrap gap-1.5">
+                  {COMMON_EXAM_REPORTS.map((name) => {
+                    const active = reportItem.trim() === name;
+                    return (
+                      <button
+                        key={name}
+                        type="button"
+                        onClick={() => setReportItem(active ? '' : name)}
+                        className={`rounded-full border px-2.5 py-[3px] text-[11.5px] leading-[1.6] ${active ? 'border-teal-400 bg-teal-50 text-teal-700' : 'border-slate-200 bg-slate-50 text-slate-600 hover:border-teal-300 hover:text-teal-700'}`}
+                      >
+                        {name}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+              <div className="mt-3">
+                <div className="mb-1 text-[12.5px] text-slate-600">检查所见</div>
+                <textarea
+                  value={reportFindings}
+                  onChange={(event) => setReportFindings(event.target.value)}
+                  rows={3}
+                  placeholder="例如：疲软状态下阴茎长度 5.2cm，牵拉长度 9.8cm，外观未见异常。"
+                  className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none focus:border-teal-500"
+                />
+              </div>
+              <div className="mt-3">
+                <div className="mb-1 text-[12.5px] text-slate-600">检查结论</div>
+                <textarea
+                  value={reportConclusion}
+                  onChange={(event) => setReportConclusion(event.target.value)}
+                  rows={2}
+                  placeholder="例如：阴茎长度在正常范围内。"
+                  className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none focus:border-teal-500"
+                />
+              </div>
+              <div className="mt-3">
+                <div className="mb-1 text-[12.5px] text-slate-600">报告医师</div>
+                <input
+                  value={reportDoctor}
+                  onChange={(event) => setReportDoctor(event.target.value)}
+                  placeholder="默认带出接诊医生"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none focus:border-teal-500"
+                />
+              </div>
+              <div className="mt-4 flex justify-end gap-2">
+                <button type="button" onClick={() => setReportOpen(false)} className="rounded-lg border border-slate-300 px-3.5 py-1.5 text-[13px] text-slate-600">取消</button>
+                <button
+                  type="button"
+                  onClick={() => void sendExamReport()}
+                  disabled={reportSending}
+                  className="rounded-lg bg-teal-600 px-4 py-1.5 text-[13px] text-white hover:bg-teal-700 disabled:opacity-60"
+                >
+                  {reportSending ? '发送中…' : '发送报告给患者'}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
         {rejectOpen ? (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">
             <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">

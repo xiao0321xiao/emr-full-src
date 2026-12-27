@@ -61,7 +61,7 @@ export async function createConsultThread(payload: {
 
 export async function sendConsultMessage(
   id: string,
-  payload: { sender: 'patient' | 'doctor'; text: string; senderName?: string; image?: string; images?: string[]; videos?: string[] },
+  payload: { sender: 'patient' | 'doctor'; text: string; senderName?: string; image?: string; images?: string[]; videos?: string[]; report?: Record<string, unknown> },
 ): Promise<ConsultThread | null> {
   const res = await http.post(`/api/portal/consult-threads/${encodeURIComponent(id)}/messages`, payload);
   return res.data || null;
@@ -96,4 +96,12 @@ export async function rejectConsultThread(
 ): Promise<{ thread: ConsultThread | null; refunded: boolean; fee: number; regNo: string }> {
   const res = await http.post(`/api/portal/consult-threads/${encodeURIComponent(id)}/reject`, payload);
   return res.data;
+}
+
+/** 医生撤回自己发出的消息 */
+export async function recallConsultMessage(threadId: string, messageId: string): Promise<ConsultThread | null> {
+  const res = await http.post(
+    `/api/portal/consult-threads/${encodeURIComponent(threadId)}/messages/${encodeURIComponent(messageId)}/recall`,
+  );
+  return res.data || null;
 }
