@@ -1538,9 +1538,7 @@ export default function PatientPortalPage() {
   });
   /* 添加就诊人：实名申领电子健康卡，不再按姓名搜索院内档案 */
   const [addName, setAddName] = useState('');
-  const [addIdCard, setAddIdCard] = useState('');
-  const [addPhone, setAddPhone] = useState('');
-  const [addAddress, setAddAddress] = useState('');
+  const [addEmail, setAddEmail] = useState('');
   const [addRelation, setAddRelation] = useState('本人');
   const [addAgreed, setAddAgreed] = useState(false);
   const [addError, setAddError] = useState('');
@@ -1921,11 +1919,9 @@ export default function PatientPortalPage() {
       return;
     }
     setAddName('');
-    setAddIdCard('');
-    setAddPhone('');
-    setAddAddress('');
+    setAddEmail('');
     setAddRelation('本人');
-    setAddAgreed(false);
+    setAddAgreed(true);
     setAddError('');
     setAddNoId(noId);
     setView('add-patient');
@@ -1934,11 +1930,9 @@ export default function PatientPortalPage() {
   const submitAddPatient = async () => {
     if (!account) { setView('login'); return; }
     const name = addName.trim();
-    const idCard = addIdCard.replace(/\s/g, '').toUpperCase();
-    const phone = addPhone.trim();
+    const email = addEmail.trim().toLowerCase();
     if (!name) { setAddError('请填写就诊人姓名'); return; }
-    if (!addNoId && !/^\d{17}[\dX]$/i.test(idCard)) { setAddError('请填写 18 位身份证号'); return; }
-    if (!addNoId && !/^1\d{10}$/.test(phone)) { setAddError('请填写正确的手机号码'); return; }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setAddError('请填写正确的邮箱地址'); return; }
     if (!addAgreed) { setAddError('请先阅读并同意服务协议与隐私授权协议'); return; }
     if (boundPatients.length >= 5) { setAddError('每个账号最多可绑定五张就诊卡'); return; }
     setAddSubmitting(true);
@@ -1946,11 +1940,9 @@ export default function PatientPortalPage() {
     try {
       const result = await bindPortalPatient(account.id, {
         name,
-        idCard: addNoId ? '' : idCard,
-        phone,
-        address: addAddress.trim(),
+        email,
         relation: addRelation,
-        noId: addNoId,
+        noId: true,
       });
       if (!result.success) throw new Error(result.error || '绑定失败');
       const next = toBoundPortalPatient(result.patient);
@@ -2908,12 +2900,12 @@ export default function PatientPortalPage() {
               <button type="button" onClick={() => goBack('patients')} className="flex h-9 w-9 items-center justify-center text-slate-700">
                 <ArrowLeft size={22} strokeWidth={1.8} />
               </button>
-              <div className="text-[18px] font-medium">申领电子健康卡</div>
+              <div className="text-[18px] font-medium">添加就诊人</div>
               <span className="h-9 w-9" />
             </div>
           </header>
           <div className="bg-[#f3fbf9] px-5 py-4 text-[14px] leading-[1.75] text-[#2f8f80]">
-            请填写就诊人本人真实信息，系统将按身份证号核验院内档案。未建档的患者将自动新建档案，每个账号最多绑定五张电子健康卡。
+            填写就诊人姓名和常用邮箱即可完成绑定，绑定后可在“我的就诊人”里随时切换。每个账号最多绑定五张电子健康卡。
           </div>
           <div className="px-5 pb-10 pt-1">
             <label className="flex h-[62px] items-center border-b border-[#ececec]">
@@ -2925,37 +2917,13 @@ export default function PatientPortalPage() {
                 className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]"
               />
             </label>
-            <div className="border-b border-[#ececec]">
-              <label className="flex h-[62px] items-center">
-                <span className="w-[92px] shrink-0 text-[17px]">身份证 <span className="text-[#ee4d4d]">*</span></span>
-                <input
-                  value={addIdCard}
-                  onChange={(event) => { setAddIdCard(event.target.value.toUpperCase()); setAddError(''); }}
-                  placeholder={addNoId ? '儿童无证件可不填' : '请输入 18 位身份证号'}
-                  inputMode="text"
-                  maxLength={18}
-                  className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]"
-                />
-              </label>
-              <div className="pb-3 text-[13px] text-[#9aa4ae]">身份证号用于实名核验，不会展示给其他患者</div>
-            </div>
             <label className="flex h-[62px] items-center border-b border-[#ececec]">
-              <span className="w-[92px] shrink-0 text-[17px]">住址</span>
+              <span className="w-[92px] shrink-0 text-[17px]">邮箱 <span className="text-[#ee4d4d]">*</span></span>
               <input
-                value={addAddress}
-                onChange={(event) => { setAddAddress(event.target.value); setAddError(''); }}
-                placeholder="请输入住址"
-                className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]"
-              />
-            </label>
-            <label className="flex h-[62px] items-center border-b border-[#ececec]">
-              <span className="w-[92px] shrink-0 text-[17px]">手机号码 <span className="text-[#ee4d4d]">*</span></span>
-              <input
-                value={addPhone}
-                onChange={(event) => { setAddPhone(event.target.value.replace(/[^\d]/g, '')); setAddError(''); }}
-                placeholder="请输入手机号码"
-                inputMode="numeric"
-                maxLength={11}
+                value={addEmail}
+                onChange={(event) => { setAddEmail(event.target.value); setAddError(''); }}
+                placeholder="请输入常用邮箱"
+                inputMode="email"
                 className="h-full flex-1 bg-transparent text-[17px] outline-none placeholder:text-[#c9c9c9]"
               />
             </label>
@@ -2974,7 +2942,7 @@ export default function PatientPortalPage() {
                 {addAgreed && <CheckCircle2 size={15} className="text-white" />}
               </span>
               <span className="text-[13px] leading-[1.75] text-[#777]">
-                我已阅读并同意<span className="text-[#20c7b2]">《服务协议》</span>和<span className="text-[#20c7b2]">《隐私授权协议》</span>，授权医院核验本人身份信息并用于就医服务。
+                我已阅读并同意<span className="text-[#20c7b2]">《服务协议》</span>和<span className="text-[#20c7b2]">《隐私授权协议》</span>，授权医院使用姓名与邮箱完成就诊人绑定。
               </span>
             </button>
             {addError && <div className="mt-3 rounded bg-red-50 px-3 py-2 text-[13px] text-red-500">{addError}</div>}
@@ -2999,7 +2967,7 @@ export default function PatientPortalPage() {
             >
               登录已有账号
             </button>
-            <div className="mt-4 text-center text-[12px] leading-[1.7] text-[#aaa]">一人一码 · 实名就医 · 绑定后可在“我的就诊人”切换</div>
+            <div className="mt-4 text-center text-[12px] leading-[1.7] text-[#aaa]">一人一码 · 邮箱绑定 · 绑定后可在“我的就诊人”切换</div>
           </div>
         </div>
         {toastNode}

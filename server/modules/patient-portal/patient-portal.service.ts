@@ -219,6 +219,24 @@ export class PatientPortalService {
     return (rows[0] as unknown as Record<string, unknown>) || null;
   }
 
+  /** 无身份证绑卡时按「姓名 + 邮箱」定位已有就诊人，避免同名重复建档 */
+  private async findPatientByNameEmail(name?: string, email?: string): Promise<Record<string, unknown> | null> {
+    const cleanName = String(name || '').trim();
+    if (!cleanName) return null;
+    const rows = await this.db
+      .select()
+      .from(patientMaster)
+      .where(and(isNull(patientMaster.deletedAt), eq(patientMaster.name, cleanName)));
+    const list = (rows || []) as unknown as Record<string, unknown>[];
+    if (list.length === 0) return null;
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (cleanEmail) {
+      const hit = list.find((item) => String(((item.extra || {}) as Record<string, unknown>).email || '').toLowerCase() === cleanEmail);
+      if (hit) return hit;
+    }
+    return list[0];
+  }
+
   private async findPatientById(id?: string): Promise<Record<string, unknown> | null> {
     if (!id) return null;
     const rows = await this.db
@@ -340,6 +358,7 @@ export class PatientPortalService {
     const idCard = String(body?.idCard || '').replace(/\s/g, '').toUpperCase();
     const phone = String(body?.phone || '').trim();
     const address = String(body?.address || '').trim();
+    const email = String(body?.email || '').trim().toLowerCase();
     const relation = String(body?.relation || '本人').trim() || '本人';
     const noId = body?.noId === true;
     if (!name) throw new BadRequestException('请填写就诊人姓名');
@@ -348,9 +367,10 @@ export class PatientPortalService {
       if (!this.validIdCard(idCard)) throw new BadRequestException('身份证号格式不正确，请核对后重试');
     }
     if (phone && !/^1\d{10}$/.test(phone)) throw new BadRequestException('手机号码格式不正确');
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new BadRequestException('邮箱格式不正确，请核对后重试');
     if (this.boundIds(account).length >= 5) throw new BadRequestException('每个账号最多可绑定五张就诊卡');
 
-    let patient = noId ? null : await this.findPatient(idCard, undefined);
+    let patient = noId ? await this.findPatientByNameEmail(name, email) : await this.findPatient(idCard, undefined);
     if (patient) {
       const storedName = String(patient.name || '').trim();
       if (storedName && storedName !== name) throw new ConflictException('姓名与身份证号不一致，请核对后重试');
@@ -370,17 +390,17 @@ export class PatientPortalService {
           age,
           idCard: cleanId || null,
           phone: phone || null,
-          extra: { address, relation },
+          extra: email ? { address, relation, email } : { address, relation },
         })
         .returning();
       patient = (created as unknown as Record<string, unknown>) || null;
-    } else if (phone || address || relation) {
+    } else if (phone || address || relation || email) {
       const extra = ((patient.extra || {}) as Record<string, unknown>);
       const [updated] = await this.db
         .update(patientMaster)
         .set({
           phone: phone || (patient.phone as string) || null,
-          extra: { ...extra, address: address || extra.address || '', relation: relation || extra.relation || '本人' },
+          extra: { ...extra, address: address || extra.address || '', relation: relation || extra.relation || '本人', email: email || extra.email || '' },
         })
         .where(eq(patientMaster.id, String(patient.id)))
         .returning();
