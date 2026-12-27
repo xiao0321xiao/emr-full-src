@@ -239,8 +239,8 @@ export default function EmrDailyCoursePage() {
                 signatureTime: n.noteTime,
               };
             });
-          // 与本地缓存合并：后端记录为准，本地独有的（例如尚未入后端的手填稿）保留
-          const mergedNotes = dedupeNotes([...dailyNotes, ...localNotes]);
+          // 后端为准：住院患者以后端记录覆盖本地缓存，已删除的旧记录不再从缓存复活
+          const mergedNotes = dailyNotes.length > 0 ? dedupeNotes(dailyNotes) : dedupeNotes(localNotes);
           mergedNotes.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
           if (!cancelled) {
             setNotes(mergedNotes);

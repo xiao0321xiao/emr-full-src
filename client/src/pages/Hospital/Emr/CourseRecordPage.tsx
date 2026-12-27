@@ -244,9 +244,9 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
 
     setNotes(localNotes);
 
-    // localStorage 为空且是住院患者 → 从后端加载
+    // 住院患者一律从后端加载并以后端为准，避免已删除的旧记录从缓存复活
     const isInpatient = patient?.inpatientNo && patient?.patientType !== '门诊';
-    if (localNotes.length === 0 && isInpatient) {
+    if (isInpatient) {
       let cancelled2 = false;
       (async () => {
         try {

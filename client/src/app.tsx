@@ -181,6 +181,7 @@ const EmrSurgeryNotePage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrS
 const EmrAnesthesiaNotePage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrAnesthesiaNotePage'));
 const EmrDischargeSummaryPage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrDischargeSummaryPage'));
 const EmrDischargeDiagnosisPage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrDischargeDiagnosisPage'));
+const EmrDischargeRecordPage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrDischargeRecordPage'));
 const EmrConsultationNotePage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrConsultationNotePage'));
 const EmrRecordHomePage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrRecordHomePage'));
 const EmrDeathRecordPage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrDeathRecordPage'));
@@ -786,6 +787,7 @@ const RoutesComponent = () => {
             <Route path="emr/admission-note" element={<EmrAdmissionNotePage />} />
             <Route path="emr/discharge-summary" element={<EmrDischargeSummaryPage />} />
             <Route path="emr/discharge-diagnosis" element={<EmrDischargeDiagnosisPage />} />
+            <Route path="emr/discharge-record" element={<EmrDischargeRecordPage />} />
             <Route path="emr/consultation-note" element={<EmrConsultationNotePage />} />
             <Route path="emr/record-home" element={<EmrRecordHomePage />} />
             <Route path="emr/consent/surgery" element={<ConsentSurgeryPage />} />
@@ -864,7 +866,7 @@ const RoutesComponent = () => {
             <Route path="center/:docId/new" element={<DocFormPage />} />
             <Route path="center/:docId/:recordId" element={<DocFormPage />} />
             <Route path="workbench" element={<EmrWorkbenchPage />} />
-            <Route path="quality/list" element={<QualityListPage />} />
+          <Route path="quality/list" element={<QualityListPage />} />
             <Route path="quality/defect" element={<QualityDefectPage />} />
             <Route path="quality/archive" element={<QualityArchivePage />} />
             <Route path="quality/final" element={<QualityFinalPage />} />
