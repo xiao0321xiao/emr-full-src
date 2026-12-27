@@ -152,14 +152,14 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        className="max-w-5xl max-h-[90vh] overflow-y-auto"
+        className="max-w-5xl max-h-[90vh] flex flex-col overflow-hidden"
         style={{ animation: 'none', opacity: 1 }}
       >
-        <DialogHeader>
+        <DialogHeader className="shrink-0">
           <DialogTitle>编辑住院病案首页</DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-5 py-1">
+        <div className="space-y-5 py-1 flex-1 min-h-0 overflow-y-auto pr-1">
           <Section title="抬头 / 基本信息">
             <Field label="病案号">
               <Input value={draft.recordNo || ''} onChange={(e) => set('recordNo', e.target.value)} />
@@ -439,7 +439,11 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
                         const it = Array.isArray(item) ? item[0] : item;
                         setSurgery(i, 'name', it?.name || '');
                         setSurgery(i, 'code', it?.icd9Code || '');
-                        if (it?.grade) setSurgery(i, 'level', `${it.grade}`);
+                        if (it?.grade) {
+                          // 手术目录的 grade 是「一级/二级…」，下拉选项是「1.一级/2.二级…」，需带上编号才能回显
+                          const mapped = SURGERY_LEVELS.find((v) => v.replace(/^\s*\d+\s*[.、]\s*/, '') === it.grade);
+                          setSurgery(i, 'level', mapped || `${it.grade}`);
+                        }
                       }}
                       placeholder={`手术及操作名称 ${i + 1}`}
                       width="100%"
@@ -558,7 +562,7 @@ export function RecordHomeEditor({ open, onOpenChange, values, onSave }: Props) 
           </div>
         </div>
 
-        <DialogFooter className="gap-2">
+        <DialogFooter className="gap-2 shrink-0 sticky bottom-0 bg-white border-t pt-3 -mx-6 px-6 pb-1 z-10">
           <Button variant="outline" onClick={() => onOpenChange(false)}>取消</Button>
           <Button onClick={() => onSave(draft)}>保存</Button>
         </DialogFooter>
