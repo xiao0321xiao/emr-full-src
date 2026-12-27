@@ -15,8 +15,8 @@ async function bootstrap() {
     disableSwagger: true,
   });
   /* 图文咨询允许患者一次发送多张图片/视频（base64），默认 100kb 限制会直接 413 */
-  app.useBodyParser('json', { limit: '80mb' });
-  app.useBodyParser('urlencoded', { limit: '80mb', extended: true });
+  app.useBodyParser('json', { limit: '300mb' });
+  app.useBodyParser('urlencoded', { limit: '300mb', extended: true });
   const logger = new Logger('Bootstrap');
   const host = process.env.SERVER_HOST || 'localhost';
   const port = Number(process.env.SERVER_PORT || '3000');
