@@ -1313,9 +1313,12 @@ export default function PatientPortalPage() {
   const viewRef = useRef<PortalView>(view);
   viewRef.current = view;
   const navDepthRef = useRef(0);
+  /* 真实返回栈：记住从哪个页面点进来的，返回就回那一页（就诊记录→报告详情→返回仍是就诊记录） */
+  const navStackRef = useRef<PortalView[]>([]);
   const setView = useCallback((next: PortalView | ((prev: PortalView) => PortalView)) => {
     const target = typeof next === 'function' ? (next as (prev: PortalView) => PortalView)(viewRef.current) : next;
     if (target === viewRef.current) return;
+    navStackRef.current = [...navStackRef.current, viewRef.current];
     viewRef.current = target;
     try {
       navDepthRef.current += 1;
@@ -1323,14 +1326,26 @@ export default function PatientPortalPage() {
     } catch {}
     setViewRaw(target);
   }, []);
-  /* 返回一律回到该页的上一级页面，不依赖浏览器历史深度，避免退到别的历史记录 */
+  /* 返回：优先回到进入当前页之前的那一页；栈空时才用兜底页 */
   const goBack = useCallback((fallback: PortalView = 'home') => {
+    const stack = navStackRef.current;
+    if (stack.length > 0) {
+      const prev = stack[stack.length - 1];
+      navStackRef.current = stack.slice(0, -1);
+      viewRef.current = prev;
+      try {
+        window.history.pushState({ portalView: prev }, '', `#/patient/${prev}`);
+      } catch {}
+      setViewRaw(prev);
+      return;
+    }
     setView(fallback);
   }, [setView]);
   useEffect(() => {
     const onPopState = (event: PopStateEvent) => {
       const state = event.state as { portalView?: PortalView; ihView?: string } | null;
       navDepthRef.current = Math.max(0, navDepthRef.current - 1);
+      if (navStackRef.current.length > 0) navStackRef.current = navStackRef.current.slice(0, -1);
       if (state && typeof state.portalView === 'string') {
         viewRef.current = state.portalView;
         setViewRaw(state.portalView);
@@ -3040,7 +3055,7 @@ export default function PatientPortalPage() {
     return (
       <PortalClinicRecords
         patient={{ name: patient.name, idCard: patient.idCard, patientNo: patient.patientNo }}
-        onBack={() => setView('home')}
+        onBack={() => goBack('home')}
       />
     );
   }
@@ -4102,7 +4117,7 @@ export default function PatientPortalPage() {
     return (
       <div className="patient-portal min-h-screen bg-[#f5f5f5] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-white">
-          <PhoneHeader title="科室列表" onBack={() => { setNoticeStage(0); setView('home'); }} />
+          <PhoneHeader title="科室列表" onBack={() => { setNoticeStage(0); goBack('home'); }} />
           <button type="button" onClick={() => { setClinicalIntroOpen(true); setView('clinical-trials'); }} className="flex h-[31px] w-full items-center justify-center border-b border-slate-100 bg-white text-[13px]" style={{ color: '#35c6b1' }}>
             {portalConfig.announcement || '临床试验一点击查看'}
           </button>
@@ -5609,7 +5624,7 @@ export default function PatientPortalPage() {
       return (
         <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
           <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-10">
-            <PhoneHeader title="病历复印预约详情" onBack={() => setView('home')} />
+            <PhoneHeader title="病历复印预约详情" onBack={() => goBack('home')} />
             <div className="mx-3 mt-4 rounded-[6px] bg-white px-4 py-10 text-center text-[13.5px] text-[#999]">
               暂无复印申请记录
               <button type="button" onClick={() => setView('copy-notice')} className="mt-4 block w-full text-[13.5px] text-[#1f9c8a]">去申请</button>
@@ -5622,7 +5637,7 @@ export default function PatientPortalPage() {
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-10">
-          <PhoneHeader title="病历复印预约详情" onBack={() => setView('home')} />
+          <PhoneHeader title="病历复印预约详情" onBack={() => goBack('home')} />
           <div className="mx-3 mt-3 rounded-[6px] bg-white px-4 py-4">
             <div className="flex items-center gap-2">
               <span className="flex h-[20px] w-[20px] items-center justify-center rounded-full bg-[#35c6b1] text-[12px] text-white">✓</span>
