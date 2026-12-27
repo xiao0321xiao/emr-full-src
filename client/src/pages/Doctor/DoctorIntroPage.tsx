@@ -6,7 +6,7 @@ const DOCTOR = {
   name: '奶蛙',
   title: '精神病学科 / 副主任医师（副高级）',
   role: '精神病学科物理治疗中心副主任',
-  photo: '/doctor-naiwa.jpg',
+  photo: '/doctor-naiwa.png',
   status: '正常',
   empNo: '0501',
   goodAt: '精神分裂症、双相情感障碍、抑郁症、焦虑障碍、青少年心理障碍等精神心理疾病的诊治。',
