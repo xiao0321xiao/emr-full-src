@@ -310,8 +310,12 @@ export async function executeOrder(
   await axiosForBackend.post(`/api/his/orders/${id}/execute`, { nurseName, nurseSignatureUrl, remark });
 }
 
-export async function stopOrder(id: string): Promise<void> {
-  await axiosForBackend.post(`/api/his/orders/${id}/stop`, {});
+export async function stopOrder(id: string, opts?: { doctorName?: string; doctorSignatureUrl?: string }): Promise<void> {
+  await axiosForBackend.post(`/api/his/orders/${id}/stop`, opts || {});
+}
+/* 护士补签停嘱：把停嘱护士与签名写到该医嘱的「停止-护士签名」 */
+export async function signStopOrder(id: string, nurseName: string, nurseSignatureUrl?: string): Promise<void> {
+  await axiosForBackend.post(`/api/his/orders/${id}/sign-stop`, { nurseName, nurseSignatureUrl });
 }
 
 export async function deleteOrder(id: string): Promise<{ ok: boolean }> {
@@ -358,6 +362,17 @@ export function batchExecuteOrders(ids: string[], nurseName: string, nurseSignat
 
 export function batchSignOrders(ids: string[], nurseName: string, nurseSignatureUrl?: string) {
   return postOrderBatch('sign', ids, nurseName, nurseSignatureUrl);
+}
+
+/* 批量停嘱：可指定停嘱时间；不传则后端取当前时间 */
+export async function batchStopOrders(
+  ids: string[],
+  stopTime?: string,
+  operator?: string,
+  doctorSignatureUrl?: string,
+): Promise<HisOrderBatchResult & { stopTime?: string }> {
+  const res = await axiosForBackend.post('/api/his/orders/batch-stop', { ids, stopTime, operator, doctorName: operator, doctorSignatureUrl });
+  return res.data;
 }
 /* 仅补护士签名，不改动医嘱状态（已执行/已核对的医嘱也能补签） */
 export async function signOrder(

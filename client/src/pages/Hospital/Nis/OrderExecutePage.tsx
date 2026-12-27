@@ -68,6 +68,7 @@ import {
   batchVerifyOrders,
   batchExecuteOrders,
   batchSignOrders,
+  signStopOrder,
 } from '@client/src/api/his';
 
 const NURSE_NAME = '当班护士';
@@ -861,6 +862,18 @@ export default function OrderExecutePage() {
       '发送药房',
     );
 
+  /* 护士补签停嘱签名：医生在医嘱单上停嘱后，护士在这里补签，打印「停止-护士签名」才有名字 */
+  const handleSignStop = async (order: HisOrder) => {
+    if (!requireNamedNurse()) return;
+    try {
+      await signStopOrder(order.id, activeNurse, activeNurseSignatureUrl);
+      toast.success('停嘱签名已完成');
+      void fetchOrders(true);
+    } catch {
+      toast.error('停嘱签名失败，请稍后重试');
+    }
+  };
+
   const handleView = (order: HisOrder) => {
     setSelectedOrder(order);
     setShowDetail(true);
@@ -1584,6 +1597,13 @@ ${headerHtml}
                           {order.nurseName && (
                             <div className="text-[10px] text-slate-400 mt-0.5">{order.nurseName}</div>
                           )}
+                          {/* 医生停嘱后，护士站这里要能看到停嘱医生与停嘱时间 */}
+                          {((order as any).stopDoctor || ((order as any).doctor && order.status === 'stopped')) && (
+                            <div className="text-[10px] text-rose-500 mt-0.5">
+                              停嘱：{(order as any).stopDoctor || (order as any).doctor}
+                              {(order as any).stopTime ? ` ${formatDateTime((order as any).stopTime)}` : ''}
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3 text-right">
                           <div className="flex items-center justify-end gap-2">
@@ -1620,6 +1640,7 @@ ${headerHtml}
                                 发送药房
                               </Button>
                             )}
+
                             <button
                               className="text-sm text-slate-500 hover:text-slate-600 inline-flex items-center gap-1"
                               onClick={() => handleView(order)}

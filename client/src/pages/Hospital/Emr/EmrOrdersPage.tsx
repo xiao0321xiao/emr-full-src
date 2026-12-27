@@ -26,6 +26,7 @@ import {
   Loader2,
   X,
   ListTodo,
+  Ban,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -74,7 +75,7 @@ import { printDocument } from './utils/print-utils';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { deriveWardFromDept, resolvePatientDisplayNo, getPatientNoLabel } from '@client/src/utils/patient-info';
-import { listOrders, createOrder, stopOrder, deleteOrder } from '@client/src/api/his';
+import { listOrders, createOrder, stopOrder, deleteOrder, batchStopOrders } from '@client/src/api/his';
 import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import { useEmrPatientSafe } from '@client/src/pages/Hospital/Emr/EmrPatientContext';
 import type { HisOrder, CreateHisOrderRequest } from '@shared/api.interface';
@@ -362,6 +363,11 @@ export default function EmrOrdersPage() {
   const currentDoctorName = String(currentUser?.realName || currentUser?.username || '').trim() || '乐可';
   const [searchDrug, setSearchDrug] = useState<string>('');
   const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
+  /* 停嘱弹窗：支持批量 + 自定义停嘱时间 */
+  const [stopDialogOpen, setStopDialogOpen] = useState(false);
+  const [stopTargets, setStopTargets] = useState<string[]>([]);
+  const [stopTimeInput, setStopTimeInput] = useState<string>('');
+  const [stopBusy, setStopBusy] = useState(false);
   const [viewMode, setViewMode] = useState(false);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiPromptOpen, setAiPromptOpen] = useState(false);
@@ -485,6 +491,11 @@ export default function EmrOrdersPage() {
   const handleVoidOrder = async (order: OrderItem) => {
     const isLongTerm = actingIsLongTerm;
     const actionLabel = isLongTerm ? '停嘱' : '作废';
+    /* 长期医嘱停嘱：弹窗让医生自己选停嘱时间；临时医嘱作废仍是即时确认 */
+    if (isLongTerm) {
+      openStopDialog([order.id]);
+      return;
+    }
     if (!(await showConfirm(`确定要${actionLabel}「${order.name}」吗？`))) return;
 
     const newStatus = isLongTerm ? 'stopped' : 'cancelled';
@@ -502,6 +513,49 @@ export default function EmrOrdersPage() {
     );
     setSelectedOrders((prev) => prev.filter((id) => id !== order.id));
     toast(`医嘱已${actionLabel}`);
+  };
+
+  /* datetime-local 需要本地时区的 yyyy-MM-ddTHH:mm */
+  const toLocalDateTimeInput = (date: Date): string => {
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  };
+
+  const openStopDialog = (ids: string[]) => {
+    if (ids.length === 0) {
+      toast('请先选择要停嘱的医嘱');
+      return;
+    }
+    setStopTargets(ids);
+    setStopTimeInput(toLocalDateTimeInput(new Date()));
+    setStopDialogOpen(true);
+  };
+
+  const handleConfirmStop = async () => {
+    if (stopTargets.length === 0) return;
+    const when = stopTimeInput ? new Date(stopTimeInput) : new Date();
+    if (isNaN(when.getTime())) {
+      toast.error('停嘱时间格式不正确');
+      return;
+    }
+    setStopBusy(true);
+    try {
+      const backendIds = stopTargets.filter((id) => !id.startsWith('tpl-'));
+      if (backendIds.length > 0) {
+        await batchStopOrders(backendIds, when.toISOString(), currentDoctorName, getDoctorSignature(currentDoctorName));
+      }
+      const idSet = new Set(stopTargets);
+      const stopIso = when.toISOString();
+      setCurrentOrders((prev) => prev.map((o) => (idSet.has(o.id) ? { ...o, status: 'stopped', stopTime: stopIso, stopDoctor: currentDoctorName } : o)));
+      setSelectedOrders((prev) => prev.filter((id) => !idSet.has(id)));
+      toast.success(`已停嘱 ${stopTargets.length} 条医嘱`);
+      setStopDialogOpen(false);
+      setStopTargets([]);
+    } catch (err) {
+      toast.error('停嘱失败，请稍后重试');
+    } finally {
+      setStopBusy(false);
+    }
   };
 
   const handleBatchDelete = async () => {
@@ -1331,13 +1385,14 @@ export default function EmrOrdersPage() {
       ];
     };
 
+    /* 签名图 24px + 姓名另起一行（min-height:30px）会把每行撑到 60px 高，是页数暴涨的主因 */
     const sigCell = (name?: string): string => {
       const sigUrl = name ? getDoctorSignature(name) : '';
       return `
-        <div style="display:flex;align-items:flex-end;justify-content:center;min-height:30px;overflow:hidden;">
-          ${sigUrl && name ? `<img src="${sigUrl}" alt="签名" style="height:24px;width:auto;object-fit:contain;background:transparent;" />` : ''}
-        </div>
-        <div style="font-size:11px;color:#000;text-align:center;margin-top:2px;">${name ? escapeHtml(name) : ''}</div>`;
+        <div style="display:flex;align-items:center;justify-content:flex-end;gap:2px;height:11px;overflow:hidden;padding-right:2px;">
+          <span style="font-size:8px;color:#000;white-space:nowrap;">${name ? escapeHtml(name) : ''}</span>
+          ${sigUrl && name ? `<img src="${sigUrl}" alt="签名" style="height:11px;width:auto;object-fit:contain;background:transparent;" />` : ''}
+        </div>`;
     };
 
     const contentHtml = (order: OrderItem): string => {
@@ -1349,10 +1404,12 @@ export default function EmrOrdersPage() {
       if (dose) detailParts.push(escapeHtml(dose));
       if (order.route && order.route !== '-') detailParts.push(escapeHtml(order.route));
       if (order.frequency && order.frequency !== '-') detailParts.push(escapeHtml(order.frequency));
-      const lines: string[] = [`<div style="font-weight:bold;">${escapeHtml(order.name)}</div>`];
-      if (detailParts.length > 0) lines.push(`<div style="font-size:12px;color:#000;">${detailParts.join('　')}</div>`);
-      if (order.type) lines.push(`<div style="font-size:11px;color:#000;">${escapeHtml(order.type)}</div>`);
-      return lines.join('');
+      /* 一行流式：名称 + 规格剂量用法频次 + 类别，避免每条医嘱竖排 3 行把行高撑到 80px */
+      return [
+        `<span style="font-weight:bold;">${escapeHtml(order.name)}</span>`,
+        detailParts.length > 0 ? `<span style="color:#000;">　${detailParts.join('　')}</span>` : '',
+        order.type ? `<span style="color:#475569;">　[${escapeHtml(order.type)}]</span>` : '',
+      ].join('');
     };
 
     const longTable = (rows: OrderItem[]): string => {
@@ -1362,7 +1419,8 @@ export default function EmrOrdersPage() {
             const [startDate, startTime] = splitDateTime(order.startTime);
             const [stopDate, stopTime] = splitDateTime(order.stopTime);
             const stopped = order.status === 'stopped' || order.status === 'cancelled';
-            const rowStyle = stopped ? 'color:#94a3b8;' : '';
+            /* 已停止医嘱也统一黑色，避免打印出来灰蓝一片 */
+            const rowStyle = '';
             return `
               <tr style="${rowStyle}">
                 <td style="text-align:center;white-space:nowrap;">${startDate || '-'}</td>
@@ -1370,28 +1428,28 @@ export default function EmrOrdersPage() {
                 <td>${contentHtml(order)}</td>
                 <td>${sigCell(order.doctor)}</td>
                 <td>${sigCell(order.nurseName || order.executedBy || '')}</td>
-                <td style="text-align:center;white-space:nowrap;padding-left:2px;padding-right:2px;">${stopDate || ''}</td>
-                <td style="text-align:center;white-space:nowrap;padding-left:2px;padding-right:2px;">${stopTime || ''}</td>
-                <td></td>
-                <td></td>
+                <td style="text-align:center;white-space:nowrap;padding-left:1px;padding-right:1px;font-size:8.5px;">${stopDate || ''}</td>
+                <td style="text-align:center;white-space:nowrap;padding-left:1px;padding-right:1px;font-size:8.5px;">${stopTime || ''}</td>
+                <td>${stopped ? sigCell(order.stopDoctor || order.doctor || '') : ''}</td>
+                <td>${stopped ? sigCell(order.stopNurse || order.nurseName || order.executedBy || '') : ''}</td>
               </tr>`;
           }).join('');
       return `
       <table class="print-table">
         <thead>
           <tr>
-            <th rowspan="2" style="width:14%;">日期</th>
-            <th rowspan="2" style="width:7%;">时间</th>
-            <th rowspan="2" style="width:19%;">医嘱</th>
-            <th rowspan="2" style="width:10%;">医生签名</th>
-            <th rowspan="2" style="width:9%;">护士签名</th>
-            <th colspan="2" style="width:22%;">停止</th>
-            <th rowspan="2" style="width:10%;">医生签名</th>
-            <th rowspan="2" style="width:9%;">护士签名</th>
+            <th rowspan="2" style="width:8%;">日期</th>
+            <th rowspan="2" style="width:5%;">时间</th>
+            <th rowspan="2" style="width:42%;">医嘱</th>
+            <th rowspan="2" style="width:6%;">医生签名</th>
+            <th rowspan="2" style="width:8%;">护士签名</th>
+            <th colspan="2" style="width:16%;">停止</th>
+            <th rowspan="2" style="width:6%;">医生签名</th>
+            <th rowspan="2" style="width:8%;">护士签名</th>
           </tr>
           <tr>
-            <th style="width:11%;">日期</th>
-            <th style="width:11%;">时间</th>
+            <th style="width:9%;">日期</th>
+            <th style="width:7%;">时间</th>
           </tr>
         </thead>
         <tbody>${body}</tbody>
@@ -1400,7 +1458,7 @@ export default function EmrOrdersPage() {
 
     const tempTable = (rows: OrderItem[]): string => {
       const body = rows.length === 0
-        ? '<tr><td colspan="8" style="text-align:center;padding:40px;color:#94a3b8;">暂无医嘱记录</td></tr>'
+        ? '<tr><td colspan="7" style="text-align:center;padding:40px;color:#94a3b8;">暂无医嘱记录</td></tr>'
         : rows.map((order) => {
             const [orderDate, orderTime] = splitDateTime(order.execTime || order.startTime);
             const [execDate, execTime] = splitDateTime(order.execTime);
@@ -1412,24 +1470,22 @@ export default function EmrOrdersPage() {
                 <td style="text-align:center;white-space:nowrap;">${orderTime || '-'}</td>
                 <td>${contentHtml(order)}</td>
                 <td>${sigCell(order.doctor)}</td>
-                <td>${sigCell(order.nurseName || order.executedBy || '')}</td>
                 <td style="text-align:center;white-space:nowrap;">${execDate || ''}</td>
                 <td style="text-align:center;white-space:nowrap;">${execTime || ''}</td>
-                <td style="text-align:center;"></td>
+                <td>${sigCell(order.nurseName || order.executedBy || '')}</td>
               </tr>`;
           }).join('');
       return `
       <table class="print-table">
         <thead>
           <tr>
-            <th style="width:14%;">日期</th>
-            <th style="width:8%;">时间</th>
-            <th style="width:26%;">医嘱</th>
-            <th style="width:11%;">医生签名</th>
-            <th style="width:10%;">护士签名</th>
-            <th style="width:13%;">执行日期</th>
-            <th style="width:9%;">执行时间</th>
-            <th style="width:9%;">护士签名</th>
+            <th style="width:8%;">日期</th>
+            <th style="width:7%;">时间</th>
+            <th style="width:48%;">医嘱</th>
+            <th style="width:10%;">医生签名</th>
+            <th style="width:9%;">执行日期</th>
+            <th style="width:6%;">执行时间</th>
+            <th style="width:8%;">护士签名</th>
           </tr>
         </thead>
         <tbody>${body}</tbody>
@@ -1441,17 +1497,17 @@ export default function EmrOrdersPage() {
       : activeTab === 'long-term'
         ? longTable(printOrders)
         : `
-          <div style="font-size:15px;font-weight:bold;text-align:center;margin:14px 0 6px;">长期医嘱</div>
+          <div style="font-size:11px;font-weight:bold;text-align:center;margin:4px 0 2px;">长期医嘱</div>
           ${longTable(printOrders.filter((o) => o.orderType !== 'temporary'))}
-          <div style="font-size:15px;font-weight:bold;text-align:center;margin:22px 0 6px;">临时医嘱</div>
+          <div style="font-size:11px;font-weight:bold;text-align:center;margin:8px 0 2px;">临时医嘱</div>
           ${tempTable(printOrders.filter((o) => o.orderType === 'temporary'))}
         `;
 
     return `
 <!DOCTYPE html><html><head><meta charset="utf-8"><title>医嘱单</title><style>
-  @page { size: A4 portrait; margin: 12mm 12mm; }
+  @page { size: A4 portrait; margin: 6mm 6mm; }
   @page { @bottom-center { content: "第 " counter(page) " 页"; font-size: 9pt; color: #666; } }
-  body { font-family: "SimSun","宋体","SimHei",Georgia,serif; font-size:13px; line-height:1.6; color:#000; margin:0; padding:0; }
+  body { font-family: "SimSun","宋体","SimHei",Georgia,serif; font-size:10px; line-height:1.2; color:#000; margin:0; padding:0; }
   /* 屏幕预览按 A4 页边距留白；打印时由 @page 承担 */
   @media screen { body { padding: 12mm; box-sizing: border-box; } }
   @media print { body { padding: 0; } }
@@ -1461,14 +1517,14 @@ export default function EmrOrdersPage() {
   .hospital-text { display:inline-flex; flex-direction:column; align-items:stretch; text-align:center; }
   .print-hospital-name { display:block; margin:0 auto; font-size:23px; font-weight:bold; color:#000; line-height:1.2; letter-spacing:2px; white-space:nowrap; }
   .print-hospital-en { display:block; width:100%; box-sizing:border-box; margin:2px auto 0; font-size:11px; color:#000; letter-spacing:0.5px; text-align:justify; text-align-last:justify; }
-  .print-title { text-align:center; font-size:20px; font-weight:bold; color:#000; margin:6px 0 10px 0; letter-spacing:0.2em; }
-  .info-row { display:flex; align-items:center; font-size:12.5px; color:#000; line-height:1.9; margin:2px 0 10px 0; }
+  .print-title { text-align:center; font-size:20px; font-weight:bold; color:#000; margin:6px 0 8px 0; letter-spacing:0.2em; }
+  .info-row { display:flex; align-items:center; font-size:12.5px; color:#000; line-height:1.8; margin:2px 0 8px 0; border-bottom:1px solid #333; padding-bottom:6px; }
   .info-row .cell { display:flex; align-items:center; white-space:nowrap; flex:1; }
   .info-row .cell.wide { flex:1.4; }
   .info-row .val { display:inline-block; flex:1; min-width:3em; padding:0 2px; text-align:center; overflow:hidden; text-overflow:ellipsis; }
-  .print-table { width:100%; border-collapse:collapse; font-size:12px; table-layout:fixed; border:1px solid #000; border-bottom:1px solid #000; }
-  .print-table th,.print-table td { border:1px solid #000; border-width:1px; border-style:solid; padding:5px 4px; vertical-align:middle; }
-  .print-table th { font-weight:bold; text-align:center; color:#000; background:transparent; white-space:nowrap; font-size:11.5px; }
+  .print-table { width:100%; border-collapse:collapse; font-size:9px; line-height:1.15; table-layout:fixed; border:1px solid #000; border-bottom:1px solid #000; }
+  .print-table th,.print-table td { border:1px solid #000; border-width:1px; border-style:solid; padding:1px 2px; vertical-align:middle; }
+  .print-table th { font-weight:bold; text-align:center; color:#000; background:transparent; white-space:nowrap; font-size:8.5px; }
   .print-table tbody tr { break-inside:avoid; page-break-inside:avoid; }
   .print-table tbody tr:last-child td { border-bottom:1px solid #000 !important; }
   body { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
@@ -1641,6 +1697,10 @@ export default function EmrOrdersPage() {
               <Button size="sm" variant="outline" onClick={openTemplateDialog}>
                 <FileText className="w-4 h-4 mr-1" />
                 模板引用
+              </Button>
+              <Button size="sm" variant="outline" onClick={() => openStopDialog(selectedOrders)}>
+                <Ban className="w-4 h-4 mr-1" />
+                批量停嘱
               </Button>
               <Button size="sm" variant="outline" onClick={handleBatchDelete}>
                 <Trash2 className="w-4 h-4 mr-1" />
@@ -2550,6 +2610,42 @@ export default function EmrOrdersPage() {
             <Button onClick={() => void handleSubmitOrders()} disabled={orderFormBusy || orderBatchBusy}>
               {orderFormBusy || orderBatchBusy ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : <Save className="w-4 h-4 mr-1" />}
               {orderFormPicked.length > 0 ? `开具（已选 ${orderFormPicked.length} 项）` : '开具'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* 停嘱弹窗：可批量，也可自己选停嘱时间 */}
+      <Dialog open={stopDialogOpen} onOpenChange={(open) => { if (!stopBusy) setStopDialogOpen(open); }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>停嘱确认</DialogTitle>
+            <DialogDescription>
+              将停嘱 {stopTargets.length} 条医嘱，可自定义停嘱时间（默认当前时间）。
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <label className="text-sm text-slate-600">停嘱时间</label>
+            <input
+              type="datetime-local"
+              value={stopTimeInput}
+              onChange={(e) => setStopTimeInput(e.target.value)}
+              className="w-full h-9 rounded-md border border-slate-300 px-3 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/30"
+            />
+            <div className="flex items-center gap-2 pt-1">
+              <Button size="sm" variant="ghost" onClick={() => setStopTimeInput(toLocalDateTimeInput(new Date()))}>现在</Button>
+              <Button size="sm" variant="ghost" onClick={() => {
+                const d = new Date();
+                d.setHours(d.getHours() + 1, 0, 0, 0);
+                setStopTimeInput(toLocalDateTimeInput(d));
+              }}>一小时后</Button>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setStopDialogOpen(false)} disabled={stopBusy}>取消</Button>
+            <Button onClick={() => void handleConfirmStop()} disabled={stopBusy}>
+              {stopBusy ? <Loader2 className="w-4 h-4 mr-1 animate-spin" /> : null}
+              确认停嘱
             </Button>
           </DialogFooter>
         </DialogContent>

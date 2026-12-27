@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { formatAge } from '@shared/utils/age';
 import { getDoctorSignature } from '@client/src/utils/doctor-signature';
+import { useHisAuth } from '@client/src/hooks/useHisAuth';
 import { formatPatientLine, deriveWardFromDept } from '@client/src/utils/patient-info';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useCurrentUserProfile } from '@lark-apaas/client-toolkit/hooks/useCurrentUserProfile';
@@ -114,6 +115,7 @@ function getDisplayStatus(order: HisOrder): string {
 }
 
 export default function EmrLongTermOrdersPage() {
+  const { currentUser: hisUser } = useHisAuth();
   const currentUser = useCurrentUserProfile();
   const { hospitalName, hospitalEnName } = useHospitalName();
   const [orders, setOrders] = useState<HisOrder[]>([]);
@@ -287,7 +289,9 @@ export default function EmrLongTermOrdersPage() {
 
   const confirmStop = async () => {
     try {
-      await apiStopOrder(stoppingId);
+      /* 停嘱要带上当前医生与签名，医嘱单「停止-医生签名」才不会空白 */
+      const doctorName = String(hisUser?.realName || hisUser?.username || '乐可').trim();
+      await apiStopOrder(stoppingId, { doctorName, doctorSignatureUrl: getDoctorSignature(doctorName) });
       setShowStop(false);
       toast.success('医嘱已停止');
       void loadOrders();
