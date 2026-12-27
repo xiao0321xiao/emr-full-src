@@ -12391,7 +12391,6 @@ export const docTemplates: DocTemplate[] = [
         TALK_INLINE('　　二、初步诊疗计划：\n'),
         TALK_INLINE(TALK_BLANK),
         TALK_INLINE('　　三、住院期间病情的几种可能变化：\n'),
-        TALK_INLINE(TALK_BLANK),
         TALK_INLINE('好转，加重等。\n'),
         TALK_INLINE('四、限于医疗技术水平发展现状，目前还有许多疾病是医务人员难以解决或无法治愈的，即使医务人员尽了最大的努力，治疗效果未必令人满意。因此，不论治疗结果如何，都请相信和理解医院。若有疑虑，应谋求正常途径协商解决或通过法律手段解决医疗争议，决不聚众闹事，不围攻医务人员，不妨碍医院的正常医疗秩序、其它病友的治疗。否则，将承担后果及法律责任。\n'),
         TALK_INLINE(TALK_BLANK),
