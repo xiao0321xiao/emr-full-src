@@ -4,6 +4,7 @@ import { P_OFFLABEL, P_ADMISSION } from './consent-offlabel';
 import { P_VOLUNTARY } from './consent-voluntary';
 import { P_VOLUNTARY2 } from './consent-voluntary2';
 import { RECORD_HOME_HTML } from './record-home-html';
+import { HOSPITAL_HEADER_SRC, DOC_RULE_SRC } from '@client/src/utils/hospital-assets';
 
 export interface DocField {
   key: string;
@@ -12372,16 +12373,23 @@ export const docTemplates: DocTemplate[] = [
     hideSectionTitles: true,
     /* 患者信息栏由 canvasInpatientInfo 按当前就诊人自动带出，这里不再重复配置字段 */
     fields: [],
+    barePage: true,
     fixedHtml: [
-      CP('谈话时间：＿＿＿＿年＿＿月＿＿日　　谈话地点：＿＿＿＿＿＿＿＿＿＿＿＿', false),
-      CH('谈话内容'),
-      CP('　'), CP('　'), CP('　'), CP('　'), CP('　'), CP('　'), CP('　'), CP('　'),
-      CP('　'), CP('　'), CP('　'), CP('　'), CP('　'), CP('　'), CP('　'), CP('　'),
-      CP('　'), CP('　'),
-      CH('医师意见'),
-      CP('　'), CP('　'),
-      CP('医师签名：＿＿＿＿＿＿＿＿　　患者/家属签名：＿＿＿＿＿＿＿＿　　与患者关系：＿＿＿＿＿＿', false),
-      CP('谈话时间：＿＿＿＿年＿＿月＿＿日　　　　　　　　记录医师：＿＿＿＿＿＿＿＿', false),
+      '<div style="margin:0;padding:0;text-align:center;line-height:1;"><img src="' + HOSPITAL_HEADER_SRC + '" style="display:inline-block;width:calc(100% - 120px);max-width:540px;height:auto;aspect-ratio:689/85;object-fit:contain;vertical-align:top;" /></div>',
+      '<p style="margin:8px 0 3px;font-size:19px;font-weight:bold;line-height:1.5;text-align:center;">入院医患谈话记录</p>',
+      '<p style="margin:6px 0;font-size:15px;line-height:2.0;">姓名：＿＿＿＿＿＿＿＿　　性别：＿＿＿＿＿＿　　年龄：＿＿＿＿＿＿</p>',
+      '<p style="margin:6px 0;font-size:15px;line-height:2.0;">住院号：＿＿＿＿＿＿＿＿＿＿　　病区：＿＿＿＿＿＿＿＿＿　　床号：＿＿＿＿＿</p>',
+      '<p style="margin:6px 0 12px;"><img src="' + DOC_RULE_SRC + '" width="680" height="2" style="width:680px;height:2px;" /></p>',
+      CP('一、入院初步诊断：'),
+      CP('二、初步诊疗计划：'),
+      CP('三、住院期间病情的几种可能变化：'),
+      CP('好转，加重等。', false),
+      CP('四、限于医疗技术水平发展现状，目前还有许多疾病是医务人员难以解决或无法治愈的，即使医务人员尽了最大的努力，治疗效果未必令人满意。因此，不论治疗结果如何，都请相信和理解医院。若有疑虑，应谋求正常途径协商解决或通过法律手段解决医疗争议，决不聚众闹事，不围攻医务人员，不妨碍医院的正常医疗秩序、其它病友的治疗。否则，将承担后果及法律责任。'),
+      CH('患者或法定代理人意见：'),
+      CP('　　我们已逐条详细阅读以上告知内容，并得到医师通俗、详细、具体、明确的解释，已充分清楚和理解以上各点，同意配合医院，接受诊断和治疗。', false),
+      CP('患者或法定代理人签字：＿＿＿＿＿＿＿＿＿＿　　医师签字：＿＿＿＿＿＿＿＿', false),
+      CP('与患者本人关系：＿＿＿＿＿＿＿＿＿　　　　　谈话地点：医生办公室', false),
+      CP('　　　　　年　　月　　日　　时　　分　　　　　　　　　年　　月　　日　　时　　分', false),
     ].join(''),
   },
   /* 单页版：整册 16 页正文拆成 16 份独立文书，每份天然只占一页 A4，
