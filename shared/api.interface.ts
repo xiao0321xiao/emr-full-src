@@ -2239,7 +2239,7 @@ export interface HospitalCertificate {
   appointmentWard?: string;
   appointmentBed?: string;
   outpatientDate?: string;
-  condition?: 'normal' | 'urgent';
+  condition?: 'normal' | 'urgent' | 'critical';
   isDaycare?: boolean;
   greenChannel?: boolean;
   depositAmount?: number;
@@ -2265,7 +2265,7 @@ export interface CreateHospitalCertificateRequest {
   appointmentWard?: string;
   appointmentBed?: string;
   outpatientDate?: string;
-  condition?: 'normal' | 'urgent';
+  condition?: 'normal' | 'urgent' | 'critical';
   isDaycare?: boolean;
   greenChannel?: boolean;
   depositAmount?: number;
@@ -2287,7 +2287,7 @@ export interface UpdateHospitalCertificateRequest {
   appointmentWard?: string;
   appointmentBed?: string;
   outpatientDate?: string;
-  condition?: 'normal' | 'urgent';
+  condition?: 'normal' | 'urgent' | 'critical';
   isDaycare?: boolean;
   greenChannel?: boolean;
   depositAmount?: number;
@@ -3456,4 +3456,5 @@ export interface SharedCreateTokenResponse {
 export interface SharedListTokensResponse {
   items: SharedApiToken[];
 }
+
 
