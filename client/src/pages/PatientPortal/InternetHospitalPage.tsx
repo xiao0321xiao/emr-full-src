@@ -362,8 +362,11 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const chatBottomRef = useRef<HTMLDivElement | null>(null);
   ihViewRef.current = view;
   const ihDepthRef = useRef(0);
+  /* 真实返回栈：记住从哪个页面点进来的，返回就回那个页面（就诊记录→医生主页→返回仍是就诊记录） */
+  const ihStackRef = useRef<IhView[]>([]);
   const setView = useCallback((next: IhView) => {
     if (next === ihViewRef.current) return;
+    ihStackRef.current = [...ihStackRef.current, ihViewRef.current];
     ihViewRef.current = next;
     try {
       ihDepthRef.current += 1;
@@ -371,10 +374,25 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     } catch {}
     setViewRaw(next);
   }, []);
-  /* 返回一律回到该页的上一级页面（科室列表→专区首页、科室页→科室列表…），
-     不依赖浏览器历史深度，避免直接打开页面时退到患者端首页 */
+  /* 返回：优先回到进入当前页之前的那一页；栈空时才用兜底页（直接打开链接/刷新后的入口） */
   const ihGoBack = useCallback((fallback: IhView = 'home') => {
+    const stack = ihStackRef.current;
+    if (stack.length > 0) {
+      const prev = stack[stack.length - 1];
+      ihStackRef.current = stack.slice(0, -1);
+      ihViewRef.current = prev;
+      try {
+        window.history.pushState({ ihView: prev }, '', `#/patient/internet-hospital/${prev}`);
+      } catch {}
+      setViewRaw(prev);
+      return;
+    }
     setView(fallback);
+  }, [setView]);
+  /* 底部三栏（首页/就诊记录/我的）属于顶级页面：切换时清空返回栈 */
+  const switchTab = useCallback((next: IhView) => {
+    ihStackRef.current = [];
+    setView(next);
   }, [setView]);
   useEffect(() => {
     try {
@@ -385,6 +403,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     const onPopState = (event: PopStateEvent) => {
       const state = event.state as { ihView?: string } | null;
       ihDepthRef.current = Math.max(0, ihDepthRef.current - 1);
+      if (ihStackRef.current.length > 0) ihStackRef.current = ihStackRef.current.slice(0, -1);
       if (state && typeof state.ihView === 'string') {
         ihViewRef.current = state.ihView as IhView;
         setViewRaw(state.ihView as IhView);
@@ -536,7 +555,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             onClick={() => {
               /* 底部「首页」只回互联网医院首页；患者端大首页由左上角箭头返回 */
               if (active === item.key) return;
-              setView(item.key);
+              switchTab(item.key);
             }}
             className="flex flex-col items-center gap-[3px] py-[6px] text-[10.5px]"
             style={{ color: active === item.key ? TEAL : '#8a94a6' }}
@@ -1997,7 +2016,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     return (
       <div className="patient-portal min-h-screen" style={{ background: '#f5f6f8' }}>
         <div className="mx-auto min-h-screen pb-8" style={{ maxWidth: 460, margin: '0 auto', background: '#f5f6f8' }}>
-          {header('住院日清单', () => setView('inpatientList'))}
+          {header('住院日清单', () => ihGoBack('inpatientList'))}
           <div className="mx-3 mt-3 bg-white px-4 py-3" style={{ borderRadius: 8 }}>
             <div style={{ fontSize: 15.5, fontWeight: 600, color: '#1a1a1a' }}>
               {(item?.currentDeptName || item?.admittingDeptName || '住院')} {item?.ward || ''} {item?.bedNo || ''}
