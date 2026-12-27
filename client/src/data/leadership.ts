@@ -41,7 +41,7 @@ export const LEADERSHIP_LAYERS: LeaderLayer[] = [
       {
         name: '乐可',
         role: '副院长兼精神病学科科主任',
-        title: '主治医师',
+        title: '主任医师',
         dept: '精神病学科',
         duty: '分管医疗业务与精神病学科建设，主持精神心理疑难病例会诊与全院多学科协作',
       },
