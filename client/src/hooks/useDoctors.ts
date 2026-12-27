@@ -363,6 +363,7 @@ function withAppBase(file: string): string {
   }
 }
 
+/* 已定稿的 4 位医生头像，保持原图不动 */
 const DOCTOR_AVATAR_OVERRIDE: Record<string, string> = {
   乐可: withAppBase('doctor-leke.jpg'),
   黄昕柔: withAppBase('doctor-huangxinrou.webp'),
@@ -370,9 +371,50 @@ const DOCTOR_AVATAR_OVERRIDE: Record<string, string> = {
   奶蛙: withAppBase('doctor-naiwa.png'),
 };
 
-function resolveDoctorAvatar(name: string, url?: string): string | undefined {
+/* 按「奶蛙」角色设定图统一生成的小怪兽医生头像（不同科室服装 + 不同视角），一人一张 */
+const DOCTOR_AVATAR_GENERATED: Record<string, string> = {
+  乐康: 'doctor-lekang.jpg',
+  乐安: 'doctor-lean.jpg',
+  乐平: 'doctor-leping.jpg',
+  乐清: 'doctor-leqing.jpg',
+  乐山: 'doctor-leshan.jpg',
+  乐天: 'doctor-letian.jpg',
+  乐意: 'doctor-leyi.jpg',
+  乐欣: 'doctor-lexin.jpg',
+  乐怡: 'doctor-leyi2.jpg',
+  乐华: 'doctor-lehua.jpg',
+  乐荣: 'doctor-lerong.jpg',
+  乐富: 'doctor-lefu.jpg',
+  乐贵: 'doctor-legui.jpg',
+  乐福: 'doctor-lefu2.jpg',
+  乐寿: 'doctor-leshou.jpg',
+  乐乐: 'doctor-lele.jpg',
+  乐笑: 'doctor-lexiao.jpg',
+  乐欢: 'doctor-lehuan.jpg',
+  乐念: 'doctor-lenian.jpg',
+  乐思: 'doctor-lesi.jpg',
+  乐梦: 'doctor-lemeng.jpg',
+  乐灵: 'doctor-leling.jpg',
+  乐明: 'doctor-leming.jpg',
+  乐亮: 'doctor-leliang.jpg',
+  乐辉: 'doctor-lehui.jpg',
+  乐宜: 'doctor-leyi3.jpg',
+  乐辰: 'doctor-lechen.jpg',
+};
+
+/* 同名医生按科室区分：两个「乐悦」，妇科 / 麻醉科 */
+const DOCTOR_AVATAR_BY_DEPT: Record<string, string> = {
+  '乐悦|妇科': 'doctor-leyue.jpg',
+  '乐悦|麻醉科': 'doctor-leyue2.jpg',
+};
+
+function resolveDoctorAvatar(name: string, url?: string, dept?: string): string | undefined {
   const fixed = DOCTOR_AVATAR_OVERRIDE[name];
   if (fixed) return fixed;
+  const byDept = dept ? DOCTOR_AVATAR_BY_DEPT[`${name}|${dept}`] : undefined;
+  if (byDept) return withAppBase(byDept);
+  const generated = DOCTOR_AVATAR_GENERATED[name];
+  if (generated) return withAppBase(generated);
   const raw = String(url || '').trim();
   if (!raw) return undefined;
   if (/aka\.doubaocdn\.com/i.test(raw)) return undefined;
@@ -423,7 +465,7 @@ export function hisUserToDoctor(user: HisUser): Doctor {
     level: user.level,
     specialty,
     bio,
-    avatar: resolveDoctorAvatar(user.realName, user.avatarUrl),
+    avatar: resolveDoctorAvatar(user.realName, user.avatarUrl, dept),
     clinicHours,
     hasSignature: true,
     signatureData: resolveSignatureSource(user.signatureUrl, user.realName),
