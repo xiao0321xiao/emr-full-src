@@ -49,6 +49,18 @@ export const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> =
     if (!img.src) {
       return;
     }
+    /* 电子签名等图片常挂在 opacity-0 / 隐藏状态上，等 onLoad 才显示；
+       导出时 html-to-image 会克隆快照，若此时还不可见，签名在导出图片里就整张丢失。
+       这里在快照前一律强制可见，并把父级容器的透明度一并恢复。 */
+    img.style.opacity = '1';
+    img.style.display = 'inline-block';
+    img.style.visibility = 'visible';
+    const holder = img.parentElement;
+    if (holder) {
+      holder.style.opacity = '1';
+      if (holder.style.display === 'none') holder.style.display = 'inline-block';
+      if (holder.style.visibility === 'hidden') holder.style.visibility = 'visible';
+    }
     if (img.src.startsWith('data:')) {
       img.loading = 'eager';
       img.decoding = 'sync';
@@ -121,12 +133,21 @@ export const preloadImagesToDataUrl = async (root: HTMLElement): Promise<void> =
               const ctx = canvas.getContext('2d');
               if (ctx && canvas.width > 0 && canvas.height > 0) {
                 ctx.drawImage(loader, 0, 0);
-                const dataUrl = canvas.toDataURL('image/png');
+                let dataUrl = '';
+                try {
+                  dataUrl = canvas.toDataURL('image/png');
+                } catch (_taintErr) {
+                  /* CORS 污染画布：保留原图地址，绝不把签名替换成灰色占位块 */
+                  dataUrl = '';
+                }
                 if (dataUrl && dataUrl.length > 100) {
                   img.src = dataUrl;
                   resolve();
                   return;
                 }
+                img.src = originalSrc;
+                resolve();
+                return;
               }
               finishWithFallback();
             } catch (_e) {
