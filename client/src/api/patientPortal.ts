@@ -27,6 +27,11 @@ export interface PortalAccount {
   gender?: string;
   age?: string;
   status: 'active' | 'disabled';
+  /** 图文咨询永久拒诊 */
+  consultBlocked?: boolean;
+  /** 挂号永久拒诊 */
+  registrationBlocked?: boolean;
+  blockedAt?: string;
   createdAt?: string;
   lastLoginAt?: string;
   patient?: PortalAccountPatient | null;
@@ -114,6 +119,8 @@ export async function createPortalAccount(payload: {
 export async function updatePortalAccount(id: string, payload: {
   password?: string;
   status?: 'active' | 'disabled';
+  consultBlocked?: boolean;
+  registrationBlocked?: boolean;
   name?: string;
   patientNo?: string;
   gender?: string;

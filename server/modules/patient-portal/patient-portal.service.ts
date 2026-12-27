@@ -25,6 +25,12 @@ export interface PortalAccountRecord {
   patientIds?: string[];
   patientNo?: string;
   status: 'active' | 'disabled';
+  /** 图文咨询永久拒诊：置 true 后该账号无法再发起/继续图文咨询 */
+  consultBlocked?: boolean;
+  /** 挂号永久拒诊：置 true 后该账号无法在挂号端自助挂号 */
+  registrationBlocked?: boolean;
+  /** 永久拒诊时间，便于追溯 */
+  blockedAt?: string;
   createdAt: string;
   lastLoginAt?: string;
   createdBy?: string;
@@ -469,7 +475,8 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
     const accounts = await this.readAll();
     const account = accounts.find((item) => String(item.email || '').toLowerCase() === clean);
     if (!account) throw new UnauthorizedException('邮箱或密码错误');
-    if (account.status === 'disabled') throw new ForbiddenException('该账号已被禁用，请联系医院管理员');
+    /* 被管理员停用的账号：直接明确告知「因违规被停用」，不要提示邮箱密码错误 */
+    if (account.status === 'disabled') throw new ForbiddenException('你的账号因违规已被停用，无法登录；如有疑问请联系门诊服务台');
     if (String(account.password || '') !== String(password)) throw new UnauthorizedException('邮箱或密码错误');
     account.lastLoginAt = new Date().toISOString();
     await this.writeAll(accounts);
@@ -548,6 +555,15 @@ ${PORTAL_SMTP_FROM_NAME}帐户团队`,
     if (index < 0) throw new NotFoundException('账号不存在');
     if (body?.password) accounts[index].password = String(body.password);
     if (body?.status) accounts[index].status = body.status === 'disabled' ? 'disabled' : 'active';
+    /* 永久拒诊开关：图文咨询 / 挂号 分别独立控制 */
+    if (body?.consultBlocked !== undefined) {
+      accounts[index].consultBlocked = body.consultBlocked === true || body.consultBlocked === 'true';
+      accounts[index].blockedAt = new Date().toISOString();
+    }
+    if (body?.registrationBlocked !== undefined) {
+      accounts[index].registrationBlocked = body.registrationBlocked === true || body.registrationBlocked === 'true';
+      accounts[index].blockedAt = new Date().toISOString();
+    }
     if (body?.name) accounts[index].name = String(body.name);
     /* 后台可手工设置/修改就诊卡号：必须 LEKE + 8 位日期 + 4 位序号，且不能被别的账号占用 */
     if (body?.patientNo !== undefined) {

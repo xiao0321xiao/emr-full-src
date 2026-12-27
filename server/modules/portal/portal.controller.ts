@@ -45,6 +45,14 @@ export class PortalController {
     return this.portalService.rejectConsultThread(id, body || {});
   }
 
+  @Post('consult-threads/:id/grant-messages')
+  grantConsultMessages(
+    @Param('id') id: string,
+    @Body() body: { extra?: number; doctorName?: string; note?: string },
+  ) {
+    return this.portalService.grantConsultMessages(id, body || {});
+  }
+
   @Get('consult-threads')
   listConsults(@Query('patientName') patientName?: string) {
     return this.portalService.listConsults(patientName);
@@ -76,6 +84,8 @@ export class PortalController {
       text: body?.text as string,
       senderName: body?.senderName as string,
       image: body?.image as string,
+      images: Array.isArray(body?.images) ? (body.images as string[]) : undefined,
+      videos: Array.isArray(body?.videos) ? (body.videos as string[]) : undefined,
     });
   }
 }
