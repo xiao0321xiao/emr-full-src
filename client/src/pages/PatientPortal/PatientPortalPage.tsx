@@ -43,6 +43,7 @@ import {
 import * as api from '@client/src/api/his';
 import type { HisRegistrationRecord } from '@client/src/api/his';
 import InternetHospitalPage from '@client/src/pages/PatientPortal/InternetHospitalPage';
+import PortalClinicRecords from '@client/src/pages/PatientPortal/PortalClinicRecords';
 import { loginPortalAccount, registerPortalAccount, sendRegisterCode, listPortalServiceRequests, createPortalServiceRequest, portalErrorMessage, listPortalAccountPatients, bindPortalPatient } from '@client/src/api/patientPortal';
 import type { PortalAccount } from '@client/src/api/patientPortal';
 import { invalidateDoctorsCache, useDoctors } from '@client/src/hooks/useDoctors';
@@ -840,6 +841,8 @@ type PortalView =
   | 'ih-notice'
   | 'preparations'
   | 'copy-records'
+  | 'clinic-records'
+  | 'accounts'
   | 'profile';
 
 interface SlotItem {
@@ -1227,6 +1230,7 @@ function SwitchPatientSheet({
   onClose: () => void;
   onAdd?: () => void;
   onManage?: () => void;
+  onAccounts?: () => void;
 }) {
   if (!open) return null;
   return (
@@ -1264,9 +1268,10 @@ function SwitchPatientSheet({
             ))
           )}
         </div>
-        <div className="grid grid-cols-2 border-t border-[#ededed] text-[17px]">
+        <div className="grid grid-cols-3 border-t border-[#ededed] text-[16px]">
           <button type="button" onClick={() => { onClose(); onAdd?.(); }} className="py-4" style={{ color: '#35c6b1' }}>添加就诊人</button>
           <button type="button" onClick={() => { onClose(); onManage?.(); }} className="border-l border-[#ededed] py-4" style={{ color: '#35c6b1' }}>管理就诊人</button>
+          <button type="button" onClick={() => { onClose(); onAccounts?.(); }} className="border-l border-[#ededed] py-4" style={{ color: '#35c6b1' }}>账号</button>
         </div>
       </section>
     </div>
@@ -1497,6 +1502,23 @@ export default function PatientPortalPage() {
       const raw = localStorage.getItem('portal_current_account');
       return raw ? JSON.parse(raw) as PortalAccount : null;
     } catch { return null; }
+  });
+  /* 多账号：一个手机可同时登录多个账号（本人 + 家人），切换时只需点一下，不用重新输密码；
+     新增账号必须走「注册」或「登录已有账号」，绝不允许直接从患者花名册里挑人绑定 */
+  const [loggedAccounts, setLoggedAccounts] = useState<PortalAccount[]>(() => {
+    try {
+      const raw = localStorage.getItem('portal_logged_accounts');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed.filter((item) => item && item.id) : [];
+    } catch { return []; }
+  });
+  /* 每个已登录账号各自绑定的就诊人缓存，切换账号时立即还原，不用等接口 */
+  const [accountPatients, setAccountPatients] = useState<Record<string, PortalPatient[]>>(() => {
+    try {
+      const raw = localStorage.getItem('portal_account_patients');
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === 'object' ? parsed as Record<string, PortalPatient[]> : {};
+    } catch { return {}; }
   });
   /* 记录本次会话里被手动删除的就诊人，避免同步逻辑把它又补回来 */
   const removedPatientKeys = useRef<Set<string>>(new Set());
@@ -1816,10 +1838,69 @@ export default function PatientPortalPage() {
       if (seed && !list.some((item) => item.id === seed.id)) list.unshift(seed);
       setBoundPatients(list);
       try { localStorage.setItem('portal_bound_patients', JSON.stringify(list)); } catch { /* ignore */ }
+      /* 按账号各存一份，切换账号时直接还原，避免把 A 账号的就诊人显示给 B 账号 */
+      setAccountPatients((prev) => {
+        const merged = { ...prev, [accountId]: list };
+        try { localStorage.setItem('portal_account_patients', JSON.stringify(merged)); } catch { /* ignore */ }
+        return merged;
+      });
       return list;
     } catch {
       return null;
     }
+  };
+
+  /* 多账号：把刚登录/注册成功的账号记进「已登录账号」，并缓存该账号绑定的就诊人 */
+  const rememberAccount = (next: PortalAccount, list?: PortalPatient[]) => {
+    setLoggedAccounts((prev) => {
+      const rest = prev.filter((item) => item.id !== next.id);
+      const merged = [next, ...rest];
+      try { localStorage.setItem('portal_logged_accounts', JSON.stringify(merged)); } catch { /* ignore */ }
+      return merged;
+    });
+    if (list && list.length > 0) {
+      setAccountPatients((prev) => {
+        const merged = { ...prev, [next.id]: list };
+        try { localStorage.setItem('portal_account_patients', JSON.stringify(merged)); } catch { /* ignore */ }
+        return merged;
+      });
+    }
+  };
+
+  /* 切换账号：直接用已登录的账号身份，不再要求重新输密码 */
+  const switchToAccount = async (target: PortalAccount) => {
+    if (target.status === 'disabled') { setToast('该账号已被停用，请联系门诊服务台'); return; }
+    setAccount(target);
+    try { localStorage.setItem('portal_current_account', JSON.stringify(target)); } catch { /* ignore */ }
+    let list = accountPatients[target.id] || [];
+    if (list.length === 0) {
+      const loaded = await reloadBoundPatients(target.id);
+      if (loaded) list = loaded;
+    }
+    setBoundPatients(list);
+    try { localStorage.setItem('portal_bound_patients', JSON.stringify(list)); } catch { /* ignore */ }
+    const next = list[0] || null;
+    setPatient(next);
+    try {
+      if (next) localStorage.setItem('portal_current_patient', JSON.stringify(next));
+      else localStorage.removeItem('portal_current_patient');
+    } catch { /* ignore */ }
+    setView('home');
+    setToast(next ? `已切换到 ${target.name || target.email} 的账号` : `已切换到 ${target.name || target.email} 的账号，请先绑定就诊人`);
+  };
+
+  /* 从已登录账号里移除（只是退出这台手机上的登录状态，不删账号） */
+  const forgetAccount = (target: PortalAccount) => {
+    const rest = loggedAccounts.filter((item) => item.id !== target.id);
+    setLoggedAccounts(rest);
+    try { localStorage.setItem('portal_logged_accounts', JSON.stringify(rest)); } catch { /* ignore */ }
+    setAccountPatients((prev) => {
+      const nextMap = { ...prev };
+      delete nextMap[target.id];
+      try { localStorage.setItem('portal_account_patients', JSON.stringify(nextMap)); } catch { /* ignore */ }
+      return nextMap;
+    });
+    setToast('已退出该账号');
   };
 
   const openAddPatient = (noId = false) => {
@@ -1980,6 +2061,7 @@ export default function PatientPortalPage() {
       const result = await loginPortalAccount({ email: loginEmail.trim(), password: loginPassword.trim() });
       if (!result.success || !result.account) throw new Error(result.error || '登录失败');
       setAccount(result.account);
+      rememberAccount(result.account, (result.patients || []).map(toBoundPortalPatient));
       try { localStorage.setItem('portal_current_account', JSON.stringify(result.account)); } catch { /* ignore */ }
       if (result.patient) {
         const next: PortalPatient = {
@@ -2056,6 +2138,7 @@ export default function PatientPortalPage() {
       };
       setAccount(result.account);
       setPatient(next);
+      rememberAccount(result.account, [next]);
       try { localStorage.setItem('portal_current_account', JSON.stringify(result.account)); } catch { /* ignore */ }
       setView('patients');
       setToast('电子健康卡绑定成功');
@@ -2949,8 +3032,111 @@ export default function PatientPortalPage() {
             </div>
           </div>
           <div className="mt-5 text-center text-[14px] text-[#999]">每个账号最多可绑定五张就诊卡</div>
-          {account && <div className="mx-4 mt-6 rounded bg-white px-4 py-3 text-[12px] text-[#888]">当前账号：{account.email}</div>}
+          {account && (
+            <button
+              type="button"
+              onClick={() => setView('accounts')}
+              className="mx-4 mt-6 flex w-[calc(100%-32px)] items-center justify-between rounded bg-white px-4 py-3 text-left"
+            >
+              <span className="min-w-0">
+                <span className="block truncate text-[13px] text-[#333]">当前账号：{account.name || account.email}</span>
+                <span className="mt-0.5 block truncate text-[11.5px] text-[#999]">{account.email} · 已登录 {Math.max(loggedAccounts.length, 1)} 个账号</span>
+              </span>
+              <span className="shrink-0 text-[12px]" style={{ color: TEAL }}>切换/添加</span>
+            </button>
+          )}
           <button type="button" onClick={logoutPortal} className="mx-4 mb-10 mt-4 h-[46px] w-[calc(100%-32px)] rounded-[3px] bg-white text-[16px] text-[#e15b5b]">退出登录</button>
+        </div>
+        {toastNode}
+      </div>
+    );
+  }
+
+  if (view === 'clinic-records' && patient) {
+    return (
+      <PortalClinicRecords
+        patient={{ name: patient.name, idCard: patient.idCard, patientNo: patient.patientNo }}
+        onBack={() => setView('home')}
+      />
+    );
+  }
+
+  /* 账号中心：这台手机上已登录的账号全部列出来，点一下即切换；
+     添加账号必须走「注册新账号」或「登录已有账号」验证，绝不允许直接翻患者花名册绑定 */
+  if (view === 'accounts') {
+    const list = loggedAccounts.length > 0 ? loggedAccounts : (account ? [account] : []);
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-[#333]">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8]">
+          <header className="sticky top-0 z-20 bg-white">
+            <div className="flex h-[54px] items-center justify-between px-3">
+              <button type="button" onClick={() => goBack('home')} className="flex h-9 w-9 items-center justify-center text-slate-700">
+                <ArrowLeft size={22} strokeWidth={1.8} />
+              </button>
+              <div className="text-[18px] font-medium">账号管理</div>
+              <span className="h-9 w-9" />
+            </div>
+          </header>
+          <div className="mt-3 space-y-2 px-3">
+            {list.length === 0 && (
+              <div className="rounded-[4px] bg-white px-4 py-10 text-center text-[14px] text-[#999]">还没有登录任何账号</div>
+            )}
+            {list.map((item) => {
+              const active = account?.id === item.id;
+              const boundCount = (accountPatients[item.id] || []).length;
+              return (
+                <div key={item.id} className="rounded-[4px] bg-white px-4 py-3">
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-1.5">
+                        <span className="truncate text-[16px] font-medium text-[#222]">{item.name || item.email}</span>
+                        {active && <span className="shrink-0 rounded-[2px] px-1 py-0.5 text-[10px] text-white" style={{ background: TEAL }}>当前</span>}
+                      </div>
+                      <div className="mt-1 truncate text-[12.5px] text-[#888]">{item.email}</div>
+                      <div className="mt-0.5 text-[12px] text-[#aaa]">{boundCount > 0 ? `已绑定 ${boundCount} 位就诊人` : '尚未绑定就诊人'}</div>
+                    </div>
+                    <div className="flex shrink-0 flex-col items-end gap-2">
+                      {active ? (
+                        <span className="text-[12px] text-[#bbb]">使用中</span>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => void switchToAccount(item)}
+                          className="h-[30px] rounded-[3px] px-3 text-[13px] text-white"
+                          style={{ background: '#38cbb5' }}
+                        >
+                          切换登录
+                        </button>
+                      )}
+                      <button type="button" onClick={() => forgetAccount(item)} className="text-[12px] text-[#e15b5b]">退出该账号</button>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+          <div className="px-3 pt-4">
+            <button
+              type="button"
+              onClick={() => { setBindError(''); setBindCode(''); setBindPassword(''); setBindAgreed(false); setView('bind'); }}
+              className="h-[48px] w-full rounded-[3px] text-[16px] text-white"
+              style={{ background: '#38cbb5' }}
+            >
+              注册新账号
+            </button>
+            <button
+              type="button"
+              onClick={() => { setSwitchingAccount(true); setLoginError(''); setView('login'); }}
+              className="mt-3 h-[48px] w-full rounded-[3px] border text-[16px]"
+              style={{ borderColor: '#38cbb5', color: '#1f9e8c' }}
+            >
+              登录已有账号
+            </button>
+            <div className="mt-4 pb-8 text-center text-[12px] leading-[1.8] text-[#aaa]">
+              同一台手机可同时登录多个账号（本人、家人），切换时无需重新输入密码；
+              新账号必须通过注册或登录验证，不能从患者名单里直接挑人绑定。
+            </div>
+          </div>
         </div>
         {toastNode}
       </div>
@@ -3509,6 +3695,7 @@ export default function PatientPortalPage() {
             onClose={() => setPickerOpen(false)}
             onAdd={openAddPatient}
             onManage={() => { setPickerOpen(false); if (patient) setView('patients'); }}
+            onAccounts={() => { setPickerOpen(false); setView('accounts'); }}
           />
         </div>
         {toastNode}
@@ -3618,6 +3805,7 @@ export default function PatientPortalPage() {
                   { label: '临床试验专区', image: icClinical, action: () => { setClinicalIntroOpen(true); setView('clinical-trials'); } },
                   { label: '排班查询', image: icSchedule, action: () => setView('schedule-dept') },
                   { label: '电子住院证', image: icCert, action: openCertificateList },
+                  { label: '门诊病历', icon: <FileText size={22} />, from: '#9fe3d7', to: '#1fac93', action: () => setView('clinic-records') },
                   { label: '自助量表检查', icon: <ClipboardList size={22} />, from: '#6fe0c2', to: '#1fac93', action: () => setView('self-scales') },
                   { label: '健康体检', image: icCheckup, action: () => setView('checkup-center') },
                   { label: '在线咨询', image: icConsult, action: () => setIhJumpConfirm('consult') },
@@ -3698,6 +3886,7 @@ export default function PatientPortalPage() {
             onClose={() => setPickerOpen(false)}
             onAdd={openAddPatient}
             onManage={() => { setPickerOpen(false); if (patient) setView('patients'); }}
+            onAccounts={() => { setPickerOpen(false); setView('accounts'); }}
           />
           {toastNode}
         </div>
@@ -4496,6 +4685,7 @@ export default function PatientPortalPage() {
           onClose={() => setPickerOpen(false)}
             onAdd={openAddPatient}
             onManage={() => { setPickerOpen(false); if (patient) setView('patients'); }}
+            onAccounts={() => { setPickerOpen(false); setView('accounts'); }}
         />
       </div>
     );
@@ -5019,6 +5209,7 @@ export default function PatientPortalPage() {
           onClose={() => setPickerOpen(false)}
             onAdd={openAddPatient}
             onManage={() => { setPickerOpen(false); if (patient) setView('patients'); }}
+            onAccounts={() => { setPickerOpen(false); setView('accounts'); }}
         />
         {scheduleOpen && (
           <div className="fixed inset-0 z-[65] flex items-end justify-center bg-black/45" onClick={() => setScheduleOpen(false)}>
@@ -5252,6 +5443,7 @@ export default function PatientPortalPage() {
           onClose={() => setPickerOpen(false)}
             onAdd={openAddPatient}
             onManage={() => { setPickerOpen(false); if (patient) setView('patients'); }}
+            onAccounts={() => { setPickerOpen(false); setView('accounts'); }}
         />
       </div>
     );
@@ -7116,6 +7308,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
           onClose={() => setPickerOpen(false)}
             onAdd={openAddPatient}
             onManage={() => { setPickerOpen(false); if (patient) setView('patients'); }}
+            onAccounts={() => { setPickerOpen(false); setView('accounts'); }}
         />
       </div>
     );
@@ -7182,6 +7375,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
           onClose={() => setPickerOpen(false)}
             onAdd={openAddPatient}
             onManage={() => { setPickerOpen(false); if (patient) setView('patients'); }}
+            onAccounts={() => { setPickerOpen(false); setView('accounts'); }}
         />
         {checkInOpen && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-5">
@@ -7272,6 +7466,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
           onClose={() => setPickerOpen(false)}
             onAdd={openAddPatient}
             onManage={() => { setPickerOpen(false); if (patient) setView('patients'); }}
+            onAccounts={() => { setPickerOpen(false); setView('accounts'); }}
         />
       </div>
     );
