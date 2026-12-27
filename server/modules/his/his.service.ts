@@ -4522,12 +4522,18 @@ export class HisService implements OnModuleInit {
       return;
     }
     const no = String(dto.outpatientNo ?? dto.patientNo ?? '').trim().toUpperCase();
-    const name = String(dto.patientName ?? '').trim();
-    if (!no && !name) return;
+    const name = String(dto.patientName ?? '').trim().replace(/\s+/g, '');
+    const patientId = String(dto.patientId ?? '').trim();
+    const accountId = String(dto.accountId ?? '').trim();
+    const idCard = String(dto.idCard ?? '').trim().toUpperCase();
+    if (!no && !name && !patientId && !idCard) return;
     const hit = accounts.find((item) => {
       if (!item) return false;
-      if (no && String(item.patientNo || '').toUpperCase() === no) return true;
-      if (name && String(item.name || '').trim() === name) return true;
+      if (accountId && String(item.id || '') === accountId) return true;
+      if (patientId && String(item.patientId || '') === patientId) return true;
+      if (idCard && String(item.idCard || '').trim().toUpperCase() === idCard) return true;
+      if (no && String(item.patientNo || '').trim().toUpperCase() === no) return true;
+      if (name && String(item.name || '').trim().replace(/\s+/g, '') === name) return true;
       return false;
     });
     if (hit && hit.registrationBlocked) {
