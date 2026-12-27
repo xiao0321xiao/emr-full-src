@@ -12377,14 +12377,8 @@ export const docTemplates: DocTemplate[] = [
     /* 用户样张版式：内嵌内核快照（CDEJSON）。标题居中、一二三首行缩进两字、段间留空行、
        患者意见加粗；姓名/性别/年龄、住院号/病区/床号由 fillPatientInSnapshot 自动回填 */
     fixedHtml: (() => {
-      const toB64 = (str: string) => {
-        const bytes = encodeURIComponent(str).replace(/%([0-9A-F]{2})/g, (_m, hex) =>
-          String.fromCharCode(parseInt(hex, 16)),
-        );
-        return btoa(bytes);
-      };
+      const toB64 = (str: string) => btoa(encodeURIComponent(str));
       const TALK_INLINE = (value: string, extra: Record<string, unknown> = {}) => ({ value, ...extra });
-      const TALK_IND = { indentFirstLine: 32 };
       const TALK_BLANK = '\n';
       const main: any[] = [
         { type: 'image', value: HOSPITAL_HEADER_SRC, width: 540, height: 67 },
@@ -12392,11 +12386,11 @@ export const docTemplates: DocTemplate[] = [
         TALK_INLINE('姓名：　　　　　　　　　　性别：　　　　　　　　年龄：\n'),
         TALK_INLINE('住院号：　　　　　　　　　病区：　　　　　　　　床号：\n'),
         { type: 'image', value: DOC_RULE_SRC, width: 680, height: 2 },
-        TALK_INLINE('\n一、入院初步诊断：\n', TALK_IND),
+        TALK_INLINE('\n　　一、入院初步诊断：\n'),
         TALK_INLINE(TALK_BLANK),
-        TALK_INLINE('二、初步诊疗计划：\n', TALK_IND),
+        TALK_INLINE('　　二、初步诊疗计划：\n'),
         TALK_INLINE(TALK_BLANK),
-        TALK_INLINE('三、住院期间病情的几种可能变化：\n', TALK_IND),
+        TALK_INLINE('　　三、住院期间病情的几种可能变化：\n'),
         TALK_INLINE(TALK_BLANK),
         TALK_INLINE('好转，加重等。\n'),
         TALK_INLINE('四、限于医疗技术水平发展现状，目前还有许多疾病是医务人员难以解决或无法治愈的，即使医务人员尽了最大的努力，治疗效果未必令人满意。因此，不论治疗结果如何，都请相信和理解医院。若有疑虑，应谋求正常途径协商解决或通过法律手段解决医疗争议，决不聚众闹事，不围攻医务人员，不妨碍医院的正常医疗秩序、其它病友的治疗。否则，将承担后果及法律责任。\n'),
