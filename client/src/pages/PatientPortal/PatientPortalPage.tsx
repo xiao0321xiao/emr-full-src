@@ -3217,7 +3217,7 @@ export default function PatientPortalPage() {
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-[#333]">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-10">
-          <PhoneHeader title="我的订单" onBack={() => setView('checkup-center')} />
+          <PhoneHeader title="我的订单" onBack={() => goBack('checkup-center')} />
           <div className="sticky top-0 z-20 flex gap-2 overflow-x-auto bg-white px-4 py-3">
             {tabs.map((tab) => {
               const active = checkupOrderTab === tab.key;
@@ -3389,7 +3389,7 @@ export default function PatientPortalPage() {
       return (
         <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
           <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-8">
-            <PhoneHeader title="医疗电子票据详情" onBack={() => setView('einvoice')} />
+            <PhoneHeader title="医疗电子票据详情" onBack={() => goBack('einvoice')} />
             <div style={{ background: '#e6f0fd', padding: '12px 14px', fontSize: 15, color: '#1a56d6', letterSpacing: 0.3 }}>
               温馨提示：长按发票图片可保存到相册
             </div>
@@ -4742,7 +4742,7 @@ export default function PatientPortalPage() {
     return (
       <div className="patient-portal min-h-screen bg-white text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-white pb-10">
-          <PhoneHeader title={layer.name} onBack={() => setView('leader-layers')} />
+          <PhoneHeader title={layer.name} onBack={() => goBack('leader-layers')} />
           <div className="flex w-full items-center justify-center gap-0.5 border-b border-[#ececec] bg-white py-3 text-[14px]">
             <span className="font-semibold text-[#222]">{layer.name}</span>
             <span className="text-[#555]">共有</span>
@@ -4790,7 +4790,7 @@ export default function PatientPortalPage() {
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-10">
-          <PhoneHeader title="院领导介绍" onBack={() => setView('leader-list')} greenLine={false} />
+          <PhoneHeader title="院领导介绍" onBack={() => goBack('leader-list')} greenLine={false} />
           <div className="relative overflow-hidden px-4 pb-5 pt-4 text-white" style={{ background: 'linear-gradient(150deg, #45cec0 0%, #33b8a7 100%)' }}>
             <span aria-hidden className="pointer-events-none absolute inset-y-0 right-0 w-[118px] bg-no-repeat" style={{ backgroundImage: `url(${doctorBannerPattern})`, backgroundSize: '100% 100%' }} />
             <div className="flex items-center gap-4">
@@ -5106,7 +5106,7 @@ export default function PatientPortalPage() {
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-10">
-          <PhoneHeader title="医生主页" onBack={() => setView(doctorBackView)} />
+          <PhoneHeader title="医生主页" onBack={() => goBack(doctorBackView)} />
           <div className="relative px-3 pb-3 pt-4 text-white" style={{ background: 'linear-gradient(160deg, #4ccfbe 0%, #3cc5b4 100%)' }}>
             <div className="flex items-start gap-3">
               <span className="relative flex h-[60px] w-[60px] shrink-0 items-center justify-center overflow-hidden rounded-[3px] bg-[#2ea9e8] text-[26px] font-medium text-white">
@@ -5545,7 +5545,7 @@ export default function PatientPortalPage() {
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-24">
-          <PhoneHeader title="病历复印申请" onBack={() => setView('copy-notice')} />
+          <PhoneHeader title="病历复印申请" onBack={() => goBack('copy-notice')} />
           <div className="mx-3 mt-3 rounded-[6px] bg-white px-4 py-1">
             <label className="block border-b border-[#f2f2f2] py-3">
               <span className="text-[13.5px] text-[#333]">申请人姓名<span className="ml-0.5 text-[#e56b6f]">*</span></span>
@@ -5809,7 +5809,7 @@ export default function PatientPortalPage() {
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
-          <PhoneHeader title="报告查询" onBack={() => setView(reportsBackView)} />
+          <PhoneHeader title="报告查询" onBack={() => goBack(reportsBackView)} />
           <div className="mb-2 bg-white px-4 py-3.5">
             <div className="text-[14px] font-medium text-[#333]">找不到报告？用申请单号绑定</div>
             <div className="mt-1 text-[12px] leading-[1.6] text-[#8b95a1]">输入检查单 / 申请单号后点击搜索，即可把结果报告绑定到当前账号</div>
@@ -6295,7 +6295,7 @@ export default function PatientPortalPage() {
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[860px] bg-[#f5f6f8] pb-6">
           <div className="sticky top-0 z-10 flex items-center gap-2 bg-white px-2 py-3 shadow-sm">
-            <button type="button" onClick={() => setView('report-detail')} className="flex h-8 w-8 items-center justify-center text-[#333]" aria-label="返回">
+            <button type="button" onClick={() => goBack('report-detail')} className="flex h-8 w-8 items-center justify-center text-[#333]" aria-label="返回">
               <span style={{ fontSize: 22, lineHeight: 1 }}>‹</span>
             </button>
             <div className="flex-1 truncate text-[16px] font-medium text-[#333]">{pdfItems.length > 1 ? '综合报告.pdf' : 'report.pdf'}</div>
@@ -6373,7 +6373,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-24">
           <div className="sticky top-0 z-10 flex items-center gap-2 bg-white px-2 py-3 shadow-sm">
-            <button type="button" onClick={() => setView('report-detail')} className="flex h-8 w-8 items-center justify-center text-[#333]" aria-label="返回">
+            <button type="button" onClick={() => goBack('report-detail')} className="flex h-8 w-8 items-center justify-center text-[#333]" aria-label="返回">
               <span style={{ fontSize: 22, lineHeight: 1 }}>‹</span>
             </button>
             <div className="flex-1 truncate text-[16px] font-medium text-[#333]">report.pdf</div>
@@ -6435,7 +6435,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-16">
-          <PhoneHeader title="我的处方" onBack={() => setView(prescriptionsBackView)} />
+          <PhoneHeader title="我的处方" onBack={() => goBack(prescriptionsBackView)} />
           {prescriptionsLoading ? (
             <div className="flex items-center justify-center gap-2 py-20 text-[13px] text-[#999]">
               <Loader2 size={16} className="animate-spin" /> 正在加载处方…
@@ -6606,7 +6606,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
     return (
       <div className="patient-portal min-h-screen bg-[#f5f6f8] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8] pb-24">
-          <PhoneHeader title="处方详情" onBack={() => setView('payment-center')} />
+          <PhoneHeader title="处方详情" onBack={() => goBack('payment-center')} />
           <div className="mt-3 bg-white px-4 py-3">
             <div className="flex items-baseline justify-between">
               <span className="text-[12.5px] text-[#999]">待缴金额</span>
@@ -6950,7 +6950,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-10">
           <header className="relative" style={{ background: 'linear-gradient(180deg, #3fd0ab 0%, #2fbf9a 100%)' }}>
             <div className="flex h-[54px] items-center justify-between px-3">
-              <button type="button" onClick={() => setView('payments')} className="flex h-9 w-9 items-center justify-center rounded-full text-white active:bg-white/20">
+              <button type="button" onClick={() => goBack('payments')} className="flex h-9 w-9 items-center justify-center rounded-full text-white active:bg-white/20">
                 <ArrowLeft size={22} strokeWidth={1.8} />
               </button>
               <div className="text-[17px] font-medium tracking-wide text-white">门诊缴费详情</div>
@@ -7063,7 +7063,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
     return (
       <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
         <div className="mx-auto min-h-screen max-w-[460px] bg-white pb-16">
-          <PhoneHeader title="门诊缴费记录" onBack={() => setView(paymentsBackView)} greenLine={false} />
+          <PhoneHeader title="门诊缴费记录" onBack={() => goBack(paymentsBackView)} greenLine={false} />
           <div className="flex items-center bg-[#fff8ec] px-4 py-3.5 text-[14px] font-medium text-[#e8973c]">暂时只支持查询30天内的缴费记录</div>
           {recordsLoading ? (
             <div className="flex items-center justify-center gap-2 py-20 text-[13px] text-slate-400">
@@ -7191,7 +7191,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
         <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f5f5] pb-8">
           <div className={`px-4 pb-5 pt-3 text-white ${cancelled ? 'bg-[#9e9e9e]' : 'bg-[#3ecfc4]'}`}>
             <div className="flex h-9 items-center justify-between">
-              <button type="button" onClick={() => setView('records')} className="flex h-9 w-9 items-center justify-center rounded-full border border-white/80"><ArrowLeft size={20} /></button>
+              <button type="button" onClick={() => goBack('records')} className="flex h-9 w-9 items-center justify-center rounded-full border border-white/80"><ArrowLeft size={20} /></button>
               <span className="text-[18px]">挂号详情</span>
               <span className="w-9" />
             </div>
@@ -7607,7 +7607,7 @@ ${(items.length ? items : [{ name: exam.examItem || '—', value: '—', ref: '�
     return (
       <PortalPreparationsFlow
         patient={patient ? { name: patient.name, patientNo: patient.patientNo, gender: patient.gender, age: patient.age } : null}
-        onBack={() => setView('internet-hospital')}
+        onBack={() => goBack('internet-hospital')}
         onDoctorVisit={() => {
           setIhEntryDept('全科医学科');
           setIhEntryView(undefined);
