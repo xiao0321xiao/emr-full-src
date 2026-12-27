@@ -1,0 +1,308 @@
+import { useEffect, useMemo, useState } from 'react';
+import { ArrowLeft, ChevronDown, FileText, Loader2, Printer, RefreshCw, Stethoscope } from 'lucide-react';
+import { listMyClinicRecords } from '@client/src/api/clinic';
+import type { ClinicRecord } from '@shared/api.interface';
+import { buildPrintHtml as buildClinicPrintHtml, preloadSignatureDataUrls } from '@client/src/utils/clinic-print';
+import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
+import { openPrintWindow } from '@client/src/utils/print-window';
+import { getDiagnosisDisplayName } from '@client/src/utils/icd-diagnosis-map';
+
+const TEAL = '#2fc7b4';
+
+export interface PortalClinicPatient {
+  name: string;
+  idCard?: string;
+  patientNo?: string;
+}
+
+interface Props {
+  patient: PortalClinicPatient;
+  onBack: () => void;
+}
+
+const monthOf = (value?: string): string => {
+  const raw = String(value || '');
+  const m = raw.match(/^(\d{4})-(\d{2})/);
+  return m ? `${m[1]}-${m[2]}` : '';
+};
+
+const currentMonth = (): string => {
+  const now = new Date();
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+};
+
+const formatDate = (value?: string): string => {
+  const raw = String(value || '');
+  const m = raw.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${m[1]}-${m[2]}-${m[3]}` : (raw.slice(0, 10) || '日期未填');
+};
+
+const diagText = (record: ClinicRecord): string => {
+  const list = (record.diagnoses || [])
+    .map((item) => getDiagnosisDisplayName(item.diseaseKey, item.customName || item.displayName))
+    .filter(Boolean);
+  return list.length > 0 ? list.join('、') : '暂未填写诊断';
+};
+
+/** 患者端「门诊病历」自助查询：只读查看医生开具的模拟门诊病历，可打印/存为 PDF */
+const PortalClinicRecords = ({ patient, onBack }: Props) => {
+  const [records, setRecords] = useState<ClinicRecord[]>([]);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+  const [month, setMonth] = useState(currentMonth());
+  const [monthOpen, setMonthOpen] = useState(false);
+  const [activeId, setActiveId] = useState('');
+  const [printing, setPrinting] = useState(false);
+
+  const load = async () => {
+    const name = (patient.name || '').trim();
+    if (!name) {
+      setRecords([]);
+      return;
+    }
+    setLoading(true);
+    setError('');
+    try {
+      const res = await listMyClinicRecords({ page: 1, pageSize: 50, patientName: name });
+      const items = (res.items || []) as ClinicRecord[];
+      /* 同名不同人：有身份证时按身份证收敛，避免串号看到别人的病历 */
+      const idCard = (patient.idCard || '').trim().toUpperCase();
+      const filtered = idCard
+        ? items.filter((item) => !item.patientId || item.patientId === idCard || item.patientId === patient.patientNo || String(item.patientName).trim() === name)
+        : items;
+      setRecords(filtered);
+    } catch {
+      setError('病历加载失败，请稍后重试');
+      setRecords([]);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [patient.name]);
+
+  const months = useMemo(() => {
+    const set = new Set<string>();
+    records.forEach((item) => {
+      const key = monthOf(item.visitDate) || monthOf(item.createdAt);
+      if (key) set.add(key);
+    });
+    set.add(currentMonth());
+    return Array.from(set).sort((a, b) => (a < b ? 1 : -1));
+  }, [records]);
+
+  const monthRecords = useMemo(
+    () => records.filter((item) => (monthOf(item.visitDate) || monthOf(item.createdAt)) === month),
+    [records, month],
+  );
+
+  const active = records.find((item) => item.id === activeId) || null;
+
+  const handlePrint = async (record: ClinicRecord) => {
+    setPrinting(true);
+    try {
+      const doctors = (record.doctorName || '').split(/[,，、]/).map((n) => n.trim()).filter(Boolean);
+      const signatureDataUrls = doctors.length > 0 ? await preloadSignatureDataUrls(doctors) : {};
+      const html = buildClinicPrintHtml(record, undefined, undefined, signatureDataUrls, {
+        autoPrint: true,
+        emblemDataUrl: NAILONG_EMBLEM_DATA_URL,
+        stamped: false,
+      });
+      openPrintWindow(html, `门诊病历 - ${record.patientName || ''}`);
+    } finally {
+      setPrinting(false);
+    }
+  };
+
+  const section = (title: string, body?: string) => {
+    const text = String(body || '').trim();
+    if (!text) return null;
+    return (
+      <section className="border-b border-[#f0f0f0] px-4 py-3">
+        <div className="mb-1 text-[13px] font-medium text-[#1f9e8c]">{title}</div>
+        <div className="whitespace-pre-wrap text-[14px] leading-[1.8] text-[#333]">{text}</div>
+      </section>
+    );
+  };
+
+  if (active) {
+    const diagnoses = (active.diagnoses || []).map((item) => getDiagnosisDisplayName(item.diseaseKey, item.customName || item.displayName)).filter(Boolean);
+    const treatments = (active.treatmentPlan || []).filter((item) => item && (item.name || item.details));
+    const prescriptions = (active.prescriptions || []).filter((item) => item && item.drugName);
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f6f8] text-[#333]">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-white">
+          <header className="sticky top-0 z-20 bg-white">
+            <div className="flex h-[54px] items-center justify-between px-3">
+              <button type="button" onClick={() => setActiveId('')} className="flex h-9 w-9 items-center justify-center text-slate-700">
+                <ArrowLeft size={22} strokeWidth={1.8} />
+              </button>
+              <div className="text-[18px] font-medium">门诊病历详情</div>
+              <button
+                type="button"
+                disabled={printing}
+                onClick={() => void handlePrint(active)}
+                className="flex h-9 items-center gap-1 px-2 text-[13px]"
+                style={{ color: TEAL }}
+              >
+                {printing ? <Loader2 size={15} className="animate-spin" /> : <Printer size={15} />} 打印
+              </button>
+            </div>
+          </header>
+          <div className="bg-[#f3fbf9] px-4 py-3 text-[13px] leading-[1.7] text-[#2f8f80]">
+            {formatDate(active.visitDate)} · {active.department || '心理门诊'} · 接诊医师 {active.doctorName || '—'}
+          </div>
+          <section className="border-b border-[#f0f0f0] px-4 py-3">
+            <div className="flex items-center gap-2">
+              <span className="text-[16px] font-semibold text-[#222]">{active.patientName}</span>
+              <span className="text-[12px] text-[#888]">{active.gender || '—'} · {active.age || '—'}</span>
+            </div>
+            <div className="mt-1 text-[12px] text-[#999]">病历号 {active.recordNo || '—'}</div>
+          </section>
+          {section('主诉', active.chiefComplaint)}
+          {section('现病史', active.presentIllness)}
+          {section('既往史', active.pastHistory)}
+          {section('个人史', active.personalHistory)}
+          {section('家族史', active.familyHistory)}
+          {section('辅助检查', active.auxiliaryExam)}
+          {diagnoses.length > 0 && (
+            <section className="border-b border-[#f0f0f0] px-4 py-3">
+              <div className="mb-1 text-[13px] font-medium text-[#1f9e8c]">诊断</div>
+              <div className="text-[14px] leading-[1.9] text-[#333]">
+                {diagnoses.map((name, index) => (
+                  <div key={`${name}-${index}`}>{index + 1}. {name}</div>
+                ))}
+              </div>
+            </section>
+          )}
+          {treatments.length > 0 && (
+            <section className="border-b border-[#f0f0f0] px-4 py-3">
+              <div className="mb-1 text-[13px] font-medium text-[#1f9e8c]">处理意见</div>
+              <div className="text-[14px] leading-[1.9] text-[#333]">
+                {treatments.map((item, index) => (
+                  <div key={`${item.key || item.name}-${index}`}>{index + 1}. {item.name}{item.details ? `（${item.details}）` : ''}</div>
+                ))}
+              </div>
+            </section>
+          )}
+          {prescriptions.length > 0 && (
+            <section className="border-b border-[#f0f0f0] px-4 py-3">
+              <div className="mb-1 text-[13px] font-medium text-[#1f9e8c]">用药（处方）</div>
+              <div className="space-y-1 text-[14px] leading-[1.8] text-[#333]">
+                {prescriptions.map((item, index) => (
+                  <div key={`${item.drugKey || item.drugName}-${index}`}>
+                    {index + 1}. {item.drugName}
+                    {item.specLabel ? ` ${item.specLabel}` : ''}
+                    {item.dosage ? ` · ${item.dosage}` : ''}
+                    {item.frequency ? ` · ${item.frequency}` : ''}
+                    {item.durationDays ? ` · ${item.durationDays} 天` : ''}
+                  </div>
+                ))}
+              </div>
+            </section>
+          )}
+          {section('非药物治疗', active.nonDrugTreatment)}
+          {section('健康宣教', active.healthEducation)}
+          <div className="px-4 py-5 text-center text-[12px] leading-[1.8] text-[#aaa]">
+            本页为医生开具的模拟门诊病历，仅供本人查询与打印留存，不作为报销凭证。
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="patient-portal min-h-screen bg-[#f5f6f8] text-[#333]">
+      <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f6f8]">
+        <header className="sticky top-0 z-20 bg-white">
+          <div className="flex h-[54px] items-center justify-between px-3">
+            <button type="button" onClick={onBack} className="flex h-9 w-9 items-center justify-center text-slate-700">
+              <ArrowLeft size={22} strokeWidth={1.8} />
+            </button>
+            <div className="text-[18px] font-medium">门诊病历</div>
+            <button type="button" onClick={() => void load()} className="flex h-9 w-9 items-center justify-center text-slate-500">
+              <RefreshCw size={17} className={loading ? 'animate-spin' : ''} />
+            </button>
+          </div>
+        </header>
+
+        <div className="relative">
+          <button
+            type="button"
+            onClick={() => setMonthOpen((prev) => !prev)}
+            className="flex h-[46px] w-full items-center justify-center gap-1.5 text-[16px] text-white"
+            style={{ background: '#38cbb5' }}
+          >
+            {month.replace('-', '-')}
+            <ChevronDown size={16} />
+          </button>
+          {monthOpen && (
+            <div className="absolute left-0 right-0 top-[46px] z-30 max-h-[240px] overflow-y-auto border-b border-[#ececec] bg-white shadow-lg">
+              {months.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  onClick={() => { setMonth(item); setMonthOpen(false); }}
+                  className="flex h-[44px] w-full items-center justify-center border-b border-[#f5f5f5] text-[15px]"
+                  style={{ color: item === month ? TEAL : '#333' }}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="px-3 py-3">
+          <div className="mb-2 flex items-center gap-1 text-[12.5px] text-[#8a8a8a]">
+            <Stethoscope size={13} /> 就诊人：{patient.name}
+          </div>
+          {loading && (
+            <div className="flex items-center justify-center gap-2 py-16 text-[14px] text-[#999]">
+              <Loader2 size={17} className="animate-spin" /> 正在加载病历…
+            </div>
+          )}
+          {!loading && error && (
+            <div className="rounded-[4px] bg-white px-4 py-10 text-center text-[14px] text-[#e15b5b]">{error}</div>
+          )}
+          {!loading && !error && monthRecords.length === 0 && (
+            <div className="rounded-[4px] bg-white px-6 py-16 text-center">
+              <div className="mx-auto mb-4 flex h-[76px] w-[76px] items-center justify-center rounded-full bg-[#eef7f5]">
+                <FileText size={34} className="text-[#bfe4de]" />
+              </div>
+              <div className="text-[15px] text-[#777]">该月份暂无门诊病历</div>
+              <div className="mt-2 text-[12.5px] leading-[1.7] text-[#aaa]">医生开具门诊病历后，可在此按月查询并打印</div>
+            </div>
+          )}
+          {!loading && monthRecords.length > 0 && (
+            <div className="space-y-2">
+              {monthRecords.map((record) => (
+                <button
+                  key={record.id}
+                  type="button"
+                  onClick={() => setActiveId(record.id)}
+                  className="block w-full rounded-[4px] bg-white px-4 py-3 text-left"
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="text-[15px] font-medium text-[#222]">{formatDate(record.visitDate)}</span>
+                    <span className="text-[12px] text-[#1f9e8c]">{record.department || '心理门诊'}</span>
+                  </div>
+                  <div className="mt-1 line-clamp-2 text-[13px] leading-[1.7] text-[#666]">诊断：{diagText(record)}</div>
+                  <div className="mt-1 flex items-center justify-between text-[12px] text-[#aaa]">
+                    <span>接诊医师：{record.doctorName || '—'}</span>
+                    <span>病历号 {record.recordNo || '—'}</span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default PortalClinicRecords;
