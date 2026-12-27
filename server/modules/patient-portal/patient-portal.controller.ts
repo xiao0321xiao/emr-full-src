@@ -33,7 +33,7 @@ export class PatientPortalController {
   /** 会话状态：账号被停用后前端轮询到这里后立即踢出并弹窗 */
   @Get('accounts/:id/session-state')
   async sessionState(@Param('id') id: string) {
-    return this.patientPortalService.getAccountSessionState(id);
+    return this.service.getAccountSessionState(id);
   }
 
   @Get('accounts/:id/patients')
