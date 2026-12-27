@@ -686,7 +686,7 @@ function canvasInfoLine(cells: Array<[string, string]>): string {
   try {
     const cv = document.createElement('canvas');
     measureCtx = cv.getContext('2d');
-    if (measureCtx) measureCtx.font = `${FONT_PX}px "SimSun", "Microsoft YaHei", sans-serif`;
+    if (measureCtx) measureCtx.font = `${FONT_PX}px "SimSun", "Songti SC", serif`;
   } catch {
     measureCtx = null;
   }
