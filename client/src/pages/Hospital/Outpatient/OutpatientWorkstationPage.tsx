@@ -4,6 +4,7 @@ import { toast } from 'sonner';
 import {
   Activity,
   Building2,
+  ImagePlus,
   Inbox,
   Loader2,
   MessageCircle,
@@ -87,6 +88,7 @@ export default function OutpatientWorkstationPage() {
   const [threadLoading, setThreadLoading] = useState(false);
   const [activeThread, setActiveThread] = useState<ConsultThread | null>(null);
   const [chatInput, setChatInput] = useState('');
+  const [chatImage, setChatImage] = useState('');
   const [chatSending, setChatSending] = useState(false);
   /* 开单面板：开药/医嘱/治疗/手术/检查/住院证，字段与模拟门诊一致 */
   const [orderKind, setOrderKind] = useState<OrderKind | ''>('');
@@ -269,18 +271,58 @@ export default function OutpatientWorkstationPage() {
     return () => window.clearInterval(timer);
   }, [tab, loadThreads]);
 
+  /* 医生发图：与患者端一致，压缩到长边 900 再转 base64，随消息一起下发 */
+  const pickChatImage = (file: File | null) => {
+    if (!file) return;
+    if (!/^image\//.test(file.type)) {
+      toast.error('请选择图片文件');
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      const raw = String(reader.result || '');
+      const img = new Image();
+      img.onload = () => {
+        const max = 900;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          setChatImage(raw);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        try {
+          setChatImage(canvas.toDataURL('image/jpeg', 0.72));
+        } catch {
+          setChatImage(raw);
+        }
+      };
+      img.onerror = () => setChatImage(raw);
+      img.src = raw;
+    };
+    reader.readAsDataURL(file);
+  };
+
   const sendChatReply = async () => {
     if (!activeThread) return;
     const text = chatInput.trim();
-    if (!text) {
-      toast.error('请输入回复内容');
+    if (!text && !chatImage) {
+      toast.error('请输入回复内容或选择图片');
       return;
     }
     setChatSending(true);
     try {
-      const updated = await sendConsultMessage(activeThread.id, { sender: 'doctor', text });
+      const updated = await sendConsultMessage(activeThread.id, {
+        sender: 'doctor',
+        text,
+        ...(chatImage ? { image: chatImage } : {}),
+      });
       if (updated) setActiveThread(updated);
       setChatInput('');
+      setChatImage('');
       await loadThreads();
       toast.success('已发送，患者端「就诊记录 → 线上问诊」可见');
     } catch {
@@ -649,7 +691,7 @@ export default function OutpatientWorkstationPage() {
                             >
                               {msg.image ? (
                                 <a href={msg.image} target="_blank" rel="noreferrer">
-                                  <img src={msg.image} alt="患者图片" style={{ display: 'block', maxWidth: '100%', borderRadius: 6 }} />
+                                  <img src={msg.image} alt="对话图片" style={{ display: 'block', maxWidth: '100%', borderRadius: 6 }} />
                                 </a>
                               ) : null}
                               {msg.text ? <span style={{ display: msg.image ? 'block' : 'inline', marginTop: msg.image ? 6 : 0 }}>{msg.text}</span> : null}
@@ -672,18 +714,47 @@ export default function OutpatientWorkstationPage() {
                       ))}
                       <span className="ml-auto text-[11.5px] text-slate-400">开药/医嘱/治疗/手术/检查/住院证均与模拟门诊同规格，开具后下发到患者端</span>
                     </div>
+                    {chatImage ? (
+                      <div className="relative mb-2 inline-block">
+                        <img src={chatImage} alt="待发送图片" style={{ height: 64, borderRadius: 6, border: '1px solid #e6eaee' }} />
+                        <button
+                          type="button"
+                          onClick={() => setChatImage('')}
+                          className="absolute flex items-center justify-center rounded-full bg-black/60 text-white"
+                          style={{ width: 18, height: 18, right: -6, top: -6, fontSize: 12, lineHeight: 1 }}
+                        >
+                          ×
+                        </button>
+                      </div>
+                    ) : null}
                     <textarea
                       value={chatInput}
                       onChange={(event) => setChatInput(event.target.value)}
                       rows={3}
-                      placeholder="输入回复内容，患者端「就诊记录 → 线上问诊」实时可见（Ctrl+Enter 发送）"
+                      placeholder="输入回复内容，患者端「就诊记录 → 线上问诊」实时可见（Ctrl+Enter 发送；也可直接发图片）"
                       onKeyDown={(event) => {
                         if ((event.ctrlKey || event.metaKey) && event.key === 'Enter') void sendChatReply();
                       }}
                       className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13.5px] outline-none focus:border-teal-500"
                     />
                     <div className="mt-2 flex items-center justify-end gap-2">
-                      <button onClick={() => setChatInput('')} className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] text-slate-600 hover:border-slate-400">清空</button>
+                      <label
+                        className="mr-auto flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-300 text-slate-600 hover:border-teal-500 hover:text-teal-600"
+                        style={{ width: 34, height: 32 }}
+                        title="发送图片"
+                      >
+                        <input
+                          type="file"
+                          accept="image/*"
+                          style={{ display: 'none' }}
+                          onChange={(event) => {
+                            pickChatImage(event.target.files && event.target.files[0] ? event.target.files[0] : null);
+                            event.target.value = '';
+                          }}
+                        />
+                        <ImagePlus className="h-4 w-4" />
+                      </label>
+                      <button onClick={() => { setChatInput(''); setChatImage(''); }} className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] text-slate-600 hover:border-slate-400">清空</button>
                       <button
                         onClick={() => void sendChatReply()}
                         disabled={chatSending}
