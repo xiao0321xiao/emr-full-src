@@ -382,11 +382,11 @@ export function DiagnosisSelect(props: DiagnosisSelectProps) {
         ? createPortal(
         <>
           <div
-            className="fixed inset-0 z-50 bg-transparent"
+            className="fixed inset-0 z-[10000] bg-transparent"
             onClick={handleClose}
           />
           <div
-            className="fixed z-[60] bg-white border border-slate-200 rounded-md shadow-lg overflow-hidden"
+            className="fixed z-[10001] bg-white border border-slate-200 rounded-md shadow-lg overflow-hidden"
             style={{ top: panelPos.top, left: panelPos.left, width: panelPos.width }}
             onMouseDown={handlePanelMouseDown}
             onPointerDown={handlePanelMouseDown}
