@@ -13886,3 +13886,11 @@ a:focus-visible {
     }
   }
 }
+
+/* local-fixups: shadcn 语义边框色（本地静态编译补丁） */
+:root { --input: hsl(220 14% 89%); --border: hsl(220 14% 89%); }
+@layer utilities {
+  .border-input { border-color: var(--input); }
+  .border-border { border-color: var(--border); }
+  .ring-ring { --tw-ring-color: hsl(222 22% 22% / 0.2); }
+}

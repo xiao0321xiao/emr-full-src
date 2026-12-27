@@ -25,6 +25,20 @@ const autoprefixer = require('autoprefixer');
     tailwind({ base: root }),
     autoprefixer(),
   ]).process(css, { from, to });
+  /* Tailwind v4 的语义色 token（--color-input / --color-border）在本地静态编译里会丢，
+     导致 `.border-input` 之类工具类不生成、边框回落到 currentColor（一串黑线）。
+     这里补回 v3 口径的输入框/分隔线颜色，保证 shadcn 按钮边框是浅灰。 */
+  result.css += [
+    '',
+    '/* local-fixups: shadcn 语义边框色（本地静态编译补丁） */',
+    ':root { --input: hsl(220 14% 89%); --border: hsl(220 14% 89%); }',
+    '@layer utilities {',
+    '  .border-input { border-color: var(--input); }',
+    '  .border-border { border-color: var(--border); }',
+    '  .ring-ring { --tw-ring-color: hsl(222 22% 22% / 0.2); }',
+    '}',
+    '',
+  ].join('\n');
   fs.writeFileSync(to, result.css, 'utf8');
   console.log('written', to, result.css.length);
 })().catch((err) => {

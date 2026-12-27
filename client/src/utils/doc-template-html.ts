@@ -680,7 +680,12 @@ function canvasInfoLine(cells: Array<[string, string]>): string {
     const group = labels.slice(i, i + 3);
     rows.push(
       group
-        .map((text, idx) => (idx === group.length - 1 ? text : padInfoCell(text, COL_UNITS)))
+        .map((text, idx) => {
+          if (idx === group.length - 1) return text;
+          /* 内容本身已超过列宽（长科别名、长住院号）时，仍要留一个全角空格，
+             否则下一个标签会直接粘在值后面，整行糊成一片 */
+          return infoUnits(text) >= COL_UNITS ? `${text}　` : padInfoCell(text, COL_UNITS);
+        })
         .join(''),
     );
   }
