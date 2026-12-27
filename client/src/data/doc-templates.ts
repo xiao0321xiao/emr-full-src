@@ -12392,10 +12392,12 @@ export const docTemplates: DocTemplate[] = [
       const mainRaw: any[] = [
         { type: 'image', value: HOSPITAL_HEADER_SRC, width: 600, height: 74, style: { rowFlex: 'center' } },
         { value: '\n入院医患谈话记录\n', style: { size: 20, bold: true, rowFlex: 'center' } },
+        /* 行分隔：标题行是居中行，紧随其后的信息行会被内核并入同一行而跟着居中，
+           这里插一个极矮的靠左空行把行切断，信息行才真正贴左边距 */
+        { value: '\n', style: { size: 8, rowFlex: 'left' } },
         { value: '姓名：　　　　　　　　性别：　　　　　　年龄：\n', style: { size: 16, rowFlex: 'left' } },
         { value: '住院号：　　　　　　　病区：　　　　　　床号：\n', style: { size: 16, rowFlex: 'left' } },
         { type: 'image', value: DOC_RULE_SRC, width: 680, height: 2, style: { rowFlex: 'center' } },
-        { type: 'image', value: DOC_RULE_SRC, width: 680, height: 2 },
         { value: '\n　　一、入院初步诊断：\n', style: TALK_BOLD },
         { value: TALK_BLANK, style: TALK_SIZE },
         { value: '　　二、初步诊疗计划：\n', style: TALK_BOLD },
@@ -12410,7 +12412,7 @@ export const docTemplates: DocTemplate[] = [
         { value: TALK_BLANK, style: TALK_SIZE },
         { value: '患者或法定代理人签字：　　　　　　　　　　医师签字：\n', style: TALK_SIZE },
         { value: '与患者本人关系：　　　　　　　　　　　　　谈话地点：医生办公室\n', style: TALK_SIZE },
-        { value: '　　　　年　　月　　日　　时　　分　　　　　　　　　　　年　　月　　日　　时　　分\n', style: TALK_SIZE },
+        { value: '　　　　年　　月　　日　　时　　分　　　　　　　　　　　　年　　月　　日　　时　　分\n', style: TALK_SIZE },
         { value: TALK_BLANK, style: TALK_SIZE },
         { value: TALK_BLANK, style: TALK_SIZE },
       ];
