@@ -370,7 +370,16 @@ export class ClinicService {
       .where(eq(clinicRecords.patientName, name))
       .orderBy(desc(clinicRecords.createdAt))
       .limit(take);
-    return rows.map((r) => this.mapRow(r));
+    if (rows.length > 0) return rows.map((r) => this.mapRow(r));
+    // 姓名严格相等没命中时退化为包含匹配：病历里的姓名常带空格、后缀（如「周烨（复诊）」），
+    // 或者患者端就诊人少写了括号内容，严格相等会让本人明明有病历却查不到。
+    const fuzzyRows = await this.db
+      .select()
+      .from(clinicRecords)
+      .where(ilike(clinicRecords.patientName, `%${name}%`))
+      .orderBy(desc(clinicRecords.createdAt))
+      .limit(take);
+    return fuzzyRows.map((r) => this.mapRow(r));
   }
 
   async listByUser(
