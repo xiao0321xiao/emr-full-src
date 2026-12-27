@@ -105,6 +105,7 @@ export default function OutpatientWorkstationPage() {
   const [threadLoading, setThreadLoading] = useState(false);
   const [activeThread, setActiveThread] = useState<ConsultThread | null>(null);
   const [chatInput, setChatInput] = useState('');
+  const [chatPreview, setChatPreview] = useState('');
   const [chatImages, setChatImages] = useState<string[]>([]);
   const [chatVideos, setChatVideos] = useState<string[]>([]);
   /* 拒诊：填写原因 → 退号退费 → 邮件告知患者 */
@@ -387,11 +388,6 @@ export default function OutpatientWorkstationPage() {
     const room = Math.max(0, 3 - chatVideos.length);
     if (room === 0) {
       toast.error('一次最多发送 3 个视频');
-      return;
-    }
-    const oversized = list.find((file) => file.size > 20 * 1024 * 1024);
-    if (oversized) {
-      toast.error('单个视频不能超过 20MB');
       return;
     }
     const picked = await Promise.all(list.slice(0, room).map((file) => readFileAsDataUrl(file)));
@@ -900,11 +896,40 @@ export default function OutpatientWorkstationPage() {
                               style={{ borderRadius: 10, background: mine ? '#0d9488' : '#ffffff', color: mine ? '#ffffff' : '#1f2937', border: mine ? 'none' : '1px solid #e8edf2' }}
                             >
                               {msg.image ? (
-                                <a href={msg.image} target="_blank" rel="noreferrer">
-                                  <img src={msg.image} alt="对话图片" style={{ display: 'block', maxWidth: '100%', borderRadius: 6 }} />
-                                </a>
+                                <img
+                                  src={msg.image}
+                                  alt="对话图片"
+                                  onClick={() => setChatPreview(msg.image || '')}
+                                  style={{ display: 'block', maxWidth: '100%', borderRadius: 6, cursor: 'zoom-in' }}
+                                />
                               ) : null}
-                              {msg.text ? <span style={{ display: msg.image ? 'block' : 'inline', marginTop: msg.image ? 6 : 0 }}>{msg.text}</span> : null}
+                              {Array.isArray(msg.images) && msg.images.length > 0 ? (
+                                <div style={{ display: 'grid', gridTemplateColumns: msg.images.length > 1 ? 'repeat(3, 1fr)' : '1fr', gap: 4 }}>
+                                  {msg.images.map((src, idx) => (
+                                    <img
+                                      key={`m-${idx}`}
+                                      src={src}
+                                      alt={`对话图片${idx + 1}`}
+                                      onClick={() => setChatPreview(src)}
+                                      style={{ display: 'block', width: '100%', height: msg.images && msg.images.length > 1 ? 68 : 'auto', maxHeight: 200, objectFit: 'cover', borderRadius: 6, background: '#f5f7f9', cursor: 'zoom-in' }}
+                                    />
+                                  ))}
+                                </div>
+                              ) : null}
+                              {Array.isArray(msg.videos) && msg.videos.length > 0 ? (
+                                <div style={{ marginTop: msg.image || (msg.images && msg.images.length) ? 6 : 0 }}>
+                                  {msg.videos.map((src, idx) => (
+                                    <video
+                                      key={`v-${idx}`}
+                                      src={src}
+                                      controls
+                                      playsInline
+                                      style={{ display: 'block', width: '100%', maxWidth: 320, borderRadius: 6, background: '#000', marginTop: idx ? 4 : 0 }}
+                                    />
+                                  ))}
+                                </div>
+                              ) : null}
+                              {msg.text ? <span style={{ display: msg.image || (msg.images && msg.images.length) || (msg.videos && msg.videos.length) ? 'block' : 'inline', marginTop: msg.image || (msg.images && msg.images.length) || (msg.videos && msg.videos.length) ? 6 : 0 }}>{msg.text}</span> : null}
                             </div>
                           </div>
                         </div>
@@ -966,10 +991,11 @@ export default function OutpatientWorkstationPage() {
                       className="w-full resize-none rounded-lg border border-slate-200 px-3 py-2 text-[13.5px] outline-none focus:border-teal-500"
                     />
                     <div className="mt-2 flex items-center justify-end gap-2">
+                      <div className="mr-auto flex items-center gap-2">
                       <label
-                        className="mr-auto flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-300 text-slate-600 hover:border-teal-500 hover:text-teal-600"
+                        className="flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-300 text-slate-600 hover:border-teal-500 hover:text-teal-600"
                         style={{ width: 34, height: 32 }}
-                        title="发送图片"
+                        title="发送图片（可多选，最多 9 张）"
                       >
                         <input
                           type="file"
@@ -984,9 +1010,9 @@ export default function OutpatientWorkstationPage() {
                         <ImagePlus className="h-4 w-4" />
                       </label>
                       <label
-                        className="mr-auto flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-300 text-slate-600 hover:border-teal-500 hover:text-teal-600"
+                        className="flex shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-300 text-slate-600 hover:border-teal-500 hover:text-teal-600"
                         style={{ width: 34, height: 32 }}
-                        title="发送视频（可多选，单个不超过 20MB）"
+                        title="发送视频（可多选，不限制大小）"
                       >
                         <input
                           type="file"
@@ -1000,6 +1026,7 @@ export default function OutpatientWorkstationPage() {
                         />
                         <Video className="h-4 w-4" />
                       </label>
+                      </div>
                       <button onClick={() => { setChatInput(''); setChatImages([]); setChatVideos([]); }} className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] text-slate-600 hover:border-slate-400">清空</button>
                       <button
                         onClick={() => void sendChatReply()}
@@ -1020,6 +1047,13 @@ export default function OutpatientWorkstationPage() {
             </section>
           </div>
         )}
+
+        {chatPreview ? (
+          <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/85 p-4" onClick={() => setChatPreview('')}>
+            <img src={chatPreview} alt="查看图片" style={{ maxWidth: '92vw', maxHeight: '90vh', borderRadius: 8, objectFit: 'contain' }} onClick={(event) => event.stopPropagation()} />
+            <button type="button" onClick={() => setChatPreview('')} className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full bg-white/15 text-[18px] text-white" aria-label="关闭">×</button>
+          </div>
+        ) : null}
 
         {rejectOpen ? (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 px-4">

@@ -299,15 +299,14 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const [activeThread, setActiveThread] = useState<ConsultThread | null>(null);
   const [chatText, setChatText] = useState('');
   const [chatSending, setChatSending] = useState(false);
-  /* 批量发送：图片最多 9 张，视频最多 3 个（单文件建议 ≤ 20MB） */
+  /* 批量发送：图片最多 9 张，视频最多 3 个（不限单个大小） */
   const [chatImages, setChatImages] = useState<string[]>([]);
   const [chatVideos, setChatVideos] = useState<string[]>([]);
   /* 图片放大预览：data:URL 在浏览器里新窗口打开会被拦截，改为页内全屏预览 */
   const [previewImage, setPreviewImage] = useState('');
-  /* 一次性发送上限：图片 9 张、视频 3 个；单个视频不超过 20MB */
+  /* 一次性发送上限：图片 9 张、视频 3 个；视频不限制单个大小 */
   const CHAT_MAX_IMAGES = 9;
   const CHAT_MAX_VIDEOS = 3;
-  const CHAT_VIDEO_MAX_BYTES = 20 * 1024 * 1024;
   /* 「就诊记录」页四个 tab 与「我的」页共用的界面状态 */
   const [recordsTab, setRecordsTab] = useState<'consult' | 'video' | 'team' | 'refund'>('consult');
   /* 护理服务 / 自助开单：先选项目，再填预约信息 */
@@ -1221,7 +1220,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       }
       if (urls.length) setChatImages((prev) => [...prev, ...urls].slice(0, CHAT_MAX_IMAGES));
     };
-    /* 视频批量发送：最多 3 个，单个不超过 20MB */
+    /* 视频批量发送：最多 3 个，不限制单个大小 */
     const pickChatVideos = async (files: FileList | null) => {
       if (!files || !files.length) return;
       const list = Array.from(files).filter((file) => /^video\//.test(file.type));
@@ -1229,9 +1228,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
         showToast('请选择视频文件');
         return;
       }
-      const tooBig = list.filter((file) => file.size > CHAT_VIDEO_MAX_BYTES);
-      if (tooBig.length) showToast(`单个视频不能超过 ${Math.round(CHAT_VIDEO_MAX_BYTES / 1024 / 1024)}MB`);
-      const usable = list.filter((file) => file.size <= CHAT_VIDEO_MAX_BYTES);
+      const usable = list;
       const room = CHAT_MAX_VIDEOS - chatVideos.length;
       if (room <= 0) {
         showToast(`一次最多发送 ${CHAT_MAX_VIDEOS} 个视频`);
@@ -1420,7 +1417,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
               <label
                 className="flex shrink-0 items-center justify-center rounded-lg border"
                 style={{ width: 40, height: 40, borderColor: '#dde3e9', color: '#5b6472' }}
-                title={`发送视频（可批量选择，最多 ${CHAT_MAX_VIDEOS} 个，单个不超过 20MB）`}
+                title={`发送视频（可批量选择，最多 ${CHAT_MAX_VIDEOS} 个，不限制大小）`}
               >
                 <input
                   type="file"
