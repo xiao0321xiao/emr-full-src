@@ -677,7 +677,11 @@ function canvasInfoLine(cells: Array<[string, string]>): string {
      字符数估算在中英混排（长住院号 ZY2026…、拉丁数字）时会偏差几像素，
      表现就是第三列（年龄/床号）上下对不齐。这里把同一批行放在一起算：
      每列取各行中最宽的那个，再补到统一宽度，上下两行的列起点严格一致。 */
-  const FONT_PX = 12.5;
+  /* 画布内核 defaultSize=15 / defaultFont=SimSun：导入后正文实际按 15px 宋体渲染，
+     内联的 12.5px 会被内核默认字号覆盖。若仍按 12.5px 量宽度补空格，
+     补出的空格数量偏多、且每列偏差不同（含长住院号那行更明显）。
+     这里统一按渲染真实字号 15px 测量与补齐。 */
+  const FONT_PX = 15;
   const labels = cells.map(([label, value]) => `${label}：${value || ''}`);
   const rows: string[][] = [];
   for (let i = 0; i < labels.length; i += 3) rows.push(labels.slice(i, i + 3));
@@ -686,8 +690,7 @@ function canvasInfoLine(cells: Array<[string, string]>): string {
   try {
     const cv = document.createElement('canvas');
     measureCtx = cv.getContext('2d');
-    if (measureCtx) measureCtx.font = `${FONT_PX}px "SimSun", "Songti SC", serif`;
-  } catch {
+    if (measureCtx) measureCtx.font = `${FONT_PX}px "SimSun", "Songti SC", serif`;  } catch {
     measureCtx = null;
   }
   const measure = (text: string): number => {
@@ -724,7 +727,7 @@ function canvasInfoLine(cells: Array<[string, string]>): string {
         })
         .join('');
       return (
-        `<p style="margin:0 0 6px;font-size:12.5px;line-height:1.9;text-align:left;white-space:nowrap;">` +
+        `<p style="margin:0 0 6px;font-size:15px;font-family:'SimSun','Songti SC',serif;line-height:1.9;text-align:left;white-space:nowrap;">` +
         escapeHtml(line) +
         `</p>`
       );
