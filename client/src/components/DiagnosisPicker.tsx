@@ -17,23 +17,8 @@ import {
   loadDiagnosisData,
   searchDiagnoses,
   getChapterList,
-  getChapterItems,
   type DiagnosisEntry,
 } from '@client/src/data/diagnosis-loader';
-import { addCustomDiagnosis, getAllCustomDiagnoses } from '@client/src/utils/custom-diagnosis-store';
-import type { CustomDiagnosis } from '@shared/api.interface';
-
-/** 本院自定义诊断（门诊/住院共用同一诊断库）转成选择器条目，带自定义 ICD 编码 */
-function mapCustomDiagnoses(list: CustomDiagnosis[]): DiagnosisEntry[] {
-  return list
-    .filter((it) => it && String(it.name || '').trim())
-    .map((it) => ({
-      code: String(it.code || '').trim(),
-      name: String(it.name).trim(),
-      chapter: '自定义诊断',
-      level: '自定义',
-    }));
-}
 
 function getDiagnosisItemKey(item: DiagnosisEntry): string {
   return `${item.code}|${item.name}`;
@@ -62,7 +47,6 @@ export function DiagnosisPicker({
   selectedNames = EMPTY_CODES,
 }: DiagnosisPickerProps) {
   const [keyword, setKeyword] = useState('');
-  const [keywordInput, setKeywordInput] = useState('');
   const [activeChapter, setActiveChapter] = useState<string>('');
   const [data, setData] = useState<DiagnosisEntry[]>([]);
   const [loading, setLoading] = useState(false);
@@ -73,22 +57,10 @@ export function DiagnosisPicker({
 
   const selectedNamesKey = selectedNames.join('|');
 
-  // 搜索防抖：输入即时回显，真正检索延迟 180ms，避免每个字符都全表扫描
-  useEffect(() => {
-    const timer = window.setTimeout(() => setKeyword(keywordInput), 180);
-    return () => window.clearTimeout(timer);
-  }, [keywordInput]);
-
-  // 首屏预取诊断库，弹窗打开时不再等 2.5MB 接口
-  useEffect(() => {
-    void loadDiagnosisData().catch(() => undefined);
-  }, []);
-
   // 每次打开都按当前患者已选诊断重建，避免切换患者后残留上一位患者的勾选
   useEffect(() => {
     if (!open) return;
     setKeyword('');
-    setKeywordInput('');
     setActiveChapter('');
     setError(null);
     setRetryKey(0);
@@ -109,12 +81,7 @@ export function DiagnosisPicker({
       setLoading(true);
       setError(null);
       try {
-        const [icd, customs] = await Promise.all([
-          loadDiagnosisData().catch(() => [] as DiagnosisEntry[]),
-          getAllCustomDiagnoses().catch(() => [] as CustomDiagnosis[]),
-        ]);
-        const result = [...mapCustomDiagnoses(customs), ...icd];
-        if (result.length === 0) throw new Error('医院诊断库为空');
+        const result = await loadDiagnosisData();
         if (!cancelled) {
           setData(result);
           setActiveChapter('');
@@ -167,12 +134,17 @@ export function DiagnosisPicker({
     }
 
     if (activeChapter) {
-      return getChapterItems(data, activeChapter, CHAPTER_RESULT_LIMIT);
+      return data
+        .filter((item) => item.chapter === activeChapter)
+        .slice(0, CHAPTER_RESULT_LIMIT);
     }
 
     // 无筛选时显示第一条章节的内容（避免一次渲染太多）
     if (chapterList.length > 0) {
-      return getChapterItems(data, chapterList[0].chapter, CHAPTER_RESULT_LIMIT);
+      const firstChapter = chapterList[0].chapter;
+      return data
+        .filter((item) => item.chapter === firstChapter)
+        .slice(0, CHAPTER_RESULT_LIMIT);
     }
 
     return data.slice(0, CHAPTER_RESULT_LIMIT);
@@ -212,7 +184,7 @@ export function DiagnosisPicker({
   const handleAddCustom = useCallback(() => {
     const name = customName.trim();
     if (!name) return;
-    const item: DiagnosisEntry = { code: '', name, chapter: '自定义诊断', level: '自定义' };
+    const item: DiagnosisEntry = { code: '自定义', name, chapter: '自定义诊断', level: '自定义' };
     const key = `custom|${name}`;
     setSelected((prev) => {
       const next = new Map(prev);
@@ -220,13 +192,6 @@ export function DiagnosisPicker({
       return next;
     });
     setCustomName('');
-    /* 输入的自定义诊断同时存进本院自定义诊断库，下次搜索能直接搜到 */
-    void addCustomDiagnosis(name)
-      .then((saved) => {
-        if (!saved) return;
-        setData((prev) => (prev.some((d) => d.name === name) ? prev : [item, ...prev]));
-      })
-      .catch(() => undefined);
   }, [customName]);
 
   const handleConfirm = useCallback(() => {
@@ -268,8 +233,8 @@ export function DiagnosisPicker({
           <div className="relative">
             <Search className="absolute left-2.5 top-2.5 w-4 h-4 text-slate-400 pointer-events-none" />
             <Input
-              value={keywordInput}
-              onChange={(e) => setKeywordInput(e.target.value)}
+              value={keyword}
+              onChange={(e) => setKeyword(e.target.value)}
               placeholder="搜索 ICD-10 编码、名称"
               className="pl-9"
             />
@@ -310,7 +275,7 @@ export function DiagnosisPicker({
         {/* 主体：左侧章节 + 右侧结果 */}
         <div className="flex-1 flex min-h-0 overflow-hidden">
           {/* 左侧章节列表 */}
-          {!keywordInput.trim() && (
+          {!keyword.trim() && (
             <div className="w-56 border-r border-slate-200 flex flex-col bg-slate-50/50 flex-shrink-0">
               <div className="px-3 py-2 text-xs font-medium text-slate-500 border-b border-slate-200">
                 章节列表

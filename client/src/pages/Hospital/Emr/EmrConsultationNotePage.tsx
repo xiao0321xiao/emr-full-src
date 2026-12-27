@@ -15,6 +15,7 @@ import { Input } from '@client/src/components/ui/input';
 import { Textarea } from '@client/src/components/ui/textarea';
 import PatientSelect from '@client/src/components/PatientSelect';
 import DoctorSelect from '@client/src/components/DoctorSelect';
+import { DepartmentSelect } from '@client/src/components/selectors/DepartmentSelect';
 import { useEmrPatientSafe } from './EmrPatientContext';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { createProgressNote, updateProgressNote, listProgressNotes, deleteProgressNote } from '@client/src/api/his';
@@ -466,11 +467,12 @@ export default function EmrConsultationNotePage() {
                     就诊病区
                   </td>
                   <td className={valueCls}>
-                    <Input
+                    <DepartmentSelect
                       value={form.ward}
-                      onChange={(e) => patch('ward', e.target.value)}
-                      className="h-8"
-                      placeholder="如：临床心理二病区（心身）"
+                      onChange={(dept) => patch('ward', dept?.name || '')}
+                      includeWards
+                      placeholder="请选择就诊病区"
+                      width="100%"
                     />
                   </td>
                 </tr>
@@ -496,10 +498,11 @@ export default function EmrConsultationNotePage() {
                 <tr>
                   <td className={labelCls}>申请科室</td>
                   <td className={valueCls}>
-                    <Input
+                    <DepartmentSelect
                       value={form.applyDept}
-                      onChange={(e) => patch('applyDept', e.target.value)}
-                      className="h-8"
+                      onChange={(dept) => patch('applyDept', dept?.name || '')}
+                      placeholder="请选择申请科室"
+                      width="100%"
                     />
                   </td>
                   <td className={labelCls}>申请时间</td>

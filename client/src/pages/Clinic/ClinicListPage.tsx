@@ -14,7 +14,6 @@ import {
   Edit3,
   Download,
   Eye,
-  RefreshCw,
   Search,
   ArrowDown,
   Shield,
@@ -44,8 +43,7 @@ import { getClinicDepartmentDisplay as getDepartmentDisplay } from '@client/src/
 import { getDiagnosisDisplayName, normalizeDiagnosisList } from '@client/src/utils/icd-diagnosis-map';
 import { useCustomDiagnoses, buildCustomNameLookup } from '@client/src/hooks/use-custom-diagnoses';
 import { formatAge } from '@client/src/utils/format-age';
-import { getDrugDisplayName } from '@client/src/utils/drug-name-map';import { UniversalLink } from '@lark-apaas/client-toolkit/components/UniversalLink';
-
+import { getDrugDisplayName } from '@client/src/utils/drug-name-map';
 
 const PAGE_SIZE = 50;
 const PAGE_SIZE_OPTIONS = [20, 50, 100];
@@ -71,24 +69,6 @@ const compareByVisitDateDesc = (a: MergedRecord, b: MergedRecord): number => {
   const aCreated = Date.parse(a.createdAt || '') || 0;
   const bCreated = Date.parse(b.createdAt || '') || 0;
   return bCreated - aCreated;
-};
-
-/** 合并本地草稿：服务端已存在的按 id/病历号去重，剩下的是云端暂未收到的本地保存记录。 */
-const mergeLocalDrafts = (serverItems: ClinicRecord[]): MergedRecord[] => {
-  const serverIds = new Set(serverItems.map((r) => String(r.id || '')).filter(Boolean));
-  const serverNos = new Set(serverItems.map((r) => String(r.recordNo || '')).filter(Boolean));
-  let localRecords: LocalClinicRecord[] = [];
-  try {
-    localRecords = getLocalRecords() || [];
-  } catch {
-    localRecords = [];
-  }
-  const drafts = localRecords
-    .filter((r) => r && r.id)
-    .filter((r) => !serverIds.has(String(r.id)))
-    .filter((r) => !r.recordNo || !serverNos.has(String(r.recordNo)))
-    .map((r) => ({ ...(r as unknown as ClinicRecord), _isLocal: true }));
-  return [...serverItems, ...drafts];
 };
 
 const formatVisitDate = (value?: string): string => {
@@ -168,12 +148,38 @@ const ClinicListPage = () => {
     };
   }, [loading, page, pageSize]);
 
+  /* 服务端病历 + 本地草稿合并：门诊「生成病历单」时是先落本地再同步云端，
+     云端同步失败（离线/接口抖动）时记录只存在本地。列表若只读服务端，
+     表现就是“明明保存了，重新进来找不到”。这里把服务端没有的本地草稿并进来。 */
+  const mergeLocalDrafts = (serverItems: ClinicRecord[]): MergedRecord[] => {
+    try {
+      const localRows = getLocalRecords() as unknown as MergedRecord[];
+      const serverIds = new Set(serverItems.map((r) => String(r && r.id)));
+      const serverNos = new Set(
+        serverItems.map((r) => String((r && r.recordNo) || '')).filter(Boolean),
+      );
+      const localOnly = (Array.isArray(localRows) ? localRows : [])
+        .filter((r) => {
+          if (!r || !r.id) return false;
+          if (serverIds.has(String(r.id))) return false;
+          const no = String(r.recordNo || '');
+          if (no && serverNos.has(no)) return false;
+          return true;
+        })
+        .map((r) => ({ ...r, _isLocal: true }));
+      return localOnly.length ? [...serverItems, ...localOnly] : serverItems;
+    } catch {
+      return serverItems;
+    }
+  };
+
   const loadRecords = async () => {
-    setLoading(true);    setError(null);
+    setLoading(true);
+    setError(null);
     setIsUnauthorized(false);
 
     try {
-      // 只展示服务端真实数据，循环分页拉取直到拿完，再在客户端做统一分页
+      // 服务端真实数据 + 本地草稿，循环分页拉取直到拿完，再在客户端做统一分页
       const firstResult = await listMyClinicRecords({
         page: 1,
         pageSize: SERVER_FETCH_PAGE_SIZE,
@@ -190,8 +196,6 @@ const ClinicListPage = () => {
           allServerItems.push(...(more.items || []));
         }
       }
-      /* 服务端只返回已落库病历；本地刚保存但云端暂不可用/尚未推送的草稿必须一起显示，
-         否则医生退出再进来就看不到刚写的病历，误以为“保存不了”。 */
       setAllRecords(mergeLocalDrafts(allServerItems));
     } catch (err: unknown) {
       const axiosErr = err as {
@@ -204,13 +208,13 @@ const ClinicListPage = () => {
             page: 1,
             pageSize: SERVER_FETCH_PAGE_SIZE,
           });
-          setAllRecords(retry.items || []);
+          setAllRecords(mergeLocalDrafts(retry.items || []));
           return;
         } catch {
           /* 仍失败则走下面的错误提示 */
         }
       }
-      setAllRecords(mergeLocalDrafts([]));
+      setAllRecords([]);
       if (axiosErr.response?.status === 401) {
         setIsUnauthorized(true);
       } else {
@@ -224,49 +228,8 @@ const ClinicListPage = () => {
       setLoading(false);
     }
   };
-  /* 本地部署版：网页端新建的病历要能立刻拉下来。打开列表先自动拉一次云端增量，
-     再给一个显式“刷新”按钮，点一下强制同步并重载列表。 */
-  const isLocalRuntime =
-    typeof window !== 'undefined' && /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
-  const [syncingCloud, setSyncingCloud] = useState(false);
-
-  const pullFromCloud = async (): Promise<number> => {
-    if (!isLocalRuntime) return 0;
-    try {
-      const res = await fetch('/api/sync/pull-now', { method: 'GET' });
-      const data = (await res.json()) as { applied?: Record<string, number> };
-      const applied = data && data.applied ? Object.values(data.applied) : [];
-      return applied.reduce((sum, n) => sum + Number(n || 0), 0);
-    } catch (err) {
-      logger.warn('云端增量拉取失败', err);
-      return 0;
-    }
-  };
-
-  const handleRefresh = async () => {
-    if (syncingCloud) return;
-    setSyncingCloud(true);
-    try {
-      const changed = await pullFromCloud();
-      await loadRecords();
-      if (!isLocalRuntime) {
-        toast.success('已刷新');
-        return;
-      }
-      toast.success(changed > 0 ? `已从云端同步 ${changed} 条数据` : '已是最新，云端没有新增病历');
-    } finally {
-      setSyncingCloud(false);
-    }
-  };
-
-  const loadRecordsRef = useRef(loadRecords);
-  loadRecordsRef.current = loadRecords;
-
   useEffect(() => {
-    (async () => {
-      if (isLocalRuntime) await pullFromCloud();
-      await loadRecordsRef.current();
-    })();
+    loadRecords();
   }, []);
 
   // 导出病历为 Word 文档（复用打印 DOM，保证 Word 与打印一致）
@@ -814,7 +777,7 @@ const ClinicListPage = () => {
     <div className="min-h-screen bg-[#f0f7ff]">
       {/* 顶部标题区 */}
       <div
-        className="bg-[#1f3b63] text-white shadow-[0_1px_0_rgba(255_255_255_0.08)]"
+        className="bg-[#1f3b63] text-white shadow-[0_1px_0_rgba(255,255,255,0.08)]"
         style={{ fontFamily: '"SimSun", "宋体", serif' }}
       >
         <div className="max-w-[1280px] mx-auto px-4 md:px-6 py-4 md:py-5">
@@ -895,14 +858,14 @@ const ClinicListPage = () => {
                 : '登录后您的病历数据将安全保存在云端'}
             </p>
             {isAdminUser ? (
-              <UniversalLink
-                to={adminRecordsHref}
+              <a
+                href={adminRecordsHref}
                 className="mr-2 inline-flex items-center gap-1.5 px-5 py-2 bg-[#2f855a] text-white text-sm rounded-[2px] hover:bg-[#276749] transition-colors"
                 style={{ fontFamily: '"SimSun", "宋体", serif' }}
               >
                 <Shield className="w-4 h-4" />
                 进入管理端病历
-              </UniversalLink>
+              </a>
             ) : null}
             <button
               onClick={() => navigate('/user/login')}
@@ -977,15 +940,6 @@ const ClinicListPage = () => {
                 </div>
               </div>
               <div className="flex flex-wrap items-center justify-end gap-2">
-                <button
-                  onClick={handleRefresh}
-                  disabled={syncingCloud}
-                  title="从云端重新拉取最新病历"
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-[#2b6cb0] bg-[#ebf8ff] border border-[#bee3f8] rounded-[3px] hover:bg-[#bee3f8] transition-colors disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  <RefreshCw className={`w-3.5 h-3.5 ${syncingCloud ? 'animate-spin' : ''}`} />
-                  {syncingCloud ? '同步中...' : '刷新'}
-                </button>
                 <button
                   onClick={handleSyncSelected}
                   disabled={syncingSelected || selectedIds.size === 0}

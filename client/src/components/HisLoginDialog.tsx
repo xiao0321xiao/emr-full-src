@@ -14,7 +14,6 @@ import {
 } from '@client/src/components/ui/dialog';
 import { useHisAuth } from '@client/src/contexts/HisAuthContext';
 import { resolveAppUrl } from '@lark-apaas/client-toolkit/utils/resolveAppUrl';
-import { loadLastLogin, saveLastLogin } from '@client/src/utils/lastLogin';
 
 interface HisLoginDialogProps {
   open: boolean;
@@ -38,12 +37,11 @@ export default function HisLoginDialog({
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
-  // 弹窗打开时重置表单：有上次登录记录就自动填好（不自动登录）
+  // 弹窗打开时重置表单
   useEffect(() => {
     if (open) {
-      const last = loadLastLogin();
-      setEmployeeNo(last.employeeNo);
-      setPassword(last.password);
+      setEmployeeNo('');
+      setPassword('');
       setError('');
       setShowPassword(false);
     }
@@ -74,7 +72,6 @@ export default function HisLoginDialog({
     setLoading(true);
     const success = await login(employeeNo.trim(), password);
     if (success) {
-      saveLastLogin(employeeNo.trim(), password);
       toast.success('登录成功');
       onOpenChange(false);
       window.location.assign(resolveAppUrl(redirectTo));

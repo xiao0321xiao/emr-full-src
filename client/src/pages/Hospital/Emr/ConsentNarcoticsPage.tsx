@@ -25,6 +25,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { getAiHealth, aiChat } from '@client/src/api/ai';
 import { stripThink, cleanDocMarkdown } from '@client/src/utils/ai-parse';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
+import { HOSPITAL_HEADER_SRC } from '@client/src/utils/hospital-assets';
 import { printDocument } from './utils/print-utils';
 import { exportXiangyaImage } from '@client/src/utils/xiangya-print';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -39,6 +40,7 @@ interface NarcoticsData {
   idCardNo: string;
   patientNo: string;
   patientSignature: string;
+  patientSignDate: string;
   guardianName: string;
   guardianRelation: string;
   guardianSignDate: string;
@@ -91,6 +93,7 @@ export default function ConsentNarcoticsPage() {
     idCardNo: '',
     patientNo: '',
     patientSignature: '',
+    patientSignDate: formatDate(new Date()),
     guardianName: '',
     guardianRelation: '',
     doctorName: currentUser?.name || '',
@@ -193,6 +196,7 @@ export default function ConsentNarcoticsPage() {
         idCardNo: '',
         patientNo: '',
         patientSignature: '',
+    patientSignDate: formatDate(new Date()),
         guardianName: '',
         guardianRelation: '',
         guardianSignDate: '',
@@ -208,6 +212,7 @@ export default function ConsentNarcoticsPage() {
       idCardNo: patient.idCard || '',
       patientNo: resolvePatientDisplayNo(patient),
       patientSignature: '',
+    patientSignDate: formatDate(new Date()),
       guardianName: '',
       guardianRelation: '',
       guardianSignDate: '',
@@ -226,6 +231,7 @@ export default function ConsentNarcoticsPage() {
     const bedNo = stay.bedNo;
     const admissionDate = stay.admissionDate;
     const dischargeDate = stay.dischargeDate;
+    const patientSignParts = splitDate(d.patientSignDate || d.signDate);
     const signParts = splitDate(d.signDate);
     const guardianSignParts = d.guardianSignDate
       ? splitDate(d.guardianSignDate)
@@ -233,7 +239,7 @@ export default function ConsentNarcoticsPage() {
     const guardianDateText = d.guardianSignDate
       ? `${guardianSignParts.year} 年 ${guardianSignParts.month} 月 ${guardianSignParts.day} 日`
       : '____年__月__日';
-    const doctorDateText = d.doctorSigned
+    const doctorDateText = d.signDate
       ? `${signParts.year} 年 ${signParts.month} 月 ${signParts.day} 日`
       : '____年__月__日';
 
@@ -247,11 +253,11 @@ export default function ConsentNarcoticsPage() {
         /* 仅弹窗预览时用 body padding 模拟 @page 的 20mm 页边距；打印和导出仍走各自页边距，避免双层留白 */
         ${forPreview ? '@media screen { body { padding: 10mm; } }' : ''}
         .print-header { text-align: center; margin-bottom: 20px; }
-        .print-emblem-row { display: flex; align-items: center; justify-content: center; gap: 14px; margin-bottom: 4px; }
-        .print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
-        .print-hospital-col { text-align: center; width: 300px; min-width: 300px; }
-        .print-hospital-name { display: flex; justify-content: space-between; align-items: center; width: 300px; font-size: 30px; font-weight: bold; letter-spacing: 0; line-height: 1.2; text-align: center; }
-        .print-hospital-en { display: flex; justify-content: space-between; align-items: center; width: 300px; font-size: 11px; letter-spacing: 0; color: #555; margin-top: 5px; font-family: Georgia, 'Times New Roman', serif; }
+        .print-emblem-row { display: flex; align-items: flex-start; justify-content: center; gap: 10px; margin: 0 auto 4px; width: 100%; }
+        .print-emblem { width: 52px; height: 52px; margin-top: 4px; border-radius: 50%; object-fit: cover; flex-shrink: 0; }
+        .print-hospital-col { text-align: center; width: 429px; }
+        .print-hospital-name { width: 429px; box-sizing: border-box; font-size: 28px; font-weight: bold; letter-spacing: 0; line-height: 1.15; text-align: justify; text-align-last: justify; }
+        .print-hospital-en { width: 429px; box-sizing: border-box; font-size: 12px; letter-spacing: 0; color: #555; margin-top: 2px; line-height: 1.2; text-align: justify; text-align-last: justify; font-family: Georgia, 'Times New Roman', serif; }
         .print-title { font-size: 22px; font-weight: bold; margin: 20px 0; letter-spacing: 0.15em; text-align: center; color: #b91c1c; }
         .xy-section-title {
           display: block;
@@ -262,11 +268,11 @@ export default function ConsentNarcoticsPage() {
           line-height: 1.5;
           margin: 14px 0 8px;
           padding-bottom: 5px;
-          border-bottom: 1.5px solid #000;
-          background-image: linear-gradient(#000,#000);
-          background-repeat: no-repeat;
-          background-position: left bottom;
-          background-size: 100% 1.5px;
+          
+          
+          
+          
+          
           -webkit-print-color-adjust: exact;
           print-color-adjust: exact;
         }
@@ -316,24 +322,18 @@ export default function ConsentNarcoticsPage() {
         .ai-notes-title { font-weight: bold; margin-bottom: 1mm; }
         .ai-notes p { margin: 0 0 1mm; line-height: 1.9; }
         /* 签名区：打印体名字在左 + 电子签名图在右 */
-        .print-signature-block { margin-top: 30px; page-break-inside: avoid; }
-        .print-signature-row { display: flex; justify-content: space-between; margin-bottom: 14px; gap: 20px; }
+        .print-signature-block { margin-top: 10px; }
+        .print-signature-row { display: flex; justify-content: space-between; margin-bottom: 8px; gap: 20px; page-break-inside: avoid; }
         .print-signature-col { flex: 1; display: flex; align-items: baseline; }
         .print-signature-label { font-size: 14px; white-space: nowrap; flex-shrink: 0; text-align: right; padding-right: 4px; }
-        .print-signature-line { flex: 1; display: inline-block; min-height: 40px; position: relative; margin-left: 10px; vertical-align: baseline; border-bottom: 1px solid #94a3b8; }
+        .print-signature-line { flex: 1; display: inline-block; min-height: 30px; position: relative; margin-left: 10px; vertical-align: baseline; border-bottom: 1px solid #94a3b8; }
         .print-signature-name { position: absolute; bottom: 2px; left: 6px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
         .print-signature-img { position: absolute; bottom: 2px; right: 4px; max-width: 60%; max-height: 36px; width: auto; height: auto; object-fit: contain; background: transparent; }
         .print-signature-date { position: absolute; bottom: 2px; left: 6px; font-size: 13px; font-family: "SimSun", "宋体", serif; white-space: nowrap; }
         .print-signature-sub { font-size: 12px; margin-top: 6px; line-height: 1.4; color: #333; padding-left: 80px; }
       </style></head><body>
        <div class="print-header">
-         <div class="print-emblem-row">
-           <img src="${new URL(nailongEmblem, window.location.href).href}" class="print-emblem" alt="院徽" />
-           <div class="print-hospital-col">
-             <div class="print-hospital-name">${Array.from(hospitalName).map((ch) => `<span>${ch}</span>`).join('')}</div>
-             <div class="print-hospital-en">${Array.from(hospitalEnName).map((ch) => `<span>${ch === ' ' ? '&nbsp;' : ch}</span>`).join('')}</div>
-           </div>
-         </div>
+         <img src="${HOSPITAL_HEADER_SRC}" alt="医院院徽与院名" style="display:block;width:520px;max-width:100%;height:auto;aspect-ratio:814/104;margin:0 auto 4px;" />
          <div class="print-title">麻醉药品和精神药品院外使用知情同意书</div>
        </div>
 
@@ -383,7 +383,7 @@ export default function ConsentNarcoticsPage() {
            <div class="print-signature-col">
              <span class="print-signature-label">日　　期：</span>
              <span class="print-signature-line">
-               <span class="print-signature-date">${signParts.year} 年 ${signParts.month} 月 ${signParts.day} 日</span>
+               <span class="print-signature-date">${patientSignParts.year} 年 ${patientSignParts.month} 月 ${patientSignParts.day} 日</span>
              </span>
            </div>
          </div>
@@ -414,7 +414,7 @@ export default function ConsentNarcoticsPage() {
              <span class="print-signature-label">经治医师签名：</span>
              <span class="print-signature-line">
                ${d.doctorName ? `<span class="print-signature-name">${d.doctorName}</span>` : ''}
-               ${d.doctorSigned ? `<img src="${getSignatureByName(d.doctorName, 'doctor')}" class="print-signature-img" alt="医师签名" />` : ''}
+               ${d.doctorName && getSignatureByName(d.doctorName, 'doctor') ? `<img src="${getSignatureByName(d.doctorName, 'doctor')}" class="print-signature-img" alt="医师签名" />` : ''}
              </span>
            </div>
            <div class="print-signature-col">
@@ -436,6 +436,7 @@ export default function ConsentNarcoticsPage() {
       idCardNo: '',
       patientNo: '',
       patientSignature: '',
+    patientSignDate: formatDate(new Date()),
       guardianName: '',
       guardianRelation: '',
       guardianSignDate: '',
@@ -482,6 +483,7 @@ export default function ConsentNarcoticsPage() {
       ...prev,
       doctorName: person.name,
       doctorSigned: true,
+      signDate: prev.signDate || formatDate(new Date()),
     }));
   };
 
@@ -544,7 +546,7 @@ export default function ConsentNarcoticsPage() {
       </div>
 
       {/* 编辑弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog inline showCloseButton={false}
         open={editOpen}
         onOpenChange={setEditOpen}
         title="麻精药品院外使用知情同意书"
@@ -699,15 +701,23 @@ export default function ConsentNarcoticsPage() {
               <div className="flex justify-between gap-6 mb-3">
                 <div className="flex items-baseline flex-1">
                   <span className="whitespace-nowrap">患者签名：</span>
-                  <span className="flex-1 border-b border-slate-400 min-w-[120px] h-7 inline-block" />
+                  <Input
+                    value={form.patientSignature}
+                    onChange={(e) => updateField('patientSignature', e.target.value)}
+                    className="flex-1 h-7 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                    placeholder="请签名"
+                  />
                 </div>
                 <div className="flex items-baseline flex-1">
                   <span className="whitespace-nowrap">日期：</span>
-                  <span className="flex-1 border-b border-slate-400 min-w-[120px] h-7 inline-block relative">
-                    <span className="absolute bottom-0 left-1 text-xs">
-                      {signParts.year}年{signParts.month}月{signParts.day}日
-                    </span>
-                  </span>
+                  <Input
+                    type="date"
+                    value={form.patientSignDate}
+                    onChange={(e) => updateField('patientSignDate', e.target.value)}
+                    className="flex-1 h-7 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500"
+                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                  />
                 </div>
               </div>
 
@@ -783,10 +793,15 @@ export default function ConsentNarcoticsPage() {
                   label="经治医师签名"
                   width={140}
                 />
-                <div className="text-right">
-                  <div className="text-xs text-slate-500">
-                    日期：{form.signDate}
-                  </div>
+                <div className="flex items-baseline gap-1">
+                  <span className="whitespace-nowrap text-sm">日　　期：</span>
+                  <Input
+                    type="date"
+                    value={form.signDate}
+                    onChange={(e) => updateField('signDate', e.target.value)}
+                    className="h-7 text-sm border-0 border-b border-slate-400 rounded-none px-1 bg-transparent focus-visible:ring-0 focus-visible:border-blue-500 w-[150px]"
+                    style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                  />
                 </div>
               </div>
             </div>
@@ -796,7 +811,7 @@ export default function ConsentNarcoticsPage() {
       </A4DocumentDialog>
 
       {/* 查看/预览弹窗 */}
-      <A4DocumentDialog inline
+      <A4DocumentDialog inline showCloseButton={false}
         open={viewOpen}
         onOpenChange={setViewOpen}
         title="麻精药品院外使用知情同意书"

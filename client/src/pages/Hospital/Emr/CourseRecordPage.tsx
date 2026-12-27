@@ -20,7 +20,7 @@ import PatientSelect from '@client/src/components/PatientSelect';
 import { type Patient } from '@client/src/data/patients';
 import { useEmrPatient } from './EmrPatientContext';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { printDocument, getPrintSignBlockCss, buildPrintInfoBar } from './utils/print-utils';
+import { printDocument, getPrintSignBlockCss, buildPrintInfoBar, REPEAT_HEADER_CSS } from './utils/print-utils';
 import { buildPrintHeaderHtml, EMR_HEADER_CSS } from '@client/src/utils/print-header';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
@@ -36,10 +36,10 @@ interface UnifiedCourseNote {
     | 'daily'
     | 'attending-rounds'
     | 'director-rounds'
+    | 'consultation'
     | 'postop'
     | 'preop'
-    | 'discussion'
-    | 'consultation';
+    | 'discussion';
   typeLabel: string;
   datetime: string;
   content: string;
@@ -209,7 +209,7 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
       const deduped: UnifiedCourseNote[] = [];
       const keyIndex = new Map<string, number>();
       for (const note of result) {
-        const key = `${note.typeLabel}|${String(note.datetime || '').slice(0, 10)}`;
+        const key = `${note.type}|${String(note.datetime || '').slice(0, 10)}`;
         const existing = keyIndex.get(key);
         if (existing === undefined) {
           keyIndex.set(key, deduped.length);
@@ -267,6 +267,8 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
               noteLabel = '会诊记录';
             } else if (n.noteType === 'admission') {
               continue;  // 入院记录单独页面展示
+            } else if (n.noteType === 'pre_discharge' || n.noteType === 'discharge_record') {
+              continue;  // 出院记录单独页面展示，不并入病程合并成册
             }
             backendResult.push({
               id: n.id,
@@ -428,6 +430,7 @@ interface BuildCourseRecordHtmlParams {
   hospitalName: string;
   hospitalEnName: string;
   emblemUrl: string;
+  stampUrl?: string;
   pageNumber?: number;
   totalPages?: number;
 }
@@ -474,21 +477,23 @@ const COURSE_RECORD_STYLES = `
     .cr-page { padding: 0 !important; }
   }
   .cr-view-container .cr-page { padding: 15mm 20mm; }
+
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; }
-  /* 签名区：医师签名/日期两行必须共用同一标签列与值列，冒号和值起点严格对齐 */
-  .print-sign-block { width: max-content !important; max-width: 68% !important; margin-left: auto !important; margin-right: 0 !important; align-items: stretch !important; }
+  /* 签名区：医师签名一行，标签列与签名起点严格对齐，整体靠右 */
+  .print-sign-block { width: max-content !important; max-width: 88% !important; margin-left: auto !important; margin-right: 0 !important; align-items: stretch !important; }
   .print-sign-row { display: grid !important; grid-template-columns: 120px minmax(0, 1fr); column-gap: 8px; width: 100% !important; align-self: stretch; align-items: end; }
   .print-sign-label { width: auto !important; min-width: 0 !important; max-width: none !important; text-align: right !important; justify-content: flex-end !important; }
   .print-sign-value { flex: none !important; width: auto !important; min-width: 0 !important; text-align: left !important; }
-  .print-sign-multi { white-space: nowrap !important; }
+  /* 多位医师联签（科主任 + 主治 + 管床）时允许折行，避免第三个签名被裁到纸外 */
+  .print-sign-multi { white-space: normal !important; display: inline-flex !important; flex-wrap: wrap !important; justify-content: flex-start !important; align-items: center !important; column-gap: 4px; row-gap: 2px; max-width: 100%; }
   .print-sign-sep { margin: 0 6px; font-size: 14px; color: #000; }
   /* 签名图固定 38px 高，禁止被其它页面的全局图片规则放大 */
   .cr-view-container .print-sign-img,
   .print-sign-img {
-    height: 38px !important;
-    max-height: 38px !important;
+    height: 30px !important;
+    max-height: 30px !important;
     width: auto !important;
-    max-width: 150px !important;
+    max-width: 120px !important;
     object-fit: contain !important;
     display: inline-block !important;
     position: static !important;
@@ -635,8 +640,7 @@ const COURSE_RECORD_STYLES = `
     font-size: 14px;
   }
 
-  /* ===== 签名区 ===== */
-  /* ===== 签名区（湘雅样式：姓名左+签名图右，并排，日期在下） ===== */
+  /* ===== 签名区（湘雅样式：姓名左+签名图右并排，记录时间已在标题行，签名区不再印日期） ===== */
   .cr-signers-block {
     display: flex;
     justify-content: flex-end;
@@ -812,7 +816,7 @@ const COURSE_RECORD_STYLES = `
  * 查看 / 打印 / 导出图片 三态共用
  */
 export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): string {
-  const { notes, patient, hospitalName, hospitalEnName, emblemUrl, pageNumber = 1 } = params;
+  const { notes, patient, hospitalName, hospitalEnName, emblemUrl, stampUrl = '', pageNumber = 1 } = params;
 
   const ward = resolveWard((patient as any)?.ward, patient?.department);
   const dept = normalizeDepartmentName(patient?.department || '');
@@ -828,9 +832,10 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
 <!DOCTYPE html>
 <html><head><meta charset="utf-8">
 <title>病程记录</title>
-<style>${EMR_HEADER_CSS}${COURSE_RECORD_STYLES}${getPrintSignBlockCss()}</style>
+<style>${EMR_HEADER_CSS}${REPEAT_HEADER_CSS}${COURSE_RECORD_STYLES}${getPrintSignBlockCss()}</style>
 </head><body>
   <div class="cr-page">
+    <table class="print-repeat-table"><thead><tr><td class="print-repeat-head">
     <!-- 表头直接复用「首次病程记录」的 print-letterhead + print-info-bar，保证与其它子目录完全一致 -->
     <div class="print-letterhead">
       ${buildPrintHeaderHtml({
@@ -859,11 +864,13 @@ export function buildCourseRecordHtml(params: BuildCourseRecordHtmlParams): stri
         { label: '出院日期', value: formatCourseDate(String((patient as any)?.dischargeDate || '')) },
       ], 6)}
     </div>
+    </td></tr></thead><tbody><tr><td class="print-repeat-body">
 
     <!-- 正文 -->
     <div class="cr-body">
       ${notesHtml}
     </div>
+    </td></tr></tbody></table>
   </div>
 </body></html>
   `;
@@ -897,6 +904,8 @@ export default function CourseRecordPage() {
     return new URL(nailongEmblem, window.location.href).href;
   }, []);
 
+  const stampUrl = '';
+
   const [viewHeight, setViewHeight] = useState(1123);
   // 构建查看模式 HTML（同一套渲染函数）
   const viewHtml = useMemo(() => {
@@ -906,9 +915,10 @@ export default function CourseRecordPage() {
       hospitalName: hName,
       hospitalEnName: hEn,
       emblemUrl,
+      stampUrl,
       pageNumber: 1,
     });
-  }, [notes, patient, hName, hEn, emblemUrl]);
+  }, [notes, patient, hName, hEn, emblemUrl, stampUrl]);
 
   const handleEditNote = (note: UnifiedCourseNote) => {
     setEditingNoteId(note.id);
@@ -941,6 +951,7 @@ export default function CourseRecordPage() {
       hospitalName: hName,
       hospitalEnName: hEn,
       emblemUrl,
+      stampUrl,
     });
     printDocument(html, '病程记录');
   };
@@ -957,6 +968,7 @@ export default function CourseRecordPage() {
       hospitalName: hName,
       hospitalEnName: hEn,
       emblemUrl,
+      stampUrl,
     });
     const iframe = document.createElement('iframe');
     iframe.style.cssText =

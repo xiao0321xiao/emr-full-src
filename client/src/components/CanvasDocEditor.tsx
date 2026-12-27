@@ -564,34 +564,6 @@ export function readIndentMarker(html: string): Record<string, number | { p: num
   }
 }
 
-/* 同意书正文里被误输入的两句：只在渲染/打开时清掉，不改动其它任何文字 */
-const cleanAccidentalText = (input: string): string => String(input || '')
-  .replace(/经慎重考虑，\s*我不同意/g, '经慎重考虑，')
-  .replace(/人体废弃物\s*由医院处置/g, '人体废弃物');
-
-/** 递归清理内核原生数据里的误输入文字 */
-function cleanAccidentalElements(list: any[]): boolean {
-  let changed = false;
-  for (const el of list || []) {
-    if (!el) continue;
-    if (Array.isArray(el.trList)) {
-      for (const tr of el.trList) {
-        for (const td of tr.tdList || []) {
-          if (Array.isArray(td.value) && cleanAccidentalElements(td.value)) changed = true;
-          if (Array.isArray(td.valueList) && cleanAccidentalElements(td.valueList)) changed = true;
-        }
-      }
-      continue;
-    }
-    if (Array.isArray(el.valueList) && cleanAccidentalElements(el.valueList)) changed = true;
-    if (typeof el.value === 'string' && el.value) {
-      const next = cleanAccidentalText(el.value);
-      if (next !== el.value) { el.value = next; changed = true; }
-    }
-  }
-  return changed;
-}
-
 export function applyIndentMarker(cmd: any, html: string): void {
   const map = readIndentMarker(html);
   if (!map || !cmd) return;
@@ -947,20 +919,7 @@ function replaceControlTokens(instance: Editor) {
         changed = true;
         continue;
       }
-      if (el.type === ElementType.CONTROL) {
-        /* 老文书里的单位类控件 value 为空时，内核会把它渲染成 {undefinedcm}；
-           统一补零宽字符，回到“空白元素框 + 单位”的初始状态 */
-        if (el.control) {
-          const raw = el.control.value;
-          const empty = raw === null || raw === undefined || raw === ''
-            || (Array.isArray(raw) && raw.length === 0);
-          if (empty) {
-            el.control.value = '\u200B';
-            changed = true;
-          }
-        }
-        continue;
-      }
+      if (el.type === ElementType.CONTROL) continue;
       /* 行宽不足时 canvas 会把一段文字在换行处拆成两个元素，占位符可能被拦腰截断
          （例如一行结尾只剩 "@@DEPT@"，下一行开头是 "@"）。先把被拆开的相邻文本合并再匹配。 */
       let text = String(el.value || '');
@@ -1045,52 +1004,6 @@ function replaceControlTokens(instance: Editor) {
   return changed;
 }
 
-/** 文书里剩下的单个空心方框（□ / ☐ / ▢）统一换成编辑器原生复选框：
-    点击即打勾、再点取消，打印和导出图片都带勾，与工具栏「插入复选框」完全同一种元素。 */
-function convertSquaresToCheckbox(instance: Editor): boolean {
-  let changed = false;
-  const data = instance.command.getValue().data;
-  const walk = (list: any[]) => {
-    for (let i = 0; i < list.length; i += 1) {
-      const el: any = list[i];
-      if (!el) continue;
-      if (Array.isArray(el.trList)) {
-        for (const tr of el.trList) {
-          for (const td of tr.tdList || []) {
-            if (Array.isArray(td.valueList)) walk(td.valueList);
-          }
-        }
-        continue;
-      }
-      if (Array.isArray(el.valueList)) {
-        walk(el.valueList);
-        continue;
-      }
-      /* 只处理纯文本元素，控件/图片/表格/已有复选框一律跳过 */
-      if (el.type && el.type !== ElementType.TEXT) continue;
-      const text = String(el.value || '');
-      if (!/[□☐▢]/.test(text)) continue;
-      const parts = text.split(/([□☐▢])/);
-      const repl: any[] = [];
-      for (const part of parts) {
-        if (!part) continue;
-        if (/^[□☐▢]$/.test(part)) {
-          repl.push({ value: '', type: ElementType.CHECKBOX, checkbox: { value: false } });
-        } else {
-          repl.push({ ...el, value: part });
-        }
-      }
-      if (!repl.length) continue;
-      list.splice(i, 1, ...repl);
-      i += repl.length - 1;
-      changed = true;
-    }
-  };
-  walk(data.main || []);
-  if (changed) instance.command.executeSetValue({ main: data.main });
-  return changed;
-}
-
 /** 诊断证明公章：canvas-editor 不支持 HTML 绝对定位，改用图片浮动到日期文字中心。 */
 function floatHospitalStamp(instance: Editor) {
   let tries = 0;
@@ -1130,8 +1043,6 @@ function injectMeasureControls(instance: Editor) {
     tries += 1;
     try {
       const changed = replaceControlTokens(instance);
-      /* 单个 □ / ☐ 小方框同样换成原生可勾选复选框（点一下打勾，再点取消） */
-      convertSquaresToCheckbox(instance);
       if (!changed && tries < 12) window.setTimeout(run, 120);
     } catch (err) {
       if (tries < 12) window.setTimeout(run, 150);
@@ -1443,7 +1354,7 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
     if (!instance || !ready || !value) return;
     if (value === lastHtmlRef.current) return;
     lastHtmlRef.current = value;
-    const htmlValue = cleanAccidentalText(value);
+    const htmlValue = value;
     /* 最高优先：存盘时附带的内核原生数据（CDEJSON）。按它还原是逐元素的，缩进、空行、
        字号、控件全部原样，不再经过“HTML 导出→重新折行→按段号补缩进”这一步近似还原。 */
     const snapshot = readCdeJson(htmlValue);
@@ -1453,9 +1364,7 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
         const main = snapshot.main as any[];
         darkenInk(main);
         normalizeHeaderImage(main);
-        if (cleanAccidentalElements(main)) {
-          instance.command.executeSetValue({ main });
-        }
+        instance.command.executeSetValue({ main });
         instance.command.executePageMode(PageMode.PAGING);
         if (htmlValue.includes('hospital-stamp')) floatHospitalStamp(instance);
         ok = true;
@@ -1629,25 +1538,6 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
     if (scrollRef.current) ro.observe(scrollRef.current);
     return () => ro.disconnect();
   }, [ready]);
-
-  /* 窗口态（非全屏）画布比 A4 窄时，内核把缩放后的纸面贴在滚动区左侧。
-     按“可视宽度 − 纸面实际宽度”动态补左右内边距，让纸张始终落在编辑区正中。 */
-  useEffect(() => {
-    if (!ready) return;
-    const sc = scrollRef.current;
-    if (!sc) return;
-    const centerPaper = () => {
-      const pageWidth = 794 * (zoomRef.current / 100);
-      const free = sc.clientWidth - pageWidth - 16;
-      const gap = free > 0 ? Math.floor(free / 2) : 0;
-      sc.style.paddingLeft = `${gap + 8}px`;
-      sc.style.paddingRight = `${gap + 8}px`;
-    };
-    centerPaper();
-    const ro = new ResizeObserver(centerPaper);
-    ro.observe(sc);
-    return () => ro.disconnect();
-  }, [ready, zoom]);
 
   useEffect(() => {
     if (!ready) return;
@@ -2056,6 +1946,62 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
       }
       window.setTimeout(() => frame.remove(), 30000);
     }, 450);
+  };
+
+  const downloadAllPreviewImages = async () => {
+    const images = previewImages;
+    if (!images.length) {
+      toast.error('没有可下载的页面图片');
+      return;
+    }
+    const baseName = (docName || '文书').replace(/[\\/:*?"<>|]/g, '_');
+    /* 只有 1 页：直接导出这张图片；2 页及以上：打包成一个 ZIP。
+       逐张连续触发下载会被浏览器只放行第一张，第二张起被静默拦截。 */
+    if (images.length === 1) {
+      const link = document.createElement('a');
+      link.href = images[0];
+      link.download = `${baseName}.jpg`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      toast.success('已下载图片');
+      return;
+    }
+    try {
+      const JSZipModule = await import('jszip');
+      const JSZipCtor = (JSZipModule as unknown as { default?: typeof import('jszip') }).default || JSZipModule;
+      const zip = new (JSZipCtor as unknown as typeof import('jszip'))();
+      images.forEach((src, idx) => {
+        const raw = typeof src === 'string' ? src : '';
+        const comma = raw.indexOf(',');
+        const meta = comma >= 0 ? raw.slice(0, comma) : '';
+        const pure = comma >= 0 ? raw.slice(comma + 1) : raw;
+        const ext = /png/i.test(meta) ? 'png' : 'jpg';
+        if (pure) zip.file(`${baseName}_第${idx + 1}页.${ext}`, pure, { base64: true });
+      });
+      const blob = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `${baseName}_全部图片.zip`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      window.setTimeout(() => URL.revokeObjectURL(url), 8000);
+      toast.success(`已打包 ${images.length} 张图片，请到下载目录查看`);
+    } catch {
+      images.forEach((src, idx) => {
+        window.setTimeout(() => {
+          const link = document.createElement('a');
+          link.href = src;
+          link.download = `${baseName}_第${idx + 1}页.jpg`;
+          document.body.appendChild(link);
+          link.click();
+          document.body.removeChild(link);
+        }, idx * 900);
+      });
+      toast.message('已逐张下载，如浏览器提示“是否允许下载多个文件”，请选择允许');
+    }
   };
 
   const openPrintPreview = async () => {
@@ -2769,7 +2715,9 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
         }, 420);
       } else {
         if (wrap) {
-          wrap.style.width = '794px';
+          /* 单页：容器宽度贴合纸张实际宽度（随缩放变化），由 CSS margin:0 auto 居中；
+             容器比纸张窄时自动横向滚动，纸张不会被裁掉左侧 */
+          wrap.style.width = 'fit-content';
           wrap.setAttribute('data-layout', mode);
         }
         if (mode === 'continuity') {
@@ -3163,16 +3111,7 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '10px 14px', borderBottom: '1px solid #e2e8f0' }}>
               <span style={{ fontSize: 13, fontWeight: 600, color: '#111827' }}>打印预览 · 共 {previewImages.length} 页</span>
               <div style={{ display: 'flex', gap: 8 }}>
-                <button type="button" onClick={() => {
-                  previewImages.forEach((src, idx) => {
-                    const a = document.createElement('a');
-                    a.href = src;
-                    a.download = `${(docName || '文书').replace(/[\\/:*?"<>|]/g, '_')}_第${idx + 1}页.jpg`;
-                    document.body.appendChild(a);
-                    a.click();
-                    document.body.removeChild(a);
-                  });
-                }} style={{ height: 28, padding: '0 12px', borderRadius: 6, border: '1px solid #d5dce8', background: '#fff', cursor: 'pointer', fontSize: 12 }}>下载全部图片</button>
+                <button type="button" onClick={() => { void downloadAllPreviewImages(); }} style={{ height: 28, padding: '0 12px', borderRadius: 6, border: '1px solid #d5dce8', background: '#fff', cursor: 'pointer', fontSize: 12 }}>下载全部图片</button>
                 <button type="button" onClick={() => setPreviewOpen(false)} style={{ height: 28, padding: '0 12px', borderRadius: 6, border: '1px solid #d5dce8', background: '#fff', cursor: 'pointer', fontSize: 12 }}>关闭</button>
                 <button type="button" onClick={() => { printImages(previewImages); setPreviewOpen(false); }} style={{ height: 28, padding: '0 14px', borderRadius: 6, border: '1px solid #1d4ed8', background: '#1d4ed8', color: '#fff', cursor: 'pointer', fontSize: 12 }}>打印</button>
               </div>

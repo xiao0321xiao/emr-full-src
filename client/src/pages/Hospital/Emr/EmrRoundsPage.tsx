@@ -46,6 +46,7 @@ import {
   buildPrintSignatureBlockMulti,
   buildPrintInfoBar,
   escapePrintHtml,
+  REPEAT_HEADER_CSS,
 } from './utils/print-utils';
 import {
   EmrDocumentHeader,
@@ -55,9 +56,7 @@ import {
 import * as hisApi from '@client/src/api/his';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
-import { formatCnDateTimeFull, formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';import { showConfirm } from '@lark-apaas/client-toolkit';
-import { Image } from '@client/src/components/ui/image';
-
+import { formatCnDateTimeFull, formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
 
 
 interface RoundsRecord {
@@ -164,7 +163,7 @@ function RoundsSignatureBlock({ doctors, dateValue }: { doctors: string[]; dateV
                   {idx > 0 && <span style={{ margin: '0 2px', color: '#000' }}>/</span>}
                   <span>{name}</span>
                   {img && (
-                    <Image
+                    <img
                       src={img}
                       alt={`${name}签名`}
                       style={{ height: 32, width: 'auto', maxWidth: 92, objectFit: 'contain', background: 'transparent' }}
@@ -484,8 +483,8 @@ export default function EmrRoundsPage() {
   };
 
   /* 单条删除：查房记录可逐条删除 */
-  const handleDeleteRecord = async (record: RoundsRecord) => {
-    if (!await showConfirm(`确定删除这条${record.level}查房记录（${formatDateTime(record.date)}）吗？删除后不可恢复。`)) return;
+  const handleDeleteRecord = (record: RoundsRecord) => {
+    if (!window.confirm(`确定删除这条${record.level}查房记录（${formatDateTime(record.date)}）吗？删除后不可恢复。`)) return;
     setRecords((prev) => prev.filter((r) => r.id !== record.id));
     if (!record.id.startsWith('R-') && patient?.inpatientNo) {
       hisApi.deleteProgressNote(record.id).catch((err) => {
@@ -546,6 +545,7 @@ export default function EmrRoundsPage() {
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${EMR_HEADER_CSS}
+  ${REPEAT_HEADER_CSS}
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; }
   .print-title { color: #1e293b; }
   .print-patient-bar { display: block; font-size: 13px; color: #000; padding: 4px 0; line-height: 1.8; font-family: "SimSun", "宋体", serif; }
@@ -564,13 +564,13 @@ export default function EmrRoundsPage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
+  <table class="print-repeat-table"><thead><tr><td class="print-repeat-head">
   <div class="print-letterhead">
     ${buildPrintHeaderHtml({
       emblemUrl,
       hospitalName: hName,
       hospitalEn: hEn,
       title: '上级医师查房记录',
-      showDivider: false,
       cnFontSize: 22,
       enFontSize: 11,
       titleFontSize: 22,
@@ -590,7 +590,9 @@ export default function EmrRoundsPage() {
       { label: '入院日期', value: admitDateStr || '' },
     ])}
   </div>
+  </td></tr></thead><tbody><tr><td class="print-repeat-body">
   <div class="print-body">${recordsHtml}</div>
+  </td></tr></tbody></table>
 </body></html>
     `;
   };

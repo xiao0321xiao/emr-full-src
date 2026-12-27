@@ -83,6 +83,11 @@ export default function DischargePage() {
   const [selectedInpatient, setSelectedInpatient] = useState<HisInpatient | null>(null);
   const [dischargeDiagnosis, setDischargeDiagnosis] = useState('');
   const [dischargeCondition, setDischargeCondition] = useState('好转');
+  const [dischargeDate, setDischargeDate] = useState(() => {
+    const d = new Date();
+    const pad = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  });
   const [dischargeWay, setDischargeWay] = useState('步行');
   const [dischargeMeds, setDischargeMeds] = useState<DischargeMedItem[]>([]);
   const [dischargeOrder, setDischargeOrder] = useState('');
@@ -231,7 +236,7 @@ export default function DischargePage() {
     try {
       setSubmitting(true);
       setError('');
-      const today = new Date().toISOString();
+      const today = dischargeDate ? new Date(dischargeDate).toISOString() : new Date().toISOString();
       const medText = getDischargeMedicationsText();
       const data: DischargeRequest = {
          dischargeDiagnosis: dischargeDiagnosis || undefined,
@@ -425,8 +430,8 @@ export default function DischargePage() {
                 />
               </div>
 
-              {/* 出院转归 + 出院方式 + 随诊科室 */}
-               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {/* 出院转归 + 出院日期 + 出院方式 + 随诊科室 */}
+               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                  <div className="space-y-1.5">
                    <Label className="text-sm font-medium text-slate-700">出院转归</Label>
                    <Select value={dischargeCondition} onValueChange={setDischargeCondition}>
@@ -439,6 +444,15 @@ export default function DischargePage() {
                        ))}
                      </SelectContent>
                    </Select>
+                 </div>
+                 <div className="space-y-1.5">
+                   <Label className="text-sm font-medium text-slate-700">出院日期</Label>
+                   <Input
+                     type="datetime-local"
+                     value={dischargeDate}
+                     onChange={(e) => setDischargeDate(e.target.value)}
+                     className="h-9"
+                   />
                  </div>
                  <div className="space-y-1.5">
                    <Label className="text-sm font-medium text-slate-700">出院方式</Label>

@@ -18,7 +18,16 @@ function getSystemDark(): boolean {
   return window.matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
+/* 医院系统固定浅色：平板/手机 WebView 会把系统深色透传进来，
+   曾导致平板端整站变黑。这里一律强制浅色，忽略本地残留的 dark/system 设置。 */
+const FORCE_LIGHT = true;
+
 function applyTheme(mode: ThemeMode): boolean {
+  if (FORCE_LIGHT) {
+    document.documentElement.classList.remove('dark');
+    document.documentElement.style.colorScheme = 'light';
+    return false;
+  }
   const isDark = mode === 'dark' || (mode === 'system' && getSystemDark());
   if (isDark) {
     document.documentElement.classList.add('dark');
@@ -31,18 +40,13 @@ function applyTheme(mode: ThemeMode): boolean {
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
   const [mode, setModeState] = useState<ThemeMode>(() => {
     if (typeof window === 'undefined') return 'light';
+    /* 固定浅色：不再读取本地保存的 dark/system，避免平板沿用旧设置整站变黑 */
+    if (FORCE_LIGHT) return 'light';
     const saved = localStorage.getItem(STORAGE_KEY) as ThemeMode | null;
-    /* 平板 WebView 的系统主题常为深色，默认跟随系统会让整站变黑；
-       医院系统统一浅色，只有用户显式选过深色才用深色。 */
     return saved || 'light';
   });
 
-  const [isDark, setIsDark] = useState<boolean>(() => {
-    if (typeof window === 'undefined') return false;
-    const saved = localStorage.getItem(STORAGE_KEY) as ThemeMode | null;
-    const m = saved || 'light';
-    return m === 'dark' || (m === 'system' && getSystemDark());
-  });
+  const [isDark, setIsDark] = useState<boolean>(false);
 
   useEffect(() => {
     const dark = applyTheme(mode);
@@ -66,10 +70,18 @@ export function ThemeProvider({ children }: { children: React.ReactNode }) {
   }, [mode]);
 
   const setMode = (newMode: ThemeMode) => {
+    if (FORCE_LIGHT) {
+      setModeState('light');
+      return;
+    }
     setModeState(newMode);
   };
 
   const toggle = () => {
+    if (FORCE_LIGHT) {
+      setModeState('light');
+      return;
+    }
     setModeState(isDark ? 'light' : 'dark');
   };
 

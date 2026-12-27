@@ -15,8 +15,7 @@ import { calculateScore } from '@client/src/utils/scoring';
 import { evaluateReliability } from '@client/src/utils/reliability';
 import { ensureScaleWithQuestions } from '@client/src/utils/scale-generic-template';
 import { InfoForm, type UserInfo } from '../Assessment/InfoForm';
-import { QuizView } from '../Assessment/QuizView';import { Image } from '@client/src/components/ui/image';
-
+import { QuizView } from '../Assessment/QuizView';
 
 type Phase = 'intro' | 'info' | 'quiz' | 'scale-complete' | 'all-done' | 'submitting' | 'error';
 
@@ -570,17 +569,15 @@ const ClinicAssessmentTaskInner: React.FC = () => {
   const submittingRef = useRef(false);
   /* 正在作答的量表快照：待答清单会随「已完成」刷新变短，currentScale 可能瞬间为 undefined */
   const activeScaleRef = useRef<ScaleConfig | null>(null);
+  useEffect(() => {
+    if (currentScale) activeScaleRef.current = currentScale;
+  }, [currentScale]);
 
   // 当前量表的答案与时间戳（关键：必须由父组件维护并传入 QuizView）
   const [answers, setAnswers] = useState<number[]>([]);
   const [answerTimestamps, setAnswerTimestamps] = useState<number[]>([]);
 
   const currentScale = validScales[currentIndex];
-  /* 该 effect 必须放在 currentScale 声明之后：
-     依赖数组在渲染期求值，写在声明前会触发 TDZ（Cannot access 'x' before initialization）。 */
-  useEffect(() => {
-    if (currentScale) activeScaleRef.current = currentScale;
-  }, [currentScale]);
   const isLast = currentIndex === validScales.length - 1;
   const totalScales = pendingScaleItems.length;
 
@@ -1089,7 +1086,7 @@ const ClinicAssessmentTaskInner: React.FC = () => {
         {phase === 'intro' && (
           <div>
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '8px 2px 12px', borderBottom: '1px solid #eef2f7', marginBottom: 14 }}>
-              <Image src={nailongEmblem} alt="院徽" style={{ width: 58, height: 58, objectFit: 'contain', borderRadius: '50%', flexShrink: 0 }} />
+              <img src={nailongEmblem} alt="院徽" style={{ width: 58, height: 58, objectFit: 'contain', borderRadius: '50%', flexShrink: 0 }} />
               <div style={{ minWidth: 0 }}>
                 <div style={{ fontSize: 22, fontWeight: 800, color: '#1a202c', letterSpacing: '2px', lineHeight: 1.25, whiteSpace: 'nowrap' }}>奶龙国奶蛙市第一人民医院</div>
                 <div style={{ fontSize: 9, color: '#4a5568', fontFamily: 'Georgia, serif', letterSpacing: '1.6px', lineHeight: 1.3, marginTop: 2, whiteSpace: 'nowrap' }}>NAILONGGUO NAIWA CITY FIRST PEOPLE&apos;S HOSPITAL</div>

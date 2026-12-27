@@ -75,7 +75,7 @@ const AWARD_CSS = `
 .aw-name{display:inline-block;min-width:50mm;padding:0 2mm .8mm;border-bottom:.4mm solid #7A3000;text-align:center;font-size:6mm;font-weight:700;color:#3A0C00;}
 .aw-suffix{margin-left:2mm;font-size:5.6mm;}
 .aw-para{margin-top:3.2mm;font-size:5.2mm;line-height:1.75;text-align:justify;text-indent:2em;}
-.aw-honor{margin:2.4mm 0 1.6mm;text-align:center;font-family:"SimHei","黑体",sans-serif;font-weight:700;color:#E10012;line-height:1.08;letter-spacing:.16em;}
+.aw-honor{margin:2.4mm 0 1.6mm;text-align:center;font-family:"SimHei","黑体",sans-serif;font-weight:700;color:#E10012;line-height:1.08;letter-spacing:.16em;padding-left:.16em;}
 .aw-foot{display:block;margin-top:auto;padding-right:1mm;}
 .aw-cheer{margin:2.4mm 0 0 7mm;font-size:5.2mm;line-height:1.6;}
 .aw-sign{width:92mm;margin-left:auto;text-align:right;}

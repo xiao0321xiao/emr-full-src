@@ -17,32 +17,10 @@ import { resolveOrderPrice } from './order-pricing';
 const AI_CATEGORY_TO_ORDER_TYPE: Record<string, string> = {
   药物治疗: '药品',
   护理常规: '护理',
-  护理: '护理',
   饮食: '饮食',
   检查化验: '检查',
-  检查: '检查',
-  检验: '检验',
-  化验: '检验',
-  量表: '量表',
-  心理量表: '量表',
-  心理测评: '量表',
   手术相关: '手术',
-  手术: '手术',
-  术前准备: '手术',
-  监护: '监护',
-  治疗: '治疗',
   其他: '其他',
-};
-
-/** 「检查化验」这一类里同时混着检查、检验和心理量表：按项目名细分，避免量表被标成药品 */
-export const classifyAiOrderType = (category: string, content: string): string => {
-  const mapped = AI_CATEGORY_TO_ORDER_TYPE[String(category || '').trim()];
-  if (mapped && mapped !== '检查') return mapped;
-  const text = String(content || '');
-  if (/量表|问卷|自评|他评|测评|心理测查|评定表|筛查表/.test(text)) return '量表';
-  if (/血|尿|便|粪|痰|生化|常规|培养|涂片|抗体|抗原|免疫|凝血|肝肾功|电解质|血糖|血脂|甲功|激素|微生物|PCR/.test(text)) return '检验';
-  if (/CT|核磁|MRI|B超|彩超|超声|X线|胸片|DR|心电|脑电|肌电|内镜|胃镜|肠镜|造影|影像|放射|X光/.test(text)) return '检查';
-  return mapped || '其他';
 };
 
 interface Amount {
@@ -95,26 +73,6 @@ function fmt(value: number, base: string): string {
 }
 
 const FREQ_KNOWN = /每日[一二三四1-4]次|每日一次|每日二次|每日三次|每日四次|每晚|睡前|qhs|qd|bid|tid|qid|每[0-9]+小时|每[一二三四]?[0-9]*小时|必要时|prn|每周|顿服|一次|持续|st\.?|qn|q8h|q12h|q6h|静脉滴注|静滴|静注|肌注|皮下/i;
-
-/** 每日给药次数对应的标准频次写法（与药品库默认频次同一格式） */
-const FREQ_BY_TIMES: Record<number, string> = {
-  1: '每日1次(QD)',
-  2: '每日2次(BID)',
-  3: '每日3次(TID)',
-  4: '每日4次(QID)',
-};
-
-/** 模型常把频次写成纯数字（1/2/3/4 或 一/二/三/四，可能带「次」「每日」前缀），
- *  这里按每日给药次数还原成标准写法，避免被当成无法识别而回落到药品库默认值。 */
-function freqFromTimes(raw: string): string | null {
-  const s = String(raw || '').trim().replace(/[（(].*?[)）]/g, '').replace(/\s+/g, '');
-  if (!s) return null;
-  const m = s.match(/^(?:每(?:日|天)|一(?:日|天)|1日)?([1-4一二三四])(?:次)?(?:\/(?:日|天|d))?$/i);
-  if (!m) return null;
-  const cn: Record<string, number> = { 一: 1, 二: 2, 三: 3, 四: 4 };
-  const n = cn[m[1]] ?? Number(m[1]);
-  return FREQ_BY_TIMES[n] || null;
-}
 
 const SALT_PREFIX = /^(盐酸|硫酸|枸橼酸|马来酸|琥珀酸|氢溴酸|醋酸|甲磺酸|富马酸|苯磺酸|酒石酸|葡萄糖酸|乳酸|氯化|碳酸)/;
 const FORM_SUFFIX = /(缓释片|控释片|分散片|肠溶片|薄膜衣片|片|胶囊|注射液|注射剂|颗粒|口服液|糖浆|乳膏|凝胶|喷雾剂|滴剂|贴剂|栓|混悬液|滴眼液)$/;
@@ -219,7 +177,7 @@ export function pickSpecByDose<T extends { strength: string }>(items: T[], dosag
 }
 
 export function normalizeAiDrugSuggestion(s: AiOrderSuggestion): AiOrderSuggestion {
-  const orderType = classifyAiOrderType(s.category, s.content);
+  const orderType = AI_CATEGORY_TO_ORDER_TYPE[s.category] || '其他';
   const price = resolveOrderPrice(s.content, orderType, s.price);
   if (s.category !== '药物治疗') {
     return { ...s, price };
@@ -275,16 +233,11 @@ export function normalizeAiDrugSuggestion(s: AiOrderSuggestion): AiOrderSuggesti
       frequency = drug.defaultFrequency;
       notes.push(`AI 未给频次，已按药品库默认频次补为 ${frequency}`);
     }
-  } else {
-    const byTimes = freqFromTimes(frequency);
-    if (byTimes) {
-      frequency = byTimes;
-    } else if (!FREQ_KNOWN.test(frequency)) {
-      const fallback = drug.defaultFrequency;
-      if (fallback) {
-        notes.push(`频次「${s.frequency}」无法识别，已按药品库默认频次改为 ${fallback}`);
-        frequency = fallback;
-      }
+  } else if (!FREQ_KNOWN.test(frequency)) {
+    const fallback = drug.defaultFrequency;
+    if (fallback) {
+      notes.push(`频次「${s.frequency}」无法识别，已按药品库默认频次改为 ${fallback}`);
+      frequency = fallback;
     }
   }
 

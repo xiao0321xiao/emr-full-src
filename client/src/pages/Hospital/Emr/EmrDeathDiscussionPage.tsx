@@ -27,12 +27,13 @@ import { type Patient } from '@client/src/data/patients';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
 import { EmrDocumentHeader, EmrSignatureBlock, formatDateTime, getTodayDateString } from './components/EmrDocumentHeader';
 import { formatAge } from '@shared/utils/age';
-import { printDocument } from './utils/print-utils';
+import { printDocument, buildEmrLetterhead, EMR_LETTERHEAD_CSS } from './utils/print-utils';
 import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
 import { Image } from '@client/src/components/ui/image';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { useEmrPatientSafe } from './EmrPatientContext';
+import { EMR_HEADER_CSS } from '@client/src/utils/print-header';
 
 interface DiscussionRecord {
   id: string;
@@ -267,14 +268,7 @@ export default function EmrDeathDiscussionPage() {
 <style>
 @page { size: A4 portrait; margin: 15mm; }
 body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8; color: #000; margin: 0; padding: 0; }
-.std-head { text-align: center; }
-.std-hospital { display: flex; align-items: center; justify-content: center; gap: 10px; }
-.print-emblem { width: 56px; height: 56px; border-radius: 50%; object-fit: cover; }
-.std-hname { font-size: 26px; font-weight: bold; color: #1a365d; line-height: 1.2; }
-.std-hen { font-size: 10px; color: #64748b; letter-spacing: 0.2em; margin-top: 2px; font-family: Georgia, serif; }
-.std-title { font-size: 22px; font-weight: bold; color: #1e293b; margin: 8px 0 10px 0; letter-spacing: 0.15em; }
-.std-info { text-align: left; font-size: 12.5px; line-height: 1.95; color: #000; border-top: 1px solid #000; border-bottom: 1px solid #000; padding: 3px 0; margin-bottom: 14px; }
-.std-info > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+${EMR_HEADER_CSS}${EMR_LETTERHEAD_CSS}
 .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
 .print-sign-block { width: 298px; margin-left: auto; margin-top: 18px; font-family: "SimSun", "宋体", serif; font-size: 14px; color: #000; }
 .print-sign-row { display: flex; align-items: flex-end; gap: 8px; }
@@ -286,20 +280,16 @@ body { font-family: "SimSun", "宋体", serif; font-size: 14px; line-height: 1.8
 img { max-width: 100%; }
 </style></head><body>
 <div class="a4-page">
-  <div class="std-head">
-    <div class="std-hospital">
-      <img src="${emblemUrl}" class="print-emblem" alt="院徽" />
-      <div>
-        <div class="std-hname">${hospitalName}</div>
-        <div class="std-hen">${hospitalEnName}</div>
-      </div>
-    </div>
-    <div class="std-title">死亡病例讨论记录</div>
-    <div class="std-info">
-      <div>姓名：${escapeHtml(patientName)}　性别：${escapeHtml(patient?.gender || '')}　年龄：${formatAge(patient?.age)}　科别：${escapeHtml(deptName)}　病区：${escapeHtml(wardName)}　床号：${escapeHtml(patient?.bedNo || '')}</div>
-      <div>住院号：${escapeHtml(patient?.patientNo || '')}　入院日期：${escapeHtml(admissionDate)}　出院日期：${escapeHtml(dischargeDate)}</div>
-    </div>
-  </div>
+  ${buildEmrLetterhead({
+    emblemUrl,
+    hospitalName,
+    hospitalEn: hospitalEnName,
+    title: '死亡病例讨论记录',
+    patient,
+    extraItems: [
+      { label: '出院日期', value: dischargeDate || '' },
+    ],
+  })}
   <div class="print-body">
     ${recordsHtml}
   </div>
@@ -309,7 +299,7 @@ img { max-width: 100%; }
       <div class="print-sign-value">${signingDoctor || ''}${signImg ? `<img src="${signImg}" alt="主持人签名" />` : ''}</div>
     </div>
     <div class="print-sign-row">
-      <span class="print-sign-label">日　　　期：</span>
+      <span class="print-sign-label">日　　期：</span>
       <div class="print-sign-value">${dateStr}</div>
     </div>
   </div>
@@ -661,7 +651,7 @@ img { max-width: 100%; }
               </div>
             </div>
             <div className="print-sign-row">
-              <span className="print-sign-label">日　　　期：</span>
+              <span className="print-sign-label">日　　期：</span>
               <div className="print-sign-value">{getTodayDateString()}</div>
             </div>
           </div>

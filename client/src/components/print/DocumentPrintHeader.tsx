@@ -88,7 +88,7 @@ export function DocumentPrintHeader({
           width: 'calc(100% - 120px)',
           maxWidth: '540px',
           height: 'auto',
-          aspectRatio: '689 / 85',
+          aspectRatio: '814 / 104',
           objectFit: 'contain',
           margin: '0 auto',
         }}
@@ -113,9 +113,10 @@ export function DocumentPrintHeader({
           className="doc-header-divider"
           style={{
             width: '100%',
-            height: 2,
+            height: 0,
+            lineHeight: 0,
             margin: '12px 0 0',
-            background: '#1f2937',
+            borderBottom: '2px solid #1f2937',
             display: 'block',
           }}
         />
@@ -155,12 +156,12 @@ export function buildDocumentHeaderHtml(
 
   return `
 <div class="${cls} is-ready" style="width:100%;display:block;visibility:visible;opacity:1;" data-emblem-mode="${emblemMode}" data-name-row-scale="${nameRowScale}" data-measured="true">
-  <img src="${hospitalHeaderImg}" alt="医院院徽与院名" style="display:block;width:calc(100% - 120px);max-width:540px;height:auto;aspect-ratio:689/85;object-fit:contain;margin:0 auto;" />
+  <img src="${hospitalHeaderImg}" alt="医院院徽与院名" style="display:block;width:calc(100% - 120px);max-width:540px;height:auto;aspect-ratio:814/104;object-fit:contain;margin:0 auto;" />
   <div class="doc-record-title-wrap">
     <div class="doc-record-title" data-role="cn-title">${title}</div>
     ${titleEnHtml}
   </div>
-  ${showDivider ? `<div class="doc-header-divider" style="width:100%;height:2px;margin:12px 0 0;background:#1f2937;display:block;"></div>` : ''}
+  ${showDivider ? `<div class="doc-header-divider" style="width:100%;height:0;line-height:0;margin:12px 0 0;border-bottom:2px solid #1f2937;display:block;"></div>` : ''}
 </div>`;
 }
 

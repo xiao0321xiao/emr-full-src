@@ -23,7 +23,7 @@ import { DatePicker } from '@client/src/components/ui/date-picker';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@client/src/components/ui/select';
 import { SignatureSelect } from '@client/src/components/SignatureSelect';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import { printDocument } from './utils/print-utils';
+import { printDocument, buildPrintInfoBar, EMR_LETTERHEAD_CSS } from './utils/print-utils';
 import { Image } from '@client/src/components/ui/image';
 import PatientSelect from '@client/src/components/PatientSelect';
 import AiDocWriterPanel from '@client/src/components/emr/AiDocWriterPanel';
@@ -265,11 +265,8 @@ export default function EmrInpatientRecordPage() {
 <style>
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
-  ${EMR_HEADER_CSS}
-  .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; }
+  ${EMR_HEADER_CSS}${EMR_LETTERHEAD_CSS}
   .print-title { color: #1e293b; }
-  .print-patient-bar { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #1e293b; padding: 2px 0; line-height: 1.6; }
-  .print-patient-bar span { white-space: nowrap; font-size: 12px; }
   .print-body { font-size: 14px; line-height: 1.8; color: #1a202c; }
   .print-pre { white-space: pre-wrap; word-wrap: break-word; font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; }
   .print-empty { text-align: center; color: #94a3b8; padding: 40px 0; }
@@ -289,19 +286,17 @@ export default function EmrInpatientRecordPage() {
       hospitalName: hName,
       hospitalEn: hEn,
       title: '住院病历首页',
-      showDivider: false,
-      cnFontSize: 22,
-      enFontSize: 11,
-      titleFontSize: 22,
-      cnLetterSpacing: '2px',
-      enLetterSpacing: '0.5px',
-      titleLetterSpacing: '0.15em',
-      nameBlockWidthRatio: 0.8,
     })}
-    <div class="print-patient-bar">
-      <span>姓名：${esc(patient?.name || '')}　性别：${esc(patient?.gender || '')}　年龄：${formatAge(patient?.age)}　科别：${esc(patient?.department || '')}　病区：${esc(ward || '')}　床号：${esc(bedNo)}</span>
-      <span>${patientNoLabel}：${esc(patientNo)}　入院日期：${esc(admitDateStr)}</span>
-    </div>
+    ${buildPrintInfoBar([
+      { label: '姓名', value: patient?.name || '' },
+      { label: '性别', value: patient?.gender || '' },
+      { label: '年龄', value: formatAge(patient?.age) },
+      { label: '科别', value: patient?.department || '' },
+      { label: '病区', value: ward || '' },
+      { label: '床号', value: bedNo || '' },
+      { label: patientNoLabel, value: patientNo || '' },
+      { label: '入院日期', value: admitDateStr || '' },
+    ])}
   </div>
   <div class="print-body">${contentHtml}</div>
   <div class="print-sign-block">
@@ -310,7 +305,7 @@ export default function EmrInpatientRecordPage() {
       <div class="print-sign-value">${esc(signingDoctor || '')}${sigUrl ? `<img src="${sigUrl}" alt="医师签名" />` : ''}</div>
     </div>
     <div class="print-sign-row">
-      <span class="print-sign-label">日　　　期：</span>
+      <span class="print-sign-label">日　　期：</span>
       <div class="print-sign-value">${signDateText}</div>
     </div>
   </div>
@@ -598,7 +593,7 @@ export default function EmrInpatientRecordPage() {
               </div>
             </div>
             <div className="print-sign-row">
-              <span className="print-sign-label">日　　　期：</span>
+              <span className="print-sign-label">日　　期：</span>
               <div className="print-sign-value">{printDateText}</div>
             </div>
           </div>
