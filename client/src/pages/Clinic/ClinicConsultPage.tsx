@@ -1,18 +1,16 @@
-import React, { useState, useEffect, useRef, useMemo, useCallback, useDeferredValue } from 'react';
+import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { toast } from 'sonner';
 
 import { createClinicRecord, updateClinicRecord, getClinicRecord, createHospitalCertificate, listHospitalCertificatesByClinic } from '@client/src/api/clinic';
-import { createPrescription, createExamRequest, listExamRequests, listPrescriptions, sendPrescriptionsToPayment } from '@client/src/api/his';
-import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { getAssessmentsByClinicRecordId, linkAssessmentToClinicRecord } from '@client/src/api';
 import type { CreateClinicRecordRequest, ClinicDiagnosisItem, ClinicPrescriptionItem, ClinicAssessmentResult } from '@shared/api.interface';
 import { useDoctorProfile } from '@client/src/hooks/useDoctorProfile';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
 import { getCurrentDoctorName } from '@client/src/utils/current-doctor';
-import hospitalStampImg from '@client/src/assets/hospital-stamp.png';
+import hospitalStampImg from '@client/src/assets/hospital-stamp.gif';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { getDoctorSignature, hasDoctorSignature } from '@client/src/utils/doctor-signature';
 import { Image } from '@client/src/components/ui/image';
@@ -153,7 +151,6 @@ import { useDoctors } from '@client/src/hooks/useDoctors';
 import { updateUser, listBeds } from '@client/src/api/his';
 import type { HisBed } from '@shared/api.interface';
 import { USAGE_OPTIONS, DRUG_LIST } from '@client/src/data/drug-database';
-import type { DrugItem } from '@client/src/data/drug-database';
 import { EXTRA_DEPARTMENTS, getDeptIconName } from '@client/src/data/departments-extra';
 import { ComboboxSelect } from '@client/src/components/ui/combobox-select';
 import { DeptIcon } from '@client/src/components/ui/dept-icon';
@@ -193,9 +190,6 @@ import {
   extractDoseUnitFromStrength,
 } from '@client/src/data/prescription-meta';
 import { pickSpecByDose } from '@client/src/utils/ai-order-normalize';
-import DiagnosisQuickSearch, { type QuickDiagnosisResult } from './DiagnosisQuickSearch';
-import { getTreatmentDefaultPrice } from '@client/src/data/treatment-prices';
-import { EXAM_ITEMS } from '@client/src/data/exam-items';
 import {
   useCustomDiagnoses,
   useCustomDiagnosisActions,
@@ -453,15 +447,10 @@ const aiComputeQuantity = (
   const dayNum = Number(String(days || '').replace(/[^\d.]/g, ''));
   if (!dayNum || dayNum <= 0) return undefined;
   const spec = String(specLabel || '');
-  // 规格里「28片 / 20粒 / 10袋」为每盒数量；「10mg*28片」同样取 28；
-  // 也兼容「50mg*7」「50mg×7」这类只写乘号后数量的写法
-  let perPack = 0;
+  // 规格里「28片 / 20粒 / 10袋」为每盒数量；「10mg*28片」同样取 28
   const pack = spec.match(/(\d+)\s*(片|粒|袋|支|贴|枚)/);
-  if (pack) perPack = Number(pack[1]) || 0;
-  if (!perPack) {
-    const timesPack = spec.match(/[*×xX]\s*(\d+)/);
-    if (timesPack) perPack = Number(timesPack[1]) || 0;
-  }
+  if (!pack) return undefined;
+  const perPack = Number(pack[1]);
   if (!perPack) return undefined;
   const freq = String(frequency || '');
   const dose = String(dosage || '');
@@ -472,23 +461,15 @@ const aiComputeQuantity = (
   else if (/每\s*12\s*小时/.test(freq)) perDay = 2;
   else if (/每\s*8\s*小时/.test(freq)) perDay = 3;
   else if (/每\s*6\s*小时/.test(freq)) perDay = 4;
-  else if (/每晚|睡前|每日一次|\bq\.?n\b/i.test(freq)) perDay = 1;
-  else if (/\bqid\b|\bq6h\b/i.test(freq)) perDay = 4;
-  else if (/\btid\b|\bq8h\b/i.test(freq)) perDay = 3;
-  else if (/\bbid\b|\bq12h\b/i.test(freq)) perDay = 2;
-  else if (/\bqd\b|\bq\.d\./i.test(freq)) perDay = 1;
+  else if (/每晚|睡前|每日一次|qd/i.test(freq)) perDay = 1;
   else if (/prn|必要时|按需/i.test(freq)) perDay = 0.5;
   else if (/每周/.test(freq)) perDay = 1 / 7;
   // 单次服几片/粒：剂量写成「2片」「1.5粒」时按片数算；
   // 写成 mg/g 时用规格里的单体制剂含量换算（如 200mg ÷ 25mg/片 = 8 片）
   let perDose = 1;
   const doseUnit = dose.match(/(\d+(?:\.\d+)?)\s*(片|粒|袋|支|贴|枚)/);
-  const doseTimes = dose.match(/[*×xX]\s*(\d+(?:\.\d+)?)\s*$/);
   if (doseUnit) {
     perDose = Number(doseUnit[1]) || 1;
-  } else if (doseTimes) {
-    /* 「50mg×2」表示每次 2 片 */
-    perDose = Number(doseTimes[1]) || 1;
   } else {
     const toMg = (v: number, u: string) => {
       const unit = u.toLowerCase();
@@ -510,34 +491,6 @@ const aiComputeQuantity = (
   const needUnits = dayNum * perDay * perDose;
   const packs = Math.ceil(needUnits / perPack);
   return packs > 0 ? String(packs) : undefined;
-};
-
-/** 取处方行用于盒数折算的单次剂量：简易模式要拼上单位，灵活模式取实际时段剂量 */
-const prescriptionDoseForCalc = (item: PrescriptionItem): string => {
-  const unit = String(item.dosageUnit || '').trim();
-  const amount = String(item.dosageAmount || '').trim();
-  if (amount) return `${amount}${unit || 'mg'}`;
-  const slotDose = String(
-    item.morningDosage || item.noonDosage || item.eveningDosage || item.bedtimeDosage || '',
-  ).trim();
-  if (slotDose) return `${slotDose}${unit || 'mg'}`;
-  return String(item.dosage || '');
-};
-
-/** 按当前行剂量/频次/疗程/规格重算盒数，写回 quantity；片、ml 等按单位开的不折算 */
-const recalcPrescriptionQty = (item: PrescriptionItem): void => {
-  const unit = String(item.quantityUnit || '盒');
-  if (unit === '片' || unit === 'ml') return;
-  const autoQty = aiComputeQuantity(
-    item.durationDays,
-    item.frequency || item.frequencyPreset,
-    item.specLabel,
-    prescriptionDoseForCalc(item),
-  );
-  if (autoQty) {
-    item.quantity = autoQty;
-    if (!item.quantityUnit) item.quantityUnit = '盒';
-  }
 };
 
 // 本地药品库的默认用法/频次/剂量：AI 只给药名或漏项时兜底
@@ -706,43 +659,6 @@ const normalizeScaleReply = (raw: string): string => {
   return `推荐量表：\n${lines.join('\n')}`;
 };
 
-/* 诊断搜索输入框：本地即时回显用户输入，只把输入结果防抖回写给外层。
-   外层是上万行的门诊页，每敲一个字都 setState 会整页重渲染，这是"选诊断很卡"的主因之一。 */
-const DiagnosisSearchInput = ({
-  value,
-  onCommit,
-  placeholder,
-  className,
-  style,
-}: {
-  value: string;
-  onCommit: (v: string) => void;
-  placeholder?: string;
-  className?: string;
-  style?: React.CSSProperties;
-}) => {
-  const [text, setText] = useState(value);
-  // 外部清空/回填时同步本地显示
-  useEffect(() => {
-    setText((prev) => (prev === value ? prev : value));
-  }, [value]);
-  useEffect(() => {
-    if (text === value) return;
-    const timer = setTimeout(() => onCommit(text), 150);
-    return () => clearTimeout(timer);
-  }, [text, value, onCommit]);
-  return (
-    <input
-      type="text"
-      value={text}
-      onChange={(e) => setText(e.target.value)}
-      placeholder={placeholder}
-      className={className}
-      style={style}
-    />
-  );
-};
-
 const ClinicConsultPage = () => {
   const { doctors, refresh: refreshDoctors } = useDoctors();
   const navigate = useNavigate();
@@ -857,6 +773,7 @@ const ClinicConsultPage = () => {
   // 诊断选择弹窗：控制显隐、当前 Tab（精神科/全科）、搜索关键词、展开的分类
   const [diagnosisDialogOpen, setDiagnosisDialogOpen] = useState(false);
   const [diagnosisDialogTab, setDiagnosisDialogTab] = useState<'psych' | 'general'>('psych');
+  const [diagnosisQuery, setDiagnosisQuery] = useState('');
   const [expandedDiagnosisCatKey, setExpandedDiagnosisCatKey] = useState<string | null>(null);
   // 诊断弹窗目标：'preliminary'=加到初步印象，'final'=加到诊断
   const [diagnosisTarget, setDiagnosisTarget] = useState<'preliminary' | 'final'>('final');
@@ -1006,28 +923,6 @@ const ClinicConsultPage = () => {
   const [customDrugDuration, setCustomDrugDuration] = useState('');
   const [customDrugQuantity, setCustomDrugQuantity] = useState('1');
   const [customDrugUnit, setCustomDrugUnit] = useState('盒');
-  /** 药名→药库条目索引：自定义药输入药名时自动带出规格/厂家，避免处方上只印药名、没有规格 */
-  const drugNameIndex = useMemo(() => {
-    const idx = new Map<string, DrugItem>();
-    for (const d of DRUG_LIST) {
-      if (d.genericName && !idx.has(d.genericName)) idx.set(d.genericName, d);
-      if (d.brandName && !idx.has(d.brandName)) idx.set(d.brandName, d);
-      const bare = d.genericName.replace(
-        /(分散片|缓释片|控释片|咀嚼片|肠溶片|薄膜衣片|片|胶囊|软胶囊|颗粒|口服液|糖浆|滴剂|喷雾剂|贴剂|栓|乳膏|凝胶|注射液|注射剂)$/,
-        '',
-      );
-      if (bare && bare !== d.genericName && !idx.has(bare)) idx.set(bare, d);
-    }
-    return idx;
-  }, []);
-  const fillCustomDrugFromLibrary = (name: string) => {
-    const key = name.trim();
-    if (key.length < 2) return;
-    const hit = drugNameIndex.get(key);
-    if (!hit) return;
-    if (!customDrugSpec.trim()) setCustomDrugSpec(hit.spec || '');
-    if (!customDrugManufacturer.trim()) setCustomDrugManufacturer(hit.manufacturer || '');
-  };
   /** 诊疗意见里自定义治疗/处理，写入 treatmentPlan，打印时随方案一起输出 */
   const [customTreatmentName, setCustomTreatmentName] = useState('');
   // 患者扩展信息默认收起，减少首屏表单密度
@@ -1185,25 +1080,6 @@ const ClinicConsultPage = () => {
   const loadWardOptions = async (departmentName: string) => {
     if (!departmentName) {
       setWardOptions([]);
-      return;
-    }
-    // 精神病学科：病区固定为下设 6 个，禁止混入内科/外科等其它科室病区
-    if (/精神|心理/.test(departmentName)) {
-      const fixedWards = getWardsByDepartment('精神病学科');
-      // 每个病区分别取总数与空床数（不能拉全量再本地统计：全院床位上万条会被分页截断，可用数会假性少于 100）
-      const stats = await Promise.all(fixedWards.map(async (name) => {
-        try {
-          const [all, empty] = await Promise.all([
-            listBeds({ page: 1, pageSize: 1, ward: name }),
-            listBeds({ page: 1, pageSize: 1, ward: name, status: 'empty' }),
-          ]);
-          return { name, total: Number(all.total || 0), available: Number(empty.total || 0) };
-        } catch (err) {
-          logger.warn(`病区床位统计失败：${name}`, err);
-          return { name, total: 0, available: 0 };
-        }
-      }));
-      setWardOptions(stats.map((s) => ({ id: s.name, name: s.name, totalBeds: s.total, availableBeds: s.available })));
       return;
     }
     let bedItems: Array<{ ward?: string; status?: string }> = [];
@@ -4049,23 +3925,117 @@ const ClinicConsultPage = () => {
     [],
   );
 
-  /* 诊断搜索框与结果列表已拆成独立组件 DiagnosisQuickSearch：
-     原来搜索词挂在门诊页上，每敲一个字都会重渲染这张上万行的页面（实测单次约 720ms 长任务）。
-     这里只保留"已选"集合，交给子组件判断高亮。 */
-  const targetDiagnosisList = useMemo(
-    () => (diagnosisTarget === 'preliminary' ? (record?.preliminaryDiagnoses ?? []) : (record?.diagnoses ?? [])),
-    [diagnosisTarget, record?.preliminaryDiagnoses, record?.diagnoses],
-  );
-  const selectedDiagnosisKeys = useMemo(
-    () => targetDiagnosisList.map((di: DiagnosisItem) => di.diseaseKey),
-    [targetDiagnosisList],
-  );
-  const selectedCustomDiagnosisNames = useMemo(
-    () => targetDiagnosisList
-      .filter((di: DiagnosisItem) => di.diseaseKey.startsWith('cust:') || di.diseaseKey.startsWith('custom:') || di.diseaseKey.startsWith('custom-user-'))
-      .map((di: DiagnosisItem) => (di.customName || '').toLowerCase()),
-    [targetDiagnosisList],
-  );
+  // 搜索疾病（精神科诊断组合 + 全科疾病 + ICD-10/ICD-11 编码库）
+  const diseaseResults = useMemo(() => {
+    if (!diagnosisQuery.trim()) return [];
+    const q = diagnosisQuery.toLowerCase();
+     const targetDiags = diagnosisTarget === 'preliminary'
+       ? (record?.preliminaryDiagnoses ?? [])
+       : (record?.diagnoses ?? []);
+     const selectedKeys = new Set(
+       targetDiags.map((di: DiagnosisItem) => di.diseaseKey),
+     );
+     // 自定义诊断按名称去重（因为每次添加都会生成新 key）
+     const selectedCustomNames = new Set(
+       targetDiags
+         .filter((di: DiagnosisItem) => di.diseaseKey.startsWith('cust:') || di.diseaseKey.startsWith('custom-user-'))
+         .map((di: DiagnosisItem) => (di.customName || '').toLowerCase()),
+     );
+    type ResultItem = {
+      key: string;
+      baseName: string;
+      icd10?: string;
+      icd11?: string;
+      source: 'combo' | 'general' | 'icd10' | 'icd11' | 'custom';
+       combo?: DiagnosisCombo;
+       selected: boolean;
+       icdVersion?: 'ICD-10' | 'ICD-11';
+       icdCode?: string;
+       isCustom?: boolean;
+    };
+    const results: ResultItem[] = [];
+    let comboCount = 0;
+    for (const d of allSearchableDiagnoses) {
+      if (comboCount >= 8) break;
+      const selected = selectedKeys.has(d.key);
+      const nameMatch = d.name.toLowerCase().includes(q);
+      const icd10Match = d.icd10?.toLowerCase().includes(q) ?? false;
+      const icd11Match = d.icd11?.toLowerCase().includes(q) ?? false;
+      const aliasMatch =
+        d.aliases?.some((a: string) => a.toLowerCase().includes(q)) ??
+        false;
+      // 精神科组合额外字段搜索
+      let extraMatch = false;
+      if (d.source === 'combo') {
+        const combo = DIAGNOSIS_COMBO_OPTIONS[d.key];
+        if (combo) {
+          extraMatch =
+            (combo.subtypes?.some((s: string) => s.toLowerCase().includes(q)) ?? false) ||
+            (combo.episodeTypes?.some((s: string) => s.toLowerCase().includes(q)) ?? false) ||
+            (combo.severity?.some((s: string) => s.toLowerCase().includes(q)) ?? false) ||
+            (combo.specifiers?.some((s: string) => s.toLowerCase().includes(q)) ?? false) ||
+            (combo.courses?.some((s: string) => s.toLowerCase().includes(q)) ?? false);
+        }
+      }
+      if (nameMatch || icd10Match || icd11Match || aliasMatch || extraMatch) {
+        results.push({
+          key: d.key,
+          baseName: d.name,
+          icd10: d.icd10,
+          icd11: d.icd11,
+          source: d.source,
+          combo: d.source === 'combo' ? DIAGNOSIS_COMBO_OPTIONS[d.key] : undefined,
+          selected,
+        });
+        comboCount++;
+      }
+    }
+    // ICD 编码库搜索（按诊断名分组，同时携带ICD-10和ICD-11双码，总结果上限 30）
+    const icdLimit = Math.max(0, 30 - results.length);
+    if (icdLimit > 0) {
+      const icdHits = searchIcdGrouped(diagnosisQuery.trim(), { limit: icdLimit + 10, version: 'all' });
+      for (const entry of icdHits) {
+        if (results.length >= 30) break;
+        // 避免与已有结果重复（按名称和编码近似判断）
+        const dup = results.some(
+          (r) =>
+            (entry.icd10Code && r.icd10 === entry.icd10Code) ||
+            (entry.icd11Code && r.icd11 === entry.icd11Code) ||
+            r.baseName === entry.name,
+        );
+        if (dup) continue;
+        const selected = selectedKeys.has(entry.key);
+        results.push({
+          key: entry.key,
+          baseName: entry.name,
+          icd10: entry.icd10Code,
+          icd11: entry.icd11Code,
+          source: entry.version === 'both' || entry.version === 'ICD-10' ? 'icd10' : 'icd11',
+          selected,
+          icdVersion: entry.version === 'both' ? 'ICD-10' : entry.version,
+          icdCode: entry.icd10Code || entry.icd11Code || '',
+        });
+      }
+    }
+     // 自定义诊断（排在官方数据之后）
+     const keyword = diagnosisQuery.trim().toLowerCase();
+     const customHits = keyword
+       ? (customDiagnosisList?.filter((d) => d.name.toLowerCase().includes(keyword)) ?? [])
+       : (customDiagnosisList ?? []);
+     for (const cd of customHits) {
+       if (results.length >= 30) break;
+       const diseaseKey = customDiagnosisIdToKey(cd.id);
+       const selected = selectedKeys.has(diseaseKey) || selectedCustomNames.has(cd.name.toLowerCase());
+       results.push({
+         key: diseaseKey,
+         baseName: cd.name,
+         source: 'custom',
+         selected,
+         isCustom: true,
+       });
+     }
+     return results;
+   }, [diagnosisQuery, record?.diagnoses, record?.preliminaryDiagnoses, diagnosisTarget, allSearchableDiagnoses, customDiagnosisList]);
 
   const hasComboOptions = (combo: DiagnosisCombo | undefined): boolean => {
     if (!combo) return false;
@@ -4144,7 +4114,7 @@ const ClinicConsultPage = () => {
     if (!record) return;
     const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
     const existingIndex = targetArr.findIndex(
-      (d: DiagnosisItem) => d.diseaseKey === entry.key || (!!entry.name && d.customName === entry.name),
+      (d: DiagnosisItem) => d.diseaseKey === entry.key,
     );
     if (existingIndex >= 0) {
       if (diagnosisTarget === 'preliminary') {
@@ -4245,58 +4215,6 @@ const ClinicConsultPage = () => {
     const newArr = [...record.preliminaryDiagnoses];
     newArr.splice(index, 1);
     setRecord({ ...record, preliminaryDiagnoses: newArr });
-  };
-
-  // 选择诊断（来自 DiagnosisQuickSearch 的搜索结果）
-  const handlePickDisease = (d: QuickDiagnosisResult) => {
-    if (!record) return;
-    if (d.source === 'custom') {
-      // 自定义诊断统一使用 cust:<id> 作为 diseaseKey；兼容旧数据的 custom:<id> 写法
-      const customKey = d.key.startsWith('custom:')
-        ? `cust:${d.key.slice('custom:'.length)}`
-        : d.key;
-      const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
-      const existingIndex = targetArr.findIndex(
-        (diag: DiagnosisItem) => diag.diseaseKey === customKey || diag.customName === d.baseName,
-      );
-      if (existingIndex >= 0) {
-        if (diagnosisTarget === 'preliminary') {
-          removePreliminaryDiagnosis(existingIndex);
-        } else {
-          removeDiagnosis(existingIndex);
-        }
-        toast.info(`已取消诊断：${d.baseName}`);
-        return;
-      }
-      const item: DiagnosisItem = {
-        diseaseKey: customKey,
-        customName: d.baseName,
-        customIcd10: d.icd10,
-      };
-      if (diagnosisTarget === 'preliminary') {
-        setRecord({
-          ...record,
-          preliminaryDiagnoses: [...record.preliminaryDiagnoses, item],
-        });
-      } else {
-        setRecord({
-          ...record,
-          diagnoses: [...record.diagnoses, item],
-        });
-      }
-      toast.success(`已添加诊断：${d.baseName}`);
-      return;
-    }
-    if (d.source === 'icd10' || d.source === 'icd11') {
-      addIcdDiagnosis({
-        key: d.key,
-        name: d.baseName,
-        icd10Code: d.icd10,
-        icd11Code: d.icd11,
-      });
-      return;
-    }
-    addDiagnosis(d.key);
   };
 
   // 切换诊断的"疑似"标记：用于表示该诊断为疑似诊断而非确诊
@@ -4994,13 +4912,16 @@ const ClinicConsultPage = () => {
       }
     }
 
-    // 疗程/频次/单次剂量/规格变动时，按规格自动换算应开几盒（医师仍可手动改盒数）
-    const qtyFields: Array<keyof PrescriptionItem> = [
-      'durationDays', 'frequency', 'frequencyPreset', 'dosage', 'dosageAmount', 'dosageUnit',
-      'timing', 'form', 'specLabel',
-    ];
-    if (qtyFields.includes(field)) {
-      recalcPrescriptionQty(item);
+    // 疗程/频次/单次剂量变动时，按规格自动换算应开几盒（医师仍可手动改盒数）
+    if (field === 'durationDays' || field === 'frequency' || field === 'dosage') {
+      const unit = String(item.quantityUnit || '盒');
+      if (unit !== '片' && unit !== 'ml') {
+        const autoQty = aiComputeQuantity(item.durationDays, item.frequency, item.specLabel, item.dosage);
+        if (autoQty) {
+          item.quantity = autoQty;
+          if (!item.quantityUnit) item.quantityUnit = '盒';
+        }
+      }
     }
 
     recomputePrescriptionLegacy(item);
@@ -5057,7 +4978,6 @@ const ClinicConsultPage = () => {
       }
     }
 
-    recalcPrescriptionQty(item);
     newPrescriptions[index] = item;
     setRecord({ ...record, prescriptions: newPrescriptions });
   };
@@ -5070,7 +4990,6 @@ const ClinicConsultPage = () => {
     if (!record) return;
     const newPrescriptions = [...record.prescriptions];
     const item = { ...newPrescriptions[index], [slot]: value } as PrescriptionItem;
-    recalcPrescriptionQty(item);
     newPrescriptions[index] = item;
     setRecord({ ...record, prescriptions: newPrescriptions });
   };
@@ -5780,7 +5699,6 @@ const ClinicConsultPage = () => {
       });
 
     return {
-      id: UUID_REGEX.test(record.id) ? record.id : undefined,
       recordNo: record.recordNo,
       patientName: record.patientName,
       gender: record.gender,
@@ -5860,14 +5778,14 @@ const ClinicConsultPage = () => {
       contactPerson: '',
       contactPersonPhone: '',
       preliminaryDiagnosis: diagnosisText || record.chiefComplaint || '',
-      appointmentDepartment: String(record.department || '').split('·').filter(Boolean).pop() || '',
+      appointmentDepartment: record.department || '',
       appointmentWard: '',
       appointmentBed: '',
       outpatientDate: record.visitDate ? record.visitDate.split(' ')[0] : new Date().toISOString().split('T')[0],
       condition: 'normal',
       isDaycare: false,
       depositAmount: '2000',
-      applyDepartment: String(record.department || '').split('·').filter(Boolean).pop() || '',
+      applyDepartment: record.department || '',
       prescribingDoctorName: primaryDoctorName,
       prescribingDoctorId: matchedDoctor?.id || '',
     });
@@ -5948,12 +5866,11 @@ const ClinicConsultPage = () => {
       return;
     }
     setHospitalCertSubmitting(true);
-    // 科室/病区名若带层级分隔符（如“精神病学科·…·临床心理二病区”），只保留末级名称入库
-    const pickLeaf = (v?: string): string => String(v || '').split('·').filter(Boolean).pop() || '';
     try {
       const primaryDoctor = hospitalCertForm.prescribingDoctorName || displayDoctors[0] || profile.name || '';
+      const sigUrl = getDoctorSignature(primaryDoctor);
       const result = await createHospitalCertificate({
-        clinicRecordId: editId || (UUID_REGEX.test(String(record.id || '')) ? record.id : undefined),
+        clinicRecordId: editId || undefined,
         patientName: hospitalCertForm.patientName,
         patientGender: hospitalCertForm.patientGender || undefined,
         patientAge: hospitalCertForm.patientAge || undefined,
@@ -5961,8 +5878,8 @@ const ClinicConsultPage = () => {
         contactPerson: hospitalCertForm.contactPerson || undefined,
         contactPersonPhone: hospitalCertForm.contactPersonPhone || undefined,
         preliminaryDiagnosis: hospitalCertForm.preliminaryDiagnosis || undefined,
-        appointmentDepartment: pickLeaf(hospitalCertForm.appointmentDepartment) || undefined,
-         appointmentWard: pickLeaf(hospitalCertForm.appointmentWard) || undefined,
+        appointmentDepartment: hospitalCertForm.appointmentDepartment || undefined,
+         appointmentWard: hospitalCertForm.appointmentWard || undefined,
         appointmentBed: hospitalCertForm.appointmentBed || undefined,
         outpatientDate: hospitalCertForm.outpatientDate || undefined,
         condition: hospitalCertForm.condition,
@@ -5971,10 +5888,7 @@ const ClinicConsultPage = () => {
         applyDepartment: hospitalCertForm.applyDepartment || undefined,
         prescribingDoctorName: primaryDoctor || undefined,
         prescribingDoctorId: hospitalCertForm.prescribingDoctorId || undefined,
-        /* 不随请求体提交电子签名：乐可真迹约 180KB，base64 后 240KB+，
-           会把请求撑到网关上限而返回 Bad Request（用户看到的“开具住院证失败”）。
-           签名不影响开证，预览/打印/导出图片/导出 Word 时按开证医师姓名从本地签名库取。 */
-        doctorSignature: undefined,
+        doctorSignature: sigUrl || undefined,
       });
       // 后端未返回登记号时，用记录 id 后 8 位派生兜底（与入院登记页口径一致），保证住院证登记号不空
       const regNo = result.registrationNo || `ZZ${(result.id || '').slice(-8).toUpperCase()}`;
@@ -6061,173 +5975,6 @@ const ClinicConsultPage = () => {
   // 保存策略：先写本地，点“生成病历单”后门诊病历列表立即可见；
   // 再同步云端，同步失败保留本地记录并明确提示。
   // 编辑模式（有 editId）：走更新接口，保持原 id 不变
-
-  /* 门诊开出的辅助检查：按项目名反查检查价目；同时推断 HIS 检查申请类型 */
-  const lookupExamPrice = (name: string): number => {
-    const nm = String(name || '').trim();
-    if (!nm) return 0;
-    const exact = EXAM_ITEMS.find((it) => it.name === nm);
-    if (exact && typeof exact.price === 'number') return exact.price;
-    const fuzzy = EXAM_ITEMS.find((it) => nm.includes(it.name) || it.name.includes(nm));
-    return fuzzy && typeof fuzzy.price === 'number' ? fuzzy.price : 0;
-  };
-  const clinicExamRequestType = (category: string, name: string): 'lab' | 'radiology' | 'ultrasound' | 'ecg' | 'endoscopy' | 'pathology' => {
-    const text = `${category || ''}${name || ''}`;
-    if (/病理/.test(text)) return 'pathology';
-    if (/内镜|胃镜|肠镜|支气管镜/.test(text)) return 'endoscopy';
-    if (/心电|脑电|肌电|电图/.test(text)) return 'ecg';
-    if (/超声|彩超|B超/.test(text)) return 'ultrasound';
-    if (/放射|CT|MRI|磁共振|X线|DR|造影|核医学/.test(text)) return 'radiology';
-    return 'lab';
-  };
-
-  /* 模拟门诊开出的药品/治疗/手术同步落到 HIS 收费：生成一条门诊处方并送入收费中心，
-     患者端「门诊缴费」才能看到并缴费。
-     关键点：
-     ① 与 HIS 里这张病历已存在的收费条目比对，只推「本次新增」的——编辑病历时补开的药也能推上去；
-     ② 重复保存不会重复开单（按药名/项目名去重）；
-     ③ 治疗、手术带默认单价（见 data/treatment-prices.ts），不再是 0 元。 */
-  const pushClinicOrdersToBilling = async (
-    target: ClinicRecord,
-    recordId: string,
-    examItems?: Array<{ name: string; category?: string; indication?: string }>,
-  ) => {
-    try {
-      const entries: Array<{ name: string; item: Record<string, unknown> }> = [];
-      (target.prescriptions || []).forEach((p) => {
-        const spec = DRUG_SPEC_LIST.find((d) => d.id === p.drugKey);
-        const name = p.drugName || p.customName || spec?.genericName || '';
-        if (!name) return;
-        const unitPrice = Number(spec?.price || 0);
-        const qty = Math.max(1, Number(p.quantity || 1) || 1);
-        entries.push({
-          name,
-          item: {
-            drugKey: p.drugKey,
-            drugName: name,
-            specLabel: [p.specLabel || spec?.spec, p.manufacturer || spec?.manufacturer].filter(Boolean).join(' · '),
-            dosage: p.dosage || p.dosageAmount || spec?.defaultDosage,
-            frequency: p.frequency || spec?.defaultFrequency,
-            route: p.route || p.usage || spec?.defaultUsage,
-            quantity: qty,
-            unit: p.quantityUnit || spec?.unit || '盒',
-            unitPrice,
-            subtotal: Number((qty * unitPrice).toFixed(2)),
-            durationDays: Number(String(p.duration || '').replace(/[^\d]/g, '')) || undefined,
-            remark: p.remark,
-          },
-        });
-      });
-      (target.treatmentPlan || []).forEach((t) => {
-        if (!t || !t.name) return;
-        const isSurgery = t.type === 'surgery';
-        const priced = getTreatmentDefaultPrice(t.name, t.type);
-        const unitPrice = Number(t.price ?? priced.price ?? 0);
-        const label = `${isSurgery ? '【手术】' : '【治疗】'}${t.name}`;
-        entries.push({
-          name: label,
-          item: {
-            drugName: label,
-            quantity: 1,
-            unit: isSurgery ? '例' : (priced.unit || '次'),
-            unitPrice,
-            subtotal: Number(unitPrice.toFixed(2)),
-            remark: [t.surgeryDate, t.anesthesia, t.surgeon, t.details].filter(Boolean).join(' · ') || undefined,
-          },
-        });
-      });
-      (examItems || []).forEach((ex) => {
-        if (!ex || !ex.name) return;
-        const label = `【检查】${ex.name}`;
-        const price = lookupExamPrice(ex.name);
-        entries.push({
-          name: label,
-          item: {
-            drugName: label,
-            quantity: 1,
-            unit: '项',
-            unitPrice: price,
-            subtotal: Number(price.toFixed(2)),
-            remark: ex.category || undefined,
-          },
-        });
-      });
-      if (!entries.length) return;
-
-      /* 查这张病历在 HIS 里已经开过的条目（按 patientName 拉取后按 clinicRecordId 过滤） */
-      const billedNames = new Set<string>();
-      try {
-        const existing = await listPrescriptions({
-          page: 1,
-          pageSize: 100,
-          patientName: target.patientName || undefined,
-        });
-        (existing.items || [])
-          .filter((p) => String((p as { clinicRecordId?: string }).clinicRecordId || '') === recordId)
-          .forEach((p) => {
-            (p.items || []).forEach((it) => {
-              const nm = String((it as { drugName?: string }).drugName || '');
-              if (nm) billedNames.add(nm);
-            });
-          });
-      } catch {
-        /* 查不到就按全量推送（宁可多一次提示，也不漏收费） */
-      }
-
-      const fresh = entries.filter((e) => !billedNames.has(e.name));
-      if (!fresh.length) return;
-
-      const created = await createPrescription({
-        prescriptionType: 'outpatient',
-        patientName: target.patientName,
-        patientNo: target.outpatientNo || undefined,
-        department: target.department,
-        diagnosis: (target.diagnoses || []).map((d) => d.displayName || d.diseaseKey).filter(Boolean).join('、') || undefined,
-        prescribingDoctor: target.doctorName || '医生',
-        clinicRecordId: recordId,
-        items: fresh.map((e) => e.item),
-      });
-      if (created && created.id) await sendPrescriptionsToPayment([created.id]);
-    } catch {
-      /* 收费推送失败不影响病历保存，医生可在收费窗口补录 */
-    }
-
-    /* 辅助检查推 HIS 检查申请：检查/检验科室工作站才能看到这张申请单 */
-    if (examItems && examItems.length) {
-      try {
-        const doneExams = new Set<string>();
-        try {
-          const allExams = await listExamRequests({});
-          (allExams || []).forEach((e) => {
-            if (String((e as { clinicRecordId?: string }).clinicRecordId || '') !== recordId) return;
-            const nm = String((e as { examItem?: string }).examItem || '');
-            if (nm) doneExams.add(nm);
-          });
-        } catch {
-          /* 拉不到已有申请就按全量推 */
-        }
-        for (const ex of examItems) {
-          if (!ex || !ex.name || doneExams.has(ex.name)) continue;
-          try {
-            await createExamRequest({
-              requestType: clinicExamRequestType(ex.category || '', ex.name),
-              clinicRecordId: recordId,
-              examItem: ex.name,
-              examCategory: ex.category || '辅助检查',
-              clinicalIndication: ex.indication || '',
-              orderingDoctor: target.doctorName || undefined,
-              departmentTo: target.department || undefined,
-            });
-          } catch {
-            /* 单条失败不影响其它检查 */
-          }
-        }
-      } catch {
-        /* 检查申请推送失败不影响病历保存 */
-      }
-    }
-  };
-
   const handleGenerate = async () => {
     if (!record || isSubmitting) return;
 
@@ -6238,14 +5985,6 @@ const ClinicConsultPage = () => {
 
     const isEditMode = !!editId;
 
-    /* 本次病历里的辅助检查（排除量表）：保存时一并推 HIS 检查申请 + 计费 */
-    const examPushList = selectedAuxExamItemsWithCustom
-      .filter((it) => !it.isScale)
-      .map((it) => {
-        const cat = AUXILIARY_EXAM_CATEGORIES.find((c) => c.items.some((x) => x.key === it.key));
-        return { name: it.name, category: cat?.name || '辅助检查', indication: it.clinicalPurpose || '' };
-      });
-
     setIsSubmitting(true);
     try {
       const payload = buildApiPayload();
@@ -6253,54 +5992,37 @@ const ClinicConsultPage = () => {
       saveRecord(record);
       if (isEditMode && UUID_REGEX.test(record.id)) {
         await updateClinicRecord(record.id, payload);
-        let effectiveId = record.id;
-        let persisted = await verifyClinicalFieldsPersisted(effectiveId, payload);
+        let persisted = await verifyClinicalFieldsPersisted(record.id, payload);
         if (!persisted) {
           // 部分旧接口会忽略 PATCH 正文，改用 upsert 再补一次
-          const upserted = await createClinicRecord(payload);
-          effectiveId = upserted.id || effectiveId;
-          persisted = await verifyClinicalFieldsPersisted(effectiveId, payload);
+          await createClinicRecord(payload);
+          persisted = await verifyClinicalFieldsPersisted(record.id, payload);
         }
-        if (!persisted) {
-          /* 服务端已接受保存，仅回读校验未命中字段时不要报“保存失败”，
-             否则会把已经落库的病历当成失败稿，医生重复点保存还会产生重复病历 */
-          logger.warn('病历已提交，但回读校验未命中全部字段', effectiveId);
-        }
-        const savedRecord = effectiveId === record.id ? record : { ...record, id: effectiveId };
-        saveRecord(savedRecord);
+        if (!persisted) throw new Error('病历正文未写入服务端，已保留本地草稿');
+        saveRecord(record);
         // 同步患者到全局存储
         try {
-          syncPatientFromClinicRecord(savedRecord);
+          syncPatientFromClinicRecord(record);
           notifyPatientStoreChanged();
         } catch (err) {
           logger.warn('同步患者到全局存储失败', err);
         }
-        logger.info('病历已更新到后端', effectiveId);
-        /* 编辑病历时补开的药品 / 治疗 / 手术同样要推收费，否则患者端缴费看不到 */
-        await pushClinicOrdersToBilling(savedRecord, effectiveId, examPushList);
+        logger.info('病历已更新到后端', record.id);
         toast.success('保存成功，病历已更新');
-        setRecord(savedRecord);
-        navigate(`/clinic/record/${effectiveId}`, {
-          state: { serverSaved: true, localId: effectiveId, isEdit: isEditMode, stamped: recordStamped },
+        setRecord(record);
+        navigate(`/clinic/record/${record.id}`, {
+          state: { serverSaved: true, localId: record.id, isEdit: isEditMode, stamped: recordStamped },
         });
       } else {
         const result = await createClinicRecord(payload);
         let persisted = await verifyClinicalFieldsPersisted(result.id, payload);
         if (!persisted) {
-          /* 不要再用 create 重试：第一次已经创建成功，重试只会多出一份重复病历 */
-          await updateClinicRecord(result.id, payload);
+          await createClinicRecord(payload);
           persisted = await verifyClinicalFieldsPersisted(result.id, payload);
         }
-        if (!persisted) {
-          logger.warn('病历已创建，但回读校验未命中全部字段', result.id);
-        }
+        if (!persisted) throw new Error('病历正文未写入服务端，已保留本地草稿');
         const oldLocalId = record.id;
-        const updatedRecord: ClinicRecord = {
-          ...record,
-          id: result.id,
-          recordNo: result.recordNo || record.recordNo,
-          outpatientNo: result.outpatientNo || record.outpatientNo,
-        };
+        const updatedRecord: ClinicRecord = { ...record, id: result.id };
         saveRecord(updatedRecord);
         // 同步患者到全局存储
         try {
@@ -6312,7 +6034,6 @@ const ClinicConsultPage = () => {
         if (oldLocalId && oldLocalId !== result.id) {
           deleteRecord(oldLocalId);
         }
-        await pushClinicOrdersToBilling(updatedRecord, result.id, examPushList);
         logger.info('病历已保存到后端', result.id);
         let fromPendingLink = false;
         try {
@@ -7920,14 +7641,94 @@ const ClinicConsultPage = () => {
                 </button>
               </DialogHeader>
               <div className="flex-1 overflow-y-auto px-5 py-3 space-y-3">
-                <DiagnosisQuickSearch
-                  diagnoses={allSearchableDiagnoses}
-                  selectedKeys={selectedDiagnosisKeys}
-                  selectedCustomNames={selectedCustomDiagnosisNames}
-                  customDiagnoses={customDiagnosisList}
-                  inputClass={inputClass}
-                  onPick={handlePickDisease}
-                >
+                <input
+                  type="text"
+                  value={diagnosisQuery}
+                  onChange={(e) => setDiagnosisQuery(e.target.value)}
+                  placeholder="搜索疾病名称、ICD编码、别名..."
+                  className={inputClass}
+                  style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                />
+
+                {diagnosisQuery.trim() && diseaseResults.length > 0 ? (
+                   <div className="space-y-1 max-h-[58vh] overflow-y-auto border border-[#e2e8f0] rounded-[2px]">
+                    {diseaseResults.map((d) => {
+                      const isIcd = d.source === 'icd10' || d.source === 'icd11';
+                      const isCustom = d.source === 'custom';
+                      return (
+                        <button
+                          key={d.key}
+                          type="button"
+                          onClick={() => {
+                            if (isCustom) {
+                              if (!record) return;
+                              const targetArr = diagnosisTarget === 'preliminary' ? record.preliminaryDiagnoses : record.diagnoses;
+                              const existingIndex = targetArr.findIndex(
+                                (diag: DiagnosisItem) => diag.customName === d.baseName,
+                              );
+                              if (existingIndex >= 0) {
+                                if (diagnosisTarget === 'preliminary') {
+                                  removePreliminaryDiagnosis(existingIndex);
+                                } else {
+                                  removeDiagnosis(existingIndex);
+                                }
+                                return;
+                              }
+                              const item: DiagnosisItem = {
+                                diseaseKey: d.key,
+                                customName: d.baseName,
+                                customIcd10: d.icd10,
+                              };
+                              if (diagnosisTarget === 'preliminary') {
+                                setRecord({
+                                  ...record,
+                                  preliminaryDiagnoses: [...record.preliminaryDiagnoses, item],
+                                });
+                              } else {
+                                setRecord({
+                                  ...record,
+                                  diagnoses: [...record.diagnoses, item],
+                                });
+                              }
+                            } else if (isIcd) {
+                              addIcdDiagnosis({
+                                key: d.key,
+                                name: d.baseName,
+                                icd10Code: d.icd10,
+                                icd11Code: d.icd11,
+                              });
+                            } else {
+                              addDiagnosis(d.key);
+                            }
+                          }}
+                          className={`w-full px-2 py-1.5 text-left text-sm flex items-center gap-2 border-b border-[#e2e8f0] last:border-b-0 transition-colors ${
+                            d.selected
+                              ? 'bg-[#eff6ff] text-[#2563eb] border-l-[3px] border-l-[#2563eb]'
+                              : 'hover:bg-[#f7fafc] text-[#1a202c]'
+                          }`}
+                          style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                        >
+                          {d.selected ? (
+                            <Check className="w-3.5 h-3.5 text-[#38a169] flex-shrink-0" />
+                          ) : (
+                            <Plus className="w-3.5 h-3.5 text-[#3182ce] flex-shrink-0" />
+                          )}
+                          <span className="flex-1 truncate">
+                            {d.baseName}
+                          </span>
+                          <span className="flex items-center gap-1 flex-shrink-0">
+                            {isCustom && (
+                              <span className="text-[10px] px-1 py-0.5 rounded-sm bg-[#fef3c7] text-[#92400e] flex-shrink-0">
+                                自定义
+                              </span>
+                            )}
+
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
                   <Tabs value={diagnosisDialogTab} onValueChange={(v) => setDiagnosisDialogTab(v as 'psych' | 'general')}>
                     <TabsList className="mb-3 bg-[#f7fafc] p-0 rounded-[2px] border border-[#e2e8f0]">
                       <TabsTrigger
@@ -8062,7 +7863,7 @@ const ClinicConsultPage = () => {
                       </div>
                     </TabsContent>
                   </Tabs>
-                </DiagnosisQuickSearch>
+                )}
               </div>
               {/* 自定义诊断输入区 */}
               <div className="px-5 py-3 border-t border-dashed border-[#e2e8f0]">
@@ -8107,98 +7908,42 @@ const ClinicConsultPage = () => {
                           </button>
                         )}
                       </div>
-                      <div
-                        className="text-[11px] text-[#718096] mb-2"
-                        style={{ fontFamily: '"SimSun", "宋体", serif' }}
-                      >
-                        点击诊断名称可直接选择或取消，无需重新输入
-                      </div>
                       <div className="max-h-40 overflow-y-auto space-y-1 pr-1">
-                        {customDiagnosisList!.map((item) => {
-                          const savedKey = customDiagnosisIdToKey(item.id);
-                          const selected = (diagnosisTarget === 'preliminary'
-                            ? record?.preliminaryDiagnoses
-                            : record?.diagnoses)?.some(
-                            (d: DiagnosisItem) =>
-                              d.diseaseKey === savedKey || d.customName === item.name,
-                          );
-                          return (
-                            <div
-                              key={item.id}
-                              className={`flex items-center gap-2 px-2 py-1.5 rounded-sm text-xs transition-colors ${
-                                editingCustomId === item.id
-                                  ? 'bg-[#eff6ff] border border-[#3182ce]'
-                                  : selected
-                                    ? 'bg-[#eff6ff] border border-[#3182ce]'
-                                    : 'hover:bg-[#f7fafc] border border-transparent'
-                              }`}
-                              style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                        {customDiagnosisList!.map((item) => (
+                          <div
+                            key={item.id}
+                            className={`flex items-center gap-2 px-2 py-1.5 rounded-sm text-xs transition-colors ${
+                              editingCustomId === item.id
+                                ? 'bg-[#eff6ff] border border-[#3182ce]'
+                                : 'hover:bg-[#f7fafc] border border-transparent'
+                            }`}
+                            style={{ fontFamily: '"SimSun", "宋体", serif' }}
+                          >
+                            <span className="flex-1 truncate text-[#1a202c]">
+                              {item.name}
+                            </span>
+                            <span className="text-[10px] px-1 py-0.5 rounded-sm bg-[#fef3c7] text-[#92400e] flex-shrink-0">
+                              自定义
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleEditCustomDiagnosis(item.id)}
+                              className="flex-shrink-0 w-6 h-6 flex items-center justify-center text-[#4a5568] hover:text-[#3182ce] hover:bg-[#ebf8ff] rounded-sm"
+                              aria-label={`编辑 ${item.name}`}
                             >
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  addIcdDiagnosis({ key: savedKey, name: item.name })
-                                }
-                                className="flex-1 min-w-0 flex items-center gap-2 text-left"
-                                aria-label={`${selected ? '取消选择' : '选择'} ${item.name}`}
-                              >
-                                <span
-                                  style={{
-                                    flexShrink: 0,
-                                    width: 14,
-                                    height: 14,
-                                    borderRadius: 2,
-                                    border: `1px solid ${selected ? '#2563eb' : '#cbd5e0'}`,
-                                    background: selected ? '#2563eb' : '#ffffff',
-                                    display: 'inline-flex',
-                                    alignItems: 'center',
-                                    justifyContent: 'center',
-                                  }}
-                                >
-                                  <svg
-                                    width="10"
-                                    height="10"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke={selected ? '#ffffff' : 'transparent'}
-                                    strokeWidth={4}
-                                    strokeLinecap="round"
-                                    strokeLinejoin="round"
-                                  >
-                                    <polyline points="20 6 9 17 4 12" />
-                                  </svg>
-                                </span>
-                                <span
-                                  className={`flex-1 truncate ${
-                                    selected ? 'text-[#2563eb]' : 'text-[#1a202c]'
-                                  }`}
-                                >
-                                  {item.name}
-                                </span>
-                              </button>
-                              <span className="text-[10px] px-1 py-0.5 rounded-sm bg-[#fef3c7] text-[#92400e] flex-shrink-0">
-                                自定义
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() => handleEditCustomDiagnosis(item.id)}
-                                className="flex-shrink-0 w-6 h-6 flex items-center justify-center text-[#4a5568] hover:text-[#3182ce] hover:bg-[#ebf8ff] rounded-sm"
-                                aria-label={`编辑 ${item.name}`}
-                              >
-                                <Pencil className="w-3.5 h-3.5" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => handleDeleteCustomDiagnosis(item.id)}
-                                disabled={customDiagActions.remove.isPending}
-                                className="flex-shrink-0 w-6 h-6 flex items-center justify-center text-[#718096] hover:text-[#c53030] hover:bg-[#fff5f5] rounded-sm disabled:opacity-50"
-                                aria-label={`删除 ${item.name}`}
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                              </button>
-                            </div>
-                          );
-                        })}
+                              <Pencil className="w-3.5 h-3.5" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteCustomDiagnosis(item.id)}
+                              disabled={customDiagActions.remove.isPending}
+                              className="flex-shrink-0 w-6 h-6 flex items-center justify-center text-[#718096] hover:text-[#c53030] hover:bg-[#fff5f5] rounded-sm disabled:opacity-50"
+                              aria-label={`删除 ${item.name}`}
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                            </button>
+                          </div>
+                        ))}
                       </div>
                     </div>
                   )}
@@ -8755,11 +8500,8 @@ const ClinicConsultPage = () => {
                       <input
                         type="text"
                         value={customDrugName}
-                        onChange={(e) => {
-                          setCustomDrugName(e.target.value);
-                          fillCustomDrugFromLibrary(e.target.value);
-                        }}
-                        placeholder="药品名称（可在药库自动带出规格/厂家）"
+                        onChange={(e) => setCustomDrugName(e.target.value)}
+                        placeholder="药品名称"
                         className={inputClass}
                         style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '13px' }}
                       />
@@ -8921,30 +8663,6 @@ const ClinicConsultPage = () => {
                           <span className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 text-slate-400 text-xs" aria-hidden="true">▾</span>
                         </div>
                       </div>
-                      {(() => {
-                        /* 折算不出来的原因摆在数量下面，避免填完看不出为什么还是 1 */
-                        const unit = customDrugUnit || '盒';
-                        if (unit === '片' || unit === 'ml') return null;
-                        if (!String(customDrugDuration || '').replace(/[^\d.]/g, '')) return null;
-                        const autoQty = aiComputeQuantity(
-                          customDrugDuration,
-                          customDrugFrequency,
-                          customDrugSpec,
-                          customDrugDosage,
-                        );
-                        if (autoQty) return null;
-                        const text = String(customDrugSpec || '').trim()
-                          ? '规格里要有每盒数量（如 50mg*20片）才能折算盒数'
-                          : '填了规格才能自动折算盒数，例如「50mg*20片」';
-                        return (
-                          <p
-                            className="text-[11px] leading-[1.4] mt-1"
-                            style={{ color: '#c0392b', fontFamily: '"SimSun", "宋体", serif' }}
-                          >
-                            {text}
-                          </p>
-                        );
-                      })()}
                     </div>
                   </div>
                   <button
@@ -9048,7 +8766,7 @@ const ClinicConsultPage = () => {
                               {p.dosageMode === 'flexible' ? (
                                 <>
                                   {/* 分时段剂量输入 */}
-                                  <div className="grid grid-cols-2 gap-2">
+                                  <div className="grid grid-cols-4 gap-2">
                                     {[
                                       { key: 'morningDosage' as const, label: '早上' },
                                       { key: 'noonDosage' as const, label: '中午' },
@@ -9118,13 +8836,13 @@ const ClinicConsultPage = () => {
                                  </div>
                                </>
                              ) : (
-                                /* 简易模式：剂量独占一行，频次/时间两列 */
-                                <div className="grid grid-cols-2 gap-2">
-                                  <div className="col-span-2">
+                                /* 简易模式：剂量/频次/时间 */
+                                <div className="grid grid-cols-3 gap-2">
+                                  <div>
                                     <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                       每次剂量
                                     </label>
-                                    <div className="grid gap-1" style={{ gridTemplateColumns: 'minmax(0,1fr) 84px' }}>
+                                    <div className="grid gap-1" style={{ gridTemplateColumns: 'minmax(0,1fr) 72px' }}>
                                       <input
                                         type="text"
                                         value={p.dosageAmount || ''}
@@ -9206,7 +8924,7 @@ const ClinicConsultPage = () => {
                              )}
 
                               {/* 用法 / 途径 / 疗程 / 盒数 */}
-                              <div className="grid grid-cols-2 gap-2">
+                              <div className="grid grid-cols-4 gap-2">
                                 <div>
                                   <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                     用法
@@ -9272,7 +8990,7 @@ const ClinicConsultPage = () => {
                                  <label className="text-xs text-[#4a5568] block mb-0.5" style={{ fontFamily: '"SimSun", "宋体", serif' }}>
                                    数量
                                  </label>
-                                <div className="flex items-center gap-1.5 min-w-0">
+                                <div className="flex items-center gap-2 flex-nowrap overflow-visible" style={{ minWidth: 0 }}>
                                    <input
                                      type="text"
                                      value={p.quantity || ''}
@@ -9284,10 +9002,10 @@ const ClinicConsultPage = () => {
                                        )
                                      }
                                      placeholder="如 2"
-                                     className={inputClass + ' text-center flex-1 min-w-0'}
-                                     style={{ fontFamily: '"SimSun", "宋体", serif', fontSize: '14px' }}
+                                     className={inputClass + ' text-center flex-shrink-0'}
+                                     style={{ width: '96px', minWidth: '88px', fontFamily: '"SimSun", "宋体", serif', fontSize: '14px' }}
                                    />
-                                   <div className="relative shrink-0" style={{ width: '72px' }}>
+                                   <div className="relative flex-shrink-0" style={{ width: '84px', minWidth: '84px' }}>
                                      <select
                                        value={p.quantityUnit || '盒'}
                                        onChange={(e) =>
@@ -9298,7 +9016,7 @@ const ClinicConsultPage = () => {
                                          )
                                        }
                                        className={inputClass + ' appearance-none cursor-pointer'}
-                                       style={{ width: '72px', paddingRight: '20px', fontFamily: '"SimSun", "宋体", serif', fontSize: '14px' }}
+                                       style={{ width: '84px', minWidth: '84px', paddingRight: '24px', fontFamily: '"SimSun", "宋体", serif', fontSize: '14px' }}
                                      >
                                        <option value="瓶">瓶</option>
                                        <option value="盒">盒</option>

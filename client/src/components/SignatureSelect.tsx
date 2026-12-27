@@ -16,7 +16,7 @@ import { Image } from '@client/src/components/ui/image';
 import { Button } from '@client/src/components/ui/button';
 
 /** 签名必选的核心医师：即便医院账号库里没有对应账号，也必须出现在签名选择列表 */
-const PINNED_SIGN_DOCTORS = ['乐可', '奶蛙', '黄昕柔', '小乖'];
+const PINNED_SIGN_DOCTORS = ['乐可', '黄昕柔', '小乖', '奶蛙'];
 
 function withPinnedSignDoctors(list: SignaturePerson[]): SignaturePerson[] {
   const existing = new Set(list.map((p) => p.name));
@@ -24,8 +24,9 @@ function withPinnedSignDoctors(list: SignaturePerson[]): SignaturePerson[] {
   for (const name of PINNED_SIGN_DOCTORS) {
     if (existing.has(name)) continue;
     const d = DEFAULT_DOCTORS.find((x: Doctor) => x.name === name);
+    /* 即使账号库里查无此人，也必须出现在列表里，保证签名可点选 */
     extras.push({
-      id: d ? d.id : 'pinned-' + name,
+      id: d ? d.id : `pinned-${name}`,
       name,
       title: d ? d.title : '医师',
       department: d ? d.department : '精神心理科',

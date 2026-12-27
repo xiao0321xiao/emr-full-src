@@ -45,6 +45,7 @@ import {
   buildPrintSignatureBlock,
   buildPrintInfoBar,
   escapePrintHtml,
+  REPEAT_HEADER_CSS,
 } from './utils/print-utils';
 import {
   EmrDocumentHeader,
@@ -218,7 +219,8 @@ export default function EmrDailyCoursePage() {
       }
 
       // 2. 如果 localStorage 为空且是住院患者，从后端加载
-      if (localNotes.length === 0 && patient.inpatientNo && patient.patientType !== '门诊') {
+      // 住院患者一律以后端为准合并本地缓存，避免本地缓存有值就不拉后端
+      if (patient.inpatientNo && patient.patientType !== '门诊') {
         setLoadingBackend(true);
         try {
           const allNotes = await hisApi.listProgressNotes(patient.id);
@@ -238,10 +240,19 @@ export default function EmrDailyCoursePage() {
                 signatureTime: n.noteTime,
               };
             });
-          // 按时间正序展示（最早在前）
-          dailyNotes.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
+          // 后端为准：住院患者以后端记录覆盖本地缓存，已删除的旧记录不再从缓存复活
+          const mergedNotes = dailyNotes.length > 0 ? dedupeNotes(dailyNotes) : dedupeNotes(localNotes);
+          mergedNotes.sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime());
           if (!cancelled) {
-            setNotes(dailyNotes);
+            setNotes(mergedNotes);
+            try {
+              localStorage.setItem(
+                `${STORAGE_KEY}_${patient.id}`,
+                JSON.stringify({ notes: mergedNotes, signingDoctor: localSigningDoctor })
+              );
+            } catch {
+              /* 忽略配额错误 */
+            }
           }
         } catch (err) {
           logger.warn('从后端加载日常病程记录失败', err);
@@ -522,6 +533,7 @@ export default function EmrDailyCoursePage() {
   @page { size: A4 portrait; margin: 12mm 15mm 15mm 18mm; }
   body { font-family: "SimSun", "宋体", "SimHei", Georgia, serif; font-size: 14px; line-height: 1.8; color: #1a202c; margin: 0; padding: 0; }
   ${EMR_HEADER_CSS}
+  ${REPEAT_HEADER_CSS}
   .print-letterhead { position: relative; padding-bottom: 4px; margin-bottom: 14px; }
   .print-title { color: #1e293b; }
   .print-patient-bar { display: block; font-size: 13px; color: #000; padding: 4px 0; line-height: 1.8; font-family: "SimSun", "宋体", serif; }
@@ -540,13 +552,13 @@ export default function EmrDailyCoursePage() {
   * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   img { max-width: 100%; }
 </style></head><body>
+  <table class="print-repeat-table"><thead><tr><td class="print-repeat-head">
   <div class="print-letterhead">
     ${buildPrintHeaderHtml({
       emblemUrl,
       hospitalName: hName,
       hospitalEn: hEn,
       title: '日常病程记录',
-      showDivider: false,
       cnFontSize: 22,
       enFontSize: 11,
       titleFontSize: 22,
@@ -566,7 +578,9 @@ export default function EmrDailyCoursePage() {
       { label: '入院日期', value: admitDateStr || '' },
     ])}
   </div>
+  </td></tr></thead><tbody><tr><td class="print-repeat-body">
   <div class="print-body">${notesHtml}</div>
+  </td></tr></tbody></table>
 </body></html>
     `;
   };

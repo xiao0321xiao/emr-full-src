@@ -261,6 +261,19 @@ export async function syncGlobalPatientsFromApi(): Promise<number> {
     const bedNo = item.bedNo || latestAdmission?.bedNo || String(extra.bedNo || '');
     const diagnosis = item.diagnosis || String(extra.diagnosis || '');
     const admissionDate = item.admissionDate || latestAdmission?.admissionDate || String(extra.admissionDate || '');
+    /* 出院日期/出院诊断同样要落到全局患者上下文，否则同意书、诊断书等信息栏的「出院日期」永远是空 */
+    const dischargeDate = String(
+      (item as { dischargeDate?: string }).dischargeDate
+      || (latestAdmission as { dischargeDate?: string } | undefined)?.dischargeDate
+      || extra.dischargeDate
+      || '',
+    );
+    const dischargeDiagnosis = String(
+      (item as { dischargeDiagnosis?: string }).dischargeDiagnosis
+      || (latestAdmission as { dischargeDiagnosis?: string } | undefined)?.dischargeDiagnosis
+      || extra.dischargeDiagnosis
+      || '',
+    );
     const mapped: GlobalPatient = {
       id: item.id,
       patientNo: item.patientNo || '',
@@ -282,6 +295,8 @@ export async function syncGlobalPatientsFromApi(): Promise<number> {
       diagnosis,
       status: item.status,
       admissionDate,
+      dischargeDate,
+      dischargeDiagnosis,
       source: 'his',
     };
     const previous = byId.get(item.id);

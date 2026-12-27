@@ -73,12 +73,11 @@ import {
   type GlobalPatient,
 } from '@client/src/utils/patient-store';
 import { toast } from 'sonner';
-import { listDocumentRecords, listUsers, listInpatients } from '@client/src/api/his';
+import { listDocumentRecords, listUsers } from '@client/src/api/his';
 import { listDocRecords, deleteDocRecord } from '@client/src/api/emr-docs';
 import { searchAssessments } from '@client/src/api';
 import { aiChat, getAiHealth, type AiMessage } from '@client/src/api/ai';
 import { sanitizeNarrativeIdentity, dedupeNarrativeBlocks, localizeMedicalTerms } from '@client/src/utils/ai-doc-writer';
-import { buildPatientClinicalContext } from '@client/src/utils/ai-patient-context';
 import { splitDiagnosisNames, joinDiagnosisNames } from '@client/src/utils/diagnosis-split';
 import { stripThink, cleanDocMarkdown } from '@client/src/utils/ai-parse';
 import { docTemplates } from '@client/src/data/doc-templates';
@@ -88,7 +87,11 @@ import { generateCanvasDocumentHtml } from '@client/src/utils/doc-template-html'
    这里给含换行的 span 加 white-space:pre-wrap，换行与首行缩进的全角空格都原样保留 */
 const preserveWhitespace = (html: string) =>  String(html)
     .replace(/<span([^>]*?)style="([^"]*)"([^>]*)>([^<]*\n[^<]*)<\/span>/g, '<span$1style="$2;white-space:pre-wrap;"$3>$4</span>')
-    .replace(/<span(?![^>]*style=)([^>]*)>([^<]*\n[^<]*)<\/span>/g, '<span$1 style="white-space:pre-wrap;">$2</span>');
+    .replace(/<span(?![^>]*style=)([^>]*)>([^<]*\n[^<]*)<\/span>/g, '<span$1 style="white-space:pre-wrap;">$2</span>')
+    /* 正文里的空心方框（□/☐/▢）统一换成编辑器原生复选框：点一下打勾、再点取消，
+       打印和导出图片都带勾。只替换标签之外的文字，避免动到属性与已有控件 */
+    .replace(/(<[^>]*>)|([^<]+)/g, (_m, tag: string, text: string) =>
+      (tag ? tag : String(text).replace(/[□☐▢]/g, '<input type="checkbox">')));
 
 /* 已保存版本是否真属于这份文书：防止早前误存把“心理咨询”存成别的文书后打开显示错份 */
 const savedVersionFitsDoc = (html: string, docName: string) => {
@@ -414,7 +417,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
   const [selectedGroupName, setSelectedGroupName] = useState<string>('入院记录');
   const [searchKeyword, setSearchKeyword] = useState('');
   /* 患者检索范围：住院 / 门诊（不再提供“全部”，默认在院患者） */
-  const [patientScope, setPatientScope] = useState<'inpatient' | 'outpatient'>('inpatient');
+  const [patientScope, setPatientScope] = useState<'inpatient' | 'outpatient' | 'discharged'>('inpatient');
   const [selectedPatientId, setSelectedPatientId] = useState<string | null>(() => {
     // 工作台直接打开/重启时沿用上次选择：患者面板不能每次都回到“未选择”。
     try {
@@ -433,10 +436,6 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
     new Set(['inpatient', 'admission', 'course', 'surgery', 'discharge', 'nursing'])
   );
   const [patients, setPatients] = useState<GlobalPatient[]>([]);
-  /* 在院住院记录（直接来自 /api/his/inpatients），作为住院患者面板的权威名单 */
-  const [admittedRoster, setAdmittedRoster] = useState<GlobalPatient[]>([]);
-  /* 在院名单刷新信号：切回页面/窗口重新聚焦时再拉一次，刚收的患者不用手动刷新页面 */
-  const [rosterTick, setRosterTick] = useState(0);
 
   const iframeRef = useRef<HTMLIFrameElement>(null);
   /* 首页在切换回旧版 HM 编辑器时 iframe 才挂载，首帧消息会丢；先存起来等 onLoad 再发 */
@@ -470,77 +469,9 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
   /** 该患者全部已保存病历 + 测评结果，AI 撰写时作为既往资料一并送入 */
   const aiPatientHistoryRef = useRef('');
   const [aiHistoryLoading, setAiHistoryLoading] = useState(false);
-  const [aiHistoryStats, setAiHistoryStats] = useState({ docs: 0, assessments: 0, chars: 0 });
+  const [aiHistoryStats, setAiHistoryStats] = useState({ docs: 0, assessments: 0 });
   const nativeDocRef = useRef<{ id: string | number; name: string } | null>(null);
   const topBarHeight = 56;
-
-  useEffect(() => {
-    let alive = true;
-    /* 住院面板改为以「在院住院记录」为准：患者主档的 patientType 在云端可能为空，
-       只按主档筛选会出现「在院患者列表里有人、工作台里未找到匹配患者」。 */
-    const loadAdmittedRoster = async () => {
-      let mapped: GlobalPatient[] = [];
-      /* 云端首帧 token/csrf 未就绪时该接口会 401/403 直接抛错，之前只拉一次且吞掉异常，
-         结果住院名单空着不再重试，表现就是「住院 tab 搜不到刚收的患者」。这里退避重试。 */
-      for (let attempt = 0; attempt < 3; attempt += 1) {
-        try {
-          const res = await listInpatients({ page: 1, pageSize: 500, status: 'admitted' });
-          const items = (res?.items || []) as Array<Record<string, any>>;
-          mapped = items
-          .filter((it) => it && (it.patientName || it.name))
-          .map((it) => {
-            const name = String(it.patientName || it.name || '');
-            const pid = String(it.patientId || it.patient_id || '');
-            const ward = String(it.ward || it.currentDeptName || it.department || '');
-            return {
-              id: pid || `ip_${String(it.id || name)}`,
-              patientNo: String(it.patientNo || ''),
-              inpatientNo: String(it.inpatientNo || ''),
-              inpatientNos: [String(it.inpatientNo || '')].filter(Boolean),
-              outpatientNo: '',
-              outpatientNos: [],
-              admissions: [],
-              name,
-              gender: String(it.gender || ''),
-              age: it.age ?? '',
-              phone: String(it.phone || ''),
-              idCard: String(it.idCard || it.id_card || ''),
-              address: String(it.address || ''),
-              department: String(it.currentDeptName || it.department || ''),
-              ward,
-              bedNo: String(it.bedNo || ''),
-              patientType: '住院' as const,
-              diagnosis: String(it.diagnosis || ''),
-              status: it.status,
-              admissionDate: String(it.admissionDate || ''),
-              source: 'his' as const,
-            } as GlobalPatient;
-          });
-          if (mapped.length > 0 || !alive) break;
-        } catch {
-          mapped = [];
-        }
-        if (!alive) break;
-        await new Promise((resolve) => setTimeout(resolve, 600 * (attempt + 1)));
-      }
-      if (alive) setAdmittedRoster(mapped);
-    };
-    void loadAdmittedRoster();
-    return () => { alive = false; };
-  }, [rosterTick]);
-
-  /* 回到本页（窗口重新聚焦/可见）时刷新在院名单：刚办理住院的患者立刻能选到 */
-  useEffect(() => {
-    const refresh = () => {
-      if (document.visibilityState === 'visible') setRosterTick((t) => t + 1);
-    };
-    window.addEventListener('focus', refresh);
-    document.addEventListener('visibilitychange', refresh);
-    return () => {
-      window.removeEventListener('focus', refresh);
-      document.removeEventListener('visibilitychange', refresh);
-    };
-  }, []);
 
   useEffect(() => {
     const applyPatients = () => {
@@ -556,22 +487,11 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
         seenIds.add(p.id);
         return true;
       });
-      /* 在院患者永远排在前面，且不参与 50 条截断，避免主档人多时住院患者被切掉看不到 */
-      const merged: GlobalPatient[] = [...admittedRoster];
-      for (const p of deduped) {
-        const existed = merged.some(
-          (rp) =>
-            rp.id === p.id ||
-            (Boolean(p.inpatientNo) && rp.inpatientNo === p.inpatientNo) ||
-            (rp.name === p.name && String(rp.age ?? '') === String(p.age ?? '')),
-        );
-        if (!existed) merged.push(p);
-      }
-      setPatients(merged.slice(0, 200));
+      setPatients(deduped.slice(0, 20));
     };
     applyPatients();
     void syncGlobalPatientsFromApi().catch(() => undefined).then(applyPatients);
-  }, [admittedRoster]);
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -728,16 +648,15 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
           setRosterError('医院医生库返回为空，请检查本地 API 是否启动');
           return;
         }
-        /* 置顶顺序：乐可第一、奶蛙第二、黄昕柔第三、小乖（工号 X0001）第四，其余按医院台账顺序 */
+        /* 置顶顺序：乐可第一、黄昕柔第二、小乖（工号 X0001）第三，其余按医院台账顺序 */
         const pin = (match: (u: { name: string; empNo: string }) => boolean, targetIndex: number) => {
           const idx = rows.findIndex(match);
           if (idx < 0) return;
           const [item] = rows.splice(idx, 1);
           rows.splice(Math.min(targetIndex, rows.length), 0, item);
         };
-        pin((u) => u.name === '小乖' || u.empNo === 'X0001', 3);
-        pin((u) => u.name === '黄昕柔', 2);
-        pin((u) => u.name === '奶蛙' || u.name === '奶蛙医生', 1);
+        pin((u) => u.name === '小乖' || u.empNo === 'X0001', 2);
+        pin((u) => u.name === '黄昕柔', 1);
         pin((u) => u.name === '乐可', 0);
         setRosterDoctors(rows);
         setSelectedDocDoctor((cur) => {
@@ -1108,26 +1027,12 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
 
   const filteredPatients = useMemo(() => {
     const kw = searchKeyword.trim().toLowerCase();
-    /* 住院 tab 直接并入「在院住院记录」：即便主档 patientType 缺失、或名单刷新晚到，
-       在院患者也不会从选择面板里消失 */
-    const pool: GlobalPatient[] = patientScope === 'inpatient'
-      ? (() => {
-        const union: GlobalPatient[] = [...admittedRoster];
-        for (const p of patients) {
-          const dup = union.some(
-            (rp) =>
-              rp.id === p.id ||
-              (Boolean(p.inpatientNo) && rp.inpatientNo === p.inpatientNo) ||
-              (rp.name === p.name && String(rp.age ?? '') === String(p.age ?? '')),
-          );
-          if (!dup) union.push(p);
-        }
-        return union;
-      })()
-      : patients;
-    const list = pool.filter((p) => {
-      if (patientScope === 'inpatient' && p.patientType !== '住院') return false;
+    const list = patients.filter((p) => {
+      const dis = p as unknown as { status?: string; dischargeDate?: string };
+      const isDischarged = p.patientType === '住院' && (dis.status === 'discharged' || !!dis.dischargeDate);
+      if (patientScope === 'inpatient' && (p.patientType !== '住院' || isDischarged)) return false;
       if (patientScope === 'outpatient' && p.patientType === '住院') return false;
+      if (patientScope === 'discharged' && !isDischarged) return false;
       if (!kw) return true;
       return (
         p.name.toLowerCase().includes(kw) ||
@@ -1148,7 +1053,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
       if (cmp !== 0) return cmp;
       return a.name.localeCompare(b.name, 'zh-CN');
     });
-  }, [patients, admittedRoster, searchKeyword, patientScope]);
+  }, [patients, searchKeyword, patientScope]);
 
   /* 右侧列表读的是“编辑器保存”的文书库（emr-docs），与保存动作同一套数据源；
      之前读的是另一套病历接口，所以保存完在列表里永远看不到 */
@@ -1371,14 +1276,13 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
     const p = currentPatient;
     if (!p) {
       aiPatientHistoryRef.current = '';
-      setAiHistoryStats({ docs: 0, assessments: 0, chars: 0 });
+      setAiHistoryStats({ docs: 0, assessments: 0 });
       return;
     }
     setAiHistoryLoading(true);
     const blocks: string[] = [];
     let docCount = 0;
     let assessmentCount = 0;
-    let charCount = 0;
     try {
       const res = await listDocRecords({ patientId: p.id });
       const items = [...(res?.items || [])].sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
@@ -1396,22 +1300,10 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
         const date = String(rec.updatedAt || item.updatedAt || '').slice(0, 10);
         blocks.push(`【${rec.docName || item.docName || '病历文书'}｜${date}】\n${text.slice(0, 1400)}`);
         docCount += 1;
-        charCount += (text.match(/[\u4e00-\u9fff]/g) || []).length;
         if (blocks.join('\n\n').length > 18000) break;
       }
     } catch (error) {
       logger.warn('[AI] 读取历史病历失败', error);
-    }
-    /* 病程记录、知情同意书、处方、编辑器保存的文书：统一补进上下文 */
-    try {
-      const ctx = await buildPatientClinicalContext(p as unknown as import('@client/src/data/patients').Patient, { includeCloudDocs: false });
-      if (ctx.text) {
-        blocks.push(ctx.text);
-        docCount += ctx.stats.docCount;
-        charCount += ctx.stats.charCount;
-      }
-    } catch (error) {
-      logger.warn('[AI] 读取病程/同意书/处方失败', error);
     }
     try {
       const res = await searchAssessments({ userName: p.name, pageSize: 20 });
@@ -1425,13 +1317,12 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
           `【量表测评｜${date}】${a.scaleName}：总分 ${a.totalScore ?? '—'}，分级 ${a.resultLevel || '—'}，结论 ${a.resultDiagnosis || '—'}，建议 ${a.resultSuggestion || '—'}${factorText}`
         );
         assessmentCount += 1;
-        charCount += 80;
       }
     } catch (error) {
       logger.warn('[AI] 读取历史测评失败', error);
     }
     aiPatientHistoryRef.current = blocks.join('\n\n').slice(0, 20000);
-    setAiHistoryStats({ docs: docCount, assessments: assessmentCount, chars: charCount });
+    setAiHistoryStats({ docs: docCount, assessments: assessmentCount });
     setAiHistoryLoading(false);
   };
 
@@ -2441,8 +2332,8 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
                                     textAlign: 'left',
                                   }}
                                 >
-                                  <FileText size={12} style={{ flexShrink: 0, color: '#a0aec0', marginTop: 2 }} />
-                                  <span style={{ flex: 1, minWidth: 0, whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.45 }}>
+                                  <FileText size={12} style={{ flexShrink: 0, color: '#a0aec0' }} />
+                                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                     {tpl.name}
                                   </span>
                                 </button>
@@ -2474,8 +2365,8 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
                                     ) : (
                                       <ChevronRight size={12} style={{ color: '#909399' }} />
                                     )}
-                                    <FolderOpen size={13} style={{ flexShrink: 0, color: '#c58b2a', marginTop: 2 }} />
-                                    <span style={{ flex: 1, minWidth: 0, whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.45 }}>
+                                    <FolderOpen size={13} style={{ flexShrink: 0, color: '#c58b2a' }} />
+                                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                       {folder.cat}
                                     </span>
                                     <span
@@ -2512,8 +2403,8 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
                                             textAlign: 'left',
                                           }}
                                         >
-                                          <FileText size={12} style={{ flexShrink: 0, color: '#a0aec0', marginTop: 2 }} />
-                                          <span style={{ flex: 1, minWidth: 0, whiteSpace: 'normal', wordBreak: 'break-word', lineHeight: 1.45 }}>
+                                          <FileText size={12} style={{ flexShrink: 0, color: '#a0aec0' }} />
+                                          <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                             {tpl.name}
                                           </span>
                                         </button>
@@ -2637,14 +2528,12 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
                                   e.currentTarget.style.transform = 'none';
                                 }}
                               >
-                                <File size={12} style={{ flexShrink: 0, marginTop: 2 }} />
+                                <File size={12} style={{ flexShrink: 0 }} />
                                 <span
                                   style={{
-                                    flex: 1,
-                                    minWidth: 0,
-                                    whiteSpace: 'normal',
-                                    wordBreak: 'break-word',
-                                    lineHeight: 1.45,
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap',
                                   }}
                                 >
                                   {tpl.name}
@@ -2807,6 +2696,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
                     {([
                       { key: 'inpatient', label: '住院' },
                       { key: 'outpatient', label: '门诊' },
+                      { key: 'discharged', label: '出院' },
                     ] as const).map((opt) => (
                       <button
                         key={opt.key}
@@ -3225,7 +3115,7 @@ export default function EmrWorkbenchPage({ historyMode = false }: { historyMode?
             >
               {aiHistoryLoading
                 ? '正在读取该患者全部历史病历与测评资料…'
-                : `已读取到 ${aiHistoryStats.docs} 份文书、约 ${aiHistoryStats.chars} 字（含测评 ${aiHistoryStats.assessments} 项），已作为本次撰写依据`}
+                : `已载入该患者历史病历 ${aiHistoryStats.docs} 份 · 测评 ${aiHistoryStats.assessments} 项`}
             </div>
 
             <div

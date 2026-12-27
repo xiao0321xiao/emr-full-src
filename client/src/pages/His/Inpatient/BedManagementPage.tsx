@@ -10,7 +10,6 @@ import {
   Clock,
 } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import { sortWardNames } from '@client/src/utils/ward-order';
 import { toast } from 'sonner';
 import * as api from '@client/src/api';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
@@ -192,7 +191,7 @@ export default function BedManagementPage() {
     for (const bed of beds) {
       if (bed.ward) set.add(bed.ward);
     }
-    return sortWardNames(Array.from(set));
+    return Array.from(set);
   }, [beds]);
 
   // 筛选后的床位

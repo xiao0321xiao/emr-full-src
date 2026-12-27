@@ -155,7 +155,14 @@ export const PreopVisitPrint: React.FC<PreopVisitPrintProps> = ({
   };
 
   return (
-    <div className={className} style={{ fontFamily: FONT }}>
+    <div className={`preop-visit-print ${className || ''}`} style={{ fontFamily: FONT }}>
+      {/* 表格线：屏幕预览与打印都显示，避免外部样式表缺失时表格全无线 */}
+      <style>{`
+        .preop-visit-print .print-table,
+        .preop-visit-print .print-table th,
+        .preop-visit-print .print-table td { border: 0.5pt solid #1a202c !important; }
+        .preop-visit-print .print-table { border-collapse: collapse !important; }
+      `}</style>
       <div style={outerStyle}>
         <PrintDocumentHeader
           title="术前访视记录单"

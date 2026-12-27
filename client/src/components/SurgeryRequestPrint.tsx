@@ -291,7 +291,14 @@ export const SurgeryRequestPrint: React.FC<SurgeryRequestPrintProps> = ({
 
 
   return (
-    <div className={className} style={{ fontFamily: FONT }}>
+    <div className={`surgery-request-print ${className || ''}`} style={{ fontFamily: FONT }}>
+      {/* 表格线：屏幕预览与打印都显示，不依赖外部样式表（曾因样式表裁剪导致表格线全部消失） */}
+      <style>{`
+        .surgery-request-print .print-table,
+        .surgery-request-print .print-table th,
+        .surgery-request-print .print-table td { border: 0.5pt solid #1a202c !important; }
+        .surgery-request-print .print-table { border-collapse: collapse !important; }
+      `}</style>
       <div id="surgery-request-paper" style={outerStyle}>
         <DocumentPrintHeader
           title="手术申请单"

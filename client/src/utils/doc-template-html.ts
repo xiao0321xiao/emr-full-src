@@ -474,7 +474,7 @@ function renderHeader(template: DocTemplate): string {
     `</div>` +
     `</div>` +
     `<div class="doc-title">${docName}</div>` +
-    `<div class="doc-divider" contenteditable="false" style="border-bottom:1.5px solid #1a202c;height:0;line-height:0;font-size:0;margin:6px 0 12px;">&nbsp;</div>` +
+    `<div class="doc-divider" contenteditable="false" style="border-bottom:0 none;height:0;line-height:0;font-size:0;margin:2px 0 8px;">&nbsp;</div>` +
     `</div>`
   );
 }
@@ -912,13 +912,16 @@ export const DOC_STYLES = `
   margin-bottom: 18px;
 }
 .doc-header-top {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 14px;
+  position: relative;
+  display: block;
+  text-align: center;
   margin-bottom: 6px;
 }
 .doc-header-emblem {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  transform: translateY(-50%);
   width: 52px;
   height: 52px;
   display: flex;
@@ -939,12 +942,8 @@ export const DOC_STYLES = `
   border-color: transparent;
 }
 .doc-header-titles {
-  flex: 0 1 auto;
+  display: inline-block;
   text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
 }
 .doc-hospital-name {
   font-size: 22pt;
@@ -953,6 +952,8 @@ export const DOC_STYLES = `
   letter-spacing: 3px;
   line-height: 1.15;
   color: #000;
+  display: inline-block;
+  white-space: nowrap;
 }
 .doc-hospital-en {
   font-size: 10pt;
@@ -960,6 +961,10 @@ export const DOC_STYLES = `
   letter-spacing: 0.4px;
   margin-top: 1px;
   line-height: 1.15;
+  display: block;
+  width: 100%;
+  text-align: justify;
+  text-align-last: justify;
 }
 .doc-title {
   font-size: 18pt;
@@ -970,8 +975,9 @@ export const DOC_STYLES = `
   letter-spacing: 2px;
 }
 .doc-divider {
-  border-bottom: 1.5px solid #000;
-  margin: 6px 0 14px;
+  border-bottom: 0 none;
+  height: 0;
+  margin: 2px 0 8px;
 }
 
 /* ---------- 患者信息栏 ---------- */

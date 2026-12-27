@@ -175,7 +175,6 @@ const menuItems: MenuItem[] = [
       { key: 'basic-drug', label: '药品字典', path: '/his/basic/drug-dict' },
       { key: 'basic-treatment', label: '诊疗项目字典', path: '/his/basic/treatment' },
       { key: 'basic-bed', label: '床位字典', path: '/his/basic/bed-dict' },
-      { key: 'basic-diagnosis-dict', label: '诊断字典', path: '/his/basic/diagnosis-dict' },
     ],
   },
   // 三、门诊
@@ -424,19 +423,22 @@ export default function HisLayout() {
     return null;
   });
 
-  const childIsActive = (path: string) => {
-    const [pathnamePart, queryPart] = path.split('?');
-    if (queryPart) {
-      if (location.pathname !== pathnamePart) return false;
-      const wanted = new URLSearchParams(queryPart);
-      const current = new URLSearchParams(location.search);
-      for (const [key, value] of wanted.entries()) {
-        if (current.get(key) !== value) return false;
+  /* 菜单高亮只认「最长匹配」的那一个子菜单：
+     用 startsWith 时 /hospital/emr/orders 会把 /hospital/emr/orders/execution 也点亮，
+     出现没点过的子目录也是蓝色选中态。 */
+  const activeChildPath = useMemo(() => {
+    let best = '';
+    for (const item of visibleMenuItems) {
+      for (const child of item.children ?? []) {
+        const pathnamePart = child.path.split('?')[0];
+        const hit = location.pathname === pathnamePart || location.pathname.startsWith(`${pathnamePart}/`);
+        if (hit && child.path.length > best.length) best = child.path;
       }
-      return true;
     }
-    return location.pathname.startsWith(pathnamePart);
-  };
+    return best;
+  }, [location.pathname, visibleMenuItems]);
+
+  const childIsActive = (path: string) => path === activeChildPath;
 
   // 路由变化时自动展开匹配的菜单组（手风琴：只展开当前匹配的）
   useEffect(() => {
@@ -572,7 +574,7 @@ export default function HisLayout() {
 
   return (
     <div className="flex h-screen bg-slate-100 overflow-hidden">
-      <aside className="w-60 flex flex-col flex-shrink-0 border-r border-slate-200 bg-white text-slate-800 shadow-[8px_0_30px_-24px_rgba(15_42_74_0.45)] print:hidden hidden md:flex">
+      <aside className="w-60 flex flex-col flex-shrink-0 border-r border-slate-200 bg-white text-slate-800 shadow-[8px_0_30px_-24px_rgba(15,42,74,0.45)] print:hidden hidden md:flex">
         <div className="flex h-16 flex-shrink-0 items-center border-b border-slate-100 px-4">
           <Image src={nailongEmblem} alt="医院院徽" className="h-10 w-10 flex-shrink-0 rounded-full object-cover ring-2 ring-blue-50" />
           <div className="ml-3 min-w-0">

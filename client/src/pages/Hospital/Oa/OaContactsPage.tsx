@@ -7,7 +7,6 @@ import {
   Users,
   UserCircle,
   ChevronRight,
-  X,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -344,12 +343,7 @@ export default function OaContactsPage() {
       <Dialog open={!!selectedDept} onOpenChange={(open) => !open && setSelectedDept(null)}>
         <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span>{selectedDept?.name} - 成员列表</span>
-              <button onClick={() => setSelectedDept(null)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </DialogTitle>
+            <DialogTitle><span>{selectedDept?.name} - 成员列表</span></DialogTitle>
           </DialogHeader>
           <div className="flex-1 overflow-y-auto">
             {selectedDept?.members.length === 0 ? (
@@ -388,12 +382,7 @@ export default function OaContactsPage() {
       <Dialog open={showUserDetail} onOpenChange={setShowUserDetail}>
         <DialogContent className="max-w-md max-h-[80vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle className="flex items-center justify-between">
-              <span>人员详情</span>
-              <button onClick={() => setShowUserDetail(false)} className="text-slate-400 hover:text-slate-600">
-                <X size={18} />
-              </button>
-            </DialogTitle>
+            <DialogTitle><span>人员详情</span></DialogTitle>
           </DialogHeader>
           {selectedUser && (
             <div className="space-y-4">

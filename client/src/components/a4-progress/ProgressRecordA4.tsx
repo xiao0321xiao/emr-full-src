@@ -445,16 +445,6 @@ export function ProgressRecordA4({
         </>
       )}
 
-      {/* ===== 公章 ===== */}
-      {hospital.stamp && (
-        <div className="progress-stamp-container">
-          <Image
-            src={hospital.stamp}
-            alt="医院公章"
-            className="progress-hospital-stamp"
-          />
-        </div>
-      )}
 
       {/* ===== 页码（屏幕预览时在底部显示） ===== */}
       {mode === 'screen' && (

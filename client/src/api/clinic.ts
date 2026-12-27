@@ -13,7 +13,7 @@ import type { Patient } from '@client/src/data/patients';
 
 export async function createClinicRecord(
   data: CreateClinicRecordRequest,
-): Promise<{ id: string; recordNo?: string; outpatientNo?: string }> {
+): Promise<{ id: string }> {
   const token = localStorage.getItem('his_token') || localStorage.getItem('admin_token') || '';
   const res = await axiosForBackend.post('/api/clinic/records', data, {
     headers: token ? { Authorization: `Bearer ${token}` } : undefined,
@@ -210,7 +210,7 @@ export async function listHospitalCertificatesByClinic(
   clinicRecordId: string,
 ): Promise<import('@shared/api.interface').HospitalCertificateListResponse> {
   const res = await axiosForBackend.get('/api/his/hospital-certificates', {
-    params: { clinicRecordId, page: 1, pageSize: 200 },
+    params: { clinicRecordId, page: 1, pageSize: 50 },
   });
   return res.data;
 }

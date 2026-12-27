@@ -16,7 +16,6 @@ import type { Doctor } from '@client/src/data/doctors';
 import { getSignatureByName } from '@client/src/utils/signature-utils';
 import { useHospitalName } from '@client/src/hooks/useHospitalName';
 import nailongEmblem from '@client/src/assets/hospital/nailong-emblem.png';
-import hospitalStampImg from '@client/src/assets/hospital-stamp.png';
 import { Image } from '@client/src/components/ui/image';
 import { Button } from '@client/src/components/ui/button';
 import { A4DocumentDialog } from '@client/src/components/A4DocumentDialog';
@@ -561,10 +560,6 @@ export default function ProgressPage() {
       }
     }
 
-    const stampUrl = typeof window !== 'undefined'
-      ? new URL(hospitalStampImg, window.location.href).href
-      : hospitalStampImg;
-
     // CSS: 使用 @page bottom-left counter 实现页码
     return `
 <!DOCTYPE html>
@@ -835,26 +830,6 @@ export default function ProgressPage() {
     padding-bottom: 0.5mm;
   }
 
-  /* ---------- 公章 ---------- */
-  .progress-stamp-container {
-    position: relative;
-    width: 100%;
-    height: 55mm;
-    margin-top: 5mm;
-    page-break-inside: avoid;
-    break-inside: avoid;
-  }
-  .progress-hospital-stamp {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    width: 50mm;
-    height: 50mm;
-    opacity: 0.7;
-    object-fit: contain;
-    background: transparent;
-  }
-
   /* ---------- 工具类 ---------- */
   .whitespace-pre-wrap { white-space: pre-wrap; }
   .progress-empty {
@@ -893,10 +868,6 @@ export default function ProgressPage() {
   <!-- 正文 -->
   ${notesHtml}
 
-  <!-- 公章 -->
-  <div class="progress-stamp-container">
-    <img src="${stampUrl}" alt="医院公章" class="progress-hospital-stamp" />
-  </div>
 
   <script>
     // 等宽对齐：将英文名拉伸到与中文名同宽
@@ -1678,7 +1649,6 @@ export default function ProgressPage() {
               name: hospitalName || HOSPITAL_NAME,
               enName: hospitalEnName || HOSPITAL_EN,
               emblem: nailongEmblem,
-              stamp: hospitalStampImg,
             }}
             patient={{
               name: selectedPatient?.patientName || '',

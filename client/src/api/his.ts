@@ -310,8 +310,12 @@ export async function executeOrder(
   await axiosForBackend.post(`/api/his/orders/${id}/execute`, { nurseName, nurseSignatureUrl, remark });
 }
 
-export async function stopOrder(id: string): Promise<void> {
-  await axiosForBackend.post(`/api/his/orders/${id}/stop`, {});
+export async function stopOrder(id: string, opts?: { doctorName?: string; doctorSignatureUrl?: string }): Promise<void> {
+  await axiosForBackend.post(`/api/his/orders/${id}/stop`, opts || {});
+}
+/* 护士补签停嘱：把停嘱护士与签名写到该医嘱的「停止-护士签名」 */
+export async function signStopOrder(id: string, nurseName: string, nurseSignatureUrl?: string): Promise<void> {
+  await axiosForBackend.post(`/api/his/orders/${id}/sign-stop`, { nurseName, nurseSignatureUrl });
 }
 
 export async function deleteOrder(id: string): Promise<{ ok: boolean }> {
@@ -327,6 +331,49 @@ export async function verifyOrder(
   await axiosForBackend.post(`/api/his/orders/${id}/verify`, { nurseName, nurseSignatureUrl });
 }
 
+/* 批量核对/执行/签名：一次请求改多行，供勾选上千条时使用（逐条打接口会读到超时） */
+export interface HisOrderBatchResult {
+  requested: number;
+  updated: number;
+  missing: number;
+}
+
+async function postOrderBatch(
+  action: 'verify' | 'execute' | 'sign',
+  ids: string[],
+  nurseName: string,
+  nurseSignatureUrl?: string,
+): Promise<HisOrderBatchResult> {
+  const res = await axiosForBackend.post(`/api/his/orders/batch-${action}`, {
+    ids,
+    nurseName,
+    nurseSignatureUrl,
+  });
+  return res.data;
+}
+
+export function batchVerifyOrders(ids: string[], nurseName: string, nurseSignatureUrl?: string) {
+  return postOrderBatch('verify', ids, nurseName, nurseSignatureUrl);
+}
+
+export function batchExecuteOrders(ids: string[], nurseName: string, nurseSignatureUrl?: string) {
+  return postOrderBatch('execute', ids, nurseName, nurseSignatureUrl);
+}
+
+export function batchSignOrders(ids: string[], nurseName: string, nurseSignatureUrl?: string) {
+  return postOrderBatch('sign', ids, nurseName, nurseSignatureUrl);
+}
+
+/* 批量停嘱：可指定停嘱时间；不传则后端取当前时间 */
+export async function batchStopOrders(
+  ids: string[],
+  stopTime?: string,
+  operator?: string,
+  doctorSignatureUrl?: string,
+): Promise<HisOrderBatchResult & { stopTime?: string }> {
+  const res = await axiosForBackend.post('/api/his/orders/batch-stop', { ids, stopTime, operator, doctorName: operator, doctorSignatureUrl });
+  return res.data;
+}
 /* 仅补护士签名，不改动医嘱状态（已执行/已核对的医嘱也能补签） */
 export async function signOrder(
   id: string,
@@ -550,23 +597,6 @@ export async function getMe(): Promise<HisUser> {
     headers: { 'x-his-token': token },
   });
   return res.data;
-}
-
-/** 心跳：账号是否仍可用（被停用/删除时 valid=false），用于把在线端强制下线 */
-export async function heartbeat(): Promise<{ valid: boolean; code?: string; message?: string }> {
-  const token = sessionStorage.getItem('his_token') || '';
-  if (!token) return { valid: false, code: 'NO_TOKEN', message: '登录已失效，请重新登录' };
-  const res = await axiosForBackend.get('/api/his/auth/heartbeat', {
-    headers: { 'x-his-token': token },
-    validateStatus: () => true,
-  });
-  const data = (res.data && typeof res.data === 'object') ? res.data : {};
-  if (res.status === 200 && data.valid !== false) return { valid: true };
-  return {
-    valid: false,
-    code: data.code || (res.status === 403 ? 'ACCOUNT_DISABLED' : 'NO_TOKEN'),
-    message: data.message || '登录已失效，请重新登录',
-  };
 }
 
 // ========== 用户管理 ==========
@@ -1354,7 +1384,7 @@ export interface HisRegistrationRecord {
   age: number;
   department: string;
   doctor: string;
-  regType: '普通号' | '副主任号' | '专家号' | '急诊号';
+  regType: '普通号' | '专家号' | '急诊号';
   fee: number;
   status: '已挂号' | '已就诊' | '已退号';
   triageStatus?: 'waiting' | 'calling' | 'examining' | 'done' | 'missed';

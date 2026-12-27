@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { QRCodeSVG } from 'qrcode.react';
 import invoiceChargeSeal from '@client/src/assets/patient-portal/invoice-charge-seal.png';
+import invoiceMonitorSeal from '@client/src/assets/patient-portal/invoice-monitor-seal.png';
 import type { PortalInvoice } from './invoice-builder';
 
 type InvoiceProps = {
@@ -54,58 +55,6 @@ const upper = (value: number) => {
   const fen = decPart % 10;
   return `${result}元${jiao ? `${digits[jiao]}角` : '零角'}${fen ? `${digits[fen]}分` : '零分'}`;
 };
-
-/** 票据监制椭圆章：外粗内细双圈 + 上弧「财政票据监制」+ 中间横排「奶蛙市」+ 下弧「财政部监制」，整章正放不倾斜 */
-const MonitorSeal = ({ style }: { style?: React.CSSProperties }) => (
-  <svg
-    width={164}
-    height={88}
-    viewBox="0 0 164 88"
-    style={{ position: 'absolute', ...style }}
-    aria-hidden
-  >
-    <defs>
-      <path id="fiscal-seal-arc-top" d="M 16,44 A 66,24 0 0 1 148,44" fill="none" />
-      <path id="fiscal-seal-arc-bottom" d="M 16,44 A 66,33 0 0 0 148,44" fill="none" />
-    </defs>
-    <ellipse cx="82" cy="44" rx="79" ry="42.5" fill="none" stroke="#c8161d" strokeWidth="3.2" />
-    <ellipse cx="82" cy="44" rx="75" ry="38.5" fill="none" stroke="#c8161d" strokeWidth="2.8" />
-    <text
-      fill="#c8161d"
-      fontSize="9.6"
-      letterSpacing="2.6"
-      fontWeight="600"
-      fontFamily='"SimHei","Microsoft YaHei",sans-serif'
-    >
-      <textPath href="#fiscal-seal-arc-top" startOffset="50%" textAnchor="middle">
-        财政票据监制
-      </textPath>
-    </text>
-    <text
-      x="82"
-      y="53"
-      textAnchor="middle"
-      fill="#c8161d"
-      fontSize="15"
-      letterSpacing="2"
-      fontWeight="700"
-      fontFamily='"SimHei","Microsoft YaHei",sans-serif'
-    >
-      奶蛙市
-    </text>
-    <text
-      fill="#c8161d"
-      fontSize="9.6"
-      letterSpacing="2.6"
-      fontWeight="600"
-      fontFamily='"SimHei","Microsoft YaHei",sans-serif'
-    >
-      <textPath href="#fiscal-seal-arc-bottom" startOffset="50%" textAnchor="middle">
-        财政部监制
-      </textPath>
-    </text>
-  </svg>
-);
 
 const SERIF = '"SimSun","Songti SC","STSong",serif';
 const GOLD = '#c9a87c';
@@ -218,7 +167,20 @@ export function MedicalInvoice({ invoice, patientName, payerIdMasked, verifyUrl,
           >
             奶蛙市医疗门诊收费票据（电子）
           </div>
-          <MonitorSeal style={{ left: 372, top: -4, zIndex: 2 }} />
+          {/* 票据监制章：直接用院方提供的成品章图（抠好的透明底），保证与实物一致 */}
+          <img
+            src={invoiceMonitorSeal}
+            alt="财政票据监制章"
+            style={{
+              position: 'absolute',
+              left: 372,
+              top: -6,
+              width: 156,
+              height: 'auto',
+              zIndex: 2,
+              pointerEvents: 'none',
+            }}
+          />
           {/* 二维码按实际渲染尺寸栅格化，贴右上角，大小与参考票据一致 */}
           <div style={{ position: 'absolute', right: 10, top: 50, width: 120, height: 120, background: '#ffffff' }}>
             <QRCodeSVG
