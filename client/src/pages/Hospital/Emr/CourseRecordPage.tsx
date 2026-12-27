@@ -267,6 +267,8 @@ function useUnifiedCourseNotes(patientId: string | undefined, patient: Patient |
               noteLabel = '会诊记录';
             } else if (n.noteType === 'admission') {
               continue;  // 入院记录单独页面展示
+            } else if (n.noteType === 'pre_discharge' || n.noteType === 'discharge_record') {
+              continue;  // 出院记录单独页面展示，不并入病程合并成册
             }
             backendResult.push({
               id: n.id,
