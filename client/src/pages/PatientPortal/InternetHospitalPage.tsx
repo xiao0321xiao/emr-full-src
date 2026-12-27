@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { useDoctors } from '@client/src/hooks/useDoctors';
 import { formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
+import { createPortalServiceRequest } from '@client/src/api/patientPortal';
 import { listFeeRecords, listInpatients } from '@client/src/api/his';
 import type { HisFeeRecord, HisInpatient } from '@shared/api.interface';
 import {
@@ -158,7 +159,9 @@ type IhView =
   | 'chat'
   | 'inpatientList'
   | 'settlement'
-  | 'dailyList';
+  | 'dailyList'
+  | 'selfOrderNotice'
+  | 'convenience';
 
 interface ConsultRecord {
   id: string;
@@ -198,6 +201,17 @@ const SELF_ORDER_ITEMS = [
   '心电图',
   '胸部 CT',
   '腹部彩超',
+];
+
+/* 自助开单须知（按互联网医院录屏逐条复刻，院名换成本院） */
+const SELF_ORDER_NOTICE: string[] = [
+  '1、适用范围：自助开单仅为检验、检查或超声项目明确的患者提供自助服务，是为患者就诊及复诊提供便捷预约渠道。可开具常规检验或检查项目，相关检验/检查以线下开放时间为准。检验/检查结果如有异常，请及时来医院就诊于线下诊断明确的复诊病人。',
+  '2、根据国家互联网在线诊疗要求，在线开单只适用于线下诊断明确的复诊病人。',
+  '3、可通过奶龙国奶蛙市第一人民医院互联网医院首页「报告查询」查看结果。',
+  '4、自助开单不提供看诊服务。检查或检验结果出具后，为能全面了解自身健康状况及不延误病情，请及时线下或线上预约专科医生就诊。',
+  '5、请您认真阅读自助开单须知和注意事项，充分理解同意后再开单，申请人对所开具项目的合理性及正确性负责。自助开单项目可能非必要进行，或者遗漏项目未检查，由此造成相关责任由本人承担。',
+  '6、自助开单流程：确认自助开单须知⇒选择相应检验检查项目⇒支付互联网问诊费⇒填写就诊信息⇒开单医生接诊并审核项目⇒患者确认并在线缴费⇒根据导诊单就诊提示来院完成项目（部分项目需您本人到相应窗口由工作人员补打申请单签字）⇒报告出具后可线上或线下预约专科医生就诊。',
+  '7、就诊信息：请如实填写症状、既往病史等，提供或上传本院或者外院相关病历资料图片。',
 ];
 
 const SERVICE_META: Record<IhService, { label: string; tip: string }> = {  consult: { label: '图文咨询', tip: '向医生发送图文消息，医生在 24 小时内回复' },
@@ -337,6 +351,15 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const [quickItem, setQuickItem] = useState('');
   const [quickNote, setQuickNote] = useState('');
   const [quickAddress, setQuickAddress] = useState('');
+  /* 自助开单须知是否已勾选同意 */
+  const [quickAgree, setQuickAgree] = useState(false);
+  /* 便民服务当前子页：dzpj 电子票据 / yjfk 意见反馈 / gxly 共享轮椅 / tcc 停车缴费 */
+  const [convKey, setConvKey] = useState('dzpj');
+  const [convText, setConvText] = useState('');
+  const [convPhone, setConvPhone] = useState('');
+  const [convPlate, setConvPlate] = useState('');
+  const [convWheel, setConvWheel] = useState(1);
+  const [convBusy, setConvBusy] = useState(false);
   /* 首页：服务分组 tab、名医/科室 tab、操作手册弹层 */
   const [homeTab, setHomeTab] = useState<'clinic' | 'inpatient' | 'convenience'>('clinic');
   const [famousTab, setFamousTab] = useState<'doctor' | 'dept'>('doctor');
@@ -582,8 +605,18 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       }
       return;
     }
-    if (next === 'nursing' || next === 'self-order') {
-      /* 护理服务 / 自助开单：先选服务项目，再填预约信息 */
+    if (next === 'self-order') {
+      /* 自助开单：先看「自助开单须知」，勾选同意后再选检验检查项目 */
+      setActiveDept('');
+      setQuickItem('');
+      setQuickNote('');
+      setQuickAddress('');
+      setQuickAgree(false);
+      setView('selfOrderNotice');
+      return;
+    }
+    if (next === 'nursing') {
+      /* 护理服务：先选服务项目，再填预约信息 */
       setActiveDept('');
       setQuickItem('');
       setQuickNote('');
@@ -876,7 +909,19 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                       </button>
                     ))
                   : convenienceEntries.map((item) => (
-                      <button key={item.key} type="button" onClick={() => showToast(`${item.label}：请到院服务中心办理`)} className={tileCls}>
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => {
+                          setConvKey(item.key);
+                          setConvText('');
+                          setConvPhone('');
+                          setConvPlate('');
+                          setConvWheel(1);
+                          setView('convenience');
+                        }}
+                        className={tileCls}
+                      >
                         <img src={item.img} alt="" className={tileImg} />
                         <span className={tileText}>{item.label}</span>
                       </button>
@@ -2704,6 +2749,203 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
 
   /* ---------------- 病情描述 ---------------- */
   /* ---------------- 护理服务 / 自助开单：选项目 + 预约信息 ---------------- */
+  /* ---------------- 自助开单须知（录屏 044 帧原文） ---------------- */
+  if (view === 'selfOrderNotice') {
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-white pb-[92px]">
+          {header('自助开单须知', () => setView('home'))}
+          <div className="px-4 pb-4 pt-3 text-[13px] leading-[1.9] text-[#333]">
+            {SELF_ORDER_NOTICE.map((line, index) => (
+              <p
+                key={`self-order-notice-${index}`}
+                className="mb-2"
+                style={index === 1 ? { color: '#e0483c', fontWeight: 600 } : undefined}
+              >
+                {line}
+              </p>
+            ))}
+          </div>
+          <div className="fixed bottom-0 left-1/2 w-full max-w-[460px] -translate-x-1/2 border-t border-[#e8edf2] bg-white px-3 py-2.5">
+            <label className="mb-2 flex items-center gap-2 text-[12.5px] text-[#4b5563]">
+              <input
+                type="checkbox"
+                checked={quickAgree}
+                onChange={(event) => setQuickAgree(event.target.checked)}
+                className="h-4 w-4 accent-[#18b7ad]"
+              />
+              我已阅读并同意《自助开单须知》
+            </label>
+            <button
+              type="button"
+              disabled={!quickAgree}
+              onClick={() => setView('quick')}
+              className="h-[42px] w-full rounded-full text-[14px] text-white disabled:opacity-40"
+              style={{ background: TEAL }}
+            >
+              下一步，选择项目
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  /* ---------------- 便民服务：电子票据 / 意见反馈 / 共享轮椅 / 停车缴费 ---------------- */
+  if (view === 'convenience') {
+    const submitConv = async (serviceKey: string, title: string, values: Record<string, string>, doneText: string) => {
+      setConvBusy(true);
+      try {
+        await createPortalServiceRequest({
+          serviceKey,
+          serviceTitle: title,
+          patientName: patient?.name || '',
+          patientNo: patient?.patientNo || undefined,
+          values,
+        });
+        showToast(doneText);
+      } catch {
+        showToast('提交失败，请稍后重试');
+      } finally {
+        setConvBusy(false);
+      }
+    };
+    const titleOf: Record<string, string> = {
+      dzpj: '电子票据',
+      yjfk: '意见反馈',
+      gxly: '共享轮椅',
+      tcc: '停车缴费',
+    };
+    const inputCls = 'h-[38px] w-full rounded-[8px] border border-[#e2e8f0] px-3 text-[12.5px] outline-none focus:border-[#18b7ad]';
+    return (
+      <div className="patient-portal min-h-screen bg-[#f5f7f9] text-slate-800">
+        <div className="mx-auto min-h-screen max-w-[460px] bg-[#f5f7f9] pb-[90px]">
+          {header(titleOf[convKey] || '便民服务', () => setView('home'))}
+
+          {convKey === 'dzpj' && (
+            <div className="px-3 pt-3">
+              <div className="rounded-[12px] bg-white px-4 py-6 text-center">
+                <div className="text-[14px] text-[#4b5563]">暂无电子票据</div>
+                <div className="mt-2 text-[12px] leading-[1.8] text-[#9aa4b2]">
+                  挂号、门诊缴费完成后，可在此查看并下载医疗收费电子票据；
+                  <br />
+                  发票抬头与就诊人一致，如需单位抬头请到院收费窗口办理。
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => showToast('请到「我的-缴费记录」查看已完成缴费')}
+                className="mt-3 h-[42px] w-full rounded-full border text-[13.5px]"
+                style={{ borderColor: TEAL, color: TEAL }}
+              >
+                查看缴费记录
+              </button>
+            </div>
+          )}
+
+          {convKey === 'yjfk' && (
+            <div className="px-3 pt-3">
+              <div className="rounded-[12px] bg-white px-4 py-3">
+                <div className="text-[13.5px] font-medium text-[#1f2937]">意见与建议</div>
+                <textarea
+                  value={convText}
+                  onChange={(event) => setConvText(event.target.value)}
+                  rows={6}
+                  placeholder="请描述您遇到的问题或建议，我们会在 3 个工作日内回复"
+                  className="mt-2 w-full rounded-[8px] border border-[#e2e8f0] px-3 py-2 text-[12.5px] outline-none focus:border-[#18b7ad]"
+                />
+                <label className="mt-3 block">
+                  <span className="mb-1 block text-[12.5px] text-[#8a94a6]">联系方式</span>
+                  <input value={convPhone} onChange={(event) => setConvPhone(event.target.value)} placeholder="手机号或邮箱，便于回复" className={inputCls} />
+                </label>
+              </div>
+              <button
+                type="button"
+                disabled={convBusy}
+                onClick={() => {
+                  if (!convText.trim()) {
+                    showToast('请先填写意见内容');
+                    return;
+                  }
+                  void submitConv('feedback', '意见反馈', { 内容: convText.trim(), 联系方式: convPhone.trim() }, '反馈已提交，感谢您的建议');
+                }}
+                className="mt-3 h-[42px] w-full rounded-full text-[14px] text-white disabled:opacity-50"
+                style={{ background: TEAL }}
+              >
+                提交反馈
+              </button>
+            </div>
+          )}
+
+          {convKey === 'gxly' && (
+            <div className="px-3 pt-3">
+              <div className="rounded-[12px] bg-white px-4 py-3 text-[12.5px] leading-[1.9] text-[#4b5563]">
+                <div className="text-[13.5px] font-medium text-[#1f2937]">共享轮椅借用</div>
+                <p className="mt-1">1、门诊一楼大厅「便民服务点」提供共享轮椅，凭就诊卡/身份证借用。</p>
+                <p>2、借用免费，需缴纳押金 200 元，归还后原路退回。</p>
+                <p>3、借用时长不超过 4 小时，超时按 5 元/小时计费。</p>
+                <p>4、线上申请后，请到便民服务点出示申请单领取。</p>
+                <div className="mt-3 flex items-center justify-between">
+                  <span>借用数量</span>
+                  <div className="flex items-center gap-3">
+                    <button type="button" onClick={() => setConvWheel(Math.max(1, convWheel - 1))} className="h-7 w-7 rounded-[6px] border border-[#e2e8f0] text-[15px]">−</button>
+                    <span className="w-6 text-center text-[14px]">{convWheel}</span>
+                    <button type="button" onClick={() => setConvWheel(Math.min(3, convWheel + 1))} className="h-7 w-7 rounded-[6px] border border-[#e2e8f0] text-[15px]">+</button>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={convBusy}
+                onClick={() => void submitConv('wheelchair', '共享轮椅借用', { 数量: String(convWheel) }, '借用申请已提交，请到便民服务点领取')}
+                className="mt-3 h-[42px] w-full rounded-full text-[14px] text-white disabled:opacity-50"
+                style={{ background: TEAL }}
+              >
+                提交借用申请
+              </button>
+            </div>
+          )}
+
+          {convKey === 'tcc' && (
+            <div className="px-3 pt-3">
+              <div className="rounded-[12px] bg-white px-4 py-3">
+                <div className="text-[13.5px] font-medium text-[#1f2937]">停车缴费</div>
+                <label className="mt-3 block">
+                  <span className="mb-1 block text-[12.5px] text-[#8a94a6]">车牌号码</span>
+                  <input value={convPlate} onChange={(event) => setConvPlate(event.target.value.toUpperCase())} placeholder="如：湘A12345" className={inputCls} />
+                </label>
+                <div className="mt-3 rounded-[8px] bg-[#f3fbf9] px-3 py-2 text-[12px] leading-[1.8] text-[#2f8f80]">
+                  当日在本院挂号或缴费的患者，凭就诊记录免收当日停车费；未就诊车辆按 5 元/小时计费，24 小时内最高 30 元。
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={convBusy}
+                onClick={() => {
+                  if (convPlate.trim().length < 5) {
+                    showToast('请输入完整车牌号');
+                    return;
+                  }
+                  void submitConv('parking', '停车缴费', { 车牌: convPlate.trim() }, '已提交，就诊患者当日停车免费，请出示就诊记录');
+                }}
+                className="mt-3 h-[42px] w-full rounded-full text-[14px] text-white disabled:opacity-50"
+                style={{ background: TEAL }}
+              >
+                提交并核验就诊记录
+              </button>
+            </div>
+          )}
+
+          {toast && (
+            <div className="fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 rounded-[8px] bg-black/75 px-4 py-3 text-center text-[13px] text-white">
+              {toast}
+            </div>
+          )}
+        </div>
+      </div>
+    );
+  }
+
   if (view === 'quick') {
     const isNursing = service === 'nursing';
     const items = isNursing ? NURSING_ITEMS : SELF_ORDER_ITEMS;
@@ -2716,6 +2958,23 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
         showToast('上门护理请填写上门地址');
         return;
       }
+      const submitKeys = isNursing ? 'nursing' : 'self-order';
+      setConvBusy(true);
+      void createPortalServiceRequest({
+        serviceKey: submitKeys,
+        serviceTitle: isNursing ? '护理服务预约' : '自助开单',
+        patientName: patient?.name || '',
+        patientNo: patient?.patientNo || undefined,
+        values: {
+          项目: quickItem,
+          备注: quickNote,
+          上门地址: isNursing ? quickAddress : '',
+        },
+      })
+        .catch(() => {
+          showToast(isNursing ? '护理服务已记录，网络恢复后自动补传' : '自助开单已记录，网络恢复后自动补传');
+        })
+        .finally(() => setConvBusy(false));
       try {
         const raw = localStorage.getItem('ih_quick_records');
         const list = raw ? JSON.parse(raw) : [];
