@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ArrowLeft, ChevronDown, FileText, Loader2, Printer, RefreshCw, Stethoscope } from 'lucide-react';
-import { listMyClinicRecords } from '@client/src/api/clinic';
+import { listPortalClinicRecords } from '@client/src/api/patientPortal';
 import type { ClinicRecord } from '@shared/api.interface';
 import { buildPrintHtml as buildClinicPrintHtml, preloadSignatureDataUrls } from '@client/src/utils/clinic-print';
 import { NAILONG_EMBLEM_DATA_URL } from '@client/src/utils/emblem-data-url';
@@ -127,7 +127,7 @@ const PortalClinicRecords = ({ patient, onBack }: Props) => {
     setLoading(true);
     setError('');
     try {
-      const res = await listMyClinicRecords({ page: 1, pageSize: 50, patientName: name });
+      const res = await listPortalClinicRecords({ name, idCard: patient.idCard || undefined });
       const items = (res.items || []) as ClinicRecord[];
       /* 同名不同人：有身份证时按身份证收敛，避免串号看到别人的病历 */
       const idCard = (patient.idCard || '').trim().toUpperCase();
@@ -172,6 +172,19 @@ const PortalClinicRecords = ({ patient, onBack }: Props) => {
     () => records.filter((item) => (monthOf(item.visitDate) || monthOf(item.createdAt)) === month),
     [records, month],
   );
+
+  /* 当前月份没有病历时自动跳到最近一条病历所在月份：
+     否则「明明开过病历」却因为月份筛选停在空白月份，看起来像没保存。 */
+  useEffect(() => {
+    if (loading || records.length === 0) return;
+    if (monthRecords.length > 0) return;
+    const latest = records
+      .map((item) => monthOf(item.visitDate) || monthOf(item.createdAt))
+      .filter(Boolean)
+      .sort()
+      .reverse()[0];
+    if (latest && latest !== month) setMonth(latest);
+  }, [loading, records, monthRecords, month]);
 
   const active = records.find((item) => item.id === activeId) || null;
 

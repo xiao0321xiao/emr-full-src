@@ -1,9 +1,15 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { PatientPortalService } from './patient-portal.service';
 
 @Controller('api/patient-portal')
 export class PatientPortalController {
   constructor(private readonly service: PatientPortalService) {}
+
+  /** 患者端门诊病历自助查询：按姓名（可带身份证收敛）只读取本人病历 */
+  @Get('clinic-records')
+  clinicRecords(@Query('name') name: string, @Query('idCard') idCard?: string) {
+    return this.service.listClinicRecords(String(name || ''), idCard);
+  }
 
   @Post('auth/send-code')
   sendCode(@Body() body: Record<string, unknown>) {

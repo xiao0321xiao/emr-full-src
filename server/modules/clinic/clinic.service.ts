@@ -352,6 +352,36 @@ export class ClinicService {
     );
   }
 
+  /**
+   * 患者端只读查询：按姓名取本人门诊病历。
+   * 患者端账号和医生端不是同一个登录账号，listByUser 会按 userId 过滤，
+   * 导致医生开好的病历在患者端永远查不到；这里按姓名精确匹配，不按开单医生过滤。
+   */
+  async listByPatientName(params: {
+    patientName: string;
+    limit?: number;
+  }): Promise<ClinicRecord[]> {
+    const name = String(params.patientName || '').trim();
+    if (!name) return [];
+    const take = Math.min(200, Math.max(1, Number(params.limit) || 100));
+    const rows = await this.db
+      .select()
+      .from(clinicRecords)
+      .where(eq(clinicRecords.patientName, name))
+      .orderBy(desc(clinicRecords.createdAt))
+      .limit(take);
+    if (rows.length > 0) return rows.map((r) => this.mapRow(r));
+    // 姓名严格相等没命中时退化为包含匹配：病历里的姓名常带空格、后缀（如「周烨（复诊）」），
+    // 或者患者端就诊人少写了括号内容，严格相等会让本人明明有病历却查不到。
+    const fuzzyRows = await this.db
+      .select()
+      .from(clinicRecords)
+      .where(ilike(clinicRecords.patientName, `%${name}%`))
+      .orderBy(desc(clinicRecords.createdAt))
+      .limit(take);
+    return fuzzyRows.map((r) => this.mapRow(r));
+  }
+
   async listByUser(
     userId: string,
     params: ClinicRecordListParams,
