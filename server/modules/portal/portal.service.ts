@@ -510,13 +510,8 @@ export class PortalService {
     if (String(current.status || '') === '已拒诊') {
       throw new BadRequestException('该对话已结束');
     }
-    /* 图文咨询对话规则在服务端强制：医生首次回复后 24 小时内有效，患者侧默认最多 20 条，医生可赠送提高上限 */
+    /* 图文咨询对话规则在服务端强制：医生首次回复后 24 小时内有效，发送条数不设上限 */
     if (sender === 'patient') {
-      const patientSent = messages.filter((msg) => msg.sender === 'patient').length;
-      const limit = Number(current.messageLimit) > 0 ? Number(current.messageLimit) : 20;
-      if (patientSent >= limit) {
-        throw new BadRequestException(`本次图文咨询已发送 ${patientSent} 条消息（上限 ${limit} 条），对话已结束，如需继续请医生赠送次数或重新发起咨询`);
-      }
       const firstDoctor = messages.find((msg) => msg.sender === 'doctor');
       if (firstDoctor && Date.now() - new Date(firstDoctor.at).getTime() > 24 * 3600 * 1000) {
         throw new BadRequestException('本次图文咨询已超过 24 小时有效期，对话已结束，如需继续请重新发起咨询');

@@ -206,8 +206,7 @@ function saveConsultRecord(record: ConsultRecord) {
   }
 }
 
-/* 图文咨询对话规则：医生回复后 24 小时内有效，患者侧最多发送 20 条消息 */
-const CONSULT_PATIENT_MSG_LIMIT = 20;
+/* 图文咨询对话规则：医生回复后 24 小时内有效，发送条数不设上限 */
 const CONSULT_VALID_HOURS = 24;
 /* 患者端一次最多可附带 9 张图片、3 个视频；单张图片压缩到 900px，单个视频不超过 20MB */
 const CHAT_MAX_IMAGES = 9;
@@ -307,6 +306,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const [chatImage, setChatImage] = useState('');
   const [chatImages, setChatImages] = useState<string[]>([]);
   const [chatVideos, setChatVideos] = useState<string[]>([]);
+  /* 图片放大预览：data:URL 在手机浏览器里新窗口打开会被拦截，改成页内全屏预览 */
+  const [previewImage, setPreviewImage] = useState('');
   /* 「就诊记录」页四个 tab 与「我的」页共用的界面状态 */
   const [recordsTab, setRecordsTab] = useState<'consult' | 'video' | 'team' | 'refund'>('consult');
   /* 护理服务 / 自助开单：先选项目，再填预约信息 */
@@ -1115,24 +1116,18 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   /* ---------------- 图文咨询对话（患者端与门诊工作站同一条会话） ---------------- */
   if (view === 'chat' && activeThread) {
     const msgs = activeThread.messages || [];
-    /* 对话规则：医生首次回复后 24 小时内有效，患者侧最多发 20 条；两个条件任一用尽即结束 */
-    const patientSent = msgs.filter((msg) => msg.sender === 'patient').length;
+    /* 对话规则：医生首次回复后 24 小时内有效；发送条数不设上限 */
     const firstDoctorMsg = msgs.find((msg) => msg.sender === 'doctor');
     const validUntil = firstDoctorMsg ? new Date(firstDoctorMsg.at).getTime() + CONSULT_VALID_HOURS * 3600 * 1000 : null;
     const expired = validUntil !== null && Date.now() > validUntil;
-    /* 医生可赠送额度：上限读会话里的 messageLimit，默认 20 */
-    const msgLimit = Number(activeThread.messageLimit) > 0 ? Number(activeThread.messageLimit) : CONSULT_PATIENT_MSG_LIMIT;
-    const remainMsgs = Math.max(0, msgLimit - patientSent);
-    /* 医生已拒诊：对话直接结束，剩余条数按 0 计，输入框不再出现 */
+    /* 医生已拒诊：对话直接结束，输入区不再出现 */
     const rejected = String(activeThread.status || '') === '已拒诊';
-    const canSend = !rejected && remainMsgs > 0 && !expired;
+    const canSend = !rejected && !expired;
     const quotaText = rejected
       ? '该对话已结束'
       : expired
         ? `本次咨询已超过 ${CONSULT_VALID_HOURS} 小时有效期，对话已结束`
-        : remainMsgs > 0
-          ? `本次咨询还可发送 ${remainMsgs} 条（医生回复后 ${CONSULT_VALID_HOURS} 小时内有效）`
-          : `本次咨询的 ${msgLimit} 条消息已用完，对话已结束`;
+        : `本次咨询发送条数不限（医生回复后 ${CONSULT_VALID_HOURS} 小时内有效）`;
     const sendChat = async () => {
       const text = chatText.trim();
       const pendingImages = chatImages.length > 0 ? chatImages : chatImage ? [chatImage] : [];
@@ -1285,20 +1280,23 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                       }}
                     >
                       {msg.image ? (
-                        <a href={msg.image} target="_blank" rel="noreferrer">
-                          <img src={msg.image} alt="病情图片" style={{ display: 'block', maxWidth: '100%', borderRadius: 6 }} />
-                        </a>
+                        <img
+                          src={msg.image}
+                          alt="病情图片"
+                          onClick={() => setPreviewImage(msg.image as string)}
+                          style={{ display: 'block', maxWidth: '100%', borderRadius: 6, cursor: 'zoom-in' }}
+                        />
                       ) : null}
                       {Array.isArray(msg.images) && msg.images.length > 0 ? (
                         <div style={{ display: 'grid', gridTemplateColumns: msg.images.length > 1 ? 'repeat(3, 1fr)' : '1fr', gap: 4, marginTop: msg.image ? 6 : 0 }}>
                           {msg.images.map((src, idx) => (
-                            <a key={`${msg.id}_img_${idx}`} href={src} target="_blank" rel="noreferrer" style={{ display: 'block' }}>
-                              <img
-                                src={src}
-                                alt={`病情图片${idx + 1}`}
-                                style={{ display: 'block', width: '100%', height: msg.images && msg.images.length > 1 ? 74 : 'auto', maxHeight: 220, objectFit: 'cover', borderRadius: 6, background: '#f5f7f9' }}
-                              />
-                            </a>
+                            <img
+                              key={`${msg.id}_img_${idx}`}
+                              src={src}
+                              alt={`病情图片${idx + 1}`}
+                              onClick={() => setPreviewImage(src)}
+                              style={{ display: 'block', width: '100%', height: msg.images && msg.images.length > 1 ? 74 : 'auto', maxHeight: 220, objectFit: 'cover', borderRadius: 6, background: '#f5f7f9', cursor: 'zoom-in' }}
+                            />
                           ))}
                         </div>
                       ) : null}
@@ -1478,6 +1476,22 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             )}
           </div>
         </div>
+        {previewImage ? (
+          <div
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-black/90"
+            onClick={() => setPreviewImage('')}
+          >
+            <img src={previewImage} alt="查看大图" style={{ maxWidth: '94vw', maxHeight: '88vh', objectFit: 'contain' }} />
+            <button
+              type="button"
+              onClick={() => setPreviewImage('')}
+              className="absolute text-white"
+              style={{ top: 14, right: 14, width: 36, height: 36, fontSize: 24, lineHeight: '36px' }}
+            >
+              ×
+            </button>
+          </div>
+        ) : null}
         {toast && (
           <div className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 text-[12.5px] text-white">
             {toast}
