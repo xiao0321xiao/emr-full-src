@@ -5,7 +5,9 @@ import * as hisApi from '@client/src/api/his';
 import {
   getConsultThread,
   getDoctorNotifyEmail,
+  grantConsultMessages,
   listConsultThreads,
+  rejectConsultThread,
   sendConsultMessage,
   type ConsultMessage,
   type ConsultThread,
@@ -16,7 +18,9 @@ import { submitConsultOrder } from './consultOrder';
 
 /* 登录态：工号 + 密码（记住密码时保存），工号姓名科室来自 /api/his/auth/login */
 const SESSION_KEY = 'doctor_mobile_session_v2';
-const REFRESH_MS = 12000;
+const REFRESH_MS = 5000;
+/* 会话详情轮询：患者在手机/网页发来消息后，医生端最迟 2.5 秒内自动出现，不用手动刷新 */
+const DETAIL_POLL_MS = 2500;
 const MAX_IMAGES = 9;
 const MAX_VIDEOS = 3;
 
@@ -47,6 +51,18 @@ const QUICK_REPLIES = [
   '建议您到院面诊进一步检查，我帮您安排预约。',
   '本次咨询已结束，如有需要可再次发起图文咨询。',
 ];
+
+/** 拒诊原因预设短语（与电脑端同一套口径），点一下填入输入框，仍可自行改写 */
+const REJECT_PRESETS = [
+  '本次症状需面诊评估，线上无法安全接诊，建议尽快到院就诊',
+  '病情复杂，需结合面诊与辅助检查明确诊断，建议到院专科门诊',
+  '存在自伤/伤人风险，线上无法保障安全，请立即到院急诊处置',
+  '该病种不属于本医生执业范围，建议改约相应专科医师',
+  '资料不完整（缺量表/检查结果），建议完善后重新发起咨询',
+];
+
+/** 赠送对话次数快捷档位 */
+const GIFT_PRESETS = [5, 10, 20, 50];
 
 function readSession(): SavedSession | null {
   try {
@@ -185,9 +201,20 @@ export default function DoctorConsultMobilePage() {
   const [sending, setSending] = useState(false);
   const [orderKind, setOrderKind] = useState<OrderKind | ''>('');
   const [orderSending, setOrderSending] = useState(false);
+  /* 赠送对话次数 */
+  const [giftOpen, setGiftOpen] = useState(false);
+  const [giftExtra, setGiftExtra] = useState('10');
+  const [giftNote, setGiftNote] = useState('');
+  const [gifting, setGifting] = useState(false);
+  /* 拒诊 */
+  const [rejectOpen, setRejectOpen] = useState(false);
+  const [rejectReason, setRejectReason] = useState('');
+  const [rejecting, setRejecting] = useState(false);
   const [toast, setToast] = useState('');
   const [notifyEmail, setNotifyEmail] = useState('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const chatRef = useRef<HTMLDivElement | null>(null);
+  const lastMsgCountRef = useRef(0);
   const imageInputRef = useRef<HTMLInputElement | null>(null);
   const videoInputRef = useRef<HTMLInputElement | null>(null);
   const activeId = searchParams.get('thread') || '';
@@ -282,19 +309,24 @@ export default function DoctorConsultMobilePage() {
     }
   }, []);
 
-  const loadDetail = useCallback(async (id: string) => {
+  const loadDetail = useCallback(async (id: string, silent = false) => {
     if (!id) {
       setActive(null);
       return;
     }
-    setDetailLoading(true);
+    if (!silent) setDetailLoading(true);
     try {
       const thread = await getConsultThread(id);
-      setActive(thread);
+      if (!thread) return;
+      setActive((prev) => {
+        if (!prev || prev.id !== thread.id) return thread;
+        /* 只有内容真的变了才换引用，避免轮询造成整块重渲染 */
+        return JSON.stringify(prev) === JSON.stringify(thread) ? prev : thread;
+      });
     } catch {
       /* ignore */
     } finally {
-      setDetailLoading(false);
+      if (!silent) setDetailLoading(false);
     }
   }, []);
 
@@ -309,18 +341,48 @@ export default function DoctorConsultMobilePage() {
     void loadDetail(activeId);
   }, [activeId, loadDetail, user]);
 
-
+  /* 列表定时刷新（5 秒）：新会话、状态变化自动出现 */
   useEffect(() => {
     if (!user) return undefined;
     const timer = window.setInterval(() => {
+      if (document.hidden) return;
       void loadList();
-      if (activeId) void loadDetail(activeId);
     }, REFRESH_MS);
     return () => window.clearInterval(timer);
-  }, [activeId, user, loadList, loadDetail]);
+  }, [user, loadList]);
 
+  /* 当前会话实时刷新（2.5 秒）：患者发来的新消息、图片、状态变化自动出现 */
   useEffect(() => {
-    if (active) bottomRef.current?.scrollIntoView({ block: 'end' });
+    if (!user || !activeId) return undefined;
+    const tick = () => {
+      if (document.hidden) return;
+      void loadDetail(activeId, true);
+    };
+    const timer = window.setInterval(tick, DETAIL_POLL_MS);
+    const onWake = () => {
+      if (document.hidden) return;
+      void loadDetail(activeId, true);
+      void loadList();
+    };
+    document.addEventListener('visibilitychange', onWake);
+    window.addEventListener('focus', onWake);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', onWake);
+      window.removeEventListener('focus', onWake);
+    };
+  }, [activeId, user, loadDetail, loadList]);
+
+  /* 新消息到达时滚到底；医生自己往上翻看历史时不打扰 */
+  useEffect(() => {
+    const count = active?.messages?.length || 0;
+    const chat = chatRef.current;
+    const firstLoad = lastMsgCountRef.current === 0;
+    const nearBottom = !chat || chat.scrollHeight - chat.scrollTop - chat.clientHeight < 120;
+    if (count > lastMsgCountRef.current && (firstLoad || nearBottom)) {
+      bottomRef.current?.scrollIntoView({ block: 'end' });
+    }
+    lastMsgCountRef.current = count;
   }, [active]);
 
   /* 只显示与本人相关的会话：医生姓名一致，或还没分配医生的新单 */
@@ -417,6 +479,59 @@ export default function DoctorConsultMobilePage() {
       showToast(err instanceof Error ? err.message : '发送失败，请重试');
     } finally {
       setSending(false);
+    }
+  };
+
+  /* 赠送对话次数：与电脑端同一口径，追加条数并在会话里留一条系统提示 */
+  const submitGift = async () => {
+    if (!active) return;
+    const extra = Math.floor(Number(giftExtra) || 0);
+    if (!(extra > 0)) {
+      showToast('请填写要赠送的次数');
+      return;
+    }
+    setGifting(true);
+    try {
+      const next = await grantConsultMessages(active.id, {
+        extra,
+        doctorName: doctorName || active.doctorName || '医生',
+        note: giftNote.trim(),
+      });
+      if (next) setActive(next);
+      setGiftOpen(false);
+      setGiftNote('');
+      showToast(`已赠送 ${extra} 条对话次数，患者端已同步提示`);
+      void loadList();
+    } catch {
+      showToast('赠送失败，请稍后重试');
+    } finally {
+      setGifting(false);
+    }
+  };
+
+  /* 拒诊：置为已拒诊、退号退费并邮件告知患者（与电脑端同一接口） */
+  const submitReject = async () => {
+    if (!active) return;
+    setRejecting(true);
+    try {
+      const res = await rejectConsultThread(active.id, {
+        reason: rejectReason.trim(),
+        doctorName: doctorName || active.doctorName || '',
+        refundFee: true,
+      });
+      if (res.thread) setActive(res.thread);
+      setRejectOpen(false);
+      setRejectReason('');
+      showToast(
+        res.refunded
+          ? `已拒诊，挂号费 ¥${Number(res.fee || 0).toFixed(2)} 已退回`
+          : '已拒诊并邮件告知患者',
+      );
+      void loadList();
+    } catch {
+      showToast('拒诊失败，请稍后重试');
+    } finally {
+      setRejecting(false);
     }
   };
 
@@ -625,12 +740,37 @@ export default function DoctorConsultMobilePage() {
                 </div>
               </div>
               <span className={pillClass(String(active?.status || ''))}>{String(active?.status || '')}</span>
-              <button type="button" className="dm-order-btn" onClick={() => setOrderKind('drug')}>
+            </div>
+
+            <div className="dm-tools">
+              <button type="button" className="dm-tool" onClick={() => setOrderKind('drug')}>
                 开单
+              </button>
+              <button
+                type="button"
+                className="dm-tool"
+                onClick={() => {
+                  setGiftExtra('10');
+                  setGiftOpen(true);
+                }}
+              >
+                赠送次数
+                {Number(active?.giftMessages) > 0 ? ` · 已赠${Number(active?.giftMessages)}` : ''}
+              </button>
+              <button
+                type="button"
+                className="dm-tool dm-tool-danger"
+                disabled={String(active?.status || '') === '已拒诊'}
+                onClick={() => {
+                  setRejectReason('');
+                  setRejectOpen(true);
+                }}
+              >
+                拒诊
               </button>
             </div>
 
-            <div className="dm-chat">
+            <div className="dm-chat" ref={chatRef}>
               {detailLoading && !active && <div className="dm-loading">加载中…</div>}
               {(active?.messages || []).map((msg: ConsultMessage) => {
                 const mine = msg.sender === 'doctor';
@@ -763,6 +903,89 @@ export default function DoctorConsultMobilePage() {
         )}
 
         {toast && <div className="dm-toast">{toast}</div>}
+
+        {giftOpen && (
+          <div className="dm-sheet-mask" onClick={() => (gifting ? undefined : setGiftOpen(false))}>
+            <div className="dm-sheet" onClick={(event) => event.stopPropagation()}>
+              <div className="dm-sheet-title">赠送患者对话次数</div>
+              <div className="dm-sheet-sub">
+                已赠送 {Number(active?.giftMessages) || 0} 条 · 赠送后患者端会话里会显示提示
+              </div>
+              <div className="dm-chip-row">
+                {GIFT_PRESETS.map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={`dm-chip${Number(giftExtra) === value ? ' on' : ''}`}
+                    onClick={() => setGiftExtra(String(value))}
+                  >
+                    {value} 条
+                  </button>
+                ))}
+              </div>
+              <input
+                className="dm-field"
+                inputMode="numeric"
+                value={giftExtra}
+                onChange={(event) => setGiftExtra(event.target.value.replace(/[^\d]/g, ''))}
+                placeholder="自定义条数"
+              />
+              <textarea
+                className="dm-field dm-field-area"
+                rows={2}
+                value={giftNote}
+                onChange={(event) => setGiftNote(event.target.value)}
+                placeholder="备注（可选，会写进会话记录）"
+              />
+              <div className="dm-sheet-actions">
+                <button type="button" className="dm-btn-ghost" onClick={() => setGiftOpen(false)}>
+                  取消
+                </button>
+                <button type="button" className="dm-btn-primary" disabled={gifting} onClick={() => void submitGift()}>
+                  {gifting ? '赠送中…' : '确认赠送'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {rejectOpen && (
+          <div className="dm-sheet-mask" onClick={() => (rejecting ? undefined : setRejectOpen(false))}>
+            <div className="dm-sheet" onClick={(event) => event.stopPropagation()}>
+              <div className="dm-sheet-title">拒诊本次图文咨询</div>
+              <div className="dm-sheet-sub dm-sheet-warn">
+                拒诊后会话置为「已拒诊」，并自动退回本次挂号费、发邮件告知患者，操作不可撤回。
+              </div>
+              <div className="dm-chip-row dm-chip-wrap">
+                {REJECT_PRESETS.map((text) => (
+                  <button
+                    key={text}
+                    type="button"
+                    className={`dm-chip dm-chip-text${rejectReason === text ? ' on' : ''}`}
+                    onClick={() => setRejectReason(rejectReason === text ? '' : text)}
+                  >
+                    {text.length > 18 ? `${text.slice(0, 18)}…` : text}
+                  </button>
+                ))}
+              </div>
+              <textarea
+                className="dm-field dm-field-area"
+                rows={3}
+                value={rejectReason}
+                onChange={(event) => setRejectReason(event.target.value)}
+                placeholder="拒诊原因（会随邮件发给患者，可自行改写）"
+              />
+              <div className="dm-sheet-actions">
+                <button type="button" className="dm-btn-ghost" onClick={() => setRejectOpen(false)}>
+                  取消
+                </button>
+                <button type="button" className="dm-btn-danger" disabled={rejecting} onClick={() => void submitReject()}>
+                  {rejecting ? '处理中…' : '确认拒诊并退费'}
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="dm-composer">
           <ConsultOrderComposer

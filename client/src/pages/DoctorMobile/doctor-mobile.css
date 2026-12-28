@@ -869,4 +869,173 @@
   z-index: 60;
 }
 
+/* 会话操作条：开单 / 赠送次数 / 拒诊 */
+.dm-tools {
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px;
+  background: #fff;
+  border-bottom: 1px solid #eef2f1;
+}
+
+.dm-tool {
+  flex: 1 1 0;
+  min-width: 0;
+  border: 1px solid #d8e6e2;
+  border-radius: 10px;
+  background: #f6fbf9;
+  color: #14776a;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 8px 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dm-tool:active {
+  background: #e8f6f1;
+}
+
+.dm-tool-danger {
+  border-color: #f3cdd0;
+  background: #fdf4f5;
+  color: #c0392b;
+}
+
+.dm-tool-danger:disabled {
+  opacity: 0.45;
+}
+
+/* 底部弹层（赠送次数 / 拒诊） */
+.dm-sheet-mask {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 22, 0.42);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 70;
+}
+
+.dm-sheet {
+  width: 100%;
+  max-width: 560px;
+  background: #fff;
+  border-radius: 16px 16px 0 0;
+  padding: 16px 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 82vh;
+  overflow-y: auto;
+}
+
+.dm-sheet-title {
+  font-size: 15.5px;
+  font-weight: 700;
+  color: #16211f;
+}
+
+.dm-sheet-sub {
+  font-size: 12px;
+  line-height: 1.6;
+  color: #6b7d79;
+}
+
+.dm-sheet-warn {
+  color: #b4530f;
+  background: #fff7ed;
+  border-radius: 10px;
+  padding: 8px 10px;
+}
+
+.dm-chip-row {
+  display: flex;
+  gap: 8px;
+}
+
+.dm-chip-wrap {
+  flex-wrap: wrap;
+}
+
+.dm-chip {
+  flex: 1 1 0;
+  border: 1px solid #d8e6e2;
+  border-radius: 999px;
+  background: #fff;
+  color: #33544d;
+  font-size: 12.5px;
+  padding: 7px 10px;
+}
+
+.dm-chip-text {
+  flex: 0 1 auto;
+  text-align: left;
+  line-height: 1.4;
+}
+
+.dm-chip.on {
+  border-color: #1fac93;
+  background: #e7f7f2;
+  color: #0f7a68;
+  font-weight: 600;
+}
+
+.dm-field {
+  width: 100%;
+  box-sizing: border-box;
+  border: 1px solid #d8e6e2;
+  border-radius: 10px;
+  padding: 9px 11px;
+  font-size: 13px;
+  color: #16211f;
+  background: #fff;
+  outline: none;
+}
+
+.dm-field:focus {
+  border-color: #1fac93;
+}
+
+.dm-field-area {
+  resize: vertical;
+  line-height: 1.6;
+}
+
+.dm-sheet-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.dm-sheet-actions > button {
+  flex: 1 1 0;
+  border-radius: 10px;
+  border: 0;
+  font-size: 14px;
+  font-weight: 600;
+  padding: 11px 8px;
+}
+
+.dm-btn-ghost {
+  background: #f1f5f4;
+  color: #40534f;
+}
+
+.dm-btn-primary {
+  background: #1fac93;
+  color: #fff;
+}
+
+.dm-btn-danger {
+  background: #d64545;
+  color: #fff;
+}
+
+.dm-btn-primary:disabled,
+.dm-btn-danger:disabled {
+  opacity: 0.6;
+}
+
 
