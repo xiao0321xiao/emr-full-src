@@ -7,6 +7,7 @@ import { EMBLEM_SRC } from '@client/src/utils/hospital-assets';
 import { buildTypeResult, isTypeScale } from '@client/src/utils/scale-type-report';
 import { buildFactorLines } from '@client/src/utils/scale-factor-report';
 import { getScaleReportTemplate } from '@client/src/utils/scale-report-template';
+import { buildTypeRadarSvg } from '@client/src/utils/type-radar';
 
 export interface PortalReportItem {
   id?: string;
@@ -172,6 +173,14 @@ const finishSingleScale = (
   return rows.join('');
 };
 
+/** 把「INFP（理想主义的倾听者）」拆成代号与类型名称；拆分不出时只返回代号 */
+const splitTypeLevel = (level: string): { code: string; name: string } => {
+  const text = String(level || '').trim();
+  const matched = text.match(/^([A-Za-z0-9+\-]{2,12})\s*[（(](.+?)[）)]\s*$/);
+  if (matched) return { code: matched[1].toUpperCase(), name: matched[2].trim() };
+  return { code: text, name: '' };
+};
+
 const buildSingleScale = (options: PortalReportOptions): string => {
   const item = options.items[0];
   const scale = findScale(item.scaleKey, item.scaleName);
@@ -229,15 +238,20 @@ const buildSingleScale = (options: PortalReportOptions): string => {
   ));
   rows.push(sectionTitle(tpl.resultTitle));
   if (typeReport) {
-    rows.push(`<table class="rtable"><thead><tr><th style="width:34%">${esc(tpl.itemLabel)}</th><th style="width:66%">${esc(tpl.levelLabel)} / ${esc(tpl.standardLabel)}</th></tr></thead><tbody>`);
-    rows.push(`<tr><td>${esc(cleanName || item.scaleName)}</td><td style="font-weight:700">${esc(typeReport.level)}</td></tr>`);
+    const typeParts = splitTypeLevel(typeReport.level);
+    const prefText = typeDimensions.map((dim) => dim.preference).join('；');
+    rows.push(`<table class="rtable"><thead><tr><th style="width:24%">测评项目</th><th style="width:20%">类型</th><th style="width:30%">类型名称</th><th style="width:26%">维度倾向</th></tr></thead><tbody>`);
+    rows.push(`<tr><td>${esc(cleanName || item.scaleName)}</td><td style="font-weight:700">${esc(typeParts.code || typeReport.level)}</td><td>${esc(typeParts.name || '—')}</td><td style="text-align:left">${esc(prefText || '—')}</td></tr>`);
     rows.push(`</tbody></table>`);
     if (typeDimensions.length) {
+      rows.push(sectionTitle('人格剖析图'));
+      rows.push(`<div class="radar">${buildTypeRadarSvg(typeDimensions)}</div>`);
+      rows.push(`<div class="cap">雷达图显示各维度在本量表上的偏好强度（占该维度题数的百分比），越靠外表示该维度偏好越明显。</div>`);
       rows.push(sectionTitle(tpl.factorSectionTitle));
-      const dimRows = typeDimensions.map((dim) => `<tr><td>${esc(dim.name)}</td><td>${esc(dim.preference)}</td><td>${dim.count > 0 ? `${dim.score} / ${dim.count}` : esc(dim.score)}</td></tr>`);
-      rows.push(`<table class="rtable"><thead><tr><th style="width:46%">${esc(tpl.factorNameLabel)}</th><th style="width:30%">${esc(tpl.factorLevelLabel)}</th><th style="width:24%">${esc(tpl.factorScoreLabel)}</th></tr></thead><tbody>${dimRows.join('')}</tbody></table>`);
+      const dimRows = typeDimensions.map((dim, i) => `<tr><td>${i + 1}</td><td style="text-align:left">${esc(dim.name)}</td><td>${dim.count > 0 ? `${dim.score} / ${dim.count}` : esc(dim.score)}</td><td>${dim.count > 0 ? `${Math.round((dim.score / dim.count) * 100)}%` : '—'}</td><td>${esc(dim.preference)}</td></tr>`);
+      rows.push(`<table class="rtable"><thead><tr><th style="width:10%">序号</th><th style="width:36%">维度</th><th style="width:18%">选择次数</th><th style="width:16%">占比</th><th style="width:20%">倾向</th></tr></thead><tbody>${dimRows.join('')}</tbody></table>`);
     }
-    rows.push(sectionTitle(tpl.diagnosisTitle));
+    rows.push(sectionTitle('结果解读'));
     rows.push(`<div class="quote">${esc(typeReport.diagnosis)}</div>`);
     rows.push(sectionTitle(tpl.suggestionTitle));
     rows.push(`<div class="quote">${esc(typeReport.suggestion)}</div>`);
@@ -261,7 +275,7 @@ const buildSingleScale = (options: PortalReportOptions): string => {
     levels.forEach((lv) => {
       levelItems.push(`<span><i style="background:${lv.color || '#999'}"></i>${esc(lv.level)}（${lv.min}-${lv.max}分）</span>`);
     });
-    if (levelItems.length) rows.push(`<div class="legend"><span class="legend-label">临床分界值参考：</span>${levelItems.join('')}</div>`);
+    if (levelItems.length) rows.push(`<div class="legend"><span class="legend-label">${esc(tpl.levelLabel)}分界值参考：</span>${levelItems.join('')}</div>`);
   }
   const factorLines = buildFactorLines(scale as Parameters<typeof buildFactorLines>[0], factorScoresFromAnswers);
   if (factorLines.length) {
@@ -320,27 +334,33 @@ const buildCombined = (options: PortalReportOptions): string => {
         });
       }
       const typeRes = buildTypeResult(scale ?? { key: item.scaleKey, factors: {} }, fs);
-      part.push(`<table class="rtable"><thead><tr><th style="width:34%">测评项目</th><th style="width:66%">人格类型 / 特质结果</th></tr></thead><tbody>`);
-      part.push(`<tr><td>${esc(String(item.scaleName).replace(/[（(](?:自评|他评)[）)]/g, '').trim())}</td><td style="font-weight:700">${esc(typeRes.level)}</td></tr>`);
+      const tplItem = getScaleReportTemplate(scale ?? { key: item.scaleKey, category: 'personality' });
+      const typeParts = splitTypeLevel(typeRes.level);
+      const prefText = typeRes.dimensions.map((dim) => dim.preference).join('；');
+      part.push(`<table class="rtable"><thead><tr><th style="width:24%">测评项目</th><th style="width:20%">类型</th><th style="width:30%">类型名称</th><th style="width:26%">维度倾向</th></tr></thead><tbody>`);
+      part.push(`<tr><td>${esc(String(item.scaleName).replace(/[（(](?:自评|他评)[）)]/g, '').trim())}</td><td style="font-weight:700">${esc(typeParts.code || typeRes.level)}</td><td>${esc(typeParts.name || '—')}</td><td style="text-align:left">${esc(prefText || '—')}</td></tr>`);
       part.push(`</tbody></table>`);
       if (typeRes.dimensions.length) {
-        const dimRows = typeRes.dimensions.map((dim) => `<tr><td>${esc(dim.name)}</td><td>${esc(dim.preference)}</td><td>${dim.count > 0 ? `${dim.score} / ${dim.count}` : esc(dim.score)}</td></tr>`);
-        part.push(`<table class="rtable"><thead><tr><th style="width:46%">维度</th><th style="width:30%">偏好倾向</th><th style="width:24%">得分</th></tr></thead><tbody>${dimRows.join('')}</tbody></table>`);
+        part.push(`<div class="sec small">人格剖析图</div>`);
+        part.push(`<div class="radar">${buildTypeRadarSvg(typeRes.dimensions, 210)}</div>`);
+        const dimRows = typeRes.dimensions.map((dim, i) => `<tr><td>${i + 1}</td><td style="text-align:left">${esc(dim.name)}</td><td>${dim.count > 0 ? `${dim.score} / ${dim.count}` : esc(dim.score)}</td><td>${dim.count > 0 ? `${Math.round((dim.score / dim.count) * 100)}%` : '—'}</td><td>${esc(dim.preference)}</td></tr>`);
+        part.push(`<table class="rtable"><thead><tr><th style="width:10%">序号</th><th style="width:36%">${esc(tplItem.factorNameLabel)}</th><th style="width:18%">选择次数</th><th style="width:16%">占比</th><th style="width:20%">倾向</th></tr></thead><tbody>${dimRows.join('')}</tbody></table>`);
       }
       part.push(`<div class="sec small">结果解读</div>`);
       part.push(`<div class="text">${esc(typeRes.diagnosis)}</div>`);
-      part.push(`<div class="sec small">建议</div>`);
+      part.push(`<div class="sec small">${esc(tplItem.suggestionTitle)}</div>`);
       part.push(`<div class="text">${esc(typeRes.suggestion)}</div>`);
       body.push(part.join(''));
       return;
     }
-    part.push(`<table class="rtable"><thead><tr><th style="width:20%">标准分</th><th style="width:20%">总粗分</th><th style="width:25%">标准分范围</th><th style="width:35%">临床判断</th></tr></thead><tbody>`);
+    const tplRow = getScaleReportTemplate(scale ?? { key: item.scaleKey, category: '' });
+    part.push(`<table class="rtable"><thead><tr><th style="width:20%">${esc(tplRow.standardLabel)}</th><th style="width:20%">${esc(tplRow.totalLabel)}</th><th style="width:25%">${esc(tplRow.standardLabel)}范围</th><th style="width:35%">${esc(tplRow.levelLabel)}</th></tr></thead><tbody>`);
     part.push(`<tr><td style="font-weight:700">${esc(standard)}</td><td>${esc(raw)}</td><td>${esc(rangeText)}</td><td style="color:${matched?.color || '#d92b3a'}">${esc(item.resultDiagnosis || matched?.diagnosis || levelName)}</td></tr>`);
     part.push(`</tbody></table>`);
     if (levels.length) {
       const ruleText: string[] = [];
       levels.forEach((lv) => { ruleText.push(`${lv.min}-${lv.max} ${lv.level}`); });
-      part.push(`<div class="judge">判断标准：${esc(ruleText.join('；'))}</div>`);
+      part.push(`<div class="judge">${esc(tplRow.levelLabel)}分界值参考：${esc(ruleText.join('；'))}</div>`);
     }
     if (interpretation) {
       part.push(`<div class="sec small">结果解读</div>`);
@@ -424,6 +444,8 @@ export const buildAssessReportHtml = (options: PortalReportOptions): string => {
   .judge{font-size:12px;color:#555;background:#f7f8fa;border:1px solid #e3e6ea;border-top:none;padding:5px 8px}
   .text{font-size:13px;line-height:1.95;color:#333;text-indent:2em}
   .bars{display:flex;flex-direction:column;gap:6px;margin:6px 0}
+  .radar{display:flex;justify-content:center;margin:4px 0 2px}
+  .cap{font-size:11.5px;color:#555;text-align:center;margin-bottom:4px}
   .bar-row{display:flex;align-items:center;gap:8px;font-size:12px}
   .bar-name{width:120px;text-align:right;color:#333;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .bar-name.wide{width:196px;font-size:11.5px}
