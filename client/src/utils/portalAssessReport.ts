@@ -6,6 +6,7 @@ import { scales } from '@client/src/data/scales';
 import { EMBLEM_SRC } from '@client/src/utils/hospital-assets';
 import { buildTypeResult, isTypeScale } from '@client/src/utils/scale-type-report';
 import { buildFactorLines } from '@client/src/utils/scale-factor-report';
+import { getScaleReportTemplate } from '@client/src/utils/scale-report-template';
 
 export interface PortalReportItem {
   id?: string;
@@ -190,6 +191,7 @@ const buildSingleScale = (options: PortalReportOptions): string => {
   })();
   const interpretation = matched?.interpretation || item.resultSuggestion || '';
   const diagnosis = item.resultDiagnosis || matched?.diagnosis || '';
+  const tpl = scale ? getScaleReportTemplate(scale) : getScaleReportTemplate({ key: item.scaleKey, category: '' });
 
   /* 类型型量表（MBTI/大五/DISC/九型/16PF/气质等）：报告只出人格类型与维度偏好，
      不出「总粗分/标准分/严重程度」，也不出现症状严重度结论。 */
@@ -225,31 +227,31 @@ const buildSingleScale = (options: PortalReportOptions): string => {
     item.education || '',
     item.maritalStatus || '',
   ));
-  rows.push(sectionTitle('测验结果'));
+  rows.push(sectionTitle(tpl.resultTitle));
   if (typeReport) {
-    rows.push(`<table class="rtable"><thead><tr><th style="width:34%">测评项目</th><th style="width:66%">人格类型 / 特质结果</th></tr></thead><tbody>`);
+    rows.push(`<table class="rtable"><thead><tr><th style="width:34%">${esc(tpl.itemLabel)}</th><th style="width:66%">${esc(tpl.levelLabel)} / ${esc(tpl.standardLabel)}</th></tr></thead><tbody>`);
     rows.push(`<tr><td>${esc(cleanName || item.scaleName)}</td><td style="font-weight:700">${esc(typeReport.level)}</td></tr>`);
     rows.push(`</tbody></table>`);
     if (typeDimensions.length) {
-      rows.push(sectionTitle('维度偏好'));
+      rows.push(sectionTitle(tpl.factorSectionTitle));
       const dimRows = typeDimensions.map((dim) => `<tr><td>${esc(dim.name)}</td><td>${esc(dim.preference)}</td><td>${dim.count > 0 ? `${dim.score} / ${dim.count}` : esc(dim.score)}</td></tr>`);
-      rows.push(`<table class="rtable"><thead><tr><th style="width:46%">维度</th><th style="width:30%">偏好倾向</th><th style="width:24%">得分</th></tr></thead><tbody>${dimRows.join('')}</tbody></table>`);
+      rows.push(`<table class="rtable"><thead><tr><th style="width:46%">${esc(tpl.factorNameLabel)}</th><th style="width:30%">${esc(tpl.factorLevelLabel)}</th><th style="width:24%">${esc(tpl.factorScoreLabel)}</th></tr></thead><tbody>${dimRows.join('')}</tbody></table>`);
     }
-    rows.push(sectionTitle('结果解读'));
+    rows.push(sectionTitle(tpl.diagnosisTitle));
     rows.push(`<div class="quote">${esc(typeReport.diagnosis)}</div>`);
-    rows.push(sectionTitle('建议'));
+    rows.push(sectionTitle(tpl.suggestionTitle));
     rows.push(`<div class="quote">${esc(typeReport.suggestion)}</div>`);
     return finishSingleScale(rows, item, options);
   }
-  rows.push(`<table class="rtable"><thead><tr><th style="width:34%">项目</th><th style="width:22%">总粗分</th><th style="width:22%">标准分</th><th style="width:22%">严重程度</th></tr></thead><tbody>`);
-  rows.push(`<tr><td>测评结果</td><td>${esc(raw)}</td><td>${esc(standard)}</td><td style="color:${levelColor};font-weight:700">${esc(levelName)}</td></tr>`);
+  rows.push(`<table class="rtable"><thead><tr><th style="width:34%">${esc(tpl.itemLabel)}</th><th style="width:22%">${esc(tpl.totalLabel)}</th><th style="width:22%">${esc(tpl.standardLabel)}</th><th style="width:22%">${esc(tpl.levelLabel)}</th></tr></thead><tbody>`);
+  rows.push(`<tr><td>${esc(tpl.resultTitle)}</td><td>${esc(raw)}</td><td>${esc(standard)}</td><td style="color:${levelColor};font-weight:700">${esc(levelName)}</td></tr>`);
   rows.push(`</tbody></table>`);
   if (interpretation) {
     rows.push(sectionTitle('结果解读'));
     rows.push(`<div class="quote">${esc(interpretation)}</div>`);
   }
   if (diagnosis) {
-    rows.push(sectionTitle('临床诊断提示'));
+    rows.push(sectionTitle(tpl.diagnosisTitle));
     rows.push(`<div class="quote dark">${esc(diagnosis)}</div>`);
   }
   if (scale && standard >= 0) {
@@ -266,7 +268,7 @@ const buildSingleScale = (options: PortalReportOptions): string => {
     const rowsHtml = factorLines.map((line) =>
       `<tr><td>${esc(line.name)}</td><td>${line.raw}${line.count > 0 ? ` / ${line.count}` : ''}</td><td>${esc(line.position)}</td><td style="text-align:left">${esc(line.desc)}</td></tr>`,
     );
-    rows.push(sectionTitle('维度分析'));
+    rows.push(sectionTitle(tpl.factorSectionTitle));
     rows.push(`<table class="rtable"><thead><tr><th style="width:24%">维度</th><th style="width:14%">得分</th><th style="width:14%">相对位置</th><th style="width:48%">维度含义</th></tr></thead><tbody>${rowsHtml.join('')}</tbody></table>`);
   }
   return finishSingleScale(rows, item, options);

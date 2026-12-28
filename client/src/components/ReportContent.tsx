@@ -5,7 +5,8 @@ import type { CallbackDataParams } from 'echarts/types/dist/shared';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import { getScaleAssessor, type ScaleConfig, type ScaleAssessor, type ScaleFactor, type ScoreLevel } from '@client/src/data/scales';
 import { calculateScore, findLevel, isAnswerSetComplete } from '@client/src/utils/scoring';
-import { isTypeScale } from '@client/src/utils/scale-type-report';
+import { isTypeScale, buildTypeResult } from '@client/src/utils/scale-type-report';
+import { getScaleReportTemplate } from '@client/src/utils/scale-report-template';
 import { generateReportNo } from '@client/src/utils/reportExport';
 /* 院徽必须走打包资源：应用部署在子路径 /app/app_17g2wq2fxk3/ 下，
    写成 '/emblem.png' 会解析到域名根而 404，报告页院徽直接是裂图。 */
@@ -357,6 +358,17 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
   const factorScores = recalculatedFactors;
 
+  /* 每个量表自己的报告模板（人格/类型量表不出严重程度，睡眠/压力等各用自己的口径） */
+  const reportTpl = getScaleReportTemplate(scale);
+  const typeReportData = isTypeReport ? buildTypeResult(scale, factorScores) : null;
+  const typeLevelMatch = /^([A-Z]{2,5})\s*[（(](.+?)[)）]/.exec(safeResultLevel || '');
+  const typeCode = typeLevelMatch ? typeLevelMatch[1] : (typeReportData ? safeResultLevel : '');
+  const typeName = typeLevelMatch ? typeLevelMatch[2] : '';
+  const typePreferenceText = (typeReportData?.dimensions ?? [])
+    .map((d) => d.preference)
+    .filter(Boolean)
+    .join('；');
+
   // 标准分：有 toStandard 时 totalScore 本身就是标准分；无标准化转换时，报告列按总分回显，避免纸面出现空“-”。
   const standardScore: number = scale.scoreRule.toStandard ? safeTotalScore : safeRawScore;
   const displayStandardScore: number | string = missingSavedScore ? '-' : standardScore;
@@ -390,6 +402,59 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
   // 是否展示维度分析表+图：至少有 2 个有分的维度
   const hasValidFactors = displayFactorEntries.length >= 2;
+
+  /* 人格剖析图：类型型量表用雷达图呈现各维度的偏好强度（百分比），替代症状严重度的柱状图 */
+  const typeRadarOption = useMemo<EChartsOption | null>(() => {
+    if (!isTypeReport) return null;
+    const dims = displayFactorEntries
+      .map(([name]) => {
+        const f = scale.factors?.[name];
+        const cnt =
+          f && typeof f.count === 'number' && f.count > 0
+            ? f.count
+            : Array.isArray(f?.index)
+              ? f.index.length
+              : 0;
+        const raw = factorScores[name] ?? 0;
+        const value = cnt > 0 ? Math.round((raw / cnt) * 100) : Math.round(raw);
+        return { name: name.replace(/\s+/g, ''), value, raw };
+      })
+      .filter((d) => d.value > 0 || d.raw > 0);
+    if (dims.length < 3) return null;
+    return {
+      tooltip: { trigger: 'item' },
+      radar: {
+        indicator: dims.map((d) => ({ name: d.name, max: 100 })),
+        radius: '58%',
+        center: ['50%', '52%'],
+        splitNumber: 4,
+        axisName: {
+          color: '#334155',
+          fontSize: 11,
+          lineHeight: 14,
+          formatter: (name: string) => String(name || '').replace(/\s+/, '\n'),
+        },
+        splitArea: { areaStyle: { color: ['#ffffff', '#f7fbff'] } },
+        splitLine: { lineStyle: { color: '#dbe4ee' } },
+        axisLine: { lineStyle: { color: '#dbe4ee' } },
+      },
+      series: [
+        {
+          type: 'radar',
+          symbolSize: 5,
+          data: [
+            {
+              value: dims.map((d) => d.value),
+              name: '维度偏好强度(%)',
+              areaStyle: { color: 'rgba(49,130,206,0.18)' },
+              lineStyle: { color: '#3182ce', width: 2 },
+              itemStyle: { color: '#3182ce' },
+            },
+          ],
+        },
+      ],
+    } as EChartsOption;
+  }, [isTypeReport, scale.key, factorScores, displayFactorEntries.length]);
 
   // 维度表「参考常模」列：所有因子都没有常模文本时整列不显示，避免一整列横杠
   const hasFactorNormText = displayFactorEntries.some(
@@ -1222,8 +1287,13 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
     // 1. 分数说明
     if (isTypeReport) {
-      // 类型型量表：不报“总分”，只报人格类型/特质结论
-      parts.push(`本次测评的人格类型/特质结果为：${safeResultLevel || '已完成分析'}。`);
+      // 类型型量表：不报“总分/严重程度”，只报人格类型与维度偏好
+      const codePart = typeCode || safeResultLevel || '已完成分析';
+      const namePart = typeName ? `（${typeName}）` : '';
+      parts.push(`本次测评的类型为 ${codePart}${namePart}。`);
+      if (typePreferenceText) {
+        parts.push(`四个维度的偏好倾向为：${typePreferenceText}。`);
+      }
     } else if (missingSavedScore) {
       parts.push('该答卷未答完整，历史等级与诊断仅供参考。');
     } else if (standardScore !== null && scale.scoreRule.toStandard) {
@@ -1256,27 +1326,30 @@ const ReportContent: React.FC<ReportContentProps> = ({
       : (safeResultDiagnosis && safeResultDiagnosis !== '暂无诊断信息'
         ? safeResultDiagnosis
         : currentLevelInfo?.diagnosis?.trim());
-    if (interpretation) {
-      parts.push(interpretation);
-    } else if (diagnosis) {
-      parts.push(diagnosis);
-    } else {
-      const lv = safeResultLevel || '未评定';
-      if (lv.includes('阴性') || lv.includes('无') || lv.includes('正常') || lv.includes('良好')) {
-        parts.push('整体心理状态较为平稳，未发现明显的症状表现，社会功能基本完好。');
-      } else if (lv.includes('轻度') || lv.includes('可能') || lv.includes('中等')) {
-        parts.push('存在一定程度的症状表现，对日常生活和情绪状态有轻度影响，但尚未严重损害社会功能。');
-      } else if (lv.includes('中度')) {
-        parts.push('症状表现较为明显，已经对日常功能和情绪状态造成中等程度的影响，需要引起重视。');
-      } else if (lv.includes('重度') || lv.includes('严重') || lv.includes('极重') || lv.includes('阳性')) {
-        parts.push('症状表现突出且严重，已对日常生活、工作学习和社会功能造成明显损害。');
+    if (!isTypeReport) {
+      if (interpretation) {
+        parts.push(interpretation);
+      } else if (diagnosis) {
+        parts.push(diagnosis);
       } else {
-        parts.push('建议结合临床访谈和进一步评估以明确当前心理状态。');
+        const lv = safeResultLevel || '未评定';
+        if (lv.includes('阴性') || lv.includes('无') || lv.includes('正常') || lv.includes('良好')) {
+          parts.push('整体心理状态较为平稳，未发现明显的症状表现，社会功能基本完好。');
+        } else if (lv.includes('轻度') || lv.includes('可能') || lv.includes('中等')) {
+          parts.push('存在一定程度的症状表现，对日常生活和情绪状态有轻度影响，但尚未严重损害社会功能。');
+        } else if (lv.includes('中度')) {
+          parts.push('症状表现较为明显，已经对日常功能和情绪状态造成中等程度的影响，需要引起重视。');
+        } else if (lv.includes('重度') || lv.includes('严重') || lv.includes('极重') || lv.includes('阳性')) {
+          parts.push('症状表现突出且严重，已对日常生活、工作学习和社会功能造成明显损害。');
+        } else {
+          parts.push('建议结合临床访谈和进一步评估以明确当前心理状态。');
+        }
       }
     }
 
     // 4. 因子/维度分布要点（挑出得分最高的 1-2 个因子）
     if (
+      !isTypeReport &&
       displayFactorEntries.length >= 2 &&
       factorScores &&
       Object.keys(factorScores).length > 0
@@ -2637,7 +2710,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* 5. 测验结果 四列表格（EPQ 专用报告已覆盖，跳过通用表） */}
       {!epqData && (
         <div className="report-section">
-          <div style={sectionTitleStyle}>测验结果</div>
+          <div style={sectionTitleStyle}>{reportTpl.resultTitle}</div>
           <table
             style={{
               width: '100%',
@@ -2658,7 +2731,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     width: '25%',
                   }}
                 >
-                  项目
+                  {reportTpl.itemLabel}
                 </th>
                 <th
                   style={{
@@ -2670,7 +2743,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     width: '20%',
                   }}
                 >
-                  总粗分
+                  {reportTpl.totalLabel}
                 </th>
                 <th
                   style={{
@@ -2682,7 +2755,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     width: '20%',
                   }}
                 >
-                  标准分
+                  {reportTpl.standardLabel}
                 </th>
                 <th
                   style={{
@@ -2694,7 +2767,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     width: '35%',
                   }}
                 >
-                  严重程度
+                  {reportTpl.levelLabel}
                 </th>
               </tr>
             </thead>
@@ -2716,9 +2789,11 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     padding: '6px 4px',
                     textAlign: 'center',
                     fontWeight: 'bold',
+                    fontSize: isTypeReport ? '16px' : undefined,
+                    color: isTypeReport ? PRIMARY_COLOR : undefined,
                   }}
                 >
-                  {displayRawScore}
+                  {isTypeReport ? (typeCode || safeResultLevel) : displayRawScore}
                 </td>
                 <td
                   style={{
@@ -2728,7 +2803,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     fontWeight: 'bold',
                   }}
                 >
-                  {displayStandardScore}
+                  {isTypeReport ? (typeName || '—') : displayStandardScore}
                 </td>
                 <td
                   style={{
@@ -2736,10 +2811,12 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     padding: '6px 4px',
                     textAlign: 'center',
                     fontWeight: 'bold',
-                    color: levelColor,
+                    color: isTypeReport ? '#333' : levelColor,
+                    fontSize: isTypeReport ? '12.5px' : undefined,
+                    lineHeight: isTypeReport ? '1.5' : undefined,
                   }}
                 >
-                  {safeResultLevel}
+                  {isTypeReport ? (typePreferenceText || '—') : safeResultLevel}
                 </td>
               </tr>
             </tbody>
@@ -2905,7 +2982,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {/* 6. 临床诊断提示（金赛有专用解读，EPQ 只保留维度分析，均跳过通用） */}
       {!kinseyData && !epqData && (
         <div>
-          <div style={sectionTitleStyle}>临床诊断提示</div>
+          <div style={sectionTitleStyle}>{reportTpl.diagnosisTitle}</div>
           <div
             style={{
               borderLeft: `5px solid ${PRIMARY_COLOR}`,
@@ -3304,7 +3381,23 @@ const ReportContent: React.FC<ReportContentProps> = ({
       {hasValidFactors && !epqData && !kinseyData && !viaData && (
         <div className="report-section report-section-factors">
           <div className="report-keep-together">
-          <div style={sectionTitleStyle}>维度分析</div>
+          <div style={sectionTitleStyle}>{reportTpl.factorSectionTitle}</div>
+          {typeRadarOption && (
+            <div
+              className="chart-block chart-radar-persona"
+              style={{ margin: '4px auto 6px', textAlign: 'center' }}
+            >
+              <ReactECharts
+                onChartReady={registerChartInstance}
+                option={typeRadarOption}
+                style={{ height: '360px', width: '100%' }}
+                opts={{ renderer: 'canvas' }}
+              />
+              <div style={{ fontSize: '11.5px', color: '#718096', marginTop: '-4px' }}>
+                雷达图显示各维度在本量表上的偏好强度（占该维度题数的百分比），越靠外表示该维度偏好越明显。
+              </div>
+            </div>
+          )}
           <table
             style={{
               width: '100%',
@@ -3337,7 +3430,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     width: '28%',
                   }}
                 >
-                  因子名称
+                  {reportTpl.factorNameLabel}
                 </th>
                 <th
                   style={{
@@ -3349,7 +3442,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     width: '14%',
                   }}
                 >
-                  原始分
+                  {reportTpl.factorScoreLabel}
                 </th>
                 <th
                   style={{
@@ -3361,7 +3454,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     width: '18%',
                   }}
                 >
-                  均分
+                  {reportTpl.factorAvgLabel}
                 </th>
                 {hasFactorNormText && (
                   <th
@@ -3387,7 +3480,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     width: '16%',
                   }}
                 >
-                  {scale.key === 'mdq' ? '筛查结果' : '严重程度'}
+                  {reportTpl.factorLevelLabel}
                 </th>
               </tr>
             </thead>
@@ -3408,6 +3501,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     ? rawScore
                     : rawScore / count;
                 const sd = factor ? extractNormSd(factor) : '';
+                const typeDim = isTypeReport
+                  ? typeReportData?.dimensions.find((d) => d.name === name)
+                  : undefined;
                 const normText = factor?.normText || '-';
                 const sev = scale.key === 'mdq'
                   ? {
@@ -3454,7 +3550,13 @@ const ReportContent: React.FC<ReportContentProps> = ({
                         fontWeight: 'bold',
                       }}
                     >
-                      {Number.isInteger(displayRawScore) ? displayRawScore : displayRawScore.toFixed(1)}
+                      {isTypeReport
+                        ? Number.isInteger(rawScore)
+                          ? rawScore
+                          : rawScore.toFixed(1)
+                        : Number.isInteger(displayRawScore)
+                          ? displayRawScore
+                          : displayRawScore.toFixed(1)}
                     </td>
                     <td
                       style={{
@@ -3464,10 +3566,14 @@ const ReportContent: React.FC<ReportContentProps> = ({
                         fontWeight: 'bold',
                       }}
                     >
-                      {factor?.norm !== undefined ||
-                      scale.scoreRule.factorCutOff !== undefined
-                        ? rawScore.toFixed(2)
-                        : avgScore.toFixed(2)}
+                      {isTypeReport
+                        ? count > 0
+                          ? `${Math.round((rawScore / count) * 100)}%`
+                          : '—'
+                        : factor?.norm !== undefined ||
+                            scale.scoreRule.factorCutOff !== undefined
+                          ? rawScore.toFixed(2)
+                          : avgScore.toFixed(2)}
                     </td>
                     {hasFactorNormText && (
                       <td
@@ -3486,11 +3592,11 @@ const ReportContent: React.FC<ReportContentProps> = ({
                         border: `1px solid ${BORDER_COLOR}`,
                         padding: '4px 4px',
                         textAlign: 'center',
-                        color: sev.color,
+                        color: isTypeReport ? '#1a56db' : sev.color,
                         fontWeight: 'bold',
                       }}
                     >
-                      {sev.level}
+                      {isTypeReport ? typeDim?.preference || '—' : sev.level}
                     </td>
                   </tr>
                 );
@@ -3499,8 +3605,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
           </table>
           </div>
 
-          {/* 维度分析柱状图 */}
-          {chartOption && (
+          {/* 维度分析柱状图（类型型量表改用上方人格剖析雷达图，不再用症状柱状图） */}
+          {chartOption && !isTypeReport && (
             <div className="chart-block chart-bar-factors" style={{ margin: '4px 0 8px', textAlign: 'center' }}>
               <ReactECharts
                 onChartReady={registerChartInstance}

@@ -11,13 +11,14 @@ const AdminLoginPage: React.FC = () => {
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
-  const { isAdmin, login } = useAdminAuth();
+  const { isAdmin, checking, login } = useAdminAuth();
 
   useEffect(() => {
-    if (isAdmin) {
+    // 必须等服务端确认过 admin_token 才跳后台，避免「本地残留令牌/医生令牌」被当成已登录
+    if (!checking && isAdmin) {
       navigate('/admin/dashboard', { replace: true });
     }
-  }, [isAdmin, navigate]);
+  }, [checking, isAdmin, navigate]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,7 +43,7 @@ const AdminLoginPage: React.FC = () => {
     }
   };
 
-  if (isAdmin) return null;
+  if (checking || isAdmin) return null;
 
   return (
     <div

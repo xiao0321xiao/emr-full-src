@@ -5,6 +5,7 @@ import ReactECharts from 'echarts-for-react';
 import type { EChartsOption } from 'echarts';
 import { adminGetDashboard, adminListAssessments } from '@client/src/api';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
+import { resolveRecordResult } from '@client/src/utils/record-result-level';
 import type {
   AdminDashboardResponse,
   AdminDashboardStats,
@@ -108,6 +109,7 @@ const buildDashboardFromAssessments = async (): Promise<AdminDashboardResponse |
         userName: item.userName || (item.isAnonymous ? '匿名' : ''),
         isAnonymous: item.isAnonymous,
         resultLevel: item.resultLevel || '-',
+        answers: Array.isArray(item.answers) ? item.answers : [],
         createdAt: item.createdAt,
       }));
 
@@ -295,9 +297,9 @@ const AdminDashboardPage: React.FC = () => {
 
   return (
     <div className="min-h-screen py-6 px-4 md:px-6" style={{ backgroundColor: '#f7fafc' }}>
-      <div className="mx-auto" style={{ maxWidth: '960px' }}>
+      <div className="mx-auto" style={{ maxWidth: '1280px' }}>
         {/* 顶部标题栏 */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-3">
              <div className="w-10 h-10 rounded-xl flex items-center justify-center"
                style={{ backgroundColor: '#3182ce' }}
@@ -309,59 +311,59 @@ const AdminDashboardPage: React.FC = () => {
               <p className="text-[13px] text-gray-500">实时数据概览</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 flex-1 min-w-0">
             <button
               onClick={() => navigate('/admin/records')}
-               className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
+               className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <FileText className="w-4 h-4" />
               <span className="hidden md:inline whitespace-nowrap">测评记录</span>
             </button>
             <button
               onClick={() => navigate('/admin/announcements')}
-               className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
+               className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <Megaphone className="w-4 h-4" />
               <span className="hidden md:inline whitespace-nowrap">公告管理</span>
             </button>
             <button
               onClick={() => navigate('/admin/tasks')}
-               className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
+               className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <ListTodo className="w-4 h-4" />
               <span className="hidden md:inline whitespace-nowrap">测评任务</span>
             </button>
             <button
               onClick={() => navigate('/admin/assessment-codes')}
-               className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
+               className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <Ticket className="w-4 h-4" />
               <span className="hidden md:inline whitespace-nowrap">测评码管理</span>
             </button>
             <button
               onClick={() => navigate('/admin/patients')}
-               className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
+               className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <Users className="w-4 h-4" />
               <span className="hidden md:inline whitespace-nowrap">患者管理</span>
             </button>
             <button
               onClick={() => navigate('/admin/portal-requests')}
-               className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
+               className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <Inbox className="w-4 h-4" />
               <span className="hidden md:inline whitespace-nowrap">服务申请</span>
             </button>
             <button
               onClick={() => navigate('/admin/settings')}
-               className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
+               className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-xl hover:border-[#3182ce] transition-all"
             >
               <Settings className="w-4 h-4" />
               <span className="hidden md:inline whitespace-nowrap">全局设置</span>
             </button>
             <button
               onClick={handleLogout}
-              className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#c53030] border border-gray-300 rounded-xl hover:border-[#c53030] transition-all"
+              className="ml-1 flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] font-medium text-[#c53030] border border-[#f3c6c6] bg-[#fff8f8] rounded-lg hover:bg-[#fff1f1] hover:border-[#c53030] transition-all"
             >
               <LogOut className="w-4 h-4" />
               <span className="hidden md:inline whitespace-nowrap">退出登录</span>
@@ -394,7 +396,7 @@ const AdminDashboardPage: React.FC = () => {
           <button
             onClick={fetchDashboard}
             disabled={loading}
-             className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-[#3182ce] border border-[#3182ce] rounded-xl hover:bg-[#ebf8ff] transition-all disabled:opacity-50"
+             className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-[#3182ce] border border-[#3182ce] rounded-xl hover:bg-[#ebf8ff] transition-all disabled:opacity-50"
           >
             <RefreshCw className={`w-4 h-4 ${loading ? 'animate-spin' : ''}`} />
             刷新数据
@@ -482,7 +484,7 @@ const AdminDashboardPage: React.FC = () => {
                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">时间</th>
                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">用户</th>
                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">量表</th>
-                      <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">结果等级</th>
+                      <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">测评结果</th>
                       <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">操作</th>
                     </tr>
                   </thead>
@@ -508,17 +510,23 @@ const AdminDashboardPage: React.FC = () => {
                             )}
                           </td>
                           <td className="px-4 py-3 text-gray-800">{item.scaleName}</td>
-                          <td className="px-4 py-3">
-                             <span
-                               className="inline-block px-2.5 py-1 rounded-full text-[12px] font-medium"
-                               style={{
-                                 backgroundColor: '#fff5f5',
-                                 color: '#e53e3e',
-                               }}
-                             >
-                              {item.resultLevel || '-'}
-                            </span>
-                          </td>
+                          {(() => {
+                            const level = resolveRecordResult(item).level;
+                            const severe = /重度|严重|阳性|高风险|很高|极重/.test(level);
+                            return (
+                              <td className="px-4 py-3">
+                                <span
+                                  className="inline-block px-2.5 py-1 rounded-full text-[12px] font-medium"
+                                  style={{
+                                    backgroundColor: severe ? '#fff5f5' : '#ebf8ff',
+                                    color: severe ? '#e53e3e' : '#2b6cb0',
+                                  }}
+                                >
+                                  {level || '-'}
+                                </span>
+                              </td>
+                            );
+                          })()}
                           <td className="px-4 py-3 text-center">
                             <button
                               onClick={() => navigate(`/admin/records/${item.id}`)}

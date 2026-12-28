@@ -322,6 +322,12 @@ export class AdminController {
     return this.adminService.login(dto.username.trim(), dto.password);
   }
 
+  @Get('me')
+  async me(@Req() req: Request): Promise<{ username: string }> {
+    await this.validateToken(req);
+    return { username: this.getAdminUsername(req) };
+  }
+
   @Get('assessments')
   async listAssessments(
     @Req() req: Request,

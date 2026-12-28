@@ -769,7 +769,7 @@ const AdminClinicDetailPage: React.FC = () => {
            }
          }
        `}</style>
-       <div className="mx-auto" style={{ maxWidth: '960px' }}>
+       <div className="mx-auto" style={{ maxWidth: '1280px' }}>
         {/* 顶部操作栏 */}
         <div className="bg-white rounded-lg mb-4 p-4 flex items-center justify-between flex-wrap gap-3 print-hide" style={{ boxShadow: '0 1px 3px rgba(0,0,0,0.08)' }}>
           <div className="flex items-center gap-4 flex-wrap">

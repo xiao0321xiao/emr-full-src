@@ -486,7 +486,7 @@ const AdminPendingAssessmentsPage: React.FC = () => {
             <input
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
-              placeholder="搜索姓名、量表或结果等级"
+              placeholder="搜索姓名、量表或测评结果"
               className="w-full pl-9 pr-3 py-2 text-[13px] border border-gray-300 rounded-lg outline-none focus:border-[#3182ce]"
             />
           </div>
@@ -512,7 +512,7 @@ const AdminPendingAssessmentsPage: React.FC = () => {
                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">姓名</th>
                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">量表</th>
                       <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">总分</th>
-                      <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">结果等级</th>
+                      <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">测评结果</th>
                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">测评时间</th>
                       <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">可关联病历</th>
                       <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">操作</th>
