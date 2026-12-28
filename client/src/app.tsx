@@ -149,6 +149,7 @@ const EmailRulesPage = lazyWithRetry(() => import('./pages/His/Email/EmailRulesP
 // Hospital 模块
 const HospitalNavPage = lazyWithRetry(() => import('./pages/Hospital/HospitalNavPage'));
 import PatientPortalPage from './pages/PatientPortal/PatientPortalPage';
+import DoctorConsultMobilePage from './pages/DoctorMobile/DoctorConsultMobilePage';
 import InpatientStationLayout from './pages/Hospital/InpatientStationLayout';
 const EmrLayout = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrLayout'));
 const EmrDashboardPage = lazyWithRetry(() => import('./pages/Hospital/Emr/EmrDashboardPage'));
@@ -679,6 +680,8 @@ const RoutesComponent = () => {
         {/* 患者端作答走独立路由，不套医生端 Layout，也不会被患者端 hash 监听打回首页 */}
         <Route path="patient/assessment/:scaleKey" element={<AssessmentPage />} />
         <Route path="patient/*" element={<PatientPortalPage />} />
+        {/* 医生端移动版：手机浏览器直接打开回图文消息，不套桌面端 Layout */}
+        <Route path="doctor-mobile" element={<DoctorConsultMobilePage />} />
         <Route path="his/login" element={<HisLoginPage />} />
         <Route path="his" element={<HisAuthGuard><HisLayout /></HisAuthGuard>}>
           <Route index element={<HisDashboardPage />} />

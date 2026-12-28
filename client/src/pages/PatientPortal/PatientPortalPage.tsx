@@ -4759,7 +4759,7 @@ export default function PatientPortalPage() {
           </div>
           {layer.members.map((member) => {
             const doctor = allDoctors.find((item) => item.name === member.name);
-            const avatar = resolveDoctorAvatar(member.name, doctor?.avatar, member.dept);
+            const avatar = resolveDoctorAvatar(member.name, doctor?.avatar, member.dept, doctor?.id);
             return (
               <button
                 key={member.name}
@@ -4804,8 +4804,8 @@ export default function PatientPortalPage() {
             <div className="flex items-center gap-4">
               <span className="relative flex h-[92px] w-[70px] shrink-0 items-center justify-center overflow-hidden rounded-[4px] border-2 border-white bg-white text-[26px] font-semibold text-[#2aa896]">
                 <span>{record.name.slice(0, 1)}</span>
-                {resolveDoctorAvatar(record.name, doctor?.avatar, record.dept) && (
-                  <img src={resolveDoctorAvatar(record.name, doctor?.avatar, record.dept)} alt={record.name} className="absolute inset-0 h-full w-full object-cover object-top" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+                {resolveDoctorAvatar(record.name, doctor?.avatar, record.dept, doctor?.id) && (
+                  <img src={resolveDoctorAvatar(record.name, doctor?.avatar, record.dept, doctor?.id)} alt={record.name} className="absolute inset-0 h-full w-full object-cover object-top" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
                 )}
               </span>
               <div className="min-w-0 flex-1">

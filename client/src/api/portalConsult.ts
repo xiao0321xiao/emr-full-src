@@ -49,6 +49,16 @@ export interface ConsultThread {
   giftMessages?: number;
 }
 
+/** 医生端提醒邮箱：患者发来图文消息时自动转发到这里 */
+export async function getDoctorNotifyEmail(): Promise<string> {
+  try {
+    const res = await http.get('/api/portal/doctor-notify-email');
+    return String(res.data?.email || '');
+  } catch {
+    return '';
+  }
+}
+
 export async function listConsultThreads(params: { patientName?: string } = {}): Promise<ConsultThread[]> {
   const res = await http.get('/api/portal/consult-threads', { params });
   return Array.isArray(res.data) ? res.data : [];

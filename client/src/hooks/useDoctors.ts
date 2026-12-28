@@ -5,6 +5,7 @@ import type { Doctor } from '@client/src/data/doctors';
 import { getDoctorSignature, resolveSignatureSource } from '@client/src/utils/doctor-signature';
 import { DEPT_ALIAS_GROUPS } from '@client/src/data/departments-extra';
 import { NAIWA_BIO } from '@client/src/data/leadership';
+import { DOCTOR_AVATAR_HASHES } from '@client/src/data/doctor-avatar-manifest';
 
 // ========== 医生列表全局缓存 ==========
 // 模块级 promise 缓存：同一时刻只发一次请求，5 分钟内复用结果
@@ -446,17 +447,39 @@ function familyAvatar(name: string, dept?: string): string {
   return withAppBase(files[seed % files.length]);
 }
 
-export function resolveDoctorAvatar(name: string, url?: string, dept?: string): string | undefined {
+/** 医生独占头像文件名：app_users.id 的 FNV-1a 哈希（与生成脚本一致），无文件时返回空串 */
+export function doctorAvatarToken(id?: string): string {
+  const key = String(id || '').trim();
+  if (!key) return '';
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i += 1) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  const hex = (h >>> 0).toString(16).padStart(8, '0');
+  return DOCTOR_AVATAR_HASHES.has(hex) ? hex : '';
+}
+
+/** 一人一张：每位医生对应 doctor-avatar/<hash>.jpg（姿势、取景、色调按 id 稳定变化） */
+export function doctorAvatarById(id?: string): string | undefined {
+  const hex = doctorAvatarToken(id);
+  return hex ? withAppBase(`doctor-avatar/${hex}.jpg`) : undefined;
+}
+
+export function resolveDoctorAvatar(name: string, url?: string, dept?: string, id?: string): string | undefined {
   const fixed = DOCTOR_AVATAR_OVERRIDE[name];
   if (fixed) return fixed;
   const byDept = dept ? DOCTOR_AVATAR_BY_DEPT[`${name}|${dept}`] : undefined;
   if (byDept) return withAppBase(byDept);
   const generated = DOCTOR_AVATAR_GENERATED[name];
   if (generated) return withAppBase(generated);
-  /* 医生自己上传的真实照片优先保留；其余（含已失效的旧 CDN 链接）统一走科系吉祥物头像，
+  /* 医生自己上传的真实照片优先保留；其余（含已失效的旧 CDN 链接）统一走吉祥物头像，
      不再回退成姓氏色块 —— 全院医生患者端都应显示奶蛙医生头像。 */
   const raw = String(url || '').trim();
   if (raw && !/aka\.doubaocdn\.com/i.test(raw)) return raw;
+  /* 有医生 ID 时优先生成到「这个人自己的」独占头像文件，同科室医生也各不相同 */
+  const perDoctor = doctorAvatarById(id);
+  if (perDoctor) return perDoctor;
   return familyAvatar(name, dept);
 }
 
@@ -504,7 +527,7 @@ export function hisUserToDoctor(user: HisUser): Doctor {
     level: user.level,
     specialty,
     bio,
-    avatar: resolveDoctorAvatar(user.realName, user.avatarUrl, dept),
+    avatar: resolveDoctorAvatar(user.realName, user.avatarUrl, dept, user.id),
     clinicHours,
     hasSignature: true,
     signatureData: resolveSignatureSource(user.signatureUrl, user.realName),

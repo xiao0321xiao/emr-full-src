@@ -27,6 +27,12 @@ export class PortalController {
     return this.portalService.update(id, body || {});
   }
 
+  /** 医生端提醒邮箱：患者发来图文消息时自动转发到这里 */
+  @Get('doctor-notify-email')
+  doctorNotifyEmail() {
+    return { email: this.portalService.getDoctorNotifyEmail() };
+  }
+
   @Get('notify-email')
   notifyEmail(@Query('patientNo') patientNo?: string, @Query('patientName') patientName?: string) {
     return this.portalService.getReplyNotifyEmail({ patientNo, patientName });

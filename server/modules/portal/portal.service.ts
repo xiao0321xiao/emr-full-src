@@ -141,6 +141,96 @@ export class PortalService {
     return PortalService.FALLBACK_NOTIFY_EMAIL;
   }
 
+  /** 医生端消息提醒邮箱：患者发来图文消息时，把消息内容转发到这里（可用环境变量覆盖） */
+  private static readonly DOCTOR_NOTIFY_EMAIL = 'leke2024@yeah.net';
+
+  private resolveDoctorNotifyEmail(): string {
+    return String(process.env.DOCTOR_NOTIFY_EMAIL || PortalService.DOCTOR_NOTIFY_EMAIL).trim();
+  }
+
+  /** 医生端移动版链接：邮件里点一下就能在手机上回消息 */
+  private buildDoctorMobileUrl(threadId?: string): string {
+    const base = `${PORTAL_PUBLIC_BASE}/doctor-mobile`;
+    return threadId ? `${base}?thread=${encodeURIComponent(threadId)}` : base;
+  }
+
+  private static escapeHtml(value: string): string {
+    return String(value || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;');
+  }
+
+  /** 患者发来图文消息 → 转发邮件给医生端邮箱（失败只记日志，不影响消息发送） */
+  private async notifyDoctorOfPatientMessage(params: {
+    thread: PortalConsultThread;
+    text?: string;
+    imageCount?: number;
+    videoCount?: number;
+    isFirst?: boolean;
+  }): Promise<void> {
+    try {
+      const to = this.resolveDoctorNotifyEmail();
+      if (!to) return;
+      const thread = params.thread;
+      const esc = PortalService.escapeHtml;
+      const counts: string[] = [];
+      if (params.imageCount) counts.push(`图片 ${params.imageCount} 张`);
+      if (params.videoCount) counts.push(`视频 ${params.videoCount} 个`);
+      const mediaText = counts.length ? `（含${counts.join('、')}）` : '';
+      const bodyText = String(params.text || '').trim() || (counts.length ? `[${counts.join('、')}]` : '[空消息]');
+      const when = new Date().toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai', hour12: false });
+      const threadUrl = this.buildDoctorMobileUrl(thread.id);
+      const listUrl = this.buildDoctorMobileUrl();
+      const unreadTip = String(thread.status || '') === '待回复' ? '待回复' : String(thread.status || '');
+      const html = `
+        <div style="font-family: Arial, 'Microsoft YaHei', sans-serif; max-width: 580px; margin: 0 auto; color: #222; font-size: 14px; line-height: 1.9;">
+          <div style="border-bottom: 2px solid #1fac93; padding-bottom: 10px; margin-bottom: 18px;">
+            <div style="font-size: 17px; font-weight: bold; letter-spacing: 5px;">奶龙国奶蛙市第一人民医院</div>
+            <div style="font-size: 9px; color: #888; letter-spacing: 0.6px; white-space: nowrap;">NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL</div>
+          </div>
+          <p><b>${esc(String(thread.doctorName || '接诊医生'))}</b> 医生，您好：</p>
+          <p>患者 <b>${esc(String(thread.patientName || '患者'))}</b> 在<b>图文咨询</b>${params.isFirst ? '发起了一次新的咨询' : '发来了一条新消息'}，请及时查看并回复。</p>
+          <div style="background: #f5fbf9; border-left: 4px solid #1fac93; padding: 12px 14px; margin: 14px 0; border-radius: 4px;">
+            <div style="font-size: 12px; color: #6b7c76; margin-bottom: 6px;">患者消息内容</div>
+            <div style="font-size: 15px; color: #1a1a1a; white-space: pre-wrap;">${esc(bodyText)}${esc(mediaText)}</div>
+          </div>
+          <table style="width: 100%; border-collapse: collapse; font-size: 13px; color: #333; margin: 12px 0;">
+            <tr><td style="padding: 6px 0; color: #6b7c76; width: 88px;">患者姓名</td><td style="padding: 6px 0;">${esc(String(thread.patientName || '—'))}</td></tr>
+            <tr><td style="padding: 6px 0; color: #6b7c76;">就诊号</td><td style="padding: 6px 0;">${esc(String(thread.patientNo || '—'))}</td></tr>
+            <tr><td style="padding: 6px 0; color: #6b7c76;">联系电话</td><td style="padding: 6px 0;">${esc(String(thread.phone || '—'))}</td></tr>
+            <tr><td style="padding: 6px 0; color: #6b7c76;">咨询科室</td><td style="padding: 6px 0;">${esc(String(thread.dept || '—'))}</td></tr>
+            <tr><td style="padding: 6px 0; color: #6b7c76;">咨询主题</td><td style="padding: 6px 0;">${esc(String(thread.subject || '图文咨询'))}</td></tr>
+            <tr><td style="padding: 6px 0; color: #6b7c76;">当前状态</td><td style="padding: 6px 0;">${esc(unreadTip || '—')}</td></tr>
+            <tr><td style="padding: 6px 0; color: #6b7c76;">发送时间</td><td style="padding: 6px 0;">${esc(when)}</td></tr>
+          </table>
+          <p style="margin: 22px 0;">
+            <a href="${threadUrl}" style="display: inline-block; background: #1fac93; color: #fff; text-decoration: none; padding: 10px 22px; border-radius: 6px; font-size: 14px;">手机打开并回复</a>
+          </p>
+          <p style="font-size: 12px; color: #888;">医生端移动版（可直接在手机上回复）：<br />${threadUrl}</p>
+          <p style="font-size: 12px; color: #888;">全部待回复消息：<br />${listUrl}</p>
+          <p style="font-size: 12px; color: #888; margin-top: 18px;">本邮件由系统自动发送，请勿直接回复。</p>
+        </div>
+      `;
+      const result = await this.mailService.sendRawHtmlEmail({
+        to,
+        subject: `【图文咨询】${String(thread.patientName || '患者')} 发来新消息${mediaText}`,
+        html,
+      });
+      if (!result.success) {
+        this.logger.warn(`医生提醒邮件发送失败(${to}): ${result.error || '未知错误'}`);
+      }
+    } catch (err) {
+      this.logger.warn(`医生提醒邮件异常: ${err instanceof Error ? err.message : String(err)}`);
+    }
+  }
+
+  /** 对外查询：患者消息提醒的医生端邮箱 */
+  getDoctorNotifyEmail(): string {
+    return this.resolveDoctorNotifyEmail();
+  }
+
   /** 对外查询：这条会话回复后邮件会发到哪个邮箱（门诊工作站展示给医生看） */
   async getReplyNotifyEmail(params: { patientNo?: string; patientName?: string }): Promise<{ email: string; fallback: boolean }> {
     const email = await this.resolveNotifyEmail(params);
@@ -598,6 +688,10 @@ export class PortalService {
     };
     list.unshift(thread);
     await this.writeStore(CONSULT_KEY, list);
+    /* 新咨询：把患者首条描述直接转到医生端提醒邮箱 */
+    if (symptom) {
+      await this.notifyDoctorOfPatientMessage({ thread, text: symptom, isFirst: true });
+    }
     return thread;
   }
 
@@ -653,6 +747,15 @@ export class PortalService {
     };
     list[idx] = next;
     await this.writeStore(CONSULT_KEY, list);
+    /* 患者发来新消息：转发到医生端提醒邮箱（不阻塞、失败不影响发送） */
+    if (sender === 'patient') {
+      await this.notifyDoctorOfPatientMessage({
+        thread: next,
+        text: text || (mediaSummary ? `[${mediaSummary}]` : ''),
+        imageCount: images.length + (image ? 1 : 0),
+        videoCount: videos.length,
+      });
+    }
     /* 医生回复图文咨询后，邮件通知患者及时查看 */
     if (sender === 'doctor') {
       await this.notifyReplyByEmail({
