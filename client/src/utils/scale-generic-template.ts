@@ -1,4 +1,5 @@
 import type { ScaleConfig, ScoreRule, ScoreLevel } from '@client/src/data/scales';
+import { buildNeutralTypeLevel, isTypeScale } from './scale-type-report';
 
 /**
  * 简单哈希函数：将字符串转为 32 位整数
@@ -571,59 +572,6 @@ const CATEGORY_QUESTION_POOLS: Record<string, string[]> = {
  * 通用4级分档 scoreRule
  * 基于百分比计算：总分 / (题数 * 最高分) * 100%
  */
-function buildGenericScoreRule(questionCount: number, optionType: number): ScoreRule {
-  const maxOption = optionType - 1; // 0-based 最高分
-  const maxScore = questionCount * maxOption;
-  const quarter = maxScore / 4;
-
-  const levels: ScoreLevel[] = [
-    {
-      min: 0,
-      max: Math.round(quarter),
-      level: '正常/轻度',
-      color: '#28a745',
-      diagnosis:
-        '根据测评结果，您在该量表测量的维度上整体处于正常范围，未发现明显的困扰或异常。',
-      suggestion:
-        '建议继续保持良好的生活方式和心理状态，定期关注自身心理健康。如遇到困扰，可及时寻求支持。',
-    },
-    {
-      min: Math.round(quarter) + 1,
-      max: Math.round(quarter * 2),
-      level: '轻度',
-      color: '#ffc107',
-      diagnosis:
-        '根据测评结果，您在该量表测量的维度上存在轻度困扰，可能已经对日常生活产生一定影响，但程度较轻。',
-      suggestion:
-        '建议关注自身状态变化，通过自我调节如规律作息、适度运动、社交支持等方式缓解。如持续超过2周或加重，建议寻求专业心理咨询。',
-    },
-    {
-      min: Math.round(quarter * 2) + 1,
-      max: Math.round(quarter * 3),
-      level: '中度',
-      color: '#fd7e14',
-      diagnosis:
-        '根据测评结果，您在该量表测量的维度上存在中度困扰，症状较为明显，可能已经影响到日常工作、学习或人际关系。',
-      suggestion:
-        '建议尽快寻求专业心理咨询或精神科评估，明确问题性质和程度。同时注意自我照顾，减少压力源，寻求家人朋友的支持。',
-    },
-    {
-      min: Math.round(quarter * 3) + 1,
-      max: maxScore,
-      level: '重度',
-      color: '#dc3545',
-      diagnosis:
-        '根据测评结果，您在该量表测量的维度上存在重度困扰，症状严重，可能已经显著影响社会功能和生活质量。',
-      suggestion:
-        '强烈建议尽快前往正规医院精神科/心理科就诊，进行专业评估和治疗。同时请联系信任的家人或朋友给予支持，必要时考虑24小时陪护。',
-    },
-  ];
-
-  return {
-    maxScore,
-    levels,
-  };
-}
 
 /**
  * 从题目池中选取指定数量的题目
@@ -745,15 +693,34 @@ export function ensureScaleWithQuestions(scale: ScaleConfig): ScaleConfig {
     }
   }
 
-  // 如果 scoreRule 缺失或 levels 不足，补通用等级
+  // 如果 scoreRule 缺失或 levels 不足，绝不套用通用「轻度/中度/重度」症状模板。
+  // 每个量表只按自己的定义出结果：类型型量表出人格类型档，其余量表只补中性「已完成」档，
+  // 得分与维度由报告按该量表自身的因子/满分展示。
   if (!hasLevels) {
     const qty =
       scale.optionType === 'item'
         ? items?.length ?? questions.length
         : questions.length;
     const optType =
-      typeof optionType === 'number' ? optionType : defaultOptionType;
-    scoreRule = buildGenericScoreRule(qty || defaultQuestionCount, optType);
+      typeof optionType === 'number' ? optionType : (scale.optionType as number);
+    const computedMax =
+      qty > 0 && typeof optType === 'number'
+        ? qty * (optType - 1 || 1)
+        : scale.scoreRule?.maxScore ?? 1;
+    const maxScore = Math.max(1, computedMax);
+    scoreRule = isTypeScale(scale)
+      ? { maxScore, levels: [buildNeutralTypeLevel(maxScore)] }
+      : {
+        maxScore,
+        levels: [{
+          min: 0,
+          max: maxScore,
+          level: '已完成',
+          color: '#3182ce',
+          diagnosis: '该量表按自身评分口径计分，结果见下方得分与各维度分析。',
+          suggestion: '请结合各维度得分与医生解读理解本次测评结果。',
+        }],
+      };
   }
 
   return {
