@@ -569,7 +569,7 @@ function canvasLine(label: string, value: string, opts?: { boldLabel?: boolean; 
 
 /* canvas-editor 的 HTML 导入不接受表格边框配置，任何 <table> 都会被画成整格黑框，
    因此表头、信息栏、二级标题一律不用表格，只用图片 + 段落 + <hr>（分隔线元素）。 */
-const CANVAS_INNER_WIDTH = 682; /* 794 - 56 - 56，与 CanvasDocEditor 的页面配置保持一致 */
+/* 正文可用宽度 682（794 - 56 - 56，与 CanvasDocEditor 页面配置一致），三等分≈227.3 */
 
 /* 汉字按 1 个字宽、数字字母按 0.5 个字宽估算，用于把落款两行拉成等宽 */
 function emWidth(text: string): number {
@@ -686,33 +686,22 @@ function canvasInfoLine(cells: Array<[string, string]>): string {
   const rows: string[][] = [];
   for (let i = 0; i < labels.length; i += 3) rows.push(labels.slice(i, i + 3));
 
-  let measureCtx: CanvasRenderingContext2D | null = null;
-  try {
-    const cv = document.createElement('canvas');
-    measureCtx = cv.getContext('2d');
-    if (measureCtx) measureCtx.font = `${FONT_PX}px "SimSun", "Songti SC", serif`;  } catch {
-    measureCtx = null;
-  }
-  const measure = (text: string): number => {
-    if (!measureCtx) return infoUnits(text) * (FONT_PX / 2);
-    return measureCtx.measureText(text).width;
-  };
-
-  /* 每列宽度 = 正文可用宽度三等分（与上方横线等长），三列左右均匀铺满整行；
-     上下两行用同一组列宽，列起点必然重合 */
-  const COL_W = CANVAS_INNER_WIDTH / 3;
-  /* 列间留一个全角字宽的间隔，保证不粘连 */
-  const gap = FONT_PX;
+  /* 列宽取 7.5px 的整数倍，保证每个列起点都能用「全角空格 15px + 半角空格 7.5px」
+     精确补齐；不要再用 measureText 估宽（浏览器量到的字体度量与画布内核的宋体不同，
+     长住院号那种半角串会差几像素，导致第三列上下错位） */
+  const COL_W = 225; /* 227.5 取整到半字格 */
+  const HALF = FONT_PX / 2;
+  const measure = (text: string): number => pxWidth(text);
   const padTo = (text: string, targetPx: number): string => {
     let out = text;
     let width = measure(out);
-    while (width + FONT_PX <= targetPx + 0.5) {
+    while (width + FONT_PX <= targetPx + 0.01) {
       out += '　';
       width += FONT_PX;
     }
-    while (width + FONT_PX / 2 <= targetPx + 0.5) {
+    while (width + HALF <= targetPx + 0.01) {
       out += ' ';
-      width += FONT_PX / 2;
+      width += HALF;
     }
     return out;
   };
@@ -721,9 +710,9 @@ function canvasInfoLine(cells: Array<[string, string]>): string {
       const line = row
         .map((text, idx) => {
           if (idx === row.length - 1) return text;
-          /* 内容本身就超过一列宽度时，至少留一个全角间隔，避免和下一个标签粘连 */
-          const target = Math.max(COL_W, measure(text) + gap);
-          return padTo(text, target);
+          /* 内容本身就超过一列宽度时，向上取到下一个半字格，至少留半字间隔 */
+          const need = Math.ceil((measure(text) + FONT_PX) / HALF) * HALF;
+          return padTo(text, Math.max(COL_W, need));
         })
         .join('');
       return (
