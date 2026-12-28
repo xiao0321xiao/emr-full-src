@@ -532,6 +532,8 @@ export interface AdminDashboardRecentItem {
   userName: string;
   isAnonymous: boolean;
   resultLevel: string;
+  /** 作答数组：前端据此按当前量表口径重算等级，避免展示历史模板残留的「重度」 */
+  answers?: number[];
   createdAt: string;
 }
 

@@ -4,6 +4,7 @@ import { logger } from '@lark-apaas/client-toolkit/logger';
 import { admin } from '@client/src/api';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
 import { usePageLoadTimer } from '@client/src/hooks/usePageLoadTimer';
+import { resolveRecordResult } from '@client/src/utils/record-result-level';
 import type { AdminUserItem, AssessmentRecord } from '@shared/api.interface';
 import {
   Shield,
@@ -251,7 +252,7 @@ const AdminRecordsPage: React.FC = () => {
     <div className="min-h-screen py-6 px-4 md:px-6" style={{ backgroundColor: '#f7fafc' }}>
       <div className="mx-auto" style={{ maxWidth: '1200px' }}>
         {/* 顶部标题栏 */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-3">
             <div
               className="w-10 h-10 rounded-lg flex items-center justify-center"
@@ -274,52 +275,52 @@ const AdminRecordsPage: React.FC = () => {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 flex-1 min-w-0">
             <button
               onClick={() => navigate('/admin/dashboard')}
-              className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
+              className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <BarChart3 className="w-4 h-4" />
               <span className="hidden md:inline whitespace-nowrap">数据看板</span>
             </button>
             <button
               onClick={() => navigate('/admin/announcements')}
-              className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
+              className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <Megaphone className="w-4 h-4" />
               <span className="hidden md:inline whitespace-nowrap">公告管理</span>
             </button>
             <button
               onClick={() => navigate('/admin/tasks')}
-              className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
+              className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <ListTodo className="w-4 h-4" />
               <span className="hidden md:inline whitespace-nowrap">测评任务</span>
             </button>
             <button
               onClick={() => navigate('/admin/assessment-codes')}
-              className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
+              className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <Ticket className="w-4 h-4" />
               <span className="hidden md:inline whitespace-nowrap">测评码管理</span>
             </button>
             <button
               onClick={() => navigate('/admin/patients')}
-              className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-[#3182ce] border border-[#3182ce] rounded-lg hover:bg-[#ebf8ff] transition-all"
+              className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-[#3182ce] border border-[#3182ce] rounded-lg hover:bg-[#ebf8ff] transition-all"
             >
               <Users className="w-4 h-4" />
               <span className="hidden md:inline whitespace-nowrap">患者管理</span>
             </button>
             <button
               onClick={() => navigate('/admin/settings')}
-              className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
+              className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all"
             >
               <Settings className="w-4 h-4" />
               <span className="hidden md:inline whitespace-nowrap">全局设置</span>
             </button>
             <button
               onClick={handleLogout}
-              className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#c53030] border border-gray-300 rounded-lg hover:border-[#c53030] transition-all"
+              className="ml-1 flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] font-medium text-[#c53030] border border-[#f3c6c6] bg-[#fff8f8] rounded-lg hover:bg-[#fff1f1] hover:border-[#c53030] transition-all"
             >
               <LogOut className="w-4 h-4" />
               <span className="hidden md:inline whitespace-nowrap">退出登录</span>
@@ -559,7 +560,7 @@ const AdminRecordsPage: React.FC = () => {
                          <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">婚姻状况</th>
                          <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">量表名称</th>
                         <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">总分</th>
-                        <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">结果等级</th>
+                        <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">测评结果</th>
                         <th className="px-4 py-3 text-left font-medium text-gray-600 whitespace-nowrap">测评时间</th>
                         <th className="px-4 py-3 text-center font-medium text-gray-600 whitespace-nowrap">操作</th>
                       </tr>
@@ -605,9 +606,14 @@ const AdminRecordsPage: React.FC = () => {
                           <td className="px-4 py-3 text-center text-gray-700 font-medium whitespace-nowrap">
                             {record.totalScore}
                           </td>
-                          <td className="px-4 py-3 text-center font-medium" style={{ color: getLevelColor(record.resultLevel) }}>
-                            {record.resultLevel}
-                          </td>
+                          {(() => {
+                            const level = resolveRecordResult(record).level;
+                            return (
+                              <td className="px-4 py-3 text-center font-medium" style={{ color: getLevelColor(level) }}>
+                                {level}
+                              </td>
+                            );
+                          })()}
                           <td className="px-4 py-3 text-gray-600 whitespace-nowrap">
                             {formatDateTime(record.createdAt)}
                           </td>
@@ -700,7 +706,7 @@ const AdminRecordsPage: React.FC = () => {
               <button
                 onClick={() => handleDelete(deleteConfirm)}
                 disabled={deleting}
-                className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-white rounded-lg disabled:opacity-50 transition-all hover:opacity-90"
+                className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-white rounded-lg disabled:opacity-50 transition-all hover:opacity-90"
                 style={{ backgroundColor: '#c53030' }}
               >
                 {deleting ? (
@@ -756,7 +762,7 @@ const AdminRecordsPage: React.FC = () => {
               <button
                 onClick={handleBatchDelete}
                 disabled={deleting}
-                className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-white rounded-lg disabled:opacity-50 transition-all hover:opacity-90"
+                className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-white rounded-lg disabled:opacity-50 transition-all hover:opacity-90"
                 style={{ backgroundColor: '#c53030' }}
               >
                 {deleting ? (

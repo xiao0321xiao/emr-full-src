@@ -7,6 +7,8 @@ import { formatAge } from './format-age';
 import { exportA4PagedImages } from './export-a4-image';
 import { getDoctorSignature } from './doctor-signature';
 import hospitalEmblem from '@client/src/assets/hospital/nailong-emblem.png?inline';
+import { buildTypeResult, isTypeScale } from './scale-type-report';
+import { getScaleReportTemplate } from './scale-report-template';
 
 /**
  * 将节点内所有 img 的 src 预加载为 data URL
@@ -508,6 +510,51 @@ export async function exportWord(
   });
 }
 
+/** 类型型量表的人格剖析图（雷达图，纯 SVG，打印/Word 都能量出来） */
+const buildTypeRadarSvg = (
+  dimensions: Array<{ name: string; score: number; count: number; preference: string }>,
+  size = 240,
+): string => {
+  if (!dimensions.length) return '';
+  const cx = size / 2;
+  const cy = size / 2 + 8;
+  const radius = size / 2 - 52;
+  const n = dimensions.length;
+  const at = (i: number, ratio: number): [number, number] => {
+    const ang = -Math.PI / 2 + (2 * Math.PI * i) / n;
+    return [cx + Math.cos(ang) * radius * ratio, cy + Math.sin(ang) * radius * ratio];
+  };
+  const safe = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const rings = [0.25, 0.5, 0.75, 1]
+    .map((k) => {
+      const pts = dimensions.map((_, i) => at(i, k).map((v) => v.toFixed(1)).join(',')).join(' ');
+      return `<polygon points="${pts}" fill="none" stroke="#dbe4ee" stroke-width="1"/>`;
+    })
+    .join('');
+  const axes = dimensions
+    .map((_, i) => {
+      const [x, y] = at(i, 1);
+      return `<line x1="${cx}" y1="${cy}" x2="${x.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#dbe4ee" stroke-width="1"/>`;
+    })
+    .join('');
+  const labels = dimensions
+    .map((d, i) => {
+      const [x, y] = at(i, 1.2);
+      const anchor = x > cx + 6 ? 'start' : x < cx - 6 ? 'end' : 'middle';
+      return `<text x="${x.toFixed(1)}" y="${y.toFixed(1)}" font-size="11" fill="#334155" text-anchor="${anchor}" dominant-baseline="middle">${safe(d.name)}</text>`;
+    })
+    .join('');
+  const values = dimensions.map((d, i) => {
+    const ratio = d.count > 0 ? Math.min(1, d.score / d.count) : 0;
+    return at(i, ratio);
+  });
+  const poly = values.map((v) => v.map((x) => x.toFixed(1)).join(',')).join(' ');
+  const dots = values
+    .map((v) => `<circle cx="${v[0].toFixed(1)}" cy="${v[1].toFixed(1)}" r="3" fill="#3182ce"/>`)
+    .join('');
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">${rings}${axes}<polygon points="${poly}" fill="rgba(49,130,206,0.18)" stroke="#3182ce" stroke-width="2"/>${dots}${labels}</svg>`;
+};
+
 const getFactorSeverity = (
   name: string,
   score: number,
@@ -558,6 +605,12 @@ const buildResultInterpretation = (
   missingSavedScore = false,
 ): string => {
   const parts: string[] = [];
+
+  // 类型型量表：只讲人格类型与维度偏好，绝不出现「总分属于某严重程度」
+  if (isTypeScale(scale)) {
+    const typeRes = buildTypeResult(scale, factorScores);
+    return typeRes.diagnosis;
+  }
 
   if (missingSavedScore) {
     parts.push('该答卷未答完整，历史等级与诊断仅供参考。');
@@ -815,6 +868,17 @@ export function buildReportPrintHtml(
           ? ['评定者（知情者）', '评定者（知情者）']
           : ['心理咨询师', '评定者'];
 
+  // 每个量表自己的报告模板：人格/类型量表讲「人格类型、维度倾向、占比」，不出严重程度
+  const reportTpl = getScaleReportTemplate(scale);
+  const typeReport = isTypeScale(scale) ? buildTypeResult(scale, factorScores) : null;
+  const typeLevelMatch = /^([A-Z]{2,5})\s*[（(](.+?)[)）]/.exec(resultLevel || '');
+  const typeCode = typeLevelMatch ? typeLevelMatch[1] : (typeReport ? resultLevel : '');
+  const typeName = typeLevelMatch ? typeLevelMatch[2] : '';
+  const typePreferenceText = (typeReport?.dimensions ?? [])
+    .map((d) => d.preference)
+    .filter(Boolean)
+    .join('；');
+
   // 因子表格行
   const factorRows = epqFactorEntries.length > 0
     ? epqFactorEntries.map(([name, factor]: [string, ScaleFactor | null]) => {
@@ -856,6 +920,17 @@ export function buildReportPrintHtml(
               );
         const level = severity.level;
         const lvlColor = severity.color;
+        if (reportTpl.isType) {
+          const pref = typeReport?.dimensions.find((d) => d.name === name)?.preference || '—';
+          const pct = count > 0 ? `${Math.round((raw / count) * 100)}%` : '—';
+          return `<tr>
+          <td style="border:1px solid #a0aec0;padding:2px 6px;text-align:center;">${name}</td>
+          <td style="border:1px solid #a0aec0;padding:2px 6px;text-align:center;white-space:nowrap;">${Number.isInteger(raw) ? raw : raw.toFixed(1)}</td>
+          <td style="border:1px solid #a0aec0;padding:2px 6px;text-align:center;white-space:nowrap;">${pct}</td>
+          <td style="border:1px solid #a0aec0;padding:2px 6px;text-align:center;color:#2b6cb0;white-space:nowrap;">${pref}</td>
+          <td style="border:1px solid #a0aec0;padding:2px 6px;text-align:left;font-size:12px;color:#555;">${factor?.desc || '-'}</td>
+        </tr>`;
+        }
         const scoreDisplay = isScl90
           ? `${Math.round(raw * count)} <span style="color:#888;font-size:12px;">/ ${avg.toFixed(2)}</span>`
           : Math.abs(avg - raw) > 0.005
@@ -885,6 +960,22 @@ export function buildReportPrintHtml(
   for (const ch of "NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL") {
     enNameChars.push(`<span>${ch === ' ' ? '&nbsp;' : ch}</span>`);
   }
+
+  const resultHeaderHtml = reportTpl.isType
+    ? `<div><span style="font-weight:600;">${reportTpl.totalLabel}：</span><span style="font-weight:700;font-size:18px;color:#2b6cb0;">${typeCode || resultLevel}</span>${typeName ? `<span style="font-weight:600;margin-left:18px;">${reportTpl.standardLabel}：</span><span style="font-weight:700;">${typeName}</span>` : ''}</div>
+       <div><span style="font-weight:600;">${reportTpl.levelLabel}：</span>${typePreferenceText || '—'}</div>`
+    : `${isStandardized
+        ? `<div><span style="font-weight:600;">总粗分：</span><span style="font-weight:700;font-size:18px;">${displayRawTotalScore}</span><span style="font-weight:600;margin-left:24px;">标准分：</span><span style="font-weight:700;font-size:18px;">${displayTotalScore}</span></div>`
+        : `<div><span style="font-weight:600;">总粗分：</span><span style="font-weight:700;font-size:18px;">${displayRawTotalScore}</span><span style="font-weight:600;margin-left:24px;">标准分：</span><span style="font-weight:700;font-size:18px;">${displayStandardScore}</span></div>`}
+       ${isEpq ? '' : `<div><span style="font-weight:600;">${reportTpl.levelLabel}：</span><span style="font-weight:700;color:${levelColor};">${resultLevel}</span></div>`}
+       ${isEpq ? '' : `<div><span style="font-weight:600;">${reportTpl.diagnosisTitle}：</span>${resultDiagnosis}</div>`}`;
+
+  const typeRadarDims = (() => {
+    const dims = typeReport?.dimensions ?? [];
+    const maxScore = Math.max(...dims.map((d) => d.score), 1);
+    return dims.map((d) => ({ ...d, count: d.count > 0 ? d.count : maxScore }));
+  })();
+  const typeRadarSvg = reportTpl.isType ? buildTypeRadarSvg(typeRadarDims) : '';
 
   return `
 <div class="rpt-page" style="font-family:'SimSun','宋体',serif;font-size:${isSds ? '12.5px' : '13.5px'};line-height:${isSds ? '1.5' : '1.65'};color:#1a202c;background:#fff;">
@@ -937,11 +1028,7 @@ export function buildReportPrintHtml(
   <div style="margin-bottom:6px;margin-top:${compactHeader ? '12px' : '20px'};">
     <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">测验结果</div>
     <div style="padding:10px 14px;background:#f7fafc;border:1px solid #e2e8f0;border-radius:4px;font-size:14px;line-height:1.6;">
-      ${isStandardized
-        ? `<div><span style="font-weight:600;">总粗分：</span><span style="font-weight:700;font-size:18px;">${displayRawTotalScore}</span><span style="font-weight:600;margin-left:24px;">标准分：</span><span style="font-weight:700;font-size:18px;">${displayTotalScore}</span></div>`
-        : `<div><span style="font-weight:600;">总粗分：</span><span style="font-weight:700;font-size:18px;">${displayRawTotalScore}</span><span style="font-weight:600;margin-left:24px;">标准分：</span><span style="font-weight:700;font-size:18px;">${displayStandardScore}</span></div>`}
-      ${isEpq ? '' : `<div><span style="font-weight:600;">严重程度：</span><span style="font-weight:700;color:${levelColor};">${resultLevel}</span></div>`}
-      ${isEpq ? '' : `<div><span style="font-weight:600;">临床诊断提示：</span>${resultDiagnosis}</div>`}
+      ${resultHeaderHtml}
     </div>
   </div>
 
@@ -952,7 +1039,7 @@ export function buildReportPrintHtml(
     </div>
   </div>
 
-  ${!isEpq && scoreLevels.length > 0 ? `
+  ${!isEpq && !reportTpl.isType && scoreLevels.length > 0 ? `
   <div style="margin-bottom:6px;">
     <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">得分梯度</div>
     <div style="font-size:14px;line-height:1.9;">
@@ -961,10 +1048,33 @@ export function buildReportPrintHtml(
     </div>
   </div>` : ''}
 
-  ${epqFactorEntries.length > 0 ? `
+  ${reportTpl.isType && typeReport ? `
+  <div style="margin-bottom:6px;">
+    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">人格剖析图</div>
+    <div style="text-align:center;margin:2px 0 6px;">${typeRadarSvg}</div>
+    <div style="font-size:12px;color:#4a5568;text-align:center;margin-bottom:8px;">雷达图显示各维度在本量表上的偏好强度（占该维度题数的百分比），越靠外表示该维度偏好越明显。</div>
+    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">${reportTpl.factorSectionTitle}</div>
+    <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:12.5px;line-height:1.35;">
+      <colgroup>
+        <col style="width:26%" /><col style="width:13%" /><col style="width:11%" /><col style="width:18%" /><col style="width:32%" />
+      </colgroup>
+      <thead>
+        <tr>
+          <th style="border:1px solid #a0aec0;padding:4px 6px;background:#edf2f7;font-weight:600;text-align:center;">${reportTpl.factorNameLabel}</th>
+          <th style="border:1px solid #a0aec0;padding:4px 6px;background:#edf2f7;font-weight:600;text-align:center;">${reportTpl.factorScoreLabel}</th>
+          <th style="border:1px solid #a0aec0;padding:4px 6px;background:#edf2f7;font-weight:600;text-align:center;">${reportTpl.factorAvgLabel}</th>
+          <th style="border:1px solid #a0aec0;padding:4px 6px;background:#edf2f7;font-weight:600;text-align:center;">${reportTpl.factorLevelLabel}</th>
+          <th style="border:1px solid #a0aec0;padding:4px 6px;background:#edf2f7;font-weight:600;text-align:center;">说明</th>
+        </tr>
+      </thead>
+      <tbody>${factorRows}</tbody>
+    </table>
+  </div>` : ''}
+
+  ${epqFactorEntries.length > 0 && !reportTpl.isType ? `
   ${keepDimensionTogether ? '<table border="0" style="width:100%;border:none;border-collapse:collapse;page-break-inside:avoid;"><tr><td style="border:none;padding:0;">' : ''}
   <div style="margin-bottom:6px;">
-    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">维度分析</div>
+    <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">${reportTpl.factorSectionTitle}</div>
     <table style="width:100%;border-collapse:collapse;table-layout:fixed;font-size:${isEpq ? '13px' : isSds ? '11px' : '12px'};line-height:1.3;">
       <colgroup>
         <col style="width:${isEpq ? '24%' : '26%'}" />
@@ -975,8 +1085,8 @@ export function buildReportPrintHtml(
       <thead>
         <tr>
           <th width="${isEpq ? '24%' : '26%'}" style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;">因子名称</th>
-          <th width="${isEpq ? '12%' : '11%'}" style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;white-space:nowrap;">${isEpq ? '原始分' : '原始分/均分'}</th>
-          <th width="${isEpq ? '15%' : '11%'}" style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;white-space:nowrap;">${isEpq ? '标准分(T)' : '结果'}</th>
+          <th width="${isEpq ? '12%' : '11%'}" style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;white-space:nowrap;">${isEpq ? '原始分' : reportTpl.factorScoreLabel}</th>
+          <th width="${isEpq ? '15%' : '11%'}" style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;white-space:nowrap;">${isEpq ? '标准分(T)' : reportTpl.factorLevelLabel}</th>
           <th width="${isEpq ? '49%' : '52%'}" style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};background:#edf2f7;font-weight:600;text-align:center;">${isEpq ? '结果说明' : '说明'}</th>
         </tr>
       </thead>

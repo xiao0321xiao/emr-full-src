@@ -705,6 +705,7 @@ export class AdminService {
           userName: assessments.userName,
           isAnonymous: assessments.isAnonymous,
           resultLevel: assessments.resultLevel,
+          answers: assessments.answers,
           createdAt: assessments.createdAt,
         })
         .from(assessments)
@@ -754,6 +755,7 @@ export class AdminService {
       userName: r.userName,
       isAnonymous: r.isAnonymous,
       resultLevel: r.resultLevel ?? '',
+      answers: Array.isArray(r.answers) ? r.answers : [],
       createdAt: r.createdAt.toISOString(),
     }));
 

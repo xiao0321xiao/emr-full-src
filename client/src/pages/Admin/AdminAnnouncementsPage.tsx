@@ -174,9 +174,9 @@ const AdminAnnouncementsPage: React.FC = () => {
 
   return (
     <div className="min-h-screen py-6 px-4 md:px-6" style={{ backgroundColor: '#f7fafc' }}>
-      <div className="mx-auto" style={{ maxWidth: '800px' }}>
+      <div className="mx-auto" style={{ maxWidth: '1100px' }}>
         {/* 顶部 */}
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-3">
             <div
               className="w-10 h-10 rounded-lg flex items-center justify-center"
@@ -189,7 +189,7 @@ const AdminAnnouncementsPage: React.FC = () => {
               <p className="text-[13px] text-gray-500">管理首页显示的公告信息</p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-2 flex-1 min-w-0">
             <Button
               onClick={() => navigate('/admin/dashboard')}
               variant="outline"

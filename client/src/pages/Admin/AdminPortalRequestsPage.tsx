@@ -99,7 +99,7 @@ const AdminPortalRequestsPage: React.FC = () => {
   return (
     <div className="min-h-screen py-6 px-4 md:px-6" style={{ backgroundColor: '#f7fafc' }}>
       <div className="mx-auto" style={{ maxWidth: '1200px' }}>
-        <div className="flex items-center justify-between mb-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 rounded-lg flex items-center justify-center" style={{ backgroundColor: '#3182ce' }}>
               <Inbox className="w-5 h-5 text-white" />
@@ -110,25 +110,25 @@ const AdminPortalRequestsPage: React.FC = () => {
             </div>
           </div>
           <div className="flex items-center gap-2 flex-wrap">
-            <button onClick={() => navigate('/admin/dashboard')} className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all">
+            <button onClick={() => navigate('/admin/dashboard')} className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all">
               <BarChart3 className="w-4 h-4" /><span className="hidden md:inline whitespace-nowrap">数据看板</span>
             </button>
-            <button onClick={() => navigate('/admin/records')} className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all">
+            <button onClick={() => navigate('/admin/records')} className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all">
               <FileText className="w-4 h-4" /><span className="hidden md:inline whitespace-nowrap">测评记录</span>
             </button>
-            <button onClick={() => navigate('/admin/announcements')} className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all">
+            <button onClick={() => navigate('/admin/announcements')} className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all">
               <Megaphone className="w-4 h-4" /><span className="hidden md:inline whitespace-nowrap">公告管理</span>
             </button>
-            <button onClick={() => navigate('/admin/tasks')} className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all">
+            <button onClick={() => navigate('/admin/tasks')} className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all">
               <ListTodo className="w-4 h-4" /><span className="hidden md:inline whitespace-nowrap">测评任务</span>
             </button>
-            <button onClick={() => navigate('/admin/patients')} className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all">
+            <button onClick={() => navigate('/admin/patients')} className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all">
               <Users className="w-4 h-4" /><span className="hidden md:inline whitespace-nowrap">患者管理</span>
             </button>
-            <button onClick={() => navigate('/admin/settings')} className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all">
+            <button onClick={() => navigate('/admin/settings')} className="flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] text-gray-600 hover:text-[#3182ce] border border-gray-300 rounded-lg hover:border-[#3182ce] transition-all">
               <Settings className="w-4 h-4" /><span className="hidden md:inline whitespace-nowrap">全局设置</span>
             </button>
-            <button onClick={handleLogout} className="flex items-center gap-2 px-4 py-2 whitespace-nowrap flex-shrink-0 text-[14px] text-gray-600 hover:text-[#c53030] border border-gray-300 rounded-lg hover:border-[#c53030] transition-all">
+            <button onClick={handleLogout} className="ml-1 flex items-center gap-2 px-3 py-2 whitespace-nowrap flex-shrink-0 text-[13px] font-medium text-[#c53030] border border-[#f3c6c6] bg-[#fff8f8] rounded-lg hover:bg-[#fff1f1] hover:border-[#c53030] transition-all">
               <LogOut className="w-4 h-4" /><span className="hidden md:inline whitespace-nowrap">退出登录</span>
             </button>
           </div>

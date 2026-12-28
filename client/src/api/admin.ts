@@ -35,6 +35,16 @@ export async function login(
   }
 }
 
+/** 校验当前管理员会话是否仍然有效（令牌过期/被清空时接口返回 401） */
+export async function getMe(): Promise<{ username: string }> {
+  const response = await axiosForBackend({
+    url: '/api/admin/me',
+    method: 'GET',
+    headers: getAdminHeaders(),
+  });
+  return response.data;
+}
+
 export async function listAssessments(
   page: number,
   pageSize: number,
