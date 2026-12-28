@@ -408,17 +408,56 @@ const DOCTOR_AVATAR_BY_DEPT: Record<string, string> = {
   '乐悦|麻醉科': 'doctor-leyue2.jpg',
 };
 
-function resolveDoctorAvatar(name: string, url?: string, dept?: string): string | undefined {
+/* 科室系头像：按「奶蛙」三视图统一生成的吉祥物医生形象（白大褂 + 各科系服装道具），
+   全院 800 余名医生不可能一人一张，这里按科系分组共用同一批形象，
+   再用姓名哈希稳定分派，保证每个人都有一张同风格的吉祥物头像，且同一个人头像不会变。
+   顺序即优先级：越具体的科系写在越前面。 */
+const DOCTOR_AVATAR_FAMILY: Array<{ test: RegExp; files: string[] }> = [
+  { test: /(精神|心理|心身|睡眠|儿少)/, files: ['doctor-jingshen.jpg', 'doctor-lekang.jpg', 'doctor-lean.jpg'] },
+  { test: /(妇产|妇科|产科|生殖|产前)/, files: ['doctor-fuchan.jpg', 'doctor-leyue.jpg'] },
+  { test: /(儿科|新生儿|儿童)/, files: ['doctor-erke.jpg', 'doctor-lehua.jpg'] },
+  { test: /(中医|针灸|推拿)/, files: ['doctor-zhongyi.jpg', 'doctor-legui.jpg', 'doctor-lefu.jpg'] },
+  { test: /(皮肤|整形|美容)/, files: ['doctor-pifu.jpg', 'doctor-leshou.jpg'] },
+  { test: /(康复)/, files: ['doctor-kangfu.jpg', 'doctor-lemeng.jpg'] },
+  { test: /(药剂|药学|药房|药检)/, files: ['doctor-yaoshi.jpg', 'doctor-lehui.jpg'] },
+  { test: /(麻醉|手术室)/, files: ['doctor-mazui.jpg', 'doctor-lechen.jpg', 'doctor-leyue2.jpg'] },
+  { test: /(急诊|ICU|重症|抢救)/i, files: ['doctor-jizhen.jpg'] },
+  { test: /(体检|健康管理)/, files: ['doctor-tijian.jpg'] },
+  { test: /(耳鼻喉)/, files: ['doctor-erbihou.jpg'] },
+  { test: /(眼科|眼视光)/, files: ['doctor-yanke.jpg'] },
+  { test: /(口腔|牙)/, files: ['doctor-kouqiang.jpg'] },
+  { test: /(泌尿)/, files: ['doctor-leqing.jpg', 'doctor-waike1.jpg'] },
+  { test: /(骨|关节|脊柱|创伤)/, files: ['doctor-lerong.jpg', 'doctor-waike2.jpg'] },
+  { test: /(检验|放射|影像|超声|心电|病理|内镜|介入|PET-CT|病案)/i, files: ['doctor-yiji.jpg', 'doctor-lele.jpg', 'doctor-lexiao.jpg'] },
+  { test: /(肿瘤)/, files: ['doctor-waike2.jpg', 'doctor-neike2.jpg'] },
+  { test: /(外科|普外|心胸|神经外|肝胆|甲乳|甲状腺|乳腺|疝|血管|肛肠|烧伤)/, files: ['doctor-waike1.jpg', 'doctor-waike2.jpg', 'doctor-leyi.jpg'] },
+  { test: /(内科|心内|消化|呼吸|内分泌|糖尿病|血液|肾内|风湿|神经内|老年|全科|感染|住院|综合|门诊)/, files: ['doctor-neike1.jpg', 'doctor-neike2.jpg', 'doctor-leshan.jpg'] },
+];
+
+/* 兜底形象：科室为空或未匹配到任何科系时用通用白大褂形象 */
+const DOCTOR_AVATAR_GENERIC = ['doctor-neike1.jpg', 'doctor-waike1.jpg'];
+
+/** 按科系 + 姓名哈希稳定挑选吉祥物头像；同一医生每次结果一致 */
+function familyAvatar(name: string, dept?: string): string {
+  const d = String(dept || '');
+  const hit = d ? DOCTOR_AVATAR_FAMILY.find((item) => item.test.test(d)) : undefined;
+  const files = hit ? hit.files : DOCTOR_AVATAR_GENERIC;
+  const seed = nameHash(`${name}|${d}`) || 1;
+  return withAppBase(files[seed % files.length]);
+}
+
+export function resolveDoctorAvatar(name: string, url?: string, dept?: string): string | undefined {
   const fixed = DOCTOR_AVATAR_OVERRIDE[name];
   if (fixed) return fixed;
   const byDept = dept ? DOCTOR_AVATAR_BY_DEPT[`${name}|${dept}`] : undefined;
   if (byDept) return withAppBase(byDept);
   const generated = DOCTOR_AVATAR_GENERATED[name];
   if (generated) return withAppBase(generated);
+  /* 医生自己上传的真实照片优先保留；其余（含已失效的旧 CDN 链接）统一走科系吉祥物头像，
+     不再回退成姓氏色块 —— 全院医生患者端都应显示奶蛙医生头像。 */
   const raw = String(url || '').trim();
-  if (!raw) return undefined;
-  if (/aka\.doubaocdn\.com/i.test(raw)) return undefined;
-  return raw;
+  if (raw && !/aka\.doubaocdn\.com/i.test(raw)) return raw;
+  return familyAvatar(name, dept);
 }
 
 /* 住院科室 UUID → 科室名兜底：app_users.department 字段历史上为空（只落了 department_id），
