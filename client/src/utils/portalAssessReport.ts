@@ -5,6 +5,7 @@
 import { scales } from '@client/src/data/scales';
 import { EMBLEM_SRC } from '@client/src/utils/hospital-assets';
 import { buildTypeResult, isTypeScale } from '@client/src/utils/scale-type-report';
+import { buildFactorLines } from '@client/src/utils/scale-factor-report';
 
 export interface PortalReportItem {
   id?: string;
@@ -260,23 +261,13 @@ const buildSingleScale = (options: PortalReportOptions): string => {
     });
     if (levelItems.length) rows.push(`<div class="legend"><span class="legend-label">临床分界值参考：</span>${levelItems.join('')}</div>`);
   }
-  const factorEntries = scale?.factors ? Object.entries(scale.factors) : [];
-  const factorRows: string[] = [];
-  factorEntries.forEach(([name, factor], index) => {
-    const idxList = Array.isArray(factor.index) ? factor.index : [];
-    const count = factor.count || idxList.length || 1;
-    let rawFactor = 0;
-    if (scale && Array.isArray(item.answers) && idxList.length > 0) {
-      idxList.forEach((i) => { rawFactor += itemScore(scale, Number(item.answers?.[i]) || 0, i); });
-    } else if (item.factorScores && typeof item.factorScores[name] === 'number') {
-      rawFactor = Number(item.factorScores[name]);
-    }
-    const avg = count > 0 ? rawFactor / count : 0;
-    factorRows.push(`<tr><td>${index + 1}</td><td>${esc(name)}</td><td>${rawFactor}</td><td>${avg.toFixed(2)}</td><td style="color:#d92b3a">${factorLevel(avg)}</td></tr>`);
-  });
-  if (factorRows.length) {
+  const factorLines = buildFactorLines(scale as Parameters<typeof buildFactorLines>[0], factorScoresFromAnswers);
+  if (factorLines.length) {
+    const rowsHtml = factorLines.map((line) =>
+      `<tr><td>${esc(line.name)}</td><td>${line.raw}${line.count > 0 ? ` / ${line.count}` : ''}</td><td>${esc(line.position)}</td><td style="text-align:left">${esc(line.desc)}</td></tr>`,
+    );
     rows.push(sectionTitle('维度分析'));
-    rows.push(`<table class="rtable"><thead><tr><th style="width:10%">序号</th><th style="width:42%">因子名称</th><th style="width:16%">原始分</th><th style="width:16%">均分</th><th style="width:16%">严重程度</th></tr></thead><tbody>${factorRows.join('')}</tbody></table>`);
+    rows.push(`<table class="rtable"><thead><tr><th style="width:24%">维度</th><th style="width:14%">得分</th><th style="width:14%">相对位置</th><th style="width:48%">维度含义</th></tr></thead><tbody>${rowsHtml.join('')}</tbody></table>`);
   }
   return finishSingleScale(rows, item, options);
 };
@@ -356,16 +347,20 @@ const buildCombined = (options: PortalReportOptions): string => {
     const factorEntries = scale?.factors ? Object.entries(scale.factors) : [];
     if (factorEntries.length) {
       const bars: string[] = [];
+      const fsMap: Record<string, number> = { ...(item.factorScores || {}) };
       factorEntries.forEach(([name, factor]) => {
+        if (typeof fsMap[name] === 'number') return;
         const idxList = Array.isArray(factor.index) ? factor.index : [];
-        const count = factor.count || idxList.length || 1;
-        let rawFactor = 0;
-        if (scale && Array.isArray(item.answers) && idxList.length > 0) {
-          idxList.forEach((i2) => { rawFactor += itemScore(scale, Number(item.answers?.[i2]) || 0, i2); });
-        }
-        const avg = count > 0 ? rawFactor / count : 0;
-        const pct = Math.max(4, Math.min(100, (avg / 4) * 100));
-        bars.push(`<div class="bar-row"><span class="bar-name">${esc(name)}</span><span class="bar-track"><i style="width:${pct.toFixed(1)}%"></i></span><span class="bar-value">${avg.toFixed(2)}</span></div>`);
+        if (!idxList.length || !Array.isArray(item.answers)) return;
+        let sum = 0;
+        idxList.forEach((i2) => { sum += itemScore(scale, Number(item.answers?.[i2]) || 0, i2); });
+        fsMap[name] = sum;
+      });
+      const lines = buildFactorLines(scale as Parameters<typeof buildFactorLines>[0], fsMap);
+      const maxRaw = lines.length ? Math.max(...lines.map((l) => l.raw)) : 0;
+      lines.forEach((line) => {
+        const pct = maxRaw > 0 ? Math.max(4, Math.min(100, (line.raw / maxRaw) * 100)) : 4;
+        bars.push(`<div class="bar-row"><span class="bar-name">${esc(line.name)}</span><span class="bar-track"><i style="width:${pct.toFixed(1)}%"></i></span><span class="bar-value">${line.raw}${line.count > 0 ? ` / ${line.count}` : ''} ${esc(line.position)}</span></div>`);
       });
       part.push(`<div class="sec small">${esc(String(item.scaleName).replace(/[（(](?:自评|他评)[）)]/g, '').trim())} 因子剖面</div>`);
       part.push(`<div class="bars">${bars.join('')}</div>`);
@@ -379,9 +374,12 @@ const buildCombined = (options: PortalReportOptions): string => {
       overview.push(`<div class="bar-row"><span class="bar-name wide">${esc(item.scaleName)}</span><span class="bar-value" style="flex:1;text-align:right">${esc(item.resultLevel || '类型分析完成')}</span></div>`);
       return;
     }
-    const percent = Math.max(4, Math.min(100, Number(item.totalScore ?? 0)));
-    const color = Number(item.totalScore ?? 0) >= 73 ? '#d92b3a' : Number(item.totalScore ?? 0) >= 63 ? '#ef8a1f' : Number(item.totalScore ?? 0) >= 53 ? '#f2c200' : '#2fbf5c';
-    overview.push(`<div class="bar-row"><span class="bar-name wide">${esc(item.scaleName)}</span><span class="bar-track"><i style="width:${percent.toFixed(1)}%;background:${color}"></i></span><span class="bar-value">${esc(item.totalScore ?? '')} / 100 ${esc(item.resultLevel || '')}</span></div>`);
+    const sc = findScale(item.scaleKey, item.scaleName);
+    const maxScore = Number(sc?.scoreRule?.maxScore ?? 0);
+    const total = Number(item.totalScore ?? 0);
+    const percent = maxScore > 0 ? Math.max(4, Math.min(100, (total / maxScore) * 100)) : 100;
+    const color = '#33a06f';
+    overview.push(`<div class="bar-row"><span class="bar-name wide">${esc(item.scaleName)}</span><span class="bar-track"><i style="width:${percent.toFixed(1)}%;background:${color}"></i></span><span class="bar-value">${esc(total)}${maxScore > 0 ? ` / ${maxScore}` : ''} ${esc(item.resultLevel || '')}</span></div>`);
   });
   body.push(`<div class="bars">${overview.join('')}</div>`);
   body.push(`<div class="sign"><div>主试人：${esc(options.signName || '乐可')}</div><div>报告日期：${esc(fmtDate(first.createdAt))}</div></div>`);
