@@ -95,6 +95,7 @@ import { formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
 import type { PortalReportItem } from '@client/src/utils/portalAssessReport';
 import { printHtml } from '@client/src/utils/print-iframe';
 import { buildTypeResult, isTypeScale } from '@client/src/utils/scale-type-report';
+import { buildFactorLines } from '@client/src/utils/scale-factor-report';
 import { portalFieldLabel } from '@client/src/utils/portal-field-labels';
 
 const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
@@ -6036,6 +6037,13 @@ export default function PatientPortalPage() {
         (assess.factorScores || {}) as Record<string, number>,
       )
       : null;
+    /* 非类型型量表：按该量表自身的因子与说明展示各维度结果，不用跨量表通用模板 */
+    const factorLines = assess && !typeReport
+      ? buildFactorLines(
+        scaleLibrary.find((s) => s.key === assess.scaleKey),
+        (assess.factorScores || {}) as Record<string, number>,
+      )
+      : [];
     const plainText = (value?: string | null) => String(value || '').replace(/\\r/g, '').replace(/\\n/g, '\n');
     const dashed = <div className="my-3 border-t border-dashed border-[#d9dde3]" />;
     /* 字段名固定小方框 + 分散对齐（以最长标题为基准），各行冒号与内容左端严格对齐 */
@@ -6291,6 +6299,28 @@ export default function PatientPortalPage() {
                 ) : (
                   <div className="mt-1 text-[14.5px] leading-[1.9] text-[#666]">总分 {assess.totalScore} 分{assess.resultLevel ? `，结果等级：${assess.resultLevel}` : ''}</div>
                 )}
+                {factorLines.length > 0 ? (
+                  <>
+                    <div className="mt-4 text-[17px] font-semibold text-[#222]">维度分析</div>
+                    <div className="mt-2 overflow-hidden rounded-[4px] border border-[#e3e7ec]">
+                      <div className="flex items-center bg-[#f5f7f9] px-3 py-2 text-[14px] font-medium text-[#444]">
+                        <span className="w-[38%]">维度</span>
+                        <span className="w-[22%] text-center">得分</span>
+                        <span className="w-[40%] text-right">评价</span>
+                      </div>
+                      {factorLines.map((line) => (
+                        <div key={`factor-${line.name}`} className="border-t border-[#eef1f4] px-3 py-2 text-[14px] text-[#333]">
+                          <div className="flex items-center">
+                            <span className="w-[38%] break-words">{line.name}</span>
+                            <span className="w-[22%] text-center font-medium">{line.raw}{line.count > 0 ? ` / ${line.count}` : ''}</span>
+                            <span className="w-[40%] text-right">{line.position}</span>
+                          </div>
+                          {line.desc ? <div className="mt-1 text-[13px] leading-[1.7] text-[#8a939f]">{line.desc}</div> : null}
+                        </div>
+                      ))}
+                    </div>
+                  </>
+                ) : null}
                 <div className="mt-4 text-[17px] font-semibold text-[#222]">诊断意见</div>
                 <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{typeReport ? typeReport.diagnosis : (assess.resultDiagnosis || '—')}</div>
                 <div className="mt-4 text-[17px] font-semibold text-[#222]">建议</div>
