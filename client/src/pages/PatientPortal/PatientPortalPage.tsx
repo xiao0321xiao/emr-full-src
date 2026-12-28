@@ -94,6 +94,7 @@ import { buildAssessReportHtml } from '@client/src/utils/portalAssessReport';
 import { formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
 import type { PortalReportItem } from '@client/src/utils/portalAssessReport';
 import { printHtml } from '@client/src/utils/print-iframe';
+import { buildTypeResult, isTypeScale } from '@client/src/utils/scale-type-report';
 import { portalFieldLabel } from '@client/src/utils/portal-field-labels';
 
 const HOSPITAL_NAME = '奶龙国奶蛙市第一人民医院';
@@ -6027,6 +6028,14 @@ export default function PatientPortalPage() {
   if (view === 'report-detail') {
     const exam = activeExamReport;
     const assess = activeAssessmentReport;
+    /* 类型型量表（MBTI/大五/DISC/九型等）：只出人格类型与维度特质，不参与症状严重度分档。
+       对历史记录同样按因子分重算，避免旧数据里残留的「重度」结论继续展示。 */
+    const typeReport = assess && isTypeScale({ key: assess.scaleKey, category: 'personality' })
+      ? buildTypeResult(
+        scaleLibrary.find((s) => s.key === assess.scaleKey) ?? { key: assess.scaleKey, factors: {} },
+        (assess.factorScores || {}) as Record<string, number>,
+      )
+      : null;
     const plainText = (value?: string | null) => String(value || '').replace(/\\r/g, '').replace(/\\n/g, '\n');
     const dashed = <div className="my-3 border-t border-dashed border-[#d9dde3]" />;
     /* 字段名固定小方框 + 分散对齐（以最长标题为基准），各行冒号与内容左端严格对齐 */
@@ -6261,13 +6270,31 @@ export default function PatientPortalPage() {
                       </div>
                     ))}
                   </>
+                ) : typeReport ? (
+                  <>
+                    <div className="mt-1 text-[14.5px] leading-[1.9] text-[#666]">人格类型：{typeReport.level}</div>
+                    {typeReport.dimensions.length ? (
+                      <div className="mt-2 overflow-hidden rounded-[4px] border border-[#e3e7ec]">
+                        <div className="flex items-center justify-between bg-[#f5f7f9] px-3 py-2 text-[14px] font-medium text-[#444]">
+                          <span>维度</span>
+                          <span>偏好</span>
+                        </div>
+                        {typeReport.dimensions.map((dim) => (
+                          <div key={`${dim.name}-type`} className="flex items-center justify-between border-t border-[#eef1f4] px-3 py-2 text-[14.5px] text-[#333]">
+                            <span>{dim.name}</span>
+                            <span className="font-medium">{dim.preference}{dim.count > 0 ? `（${dim.score}/${dim.count}）` : ''}</span>
+                          </div>
+                        ))}
+                      </div>
+                    ) : null}
+                  </>
                 ) : (
                   <div className="mt-1 text-[14.5px] leading-[1.9] text-[#666]">总分 {assess.totalScore} 分{assess.resultLevel ? `，结果等级：${assess.resultLevel}` : ''}</div>
                 )}
                 <div className="mt-4 text-[17px] font-semibold text-[#222]">诊断意见</div>
-                <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{assess.resultDiagnosis || '—'}</div>
+                <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{typeReport ? typeReport.diagnosis : (assess.resultDiagnosis || '—')}</div>
                 <div className="mt-4 text-[17px] font-semibold text-[#222]">建议</div>
-                <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{riskRows ? (assess.resultSuggestion || riskRows.items.map((item) => item.advice).join(' ')) : (assess.resultSuggestion || '—')}</div>
+                <div className="mt-1 whitespace-pre-wrap text-[14.5px] leading-[1.9] text-[#666]">{typeReport ? typeReport.suggestion : (riskRows ? (assess.resultSuggestion || riskRows.items.map((item) => item.advice).join(' ')) : (assess.resultSuggestion || '—'))}</div>
                 <div className="mt-5 border-t border-dashed border-[#d9dde3] pt-4">
                   <button
                     type="button"

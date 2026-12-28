@@ -5,6 +5,7 @@ import type { CallbackDataParams } from 'echarts/types/dist/shared';
 import type { GetAssessmentResponse } from '@shared/api.interface';
 import { getScaleAssessor, type ScaleConfig, type ScaleAssessor, type ScaleFactor, type ScoreLevel } from '@client/src/data/scales';
 import { calculateScore, findLevel, isAnswerSetComplete } from '@client/src/utils/scoring';
+import { isTypeScale } from '@client/src/utils/scale-type-report';
 import { generateReportNo } from '@client/src/utils/reportExport';
 /* 院徽必须走打包资源：应用部署在子路径 /app/app_17g2wq2fxk3/ 下，
    写成 '/emblem.png' 会解析到域名根而 404，报告页院徽直接是裂图。 */
@@ -349,6 +350,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
     recalculatedResult?.resultSuggestion || record.resultSuggestion || '暂无建议';
 
   const levelColor = getLevelColor(safeResultLevel);
+  /* 类型型量表（MBTI/大五/DISC/九型等）只出人格类型与维度偏好，不出现“总分属于某严重程度水平” */
+  const isTypeReport = isTypeScale(scale);
 
   const recalculatedFactors = recalculatedResult?.factorScores ?? safeFactorScores;
 
@@ -1218,7 +1221,10 @@ const ReportContent: React.FC<ReportContentProps> = ({
     const parts: string[] = [];
 
     // 1. 分数说明
-    if (missingSavedScore) {
+    if (isTypeReport) {
+      // 类型型量表：不报“总分”，只报人格类型/特质结论
+      parts.push(`本次测评的人格类型/特质结果为：${safeResultLevel || '已完成分析'}。`);
+    } else if (missingSavedScore) {
       parts.push('该答卷未答完整，历史等级与诊断仅供参考。');
     } else if (standardScore !== null && scale.scoreRule.toStandard) {
       const isSdsLike =
@@ -1233,8 +1239,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
       parts.push(`本次测评总分为 ${safeTotalScore} 分。`);
     }
 
-    // 2. 严重程度分级
-    if (safeResultLevel && safeResultLevel !== '未评定') {
+    // 2. 严重程度分级（类型型量表无严重程度，跳过）
+    if (!isTypeReport && safeResultLevel && safeResultLevel !== '未评定') {
       parts.push(`测评结果属于【${safeResultLevel}】水平。`);
     }
 
@@ -3205,8 +3211,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
         </div>
       )}
 
-      {/* 6.5 得分梯度图（EPQ 为人格量表，不展示严重程度梯度；Kinsey/VIA 有专用可视化） */}
-      {scoreGaugeOption && !epqData && !kinseyData && !viaData && (
+      {/* 6.5 得分梯度图（EPQ 为人格量表，不展示严重程度梯度；Kinsey/VIA 有专用可视化；类型型量表无严重度刻度） */}
+      {scoreGaugeOption && !epqData && !kinseyData && !viaData && !isTypeReport && (
         <div className="report-section" style={{ marginBottom: '4px' }}>
           <div className="report-keep-together">
             <div style={sectionTitleStyle}>得分梯度</div>

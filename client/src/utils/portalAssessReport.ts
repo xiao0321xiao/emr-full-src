@@ -4,6 +4,7 @@
  */
 import { scales } from '@client/src/data/scales';
 import { EMBLEM_SRC } from '@client/src/utils/hospital-assets';
+import { buildTypeResult, isTypeScale } from '@client/src/utils/scale-type-report';
 
 export interface PortalReportItem {
   id?: string;
@@ -154,6 +155,21 @@ const personRow = (name: string, gender: string, age: string, education: string,
 
 const sectionTitle = (text: string): string => `<div class="sec">${esc(text)}</div>`;
 
+/** 单量表报告尾部（评定者签名与日期），正常量表与类型型量表共用 */
+const finishSingleScale = (
+  rows: string[],
+  item: PortalReportItem,
+  options: PortalReportOptions,
+): string => {
+  rows.push(`<div class="sign">`);
+  rows.push(`<div>评定者：${esc(options.signName || '乐可')}</div>`);
+  rows.push(`<div>心理咨询师：${esc(options.signName || '乐可')}</div>`);
+  rows.push(`<div>报告日期：${esc(fmtDate(item.createdAt))}</div>`);
+  rows.push(`</div>`);
+  rows.push(`</div>`);
+  return rows.join('');
+};
+
 const buildSingleScale = (options: PortalReportOptions): string => {
   const item = options.items[0];
   const scale = findScale(item.scaleKey, item.scaleName);
@@ -173,6 +189,28 @@ const buildSingleScale = (options: PortalReportOptions): string => {
   })();
   const interpretation = matched?.interpretation || item.resultSuggestion || '';
   const diagnosis = item.resultDiagnosis || matched?.diagnosis || '';
+
+  /* 类型型量表（MBTI/大五/DISC/九型/16PF/气质等）：报告只出人格类型与维度偏好，
+     不出「总粗分/标准分/严重程度」，也不出现症状严重度结论。 */
+  const factorScoresFromAnswers: Record<string, number> = (() => {
+    const stored = item.factorScores || {};
+    const out: Record<string, number> = { ...stored };
+    if (!scale?.factors) return out;
+    Object.entries(scale.factors).forEach(([name, factor]) => {
+      if (typeof out[name] === 'number') return;
+      const idxList = Array.isArray(factor.index) ? factor.index : [];
+      if (!idxList.length || !Array.isArray(item.answers)) return;
+      let sum = 0;
+      idxList.forEach((i) => { sum += itemScore(scale, Number(item.answers?.[i]) || 0, i); });
+      out[name] = sum;
+    });
+    return out;
+  })();
+  const typeReport = isTypeScale({ key: item.scaleKey, category: 'personality' })
+    ? buildTypeResult(scale ?? { key: item.scaleKey, factors: {} }, factorScoresFromAnswers)
+    : null;
+
+  const typeDimensions = typeReport ? typeReport.dimensions : [];
   const rows: string[] = [];
   rows.push(`<div class="sheet" id="sheet">`);
   rows.push(`<div class="no">编号：QEDT4H-${esc(String(item.id || '').replace(/-/g, '').slice(0, 12).toUpperCase())}</div>`);
@@ -187,6 +225,21 @@ const buildSingleScale = (options: PortalReportOptions): string => {
     item.maritalStatus || '',
   ));
   rows.push(sectionTitle('测验结果'));
+  if (typeReport) {
+    rows.push(`<table class="rtable"><thead><tr><th style="width:34%">测评项目</th><th style="width:66%">人格类型 / 特质结果</th></tr></thead><tbody>`);
+    rows.push(`<tr><td>${esc(cleanName || item.scaleName)}</td><td style="font-weight:700">${esc(typeReport.level)}</td></tr>`);
+    rows.push(`</tbody></table>`);
+    if (typeDimensions.length) {
+      rows.push(sectionTitle('维度偏好'));
+      const dimRows = typeDimensions.map((dim) => `<tr><td>${esc(dim.name)}</td><td>${esc(dim.preference)}</td><td>${dim.count > 0 ? `${dim.score} / ${dim.count}` : esc(dim.score)}</td></tr>`);
+      rows.push(`<table class="rtable"><thead><tr><th style="width:46%">维度</th><th style="width:30%">偏好倾向</th><th style="width:24%">得分</th></tr></thead><tbody>${dimRows.join('')}</tbody></table>`);
+    }
+    rows.push(sectionTitle('结果解读'));
+    rows.push(`<div class="quote">${esc(typeReport.diagnosis)}</div>`);
+    rows.push(sectionTitle('建议'));
+    rows.push(`<div class="quote">${esc(typeReport.suggestion)}</div>`);
+    return finishSingleScale(rows, item, options);
+  }
   rows.push(`<table class="rtable"><thead><tr><th style="width:34%">项目</th><th style="width:22%">总粗分</th><th style="width:22%">标准分</th><th style="width:22%">严重程度</th></tr></thead><tbody>`);
   rows.push(`<tr><td>测评结果</td><td>${esc(raw)}</td><td>${esc(standard)}</td><td style="color:${levelColor};font-weight:700">${esc(levelName)}</td></tr>`);
   rows.push(`</tbody></table>`);
@@ -225,13 +278,7 @@ const buildSingleScale = (options: PortalReportOptions): string => {
     rows.push(sectionTitle('维度分析'));
     rows.push(`<table class="rtable"><thead><tr><th style="width:10%">序号</th><th style="width:42%">因子名称</th><th style="width:16%">原始分</th><th style="width:16%">均分</th><th style="width:16%">严重程度</th></tr></thead><tbody>${factorRows.join('')}</tbody></table>`);
   }
-  rows.push(`<div class="sign">`);
-  rows.push(`<div>评定者：${esc(options.signName || '乐可')}</div>`);
-  rows.push(`<div>心理咨询师：${esc(options.signName || '乐可')}</div>`);
-  rows.push(`<div>报告日期：${esc(fmtDate(item.createdAt))}</div>`);
-  rows.push(`</div>`);
-  rows.push(`</div>`);
-  return rows.join('');
+  return finishSingleScale(rows, item, options);
 };
 
 const buildCombined = (options: PortalReportOptions): string => {
@@ -267,6 +314,33 @@ const buildCombined = (options: PortalReportOptions): string => {
     const interpretation = matched?.interpretation || item.resultSuggestion || '';
     const part: string[] = [];
     part.push(`<div class="scale-title">${index + 1}. ${esc(item.scaleName)}</div>`);
+    if (isTypeScale({ key: item.scaleKey, category: 'personality' })) {
+      const fs: Record<string, number> = { ...(item.factorScores || {}) };
+      if (scale?.factors) {
+        Object.entries(scale.factors).forEach(([name, factor]) => {
+          if (typeof fs[name] === 'number') return;
+          const idxList = Array.isArray(factor.index) ? factor.index : [];
+          if (!idxList.length || !Array.isArray(item.answers)) return;
+          let sum = 0;
+          idxList.forEach((i2) => { sum += itemScore(scale, Number(item.answers?.[i2]) || 0, i2); });
+          fs[name] = sum;
+        });
+      }
+      const typeRes = buildTypeResult(scale ?? { key: item.scaleKey, factors: {} }, fs);
+      part.push(`<table class="rtable"><thead><tr><th style="width:34%">测评项目</th><th style="width:66%">人格类型 / 特质结果</th></tr></thead><tbody>`);
+      part.push(`<tr><td>${esc(String(item.scaleName).replace(/[（(](?:自评|他评)[）)]/g, '').trim())}</td><td style="font-weight:700">${esc(typeRes.level)}</td></tr>`);
+      part.push(`</tbody></table>`);
+      if (typeRes.dimensions.length) {
+        const dimRows = typeRes.dimensions.map((dim) => `<tr><td>${esc(dim.name)}</td><td>${esc(dim.preference)}</td><td>${dim.count > 0 ? `${dim.score} / ${dim.count}` : esc(dim.score)}</td></tr>`);
+        part.push(`<table class="rtable"><thead><tr><th style="width:46%">维度</th><th style="width:30%">偏好倾向</th><th style="width:24%">得分</th></tr></thead><tbody>${dimRows.join('')}</tbody></table>`);
+      }
+      part.push(`<div class="sec small">结果解读</div>`);
+      part.push(`<div class="text">${esc(typeRes.diagnosis)}</div>`);
+      part.push(`<div class="sec small">建议</div>`);
+      part.push(`<div class="text">${esc(typeRes.suggestion)}</div>`);
+      body.push(part.join(''));
+      return;
+    }
     part.push(`<table class="rtable"><thead><tr><th style="width:20%">标准分</th><th style="width:20%">总粗分</th><th style="width:25%">标准分范围</th><th style="width:35%">临床判断</th></tr></thead><tbody>`);
     part.push(`<tr><td style="font-weight:700">${esc(standard)}</td><td>${esc(raw)}</td><td>${esc(rangeText)}</td><td style="color:${matched?.color || '#d92b3a'}">${esc(item.resultDiagnosis || matched?.diagnosis || levelName)}</td></tr>`);
     part.push(`</tbody></table>`);
@@ -301,6 +375,10 @@ const buildCombined = (options: PortalReportOptions): string => {
   body.push(`<div class="sec">各量表得分概览</div>`);
   const overview: string[] = [];
   options.items.forEach((item) => {
+    if (isTypeScale({ key: item.scaleKey, category: 'personality' })) {
+      overview.push(`<div class="bar-row"><span class="bar-name wide">${esc(item.scaleName)}</span><span class="bar-value" style="flex:1;text-align:right">${esc(item.resultLevel || '类型分析完成')}</span></div>`);
+      return;
+    }
     const percent = Math.max(4, Math.min(100, Number(item.totalScore ?? 0)));
     const color = Number(item.totalScore ?? 0) >= 73 ? '#d92b3a' : Number(item.totalScore ?? 0) >= 63 ? '#ef8a1f' : Number(item.totalScore ?? 0) >= 53 ? '#f2c200' : '#2fbf5c';
     overview.push(`<div class="bar-row"><span class="bar-name wide">${esc(item.scaleName)}</span><span class="bar-track"><i style="width:${percent.toFixed(1)}%;background:${color}"></i></span><span class="bar-value">${esc(item.totalScore ?? '')} / 100 ${esc(item.resultLevel || '')}</span></div>`);

@@ -1,4 +1,5 @@
 import type { ScaleConfig, ScoreLevel } from '@client/src/data/scales';
+import { buildTypeResult, isTypeScale } from './scale-type-report';
 
 export interface ScoringResult {
   totalScore: number;
@@ -173,6 +174,20 @@ export function calculateScore(
         };
       }
     }
+  }
+
+  // 类型型量表（MBTI/大五/DISC/九型/16PF/气质等）：结论必须是人格类型或维度特质，
+  // 严禁套用「轻度/中度/重度 + 症状严重 + 建议精神科就诊」的症状严重度口径。
+  if (isTypeScale(scale)) {
+    const typeResult = buildTypeResult(scale, factorScores);
+    level = {
+      min: 0,
+      max: Math.max(1, Math.round(scale.scoreRule?.maxScore ?? rawScore ?? 1)),
+      level: typeResult.level,
+      color: '#3182ce',
+      diagnosis: typeResult.diagnosis,
+      suggestion: typeResult.suggestion,
+    };
   }
 
   return {
