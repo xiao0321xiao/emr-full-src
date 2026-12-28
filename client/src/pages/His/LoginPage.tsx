@@ -72,14 +72,12 @@ function BrandTitles({
       const natural = enEl.getBoundingClientRect().width;
       if (!natural) return;
 
-      // 先把英文字号缩到恰好与中文名等宽，再用字间距补齐取整误差
-      const scaled = Math.max(enFontSize * 0.68, Math.min(enFontSize, (enFontSize * target) / natural));
-      enEl.style.fontSize = `${Math.round(scaled * 100) / 100}px`;
-      const natural2 = enEl.getBoundingClientRect().width;
-      const gaps = Math.max(1, en.trim().length - 1);
-      const spacing = (target - natural2) / gaps;
+      // 只缩放字号让整行英文自然宽度＝中文名宽度，不再靠字间距硬凑，
+      // 否则英文会溢出到右侧的「HIS 系统」徽标上
+      const scaled = Math.min(enFontSize, (enFontSize * target) / natural);
+      enEl.style.fontSize = `${Math.round(Math.max(enFontSize * 0.55, scaled) * 100) / 100}px`;
       enEl.style.width = `${target}px`;
-      enEl.style.letterSpacing = `${Math.round(Math.max(0, spacing) * 1000) / 1000}px`;
+      enEl.style.overflow = 'hidden';
     };
 
     fit();
@@ -104,7 +102,7 @@ function BrandTitles({
   }, [name, en, enFontSize]);
 
   return (
-    <div className={center ? 'inline-block align-top text-center' : 'inline-block align-top'}>
+    <div className={`min-w-0 overflow-hidden align-top ${center ? 'inline-block text-center' : 'inline-block'}`}>
       <div ref={nameRef} className={nameClassName}>{name}</div>
       <div ref={enRef} className={enClassName}>{en}</div>
     </div>
@@ -204,21 +202,23 @@ export default function LoginPage() {
       />
 
       {/* 左上角品牌：中文院名 + HIS 系统 */}
-      <header className="relative z-10 flex items-center justify-between px-8 py-6 sm:px-12">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-12 w-12 flex-shrink-0 items-center justify-center rounded-full bg-white shadow-[0_10px_28px_-16px_rgba(15,42,74,0.45)] ring-1 ring-slate-200">
-            <Image src={nailongEmblem} alt="医院院徽" className="h-10 w-10 rounded-full object-cover" />
+      <header className="relative z-10 flex items-center justify-between gap-3 px-5 py-5 sm:px-12 sm:py-6">
+        <div className="flex min-w-0 flex-1 items-center gap-2.5 sm:gap-3">
+          <div className="flex h-11 w-11 flex-shrink-0 items-center justify-center rounded-full bg-white shadow-[0_10px_28px_-16px_rgba(15,42,74,0.45)] ring-1 ring-slate-200 sm:h-12 sm:w-12">
+            <Image src={nailongEmblem} alt="医院院徽" className="h-9 w-9 rounded-full object-cover sm:h-10 sm:w-10" />
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-x-2">
-              <BrandTitles
-                name={hospitalName}
-                en={hospitalEnName}
-                nameClassName="inline-block w-max whitespace-nowrap text-[15px] font-semibold leading-6 text-slate-900"
-                enClassName="mt-0.5 text-[9.5px] font-medium uppercase text-slate-400"
-                enFontSize={9.5}
-              />
-              <span className="shrink-0 rounded-md bg-blue-50 px-1.5 py-0.5 text-[11px] font-semibold tracking-[0.12em] text-blue-700">HIS 系统</span>
+          <div className="min-w-0 flex-1">
+            <div className="flex min-w-0 items-center gap-x-2">
+              <div className="min-w-0 flex-1 overflow-hidden">
+                <BrandTitles
+                  name={hospitalName}
+                  en={hospitalEnName}
+                  nameClassName="inline-block max-w-full truncate whitespace-nowrap text-[13.5px] font-semibold leading-5 text-slate-900 sm:text-[15px] sm:leading-6"
+                  enClassName="mt-0.5 text-[9px] font-medium uppercase text-slate-400 sm:text-[9.5px]"
+                  enFontSize={9.5}
+                />
+              </div>
+              <span className="shrink-0 rounded-md bg-blue-50 px-1.5 py-0.5 text-[10.5px] font-semibold tracking-[0.08em] text-blue-700 sm:text-[11px] sm:tracking-[0.12em]">HIS 系统</span>
             </div>
           </div>
         </div>
