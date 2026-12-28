@@ -1,4 +1,5 @@
 import type { ScaleConfig } from '@client/src/data/scales';
+import { SCALE_TEMPLATE_MAP } from './scale-template-map.generated';
 import { isTypeScale } from './scale-type-report';
 
 /**
@@ -189,11 +190,12 @@ export function getScaleReportTemplate(
   const cat = CATEGORY_LABELS[scale.category || ''] ?? {};
   const short = shortScaleName(scale.name);
   const term = TERM_RULES.find((r) => r.re.test(`${scale.name || ''} ${scale.key || ''}`));
+  const own = SCALE_TEMPLATE_MAP[scale.key];
   let tpl: ScaleReportTemplate = {
     ...base,
-    levelLabel: term?.level || cat.level || `${short}评定结果`,
-    factorSectionTitle: term?.factor || cat.factor || `${short}维度分析`,
-    resultTitle: term?.result || cat.result || `${short}测评结果`,
+    resultTitle: own?.resultTitle || term?.result || cat.result || `${short}测评结果`,
+    levelLabel: own?.levelLabel || term?.level || cat.level || `${short}评定结果`,
+    factorSectionTitle: own?.factorSectionTitle || term?.factor || cat.factor || `${short}维度分析`,
     factorNameLabel: '维度/因子',
     factorLevelLabel: '结果评价',
   };
