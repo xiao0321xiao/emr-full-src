@@ -803,7 +803,8 @@ export default function DoctorConsultMobilePage() {
                         {mine ? msg.senderName || '医生' : msg.senderName || active?.patientName || '患者'} ·{' '}
                         {formatTime(msg.at)}
                       </div>
-                      <div className={`dm-bubble${(msg as { recalled?: boolean }).recalled ? ' recalled' : ''}`}>
+                      <div className="dm-msg-line">
+                        <div className={`dm-bubble${(msg as { recalled?: boolean }).recalled ? ' recalled' : ''}`}>
                         {msg.text}
                         {msg.images?.length ? (
                           <div className="dm-imgs">
@@ -839,6 +840,7 @@ export default function DoctorConsultMobilePage() {
                           撤回
                         </button>
                       ) : null}
+                      </div>
                     </div>
                   </div>
                 );
