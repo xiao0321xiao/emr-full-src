@@ -797,17 +797,17 @@ function replaceControlTokens(instance: Editor) {
   const controlMap: Record<string, any> = {
     '@@HEIGHT@@': {
       controlId: 'c_height',
-      control: { conceptId: 'height', type: 'number', value: null, placeholder: '请输入', size: 15, underline: false, postText: 'cm', prefix: '', postfix: '' },
+      control: { conceptId: 'height', type: 'number', value: null, placeholder: '请输入', size: 15, underline: false, postText: 'cm', prefix: '\u200B', postfix: '\u200B' },
     },
     '@@WEIGHT@@': {
       controlId: 'c_weight',
-      control: { conceptId: 'weight', type: 'number', value: null, placeholder: '请输入', size: 15, underline: false, postText: 'kg', prefix: '', postfix: '' },
+      control: { conceptId: 'weight', type: 'number', value: null, placeholder: '请输入', size: 15, underline: false, postText: 'kg', prefix: '\u200B', postfix: '\u200B' },
     },
     '@@BMI@@': {
       controlId: 'c_bmi',
       control: {
         conceptId: 'bmi', type: 'number', value: null, placeholder: '自动计算',
-        size: 15, disabled: true, underline: false, prefix: '', postfix: '',
+        size: 15, disabled: true, underline: false, prefix: '\u200B', postfix: '\u200B',
         compute: "round(getValue('weight') / ((getValue('height') / 100) * (getValue('height') / 100)), 1)",
         cascade: [{ expression: "getValue(@self) > 28", actions: [{ conceptId: 'obesityAdvice', targetType: 'control', effects: { hide: false } }], elseEffects: { hide: true } }],
       },
@@ -820,7 +820,7 @@ function replaceControlTokens(instance: Editor) {
     '†': {
       controlId: 'c_docsig',
       control: {
-        conceptId: 'docSignature', type: 'select', value: null, code: null, placeholder: '选择医师', size: 15,
+        conceptId: 'docSignature', type: 'select', value: '', code: null, placeholder: '选择医师', prefix: '\u200B', postfix: '\u200B', size: 15,
         valueSets: hospitalControlCache.doctors.map((d, i) => ({
           code: `doc_${i + 1}`,
           value: `${d.name}　${d.title || ''}　工号：${d.empNo || ''}`.replace('　工号：', d.empNo ? '　工号：' : ''),
@@ -830,14 +830,14 @@ function replaceControlTokens(instance: Editor) {
     '‡': {
       controlId: 'c_docdate',
       control: {
-        conceptId: 'docSignDate', type: 'date', value: new Date().toISOString().slice(0, 10), size: 15,
+        conceptId: 'docSignDate', type: 'date', value: new Date().toISOString().slice(0, 10), size: 15, prefix: '\u200B', postfix: '\u200B',
         placeholder: '选择日期',
       },
     },
     '§': {
       controlId: 'c_dept',
       control: {
-        conceptId: 'department', type: 'select', value: '\u200B', code: null, placeholder: '科室',
+        conceptId: 'department', type: 'select', value: '', code: null, placeholder: '请选择科室', placeholderColor: '#8c8c8c', prefix: '\u200B', postfix: '\u200B',
         valueSets: hospitalControlCache.departments
           .slice(0, 200)
           .map((name, i) => ({ code: `dept_${i + 1}`, value: String(name) })),
@@ -846,7 +846,7 @@ function replaceControlTokens(instance: Editor) {
     '¤': {
       controlId: 'c_dx',
       control: {
-        conceptId: 'diagnosis', type: 'select', value: '\u200B', code: null, placeholder: '诊断',
+        conceptId: 'diagnosis', type: 'select', value: '', code: null, placeholder: '请选择诊断', placeholderColor: '#8c8c8c', prefix: '\u200B', postfix: '\u200B',
         /* 医院诊断库（ICD-10 + 院内自建），筛出精神心理相关条目 */
         valueSets: hospitalControlCache.diagnoses
           .slice(0, 300)
@@ -866,10 +866,14 @@ function replaceControlTokens(instance: Editor) {
     const control: any = {
       conceptId: `f_${idx}`,
       type: controlType,
-      /* 空值用零宽字符占位：canvas-editor 只在 value 为空时画 {占位符}，
-         打印会把花括号一起印出来；给个不可见字符即不画括号、打印干净。 */
-      value: meta.value || '\u200B',
-      placeholder: meta.label,
+      /* 空值一律用空串：曾用零宽字符占位，内核回写时会被归一成 [{type:'text'}]，
+         渲染时每个空元素都当成 undefined 打印出一串 undefined */
+      value: meta.value || '',
+      placeholder: controlType === 'select' ? `请选择${meta.label}` : '',
+      placeholderColor: '#8c8c8c',
+      /* 零宽前后缀顶掉内核默认的 { }，正文里只留灰色提示字或已填内容 */
+      prefix: '\u200B',
+      postfix: '\u200B',
       size: 15,
       underline: false,
     };
@@ -963,6 +967,8 @@ function replaceControlTokens(instance: Editor) {
               conceptId: `cb_${cid}`,
               type: 'checkbox',
               value: null,
+              prefix: '\u200B',
+              postfix: '\u200B',
               size: 15,
               checkbox: {
                 code: null,
@@ -985,8 +991,9 @@ function replaceControlTokens(instance: Editor) {
         const replacement: any[] = [];
         if (before) replacement.push({ ...el, value: before });
         const conf: any = controlMap[token];
-        /* 空控件补零宽字符，避免打印时带出 {占位符} 花括号 */
-        if (conf.control && !conf.control.value) conf.control = { ...conf.control, value: '\u200B' };
+        /* 空控件保持空串，交给内核画灰色提示字；不要塞零宽字符，
+           内核会把零宽字符归一成空文本元素，反而渲染成一串 undefined */
+        if (conf.control && conf.control.value === null) conf.control = { ...conf.control, value: '' };
         /* 只插入控件本体：编辑器会按 control.placeholder / 默认前缀自动补 { } 与灰色占位，
            自己再塞前缀/占位元素会重复渲染成 {{选择科室}选择科室}。 */
         replacement.push({ value: '', type: ElementType.CONTROL, ...conf });
@@ -1462,39 +1469,74 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
       } catch {
         /* 清理失败不影响正文显示 */
       }
-      /* 已保存文书里的下拉控件 value 为 null 时，canvas-editor 会画出 {undefined}；
-         统一补一个零宽字符，既不留占位花括号也不影响打印。 */
+      /* 旧文书里的控件常带脏数据，内核会原样画出来：
+         ① value 为 null/undefined → 整框画成 {undefined}；
+         ② value 被内核归一成 [{type:'text'}] 这类空元素数组 → 每个空元素都画成 undefined；
+         ③ placeholder 存成字符串 "undefined"/"{undefined}" → 灰色提示画成 undefined；
+         ④ 正文里已存成纯文本的 {undefined}。
+         统一清成空串，让控件回到灰色提示字状态，不再出现一堆 undefined。 */
       try {
         const data: any = instance.command.getValue().data;
         const rows: any[] = Array.isArray(data?.main) ? data.main : [];
         let sanitized = false;
-        const fillNullControls = (node: any) => {
+        const cleanText = (v: any): string => {
+          if (v === null || v === undefined) return '';
+          if (Array.isArray(v)) {
+            return v
+              .map((item) => (item && typeof item === 'object' ? cleanText(item.value) : cleanText(item)))
+              .join('');
+          }
+          let text = String(v);
+          if (text === '\u200B') return '';
+          if (/^\{?\s*undefined\s*\}?$/i.test(text)) return '';
+          return text;
+        };
+        const fixControls = (node: any) => {
           if (!node || typeof node !== 'object') return;
           if (Array.isArray(node)) {
-            node.forEach(fillNullControls);
+            node.forEach(fixControls);
             return;
           }
-          if (node.conceptId && (node.value === null || node.value === undefined) && node.type) {
-            node.value = '\u200B';
-            sanitized = true;
+          if (node.conceptId && node.type) {
+            const next = cleanText(node.value);
+            if (next !== node.value) {
+              node.value = next;
+              sanitized = true;
+            }
+            const label = String(node.placeholder ?? '');
+            if (!label || /^\{?\s*undefined\s*\}?$/i.test(label)) {
+              /* 下拉框给灰色「请选择」，文本类留空，避免满篇灰色提示字 */
+              node.placeholder = node.type === 'select' ? '请选择' : '';
+              sanitized = true;
+            }
+            /* 元素框默认前后缀是 { }，打印到正文里很脏；换成零宽字符后只留框内灰字/已填内容 */
+            if (!node.prefix) {
+              node.prefix = '\u200B';
+              sanitized = true;
+            }
+            if (!node.postfix) {
+              node.postfix = '\u200B';
+              sanitized = true;
+            }
+            if (node.type === 'select' && !node.placeholderColor) {
+              node.placeholderColor = '#8c8c8c';
+              sanitized = true;
+            }
           }
-          /* 缺 placeholder 的控件，canvas-editor 会画成 {undefined}，补成空串；
-             旧文书里 placeholder 被存成字符串 "undefined" 的，同样要清掉 */
-          if (node.conceptId && node.type && (node.placeholder === undefined || node.placeholder === null
-            || node.placeholder === 'undefined' || node.placeholder === '{undefined}')) {
-            node.placeholder = '';
-            sanitized = true;
-          }
-          /* 旧文书里已经存成纯文本的 {undefined} 占位，直接清掉 */
-          Object.keys(node).forEach((k) => fillNullControls((node as any)[k]));
+          Object.keys(node).forEach((k) => fixControls((node as any)[k]));
         };
-        rows.forEach(fillNullControls);
+        rows.forEach(fixControls);
         const clearUndefinedText = (list: any[]) => {
           list.forEach((row: any) => {
             if (!row) return;
-            if (typeof row.value === 'string' && row.value.includes('{undefined}')) {
-              row.value = row.value.replace(/\{undefined\}/g, '');
-              sanitized = true;
+            if (typeof row.value === 'string' && /undefined/i.test(row.value)) {
+              const next = row.value
+                .replace(/\{?\s*undefined(?:\s*undefined)*\s*\}?/gi, '')
+                .replace(/\{undefined\}/gi, '');
+              if (next !== row.value) {
+                row.value = next;
+                sanitized = true;
+              }
             } else if (Array.isArray(row.value)) {
               clearUndefinedText(row.value);
             }
