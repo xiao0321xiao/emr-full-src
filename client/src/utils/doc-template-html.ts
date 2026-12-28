@@ -805,10 +805,16 @@ function canvasOutpatientCertificateHtml(info: PatientInfo, department: string, 
   const deptName = department
     ? getDepartmentDisplayName(department).replace(/-/g, '').replace(/[一二三四五六七八九十0-9]+病区$/, '')
     : '';
-  const deptText = deptName ? `　${/科$/.test(deptName) ? deptName : `${deptName}科`}　` : '　　　';
+  /* 科室用编辑器原生元素框（可下拉选科室、也可直接手输），
+     空值时由元素框占位，不会画出 {undefined}，也不会丢字 */
+  const deptFullName = deptName ? (/科$/.test(deptName) ? deptName : `${deptName}科`) : '';
+  const deptToken = canvasFieldToken(
+    { key: 'department', label: '科室', type: 'text' } as unknown as DocField,
+    deptFullName,
+  );
   return (
     canvasHeader('门诊疾病诊断证明书') +
-    `<p style="margin:12px 0 0;font-size:15px;line-height:2.0;">兹证明　${escapeHtml(info.name || '')}　性别　${escapeHtml(info.gender || '')}　年龄　${escapeHtml(info.age || '')}　身份证号：${escapeHtml(idCard)}　就诊号：${escapeHtml(info.outpatientNo || info.outpatientNos?.[0] || primaryNo)}　在本院${escapeHtml(deptText)}住院（门诊）诊治。</p>` +
+    `<p style="margin:12px 0 0;font-size:15px;line-height:2.0;">兹证明　${escapeHtml(info.name || '')}　性别　${escapeHtml(info.gender || '')}　年龄　${escapeHtml(info.age || '')}　身份证号：${escapeHtml(idCard)}　就诊号：${escapeHtml(info.outpatientNo || info.outpatientNos?.[0] || primaryNo)}　在本院　${deptToken}　住院（门诊）诊治。</p>` +
     `<p style="margin:0 0 4px;font-size:15px;line-height:2.0;">临床诊断：${escapeHtml(info.diagnosis || '')}</p>` +
     `<p style="margin:0 0 4px;font-size:15px;line-height:2.0;text-indent:2em;">&nbsp;</p>` +
     `<p style="margin:0 0 4px;font-size:15px;line-height:2.0;">处理意见：</p>` +
