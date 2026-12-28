@@ -8,6 +8,7 @@ import {
   type ConsultThread,
   type ConsultMessage,
 } from '@client/src/api/portalConsult';
+import './doctor-mobile.css';
 
 const DOCTOR_NAME_KEY = 'doctor_mobile_name';
 const REFRESH_MS = 12000;
@@ -21,11 +22,17 @@ const FILTERS: Array<{ key: FilterKey; label: string }> = [
   { key: 'closed', label: '已结束' },
 ];
 
-function statusStyle(status: string): string {
-  if (status === '待回复') return 'bg-[#fff3e6] text-[#c26a10]';
-  if (status === '已回复') return 'bg-[#e8f6f2] text-[#0f7f6e]';
-  if (status === '已拒诊') return 'bg-[#fdeaea] text-[#b53434]';
-  return 'bg-[#eef1f4] text-[#5a6874]';
+const QUICK_REPLIES = [
+  '您好，我在的，请把症状和持续时间详细说一下。',
+  '请上传检查报告或患处照片，方便我判断。',
+  '建议尽快到院现场就诊，我给您安排号源。',
+];
+
+function pillClass(status: string): string {
+  if (status === '待回复') return 'dm-pill pending';
+  if (status === '已回复') return 'dm-pill replied';
+  if (status === '已拒诊') return 'dm-pill rejected';
+  return 'dm-pill closed';
 }
 
 function formatTime(value?: string): string {
@@ -33,12 +40,10 @@ function formatTime(value?: string): string {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return '';
   const now = new Date();
-  const sameDay = date.toDateString() === now.toDateString();
   const pad = (n: number) => String(n).padStart(2, '0');
-  if (sameDay) return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
-  const sameYear = date.getFullYear() === now.getFullYear();
+  if (date.toDateString() === now.toDateString()) return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
   const md = `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-  return sameYear ? md : `${date.getFullYear()}-${md}`;
+  return date.getFullYear() === now.getFullYear() ? md : `${date.getFullYear()}-${md}`;
 }
 
 function lastText(thread: ConsultThread): string {
@@ -132,10 +137,8 @@ export default function DoctorConsultMobilePage() {
   }, [activeId, loadList, loadDetail]);
 
   useEffect(() => {
-    if (active) {
-      bottomRef.current?.scrollIntoView({ block: 'end' });
-    }
-  }, [active?.messages?.length, active?.id, active]);
+    if (active) bottomRef.current?.scrollIntoView({ block: 'end' });
+  }, [active]);
 
   const pendingCount = useMemo(
     () => threads.filter((item) => String(item.status || '') === '待回复').length,
@@ -179,7 +182,7 @@ export default function DoctorConsultMobilePage() {
     const text = draft.trim();
     if (!text) return;
     if (!doctorName.trim()) {
-      showToast('请先在顶部填写您的医生姓名');
+      showToast('请先填写您的医生姓名');
       setNameEditing(true);
       return;
     }
@@ -201,191 +204,168 @@ export default function DoctorConsultMobilePage() {
     }
   };
 
-  const quickReplies = ['您好，我在的，请把症状和持续时间详细说一下。', '请上传检查报告或皮损照片，方便我判断。', '请到院现场就诊，我给您排个号。'];
-
   return (
-    <div className="min-h-screen bg-[#f2f5f7] text-[#1f2b33]">
-      <div className="mx-auto flex min-h-screen w-full max-w-[520px] flex-col bg-[#f2f5f7]">
-        {/* 顶栏 */}
-        <header className="sticky top-0 z-20 bg-gradient-to-b from-[#1fac93] to-[#17957f] px-4 pb-3 pt-[calc(env(safe-area-inset-top,0px)+14px)] text-white shadow-[0_6px_18px_rgba(23,149,127,0.25)]">
-          <div className="flex items-center justify-between gap-2">
-            <div className="min-w-0">
-              <div className="truncate text-[17px] font-semibold tracking-wide">医生端 · 图文咨询</div>
-              <div className="mt-0.5 truncate text-[11px] text-white/80">
-                {notifyEmail ? `新消息同时发送至 ${notifyEmail}` : '奶龙国奶蛙市第一人民医院'}
+    <div className="dm-root">
+      <div className={`dm-shell${activeId ? ' is-detail' : ''}`}>
+        {!activeId && (
+          <header className="dm-top">
+            <div className="dm-top-row">
+              <div style={{ minWidth: 0 }}>
+                <div className="dm-title">医生端 · 图文咨询</div>
+                <div className="dm-sub">
+                  {notifyEmail ? `新消息同时发送至 ${notifyEmail}` : '奶龙国奶蛙市第一人民医院'}
+                </div>
               </div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setNameEditing((v) => !v)}
-              className="shrink-0 rounded-full bg-white/15 px-3 py-1.5 text-xs font-medium text-white backdrop-blur active:bg-white/25"
-            >
-              {doctorName ? doctorName : '设置姓名'}
-            </button>
-          </div>
-          {nameEditing && (
-            <div className="mt-3 flex items-center gap-2">
-              <input
-                value={doctorName}
-                onChange={(e) => setDoctorName(e.target.value)}
-                placeholder="填写您的医生姓名（回复时显示）"
-                className="h-9 flex-1 rounded-lg border border-white/40 bg-white/95 px-3 text-sm text-[#1f2b33] outline-none placeholder:text-[#93a3ac]"
-              />
-              <button
-                type="button"
-                onClick={saveName}
-                className="h-9 shrink-0 rounded-lg bg-[#0d6f60] px-4 text-sm font-medium text-white active:bg-[#0a5b4e]"
-              >
-                保存
+              <button type="button" className="dm-name-btn" onClick={() => setNameEditing((v) => !v)}>
+                {doctorName || '设置姓名'}
               </button>
             </div>
-          )}
-        </header>
+            {nameEditing && (
+              <div className="dm-name-row">
+                <input
+                  value={doctorName}
+                  onChange={(event) => setDoctorName(event.target.value)}
+                  placeholder="填写您的医生姓名（回复时显示）"
+                />
+                <button type="button" onClick={saveName}>
+                  保存
+                </button>
+              </div>
+            )}
+          </header>
+        )}
 
         {!activeId && (
           <>
-            <div className="px-4 pt-3">
-              <div className="flex items-center gap-2 rounded-xl bg-white px-3 py-2 shadow-sm">
-                <span className="text-[13px] text-[#8a9aa4]">搜索</span>
-                <input
-                  value={keyword}
-                  onChange={(e) => setKeyword(e.target.value)}
-                  placeholder="患者姓名 / 就诊号 / 科室"
-                  className="h-7 flex-1 bg-transparent text-sm outline-none placeholder:text-[#b3c0c8]"
-                />
-                {keyword && (
-                  <button type="button" onClick={() => setKeyword('')} className="text-xs text-[#8a9aa4]">
-                    清空
-                  </button>
-                )}
-              </div>
-              <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
-                {FILTERS.map((item) => {
-                  const activeTab = filter === item.key;
-                  return (
-                    <button
-                      key={item.key}
-                      type="button"
-                      onClick={() => setFilter(item.key)}
-                      className={`shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-medium transition ${
-                        activeTab ? 'bg-[#1fac93] text-white shadow-sm' : 'bg-white text-[#5a6874]'
-                      }`}
-                    >
-                      {item.label}
-                      {item.key === 'pending' && pendingCount > 0 ? ` ${pendingCount}` : ''}
-                    </button>
-                  );
-                })}
-              </div>
+            <div className="dm-search">
+              <span>搜索</span>
+              <input
+                value={keyword}
+                onChange={(event) => setKeyword(event.target.value)}
+                placeholder="患者姓名 / 就诊号 / 科室"
+              />
+              {keyword && (
+                <button type="button" onClick={() => setKeyword('')}>
+                  清空
+                </button>
+              )}
             </div>
-
-            <div className="flex-1 px-4 pb-28 pt-2">
-              {loading && <div className="py-10 text-center text-sm text-[#8a9aa4]">正在加载…</div>}
+            <div className="dm-tabs">
+              {FILTERS.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  className={`dm-tab${filter === item.key ? ' on' : ''}`}
+                  onClick={() => setFilter(item.key)}
+                >
+                  {item.label}
+                  {item.key === 'pending' && pendingCount > 0 ? ` ${pendingCount}` : ''}
+                </button>
+              ))}
+            </div>
+            <div className="dm-list">
+              {loading && <div className="dm-loading">正在加载…</div>}
               {!loading && visible.length === 0 && (
-                <div className="mt-16 text-center text-sm text-[#8a9aa4]">
-                  <div className="mb-2 text-[32px]">💬</div>
+                <div className="dm-empty">
+                  <div className="dm-empty-icon">💬</div>
                   暂无{filter === 'pending' ? '待回复' : ''}消息
                 </div>
               )}
-              <div className="space-y-2.5">
-                {visible.map((thread) => {
-                  const unread = unreadCount(thread);
-                  return (
-                    <button
-                      key={thread.id}
-                      type="button"
-                      onClick={() => openThread(thread.id)}
-                      className="w-full rounded-2xl bg-white p-3.5 text-left shadow-[0_2px_10px_rgba(31,43,51,0.06)] active:bg-[#f7fbfa]"
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e8f6f2] text-sm font-semibold text-[#0f7f6e]">
-                            {String(thread.patientName || '患').slice(0, 1)}
-                          </span>
-                          <div className="min-w-0">
-                            <div className="flex items-center gap-1.5">
-                              <span className="truncate text-[15px] font-semibold">{thread.patientName || '患者'}</span>
-                              {unread > 0 && (
-                                <span className="shrink-0 rounded-full bg-[#ff5a4f] px-1.5 py-[1px] text-[10px] font-semibold text-white">
-                                  {unread > 99 ? '99+' : unread}
-                                </span>
-                              )}
-                            </div>
-                            <div className="mt-0.5 truncate text-[11px] text-[#8a9aa4]">
-                              {[thread.dept, thread.doctorName].filter(Boolean).join(' · ') || '图文咨询'}
-                            </div>
+              {visible.map((thread) => {
+                const unread = unreadCount(thread);
+                return (
+                  <button key={thread.id} type="button" className="dm-card" onClick={() => openThread(thread.id)}>
+                    <div className="dm-card-head">
+                      <div className="dm-card-left">
+                        <span className="dm-avatar">{String(thread.patientName || '患').slice(0, 1)}</span>
+                        <div style={{ minWidth: 0 }}>
+                          <div className="dm-name-line">
+                            <span className="dm-name">{thread.patientName || '患者'}</span>
+                            {unread > 0 && <span className="dm-unread">{unread > 99 ? '99+' : unread}</span>}
+                          </div>
+                          <div className="dm-meta">
+                            {[thread.dept, thread.doctorName].filter(Boolean).join(' · ') || '图文咨询'}
                           </div>
                         </div>
-                        <div className="flex shrink-0 flex-col items-end gap-1">
-                          <span className="text-[11px] text-[#a2b0b8]">{formatTime(thread.updatedAt || thread.createdAt)}</span>
-                          <span className={`rounded-full px-2 py-[2px] text-[10px] font-medium ${statusStyle(String(thread.status || ''))}`}>
-                            {String(thread.status || '待回复')}
-                          </span>
-                        </div>
                       </div>
-                      <div className="mt-2 max-h-10 overflow-hidden text-[13px] leading-5 text-[#4a5a64]">{lastText(thread)}</div>
-                    </button>
-                  );
-                })}
-              </div>
+                      <div className="dm-card-right">
+                        <span className="dm-time">{formatTime(thread.updatedAt || thread.createdAt)}</span>
+                        <span className={pillClass(String(thread.status || ''))}>{String(thread.status || '待回复')}</span>
+                      </div>
+                    </div>
+                    <div className="dm-preview">{lastText(thread)}</div>
+                  </button>
+                );
+              })}
             </div>
           </>
         )}
 
         {activeId && (
-          <div className="flex min-h-0 flex-1 flex-col">
-            <div className="sticky top-0 z-10 flex items-center gap-2 border-b border-[#e6ecef] bg-white px-3 py-2.5">
-              <button type="button" onClick={closeThread} className="rounded-lg px-2 py-1 text-sm text-[#1fac93]">
+          <div className="dm-detail">
+            <div className="dm-detail-head">
+              <button type="button" className="dm-back" onClick={closeThread}>
                 ‹ 返回
               </button>
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-[15px] font-semibold">{active?.patientName || '会话'}</div>
-                <div className="truncate text-[11px] text-[#8a9aa4]">
+              <div className="dm-detail-mid">
+                <div className="dm-detail-name">{active?.patientName || '会话'}</div>
+                <div className="dm-detail-sub">
                   {[active?.dept, active?.patientNo ? `就诊号 ${active.patientNo}` : '', active?.phone]
                     .filter(Boolean)
                     .join(' · ') || '图文咨询'}
                 </div>
               </div>
-              <span className={`shrink-0 rounded-full px-2 py-[2px] text-[10px] font-medium ${statusStyle(String(active?.status || ''))}`}>
-                {String(active?.status || '')}
-              </span>
+              <span className={pillClass(String(active?.status || ''))}>{String(active?.status || '')}</span>
+              <button type="button" className="dm-detail-namebtn" onClick={() => setNameEditing((v) => !v)}>
+                {doctorName || '设置姓名'}
+              </button>
             </div>
 
-            <div className="flex-1 space-y-3 overflow-y-auto px-3.5 pb-4 pt-4">
-              {detailLoading && !active && <div className="py-10 text-center text-sm text-[#8a9aa4]">加载中…</div>}
+            {nameEditing && (
+              <div className="dm-name-bar">
+                <input
+                  value={doctorName}
+                  onChange={(event) => setDoctorName(event.target.value)}
+                  placeholder="填写您的医生姓名（回复时显示）"
+                />
+                <button type="button" onClick={saveName}>
+                  保存
+                </button>
+              </div>
+            )}
+
+            <div className="dm-chat">
+              {detailLoading && !active && <div className="dm-loading">加载中…</div>}
               {(active?.messages || []).map((msg: ConsultMessage) => {
                 const mine = msg.sender === 'doctor';
                 return (
-                  <div key={msg.id} className={`flex ${mine ? 'justify-end' : 'justify-start'}`}>
-                    <div className="max-w-[82%]">
-                      <div className="mb-1 text-[10px] text-[#9fadb5]">
-                        {mine ? msg.senderName || '医生' : msg.senderName || active?.patientName || '患者'} · {formatTime(msg.at)}
+                  <div key={msg.id} className={`dm-msg${mine ? ' mine' : ''}`}>
+                    <div className="dm-msg-body">
+                      <div className="dm-msg-meta">
+                        {mine ? msg.senderName || '医生' : msg.senderName || active?.patientName || '患者'} ·{' '}
+                        {formatTime(msg.at)}
                       </div>
-                      <div
-                        className={`whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2.5 text-[14px] leading-6 shadow-sm ${
-                          mine ? 'rounded-br-md bg-[#1fac93] text-white' : 'rounded-bl-md bg-white text-[#1f2b33]'
-                        }`}
-                      >
+                      <div className="dm-bubble">
                         {msg.text}
                         {msg.images?.length ? (
-                          <div className="mt-2 grid grid-cols-3 gap-1.5">
+                          <div className="dm-imgs">
                             {msg.images.map((src) => (
                               <a key={src} href={src} target="_blank" rel="noreferrer">
-                                <img src={src} alt="患者上传图片" className="h-20 w-full rounded-lg object-cover" />
+                                <img src={src} alt="患者上传图片" />
                               </a>
                             ))}
                           </div>
                         ) : msg.image ? (
                           <a href={msg.image} target="_blank" rel="noreferrer">
-                            <img src={msg.image} alt="患者上传图片" className="mt-2 w-full rounded-lg object-cover" />
+                            <img src={msg.image} alt="患者上传图片" className="dm-single-img" />
                           </a>
                         ) : null}
                         {msg.videos?.map((src) => (
-                          <video key={src} src={src} controls className="mt-2 w-full rounded-lg" />
+                          <video key={src} src={src} controls className="dm-video" />
                         ))}
                         {msg.report && (
-                          <div className="mt-2 rounded-lg bg-black/5 p-2 text-[12px] leading-5">
-                            <div className="font-semibold">检查报告单</div>
+                          <div className="dm-report">
+                            <div style={{ fontWeight: 600 }}>检查报告单</div>
                             <div>项目：{msg.report.item || '—'}</div>
                             <div>所见：{msg.report.findings || '—'}</div>
                             <div>结论：{msg.report.conclusion || '—'}</div>
@@ -399,33 +379,23 @@ export default function DoctorConsultMobilePage() {
               <div ref={bottomRef} />
             </div>
 
-            <div className="sticky bottom-0 border-t border-[#e6ecef] bg-white px-3 pb-[calc(env(safe-area-inset-bottom,0px)+10px)] pt-2">
-              <div className="mb-2 flex gap-1.5 overflow-x-auto">
-                {quickReplies.map((text) => (
-                  <button
-                    key={text}
-                    type="button"
-                    onClick={() => setDraft(text)}
-                    className="shrink-0 rounded-full bg-[#f1f6f5] px-3 py-1 text-[11px] text-[#4a5a64]"
-                  >
+            <div className="dm-input-bar">
+              <div className="dm-quick">
+                {QUICK_REPLIES.map((text) => (
+                  <button key={text} type="button" onClick={() => setDraft(text)}>
                     {text.length > 14 ? `${text.slice(0, 14)}…` : text}
                   </button>
                 ))}
               </div>
-              <div className="flex items-end gap-2">
+              <div className="dm-input-row">
                 <textarea
+                  className="dm-input"
                   value={draft}
-                  onChange={(e) => setDraft(e.target.value)}
+                  onChange={(event) => setDraft(event.target.value)}
                   rows={1}
                   placeholder={active?.status === '已拒诊' ? '该咨询已拒诊结束' : '输入回复内容…'}
-                  className="max-h-28 min-h-[42px] flex-1 resize-none rounded-xl border border-[#e0e8eb] bg-[#f7fafb] px-3 py-2.5 text-[14px] leading-5 outline-none focus:border-[#1fac93]"
                 />
-                <button
-                  type="button"
-                  disabled={sending || !draft.trim()}
-                  onClick={handleSend}
-                  className="h-[42px] shrink-0 rounded-xl bg-[#1fac93] px-4 text-sm font-semibold text-white disabled:bg-[#b9dcd5]"
-                >
+                <button type="button" className="dm-send" disabled={sending || !draft.trim()} onClick={handleSend}>
                   {sending ? '发送中' : '发送'}
                 </button>
               </div>
@@ -433,11 +403,7 @@ export default function DoctorConsultMobilePage() {
           </div>
         )}
 
-        {toast && (
-          <div className="fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full bg-black/75 px-4 py-2 text-xs text-white">
-            {toast}
-          </div>
-        )}
+        {toast && <div className="dm-toast">{toast}</div>}
       </div>
     </div>
   );
