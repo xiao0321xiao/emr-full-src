@@ -7,6 +7,7 @@ import { getScaleAssessor, type ScaleConfig, type ScaleAssessor, type ScaleFacto
 import { calculateScore, findLevel, isAnswerSetComplete } from '@client/src/utils/scoring';
 import { isTypeScale, buildTypeResult } from '@client/src/utils/scale-type-report';
 import { getScaleReportTemplate } from '@client/src/utils/scale-report-template';
+import { getScaleClinicalNote } from '@client/src/data/scale-notes';
 import { generateReportNo } from '@client/src/utils/reportExport';
 /* 院徽必须走打包资源：应用部署在子路径 /app/app_17g2wq2fxk3/ 下，
    写成 '/emblem.png' 会解析到域名根而 404，报告页院徽直接是裂图。 */
@@ -349,7 +350,6 @@ const ReportContent: React.FC<ReportContentProps> = ({
     recalculatedResult?.resultDiagnosis || record.resultDiagnosis || '暂无诊断信息';
   const safeResultSuggestion: string =
     recalculatedResult?.resultSuggestion || record.resultSuggestion || '暂无建议';
-
   const levelColor = getLevelColor(safeResultLevel);
   /* 类型型量表（MBTI/大五/DISC/九型等）只出人格类型与维度偏好，不出现“总分属于某严重程度水平” */
   const isTypeReport = isTypeScale(scale);
@@ -1281,9 +1281,38 @@ const ReportContent: React.FC<ReportContentProps> = ({
     return levels[0] ?? null;
   }, [scale.scoreRule.levels, safeResultLevel, safeTotalScore, standardScore]);
 
+  // 逐量表手写临床解读（207 个量表一条，按本次档位取低/中/高段文字）
+  const clinicalNote = useMemo(() => {
+    const levels = scale.scoreRule.levels ?? [];
+    const idx = currentLevelInfo ? levels.indexOf(currentLevelInfo) : 0;
+    return getScaleClinicalNote(scale.key, idx < 0 ? 0 : idx, levels.length);
+  }, [currentLevelInfo, scale.key, scale.scoreRule.levels]);
+
+  // 专业建议：逐量表手写建议优先，量表自带建议若不重复再补在后面
+  const suggestionText = useMemo<string>(() => {
+    const base = (safeResultSuggestion || '').trim();
+    const generic =
+      !base ||
+      base === '暂无建议' ||
+      base.includes('请结合各维度得分与医生解读') ||
+      base.includes('请结合临床访谈');
+    const note = clinicalNote?.advice?.trim() ?? '';
+    if (note && generic) return note;
+    if (note && base && !base.includes(note)) {
+      const tail = base.endsWith('。') ? base : `${base}。`;
+      return `${note}${tail}`;
+    }
+    return base || note || '暂无建议';
+  }, [clinicalNote, safeResultSuggestion]);
+
   // 结果解读段落文本生成
   const resultInterpretation = useMemo<string>(() => {
     const parts: string[] = [];
+
+    // 0. 量表定位（逐量表手写）
+    if (clinicalNote?.about) {
+      parts.push(clinicalNote.about);
+    }
 
     // 1. 分数说明
     if (isTypeReport) {
@@ -1327,23 +1356,15 @@ const ReportContent: React.FC<ReportContentProps> = ({
         ? safeResultDiagnosis
         : currentLevelInfo?.diagnosis?.trim());
     if (!isTypeReport) {
-      if (interpretation) {
+      if (clinicalNote?.band) {
+        // 逐量表手写解读：与该量表本次档位同源，不再套通用「轻/中/重」措辞
+        parts.push(clinicalNote.band);
+      } else if (interpretation) {
         parts.push(interpretation);
       } else if (diagnosis) {
         parts.push(diagnosis);
       } else {
-        const lv = safeResultLevel || '未评定';
-        if (lv.includes('阴性') || lv.includes('无') || lv.includes('正常') || lv.includes('良好')) {
-          parts.push('整体心理状态较为平稳，未发现明显的症状表现，社会功能基本完好。');
-        } else if (lv.includes('轻度') || lv.includes('可能') || lv.includes('中等')) {
-          parts.push('存在一定程度的症状表现，对日常生活和情绪状态有轻度影响，但尚未严重损害社会功能。');
-        } else if (lv.includes('中度')) {
-          parts.push('症状表现较为明显，已经对日常功能和情绪状态造成中等程度的影响，需要引起重视。');
-        } else if (lv.includes('重度') || lv.includes('严重') || lv.includes('极重') || lv.includes('阳性')) {
-          parts.push('症状表现突出且严重，已对日常生活、工作学习和社会功能造成明显损害。');
-        } else {
-          parts.push('建议结合临床访谈和进一步评估以明确当前心理状态。');
-        }
+        parts.push('该量表按自身评分口径计分，请结合各维度得分与医生解读理解本次结果。');
       }
     }
 
@@ -1395,6 +1416,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
     return parts.join('');
   }, [
+    clinicalNote,
     safeTotalScore,
     standardScore,
     missingSavedScore,
@@ -2959,6 +2981,26 @@ const ReportContent: React.FC<ReportContentProps> = ({
         </>
       )}
 
+      {/* SCL-90 专用汇总表后补结果解读（逐量表手写） */}
+      {scl90Summary && (
+        <div>
+          <div style={sectionTitleStyle}>结果解读</div>
+          <div
+            style={{
+              borderLeft: `5px solid ${levelColor}`,
+              backgroundColor: DIAGNOSIS_BG,
+              padding: '10px 15px',
+              margin: '4px 0 8px',
+              fontSize: '14px',
+              lineHeight: '1.7',
+              color: '#333',
+            }}
+          >
+            <p style={{ margin: 0, textIndent: '2em' }}>{resultInterpretation}</p>
+          </div>
+        </div>
+      )}
+
       {/* 5.5 结果解读（通用模板：金赛/VIA/EPQ 有专用解读，跳过；SCL-90 在汇总表后单独插入） */}
       {!kinseyData && !viaData && !epqData && !scl90Summary && (
         <div>
@@ -3716,7 +3758,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
               color: '#333',
             }}
           >
-            <p style={{ margin: 0 }}>{safeResultSuggestion}</p>
+            <p style={{ margin: 0 }}>{suggestionText}</p>
           </div>
         </div>
       )}

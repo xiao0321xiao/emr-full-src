@@ -434,11 +434,11 @@ const ForgotPasswordPage: React.FC = () => {
 
         <div className="text-center mt-6">
           <Link
-            to="/"
+            to="/patient"
             className="text-[14px] text-[#718096] hover:text-[#3182ce] transition-colors inline-flex items-center gap-1"
           >
             <ArrowLeft className="w-4 h-4" />
-            返回首页
+            返回互联网医院
           </Link>
         </div>
       </div>
@@ -447,3 +447,4 @@ const ForgotPasswordPage: React.FC = () => {
 };
 
 export default ForgotPasswordPage;
+

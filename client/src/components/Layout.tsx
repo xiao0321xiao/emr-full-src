@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Link, Outlet, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Settings, LogOut, FileText, User, Building2, AlertTriangle, Home } from 'lucide-react';
 import { useUserAuth } from '@client/src/hooks/useUserAuth';
 import { getUserProfile } from '@client/src/api';
@@ -13,6 +13,10 @@ const DEFAULT_AVATAR = 'data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/20
 
 const Layout = () => {
   const navigate = useNavigate();
+  const { pathname } = useLocation();
+  /* 量表自助测评流程（答题、报告、登录/注册、找回密码）不显示「心理测评」站点头栏，
+     避免患者在自助测评时又被带回心理测评首页；头栏只保留给后台管理类页面 */
+  const hideHeader = /^\/(assessment|assessment-batch|report)(\/|$)/.test(pathname || '/');
   const { isLoggedIn, username, logout: userLogout } = useUserAuth();
   const [avatarUrl, setAvatarUrl] = useState<string>('');
 
@@ -56,6 +60,7 @@ const Layout = () => {
 
   return (
     <div className="min-h-screen bg-[#f7fafc] flex flex-col">
+      {!hideHeader && (
       <header className="bg-white border-b border-gray-200 sticky top-0 z-20 print:hidden" data-print="hide">
         <div className="max-w-[960px] mx-auto px-2 sm:px-4 md:px-6 h-14 flex items-center justify-between gap-2">
           <Link to="/" className="flex min-w-0 items-center gap-2 flex-shrink-0">
@@ -151,6 +156,7 @@ const Layout = () => {
           </div>
         </div>
       </header>
+      )}
 
       <main className="flex-1">
         <ErrorBoundary
