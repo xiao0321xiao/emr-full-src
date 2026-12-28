@@ -6029,18 +6029,25 @@ export default function PatientPortalPage() {
   if (view === 'report-detail') {
     const exam = activeExamReport;
     const assess = activeAssessmentReport;
+    /* 量表库是「key → 量表」的对象索引，不是数组；按 key 直接取，取不到再按 key 字段兜底查找 */
+    const scaleOf = (key?: string) => {
+      if (!key) return undefined;
+      const map = scaleLibrary as unknown as Record<string, { key?: string } | undefined>;
+      if (map[key]) return map[key] as never;
+      return (Object.values(map) as Array<{ key?: string } | undefined>).find((item) => item?.key === key) as never;
+    };
     /* 类型型量表（MBTI/大五/DISC/九型等）：只出人格类型与维度特质，不参与症状严重度分档。
        对历史记录同样按因子分重算，避免旧数据里残留的「重度」结论继续展示。 */
     const typeReport = assess && isTypeScale({ key: assess.scaleKey, category: 'personality' })
       ? buildTypeResult(
-        scaleLibrary.find((s) => s.key === assess.scaleKey) ?? { key: assess.scaleKey, factors: {} },
+        scaleOf(assess.scaleKey) ?? { key: assess.scaleKey, factors: {} },
         (assess.factorScores || {}) as Record<string, number>,
       )
       : null;
     /* 非类型型量表：按该量表自身的因子与说明展示各维度结果，不用跨量表通用模板 */
     const factorLines = assess && !typeReport
       ? buildFactorLines(
-        scaleLibrary.find((s) => s.key === assess.scaleKey),
+        scaleOf(assess.scaleKey),
         (assess.factorScores || {}) as Record<string, number>,
       )
       : [];
