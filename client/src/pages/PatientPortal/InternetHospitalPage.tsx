@@ -800,6 +800,11 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   };
 
   const startForm = () => {
+    /* 停诊期间所有图文咨询入口都不放行：首页图标、科室列表、医生卡片统一在这里被拦 */
+    if (consultSuspend.suspended) {
+      showToast(`图文咨询暂停中${consultSuspend.reason ? `（${consultSuspend.reason}）` : ''}，请留意开诊通知`);
+      return;
+    }
     setView('notice');
   };
 
@@ -2165,14 +2170,31 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                     {dayList[introDay].full} 全天
                   </div>
                   <div className="flex items-center gap-3">
-                    <span style={{ fontSize: 18, fontWeight: 600, color: '#f28c28' }}>¥{dayFee(doctor)}</span>
+                    <span style={{ fontSize: 18, fontWeight: 600, color: consultSuspend.suspended ? '#b6bec9' : '#f28c28' }}>{consultSuspend.suspended ? '—' : `¥${dayFee(doctor)}`}</span>
                     <button
                       type="button"
-                      onClick={() => { setActiveDoctor(doctor); setService('consult'); startForm(); }}
-                      className="text-white"
-                      style={{ height: 34, padding: '0 14px', borderRadius: 4, background: '#3cb9ae', fontSize: 14 }}
+                      disabled={consultSuspend.suspended}
+                      onClick={() => {
+                        if (consultSuspend.suspended) {
+                          showToast(`图文咨询暂停中${consultSuspend.reason ? `（${consultSuspend.reason}）` : ''}，请留意开诊通知`);
+                          return;
+                        }
+                        setActiveDoctor(doctor);
+                        setService('consult');
+                        startForm();
+                      }}
+                      className={consultSuspend.suspended ? '' : 'text-white'}
+                      style={{
+                        height: 34,
+                        padding: '0 14px',
+                        borderRadius: 4,
+                        background: consultSuspend.suspended ? '#eef1f4' : '#3cb9ae',
+                        color: consultSuspend.suspended ? '#9aa4b2' : '#fff',
+                        fontSize: 14,
+                        cursor: consultSuspend.suspended ? 'not-allowed' : 'pointer',
+                      }}
                     >
-                      图文咨询
+                      {consultSuspend.suspended ? '暂停接诊' : '图文咨询'}
                     </button>
                   </div>
                 </div>
