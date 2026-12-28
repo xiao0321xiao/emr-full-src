@@ -907,6 +907,30 @@
   opacity: 0.45;
 }
 
+/* 患者剩余对话次数 */
+.dm-quota {
+  padding: 6px 12px 8px;
+  background: #fff;
+  border-bottom: 1px solid #eef2f1;
+  font-size: 11.5px;
+  line-height: 1.5;
+  color: #5b6f6a;
+}
+
+.dm-quota b {
+  color: #0f7a68;
+  font-size: 13px;
+}
+
+.dm-quota.low {
+  background: #fff7ed;
+  color: #9a3412;
+}
+
+.dm-quota.low b {
+  color: #c2410c;
+}
+
 /* 底部弹层（赠送次数 / 拒诊） */
 .dm-sheet-mask {
   position: fixed;
