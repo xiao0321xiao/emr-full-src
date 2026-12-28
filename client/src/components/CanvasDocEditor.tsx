@@ -797,17 +797,17 @@ function replaceControlTokens(instance: Editor) {
   const controlMap: Record<string, any> = {
     '@@HEIGHT@@': {
       controlId: 'c_height',
-      control: { conceptId: 'height', type: 'number', value: null, placeholder: '请输入', size: 15, underline: false, postText: 'cm', prefix: '\u200B', postfix: '\u200B' },
+      control: { conceptId: 'height', type: 'number', value: null, placeholder: '请输入', size: 15, underline: false, postText: 'cm', prefix: '\u200C', postfix: '\u200C' },
     },
     '@@WEIGHT@@': {
       controlId: 'c_weight',
-      control: { conceptId: 'weight', type: 'number', value: null, placeholder: '请输入', size: 15, underline: false, postText: 'kg', prefix: '\u200B', postfix: '\u200B' },
+      control: { conceptId: 'weight', type: 'number', value: null, placeholder: '请输入', size: 15, underline: false, postText: 'kg', prefix: '\u200C', postfix: '\u200C' },
     },
     '@@BMI@@': {
       controlId: 'c_bmi',
       control: {
         conceptId: 'bmi', type: 'number', value: null, placeholder: '自动计算',
-        size: 15, disabled: true, underline: false, prefix: '\u200B', postfix: '\u200B',
+        size: 15, disabled: true, underline: false, prefix: '\u200C', postfix: '\u200C',
         compute: "round(getValue('weight') / ((getValue('height') / 100) * (getValue('height') / 100)), 1)",
         cascade: [{ expression: "getValue(@self) > 28", actions: [{ conceptId: 'obesityAdvice', targetType: 'control', effects: { hide: false } }], elseEffects: { hide: true } }],
       },
@@ -820,7 +820,7 @@ function replaceControlTokens(instance: Editor) {
     '†': {
       controlId: 'c_docsig',
       control: {
-        conceptId: 'docSignature', type: 'select', value: '', code: null, placeholder: '选择医师', prefix: '\u200B', postfix: '\u200B', size: 15,
+        conceptId: 'docSignature', type: 'select', value: '', code: null, placeholder: '选择医师', prefix: '\u200C', postfix: '\u200C', size: 15,
         valueSets: hospitalControlCache.doctors.map((d, i) => ({
           code: `doc_${i + 1}`,
           value: `${d.name}　${d.title || ''}　工号：${d.empNo || ''}`.replace('　工号：', d.empNo ? '　工号：' : ''),
@@ -830,14 +830,14 @@ function replaceControlTokens(instance: Editor) {
     '‡': {
       controlId: 'c_docdate',
       control: {
-        conceptId: 'docSignDate', type: 'date', value: new Date().toISOString().slice(0, 10), size: 15, prefix: '\u200B', postfix: '\u200B',
+        conceptId: 'docSignDate', type: 'date', value: new Date().toISOString().slice(0, 10), size: 15, prefix: '\u200C', postfix: '\u200C',
         placeholder: '选择日期',
       },
     },
     '§': {
       controlId: 'c_dept',
       control: {
-        conceptId: 'department', type: 'select', value: '', code: null, placeholder: '请选择科室', placeholderColor: '#8c8c8c', prefix: '\u200B', postfix: '\u200B',
+        conceptId: 'department', type: 'select', value: '', code: null, placeholder: '请选择科室', placeholderColor: '#8c8c8c', prefix: '\u200C', postfix: '\u200C',
         valueSets: hospitalControlCache.departments
           .slice(0, 200)
           .map((name, i) => ({ code: `dept_${i + 1}`, value: String(name) })),
@@ -846,7 +846,7 @@ function replaceControlTokens(instance: Editor) {
     '¤': {
       controlId: 'c_dx',
       control: {
-        conceptId: 'diagnosis', type: 'select', value: '', code: null, placeholder: '请选择诊断', placeholderColor: '#8c8c8c', prefix: '\u200B', postfix: '\u200B',
+        conceptId: 'diagnosis', type: 'select', value: '', code: null, placeholder: '请选择诊断', placeholderColor: '#8c8c8c', prefix: '\u200C', postfix: '\u200C',
         /* 医院诊断库（ICD-10 + 院内自建），筛出精神心理相关条目 */
         valueSets: hospitalControlCache.diagnoses
           .slice(0, 300)
@@ -872,8 +872,8 @@ function replaceControlTokens(instance: Editor) {
       placeholder: controlType === 'select' ? `请选择${meta.label}` : '',
       placeholderColor: '#8c8c8c',
       /* 零宽前后缀顶掉内核默认的 { }，正文里只留灰色提示字或已填内容 */
-      prefix: '\u200B',
-      postfix: '\u200B',
+      prefix: '\u200C',
+      postfix: '\u200C',
       size: 15,
       underline: false,
     };
@@ -967,8 +967,8 @@ function replaceControlTokens(instance: Editor) {
               conceptId: `cb_${cid}`,
               type: 'checkbox',
               value: null,
-              prefix: '\u200B',
-              postfix: '\u200B',
+              prefix: '\u200C',
+              postfix: '\u200C',
               size: 15,
               checkbox: {
                 code: null,
@@ -1487,7 +1487,7 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
               .join('');
           }
           let text = String(v);
-          if (text === '\u200B') return '';
+          if (text === '\u200C') return '';
           if (/^\{?\s*undefined\s*\}?$/i.test(text)) return '';
           return text;
         };
@@ -1511,11 +1511,11 @@ const CanvasDocEditor: React.FC<Props> = ({ value, onChange, docName, patientNam
             }
             /* 元素框默认前后缀是 { }，打印到正文里很脏；换成零宽字符后只留框内灰字/已填内容 */
             if (!node.prefix) {
-              node.prefix = '\u200B';
+              node.prefix = '\u200C';
               sanitized = true;
             }
             if (!node.postfix) {
-              node.postfix = '\u200B';
+              node.postfix = '\u200C';
               sanitized = true;
             }
             if (node.type === 'select' && !node.placeholderColor) {
