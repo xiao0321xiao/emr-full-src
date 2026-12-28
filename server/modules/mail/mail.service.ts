@@ -1484,6 +1484,8 @@ export class MailService implements OnModuleInit {
     to: string;
     subject: string;
     html: string;
+    /** 自定义邮件头：用于同一会话的多封邮件在收件箱里聚合成一个对话（Message-ID / In-Reply-To / References） */
+    headers?: Record<string, string>;
   }): Promise<{ success: boolean; messageId?: string; error?: string }> {
     if (!this.transporter) {
       await this.initSmtp();
@@ -1497,6 +1499,7 @@ export class MailService implements OnModuleInit {
         to: params.to,
         subject: params.subject,
         html: params.html,
+        ...(params.headers && Object.keys(params.headers).length ? { headers: params.headers } : {}),
       });
       this.logger.log(`HTML 页面邮件已发送: ${params.to}`);
       return { success: true, messageId: info.messageId };
