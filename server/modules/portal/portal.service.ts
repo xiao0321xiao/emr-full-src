@@ -164,6 +164,30 @@ export class PortalService {
       .replace(/"/g, '&quot;');
   }
 
+  /** 同一会话的邮件统一主题（收件箱折叠成同一对话的关键之一） */
+  private buildDoctorNotifySubject(thread: PortalConsultThread): string {
+    const patientName = String(thread.patientName || '患者');
+    const dept = String(thread.dept || '图文咨询');
+    const shortId = String(thread.id || '').replace(/[^A-Za-z0-9]/g, '').slice(-6).toUpperCase();
+    return `【图文咨询】${patientName} · ${dept}${shortId ? ` · 会话 ${shortId}` : ''}`;
+  }
+
+  /** 同一会话的邮件线程头：首封作为根，后续邮件都回复这根，收件箱里自动归入同一对话 */
+  private buildDoctorNotifyHeaders(
+    thread: PortalConsultThread,
+    isFirst?: boolean,
+  ): Record<string, string> {
+    const key = String(thread.id || 'unknown').replace(/[^A-Za-z0-9._-]/g, '');
+    const rootId = `<consult-${key}@nailongguo-emr>`;
+    if (isFirst) return { 'Message-ID': rootId };
+    const stamp = `${Date.now()}.${Math.random().toString(36).slice(2, 8)}`;
+    return {
+      'Message-ID': `<consult-${key}.${stamp}@nailongguo-emr>`,
+      'In-Reply-To': rootId,
+      References: rootId,
+    };
+  }
+
   /** 患者发来图文消息 → 转发邮件给医生端邮箱（失败只记日志，不影响消息发送） */
   private async notifyDoctorOfPatientMessage(params: {
     thread: PortalConsultThread;
@@ -186,6 +210,9 @@ export class PortalService {
       const threadUrl = this.buildDoctorMobileUrl(thread.id);
       const listUrl = this.buildDoctorMobileUrl();
       const unreadTip = String(thread.status || '') === '待回复' ? '待回复' : String(thread.status || '');
+      const patientMsgCount = Array.isArray(thread.messages)
+        ? thread.messages.filter((m) => String(m.sender) === 'patient').length
+        : 0;
       const html = `
         <div style="font-family: Arial, 'Microsoft YaHei', sans-serif; max-width: 580px; margin: 0 auto; color: #222; font-size: 14px; line-height: 1.9;">
           <div style="border-bottom: 2px solid #1fac93; padding-bottom: 10px; margin-bottom: 18px;">
@@ -194,6 +221,7 @@ export class PortalService {
           </div>
           <p><b>${esc(String(thread.doctorName || '接诊医生'))}</b> 医生，您好：</p>
           <p>患者 <b>${esc(String(thread.patientName || '患者'))}</b> 在<b>图文咨询</b>${params.isFirst ? '发起了一次新的咨询' : '发来了一条新消息'}，请及时查看并回复。</p>
+          <p style="font-size: 12px; color: #6b7c76;">同一会话的所有消息都会汇总在本邮件对话中${patientMsgCount ? `（本会话累计 ${patientMsgCount} 条患者消息）` : ''}。</p>
           <div style="background: #f5fbf9; border-left: 4px solid #1fac93; padding: 12px 14px; margin: 14px 0; border-radius: 4px;">
             <div style="font-size: 12px; color: #6b7c76; margin-bottom: 6px;">患者消息内容</div>
             <div style="font-size: 15px; color: #1a1a1a; white-space: pre-wrap;">${esc(bodyText)}${esc(mediaText)}</div>
@@ -217,8 +245,9 @@ export class PortalService {
       `;
       const result = await this.mailService.sendRawHtmlEmail({
         to,
-        subject: `【图文咨询】${String(thread.patientName || '患者')} 发来新消息${mediaText}`,
+        subject: this.buildDoctorNotifySubject(thread),
         html,
+        headers: this.buildDoctorNotifyHeaders(thread, params.isFirst),
       });
       if (!result.success) {
         this.logger.warn(`医生提醒邮件发送失败(${to}): ${result.error || '未知错误'}`);
