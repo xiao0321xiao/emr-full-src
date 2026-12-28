@@ -500,7 +500,7 @@ export class PortalService {
     const idx = list.findIndex((item) => String(item.id) === String(id));
     if (idx < 0) throw new NotFoundException('会话不存在');
     const thread = list[idx];
-    if (String((thread as any).status || '') === '已拒诊') throw new BadRequestException('该对话已结束');
+    /* 医生可撤回自己在拒诊后补发的说明，不因会话结束而禁用 */
     const messages = Array.isArray(thread.messages) ? thread.messages.slice() : [];
     const mi = messages.findIndex((msg) => String((msg as any).id) === String(msgId));
     if (mi < 0) throw new NotFoundException('消息不存在');
@@ -589,8 +589,8 @@ export class PortalService {
     const at = new Date().toISOString();
     const sender: 'patient' | 'doctor' = dto.sender === 'doctor' ? 'doctor' : 'patient';
     const messages = Array.isArray(current.messages) ? current.messages.slice() : [];
-    /* 已拒诊：会话结束，任何一方都不再接受新消息 */
-    if (String(current.status || '') === '已拒诊') {
+    /* 已拒诊：患者端结束，不再接受患者消息；医生仍可继续发送说明 */
+    if (String(current.status || '') === '已拒诊' && sender !== 'doctor') {
       throw new BadRequestException('该对话已结束');
     }
     /* 图文咨询对话规则在服务端强制：医生首次回复后 24 小时内有效；患者发送条数不设上限 */
@@ -620,7 +620,7 @@ export class PortalService {
       ...current,
       messages,
       updatedAt: at,
-      status: sender === 'doctor' ? '已回复' : '待回复',
+      status: String((current as any).status || '') === '已拒诊' ? '已拒诊' : (sender === 'doctor' ? '已回复' : '待回复'),
       reply: sender === 'doctor' ? (text || (mediaSummary ? `[${mediaSummary}]` : '[消息]')) : current.reply || '',
     };
     list[idx] = next;
@@ -850,4 +850,6 @@ ${refundText}`,
     return { thread: next, refunded, fee, regNo };
   }
 }
+
+
 
