@@ -777,6 +777,59 @@
   margin-top: auto;
 }
 
+/* 开单弹窗：手机端专门布局（类型按钮三列等宽、底部按钮通栏平分） */
+.dm-composer {
+  position: relative;
+  z-index: 9999;
+}
+
+@media (max-width: 640px) {
+  /* 弹窗铺满屏幕，去掉桌面端留白与圆角 */
+  .dm-composer > div {
+    padding: 0 !important;
+    align-items: stretch !important;
+  }
+  .dm-composer [role='dialog'] {
+    max-width: 100% !important;
+    height: 100%;
+    border-radius: 0 !important;
+  }
+  /* 开单类型：三列等宽网格，按钮大小一致 */
+  .dm-composer [role='dialog'] > div:nth-child(2) {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    padding: 10px 12px;
+  }
+  .dm-composer [role='dialog'] > div:nth-child(2) > button {
+    width: 100%;
+    min-width: 0;
+    justify-content: center;
+    padding: 9px 4px;
+    font-size: 12.5px;
+    white-space: nowrap;
+  }
+  /* 底部：说明单独一行，取消/开具并发送等宽平分 */
+  .dm-composer [role='dialog'] > div:last-child {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+    padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  }
+  .dm-composer [role='dialog'] > div:last-child > div {
+    display: flex;
+    gap: 8px;
+  }
+  .dm-composer [role='dialog'] > div:last-child > div > button {
+    flex: 1 1 0;
+    min-width: 0;
+    justify-content: center;
+    padding: 11px 0;
+    font-size: 14px;
+    white-space: nowrap;
+  }
+}
+
 /* 开单入口 */
 .dm-order-btn {
   flex: 0 0 auto;
@@ -815,3 +868,5 @@
   border-radius: 999px;
   z-index: 60;
 }
+
+

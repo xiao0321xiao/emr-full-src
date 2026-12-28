@@ -763,21 +763,23 @@ export default function DoctorConsultMobilePage() {
 
         {toast && <div className="dm-toast">{toast}</div>}
 
-        <ConsultOrderComposer
-          open={Boolean(orderKind) && Boolean(active)}
-          kind={(orderKind || 'drug') as OrderKind}
-          patient={{
-            name: active?.patientName,
-            patientNo: active?.patientNo,
-            dept: active?.dept,
-            doctorName: doctorName || active?.doctorName,
-            phone: active?.phone,
-          }}
-          submitting={orderSending}
-          onClose={() => setOrderKind('')}
-          onKindChange={(kind) => setOrderKind(kind)}
-          onSubmit={(text, payload) => void handleOrderSubmit(text, payload)}
-        />
+        <div className="dm-composer">
+          <ConsultOrderComposer
+            open={Boolean(orderKind) && Boolean(active)}
+            kind={(orderKind || 'drug') as OrderKind}
+            patient={{
+              name: active?.patientName,
+              patientNo: active?.patientNo,
+              dept: active?.dept,
+              doctorName: doctorName || active?.doctorName,
+              phone: active?.phone,
+            }}
+            submitting={orderSending}
+            onClose={() => setOrderKind('')}
+            onKindChange={(kind) => setOrderKind(kind)}
+            onSubmit={(text, payload) => void handleOrderSubmit(text, payload)}
+          />
+        </div>
       </div>
     </div>
   );
