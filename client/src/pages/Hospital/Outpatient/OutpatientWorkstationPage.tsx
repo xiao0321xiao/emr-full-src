@@ -524,7 +524,7 @@ export default function OutpatientWorkstationPage() {
       setSuspendStatus(next);
       setSuspendReason(next.reason || '');
       setSuspendOpen(false);
-      toast.success(suspended ? '已设置全院停诊：患者端不可预约、不可发图文咨询' : '已恢复开诊：患者端可正常预约与图文咨询');
+      toast.success(suspended ? '已设置全院停诊：患者端已暂停图文咨询' : '已恢复开诊：患者端可正常发起图文咨询');
     } catch (error) {
       toast.error(`保存失败：${portalErrorMessage(error, '请稍后重试')}`);
     } finally {
@@ -948,8 +948,8 @@ export default function OutpatientWorkstationPage() {
               </span>
               <span className="min-w-0 truncate text-slate-600">
                 {suspendStatus.suspended
-                  ? `患者端已不可预约、不可发起图文咨询${suspendStatus.reason ? `（${suspendStatus.reason}）` : ''}${suspendStatus.updatedAt ? ` · ${formatTime(suspendStatus.updatedAt)}` : ''}`
-                  : '患者端可正常预约挂号、发起图文咨询'}
+                  ? `患者端已暂停图文咨询（挂号、预约照常）${suspendStatus.reason ? `（${suspendStatus.reason}）` : ''}${suspendStatus.updatedAt ? ` · ${formatTime(suspendStatus.updatedAt)}` : ''}`
+                  : '患者端可正常发起图文咨询'}
               </span>
             </div>
             <button
@@ -1337,8 +1337,8 @@ export default function OutpatientWorkstationPage() {
               </div>
               <div className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[12.5px] leading-[1.7] text-amber-800">
                 {suspendStatus.suspended
-                  ? '恢复后患者端立即可预约挂号、发起图文咨询。'
-                  : '停诊后患者端所有页面显示「停诊中 / 不可预约」，不能再提交图文咨询与预约挂号；院内门诊工作台、收费、文书等不受影响。'}
+                  ? '恢复后患者端立即可正常发起图文咨询。'
+                  : '停诊只影响「图文咨询」：患者进入互联网医院会看到暂停提示，不能再提交图文咨询；挂号、预约、缴费、报告等其它功能全部照常。院内门诊工作台、收费、文书不受影响。'}
               </div>
               <div className="mt-3">
                 <div className="mb-1 text-[12.5px] text-slate-600">停诊原因（患者端会看到）</div>

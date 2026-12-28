@@ -40,7 +40,7 @@ import {
   sendConsultMessage,
   type ConsultThread,
 } from '@client/src/api/portalConsult';
-import { blockIfPortalRestricted, notifyIfRestricted } from '@client/src/utils/portal-account-guard';
+import { blockIfPortalRestricted, fetchPortalServiceStatus, notifyIfRestricted, mountConsultSuspendBanner, unmountConsultSuspendBanner } from '@client/src/utils/portal-account-guard';
 /* 首页图标全部取自患者端录屏截图裁切（720px 原图 1:1 裁出），保证图案与录屏一致 */
 import ihBanner from '@client/src/assets/patient-portal/ih/banner_manual.jpg';
 import ihPsychBanner from '@client/src/assets/patient-portal/ih/banner_psych.jpg';
@@ -356,6 +356,17 @@ const TRIAGE_RULES: { dept: string; service: string; reason: string; keys: strin
 
 export default function InternetHospitalPage({ patient, onBack, onOpenReports, onOpenPrescriptions, onOpenPayments, initialService, initialView, onOpenHome, onOpenPreparations, initialDept }: InternetHospitalProps) {
   const { doctors: rawDoctors } = useDoctors();
+  /* 图文咨询停诊提示：只在互联网医院（图文咨询）页面内显示，不覆盖全站 */
+  const [consultSuspend, setConsultSuspend] = useState<{ suspended: boolean; reason: string }>({ suspended: false, reason: '' });
+  useEffect(() => {
+    let alive = true;
+    void mountConsultSuspendBanner();
+    void fetchPortalServiceStatus(true).then((s) => { if (alive) setConsultSuspend(s); });
+    return () => {
+      alive = false;
+      unmountConsultSuspendBanner();
+    };
+  }, []);
   const IH_VIEW_KEYS: IhView[] = ['home', 'dept', 'deptIntro', 'notice', 'doctors', 'doctor', 'quick', 'form', 'done', 'records', 'mine', 'chat', 'renew', 'checkup', 'compare', 'triage', 'examAppt'];
   const [view, setViewRaw] = useState<IhView>(() => {
     if (initialDept) return 'deptIntro';
@@ -2932,7 +2943,13 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                     <button
                       key={day.key}
                       type="button"
+                      disabled={consultSuspend.suspended}
                       onClick={() => {
+                        if (consultSuspend.suspended) {
+                          notifyIfRestricted(null);
+                          showToast(`图文咨询暂停中${consultSuspend.reason ? `（${consultSuspend.reason}）` : ''}，请留意开诊通知`);
+                          return;
+                        }
                         setActiveDept(doctorDept);
                         setAppointmentDate(day.value);
                         setNoticeAccepted(false);
@@ -2940,13 +2957,13 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                         setView('notice');
                       }}
                       className="flex flex-1 flex-col items-center py-1 active:bg-[#f3fbf9]"
-                      style={{ borderRight: '1px solid #f2f4f6', background: 'transparent' }}
+                      style={{ borderRight: '1px solid #f2f4f6', background: 'transparent', opacity: consultSuspend.suspended ? 0.55 : 1 }}
                     >
                       <span style={{ fontSize: 11, color: '#5b6472' }}>{day.text}</span>
                       <span style={{ fontSize: 10, color: '#9aa4b2' }}>{day.week}</span>
-                      <span className="mt-1" style={{ fontSize: 10.5, color: '#9aa4b2' }}>剩余</span>
-                      <span style={{ fontSize: 19, fontWeight: 600, color: '#f28c28' }}>{day.remain}</span>
-                      <span style={{ fontSize: 10.5, color: '#2bb3a8' }}>可预约</span>
+                      <span className="mt-1" style={{ fontSize: 10.5, color: '#9aa4b2' }}>{consultSuspend.suspended ? '—' : '剩余'}</span>
+                      <span style={{ fontSize: 19, fontWeight: 600, color: consultSuspend.suspended ? '#b6bec9' : '#f28c28' }}>{consultSuspend.suspended ? '—' : day.remain}</span>
+                      <span style={{ fontSize: 10.5, color: consultSuspend.suspended ? '#b45309' : '#2bb3a8' }}>{consultSuspend.suspended ? '暂停接诊' : '可预约'}</span>
                     </button>
                   ))}
                 </div>
