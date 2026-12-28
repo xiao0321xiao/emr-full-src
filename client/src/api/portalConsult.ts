@@ -12,6 +12,20 @@ export interface ConsultMessage {
   images?: string[];
   /** 批量视频（最多 3 个） */
   videos?: string[];
+  /** 检查报告单（医生回填检查报告时写入，前端按 A4 报告单版式展示与打印） */
+  report?: {
+    item?: string;
+    findings?: string;
+    conclusion?: string;
+    doctor?: string;
+    reviewer?: string;
+    date?: string;
+    patientName?: string;
+    patientNo?: string;
+    gender?: string;
+    age?: string;
+    dept?: string;
+  };
   at: string;
 }
 

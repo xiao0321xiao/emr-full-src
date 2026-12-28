@@ -2,6 +2,7 @@ import type { DocTemplate, DocField } from '@client/src/data/doc-templates';
 import { DEFAULT_HOSPITAL_NAME, DEFAULT_HOSPITAL_EN } from '@client/src/utils/print-header';
 import { DEFAULT_DOCTORS } from '@client/src/data/doctors';
 import { getDepartmentDisplayName } from '@client/src/utils/department-map';
+import { EXTRA_DEPARTMENTS } from '@client/src/data/departments-extra';
 import { normalizeDepartmentName, resolveWard } from '@client/src/utils/patient-info';
 /* 院徽、院名横幅、横线统一走内联图：应用部署在子路径下，写死 /xxx.png 会被解析到
    域名根而 404（这正是线上所有文书表头破图的原因）；打包成 CDN 地址后，
@@ -805,11 +806,23 @@ function canvasOutpatientCertificateHtml(info: PatientInfo, department: string, 
   const deptName = department
     ? getDepartmentDisplayName(department).replace(/-/g, '').replace(/[一二三四五六七八九十0-9]+病区$/, '')
     : '';
-  /* 科室用编辑器原生元素框（可下拉选科室、也可直接手输），
+  /* 科室用编辑器原生元素框（下拉选本院科室，也可直接在框内手输），
      空值时由元素框占位，不会画出 {undefined}，也不会丢字 */
   const deptFullName = deptName ? (/科$/.test(deptName) ? deptName : `${deptName}科`) : '';
+  const deptOptions = (() => {
+    const names: string[] = [];
+    EXTRA_DEPARTMENTS.forEach((item) => {
+      if (item.deptType && item.deptType !== 'clinical') return;
+      const rawLabel = String(getDepartmentDisplayName(item.name || item.code || '') || '');
+      const label = rawLabel === '-' ? '' : rawLabel.replace(/-/g, '').replace(/[一二三四五六七八九十0-9]+病区$/, '').trim();
+      const full = label ? (/科|室|部$/.test(label) ? label : `${label}科`) : '';
+      if (full && !names.includes(full)) names.push(full);
+    });
+    if (deptFullName && !names.includes(deptFullName)) names.unshift(deptFullName);
+    return names;
+  })();
   const deptToken = canvasFieldToken(
-    { key: 'department', label: '科室', type: 'text' } as unknown as DocField,
+    { key: 'department', label: '科室', type: deptOptions.length > 1 ? 'select' : 'text', options: deptOptions } as unknown as DocField,
     deptFullName,
   );
   return (
