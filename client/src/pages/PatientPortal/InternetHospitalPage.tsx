@@ -43,6 +43,7 @@ import {
 import { blockIfPortalRestricted, fetchPortalServiceStatus, notifyIfRestricted, mountConsultSuspendBanner, unmountConsultSuspendBanner } from '@client/src/utils/portal-account-guard';
 import { ExamReportDialog, type ExamReportData } from '@client/src/components/ExamReportSheet';
 /* 首页图标全部取自患者端录屏截图裁切（720px 原图 1:1 裁出），保证图案与录屏一致 */
+import ihDeptIntroBanner from '@client/src/assets/patient-portal/ih/dept-intro-banner.png';
 import ihBanner from '@client/src/assets/patient-portal/ih/banner_manual.jpg';
 import ihPsychBanner from '@client/src/assets/patient-portal/ih/banner_psych.jpg';
 import ihQr from '@client/src/assets/patient-portal/ih/qr_icon.jpg';
@@ -2044,41 +2045,21 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             <div style={{ width: 44 }} />
           </div>
 
-          <div className="relative overflow-hidden" style={{ height: 150, background: 'linear-gradient(120deg,#bfe3f2 0%,#9fd6ea 45%,#cdeef7 100%)' }}>
-            <svg viewBox="0 0 460 150" width="100%" height="150" preserveAspectRatio="none" style={{ position: 'absolute', left: 0, top: 0 }}>
-              <g fill="#5fb6c9" opacity="0.32">
-                <ellipse cx="46" cy="74" rx="26" ry="48" />
-                <ellipse cx="82" cy="88" rx="18" ry="34" />
-                <ellipse cx="404" cy="78" rx="22" ry="40" />
-                <ellipse cx="432" cy="90" rx="16" ry="30" />
-              </g>
-              <g fill="#ffffff" opacity="0.55">
-                <circle cx="140" cy="20" r="8" />
-                <circle cx="332" cy="18" r="6" />
-              </g>
-            </svg>
-            <button
-              type="button"
-              onClick={() => setView('deptIntroDetail')}
-              className="absolute left-0 top-0 flex w-full items-center justify-center"
-              style={{ height: 96 }}
-            >
-              <span style={{ fontSize: 27, fontWeight: 700, color: '#fff', fontStyle: 'italic', letterSpacing: 2, textShadow: '0 2px 6px rgba(31,120,140,0.35)' }}>
-                科室介绍
-              </span>
-              <span className="ml-1 flex items-center justify-center" style={{ width: 26, height: 26, borderRadius: 13, border: '2px solid #fff', color: '#fff', fontSize: 15 }}>
-                ›
-              </span>
-            </button>
-            <div className="absolute bottom-0" style={{ right: 12, width: 60, height: 82 }}>
-              <svg viewBox="0 0 62 84" width="60" height="82">
-                <ellipse cx="31" cy="24" rx="15" ry="17" fill="#f6e0c8" />
-                <path d="M16 22c0-11 7-17 15-17s15 6 15 17c0 4-2 6-4 7-1-6-5-9-11-9s-10 3-11 9c-2-1-4-3-4-7z" fill="#3b3f4a" />
-                <path d="M14 84c0-18 7-30 17-30s17 12 17 30z" fill="#ffffff" />
-                <rect x="28" y="58" width="6" height="18" rx="2" fill="#5fb6c9" />
-              </svg>
-            </div>
-          </div>
+          <button
+            type="button"
+            onClick={() => setView('deptIntroDetail')}
+            aria-label="科室介绍"
+            className="relative block w-full overflow-hidden border-0 p-0 text-left"
+            style={{ background: 'transparent', aspectRatio: '1080 / 407', cursor: 'pointer' }}
+          >
+            <img
+              src={ihDeptIntroBanner}
+              alt="科室介绍"
+              draggable={false}
+              className="block h-full w-full select-none"
+              style={{ objectFit: 'cover', objectPosition: 'center', pointerEvents: 'none' }}
+            />
+          </button>
 
           <div className="flex gap-2 overflow-x-auto px-3 pb-2" style={{ marginTop: 8, position: 'relative', zIndex: 2 }}>
             {dayList.map((day, index) => {
