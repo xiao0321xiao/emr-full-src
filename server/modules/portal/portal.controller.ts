@@ -37,6 +37,17 @@ export class PortalController {
     return this.portalService.getNotifyStatus({ patientNo, patientName });
   }
 
+  /** 全科停诊开关：患者端据此显示「停诊中 / 不可预约」 */
+  @Get('service-status')
+  serviceStatus() {
+    return this.portalService.getServiceStatus();
+  }
+
+  @Post('service-status')
+  setServiceStatus(@Body() body: { suspended?: boolean; reason?: string; updatedBy?: string }) {
+    return this.portalService.setServiceStatus(body || {});
+  }
+
   @Get('restriction')
   restriction(
     @Query('patientName') patientName?: string,

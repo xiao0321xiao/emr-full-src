@@ -129,11 +129,52 @@ export function installPortalAccountGuard() {
     if (event.key === 'portal_current_account' && event.newValue) void checkOnce();
   });
   void checkOnce();
+  void refreshSuspendBanner();
   pollTimer = window.setInterval(() => void checkOnce(), 6000);
+  window.setInterval(() => void refreshSuspendBanner(), 30000);
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') void checkOnce();
+    if (document.visibilityState === 'visible') { void checkOnce(); void refreshSuspendBanner(); }
   });
   installPortalRestrictInterceptor();
+}
+
+/* 全科停诊：患者端顶部常驻提示条，任何页面都能看到「停诊中 / 不可预约」 */
+const SUSPEND_BANNER_ID = 'portal-suspend-banner';
+
+function renderSuspendBanner(reason: string) {
+  if (typeof document === 'undefined') return;
+  let bar = document.getElementById(SUSPEND_BANNER_ID);
+  if (!bar) {
+    bar = document.createElement('div');
+    bar.id = SUSPEND_BANNER_ID;
+    bar.setAttribute(
+      'style',
+      [
+        'position:fixed', 'top:0', 'left:0', 'right:0', 'z-index:2147482000',
+        'background:#fff4e5', 'color:#b45309', 'border-bottom:1px solid #fcd9a8',
+        'font-size:12.5px', 'line-height:1.5', 'padding:6px 14px', 'text-align:center',
+        'font-family:system-ui,-apple-system,"PingFang SC","Microsoft YaHei",sans-serif',
+      ].join(';'),
+    );
+    document.body.appendChild(bar);
+    document.body.style.paddingTop = '34px';
+  }
+  bar.textContent = reason
+    ? `全院停诊中：暂停预约挂号与在线问诊（${reason}），请留意开诊通知`
+    : '全院停诊中：暂停预约挂号与在线问诊，请留意开诊通知';
+}
+
+function removeSuspendBanner() {
+  if (typeof document === 'undefined') return;
+  const bar = document.getElementById(SUSPEND_BANNER_ID);
+  if (bar) bar.remove();
+  document.body.style.paddingTop = '';
+}
+
+async function refreshSuspendBanner() {
+  const status = await fetchPortalServiceStatus(true);
+  if (status.suspended) renderSuspendBanner(status.reason);
+  else removeSuspendBanner();
 }
 
 /* ---------------------------------------------------------------------------
@@ -291,6 +332,22 @@ export interface PortalRestriction {
   matched?: string;
 }
 
+/** 全科停诊状态（带 15 秒缓存，避免每次提交都多打一次接口） */
+let serviceStatusCache: { at: number; value: { suspended: boolean; reason: string } } = { at: 0, value: { suspended: false, reason: '' } };
+
+export async function fetchPortalServiceStatus(force = false): Promise<{ suspended: boolean; reason: string }> {
+  if (!force && Date.now() - serviceStatusCache.at < 15000) return serviceStatusCache.value;
+  try {
+    const res = await axiosForBackend.get('/api/portal/service-status');
+    const data = (res?.data || {}) as { suspended?: boolean; reason?: string };
+    serviceStatusCache = { at: Date.now(), value: { suspended: !!data.suspended, reason: String(data.reason || '') } };
+    return serviceStatusCache.value;
+  } catch {
+    /* 取不到按开诊处理，避免误拦患者 */
+    return { suspended: false, reason: '' };
+  }
+}
+
 /** 提交前自查：读服务端该账号的永久拒诊标记 */
 export async function fetchPortalRestriction(params: {
   patientName?: string;
@@ -320,6 +377,16 @@ export async function blockIfPortalRestricted(
   scope: 'consult' | 'registration',
   params: { patientName?: string; patientNo?: string; phone?: string; patientId?: string; idCard?: string },
 ): Promise<boolean> {
+  /* 全科停诊优先：停诊期间患者端一律不能再预约挂号、不能再发图文咨询 */
+  const service = await fetchPortalServiceStatus();
+  if (service.suspended) {
+    const why = String(service.reason || '').trim();
+    showPortalRestrictedDialog(
+      '当前全院停诊中，不可预约',
+      `医院已发出停诊通知${why ? `：${why}` : ''}。停诊期间不能在线预约挂号、发起图文咨询，请留意医院后续开诊通知。`,
+    );
+    return true;
+  }
   const info = await fetchPortalRestriction(params);
   const blocked = scope === 'consult' ? info.consultBlocked : info.registrationBlocked;
   if (!blocked) return false;
