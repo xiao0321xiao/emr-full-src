@@ -47,7 +47,7 @@ import PortalClinicRecords from '@client/src/pages/PatientPortal/PortalClinicRec
 import { loginPortalAccount, registerPortalAccount, sendRegisterCode, listPortalServiceRequests, createPortalServiceRequest, portalErrorMessage, listPortalAccountPatients, bindPortalPatient, getAccountSessionState } from '@client/src/api/patientPortal';
 import type { PortalAccount } from '@client/src/api/patientPortal';
 import { blockIfPortalRestricted, installPortalAccountGuard, notifyIfRestricted } from '@client/src/utils/portal-account-guard';
-import { invalidateDoctorsCache, useDoctors } from '@client/src/hooks/useDoctors';
+import { invalidateDoctorsCache, resolveDoctorAvatar, useDoctors } from '@client/src/hooks/useDoctors';
 import { loadPortalConfig } from '@client/src/data/patient-portal-config';
 import type { Doctor } from '@client/src/data/doctors';
 import { LEADERSHIP_LAYERS } from '@client/src/data/leadership';
@@ -4759,7 +4759,7 @@ export default function PatientPortalPage() {
           </div>
           {layer.members.map((member) => {
             const doctor = allDoctors.find((item) => item.name === member.name);
-            const avatar = doctor?.avatar;
+            const avatar = resolveDoctorAvatar(member.name, doctor?.avatar, member.dept);
             return (
               <button
                 key={member.name}
@@ -4804,8 +4804,8 @@ export default function PatientPortalPage() {
             <div className="flex items-center gap-4">
               <span className="relative flex h-[92px] w-[70px] shrink-0 items-center justify-center overflow-hidden rounded-[4px] border-2 border-white bg-white text-[26px] font-semibold text-[#2aa896]">
                 <span>{record.name.slice(0, 1)}</span>
-                {doctor?.avatar && (
-                  <img src={doctor.avatar} alt={record.name} className="absolute inset-0 h-full w-full object-cover object-top" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
+                {resolveDoctorAvatar(record.name, doctor?.avatar, record.dept) && (
+                  <img src={resolveDoctorAvatar(record.name, doctor?.avatar, record.dept)} alt={record.name} className="absolute inset-0 h-full w-full object-cover object-top" onError={(event) => { event.currentTarget.style.display = 'none'; }} />
                 )}
               </span>
               <div className="min-w-0 flex-1">
