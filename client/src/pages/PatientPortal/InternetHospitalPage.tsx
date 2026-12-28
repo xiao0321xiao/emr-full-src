@@ -41,6 +41,7 @@ import {
   type ConsultThread,
 } from '@client/src/api/portalConsult';
 import { blockIfPortalRestricted, fetchPortalServiceStatus, notifyIfRestricted, mountConsultSuspendBanner, unmountConsultSuspendBanner } from '@client/src/utils/portal-account-guard';
+import { ExamReportDialog, type ExamReportData } from '@client/src/components/ExamReportSheet';
 /* 首页图标全部取自患者端录屏截图裁切（720px 原图 1:1 裁出），保证图案与录屏一致 */
 import ihBanner from '@client/src/assets/patient-portal/ih/banner_manual.jpg';
 import ihPsychBanner from '@client/src/assets/patient-portal/ih/banner_psych.jpg';
@@ -464,6 +465,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const [reportLoaded, setReportLoaded] = useState(false);
   const [compareA, setCompareA] = useState('');
   const [compareB, setCompareB] = useState('');
+  /* 医生回填的检查报告单：点开按 A4 版式查看，可打印 / 导出 PDF */
+  const [examReportView, setExamReportView] = useState<ExamReportData | null>(null);
   /* 智能导诊 */
   const [triageText, setTriageText] = useState('');
   const [triageResult, setTriageResult] = useState<{ dept: string; service: string; reason: string } | null>(null);
@@ -1688,6 +1691,26 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                           开始作答{scaleKeys.length > 1 ? `（${scaleKeys.length} 个量表）` : ''}
                         </button>
                       ) : null}
+                      {msg.report ? (
+                        <button
+                          type="button"
+                          onClick={() => setExamReportView(msg.report as ExamReportData)}
+                          style={{
+                            display: 'block',
+                            marginTop: 8,
+                            width: '100%',
+                            padding: '8px 10px',
+                            borderRadius: 8,
+                            background: mine ? 'rgba(255,255,255,0.18)' : TEAL,
+                            color: '#fff',
+                            fontSize: 13.5,
+                            fontWeight: 500,
+                            textAlign: 'center',
+                          }}
+                        >
+                          查看检查报告单{msg.report.item ? `（${msg.report.item}）` : ''}
+                        </button>
+                      ) : null}
                     </div>
                   </div>
                 </div>
@@ -1695,6 +1718,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             })}
             <div ref={chatBottomRef} />
           </div>
+          <ExamReportDialog open={Boolean(examReportView)} data={examReportView} onClose={() => setExamReportView(null)} />
           <div className="sticky bottom-0 bg-white px-3 py-2" style={{ borderTop: '1px solid #eceff2' }}>
             <div className="mb-1.5 text-center" style={{ fontSize: 11.5, color: canSend ? '#8a94a6' : '#d0453f' }}>{quotaText}</div>
             {rejected ? (

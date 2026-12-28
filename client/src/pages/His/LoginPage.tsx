@@ -208,7 +208,7 @@ export default function LoginPage() {
             <Image src={nailongEmblem} alt="医院院徽" className="h-9 w-9 rounded-full object-cover sm:h-10 sm:w-10" />
           </div>
           <div className="min-w-0 flex-1">
-            <div className="flex min-w-0 items-center gap-x-2">
+            <div className="flex w-fit max-w-full min-w-0 items-center gap-x-2">
               <div className="min-w-0 flex-1 overflow-hidden">
                 <BrandTitles
                   name={hospitalName}

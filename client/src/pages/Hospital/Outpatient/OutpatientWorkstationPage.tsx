@@ -46,6 +46,7 @@ import { createPrescription, sendPrescriptionsToPayment } from '@client/src/api/
 import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
 import ConsultOrderComposer from './ConsultOrderComposer';
+import { ExamReportDialog, type ExamReportData } from '@client/src/components/ExamReportSheet';
 
 const STATUS_FILTERS = ['全部', '待处理', '已回复'] as const;
 
@@ -147,6 +148,8 @@ export default function OutpatientWorkstationPage() {
   const [reportConclusion, setReportConclusion] = useState('');
   const [reportDoctor, setReportDoctor] = useState('');
   const [reportSending, setReportSending] = useState(false);
+  /* 报告单预览：点开消息里的「查看报告单」按 A4 版式看 / 打印 / 导出 PDF */
+  const [reportView, setReportView] = useState<ExamReportData | null>(null);
   /* 检查项目下拉：直接取本院检查项目库（全部项目），不用自带的一小撮预设 */
   const [reportDropdown, setReportDropdown] = useState(false);
   const [reportCatalog, setReportCatalog] = useState<string[]>([]);
@@ -623,6 +626,7 @@ export default function OutpatientWorkstationPage() {
           date: dateStr,
           patientName: activeThread.patientName || '',
           patientNo: activeThread.patientNo || '',
+          dept: activeThread.dept || '',
         },
       });
       if (updated) setActiveThread(updated);
@@ -1133,6 +1137,15 @@ export default function OutpatientWorkstationPage() {
                                 </div>
                               ) : null}
                               {msg.text ? <span style={{ display: msg.image || (msg.images && msg.images.length) || (msg.videos && msg.videos.length) ? 'block' : 'inline', marginTop: msg.image || (msg.images && msg.images.length) || (msg.videos && msg.videos.length) ? 6 : 0 }}>{msg.text}</span> : null}
+                              {msg.report ? (
+                                <button
+                                  type="button"
+                                  onClick={() => setReportView(msg.report as ExamReportData)}
+                                  style={{ display: 'block', width: '100%', marginTop: 8, padding: '6px 10px', borderRadius: 8, background: '#ffffff', color: '#0d9488', fontSize: 12.5, fontWeight: 600, textAlign: 'center' }}
+                                >
+                                  查看检查报告单 · 打印 / 导出 PDF
+                                </button>
+                              ) : null}
                             </div>
                             {mine && !(msg as { recalled?: boolean }).recalled ? (
                               <div className="mt-1 text-right">
@@ -1611,6 +1624,7 @@ export default function OutpatientWorkstationPage() {
             <PortalAccountsPage embedded />
           </div>
         )}
+        <ExamReportDialog open={Boolean(reportView)} data={reportView} onClose={() => setReportView(null)} />
         </div>
       </main>
     </div>
