@@ -1,19 +1,38 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
+import type { HisUser } from '@shared/api.interface';
+import * as hisApi from '@client/src/api/his';
 import {
-  listConsultThreads,
   getConsultThread,
   getDoctorNotifyEmail,
+  listConsultThreads,
   sendConsultMessage,
-  type ConsultThread,
   type ConsultMessage,
+  type ConsultThread,
 } from '@client/src/api/portalConsult';
 import './doctor-mobile.css';
+import ConsultOrderComposer, { type OrderKind } from '@client/src/pages/Hospital/Outpatient/ConsultOrderComposer';
+import { submitConsultOrder } from './consultOrder';
 
-const DOCTOR_NAME_KEY = 'doctor_mobile_name';
+/* 登录态：工号 + 密码（记住密码时保存），工号姓名科室来自 /api/his/auth/login */
+const SESSION_KEY = 'doctor_mobile_session_v2';
 const REFRESH_MS = 12000;
+const MAX_IMAGES = 9;
+const MAX_VIDEOS = 3;
 
 type FilterKey = 'pending' | 'all' | 'replied' | 'closed';
+
+interface SavedSession {
+  employeeNo: string;
+  password: string;
+  remember: boolean;
+}
+
+interface LoginForm {
+  employeeNo: string;
+  password: string;
+  remember: boolean;
+}
 
 const FILTERS: Array<{ key: FilterKey; label: string }> = [
   { key: 'pending', label: '待回复' },
@@ -23,10 +42,39 @@ const FILTERS: Array<{ key: FilterKey; label: string }> = [
 ];
 
 const QUICK_REPLIES = [
-  '您好，我在的，请把症状和持续时间详细说一下。',
-  '请上传检查报告或患处照片，方便我判断。',
-  '建议尽快到院现场就诊，我给您安排号源。',
+  '您好，我已看到您的消息，请稍等，我马上为您解答。',
+  '请把目前的症状、用药情况再详细描述一下。',
+  '建议您到院面诊进一步检查，我帮您安排预约。',
+  '本次咨询已结束，如有需要可再次发起图文咨询。',
 ];
+
+function readSession(): SavedSession | null {
+  try {
+    const raw = localStorage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const data = JSON.parse(raw) as Partial<SavedSession>;
+    if (!data.employeeNo) return null;
+    return {
+      employeeNo: String(data.employeeNo),
+      password: String(data.password || ''),
+      remember: data.remember !== false,
+    };
+  } catch {
+    return null;
+  }
+}
+
+function writeSession(session: SavedSession | null): void {
+  try {
+    if (!session) {
+      localStorage.removeItem(SESSION_KEY);
+      return;
+    }
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  } catch {
+    /* 隐私模式下写入失败不影响本次使用 */
+  }
+}
 
 function pillClass(status: string): string {
   if (status === '待回复') return 'dm-pill pending';
@@ -41,56 +89,187 @@ function formatTime(value?: string): string {
   if (Number.isNaN(date.getTime())) return '';
   const now = new Date();
   const pad = (n: number) => String(n).padStart(2, '0');
-  if (date.toDateString() === now.toDateString()) return `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  const sameDay =
+    date.getFullYear() === now.getFullYear() &&
+    date.getMonth() === now.getMonth() &&
+    date.getDate() === now.getDate();
+  const hm = `${pad(date.getHours())}:${pad(date.getMinutes())}`;
+  if (sameDay) return hm;
   const md = `${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-  return date.getFullYear() === now.getFullYear() ? md : `${date.getFullYear()}-${md}`;
+  return `${md} ${hm}`;
 }
 
 function lastText(thread: ConsultThread): string {
   const list = Array.isArray(thread.messages) ? thread.messages : [];
   const last = list[list.length - 1];
-  if (!last) return thread.subject || '（暂无消息）';
+  if (!last) return thread.subject || '暂无消息';
   const media: string[] = [];
-  if (last.images?.length) media.push(`图片${last.images.length}张`);
+  if (Array.isArray(last.images) && last.images.length) media.push(`${last.images.length}张图片`);
   else if (last.image) media.push('图片');
-  if (last.videos?.length) media.push(`视频${last.videos.length}个`);
+  if (Array.isArray(last.videos) && last.videos.length) media.push(`${last.videos.length}个视频`);
   if (last.report) media.push('检查报告单');
   const body = String(last.text || '').trim();
   const text = body || (media.length ? `[${media.join('、')}]` : '');
-  return `${last.sender === 'doctor' ? '医生：' : ''}${text}`;
+  return `${last.sender === 'doctor' ? '我：' : ''}${text}`;
 }
 
 function unreadCount(thread: ConsultThread): number {
   const list = Array.isArray(thread.messages) ? thread.messages : [];
-  let count = 0;
-  for (let i = list.length - 1; i >= 0; i -= 1) {
-    if (list[i].sender === 'doctor') break;
-    count += 1;
-  }
-  return String(thread.status || '') === '待回复' ? count : 0;
+  const answered = thread.status === '已回复' || thread.status === '已结束' || thread.status === '已拒诊';
+  if (answered) return 0;
+  const patientMsgs = list.filter((item) => item.sender === 'patient').length;
+  const doctorMsgs = list.filter((item) => item.sender === 'doctor').length;
+  return Math.max(0, patientMsgs - doctorMsgs);
+}
+
+/* 图片压缩到长边 900 再转 base64，与门诊工作站发图口径一致，避免超大 base64 撑爆消息体 */
+function compressImage(file: File): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const raw = String(reader.result || '');
+      const img = new Image();
+      img.onload = () => {
+        const max = 900;
+        const scale = Math.min(1, max / Math.max(img.width, img.height));
+        const canvas = document.createElement('canvas');
+        canvas.width = Math.max(1, Math.round(img.width * scale));
+        canvas.height = Math.max(1, Math.round(img.height * scale));
+        const ctx = canvas.getContext('2d');
+        if (!ctx) {
+          resolve(raw);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+        try {
+          resolve(canvas.toDataURL('image/jpeg', 0.72));
+        } catch {
+          resolve(raw);
+        }
+      };
+      img.onerror = () => resolve(raw);
+      img.src = raw;
+    };
+    reader.onerror = () => resolve('');
+    reader.readAsDataURL(file);
+  });
+}
+
+function readAsDataUrl(file: File): Promise<string> {
+  return new Promise((resolve) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ''));
+    reader.onerror = () => resolve('');
+    reader.readAsDataURL(file);
+  });
 }
 
 export default function DoctorConsultMobilePage() {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [booting, setBooting] = useState(true);
+  const [user, setUser] = useState<HisUser | null>(null);
+  const [loginForm, setLoginForm] = useState<LoginForm>({ employeeNo: '', password: '', remember: true });
+  const [loginError, setLoginError] = useState('');
+  const [loggingIn, setLoggingIn] = useState(false);
+
   const [threads, setThreads] = useState<ConsultThread[]>([]);
   const [loading, setLoading] = useState(true);
   const [filter, setFilter] = useState<FilterKey>('pending');
   const [keyword, setKeyword] = useState('');
-  const [doctorName, setDoctorName] = useState<string>(() => localStorage.getItem(DOCTOR_NAME_KEY) || '');
-  const [nameEditing, setNameEditing] = useState(!localStorage.getItem(DOCTOR_NAME_KEY));
+  const [mineOnly, setMineOnly] = useState(true);
   const [active, setActive] = useState<ConsultThread | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
   const [draft, setDraft] = useState('');
+  const [images, setImages] = useState<string[]>([]);
+  const [videos, setVideos] = useState<string[]>([]);
   const [sending, setSending] = useState(false);
+  const [orderKind, setOrderKind] = useState<OrderKind | ''>('');
+  const [orderSending, setOrderSending] = useState(false);
   const [toast, setToast] = useState('');
   const [notifyEmail, setNotifyEmail] = useState('');
   const bottomRef = useRef<HTMLDivElement | null>(null);
+  const imageInputRef = useRef<HTMLInputElement | null>(null);
+  const videoInputRef = useRef<HTMLInputElement | null>(null);
   const activeId = searchParams.get('thread') || '';
+  const doctorName = String(user?.realName || '').trim();
 
   const showToast = useCallback((text: string) => {
     setToast(text);
     window.setTimeout(() => setToast(''), 2400);
   }, []);
+
+  /* 登录：有记住的密码就直接静默登录，失败再回到登录页 */
+  const doLogin = useCallback(async (employeeNo: string, password: string, remember: boolean): Promise<boolean> => {
+    try {
+      const result = await hisApi.login({ username: employeeNo.trim(), password });
+      setUser(result.user);
+      setLoginError('');
+      setLoginForm({ employeeNo: employeeNo.trim(), password, remember });
+      writeSession({ employeeNo: employeeNo.trim(), password, remember });
+      try {
+        localStorage.setItem('doctor_mobile_user', JSON.stringify(result.user));
+      } catch {
+        /* ignore */
+      }
+      return true;
+    } catch {
+      setLoginError('工号或密码错误');
+      return false;
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const saved = readSession();
+      if (saved) {
+        setLoginForm({ employeeNo: saved.employeeNo, password: saved.password, remember: saved.remember });
+        if (saved.remember && saved.password) {
+          const ok = await doLogin(saved.employeeNo, saved.password, true);
+          if (cancelled) return;
+          if (!ok) writeSession({ ...saved, password: '' });
+          setBooting(false);
+          return;
+        }
+      }
+      if (!cancelled) setBooting(false);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [doLogin]);
+
+  const submitLogin = async () => {
+    const employeeNo = loginForm.employeeNo.trim();
+    if (!employeeNo) {
+      setLoginError('请输入工号');
+      return;
+    }
+    if (!loginForm.password) {
+      setLoginError('请输入密码');
+      return;
+    }
+    setLoggingIn(true);
+    setLoginError('');
+    try {
+      await doLogin(employeeNo, loginForm.password, loginForm.remember);
+    } finally {
+      setLoggingIn(false);
+    }
+  };
+
+  const logout = () => {
+    writeSession(null);
+    try {
+      localStorage.removeItem('doctor_mobile_user');
+    } catch {
+      /* ignore */
+    }
+    setUser(null);
+    setThreads([]);
+    setActive(null);
+    setSearchParams(new URLSearchParams());
+  };
 
   const loadList = useCallback(async () => {
     try {
@@ -120,34 +299,46 @@ export default function DoctorConsultMobilePage() {
   }, []);
 
   useEffect(() => {
+    if (!user) return;
     void loadList();
     void getDoctorNotifyEmail().then((email) => setNotifyEmail(email));
-  }, [loadList]);
+  }, [user, loadList]);
 
   useEffect(() => {
+    if (!user) return;
     void loadDetail(activeId);
-  }, [activeId, loadDetail]);
+  }, [activeId, loadDetail, user]);
 
   useEffect(() => {
+    if (!user) return undefined;
     const timer = window.setInterval(() => {
       void loadList();
       if (activeId) void loadDetail(activeId);
     }, REFRESH_MS);
     return () => window.clearInterval(timer);
-  }, [activeId, loadList, loadDetail]);
+  }, [activeId, user, loadList, loadDetail]);
 
   useEffect(() => {
     if (active) bottomRef.current?.scrollIntoView({ block: 'end' });
   }, [active]);
 
+  /* 只显示与本人相关的会话：医生姓名一致，或还没分配医生的新单 */
+  const scoped = useMemo(() => {
+    if (!mineOnly || !doctorName) return threads;
+    return threads.filter((item) => {
+      const owner = String(item.doctorName || '').trim();
+      return !owner || owner === doctorName;
+    });
+  }, [threads, mineOnly, doctorName]);
+
   const pendingCount = useMemo(
-    () => threads.filter((item) => String(item.status || '') === '待回复').length,
-    [threads],
+    () => scoped.filter((item) => String(item.status || '') === '待回复').length,
+    [scoped],
   );
 
   const visible = useMemo(() => {
     const key = keyword.trim();
-    return threads.filter((item) => {
+    return scoped.filter((item) => {
       const status = String(item.status || '');
       if (filter === 'pending' && status !== '待回复') return false;
       if (filter === 'replied' && status !== '已回复') return false;
@@ -157,14 +348,7 @@ export default function DoctorConsultMobilePage() {
         .filter(Boolean)
         .some((value) => String(value).includes(key));
     });
-  }, [threads, filter, keyword]);
-
-  const saveName = () => {
-    const name = doctorName.trim();
-    localStorage.setItem(DOCTOR_NAME_KEY, name);
-    setDoctorName(name);
-    setNameEditing(false);
-  };
+  }, [scoped, filter, keyword]);
 
   const openThread = (id: string) => {
     const next = new URLSearchParams(searchParams);
@@ -176,14 +360,41 @@ export default function DoctorConsultMobilePage() {
     const next = new URLSearchParams(searchParams);
     next.delete('thread');
     setSearchParams(next);
+    setDraft('');
+    setImages([]);
+    setVideos([]);
+  };
+
+  const pickImages = async (files: FileList | null) => {
+    const list = Array.from(files || []).filter((file) => /^image\//.test(file.type));
+    if (list.length === 0) return;
+    const room = Math.max(0, MAX_IMAGES - images.length);
+    if (room === 0) {
+      showToast(`一次最多发送 ${MAX_IMAGES} 张图片`);
+      return;
+    }
+    const picked = await Promise.all(list.slice(0, room).map((file) => compressImage(file)));
+    setImages((prev) => [...prev, ...picked.filter(Boolean)].slice(0, MAX_IMAGES));
+  };
+
+  const pickVideos = async (files: FileList | null) => {
+    const list = Array.from(files || []).filter((file) => /^video\//.test(file.type));
+    if (list.length === 0) return;
+    const room = Math.max(0, MAX_VIDEOS - videos.length);
+    if (room === 0) {
+      showToast(`一次最多发送 ${MAX_VIDEOS} 个视频`);
+      return;
+    }
+    const picked = await Promise.all(list.slice(0, room).map((file) => readAsDataUrl(file)));
+    setVideos((prev) => [...prev, ...picked.filter(Boolean)].slice(0, MAX_VIDEOS));
   };
 
   const handleSend = async () => {
     const text = draft.trim();
-    if (!text) return;
-    if (!doctorName.trim()) {
-      showToast('请先填写您的医生姓名');
-      setNameEditing(true);
+    if (!text && images.length === 0 && videos.length === 0) return;
+    if (!doctorName) {
+      showToast('登录已失效，请重新登录');
+      logout();
       return;
     }
     if (!active) return;
@@ -192,10 +403,14 @@ export default function DoctorConsultMobilePage() {
       const updated = await sendConsultMessage(active.id, {
         sender: 'doctor',
         text,
-        senderName: doctorName.trim(),
+        senderName: doctorName,
+        ...(images.length ? { images } : {}),
+        ...(videos.length ? { videos } : {}),
       });
       if (updated) setActive(updated);
       setDraft('');
+      setImages([]);
+      setVideos([]);
       void loadList();
     } catch (err) {
       showToast(err instanceof Error ? err.message : '发送失败，请重试');
@@ -203,6 +418,92 @@ export default function DoctorConsultMobilePage() {
       setSending(false);
     }
   };
+
+  /* 开单：开药 / 开医嘱 / 开治疗 / 开手术 / 开检查 / 开量表 / 开住院证，与电脑端同一套口径 */
+  const handleOrderSubmit = async (text: string, payload: Record<string, unknown>) => {
+    if (!active) return;
+    setOrderSending(true);
+    try {
+      const updated = await submitConsultOrder({
+        thread: active,
+        text,
+        payload,
+        doctorName: doctorName || active.doctorName || '医生',
+      });
+      if (updated) setActive(updated);
+      setOrderKind('');
+      showToast(payload.kind === 'cert' ? '住院证已开具并通知患者' : '单据已发送给患者');
+      void loadList();
+    } catch {
+      showToast('开单失败，请稍后重试');
+    } finally {
+      setOrderSending(false);
+    }
+  };
+
+  if (booting) {
+    return (
+      <div className="dm-root">
+        <div className="dm-shell">
+          <div className="dm-loading">正在登录…</div>
+        </div>
+      </div>
+    );
+  }
+
+  /* 未登录：只给登录页，任何人拿到链接都进不到会话列表 */
+  if (!user) {
+    return (
+      <div className="dm-root">
+        <div className="dm-shell">
+          <header className="dm-top dm-login-top">
+            <div className="dm-title">医生端 · 图文咨询</div>
+            <div className="dm-sub">请使用医院工号登录</div>
+          </header>
+          <div className="dm-login">
+            <div className="dm-login-card">
+              <label className="dm-field">
+                <span>工号</span>
+                <input
+                  value={loginForm.employeeNo}
+                  onChange={(event) => setLoginForm((prev) => ({ ...prev, employeeNo: event.target.value }))}
+                  placeholder="请输入工号"
+                  autoComplete="username"
+                  inputMode="numeric"
+                />
+              </label>
+              <label className="dm-field">
+                <span>密码</span>
+                <input
+                  type="password"
+                  value={loginForm.password}
+                  onChange={(event) => setLoginForm((prev) => ({ ...prev, password: event.target.value }))}
+                  placeholder="请输入密码"
+                  autoComplete="current-password"
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') void submitLogin();
+                  }}
+                />
+              </label>
+              <label className="dm-remember">
+                <input
+                  type="checkbox"
+                  checked={loginForm.remember}
+                  onChange={(event) => setLoginForm((prev) => ({ ...prev, remember: event.target.checked }))}
+                />
+                <span>记住工号和密码，下次自动登录</span>
+              </label>
+              {loginError && <div className="dm-login-error">{loginError}</div>}
+              <button type="button" className="dm-login-btn" disabled={loggingIn} onClick={() => void submitLogin()}>
+                {loggingIn ? '登录中…' : '登录'}
+              </button>
+              <div className="dm-login-tip">登录后只显示分配给您本人的图文咨询，回复内容会以您的姓名显示。</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="dm-root">
@@ -213,25 +514,32 @@ export default function DoctorConsultMobilePage() {
               <div style={{ minWidth: 0 }}>
                 <div className="dm-title">医生端 · 图文咨询</div>
                 <div className="dm-sub">
-                  {notifyEmail ? `新消息同时发送至 ${notifyEmail}` : '奶龙国奶蛙市第一人民医院'}
+                  {doctorName || '医生'}
+                  {user.employeeNo ? ` · 工号 ${user.employeeNo}` : ''}
+                  {user.department ? ` · ${user.department}` : ''}
                 </div>
               </div>
-              <button type="button" className="dm-name-btn" onClick={() => setNameEditing((v) => !v)}>
-                {doctorName || '设置姓名'}
+              <button type="button" className="dm-name-btn" onClick={logout}>
+                退出
               </button>
             </div>
-            {nameEditing && (
-              <div className="dm-name-row">
-                <input
-                  value={doctorName}
-                  onChange={(event) => setDoctorName(event.target.value)}
-                  placeholder="填写您的医生姓名（回复时显示）"
-                />
-                <button type="button" onClick={saveName}>
-                  保存
-                </button>
-              </div>
-            )}
+            <div className="dm-scope-row">
+              <button
+                type="button"
+                className={`dm-scope${mineOnly ? ' on' : ''}`}
+                onClick={() => setMineOnly(true)}
+              >
+                我的会话
+              </button>
+              <button
+                type="button"
+                className={`dm-scope${!mineOnly ? ' on' : ''}`}
+                onClick={() => setMineOnly(false)}
+              >
+                全部会话
+              </button>
+              {notifyEmail && <span className="dm-hint">新消息同步至 {notifyEmail}</span>}
+            </div>
           </header>
         )}
 
@@ -316,23 +624,10 @@ export default function DoctorConsultMobilePage() {
                 </div>
               </div>
               <span className={pillClass(String(active?.status || ''))}>{String(active?.status || '')}</span>
-              <button type="button" className="dm-detail-namebtn" onClick={() => setNameEditing((v) => !v)}>
-                {doctorName || '设置姓名'}
+              <button type="button" className="dm-order-btn" onClick={() => setOrderKind('drug')}>
+                开单
               </button>
             </div>
-
-            {nameEditing && (
-              <div className="dm-name-bar">
-                <input
-                  value={doctorName}
-                  onChange={(event) => setDoctorName(event.target.value)}
-                  placeholder="填写您的医生姓名（回复时显示）"
-                />
-                <button type="button" onClick={saveName}>
-                  保存
-                </button>
-              </div>
-            )}
 
             <div className="dm-chat">
               {detailLoading && !active && <div className="dm-loading">加载中…</div>}
@@ -351,13 +646,13 @@ export default function DoctorConsultMobilePage() {
                           <div className="dm-imgs">
                             {msg.images.map((src) => (
                               <a key={src} href={src} target="_blank" rel="noreferrer">
-                                <img src={src} alt="患者上传图片" />
+                                <img src={src} alt="对话图片" />
                               </a>
                             ))}
                           </div>
                         ) : msg.image ? (
                           <a href={msg.image} target="_blank" rel="noreferrer">
-                            <img src={msg.image} alt="患者上传图片" className="dm-single-img" />
+                            <img src={msg.image} alt="对话图片" className="dm-single-img" />
                           </a>
                         ) : null}
                         {msg.videos?.map((src) => (
@@ -380,6 +675,34 @@ export default function DoctorConsultMobilePage() {
             </div>
 
             <div className="dm-input-bar">
+              {(images.length > 0 || videos.length > 0) && (
+                <div className="dm-picked">
+                  {images.map((src, idx) => (
+                    <div key={`img-${idx}`} className="dm-picked-item">
+                      <img src={src} alt={`待发送图片${idx + 1}`} />
+                      <button
+                        type="button"
+                        onClick={() => setImages((prev) => prev.filter((_, i) => i !== idx))}
+                        aria-label="移除图片"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                  {videos.map((src, idx) => (
+                    <div key={`video-${idx}`} className="dm-picked-item dm-picked-video">
+                      <video src={src} />
+                      <button
+                        type="button"
+                        onClick={() => setVideos((prev) => prev.filter((_, i) => i !== idx))}
+                        aria-label="移除视频"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
               <div className="dm-quick">
                 {QUICK_REPLIES.map((text) => (
                   <button key={text} type="button" onClick={() => setDraft(text)}>
@@ -388,6 +711,36 @@ export default function DoctorConsultMobilePage() {
                 ))}
               </div>
               <div className="dm-input-row">
+                <div className="dm-attach">
+                  <button type="button" onClick={() => imageInputRef.current?.click()} title="发送图片">
+                    图片
+                  </button>
+                  <button type="button" onClick={() => videoInputRef.current?.click()} title="发送视频">
+                    视频
+                  </button>
+                  <input
+                    ref={imageInputRef}
+                    type="file"
+                    accept="image/*"
+                    multiple
+                    style={{ display: 'none' }}
+                    onChange={(event) => {
+                      void pickImages(event.target.files);
+                      event.target.value = '';
+                    }}
+                  />
+                  <input
+                    ref={videoInputRef}
+                    type="file"
+                    accept="video/*"
+                    multiple
+                    style={{ display: 'none' }}
+                    onChange={(event) => {
+                      void pickVideos(event.target.files);
+                      event.target.value = '';
+                    }}
+                  />
+                </div>
                 <textarea
                   className="dm-input"
                   value={draft}
@@ -395,7 +748,12 @@ export default function DoctorConsultMobilePage() {
                   rows={1}
                   placeholder={active?.status === '已拒诊' ? '该咨询已拒诊结束' : '输入回复内容…'}
                 />
-                <button type="button" className="dm-send" disabled={sending || !draft.trim()} onClick={handleSend}>
+                <button
+                  type="button"
+                  className="dm-send"
+                  disabled={sending || (!draft.trim() && images.length === 0 && videos.length === 0)}
+                  onClick={handleSend}
+                >
                   {sending ? '发送中' : '发送'}
                 </button>
               </div>
@@ -404,6 +762,22 @@ export default function DoctorConsultMobilePage() {
         )}
 
         {toast && <div className="dm-toast">{toast}</div>}
+
+        <ConsultOrderComposer
+          open={Boolean(orderKind) && Boolean(active)}
+          kind={(orderKind || 'drug') as OrderKind}
+          patient={{
+            name: active?.patientName,
+            patientNo: active?.patientNo,
+            dept: active?.dept,
+            doctorName: doctorName || active?.doctorName,
+            phone: active?.phone,
+          }}
+          submitting={orderSending}
+          onClose={() => setOrderKind('')}
+          onKindChange={(kind) => setOrderKind(kind)}
+          onSubmit={(text, payload) => void handleOrderSubmit(text, payload)}
+        />
       </div>
     </div>
   );

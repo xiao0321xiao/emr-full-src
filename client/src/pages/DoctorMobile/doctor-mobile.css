@@ -581,6 +581,228 @@
   background: #b9dcd5;
 }
 
+/* 登录页 */
+.dm-login-top .dm-title {
+  font-size: 18px;
+}
+
+.dm-login {
+  flex: 1;
+  padding: 22px 16px calc(env(safe-area-inset-bottom, 0px) + 24px);
+}
+
+.dm-login-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 18px 16px;
+  box-shadow: 0 2px 12px rgba(31, 43, 51, 0.07);
+}
+
+.dm-field {
+  display: block;
+  margin-bottom: 14px;
+}
+
+.dm-field span {
+  display: block;
+  font-size: 12px;
+  color: #7d8c96;
+  margin-bottom: 6px;
+}
+
+.dm-field input {
+  width: 100%;
+  height: 44px;
+  border-radius: 10px;
+  border: 1px solid #e0e8eb;
+  background: #f7fafb;
+  padding: 0 12px;
+  font-size: 15px;
+  color: #1f2b33;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.dm-field input:focus {
+  border-color: #1fac93;
+  background: #fff;
+}
+
+.dm-remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #5a6874;
+  margin: 2px 0 16px;
+}
+
+.dm-remember input {
+  width: 16px;
+  height: 16px;
+  accent-color: #1fac93;
+}
+
+.dm-login-error {
+  margin: -6px 0 12px;
+  font-size: 12.5px;
+  color: #d64545;
+}
+
+.dm-login-btn {
+  width: 100%;
+  height: 46px;
+  border: 0;
+  border-radius: 12px;
+  background: #1fac93;
+  color: #fff;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.dm-login-btn:disabled {
+  background: #b9dcd5;
+}
+
+.dm-login-tip {
+  margin-top: 12px;
+  font-size: 11.5px;
+  line-height: 18px;
+  color: #93a1aa;
+}
+
+/* 我的会话 / 全部会话切换 */
+.dm-scope-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  overflow: hidden;
+}
+
+.dm-scope {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 500;
+  background: rgba(255, 255, 255, 0.18);
+  color: #eafaf6;
+}
+
+.dm-scope.on {
+  background: #fff;
+  color: #0f7f6e;
+}
+
+.dm-hint {
+  flex: 1;
+  min-width: 0;
+  font-size: 10.5px;
+  color: rgba(255, 255, 255, 0.75);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 待发送的图片/视频 */
+.dm-picked {
+  display: flex;
+  gap: 8px;
+  overflow-x: auto;
+  margin-bottom: 8px;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.dm-picked::-webkit-scrollbar {
+  display: none;
+}
+
+.dm-picked-item {
+  position: relative;
+  flex: 0 0 auto;
+  width: 56px;
+  height: 56px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: #eef2f4;
+}
+
+.dm-picked-item img,
+.dm-picked-item video {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.dm-picked-item button {
+  position: absolute;
+  right: 2px;
+  top: 2px;
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.55);
+  color: #fff;
+  font-size: 12px;
+  line-height: 18px;
+  padding: 0;
+}
+
+/* 附件按钮 */
+.dm-attach {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dm-attach button {
+  border: 1px solid #dfe8ea;
+  background: #f7fafb;
+  color: #4a5a64;
+  border-radius: 8px;
+  font-size: 11px;
+  padding: 3px 8px;
+}
+
+/* 消息少时贴到底部，多时正常从顶部滚动 */
+.dm-chat > .dm-msg:first-child,
+.dm-chat > .dm-loading:first-child {
+  margin-top: auto;
+}
+
+/* 开单入口 */
+.dm-order-btn {
+  flex: 0 0 auto;
+  border: 0;
+  border-radius: 999px;
+  background: #1fac93;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 12px;
+}
+
+/* 隐藏滚动条（聊天区、列表） */
+.dm-chat,
+.dm-list {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+.dm-chat::-webkit-scrollbar,
+.dm-list::-webkit-scrollbar {
+  width: 0;
+  height: 0;
+  display: none;
+}
+
 .dm-toast {
   position: fixed;
   left: 50%;

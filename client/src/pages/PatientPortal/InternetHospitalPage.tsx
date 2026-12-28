@@ -851,7 +851,10 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const consultSubmittingRef = useRef(false);
 
   const submitConsult = async (payload: { symptom: string; onset: string; past: string; family: string; allergy: string; appointmentDate?: string }) => {
+    /* 锁必须在任何 await 之前置位：之前放在 blockIfPortalRestricted 之后，
+       连点两次会各自穿过校验，后端就收到两次建单请求，患者端出现两条同样的咨询 */
     if (consultSubmittingRef.current) return;
+    consultSubmittingRef.current = true;
     const record: ConsultRecord = {
       id: `IH${Date.now()}`,
       service,
@@ -867,10 +870,12 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
       patientName: patient?.name || '',
       patientNo: patient?.patientNo || '',
       phone: (patient as (IhPatient & { phone?: string }) | null)?.phone || '',
-    })) return;
+    })) {
+      consultSubmittingRef.current = false;
+      return;
+    }
     /* 先建后端会话线程：账号被「永久拒诊图文咨询」时服务端返回 403，
        这里直接弹「你已被限制使用在线问诊」并中止提交，不再写入本机记录 */
-    consultSubmittingRef.current = true;
     try {
       const thread = await createConsultThread({
         patientName: patient?.name || '',
