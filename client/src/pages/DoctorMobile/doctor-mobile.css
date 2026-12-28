@@ -481,25 +481,26 @@
   box-shadow: none;
 }
 
-/* 气泡 + 撤回：撤回按钮放在气泡右侧、与气泡底部对齐 */
+/* 气泡 + 撤回：撤回按钮在气泡正下方、贴着气泡右侧（不是气泡同一行右侧） */
 .dm-msg-line {
   display: flex;
-  align-items: flex-end;
-  gap: 6px;
+  flex-direction: column;
+  align-items: flex-start;
 }
 
 .dm-msg.mine .dm-msg-line {
-  justify-content: flex-end;
+  align-items: flex-end;
 }
 
 .dm-msg-line .dm-bubble {
   min-width: 0;
+  max-width: 100%;
 }
 
-/* 自己发出的消息右侧「撤回」按钮 */
+/* 自己发出的消息：气泡下方靠右的「撤回」按钮 */
 .dm-recall {
   flex: 0 0 auto;
-  margin-bottom: 4px;
+  margin-top: 4px;
   padding: 2px 6px;
   border: 0;
   border-radius: 10px;
