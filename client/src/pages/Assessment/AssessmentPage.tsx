@@ -560,7 +560,8 @@ export const AssessmentPage: React.FC = () => {
     [submitAssessment],
   );
 
-  const staffExitUrl = staffMode && clinicRecordId ? `/clinic/record/${clinicRecordId}` : '/';
+  /* 患者自助测评退出后回互联网医院（患者挂号端），不回心理测评首页 */
+  const staffExitUrl = staffMode && clinicRecordId ? `/clinic/record/${clinicRecordId}` : '/patient';
 
   const handleBackHome = useCallback(() => {
     if (phase === 'quiz' && answers.some((a) => a !== undefined)) {
@@ -589,11 +590,11 @@ export const AssessmentPage: React.FC = () => {
           <Button
             variant="default"
             className="mt-6"
-            onClick={() => navigate('/')}
+            onClick={() => navigate(staffMode ? '/' : '/patient')}
             style={{ backgroundColor: '#2b6cb0' }}
           >
             <Home className="mr-2 h-4 w-4" />
-            返回首页
+            {staffMode ? '返回首页' : '返回互联网医院'}
           </Button>
         </div>
       </div>
@@ -621,11 +622,11 @@ export const AssessmentPage: React.FC = () => {
           <Button
             variant="default"
             className="mt-6"
-            onClick={() => navigate('/')}
+            onClick={() => navigate(staffMode ? '/' : '/patient')}
             style={{ backgroundColor: '#2b6cb0' }}
           >
             <Home className="mr-2 h-4 w-4" />
-            返回首页
+            {staffMode ? '返回首页' : '返回互联网医院'}
           </Button>
         </div>
       </div>
@@ -646,11 +647,11 @@ export const AssessmentPage: React.FC = () => {
           <Button
             variant="default"
             className="mt-6"
-            onClick={() => navigate('/')}
+            onClick={() => navigate(staffMode ? '/' : '/patient')}
             style={{ backgroundColor: '#2b6cb0' }}
           >
             <Home className="mr-2 h-4 w-4" />
-            返回首页
+            {staffMode ? '返回首页' : '返回互联网医院'}
           </Button>
         </div>
       </div>
@@ -683,11 +684,11 @@ export const AssessmentPage: React.FC = () => {
           <Button
             variant="default"
             className="mt-6"
-            onClick={() => navigate('/')}
+            onClick={() => navigate(staffMode ? '/' : '/patient')}
             style={{ backgroundColor: '#2b6cb0' }}
           >
             <Home className="mr-2 h-4 w-4" />
-            返回首页
+            {staffMode ? '返回首页' : '返回互联网医院'}
           </Button>
         </div>
       </div>
@@ -816,7 +817,7 @@ export const AssessmentPage: React.FC = () => {
             settings={settings ?? undefined}
             readOnly={infoReadOnly}
             startLabel={staffMode ? '开始评定' : '开始答题'}
-            backLabel={staffMode ? '返回病历' : '返回首页'}
+            backLabel={staffMode ? '返回病历' : '返回互联网医院'}
           />
         </>
       )}
@@ -862,9 +863,9 @@ export const AssessmentPage: React.FC = () => {
                 返回病历
               </Button>
             )}
-            <Button variant="outline" onClick={() => navigate('/')}>
+            <Button variant="outline" onClick={() => navigate(staffMode ? '/' : '/patient')}>
               <Home className="mr-1 h-4 w-4" />
-              返回首页
+              {staffMode ? '返回首页' : '返回互联网医院'}
             </Button>
           </div>
         </div>
@@ -873,9 +874,9 @@ export const AssessmentPage: React.FC = () => {
       <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>{staffMode ? '确认返回病历' : '确认返回首页'}</DialogTitle>
+            <DialogTitle>{staffMode ? '确认返回病历' : '确认返回互联网医院'}</DialogTitle>
             <DialogDescription>
-              {staffMode ? '确定要返回病历查看页吗？当前评定进度将丢失。' : '确定要返回首页吗？当前作答进度将丢失。'}
+              {staffMode ? '确定要返回病历查看页吗？当前评定进度将丢失。' : '确定要返回互联网医院吗？当前作答进度将丢失。'}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter>
@@ -896,3 +897,4 @@ export const AssessmentPage: React.FC = () => {
 };
 
 export default AssessmentPage;
+

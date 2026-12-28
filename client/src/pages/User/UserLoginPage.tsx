@@ -391,13 +391,13 @@ const UserLoginPage: React.FC = () => {
           </Tabs>
         </div>
 
-        {/* 返回首页 */}
+        {/* 返回互联网医院（患者端挂号首页），不回心理测评首页 */}
         <div className="text-center mt-6">
           <Link
-            to="/"
+            to="/patient"
             className="text-[14px] text-[#718096] hover:text-[#3182ce] transition-colors"
           >
-            ← 返回首页
+            ← 返回互联网医院
           </Link>
         </div>
       </div>
@@ -406,3 +406,4 @@ const UserLoginPage: React.FC = () => {
 };
 
 export default UserLoginPage;
+

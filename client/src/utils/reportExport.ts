@@ -9,6 +9,7 @@ import { getDoctorSignature } from './doctor-signature';
 import hospitalEmblem from '@client/src/assets/hospital/nailong-emblem.png?inline';
 import { buildTypeResult, isTypeScale } from './scale-type-report';
 import { getScaleReportTemplate } from './scale-report-template';
+import { getScaleClinicalNote } from '@client/src/data/scale-notes';
 
 /**
  * 将节点内所有 img 的 src 预加载为 data URL
@@ -747,16 +748,31 @@ export function buildReportPrintHtml(
     : resultLevel.includes('轻度') || resultLevel.includes('中度') || resultLevel.includes('临界')
     ? '#dd6b20'
     : '#38a169';
-  const resultInterpretation = (aiOverride?.interpretation || '').trim() || buildResultInterpretation(
-    scale,
-    totalScore,
-    resultLevel,
-    factorScores,
-    factorEntries,
-    resultDiagnosis,
-    missingSavedScore,
-  );
   const scoreLevels = scale.scoreRule.levels ?? [];
+  const exportLevelIdx = scoreLevels.findIndex((lv) => lv.level === resultLevel);
+  const exportClinicalNote = getScaleClinicalNote(
+    scale.key,
+    exportLevelIdx < 0 ? 0 : exportLevelIdx,
+    scoreLevels.length,
+  );
+  const resultInterpretation = (aiOverride?.interpretation || '').trim()
+    || `${exportClinicalNote?.about || ''}${buildResultInterpretation(
+      scale,
+      totalScore,
+      resultLevel,
+      factorScores,
+      factorEntries,
+      exportClinicalNote?.band || resultDiagnosis,
+      missingSavedScore,
+    )}`;
+  const exportSuggestion = (() => {
+    const note = exportClinicalNote?.advice?.trim() || '';
+    const base = (resultSuggestion || '').trim();
+    const generic = !base || base === '暂无建议' || base.includes('请结合各维度得分') || base.includes('请结合临床访谈');
+    if (note && generic) return note;
+    if (note && base && !base.includes(note)) return `${note}${base.endsWith('。') ? base : `${base}。`}`;
+    return base || note;
+  })();
 
   // EPQ 的因子表需要“原始分 + 标准分(T)”，通用 factorScores 对 EPQ 会给 0
   const epqRawScores: Record<string, number> = {};
@@ -1054,7 +1070,7 @@ export function buildReportPrintHtml(
   <table border="0" style="width:100%;border:none;border-collapse:collapse;page-break-inside:avoid;${forceAdviceBreak ? 'page-break-before:always;' : ''}"><tr><td style="border:none;padding:0;">
   <div style="margin-bottom:6px;">
     <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">专业建议</div>
-    <div style="padding:${isSds ? '8px 12px' : '12px 16px'};background:#f0fff4;border:1px solid #c6f6d5;border-radius:4px;font-size:14px;line-height:1.8;text-indent:2em;color:#22543d;">${resultSuggestion}</div>
+    <div style="padding:${isSds ? '8px 12px' : '12px 16px'};background:#f0fff4;border:1px solid #c6f6d5;border-radius:4px;font-size:14px;line-height:1.8;text-indent:2em;color:#22543d;">${exportSuggestion}</div>
   </div>
   </td></tr></table>
 

@@ -7,6 +7,7 @@ import { EMBLEM_SRC } from '@client/src/utils/hospital-assets';
 import { buildTypeResult, isTypeScale } from '@client/src/utils/scale-type-report';
 import { buildFactorLines } from '@client/src/utils/scale-factor-report';
 import { getScaleReportTemplate } from '@client/src/utils/scale-report-template';
+import { getScaleClinicalNote } from '@client/src/data/scale-notes';
 import { buildTypeRadarSvg } from '@client/src/utils/type-radar';
 
 export interface PortalReportItem {
@@ -200,6 +201,9 @@ const buildSingleScale = (options: PortalReportOptions): string => {
   })();
   const interpretation = matched?.interpretation || item.resultSuggestion || '';
   const diagnosis = item.resultDiagnosis || matched?.diagnosis || '';
+  const matchedIdx = matched ? levels.indexOf(matched) : 0;
+  const clinicalNote = getScaleClinicalNote(item.scaleKey, matchedIdx < 0 ? 0 : matchedIdx, levels.length);
+  const noteText = clinicalNote ? `${clinicalNote.about}${clinicalNote.band}` : '';
   const tpl = scale ? getScaleReportTemplate(scale) : getScaleReportTemplate({ key: item.scaleKey, category: '' });
 
   /* 类型型量表（MBTI/大五/DISC/九型/16PF/气质等）：报告只出人格类型与维度偏好，
@@ -252,21 +256,29 @@ const buildSingleScale = (options: PortalReportOptions): string => {
       rows.push(`<table class="rtable"><thead><tr><th style="width:10%">序号</th><th style="width:36%">维度</th><th style="width:18%">选择次数</th><th style="width:16%">占比</th><th style="width:20%">倾向</th></tr></thead><tbody>${dimRows.join('')}</tbody></table>`);
     }
     rows.push(sectionTitle('结果解读'));
-    rows.push(`<div class="quote">${esc(typeReport.diagnosis)}</div>`);
+    rows.push(`<div class="quote">${esc(noteText || typeReport.diagnosis)}</div>`);
+    if (noteText) {
+      rows.push(`<div class="text">${esc(typeReport.diagnosis)}</div>`);
+    }
     rows.push(sectionTitle(tpl.suggestionTitle));
-    rows.push(`<div class="quote">${esc(typeReport.suggestion)}</div>`);
+    rows.push(`<div class="quote">${esc(clinicalNote?.advice || typeReport.suggestion)}</div>`);
     return finishSingleScale(rows, item, options);
   }
   rows.push(`<table class="rtable"><thead><tr><th style="width:34%">${esc(tpl.itemLabel)}</th><th style="width:22%">${esc(tpl.totalLabel)}</th><th style="width:22%">${esc(tpl.standardLabel)}</th><th style="width:22%">${esc(tpl.levelLabel)}</th></tr></thead><tbody>`);
   rows.push(`<tr><td>${esc(tpl.resultTitle)}</td><td>${esc(raw)}</td><td>${esc(standard)}</td><td style="color:${levelColor};font-weight:700">${esc(levelName)}</td></tr>`);
   rows.push(`</tbody></table>`);
-  if (interpretation) {
+  const shownInterpretation = noteText || interpretation;
+  if (shownInterpretation) {
     rows.push(sectionTitle('结果解读'));
-    rows.push(`<div class="quote">${esc(interpretation)}</div>`);
+    rows.push(`<div class="quote">${esc(shownInterpretation)}</div>`);
   }
   if (diagnosis) {
     rows.push(sectionTitle(tpl.diagnosisTitle));
     rows.push(`<div class="quote dark">${esc(diagnosis)}</div>`);
+  }
+  if (clinicalNote?.advice) {
+    rows.push(sectionTitle(tpl.suggestionTitle));
+    rows.push(`<div class="quote">${esc(clinicalNote.advice)}</div>`);
   }
   if (scale && standard >= 0) {
     rows.push(sectionTitle('得分梯度'));
@@ -323,6 +335,10 @@ const buildCombined = (options: PortalReportOptions): string => {
     })();
     const rangeText = levels.length ? `${levels[0].min} ~ ${levels[levels.length - 1].max}` : '—';
     const interpretation = matched?.interpretation || item.resultSuggestion || '';
+    const matchedIdx2 = matched ? levels.indexOf(matched) : 0;
+    const clinicalNote2 = getScaleClinicalNote(item.scaleKey, matchedIdx2 < 0 ? 0 : matchedIdx2, levels.length);
+    const noteText2 = clinicalNote2 ? `${clinicalNote2.about}${clinicalNote2.band}` : '';
+    const shownInterpretation2 = noteText2 || interpretation;
     const part: string[] = [];
     part.push(`<div class="scale-title">${index + 1}. ${esc(item.scaleName)}</div>`);
     if (isTypeScale({ key: item.scaleKey, category: 'personality' })) {
@@ -351,9 +367,9 @@ const buildCombined = (options: PortalReportOptions): string => {
         part.push(`<table class="rtable"><thead><tr><th style="width:10%">序号</th><th style="width:36%">${esc(tplItem.factorNameLabel)}</th><th style="width:18%">选择次数</th><th style="width:16%">占比</th><th style="width:20%">倾向</th></tr></thead><tbody>${dimRows.join('')}</tbody></table>`);
       }
       part.push(`<div class="sec small">结果解读</div>`);
-      part.push(`<div class="text">${esc(typeRes.diagnosis)}</div>`);
+      part.push(`<div class="text">${esc(noteText2 || typeRes.diagnosis)}</div>`);
       part.push(`<div class="sec small">${esc(tplItem.suggestionTitle)}</div>`);
-      part.push(`<div class="text">${esc(typeRes.suggestion)}</div>`);
+      part.push(`<div class="text">${esc(clinicalNote2?.advice || typeRes.suggestion)}</div>`);
       body.push(part.join(''));
       return;
     }
@@ -366,9 +382,9 @@ const buildCombined = (options: PortalReportOptions): string => {
       levels.forEach((lv) => { ruleText.push(`${lv.min}-${lv.max} ${lv.level}`); });
       part.push(`<div class="judge">${esc(tplRow.levelLabel)}分界值参考：${esc(ruleText.join('；'))}</div>`);
     }
-    if (interpretation) {
+    if (shownInterpretation2) {
       part.push(`<div class="sec small">结果解读</div>`);
-      part.push(`<div class="text">${esc(interpretation)}</div>`);
+      part.push(`<div class="text">${esc(shownInterpretation2)}</div>`);
     }
     const factorEntries = scale?.factors ? Object.entries(scale.factors) : [];
     if (factorEntries.length) {
