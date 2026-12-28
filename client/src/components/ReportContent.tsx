@@ -3337,42 +3337,28 @@ const ReportContent: React.FC<ReportContentProps> = ({
               padding: '0 10px',
             }}
           >
-              <span style={{ fontWeight: 'bold' }}>临床分界值参考：</span>
-              <div
-                style={{
-                  display: 'flex',
-                  flexWrap: 'wrap',
-                  gap: '4px 12px',
-                  marginTop: '2px',
-                  justifyContent: 'flex-start',
-                }}
-              >
-                {getScoreGradientLevels(scale).map((l) => (
-                  <span
-                    key={l.label}
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      fontSize: '12px',
-                      whiteSpace: 'nowrap',
-                      minWidth: 'auto',
-                    }}
-                  >
-                    <span
-                      style={{
-                        display: 'inline-block',
-                        width: '10px',
-                        height: '10px',
-                        borderRadius: '50%',
-                        backgroundColor: l.color,
-                        marginRight: '5px',
-                        flexShrink: 0,
-                      }}
-                    />
-                    {l.label}（{l.min}-{l.max}分）
-                  </span>
-                ))}
-              </div>
+              <table style={{ width: '100%', borderCollapse: 'collapse', fontSize: '12px', marginTop: '4px' }}>
+                <thead>
+                  <tr>
+                    <th style={{ border: '1px solid #d9dee5', background: '#f4f5f7', padding: '4px 6px', width: '22%' }}>{reportTpl.levelLabel}</th>
+                    <th style={{ border: '1px solid #d9dee5', background: '#f4f5f7', padding: '4px 6px', width: '20%' }}>分数区间</th>
+                    <th style={{ border: '1px solid #d9dee5', background: '#f4f5f7', padding: '4px 6px' }}>该等级含义</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {(scale?.scoreRule?.levels ?? []).map((l) => {
+                    const active = l.level === safeResultLevel;
+                    const meaning = (l.diagnosis || l.interpretation || l.suggestion || '').trim();
+                    return (
+                      <tr key={`${l.level}-${l.min}`} style={active ? { background: '#fff7f7', fontWeight: 'bold' } : undefined}>
+                        <td style={{ border: '1px solid #d9dee5', padding: '4px 6px', textAlign: 'center', color: l.color || '#333' }}>{l.level}</td>
+                        <td style={{ border: '1px solid #d9dee5', padding: '4px 6px', textAlign: 'center' }}>{l.min}-{l.max}</td>
+                        <td style={{ border: '1px solid #d9dee5', padding: '4px 6px', textAlign: 'left' }}>{meaning || '—'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           </div>
       )}

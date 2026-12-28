@@ -271,11 +271,15 @@ const buildSingleScale = (options: PortalReportOptions): string => {
   if (scale && standard >= 0) {
     rows.push(sectionTitle('得分梯度'));
     rows.push(`<div class="gauge">${gaugeSvg(standard, levelName, levelColor)}</div>`);
-    const levelItems: string[] = [];
-    levels.forEach((lv) => {
-      levelItems.push(`<span><i style="background:${lv.color || '#999'}"></i>${esc(lv.level)}（${lv.min}-${lv.max}分）</span>`);
-    });
-    if (levelItems.length) rows.push(`<div class="legend"><span class="legend-label">${esc(tpl.levelLabel)}分界值参考：</span>${levelItems.join('')}</div>`);
+    if (levels.length) {
+      rows.push(sectionTitle(`${tpl.levelLabel}分级说明`));
+      const lvRows = levels.map((lv) => {
+        const active = lv.level === levelName;
+        const meaning = String(lv.diagnosis || lv.interpretation || lv.suggestion || '').trim();
+        return `<tr${active ? ' style="background:#fff7f7;font-weight:700"' : ''}><td style="color:${lv.color || '#333'}">${esc(lv.level)}</td><td>${lv.min}-${lv.max}</td><td style="text-align:left">${esc(meaning || '—')}</td></tr>`;
+      });
+      rows.push(`<table class="rtable"><thead><tr><th style="width:22%">${esc(tpl.levelLabel)}</th><th style="width:18%">分数区间</th><th style="width:60%">该等级含义</th></tr></thead><tbody>${lvRows.join('')}</tbody></table>`);
+    }
   }
   const factorLines = buildFactorLines(scale as Parameters<typeof buildFactorLines>[0], factorScoresFromAnswers);
   if (factorLines.length) {
