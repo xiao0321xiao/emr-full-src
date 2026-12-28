@@ -2923,6 +2923,14 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             </ul>
           </div>
 
+          {consultSuspend.suspended ? (
+            <div className="mx-3 mt-2 bg-white px-3 py-4" style={{ borderRadius: 6 }}>
+              <div style={{ fontSize: 15, fontWeight: 600, color: '#8a94a6' }}>{doctorDept}</div>
+              <div className="mt-1.5" style={{ fontSize: 13, color: '#b45309', lineHeight: 1.7 }}>
+                图文咨询暂停中{consultSuspend.reason ? `（${consultSuspend.reason}）` : ''}，暂不开放在线预约，请留意开诊通知。
+              </div>
+            </div>
+          ) : (
           <div className="mx-3 mt-2 bg-white px-3 py-3" style={{ borderRadius: 6 }}>
             <div className="flex items-center justify-between">
               <span style={{ fontSize: 16, fontWeight: 600, color: '#1a1a1a' }}>{doctorDept}</span>
@@ -2970,6 +2978,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
               </>
             )}
           </div>
+          )}
 
           <div className="px-3 pb-2 pt-4" style={{ fontSize: 19, fontWeight: 700, color: '#1a1a1a' }}>医生简介</div>
           <p className="px-3" style={{ fontSize: 14, lineHeight: 1.95, color: '#333' }}>
