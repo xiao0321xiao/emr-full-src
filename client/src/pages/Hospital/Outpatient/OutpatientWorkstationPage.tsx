@@ -45,6 +45,7 @@ import { createHospitalCertificate, adminListClinicRecords } from '@client/src/a
 import { createPrescription, sendPrescriptionsToPayment } from '@client/src/api/his';
 import { DRUG_SPEC_LIST } from '@client/src/data/drugs';
 import { formatIsoDateTimeFull } from '@client/src/utils/format-cn-datetime';
+import { consultQuota } from '@client/src/utils/consultQuota';
 import ConsultOrderComposer from './ConsultOrderComposer';
 import { ExamReportDialog, type ExamReportData } from '@client/src/components/ExamReportSheet';
 
@@ -127,6 +128,8 @@ export default function OutpatientWorkstationPage() {
   const [threads, setThreads] = useState<ConsultThread[]>([]);
   const [threadLoading, setThreadLoading] = useState(false);
   const [activeThread, setActiveThread] = useState<ConsultThread | null>(null);
+  /* 患者剩余可发送条数（默认 20 条，赠送后提高），列表与会话头部都显示 */
+  const activeQuota = useMemo(() => consultQuota(activeThread), [activeThread]);
   const [chatInput, setChatInput] = useState('');
   const [chatPreview, setChatPreview] = useState('');
   const [chatImages, setChatImages] = useState<string[]>([]);
@@ -1030,7 +1033,10 @@ export default function OutpatientWorkstationPage() {
                         <span className="ml-2 text-[12.5px] font-normal text-slate-500">{activeThread.patientNo || ''}</span>
                       </div>
                       <div className="mt-0.5 text-[12px] text-slate-500">
-                        {activeThread.subject || '图文咨询'} · {activeThread.dept || '精神病学科'} · {formatTime(activeThread.createdAt)}
+                        {activeThread.subject || '图文咨询'} · {activeThread.dept || '精神病学科'} · {formatTime(activeThread.createdAt)} ·{' '}
+                        <span className={activeQuota.remain <= 3 ? 'font-medium text-rose-600' : 'font-medium text-teal-700'}>
+                          患者剩余 {activeQuota.remain} 条对话次数（已发 {activeQuota.sent}/{activeQuota.limit}）
+                        </span>
                       </div>
                     </div>
                     <div className="flex shrink-0 items-center gap-2">

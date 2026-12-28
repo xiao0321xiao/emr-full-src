@@ -14,6 +14,7 @@ import {
 } from '@client/src/api/portalConsult';
 import './doctor-mobile.css';
 import ConsultOrderComposer, { type OrderKind } from '@client/src/pages/Hospital/Outpatient/ConsultOrderComposer';
+import { consultQuota } from '@client/src/utils/consultQuota';
 import { submitConsultOrder } from './consultOrder';
 
 /* 登录态：工号 + 密码（记住密码时保存），工号姓名科室来自 /api/his/auth/login */
@@ -219,6 +220,8 @@ export default function DoctorConsultMobilePage() {
   const videoInputRef = useRef<HTMLInputElement | null>(null);
   const activeId = searchParams.get('thread') || '';
   const doctorName = String(user?.realName || '').trim();
+  /* 患者剩余可发送条数（默认 20 条，医生赠送后提高） */
+  const quota = consultQuota(active);
 
   const showToast = useCallback((text: string) => {
     setToast(text);
@@ -768,6 +771,11 @@ export default function DoctorConsultMobilePage() {
               >
                 拒诊
               </button>
+            </div>
+
+            <div className={`dm-quota${quota.remain <= 3 ? ' low' : ''}`}>
+              患者剩余 <b>{quota.remain}</b> 条对话次数（已发 {quota.sent}/{quota.limit}
+              {quota.sent >= quota.limit ? '，已达上限，可赠送次数' : ''}）
             </div>
 
             <div className="dm-chat" ref={chatRef}>
