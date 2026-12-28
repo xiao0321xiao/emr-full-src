@@ -827,7 +827,10 @@ function canvasOutpatientCertificateHtml(info: PatientInfo, department: string, 
   );
   return (
     canvasHeader('门诊疾病诊断证明书') +
-    `<p style="margin:12px 0 0;font-size:15px;line-height:2.0;">兹证明　${escapeHtml(info.name || '')}　性别　${escapeHtml(info.gender || '')}　年龄　${escapeHtml(info.age || '')}　身份证号：${escapeHtml(idCard)}　就诊号：${escapeHtml(info.outpatientNo || info.outpatientNos?.[0] || primaryNo)}　在本院　${deptToken}　住院（门诊）诊治。</p>` +
+    `<p style="margin:12px 0 0;font-size:15px;line-height:2.0;">兹证明　${escapeHtml(info.name || '')}　性别　${escapeHtml(info.gender || '')}　年龄　${escapeHtml(info.age || '')}　身份证号：${escapeHtml(idCard)}　就诊号：${escapeHtml(info.outpatientNo || info.outpatientNos?.[0] || primaryNo)}</p>` +
+    /* “在本院＿住院（门诊）诊治”整句单独成行：科室元素框和后半句固定在同一行，
+       不会出现提示字被折成两半、后半句被顶到下一行的情况 */
+    `<p style="margin:0;font-size:15px;line-height:2.0;">在本院　${deptToken}　住院（门诊）诊治。</p>` +
     `<p style="margin:0 0 4px;font-size:15px;line-height:2.0;">临床诊断：${escapeHtml(info.diagnosis || '')}</p>` +
     `<p style="margin:0 0 4px;font-size:15px;line-height:2.0;text-indent:2em;">&nbsp;</p>` +
     `<p style="margin:0 0 4px;font-size:15px;line-height:2.0;">处理意见：</p>` +
