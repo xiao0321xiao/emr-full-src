@@ -1291,10 +1291,10 @@ export default function OutpatientWorkstationPage() {
             {activeThread && (
               <aside className="hidden w-[272px] shrink-0 flex-col overflow-hidden border-l border-slate-200 bg-[#f8fafb] xl:flex">
                 <div className="border-b border-slate-200 px-3 py-2.5 text-[13px] font-semibold text-slate-800">患者档案 · {activeThread.patientName || '患者'}</div>
-                <div className="hide-scrollbar flex-1 space-y-3 overflow-y-auto px-3 py-3 text-[12.5px] leading-[1.7] text-slate-600">
+                <div className="hide-scrollbar min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain px-3 py-3 text-[12.5px] leading-[1.7] text-slate-600">
                   <div>
                     <div className="mb-1 font-medium text-slate-700">历史咨询记录（{threads.filter((item) => item.patientName === activeThread.patientName).length}）</div>
-                    {threads.filter((item) => item.patientName === activeThread.patientName).slice(0, 6).map((item) => (
+                    {threads.filter((item) => item.patientName === activeThread.patientName).map((item) => (
                       <button
                         key={`side-thread-${item.id}`}
                         type="button"

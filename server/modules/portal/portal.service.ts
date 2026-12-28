@@ -62,6 +62,8 @@ export interface PortalConsultThread {
 
 const STORAGE_KEY = 'portal_service_requests';
 const CONSULT_KEY = 'portal_consult_threads';
+/* 图文咨询建单互斥链：进程内串行化 createConsult，避免并发重复建单 */
+let consultCreateChain: Promise<unknown> = Promise.resolve();
 const SERVICE_STATUS_KEY = 'portal_service_status';
 
 const PORTAL_NOTIFY_ACCOUNT_KEY = 'patient_portal_accounts';
@@ -649,6 +651,31 @@ export class PortalService {
     subject?: string;
     symptom?: string;
   }): Promise<PortalConsultThread> {
+    /* 建单串行化：连点/重试是两个并发请求，各自读到「没有重复单」就会各建一条，
+       患者端因此出现两个一样的对话窗口。用一条 promise 链把建单排队。 */
+    const prior = consultCreateChain;
+    let release: () => void = () => {};
+    consultCreateChain = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    try {
+      await prior;
+      return await this.createConsultInner(dto);
+    } finally {
+      release();
+    }
+  }
+
+  private async createConsultInner(dto: {
+    patientName?: string;
+    patientNo?: string;
+    phone?: string;
+    dept?: string;
+    service?: string;
+    doctorName?: string;
+    subject?: string;
+    symptom?: string;
+  }): Promise<PortalConsultThread> {
     await this.assertNotSuspended();
     await this.assertConsultAllowed(dto);
     const list = await this.readStore<PortalConsultThread>(CONSULT_KEY);
@@ -656,12 +683,17 @@ export class PortalService {
     {
       const no0 = String(dto.patientNo || '').trim().toUpperCase();
       const nm0 = String(dto.patientName || '').trim().replace(/\s+/g, '');
+      const dept0 = String(dto.dept || '').trim();
+      const doc0 = String(dto.doctorName || '').trim();
       const dup = list.find((item) => {
         const st = String((item as any).status || '');
         if (!st || st === '已拒诊' || st === '已结束' || st === '已关闭') return false;
         const sameNo = no0 && String(item.patientNo || '').trim().toUpperCase() === no0;
         const sameName = nm0 && String(item.patientName || '').trim().replace(/\s+/g, '') === nm0;
         if (!sameNo && !sameName) return false;
+        /* 科室和医生也要一致：患者换科室/换医生属于新的申请 */
+        if (dept0 && String(item.dept || '').trim() && dept0 !== String(item.dept || '').trim()) return false;
+        if (doc0 && String(item.doctorName || '').trim() && doc0 !== String(item.doctorName || '').trim()) return false;
         const at = new Date(String(item.createdAt || '')).getTime();
         return Number.isFinite(at) && Date.now() - at < 10 * 60 * 1000;
       });
