@@ -17,8 +17,6 @@ import { submitConsultOrder } from './consultOrder';
 /* 登录态：工号 + 密码（记住密码时保存），工号姓名科室来自 /api/his/auth/login */
 const SESSION_KEY = 'doctor_mobile_session_v2';
 const REFRESH_MS = 12000;
-/* 闲置多久自动退出登录（默认 30 分钟） */
-const IDLE_LOGOUT_MS = 30 * 60 * 1000;
 const MAX_IMAGES = 9;
 const MAX_VIDEOS = 3;
 
@@ -172,7 +170,6 @@ export default function DoctorConsultMobilePage() {
   const [user, setUser] = useState<HisUser | null>(null);
   const [loginForm, setLoginForm] = useState<LoginForm>({ employeeNo: '', password: '', remember: true });
   const [loginError, setLoginError] = useState('');
-  const [idleTip, setIdleTip] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
 
   const [threads, setThreads] = useState<ConsultThread[]>([]);
@@ -261,23 +258,18 @@ export default function DoctorConsultMobilePage() {
     }
   };
 
-  const logout = useCallback(
-    (reason?: string) => {
-      writeSession(null);
-      try {
-        localStorage.removeItem('doctor_mobile_user');
-      } catch {
-        /* ignore */
-      }
-      setUser(null);
-      setThreads([]);
-      setActive(null);
-      setSearchParams(new URLSearchParams());
-      setIdleTip(reason || '');
-      if (reason) showToast(reason);
-    },
-    [setSearchParams, showToast],
-  );
+  const logout = useCallback(() => {
+    writeSession(null);
+    try {
+      localStorage.removeItem('doctor_mobile_user');
+    } catch {
+      /* ignore */
+    }
+    setUser(null);
+    setThreads([]);
+    setActive(null);
+    setSearchParams(new URLSearchParams());
+  }, [setSearchParams]);
 
   const loadList = useCallback(async () => {
     try {
@@ -317,25 +309,6 @@ export default function DoctorConsultMobilePage() {
     void loadDetail(activeId);
   }, [activeId, loadDetail, user]);
 
-  /* 闲置自动退出：手机借给别人/放在台面上也不会一直挂在已登录状态 */
-  useEffect(() => {
-    if (!user) return;
-    let lastActive = Date.now();
-    const touch = () => {
-      lastActive = Date.now();
-    };
-    const events: Array<keyof WindowEventMap> = ['pointerdown', 'keydown', 'touchstart', 'scroll'];
-    events.forEach((name) => window.addEventListener(name, touch, { passive: true }));
-    const timer = window.setInterval(() => {
-      if (Date.now() - lastActive >= IDLE_LOGOUT_MS) {
-        logout(`超过 ${Math.round(IDLE_LOGOUT_MS / 60000)} 分钟未操作，已自动退出，请重新登录`);
-      }
-    }, 20000);
-    return () => {
-      events.forEach((name) => window.removeEventListener(name, touch));
-      window.clearInterval(timer);
-    };
-  }, [user, logout]);
 
   useEffect(() => {
     if (!user) return undefined;
@@ -521,7 +494,6 @@ export default function DoctorConsultMobilePage() {
                 />
                 <span>记住工号和密码，下次自动登录</span>
               </label>
-              {idleTip && !loginError && <div className="dm-login-note">{idleTip}</div>}
               {loginError && <div className="dm-login-error">{loginError}</div>}
               <button type="button" className="dm-login-btn" disabled={loggingIn} onClick={() => void submitLogin()}>
                 {loggingIn ? '登录中…' : '登录'}
