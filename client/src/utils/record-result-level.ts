@@ -39,8 +39,28 @@ export function resolveRecordResult(record: {
   }
   try {
     const result = calculateScore(scale, record.answers, record.gender || '');
+    let level = (result.resultLevel || fallback || '—').trim();
+    /* 有些人格/多维度量表只给了「人格分析完成」这类中性结论，
+       列表上等于没结果，这里用最突出的两个因子补成可读结论。 */
+    if (/分析完成$/.test(level) || level === '') {
+      const top = Object.entries(result.factorScores || {})
+        .filter(([, v]) => typeof v === 'number')
+        .sort((a, b) => (b[1] as number) - (a[1] as number))
+        .slice(0, 2)
+        .map(([k]) => {
+          const alias = Object.keys(scale.factors || {}).find(
+            (name) => name.toUpperCase().startsWith(String(k).toUpperCase()) && String(k).length <= 2,
+          );
+          const label = alias || k;
+          return String(label).replace(/^[A-Za-z][A-Za-z-]*/, '').trim() || String(k);
+        });
+      if (top.length) {
+        const short = scale.name.replace(/[（(][^）)]*[）)]/g, '').replace(/(自评|他评|量表|问卷|测验|测试)/g, '').trim();
+        level = `${short}：${top.join('、')}较突出`;
+      }
+    }
     return {
-      level: (result.resultLevel || fallback || '—').trim(),
+      level,
       diagnosis: result.resultDiagnosis,
       suggestion: result.resultSuggestion,
     };
