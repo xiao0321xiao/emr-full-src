@@ -7,6 +7,7 @@ import {
   getDoctorNotifyEmail,
   grantConsultMessages,
   listConsultThreads,
+  recallConsultMessage,
   rejectConsultThread,
   sendConsultMessage,
   type ConsultMessage,
@@ -512,6 +513,19 @@ export default function DoctorConsultMobilePage() {
     }
   };
 
+  /* 撤回自己发出的消息（与电脑端同一接口，患者端同步显示“医生撤回了一条消息”） */
+  const recallMsg = async (msgId: string) => {
+    if (!active) return;
+    try {
+      const updated = await recallConsultMessage(active.id, msgId);
+      if (updated) setActive(updated);
+      showToast('已撤回');
+      void loadList();
+    } catch {
+      showToast('撤回失败，请稍后重试');
+    }
+  };
+
   /* 拒诊：置为已拒诊、退号退费并邮件告知患者（与电脑端同一接口） */
   const submitReject = async () => {
     if (!active) return;
@@ -789,7 +803,7 @@ export default function DoctorConsultMobilePage() {
                         {mine ? msg.senderName || '医生' : msg.senderName || active?.patientName || '患者'} ·{' '}
                         {formatTime(msg.at)}
                       </div>
-                      <div className="dm-bubble">
+                      <div className={`dm-bubble${(msg as { recalled?: boolean }).recalled ? ' recalled' : ''}`}>
                         {msg.text}
                         {msg.images?.length ? (
                           <div className="dm-imgs">
@@ -816,6 +830,15 @@ export default function DoctorConsultMobilePage() {
                           </div>
                         )}
                       </div>
+                      {mine && !(msg as { recalled?: boolean }).recalled ? (
+                        <button
+                          type="button"
+                          className="dm-recall"
+                          onClick={() => void recallMsg(msg.id)}
+                        >
+                          撤回
+                        </button>
+                      ) : null}
                     </div>
                   </div>
                 );
