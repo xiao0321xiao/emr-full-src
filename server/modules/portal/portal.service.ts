@@ -62,6 +62,7 @@ export interface PortalConsultThread {
 
 const STORAGE_KEY = 'portal_service_requests';
 const CONSULT_KEY = 'portal_consult_threads';
+const SERVICE_STATUS_KEY = 'portal_service_status';
 
 const PORTAL_NOTIFY_ACCOUNT_KEY = 'patient_portal_accounts';
 /** 最近一次「医生回复邮件」发送结果，按患者归档，供门诊工作站展示 */
@@ -432,6 +433,32 @@ export class PortalService {
     return all.find((item) => String(item.id) === String(id)) || null;
   }
 
+  /* ---------------- 全科停诊开关（停诊期间患者端不可预约、不可发起图文咨询） ---------------- */
+  async getServiceStatus(): Promise<{ suspended: boolean; reason: string; updatedAt: string; updatedBy: string }> {
+    const rows = await this.readStore<Record<string, unknown>>(SERVICE_STATUS_KEY);
+    const row = Array.isArray(rows) ? rows[0] : null;
+    return Object.assign({ suspended: false, reason: '', updatedAt: '', updatedBy: '' }, row || {});
+  }
+
+  async setServiceStatus(dto: { suspended?: boolean; reason?: string; updatedBy?: string }) {
+    const next = Object.assign({}, await this.getServiceStatus(), {
+      suspended: !!dto?.suspended,
+      reason: String(dto?.reason || '').trim(),
+      updatedBy: String(dto?.updatedBy || ''),
+      updatedAt: new Date().toISOString(),
+    });
+    await this.writeStore(SERVICE_STATUS_KEY, [next]);
+    return next;
+  }
+
+  /** 停诊校验：患者端提交图文咨询前拦截 */
+  private async assertNotSuspended(): Promise<void> {
+    const status = await this.getServiceStatus();
+    if (!status.suspended) return;
+    const why = String(status.reason || '').trim();
+    throw new ForbiddenException(`当前全院停诊中，暂不受理图文咨询${why ? '（' + why + '）' : ''}，请留意医院后续开诊通知`);
+  }
+
   /** 患者端提交前自查：该账号是否被永久拒诊（图文咨询 / 挂号） */
   async getRestriction(query: {
     patientName?: string;
@@ -532,6 +559,7 @@ export class PortalService {
     subject?: string;
     symptom?: string;
   }): Promise<PortalConsultThread> {
+    await this.assertNotSuspended();
     await this.assertConsultAllowed(dto);
     const list = await this.readStore<PortalConsultThread>(CONSULT_KEY);
     /* 防重复建单：同一患者 10 分钟内未结束的会话直接复用，避免同一申请出现两个对话窗口 */

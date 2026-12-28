@@ -17,11 +17,16 @@ import {
   Video,
   X,
   ChevronLeft,
+  Power,
 } from 'lucide-react';
 import {
   listPortalServiceRequests,
   replyPortalServiceRequest,
+  getPortalServiceStatus,
+  setPortalServiceStatus,
+  portalErrorMessage,
   type PortalServiceRequestRecord,
+  type PortalServiceStatus,
 } from '@client/src/api/patientPortal';
 import PortalConfigPage from '@client/src/pages/Hospital/Appointment/PortalConfigPage';
 import { portalFieldLabel } from '@client/src/utils/portal-field-labels';
@@ -500,6 +505,33 @@ export default function OutpatientWorkstationPage() {
   /* 已拒诊：患者端会话已结束（患者不能再发），医生仍可继续发送说明 */
   const threadClosed = /已拒诊/.test(String(activeThread?.status || ''));
 
+  /* 全科停诊：停诊后患者端不能再发图文咨询、不能再预约挂号 */
+  const [suspendStatus, setSuspendStatus] = useState<PortalServiceStatus>({ suspended: false, reason: '' });
+  const [suspendOpen, setSuspendOpen] = useState(false);
+  const [suspendReason, setSuspendReason] = useState('');
+  const [suspendSaving, setSuspendSaving] = useState(false);
+  useEffect(() => {
+    let cancelled = false;
+    getPortalServiceStatus()
+      .then((res) => { if (!cancelled) { setSuspendStatus(res); setSuspendReason(res.reason || ''); } })
+      .catch(() => { /* 取不到按开诊处理 */ });
+    return () => { cancelled = true; };
+  }, []);
+  const saveSuspend = async (suspended: boolean) => {
+    setSuspendSaving(true);
+    try {
+      const next = await setPortalServiceStatus({ suspended, reason: suspendReason.trim(), updatedBy: '门诊工作站' });
+      setSuspendStatus(next);
+      setSuspendReason(next.reason || '');
+      setSuspendOpen(false);
+      toast.success(suspended ? '已设置全院停诊：患者端不可预约、不可发图文咨询' : '已恢复开诊：患者端可正常预约与图文咨询');
+    } catch (error) {
+      toast.error(`保存失败：${portalErrorMessage(error, '请稍后重试')}`);
+    } finally {
+      setSuspendSaving(false);
+    }
+  };
+
   const sendChatReply = async () => {
     if (!activeThread) return;
     const text = chatInput.trim();
@@ -908,7 +940,28 @@ export default function OutpatientWorkstationPage() {
         )}
 
         {tab === 'chat' && (
-          <div className="flex h-[calc(100vh-150px)] min-h-[520px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
+          <>
+          <div className={`mb-3 flex flex-wrap items-center justify-between gap-2 rounded-xl border px-3 py-2 ${suspendStatus.suspended ? 'border-rose-200 bg-rose-50' : 'border-slate-200 bg-white'}`}>
+            <div className="flex min-w-0 items-center gap-2 text-[13px]">
+              <span className={`shrink-0 rounded-full px-2 py-[1px] text-[11.5px] ${suspendStatus.suspended ? 'bg-rose-600 text-white' : 'bg-emerald-50 text-emerald-700'}`}>
+                {suspendStatus.suspended ? '全院停诊中' : '正常开诊'}
+              </span>
+              <span className="min-w-0 truncate text-slate-600">
+                {suspendStatus.suspended
+                  ? `患者端已不可预约、不可发起图文咨询${suspendStatus.reason ? `（${suspendStatus.reason}）` : ''}${suspendStatus.updatedAt ? ` · ${formatTime(suspendStatus.updatedAt)}` : ''}`
+                  : '患者端可正常预约挂号、发起图文咨询'}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={() => { setSuspendReason(suspendStatus.reason || ''); setSuspendOpen(true); }}
+              className={`flex shrink-0 items-center gap-1 rounded-lg border px-3 text-[12.5px] ${suspendStatus.suspended ? 'border-emerald-300 text-emerald-700 hover:border-emerald-500 hover:bg-emerald-50' : 'border-rose-300 text-rose-600 hover:border-rose-500 hover:bg-rose-50'}`}
+              style={{ height: 30 }}
+            >
+              <Power className="h-3.5 w-3.5" />{suspendStatus.suspended ? '恢复开诊' : '全科停诊'}
+            </button>
+          </div>
+          <div className="flex h-[calc(100vh-190px)] min-h-[520px] overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
             <aside
               className="flex shrink-0 flex-col overflow-hidden border-r border-slate-200"
               style={{ width: 208, minWidth: 208, maxWidth: 208 }}
@@ -1272,7 +1325,45 @@ export default function OutpatientWorkstationPage() {
               </aside>
             )}
           </div>
+          </>
         )}
+
+        {suspendOpen ? (
+          <div className="fixed inset-0 z-[9998] flex items-center justify-center bg-black/40 px-4">
+            <div className="w-full max-w-md rounded-2xl bg-white p-5 shadow-xl">
+              <div className="flex items-center justify-between">
+                <div className="text-[15.5px] font-semibold text-slate-800">{suspendStatus.suspended ? '恢复开诊' : '全科停诊'}</div>
+                <button type="button" onClick={() => setSuspendOpen(false)} className="text-slate-400 hover:text-slate-600"><X className="h-4 w-4" /></button>
+              </div>
+              <div className="mt-2 rounded-lg bg-amber-50 px-3 py-2 text-[12.5px] leading-[1.7] text-amber-800">
+                {suspendStatus.suspended
+                  ? '恢复后患者端立即可预约挂号、发起图文咨询。'
+                  : '停诊后患者端所有页面显示「停诊中 / 不可预约」，不能再提交图文咨询与预约挂号；院内门诊工作台、收费、文书等不受影响。'}
+              </div>
+              <div className="mt-3">
+                <div className="mb-1 text-[12.5px] text-slate-600">停诊原因（患者端会看到）</div>
+                <textarea
+                  value={suspendReason}
+                  onChange={(event) => setSuspendReason(event.target.value)}
+                  rows={3}
+                  placeholder="例如：全院设备检修，12月28日全天停诊，请留意开诊通知"
+                  className="w-full rounded-lg border border-slate-200 px-3 py-2 text-[13px] outline-none focus:border-teal-500"
+                />
+              </div>
+              <div className="mt-4 flex justify-end gap-2">
+                <button type="button" onClick={() => setSuspendOpen(false)} className="rounded-lg border border-slate-300 px-3 py-1.5 text-[13px] text-slate-600 hover:border-slate-400">取消</button>
+                <button
+                  type="button"
+                  disabled={suspendSaving}
+                  onClick={() => void saveSuspend(!suspendStatus.suspended)}
+                  className={`rounded-lg px-4 py-1.5 text-[13px] text-white disabled:opacity-60 ${suspendStatus.suspended ? 'bg-emerald-600 hover:bg-emerald-700' : 'bg-rose-600 hover:bg-rose-700'}`}
+                >
+                  {suspendSaving ? '保存中…' : suspendStatus.suspended ? '确认恢复开诊' : '确认全院停诊'}
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         {chatPreview ? (
           <div className="fixed inset-0 z-[80] flex items-center justify-center bg-black/85 p-4" onClick={() => setChatPreview('')}>

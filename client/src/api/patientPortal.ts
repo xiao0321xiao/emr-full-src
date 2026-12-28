@@ -209,3 +209,28 @@ if (!(http as unknown as { __portalDisabledHooked?: boolean }).__portalDisabledH
     },
   );
 }
+
+/* ---------------- 全科停诊开关（停诊期间患者端不可预约、不可发起图文咨询） ---------------- */
+export interface PortalServiceStatus {
+  suspended: boolean;
+  reason: string;
+  updatedAt?: string;
+  updatedBy?: string;
+}
+
+export async function getPortalServiceStatus(): Promise<PortalServiceStatus> {
+  try {
+    const res = await http.get('/api/portal/service-status');
+    const data = (res.data || {}) as PortalServiceStatus;
+    return { suspended: !!data.suspended, reason: String(data.reason || ''), updatedAt: data.updatedAt, updatedBy: data.updatedBy };
+  } catch {
+    /* 取不到状态时按「正常开诊」处理，避免误拦患者 */
+    return { suspended: false, reason: '' };
+  }
+}
+
+export async function setPortalServiceStatus(payload: { suspended: boolean; reason?: string; updatedBy?: string }): Promise<PortalServiceStatus> {
+  const res = await http.post('/api/portal/service-status', payload);
+  return res.data as PortalServiceStatus;
+}
+
