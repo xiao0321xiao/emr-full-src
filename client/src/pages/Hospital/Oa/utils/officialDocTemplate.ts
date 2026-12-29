@@ -10,6 +10,16 @@
 //  · 页码：4 号宋体，数字左右各一条一字线，上距版心下边缘 7mm，单页码居右空一字、双页码居左空一字
 import stampPng from '@client/src/assets/hospital/hospital-stamp.png';
 import healthCommissionStampPng from '@client/src/assets/hospital/health-commission-stamp.png';
+import educationStampPng from '@client/src/assets/hospital/stamp-education.png';
+import governmentStampPng from '@client/src/assets/hospital/stamp-government.png';
+import policeStampPng from '@client/src/assets/hospital/stamp-police.png';
+import financeStampPng from '@client/src/assets/hospital/stamp-finance.png';
+import hrssStampPng from '@client/src/assets/hospital/stamp-hrss.png';
+import healthcareStampPng from '@client/src/assets/hospital/stamp-healthcare.png';
+import marketStampPng from '@client/src/assets/hospital/stamp-market.png';
+import civilStampPng from '@client/src/assets/hospital/stamp-civil.png';
+import agricultureStampPng from '@client/src/assets/hospital/stamp-agriculture.png';
+import housingStampPng from '@client/src/assets/hospital/stamp-housing.png';
 import { esc, HOSPITAL_NAME_CN, HOSPITAL_NAME_EN } from './contractTemplate';
 
 /** 公文数据模型 */
@@ -88,17 +98,88 @@ const LETTER_RULE_H = 2; // 双线总高（含上下两条线）
 const LETTER_BOTTOM_GAP = 20; // 第二条红线距下页边
 
 /**
- * 联合行文时各机关用自己的印章：名称命中「卫生健康委员会／卫健委」用卫健委章，其余回退医院章。
+ * 联合行文／单一机关行文时自动匹配印章：
+ * 先命中预置公章（卫健委、教育局、人民政府、公安局…），未命中但名称像机关（局／委／政府等）
+ * 时按同一版式实时生成矢量章，保证「选哪个单位就盖哪个单位的章」。
  * stampResolver 由文档构建入口注入，用于 Word 导出时改写为绝对 URL。
  */
+const SEAL_NUMBER = '2020012220241002';
+
 const JOINT_STAMP_RULES: { match: RegExp; src: string }[] = [
-  { match: /卫生(健康)?委员会|卫健委/, src: healthCommissionStampPng },
+  { match: /卫生(健康)?委员会|卫健委|卫生健康局/, src: healthCommissionStampPng },
+  { match: /教育(局|委员会|体育局)/, src: educationStampPng },
+  { match: /人民政府|政府办公室/, src: governmentStampPng },
+  { match: /公安(局|厅|分局)/, src: policeStampPng },
+  { match: /财政(局|厅|委员会)/, src: financeStampPng },
+  { match: /人力资源|社会保障/, src: hrssStampPng },
+  { match: /医疗保障局|医保局/, src: healthcareStampPng },
+  { match: /市场监督管理|工商行政管理|食品药品监督/, src: marketStampPng },
+  { match: /民政(局|厅|委员会)/, src: civilStampPng },
+  { match: /农业农村|农业(局|厅|委员会)/, src: agricultureStampPng },
+  { match: /住房和城乡建设|住建(局|厅)/, src: housingStampPng },
   { match: /医院|卫生院|保健院|卫生服务中心/, src: stampPng },
 ];
-/** 未命中规则的机关返回 fallback（可为 null，表示该机关不盖章，避免盖错章） */
+
+const SEAL_MARK = /局|委员会|人民政府|政府|办公室|厅|中心|大学|学院|协会|公司/;
+
+/** 按同一版式实时生成机关印章（无预置图时兜底），返回 data URI */
+function sealSvgDataUri(name: string): string {
+  const raw = String(name || '').trim();
+  const chars = Array.from(raw);
+  const n = chars.length;
+  const S = 600;
+  const cx = S / 2;
+  const cy = S / 2;
+  const RED = '#FE3838';
+  const rCn = 180;
+  const span = Math.min(250, 22 * Math.max(1, n - 1));
+  const step = n > 1 ? span / (n - 1) : 0;
+  const cnSize = Math.max(20, Math.min(56, (2 * Math.PI * rCn * (span / 360)) / Math.max(n, 1) * 0.92));
+  const parts: string[] = [];
+  parts.push(`<circle cx="${cx}" cy="${cy}" r="291" fill="none" stroke="${RED}" stroke-width="17"/>`);
+  parts.push(`<circle cx="${cx}" cy="${cy}" r="226" fill="none" stroke="${RED}" stroke-width="9"/>`);
+  const star: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const rr = i % 2 === 0 ? 86 : 34;
+    const a = ((-90 + i * 36) * Math.PI) / 180;
+    star.push(`${(cx + rr * Math.cos(a)).toFixed(1)},${(cy + rr * Math.sin(a)).toFixed(1)}`);
+  }
+  parts.push(`<polygon points="${star.join(' ')}" fill="${RED}"/>`);
+  chars.forEach((ch, i) => {
+    const ang = -span / 2 + i * step;
+    parts.push(
+      `<text x="${cx}" y="${cy - rCn}" transform="rotate(${ang.toFixed(2)} ${cx} ${cy})" ` +
+        `font-family="SimSun,serif" font-size="${cnSize.toFixed(1)}" fill="${RED}" ` +
+        `text-anchor="middle" dominant-baseline="central">${ch.replace(/[<&>]/g, '')}</text>`,
+    );
+  });
+  const num = Array.from(SEAL_NUMBER);
+  const numR = 260;
+  const numSpan = 70;
+  const numStep = numSpan / Math.max(1, num.length - 1);
+  num.forEach((ch, i) => {
+    const ang = 180 + numSpan / 2 - i * numStep;
+    const rad = (ang * Math.PI) / 180;
+    parts.push(
+      `<text x="${cx}" y="${cy - numR}" transform="rotate(${(180 - ang).toFixed(2)} ${cx} ${cy})" ` +
+        `font-family="SimSun,serif" font-size="23" fill="${RED}" text-anchor="middle" ` +
+        `dominant-baseline="central">${ch}</text>`,
+    );
+  });
+  const svg =
+    `<svg xmlns="http://www.w3.org/2000/svg" width="${S}" height="${S}" viewBox="0 0 ${S} ${S}">` +
+    parts.join('') +
+    '</svg>';
+  return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+}
+
+/** 未命中预置时：像机关就实时生成；否则回退 fallback（可为 null，避免盖错章） */
 function stampForIssuer(name: string, fallback: string | null): string | null {
-  const hit = JOINT_STAMP_RULES.find((r) => r.match.test(String(name || '')));
-  return hit ? hit.src : fallback;
+  const text = String(name || '').replace(/\s/g, '');
+  const hit = JOINT_STAMP_RULES.find((r) => r.match.test(text));
+  if (hit) return hit.src;
+  if (SEAL_MARK.test(text)) return sealSvgDataUri(text);
+  return fallback;
 }
 let stampResolver: ((name: string, fallback: string | null) => string | null) | null = null;
 

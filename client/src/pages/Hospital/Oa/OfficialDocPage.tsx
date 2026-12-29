@@ -32,6 +32,22 @@ import {
 
 const STORAGE_KEY = 'official-docs';
 
+/** 发文机关预设（选中即自动盖对应单位公章） */
+const ORG_PRESETS = [
+  '奶龙国奶蛙市人民政府',
+  '奶龙国奶蛙市卫生健康委员会',
+  '奶龙国奶蛙市教育局',
+  '奶龙国奶蛙市公安局',
+  '奶龙国奶蛙市财政局',
+  '奶龙国奶蛙市人力资源和社会保障局',
+  '奶龙国奶蛙市医疗保障局',
+  '奶龙国奶蛙市市场监督管理局',
+  '奶龙国奶蛙市民政局',
+  '奶龙国奶蛙市农业农村局',
+  '奶龙国奶蛙市住房和城乡建设局',
+  '奶龙国奶蛙市第一人民医院',
+];
+
 /** A4 宽度对应的 CSS 像素（210mm @96dpi） */
 const PAGE_PX = (210 * 96) / 25.4;
 
@@ -397,8 +413,21 @@ export default function OfficialDocPage() {
               </div>
               <div className="grid grid-cols-2 gap-2">
                 <div>
-                  <Label className="text-xs text-slate-500">发文机关署名</Label>
-                  <Input value={draft.signOrg} onChange={(e) => setField('signOrg', e.target.value)} />
+                  <Label className="text-xs text-slate-500">发文机关署名（选中即自动盖该机关章）</Label>
+                  <select
+                    className="h-9 w-full rounded-md border border-slate-200 bg-white px-2 text-sm text-slate-800 outline-none focus:border-rose-400"
+                    value={draft.signOrg}
+                    onChange={(e) => setField('signOrg', e.target.value)}
+                  >
+                    {!ORG_PRESETS.includes(draft.signOrg) && draft.signOrg ? (
+                      <option value={draft.signOrg}>{draft.signOrg}（原稿）</option>
+                    ) : null}
+                    {ORG_PRESETS.map((o) => (
+                      <option key={o} value={o}>
+                        {o}
+                      </option>
+                    ))}
+                  </select>
                 </div>
                 <div>
                   <Label className="text-xs text-slate-500">成文日期</Label>
