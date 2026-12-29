@@ -247,6 +247,14 @@ export default function OfficialDocPage() {
           >
             <Stamp className="w-4 h-4 mr-1" /> {draft.withSeal ? '隐藏公章' : '显示公章'}
           </Button>
+          <Button
+            variant={draft.withHospitalSeal !== false ? 'default' : 'outline'}
+            className={draft.withHospitalSeal !== false ? 'bg-rose-600 hover:bg-rose-700' : ''}
+            onClick={() => setField('withHospitalSeal', draft.withHospitalSeal === false)}
+            title="单独显示/隐藏本院（第一人民医院）公章，不影响其他机关公章"
+          >
+            <Stamp className="w-4 h-4 mr-1" /> {draft.withHospitalSeal !== false ? '隐藏医院公章' : '显示医院公章'}
+          </Button>
           <Button className="bg-rose-600 hover:bg-rose-700" onClick={() => handlePrint()}>
             <Printer className="w-4 h-4 mr-1" /> 打印 / 导出 PDF
           </Button>
@@ -528,17 +536,31 @@ export default function OfficialDocPage() {
                   <Input type="date" value={draft.issueDate} onChange={(e) => setField('issueDate', e.target.value)} />
                 </div>
               </div>
-              <div className="flex items-center gap-2">
-                <input
-                  id="gw-seal"
-                  type="checkbox"
-                  className="w-4 h-4 accent-rose-600"
-                  checked={draft.withSeal}
-                  onChange={(e) => setField('withSeal', e.target.checked)}
-                />
-                <label htmlFor="gw-seal" className="text-xs text-slate-600">
-                  加盖发文机关印章（印章端正居中下压署名和成文日期）
-                </label>
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                <div className="flex items-center gap-2">
+                  <input
+                    id="gw-seal"
+                    type="checkbox"
+                    className="w-4 h-4 accent-rose-600"
+                    checked={draft.withSeal}
+                    onChange={(e) => setField('withSeal', e.target.checked)}
+                  />
+                  <label htmlFor="gw-seal" className="text-xs text-slate-600">
+                    加盖机关公章（印章端正居中下压署名和成文日期）
+                  </label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <input
+                    id="gw-hospital-seal"
+                    type="checkbox"
+                    className="w-4 h-4 accent-rose-600"
+                    checked={draft.withHospitalSeal !== false}
+                    onChange={(e) => setField('withHospitalSeal', e.target.checked)}
+                  />
+                  <label htmlFor="gw-hospital-seal" className="text-xs text-slate-600">
+                    加盖医院公章（本院章单独控制）
+                  </label>
+                </div>
               </div>
               <div>
                 <Label className="text-xs text-slate-500">附注（居左空二字加圆括号）</Label>

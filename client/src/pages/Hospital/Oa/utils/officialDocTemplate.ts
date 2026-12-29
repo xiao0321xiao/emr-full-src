@@ -63,6 +63,8 @@ export interface OaOfficialDoc {
   issueDate: string;
   /** 是否加盖发文机关印章 */
   withSeal: boolean;
+  /** 是否加盖本院（第一人民医院）公章，独立于发文机关印章 */
+  withHospitalSeal?: boolean;
   /** 附注（居左空二字加圆括号，如：联系人及电话） */
   note: string;
   /** 抄送机关 */
@@ -461,23 +463,19 @@ function tailBlocks(
   const dateLeft = TEXT_W - 4 * CHAR_W - dateUnits * CHAR_W;
   const dateCenter = dateLeft + (dateUnits * CHAR_W) / 2;
 
-  // 印章直径：机关越多越小，保证版心内排得下且不压住相邻行
-  const sealMm = !doc.withSeal
-    ? 0
-    : issuers.length <= 1
-      ? SEAL_SIZE
-      : issuers.length <= 3
-        ? 38
-        : issuers.length <= 6
-          ? 32
-          : issuers.length <= 9
-            ? 26
-            : 20;
-  // 同一页内相邻署名行的行距：必须整枚印章高度再留 2mm，否则上一行印章会压住下一行机关名
-  const rowStep = Math.max(LINE_H * 1.8, sealMm ? sealMm + 2 : 0);
-  // 印章顶边压住署名下沿 2mm，既不盖住机关名主体，也不下探到下一行
-  const sealOverName = LINE_H + sealMm / 2 - 2;
+  // 印章一律 40mm×40mm，与医院原章同尺寸；不再按机关数缩小
+  const sealMm = doc.withSeal ? SEAL_SIZE : 0;
+  // 印章中心正对机关名中心（章压在名字中间），行距至少一枚印章高，避免印章互相压盖
+  const rowStep = sealMm ? SEAL_SIZE : LINE_H * 1.8;
+  const sealOverName = LINE_H / 2 + 9; // 章心低于机关名中心，名字落在章的上半幅、仍可辨认
   const dateDrop = sealOverName + sealMm / 2 + 1; // 成文日期排在末行印章正下方
+  // 印章上半圈会伸到首行署名之上，块首留出高度，避免压住上面的附件说明
+  const blockTopPad = sealMm ? SEAL_SIZE / 2 - LINE_H / 2 : 0;
+
+  // 本院公章单独控制：医院自己的章由「医院公章」按钮决定，其余机关章随「公文公章」按钮
+  const isHospitalOrg = (name: string) => /第一人民医院|人民医院/.test(name);
+  const sealAllowed = (name: string) =>
+    doc.withSeal && (isHospitalOrg(name) ? doc.withHospitalSeal !== false : true);
 
   const note = noteLines(doc);
   const noteHtml = () => {
@@ -504,7 +502,7 @@ function tailBlocks(
     const sealTop = LINE_H * 1.05;
     const n = noteHtml();
     const blockH = LINE_H * 2 + (doc.withSeal ? SEAL_SIZE / 2 - LINE_H : 0) + n.heightMm + 2;
-    const src = doc.withSeal
+    const src = sealAllowed(signOrg)
       ? stampResolver
         ? stampResolver(signOrg, stampUrl)
         : stampForIssuer(signOrg, stampUrl)
@@ -542,8 +540,8 @@ function tailBlocks(
 
   const chunkHeight = (rows: number, isLast: boolean) => {
     const lastSealY = (rows - 1) * rowStep + sealOverName;
-    let h = lastSealY + sealMm / 2 + 2;
-    if (isLast) h = Math.max(h, (rows - 1) * rowStep + dateDrop + LINE_H + 2);
+    let h = blockTopPad + lastSealY + sealMm / 2 + 2;
+    if (isLast) h = Math.max(h, blockTopPad + (rows - 1) * rowStep + dateDrop + LINE_H + 2);
     return h;
   };
 
@@ -586,7 +584,7 @@ function tailBlocks(
         body.push(
           `<div class="gw-sign-org" style="left:${(center - widths[i] / 2).toFixed(2)}mm;top:${(r * rowStep).toFixed(2)}mm;">${esc(name)}</div>`,
         );
-        if (doc.withSeal) {
+        if (sealAllowed(name)) {
           const fallbackSrc = i === 0 ? stampUrl : null;
           const src = stampResolver ? stampResolver(name, fallbackSrc) : stampForIssuer(name, fallbackSrc);
           if (src) {
@@ -602,7 +600,9 @@ function tailBlocks(
         `<div class="gw-sign-date" style="left:${dateLeft.toFixed(2)}mm;top:${((rows - 1) * rowStep + dateDrop).toFixed(2)}mm;">${esc(dateText)}</div>`,
       );
     }
-    const signHtml = `<div class="gw-sign" style="height:${chunkHeight(rows, isLastChunk).toFixed(2)}mm;">${body.join('')}</div>`;
+    const signHtml =
+      (blockTopPad ? `<div style="height:${blockTopPad.toFixed(2)}mm;"></div>` : '') +
+      `<div class="gw-sign" style="height:${chunkHeight(rows, isLastChunk).toFixed(2)}mm;">${body.join('')}</div>`;
     if (first) {
       const n = isLastChunk ? noteHtml() : { html: '', heightMm: 0 };
       const spacer = preH ? 0 : LINE_H;
@@ -865,7 +865,7 @@ function buildOfficialDocDocumentInner(doc: OaOfficialDoc, stampUrl: string): st
   .gw-h3{font-family:"仿宋_GB2312","FangSong","仿宋",serif;}
   .gw-sign{position:relative;height:${(LINE_H * 2).toFixed(2)}mm;}
   .gw-sign-org,.gw-sign-date{position:absolute;font-family:"仿宋_GB2312","FangSong","仿宋",serif;font-size:15.8pt;line-height:${LINE_H.toFixed(2)}mm;white-space:nowrap;}
-  .gw-seal{position:absolute;width:${SEAL_SIZE}mm;height:${SEAL_SIZE}mm;transform:translate(-50%,-50%);opacity:.82;}
+  .gw-seal{position:absolute;width:${SEAL_SIZE}mm;height:${SEAL_SIZE}mm;transform:translate(-50%,-50%);opacity:.72;}
   .gw-registry{position:absolute;left:0;right:0;bottom:0;}
   .gw-reg-line{font-family:"仿宋_GB2312","FangSong","仿宋",serif;font-size:14pt;line-height:6.4mm;padding:0 ${CHAR_W.toFixed(2)}mm;white-space:pre;}
   .gw-reg-print{display:flex;justify-content:space-between;line-height:6.8mm;}
@@ -923,6 +923,7 @@ export function emptyOfficialDoc(): OaOfficialDoc {
     signOrg: HOSPITAL_NAME_CN,
     issueDate: iso,
     withSeal: true,
+    withHospitalSeal: true,
     note: '',
     cc: '',
     printOrg: '院办公室',
@@ -986,6 +987,7 @@ export function appointmentNoticeDoc(): OaOfficialDoc {
     signOrg: HOSPITAL_NAME_CN,
     issueDate: iso,
     withSeal: true,
+    withHospitalSeal: true,
     note: '联系人：院办公室，电话：0735-XXXXXXX',
     cc: '护理部、人事科',
     printOrg: '院办公室',
@@ -1021,6 +1023,7 @@ export function letterJointDoc(): OaOfficialDoc {
     coIssuers: ['奶龙国奶蛙市卫生健康委员会'],
     issueDate: iso,
     withSeal: true,
+    withHospitalSeal: true,
     cc: '院党委办公室、护理部',
     printOrg: '院办公室',
     printDate: iso,
@@ -1048,6 +1051,7 @@ export function jointIssuersDoc(): OaOfficialDoc {
     coIssuers: ['奶龙国奶蛙市卫生健康委员会'],
     issueDate: iso,
     withSeal: true,
+    withHospitalSeal: true,
     cc: '院党委办公室、医务科、护理部',
     printOrg: '院办公室',
     printDate: iso,
