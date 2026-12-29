@@ -473,10 +473,13 @@ const ReportContent: React.FC<ReportContentProps> = ({
   );
 
   // 单因子/小题量量表：是否展示条目得分分布
+  /* 单因子/无因子量表：题目数放宽到 32 题（BSS 21、LSAS 24、SAST 25、FIRO-B 25、RAVEN 30、BITE 30 等
+     单维度量表此前既无维度表也无条目分布，报告“结果解读”之后没有任何明细），
+     仍控制在单页柱状图能清晰容纳的范围内。EPQ 有专用报告，不受此分支影响。 */
   const showItemDistribution =
     scale.questions &&
     scale.questions.length > 0 &&
-    scale.questions.length <= 20 &&
+    scale.questions.length <= 32 &&
     safeAnswers.length > 0 &&
     !hasValidFactors;
 
@@ -3700,7 +3703,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
                     marginBottom: '4px',
                   }}
                 >
-                  症状程度占比
+                  得分等级占比
                 </div>
                  <ReactECharts
                    option={itemSeverityOption}
