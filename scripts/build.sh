@@ -15,32 +15,32 @@ print_time() {
   local elapsed=$((end - start))
   local seconds=$((elapsed / 1000))
   local ms=$((elapsed % 1000))
-  echo "   ⏱️  耗时: ${seconds}.$(printf "%03d" $ms)s"
+  echo "   ⏱️  Elapsed: ${seconds}.$(printf "%03d" $ms)s"
 }
 
 # ==================== 步骤 0 ====================
-echo "🗑️  [0/6] 安装插件"
+echo "🗑️  [0/6] Installing plugins"
 STEP_START=$(node -e "console.log(Date.now())")
 fullstack-cli action-plugin init
 print_time $STEP_START
 echo ""
 
 # ==================== 步骤 1 ====================
-echo "📝 [1/6] 更新 openapi 代码"
+echo "📝 [1/6] Updating OpenAPI code"
 STEP_START=$(node -e "console.log(Date.now())")
 npm run gen:openapi
 print_time $STEP_START
 echo ""
 
 # ==================== 步骤 2 ====================
-echo "🗑️  [2/6] 清理 dist 目录"
+echo "🗑️  [2/6] Cleaning the dist directory"
 STEP_START=$(node -e "console.log(Date.now())")
 rm -rf "$ROOT_DIR/dist"
 print_time $STEP_START
 echo ""
 
 # ==================== 步骤 3 ====================
-echo "🗺️  [3/6] 生成路由定义"
+echo "🗺️  [3/6] Generating route definitions"
 STEP_START=$(node -e "console.log(Date.now())")
 
 # 在 client/server 构建之前生成到 dist/，供 DefinePlugin 注入前端 bundle
@@ -53,29 +53,29 @@ API_ROUTES_PID=""
 PAGE_ROUTES_PID=""
 
 if [ -x "$API_ROUTES_BIN" ]; then
-  echo "   ├─ 生成 API 路由定义..."
+  echo "   ├─ Generating API route definitions..."
   "$API_ROUTES_BIN" --server-dir ./server --out-dir ./dist > /tmp/gen-api-routes.log 2>&1 &
   API_ROUTES_PID=$!
 else
-  echo "   ⏭️  未安装 generate-api-routes，跳过 API 路由定义生成"
+  echo "   ⏭️  Skipping API route generation because generate-api-routes is not installed"
 fi
 
 if [ -x "$PAGE_ROUTES_BIN" ]; then
-  echo "   ├─ 生成页面路由定义..."
+  echo "   ├─ Generating page route definitions..."
   "$PAGE_ROUTES_BIN" --app-path ./client/src/app.tsx --out-dir ./dist > /tmp/gen-page-routes.log 2>&1 &
   PAGE_ROUTES_PID=$!
 else
-  echo "   ⏭️  未安装 generate-page-routes，跳过页面路由定义生成"
+  echo "   ⏭️  Skipping page route generation because generate-page-routes is not installed"
 fi
 
 if [ -n "$API_ROUTES_PID" ]; then
   API_ROUTES_EXIT=0
   wait $API_ROUTES_PID || API_ROUTES_EXIT=$?
   if [ $API_ROUTES_EXIT -ne 0 ]; then
-    echo "   ⚠️  API 路由生成失败（不影响构建）"
+    echo "   ⚠️  API route generation failed. Continuing the build."
     cat /tmp/gen-api-routes.log
   else
-    echo "   ✅ API 路由生成完成"
+    echo "   ✅ API routes generated"
   fi
 fi
 
@@ -83,17 +83,17 @@ if [ -n "$PAGE_ROUTES_PID" ]; then
   PAGE_ROUTES_EXIT=0
   wait $PAGE_ROUTES_PID || PAGE_ROUTES_EXIT=$?
   if [ $PAGE_ROUTES_EXIT -ne 0 ]; then
-    echo "   ⚠️  页面路由生成失败（不影响构建）"
+    echo "   ⚠️  Page route generation failed. Continuing the build."
     cat /tmp/gen-page-routes.log
   else
-    echo "   ✅ 页面路由生成完成"
+    echo "   ✅ Page routes generated"
   fi
 fi
 print_time $STEP_START
 echo ""
 
 # ==================== 步骤 4 ====================
-echo "🔨 [4/6] 并行构建 server 和 client"
+echo "🔨 [4/6] Building the server and client in parallel"
 STEP_START=$(node -e "console.log(Date.now())")
 
 # 给 server/client 构建子进程预留 8GB heap，缓解 vite build transform 阶段 OOM
@@ -103,28 +103,28 @@ BUILD_NODE_OPTIONS="${NODE_OPTIONS:---max-old-space-size=8192}"
 
 # 根据 only_frontend_change 决定是否构建 server
 if [[ "${only_frontend_change:-false}" == "true" ]]; then
-  echo "🔨 [4/6] 仅构建 client (only_frontend_change=true)"
+  echo "🔨 [4/6] Building only the client (only_frontend_change=true)"
 
-  echo "   ├─ 启动 client 构建..."
+  echo "   ├─ Starting the client build..."
   NODE_OPTIONS="$BUILD_NODE_OPTIONS" npm run build:client > /tmp/build-client.log 2>&1
   CLIENT_EXIT=$?
 
   if [ $CLIENT_EXIT -ne 0 ]; then
-    echo "   ❌ Client 构建失败"
+    echo "   ❌ Client build failed"
     cat /tmp/build-client.log
     exit 1
   fi
 
-  echo "   ✅ Client 构建完成"
+  echo "   ✅ Client build complete"
 else
-  echo "🔨 [4/6] 并行构建 server 和 client"
+  echo "🔨 [4/6] Building the server and client in parallel"
 
   # 并行构建
-  echo "   ├─ 启动 server 构建..."
+  echo "   ├─ Starting the server build..."
   NODE_OPTIONS="$BUILD_NODE_OPTIONS" npm run build:server > /tmp/build-server.log 2>&1 &
   SERVER_PID=$!
 
-  echo "   ├─ 启动 client 构建..."
+  echo "   ├─ Starting the client build..."
   NODE_OPTIONS="$BUILD_NODE_OPTIONS" npm run build:client > /tmp/build-client.log 2>&1 &
   CLIENT_PID=$!
 
@@ -137,26 +137,26 @@ else
 
   # 检查构建结果
   if [ $SERVER_EXIT -ne 0 ]; then
-    echo "   ❌ Server 构建失败"
+    echo "   ❌ Server build failed"
     cat /tmp/build-server.log
     exit 1
   fi
 
   if [ $CLIENT_EXIT -ne 0 ]; then
-    echo "   ❌ Client 构建失败"
+    echo "   ❌ Client build failed"
     cat /tmp/build-client.log
     exit 1
   fi
 
-  echo "   ✅ Server 构建完成"
-  echo "   ✅ Client 构建完成"
+  echo "   ✅ Server build complete"
+  echo "   ✅ Client build complete"
 fi
 
 print_time $STEP_START
 echo ""
 
 # ==================== 步骤 5 ====================
-echo "📦 [5/6] 准备产物"
+echo "📦 [5/6] Preparing build artifacts"
 STEP_START=$(node -e "console.log(Date.now())")
 
 # 移动 client 下的 HTML 文件到 dist/dist/client，保证 views 路径在 dev/prod 下一致
@@ -173,7 +173,7 @@ fi
 
 # server 相关产物准备（only_frontend_change=true 时跳过）
 if [[ "${only_frontend_change:-false}" == "true" ]]; then
-  echo "   [skip] 跳过 run.sh/.env 复制 (only_frontend_change=true)"
+  echo "   [skip] Skipping the copy of run.sh and .env (only_frontend_change=true)"
 else
   # 拷贝 run.sh 到 dist/（prod 从 dist/ 启动，确保 cwd 一致性）
   cp "$ROOT_DIR/scripts/run.sh" "$DIST_DIR/"
@@ -192,14 +192,14 @@ print_time $STEP_START
 echo ""
 
 # ==================== 步骤 6 ====================
-echo "✂️  [6/6] 智能依赖裁剪"
+echo "✂️  [6/6] Dependency pruning"
 STEP_START=$(node -e "console.log(Date.now())")
 
 # 智能依赖裁剪（仅全量构建时执行，纯前端场景不打包 server，无需裁剪）
 if [[ "${only_frontend_change:-false}" == "true" ]]; then
-  echo "✂️  [6/6] 跳过智能依赖裁剪 (only_frontend_change=true)"
+  echo "✂️  [6/6] Skipping dependency pruning (only_frontend_change=true)"
 else
-  echo "✂️  [6/6] 智能依赖裁剪"
+  echo "✂️  [6/6] Dependency pruning"
 
   # 分析实际依赖、复制并裁剪 node_modules、生成精简的 package.json
   node "$ROOT_DIR/scripts/prune-smart.js"
@@ -209,21 +209,21 @@ print_time $STEP_START
 echo ""
 
 # 总耗时
-echo "构建完成"
+echo "Build complete"
 print_time $TOTAL_START
 
 # 输出产物信息
 DIST_SIZE=$(du -sh "$DIST_DIR" | cut -f1)
 if [[ "${only_frontend_change:-false}" == "true" ]]; then
   echo ""
-  echo "📊 构建产物统计:"
-  echo "   产物大小:        $DIST_SIZE"
+  echo "📊 Build summary:"
+  echo "   Build size:   $DIST_SIZE"
   echo ""
 else
   NODE_MODULES_SIZE=$(du -sh "$DIST_DIR/node_modules" | cut -f1)
   echo ""
-  echo "📊 构建产物统计:"
-  echo "   产物大小:        $DIST_SIZE"
+  echo "📊 Build summary:"
+  echo "   Build size:   $DIST_SIZE"
   echo "   node_modules: $NODE_MODULES_SIZE"
   echo ""
 fi

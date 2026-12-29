@@ -47,12 +47,12 @@ if (hasLarkCli) {
     const r = spawnSync('lark-cli', ['apps', '+env-pull', '--app-id', appId, '--as', 'user'], {
       stdio: 'inherit',
     });
-    if (r.status !== 0) warn('env pull 失败，继续按 .env.local 现状启动');
+    if (r.status !== 0) warn('env pull failed. Continuing with the current .env.local file.');
   } else {
-    warn('.spark/meta.json 缺 app_id，请先跑 `miaoda app init --app-id <id>`');
+    warn('app_id is missing from .spark/meta.json. Run `miaoda app init --app-id <id>`.');
   }
 } else {
-  warn('lark-cli 未安装，跳过 env pull；请确保 .env.local 已就绪');
+  warn('lark-cli is not installed. Skipping env pull. Make sure .env.local is ready.');
 }
 
 // 2. skills sync —— --local 切到 flat layout (.agents/skills + .claude/skills 软链),
@@ -62,7 +62,7 @@ console.log('[dev-local] (2/4) miaoda skills sync...');
 try {
   execSync('npx -y @lark-apaas/miaoda-cli@latest skills sync --local', { stdio: 'inherit' });
 } catch {
-  console.log('  (skills sync 失败，继续启动)');
+  console.log('  (skills sync failed. Continuing startup.)');
 }
 
 // 3. 加载 .env / .env.local 到 process.env
@@ -84,13 +84,13 @@ if (process.env.SUDA_WEBUSER) {
       JSON.parse(unescaped);
       process.env.SUDA_WEBUSER = unescaped;
     } catch {
-      warn(`SUDA_WEBUSER 解析失败,值头部: ${raw.slice(0, 80)}...`);
+      warn(`Failed to parse SUDA_WEBUSER. First 80 characters: ${raw.slice(0, 80)}...`);
     }
   }
 }
 
 // 4. 并发起前后端 dev server
-console.log('[dev-local] (4/4) 并发起 dev:server + dev:client');
+console.log('[dev-local] (4/4) Starting dev:server and dev:client in parallel');
 const child = spawn(
   'npx',
   [

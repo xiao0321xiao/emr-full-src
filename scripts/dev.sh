@@ -17,12 +17,12 @@ if [ -n "${MIAODA_DEP_CACHE_DIR:-}" ] || [ -n "${SANDBOX_ID:-}" ]; then
 fi
 
 if [ ! -f "$SCRIPT_DIR/dev-local.js" ]; then
-  echo "[dev] scripts/dev-local.js 缺失；先跑 \`npx -y @lark-apaas/miaoda-cli@latest app sync\` 同步平台脚本" >&2
+  echo "[dev] scripts/dev-local.js is missing. Run \`npx -y @lark-apaas/miaoda-cli@latest app sync\` to sync the platform scripts." >&2
   exit 1
 fi
 
 # 本地启动前先跑一次 miaoda app sync：同步 platform-controlled 内容 + 升 @lark-apaas/* 到
 # latest + 迁移老 npm scripts。沙箱不走这里（上面的沙箱分支已经 exec return）。
-npx -y @lark-apaas/miaoda-cli@latest app sync || echo "[dev] miaoda app sync 失败，按现状继续" >&2
+npx -y @lark-apaas/miaoda-cli@latest app sync || echo "[dev] miaoda app sync failed. Continuing with the current files." >&2
 
 exec node "$SCRIPT_DIR/dev-local.js" "$@"

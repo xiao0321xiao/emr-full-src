@@ -19,7 +19,7 @@ function loadNft() {
       return createRequire(fs.realpathSync(cliBin))('@vercel/nft');
     }
   }
-  throw new Error('未找到 @vercel/nft：应用未安装 fullstack-cli，PATH 上也没有全局 fullstack-cli');
+  throw new Error('Cannot find @vercel/nft. Install fullstack-cli in the project or add a global installation to PATH.');
 }
 
 const { nodeFileTrace } = loadNft();
@@ -68,7 +68,7 @@ const RUNTIME_ENTRIES = (process.env.MIAODA_RUNTIME_ENTRIES || '')
   })
   .filter((p) => {
     if (fs.existsSync(p)) return true;
-    console.warn(`⚠️  MIAODA_RUNTIME_ENTRIES 入口在构建产物中不存在，已忽略: ${path.relative(ROOT_DIR, p)}`);
+    console.warn(`⚠️  Skipping a MIAODA_RUNTIME_ENTRIES entry missing from the build output: ${path.relative(ROOT_DIR, p)}`);
     return false;
   });
 
@@ -200,7 +200,7 @@ function copyPackagesSelectively(packages, rootNodeModules, outNodeModules) {
       copyDir(srcPath, destPath, fileStats);
       copiedCount.success++;
     } catch (err) {
-      console.error(`   ⚠️  复制失败: ${pkg} - ${err.message}`);
+      console.error(`   ⚠️  Failed to copy ${pkg} - ${err.message}`);
       copiedCount.failed++;
     }
   }
@@ -212,24 +212,24 @@ function copyPackagesSelectively(packages, rootNodeModules, outNodeModules) {
  * 主函数：智能裁剪
  */
 async function smartPrune() {
-  console.log('🔍 开始智能依赖分析...\n');
+  console.log('🔍 Analyzing dependencies...\n');
 
   const totalStartTime = Date.now();
 
   // 1. 检查入口文件是否存在
   if (!fs.existsSync(SERVER_ENTRY)) {
-    console.error(`❌ 入口文件不存在: ${SERVER_ENTRY}`);
-    console.error('   请先运行 npm run build:server');
+    console.error(`❌ Entry file not found: ${SERVER_ENTRY}`);
+    console.error('   Run npm run build:server first');
     process.exit(1);
   }
 
-  console.log(`📂 分析入口文件: ${path.relative(ROOT_DIR, SERVER_ENTRY)}`);
+  console.log(`📂 Analyzing entry file: ${path.relative(ROOT_DIR, SERVER_ENTRY)}`);
   if (RUNTIME_ENTRIES.length) {
-    console.log(`📎 额外 trace 入口 (${RUNTIME_ENTRIES.length}): ${RUNTIME_ENTRIES.map((p) => path.relative(DIST_SERVER_DIR, p)).join(', ')}`);
+    console.log(`📎 Additional trace entries (${RUNTIME_ENTRIES.length}): ${RUNTIME_ENTRIES.map((p) => path.relative(DIST_SERVER_DIR, p)).join(', ')}`);
   }
 
   // 2. 使用 @vercel/nft 追踪依赖
-  console.log('🔎 追踪实际依赖...');
+  console.log('🔎 Tracing dependencies...');
   const analyzeStart = Date.now();
 
   const { fileList } = await nodeFileTrace([SERVER_ENTRY, ...RUNTIME_ENTRIES], {
@@ -246,7 +246,7 @@ async function smartPrune() {
   });
 
   const analyzeElapsed = Date.now() - analyzeStart;
-  console.log(`   ✅ 分析完成，耗时: ${analyzeElapsed}ms\n`);
+  console.log(`   ✅ Analysis complete in ${analyzeElapsed}ms\n`);
 
   // 3. 提取 npm 包名（优化：减少字符串操作）
   const requiredPackages = new Set();
@@ -261,7 +261,7 @@ async function smartPrune() {
     }
   }
 
-  console.log(`📦 静态分析需要 ${requiredPackages.size} 个 npm 包`);
+  console.log(`📦 Static analysis found ${requiredPackages.size} required npm packages`);
 
   // 4. 从 nft 结果递归收集子依赖（处理动态 require 无法被静态分析追踪的问题）
   // 某些包（如 pdf-parse）使用 try-catch 动态加载依赖（如 @napi-rs/canvas），
@@ -312,7 +312,7 @@ async function smartPrune() {
   }
 
   if (addedSubDeps > 0) {
-    console.log(`📦 递归补充动态依赖，新增 ${addedSubDeps} 个包`);
+    console.log(`📦 Added ${addedSubDeps} packages for dynamic dependencies`);
   }
 
   // 5. 处理 actionPlugins（动态加载的插件，无法被静态分析追踪）
@@ -320,7 +320,7 @@ async function smartPrune() {
   const actionPluginNames = Object.keys(actionPlugins);
 
   if (actionPluginNames.length > 0) {
-    console.log(`🔌 发现 ${actionPluginNames.length} 个 Action 插件，添加到依赖列表...`);
+    console.log(`🔌 Adding ${actionPluginNames.length} action plugins to the dependency list...`);
 
     for (const pluginName of actionPluginNames) {
       requiredPackages.add(pluginName);
@@ -341,22 +341,22 @@ async function smartPrune() {
       }
     }
 
-    console.log(`   ✅ 插件: ${actionPluginNames.join(', ')}`);
+    console.log(`   ✅ Plugins: ${actionPluginNames.join(', ')}`);
   }
 
-  console.log(`📦 总共需要 ${requiredPackages.size} 个 npm 包\n`);
+  console.log(`📦 Total npm packages required: ${requiredPackages.size}\n`);
 
   // 6. 选择性复制包（只复制需要的）
-  console.log('📋 选择性复制 node_modules（仅复制需要的包）...');
+  console.log('📋 Copying required packages from node_modules...');
   const copyStart = Date.now();
 
   const sortedPackages = Array.from(requiredPackages).sort();
   const { copiedCount, fileStats } = copyPackagesSelectively(sortedPackages, ROOT_NODE_MODULES, OUT_NODE_MODULES);
 
   const copyElapsed = Date.now() - copyStart;
-  console.log(`   ✅ 复制完成，耗时: ${copyElapsed}ms`);
-  console.log(`   成功: ${copiedCount.success} 个包，失败: ${copiedCount.failed} 个`);
-  console.log(`   硬链接: ${fileStats.hardLinks} 个文件，复制: ${fileStats.copies} 个文件\n`);
+  console.log(`   ✅ Copy complete in ${copyElapsed}ms`);
+  console.log(`   Packages copied: ${copiedCount.success}, failed: ${copiedCount.failed}`);
+  console.log(`   Files hard-linked: ${fileStats.hardLinks}, copied: ${fileStats.copies}\n`);
 
   // 7. 生成精简版 package.json
   // 优化：直接构建 dependencies，避免多次对象展开
@@ -386,28 +386,28 @@ async function smartPrune() {
 
   // 8. 输出统计信息
   console.log('='.repeat(60));
-  console.log('📊 智能裁剪统计:');
+  console.log('📊 Dependency pruning summary:');
   console.log('='.repeat(60));
-  console.log(`  需要的包数量:   ${requiredPackages.size}`);
+  console.log(`  Required packages:   ${requiredPackages.size}`);
   if (actionPluginNames.length > 0) {
-    console.log(`  Action 插件:    ${actionPluginNames.length} 个`);
+    console.log(`  Action plugins:      ${actionPluginNames.length}`);
   }
-  console.log(`  成功复制:       ${copiedCount.success} 个包`);
-  console.log(`  失败:           ${copiedCount.failed} 个包`);
-  console.log(`  硬链接文件:     ${fileStats.hardLinks} 个`);
-  console.log(`  复制文件:       ${fileStats.copies} 个`);
-  console.log(`  跳过文件:       ${fileStats.skippedFiles} 个，${fileStats.skippedBytes} 字节`);
-  console.log(`  分析耗时:       ${analyzeElapsed}ms`);
-  console.log(`  复制耗时:       ${copyElapsed}ms`);
-  console.log(`  总耗时:         ${totalElapsed}ms`);
+  console.log(`  Packages copied:     ${copiedCount.success}`);
+  console.log(`  Failed copies:       ${copiedCount.failed}`);
+  console.log(`  Hard-linked files:   ${fileStats.hardLinks}`);
+  console.log(`  Copied files:        ${fileStats.copies}`);
+  console.log(`  Skipped files:       ${fileStats.skippedFiles} (${fileStats.skippedBytes} bytes)`);
+  console.log(`  Analysis time:       ${analyzeElapsed}ms`);
+  console.log(`  Copy time:           ${copyElapsed}ms`);
+  console.log(`  Total time:          ${totalElapsed}ms`);
   console.log('='.repeat(60) + '\n');
 
-  console.log('✅ 智能裁剪完成！');
-  console.log(`📍 精简的 package.json 已保存到: ${OUT_PACKAGE_JSON}\n`);
+  console.log('✅ Dependency pruning complete!');
+  console.log(`📍 Saved the pruned package.json to: ${OUT_PACKAGE_JSON}\n`);
 }
 
 // 运行智能裁剪
 smartPrune().catch(err => {
-  console.error('❌ 智能裁剪失败:', err);
+  console.error('❌ Dependency pruning failed:', err);
   process.exit(1);
 });
