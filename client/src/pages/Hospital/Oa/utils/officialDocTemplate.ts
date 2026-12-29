@@ -20,6 +20,8 @@ import marketStampPng from '@client/src/assets/hospital/stamp-market.png';
 import civilStampPng from '@client/src/assets/hospital/stamp-civil.png';
 import agricultureStampPng from '@client/src/assets/hospital/stamp-agriculture.png';
 import housingStampPng from '@client/src/assets/hospital/stamp-housing.png';
+import courtStampPng from '@client/src/assets/hospital/stamp-court.png';
+import procuratorateStampPng from '@client/src/assets/hospital/stamp-procuratorate.png';
 import { esc, HOSPITAL_NAME_CN, HOSPITAL_NAME_EN } from './contractTemplate';
 
 /** 公文数据模型 */
@@ -117,6 +119,8 @@ const JOINT_STAMP_RULES: { match: RegExp; src: string }[] = [
   { match: /民政(局|厅|委员会)/, src: civilStampPng },
   { match: /农业农村|农业(局|厅|委员会)/, src: agricultureStampPng },
   { match: /住房和城乡建设|住建(局|厅)/, src: housingStampPng },
+  { match: /人民检察院|检察院/, src: procuratorateStampPng },
+  { match: /人民法院|法院/, src: courtStampPng },
   { match: /医院|卫生院|保健院|卫生服务中心/, src: stampPng },
 ];
 
