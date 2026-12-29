@@ -94,8 +94,8 @@ export function calculateScore(
   } else if (scale.specialReport === 'epq') {
     // EPQ 总分不用于等级判定，用各因子分
     totalScore = itemScores.reduce((sum, s) => sum + s, 0);
-  } else if (scale.scoreRule?.toStandard) {
-    // SDS/SAS 等有标准分转换；MMPI 等转换函数第二参为题目数
+  } else if (scale.scoreRule?.toStandard && scale.key !== 'mmpi') {
+    // SDS/SAS 等有标准分转换；MMPI 见下方专项分支（按各临床量表 T 分）
     totalScore = applyToStandard(rawScore, scale.scoreRule.toStandard, answers.length || scale.total);
   } else {
     totalScore = rawScore;
@@ -107,6 +107,34 @@ export function calculateScore(
     itemScores,
     gender,
   );
+
+  // MMPI 特殊处理：10 个临床量表各自换算 T 分（二项分布近似常模），
+  // 总体 T 取临床量表最高分；效度量表（Q/L/F/K）不参与等级判定。
+  // 旧做法用“总粗分/总题数”折算，61 题满分只到 T=60，导致“临床显著异常(≥70)”永远命中不了。
+  if (scale.key === 'mmpi') {
+    const CLINICAL = [
+      '疑病Hs',
+      '抑郁D',
+      '癔症Hy',
+      '病态人格Pd',
+      '男性化-女性化Mf',
+      '偏执Pa',
+      '精神衰弱Pt',
+      '精神分裂Sc',
+      '轻躁狂Ma',
+      '社会内向Si',
+    ];
+    let maxT = 0;
+    for (const name of CLINICAL) {
+      const raw = factorScores[name];
+      if (typeof raw !== 'number') continue;
+      const count = scale.factors?.[name]?.count ?? 5;
+      const sd = 0.5 * Math.sqrt(Math.max(1, count));
+      const t = 50 + (10 * (raw - count * 0.5)) / sd;
+      maxT = Math.max(maxT, t);
+    }
+    if (maxT > 0) totalScore = Math.round(maxT);
+  }
 
   // MDQ 特殊处理：将功能影响等级写入因子分
   if (scale.key === 'mdq' && mdqExtra) {
@@ -221,8 +249,13 @@ function computeItemScores(scale: ScaleConfig, answers: number[]): number[] {
       const option = scale.items[i].options?.[answerIndex];
       score = option?.score ?? 0;
     } else if (scale.optionType === 'yesno') {
-      // yesno 类型：是=1分，否=0分；反向题（正向措辞）反之：否=1分，是=0分
-      score = answerIndex === 1 ? 1 : 0;
+      /* yesno 类型：答“是”=1 分，答“否”=0 分；反向题（正向措辞）反之。
+         关键：不能按固定下标 1 当作“是”——MMPI 的 options 是 ['是','否']，
+         其余量表是 ['否','是']，按固定下标会把 MMPI 全部答“是”算成 0 分，
+         表现为“全选是却一个维度都不异常”。这里按选项文字判定“是”的下标。 */
+      const yesIndex = (scale.options ?? []).findIndex((opt) => String(opt).trim() === '是');
+      const positiveIndex = yesIndex >= 0 ? yesIndex : 1;
+      score = answerIndex === positiveIndex ? 1 : 0;
       if (reverseSet.has(i)) score = 1 - score;
     } else if (typeof scale.optionType === 'number') {
       // 标准 Likert 量表，判断 0-based 还是 1-based 计分：

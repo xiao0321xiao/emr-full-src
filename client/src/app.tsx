@@ -1,6 +1,6 @@
 import React from 'react';
 import { Route, Routes, useNavigate, useLocation, Outlet, Navigate } from 'react-router-dom';
-import { AlertTriangle, Home } from 'lucide-react';
+import { AlertTriangle, Home, RefreshCw } from 'lucide-react';
 import { logger } from '@lark-apaas/client-toolkit/logger';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { Button } from '@client/src/components/ui/button';
@@ -29,6 +29,7 @@ import PageLoader from './components/PageLoader';
 import DisclaimerModal from './components/DisclaimerModal';
 import { HisAuthProvider, HisAuthGuard } from './contexts/HisAuthContext';
 import HomePage from './pages/Home/HomePage';
+import StaffIdGate from './components/StaffIdGate';
 import AssessmentPage from './pages/Assessment/AssessmentPage';
 import ReportPage from './pages/Report/ReportPage';
 import CombinedReportPage from './pages/Report/CombinedReportPage';
@@ -618,6 +619,32 @@ const RoutesComponent = () => {
     </div>
   );
 
+  /* 管理后台专用兜底：后台页面（看板/记录/任务等）出错时只在本区域提示并可重试，
+     不让异常冒泡到平台容器（平台会弹“渲染加载失败”并白屏）。 */
+  const adminFallback = (
+    <div className="min-h-screen flex items-center justify-center bg-slate-50 p-4">
+      <div className="max-w-md w-full bg-white rounded-xl shadow-sm border border-slate-200 p-6 text-center">
+        <div className="w-12 h-12 rounded-full bg-amber-100 flex items-center justify-center mx-auto mb-4">
+          <AlertTriangle className="w-6 h-6 text-amber-600" />
+        </div>
+        <h2 className="text-lg font-semibold text-slate-800 mb-2">后台页面加载失败</h2>
+        <p className="text-sm text-slate-500 mb-4">
+          多数是刚发布后浏览器还挂着旧分包，刷新一次即可恢复。
+        </p>
+        <div className="flex items-center justify-center gap-3">
+          <Button onClick={() => window.location.reload()} className="gap-2">
+            <RefreshCw className="w-4 h-4" />
+            刷新重试
+          </Button>
+          <Button variant="outline" onClick={() => navigate('/')} className="gap-2">
+            <Home className="w-4 h-4" />
+            回到首页
+          </Button>
+        </div>
+      </div>
+    </div>
+  );
+
   /* 免责声明只在“进入心理测评列表页”时弹一次；作答/填信息页不再弹 */
   const showDisclaimer = /^\/assessment-home$/.test(location.pathname)
     || /^\/assessment-batch\//.test(location.pathname);
@@ -633,9 +660,9 @@ const RoutesComponent = () => {
         <Routes>
       <Route path="portal" element={<PortalPage />} />
       <Route element={<Layout />}>
-        <Route index element={<HomePage />} />
+        <Route index element={<StaffIdGate><HomePage /></StaffIdGate>} />
         <Route path="doctor-intro" element={<DoctorIntroPage />} />
-        <Route path="assessment-home" element={<HomePage />} />
+        <Route path="assessment-home" element={<StaffIdGate><HomePage /></StaffIdGate>} />
         <Route path="assessment-batch/:batchId" element={<AssessmentBatchPage />} />
         <Route path="assessment/:scaleKey" element={<AssessmentPage />} />
         <Route path="report/:recordId" element={<ReportPage />} />
@@ -646,7 +673,7 @@ const RoutesComponent = () => {
       <Route path="user/my-records" element={<UserMyRecordsPage />} />
       <Route path="user/profile" element={<UserProfilePage />} />
       <Route path="admin/login" element={<AdminLoginPage />} />
-      <Route path="admin" element={<AdminAuthGuard><Outlet /></AdminAuthGuard>}>
+      <Route path="admin" element={<AdminAuthGuard><ErrorBoundary key={location.pathname} fallback={adminFallback}><Outlet /></ErrorBoundary></AdminAuthGuard>}>
         <Route path="records" element={<AdminRecordsPage />} />
         <Route path="records/:id" element={<AdminReportPage />} />
         <Route path="settings" element={<AdminSettingsPage />} />

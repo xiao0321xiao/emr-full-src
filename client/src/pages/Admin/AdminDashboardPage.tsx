@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { logger } from '@lark-apaas/client-toolkit/logger';
-import ReactECharts from 'echarts-for-react';
+import SafeEChart from '@client/src/components/SafeEChart';
 import type { EChartsOption } from 'echarts';
 import { adminGetDashboard, adminListAssessments } from '@client/src/api';
 import { useAdminAuth } from '@client/src/hooks/useAdminAuth';
@@ -445,11 +445,7 @@ const AdminDashboardPage: React.FC = () => {
                    <TrendingUp className="w-4 h-4" style={{ color: '#3182ce' }} />
                    <h3 className="text-[15px] font-semibold text-gray-800">近7天测评数量趋势</h3>
                  </div>
-                <ReactECharts
-                  option={trendOption}
-                  style={{ height: 280, width: '100%' }}
-                  opts={{ renderer: 'canvas' }}
-                />
+                <SafeEChart option={trendOption} height={280} />
               </div>
 
                <div
@@ -460,11 +456,7 @@ const AdminDashboardPage: React.FC = () => {
                    <BarChart3 className="w-4 h-4" style={{ color: '#3182ce' }} />
                    <h3 className="text-[15px] font-semibold text-gray-800">各量表使用排行</h3>
                  </div>
-                <ReactECharts
-                  option={rankOption}
-                  style={{ height: 280, width: '100%' }}
-                  opts={{ renderer: 'canvas' }}
-                />
+                <SafeEChart option={rankOption} height={280} />
               </div>
             </div>
 
@@ -550,3 +542,6 @@ const AdminDashboardPage: React.FC = () => {
 };
 
 export default AdminDashboardPage;
+
+
+
