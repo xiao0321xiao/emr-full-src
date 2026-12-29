@@ -440,6 +440,7 @@ function tailBlocks(
   doc: OaOfficialDoc,
   stampUrl: string,
   reserveLast: number = 0,
+  firstMax: number = Number.POSITIVE_INFINITY,
 ): { html: string; heightMm: number }[] {
   const preParts: string[] = [];
   let preH = 0;
@@ -467,7 +468,7 @@ function tailBlocks(
   const sealMm = doc.withSeal ? SEAL_SIZE : 0;
   // 印章中心正对机关名中心（章压在名字中间），行距至少一枚印章高，避免印章互相压盖
   const rowStep = sealMm ? SEAL_SIZE : LINE_H * 1.8;
-  const sealOverName = LINE_H / 2 + 9; // 章心低于机关名中心，名字落在章的上半幅、仍可辨认
+  const sealOverName = LINE_H / 2; // 章心正对机关名中线，肉眼上看就是盖在名字中间
   const dateDrop = sealOverName + sealMm / 2 + 1; // 成文日期排在末行印章正下方
   // 印章上半圈会伸到首行署名之上，块首留出高度，避免压住上面的附件说明
   const blockTopPad = sealMm ? SEAL_SIZE / 2 - LINE_H / 2 : 0;
@@ -546,12 +547,13 @@ function tailBlocks(
   };
 
   // 每页可容纳的署名行数（首块还要让出附件说明的高度）
-  const rowsPerPage = (reserve: number, remain: number) => {
+  const rowsPerPage = (reserve: number, remain: number, maxH: number) => {
+    const limit = Math.min(TEXT_H - 4, maxH);
     let k = 1;
     for (let n = 1; n <= remain; n += 1) {
       const isLast = n === remain;
       const need = chunkHeight(n, isLast) + reserve + (isLast ? reserveLast : 0);
-      if (need > TEXT_H - 4) break;
+      if (need > limit) break;
       k = n;
     }
     return k;
@@ -561,8 +563,18 @@ function tailBlocks(
   let idx = 0;
   let first = true;
   while (idx < rowList.length) {
-    const reserve = first ? preH + LINE_H : 0;
-    const capacity = rowsPerPage(reserve, rowList.length - idx);
+    // 正文末页剩的空间放不下整排署名、但放得下附件说明时：附件说明留在本页，署名另页
+    if (first && preH > 0) {
+      const preOnly = preH;
+      const needOneRow = preOnly + blockTopPad + rowStep;
+      if (preOnly <= firstMax && needOneRow > firstMax) {
+        blocks.push({ html: preParts.join(''), heightMm: preOnly });
+        first = false;
+        continue;
+      }
+    }
+    const reserve = first ? preH + (preH ? 0 : LINE_H) : 0;
+    const capacity = rowsPerPage(reserve, rowList.length - idx, first ? firstMax : Number.POSITIVE_INFINITY);
     const slice = rowList.slice(idx, idx + capacity);
     idx += slice.length;
     const isLastChunk = idx >= rowList.length;
@@ -778,16 +790,20 @@ export function buildOfficialDocPages(doc: OaOfficialDoc, stampUrl: string = sta
   const registry = registryBlock(doc);
   // 有附件时，版记落在附件末页，故正文分页不再预留版记高度
   const hasAttachment = !!String(doc.attachmentBody || '').trim();
-  const tails = tailBlocks(doc, stampUrl, hasAttachment ? 0 : registry.heightMm);
+  const registryMm = hasAttachment ? 0 : registry.heightMm;
   const lines = bodyLines(doc.body);
   const letter = doc.letterhead === 'letter';
-  const pages = paginate(
-    lines,
-    header.bodyTop,
-    tails[0].heightMm,
-    hasAttachment ? 0 : registry.heightMm,
-    header.bottomLimit,
-  );
+  // 正文页只保证能放下附件说明（落款署名可以续到下一页），避免末页一大片空白
+  const attach = attachmentsLines(doc);
+  const blockTopPad = SEAL_SIZE / 2 - LINE_H / 2;
+  const tailMin = attach.length ? (attach.length + 1) * LINE_H : LINE_H;
+  const pages = paginate(lines, header.bodyTop, tailMin, registryMm, header.bottomLimit);
+  // 正文末页剩余可用高度：落款首块就按这个高度截断，能排几排就排几排
+  const lastLines = pages[pages.length - 1] || [];
+  const usedOnLast =
+    (pages.length === 1 ? header.bodyTop : 0) + lastLines.length * LINE_H;
+  const firstMax = Math.max(0, TEXT_H - usedOnLast - registryMm);
+  const tails = tailBlocks(doc, stampUrl, registryMm, firstMax);
   const tailRest = tails.slice(1);
   const attachPages = attachmentPages(doc, pages.length + tailRest.length + 1, registry.html);
   const html = pages.map((pageLines, i) => {
