@@ -9,6 +9,7 @@
 //  · 版记：分记分隔线（首末 0.35mm 粗线、中间 0.25mm 细线）、抄送机关、印发机关和印发日期（4 号仿宋）
 //  · 页码：4 号宋体，数字左右各一条一字线，上距版心下边缘 7mm，单页码居右空一字、双页码居左空一字
 import stampPng from '@client/src/assets/hospital/hospital-stamp.png';
+import healthCommissionStampPng from '@client/src/assets/hospital/health-commission-stamp.png';
 import { esc, HOSPITAL_NAME_CN, HOSPITAL_NAME_EN } from './contractTemplate';
 
 /** 公文数据模型 */
@@ -85,6 +86,21 @@ const LETTER_MARK_TOP = 30; // 发文机关标志上边缘至上页边
 const LETTER_RULE_W = 170; // 红色双线线长
 const LETTER_RULE_H = 2; // 双线总高（含上下两条线）
 const LETTER_BOTTOM_GAP = 20; // 第二条红线距下页边
+
+/**
+ * 联合行文时各机关用自己的印章：名称命中「卫生健康委员会／卫健委」用卫健委章，其余回退医院章。
+ * stampResolver 由文档构建入口注入，用于 Word 导出时改写为绝对 URL。
+ */
+const JOINT_STAMP_RULES: { match: RegExp; src: string }[] = [
+  { match: /卫生(健康)?委员会|卫健委/, src: healthCommissionStampPng },
+  { match: /医院|卫生院|保健院|卫生服务中心/, src: stampPng },
+];
+/** 未命中规则的机关返回 fallback（可为 null，表示该机关不盖章，避免盖错章） */
+function stampForIssuer(name: string, fallback: string | null): string | null {
+  const hit = JOINT_STAMP_RULES.find((r) => r.match.test(String(name || '')));
+  return hit ? hit.src : fallback;
+}
+let stampResolver: ((name: string, fallback: string | null) => string | null) | null = null;
 
 type LineKind = 'p' | 'h1' | 'h2' | 'h3' | 'blank';
 
@@ -365,7 +381,12 @@ function tailBlock(doc: OaOfficialDoc, stampUrl: string): { html: string; height
         `<div class="gw-sign-org" style="left:${orgLeft.toFixed(2)}mm;top:0;">${esc(signOrg)}</div>` +
         `<div class="gw-sign-date" style="left:${dateLeft.toFixed(2)}mm;top:${LINE_H.toFixed(2)}mm;">${esc(dateText)}</div>` +
         (doc.withSeal
-          ? `<img class="gw-seal" style="left:${dateCenter.toFixed(2)}mm;top:${sealTop.toFixed(2)}mm;" src="${stampUrl}" alt="" />`
+          ? (() => {
+              const src = stampResolver ? stampResolver(signOrg, stampUrl) : stampForIssuer(signOrg, stampUrl);
+              return src
+                ? `<img class="gw-seal" style="left:${dateCenter.toFixed(2)}mm;top:${sealTop.toFixed(2)}mm;" src="${src}" alt="" />`
+                : '';
+            })()
           : '') +
         `</div>`,
     );
@@ -407,9 +428,14 @@ function tailBlock(doc: OaOfficialDoc, stampUrl: string): { html: string; height
           // 非末印只居中下压自己的署名；末印再下压成文日期（日期在最后一个署名行下一行）
           const lastOffset = rows > 1 ? (rowStep / LINE_H) * 0.5 * LINE_H + LINE_H * 0.5 : LINE_H * 1.05;
           const sealTop = r * rowStep + (isLast ? lastOffset : LINE_H * 1.05);
-          body.push(
-            `<img class="gw-seal" style="left:${center.toFixed(2)}mm;top:${sealTop.toFixed(2)}mm;" src="${stampUrl}" alt="" />`,
-          );
+          // 每个机关用自己的章：首个机关默认发文机关章，其余机关未配置印章则不盖章（避免盖错章）
+          const fallbackSrc = i === 0 ? stampUrl : null;
+          const sealSrc = stampResolver ? stampResolver(name, fallbackSrc) : stampForIssuer(name, fallbackSrc);
+          if (sealSrc) {
+            body.push(
+              `<img class="gw-seal" style="left:${center.toFixed(2)}mm;top:${sealTop.toFixed(2)}mm;" src="${sealSrc}" alt="" />`,
+            );
+          }
         }
       });
     });
@@ -617,9 +643,23 @@ export function buildOfficialDocPages(doc: OaOfficialDoc, stampUrl: string = sta
 
 /** 完整 HTML 文档（打印、PDF、Word 导出共用） */
 export function buildOfficialDocDocument(doc: OaOfficialDoc, opt?: { absoluteAssets?: boolean }): string {
-  const stampUrl = opt?.absoluteAssets
-    ? new URL(stampPng, typeof window !== 'undefined' ? window.location.href : 'http://localhost/').href
-    : stampPng;
+  const toUrl = (src: string) =>
+    opt?.absoluteAssets
+      ? new URL(src, typeof window !== 'undefined' ? window.location.href : 'http://localhost/').href
+      : src;
+  const stampUrl = toUrl(stampPng);
+  stampResolver = (name: string, fallback: string | null) => {
+    const src = stampForIssuer(name, fallback);
+    return src ? toUrl(src) : null;
+  };
+  try {
+    return buildOfficialDocDocumentInner(doc, stampUrl);
+  } finally {
+    stampResolver = null;
+  }
+}
+
+function buildOfficialDocDocumentInner(doc: OaOfficialDoc, stampUrl: string): string {
   const pages = buildOfficialDocPages(doc, stampUrl);
   const css = `
   @page { size: A4; margin: 0; }
@@ -809,7 +849,7 @@ export function letterJointDoc(): OaOfficialDoc {
   };
 }
 
-/** 联合行文多印章示例（3 个机关，文件式版头） */
+/** 联合行文多印章示例（医院 + 卫生健康委，两枚印章各自对应署名） */
 export function jointIssuersDoc(): OaOfficialDoc {
   const iso = todayIso();
   return {
@@ -818,7 +858,7 @@ export function jointIssuersDoc(): OaOfficialDoc {
     title: '关于加强精神卫生和心理服务体系建设工作的通知',
     mainTo: '各科室、各病区：',
     body: [
-      '为加强我院精神卫生和心理服务体系建设，经三家单位共同研究，现将有关事项通知如下。',
+      '为加强我院精神卫生和心理服务体系建设，经与市卫生健康委员会共同研究，现将有关事项通知如下。',
       '一、健全服务体系',
       '（一）完善精神科门诊、病区与心理测评中心的协同机制。',
       '（二）建立严重精神障碍患者院内会诊与转介绿色通道。',
@@ -827,7 +867,7 @@ export function jointIssuersDoc(): OaOfficialDoc {
       '（二）每年组织不少于两次心理危机干预演练。',
     ].join('\n'),
     signOrg: HOSPITAL_NAME_CN,
-    coIssuers: ['奶龙国奶蛙市卫生健康委员会', '奶龙国奶蛙市教育局'],
+    coIssuers: ['奶龙国奶蛙市卫生健康委员会'],
     issueDate: iso,
     withSeal: true,
     cc: '院党委办公室、医务科、护理部',
