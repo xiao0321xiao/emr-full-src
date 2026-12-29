@@ -114,10 +114,10 @@ export default function OfficialDocPage() {
     toast.success('已套用「信函格式 + 联合行文」示例（GB/T 9704 §10.1）');
   };
 
-  /** 三机关联合行文（多印章）示例 */
+  /** 联合行文（医院 + 卫生健康委），两枚印章各自下压署名 */
   const handleJointPreset = () => {
     setDraft({ ...jointIssuersDoc(), issueDate: todayIso(), printDate: todayIso() });
-    toast.success('已套用「三机关联合行文」示例（多枚印章一一压署名）');
+    toast.success('已套用「联合行文」示例（医院章＋卫健委章分别压各自署名）');
   };
 
   const handleSave = () => {    if (!draft.title.trim()) {
@@ -185,8 +185,8 @@ export default function OfficialDocPage() {
           <Button variant="outline" onClick={handleLetterPreset} title="GB/T 9704 §10.1 信函格式 + 两机关联合行文">
             <FileText className="w-4 h-4 mr-1" /> 信函格式（联合）
           </Button>
-          <Button variant="outline" onClick={handleJointPreset} title="三机关联合行文，多枚印章一一对应下压署名">
-            <FileText className="w-4 h-4 mr-1" /> 联合行文（3章）
+          <Button variant="outline" onClick={handleJointPreset} title="医院 + 市卫生健康委员会联合行文，两枚印章各自下压自己的署名">
+            <FileText className="w-4 h-4 mr-1" /> 联合行文（双章）
           </Button>
           <Button variant="outline" onClick={() => handleNew(false)}>
             <Plus className="w-4 h-4 mr-1" /> 新建空白
