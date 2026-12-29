@@ -250,22 +250,36 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   html.push('@media print { body { padding: 0; } }');
   // 整张纸固定为 A4 正文区高度（297 - 20*2 = 257mm），与导出图片的 20mm 页边距一致，
   // 保证预览 / 打印 / 导出图片三态都是完整的一张 A4，不会拦腰分成两页
-  html.push('.sheet { position: relative; width: 189.5mm; height: 254mm; margin: 0 auto; display: flex; flex-direction: column; font-size: 14pt; }');
+  // 尺寸统一用整数 px（1mm≈3.7795px），保证每条表格线都落在整像素边界上：
+  // 否则 mm 换算出的边界落在半像素处，横线/竖线会时粗时细（打印预览里尤其明显）。
+  html.push('.sheet { position: relative; width: 716px; height: 960px; margin: 0 auto; display: flex; flex-direction: column; font-size: 14pt; }');
   // 抬头（绝对定位，保证行位固定）
-  html.push('.rx-head { position: relative; height: 33mm; flex: 0 0 33mm; }');
+  html.push('.rx-head { position: relative; height: 126px; flex: 0 0 126px; }');
   html.push('.rx-head .hosp { position: absolute; top: 0; left: 0; right: 0; text-align: center; font-family: "SimSun", "宋体", serif; font-size: 21pt; font-weight: normal; line-height: 1.15; white-space: nowrap; letter-spacing: 1px; }');
-  html.push('.rx-head .doc-title { position: absolute; top: 11.6mm; left: 0; right: 0; text-align: center; font-family: "SimSun", "宋体", serif; font-size: 20pt; font-weight: normal; line-height: 1; letter-spacing: 1.2mm; white-space: nowrap; }');
-  html.push('.rx-head .tag { position: absolute; top: 15.4mm; right: 16.2mm; font-family: "SimSun", "宋体", serif; font-size: 13pt; font-weight: bold; line-height: 1; white-space: nowrap; }');
-  html.push('.rx-head .rx-no { position: absolute; top: 24.8mm; left: 8.6mm; font-size: 11pt; line-height: 1; white-space: nowrap; }');
+  html.push('.rx-head .doc-title { position: absolute; top: 44px; left: 0; right: 0; text-align: center; font-family: "SimSun", "宋体", serif; font-size: 20pt; font-weight: normal; line-height: 1; letter-spacing: 1.2mm; white-space: nowrap; }');
+  html.push('.rx-head .tag { position: absolute; top: 58px; right: 61px; font-family: "SimSun", "宋体", serif; font-size: 13pt; font-weight: bold; line-height: 1; white-space: nowrap; }');
+  html.push('.rx-head .rx-no { position: absolute; top: 94px; left: 33px; font-size: 11pt; line-height: 1; white-space: nowrap; }');
   // 四行字段网格：列宽按样张像素换算
-  html.push('table.rx-grid { width: 189.5mm; border-collapse: collapse; table-layout: fixed; flex: 0 0 auto; }');
-  html.push('table.rx-grid td { border: 1px solid #000; padding: 0 2mm; vertical-align: middle; white-space: nowrap; overflow: hidden; font-size: 14pt; line-height: 1.2; }');
+  // 用 border-collapse: separate + 只在单元格右下画 1px 线：
+  // collapse 模式下 Chrome 会把边框宽度均摊到表格边界（出现 0.33/0.67px 的偏移），
+  // 导致各条线落在不同的半像素相位上，打印预览里看起来粗细不一。
+  html.push('table.rx-grid { width: 716px; border-collapse: separate; border-spacing: 0; table-layout: fixed; flex: 0 0 auto; }');
+  html.push('table.rx-grid td { border: 0; border-right: 1px solid #000; border-bottom: 1px solid #000; padding: 0 2mm; vertical-align: middle; white-space: nowrap; overflow: hidden; font-size: 14pt; line-height: 1.2; }');
+  html.push('table.rx-grid tr:first-child td { border-top: 1px solid #000; }');
+  html.push('table.rx-grid td:first-child { border-left: 1px solid #000; }');
   html.push('table.rx-grid td.lbl { text-align: center; }');
   html.push('table.rx-grid td.val-name { font-family: "SimHei", "黑体", sans-serif; font-size: 20pt; font-weight: bold; letter-spacing: 1px; }');
   html.push('table.rx-grid td.val-mid { text-align: center; }');
   html.push('table.rx-grid td.dx { vertical-align: top; padding-top: 2.2mm; padding-bottom: 2.2mm; font-size: 14pt; white-space: normal; word-break: break-word; overflow: visible; line-height: 1.35; }');
+  // 表格外框线：单元格设了 overflow:hidden 后，打印（Chrome 打印预览/PDF）会把最后一列的右边框连同裁剪盒一起裁掉，
+  // 且 table 实际会比 .sheet 多出 1px（边框记宽），右框线正好落在可打印区边界被裁。
+  // 这里用外层容器的伪元素单独把左右外框线画出来，不依赖单元格边框，打印必留。
+  html.push('.rx-line-wrap { position: relative; flex: 0 0 auto; }');
+  html.push('.rx-line-wrap::before, .rx-line-wrap::after { content: ""; position: absolute; top: 0; bottom: 0; width: 1px; background: #000; z-index: 2; }');
+  html.push('.rx-line-wrap::before { left: 0; }');
+  html.push('.rx-line-wrap::after { right: 0; }');
   // R 区：弹性填满，保证页脚贴底
-  html.push('.rx-body { position: relative; flex: 1 1 auto; min-height: 120mm; border: 1px solid #000; border-top: 0; overflow: hidden; }');
+  html.push('.rx-body { position: relative; flex: 1 1 auto; min-height: 453px; border: 1px solid #000; border-top: 0; border-bottom: 0; overflow: hidden; }');
   html.push('.rx-body .rx-mark { position: absolute; left: 4.4mm; top: 2.3mm; width: 8.75mm; height: 7.58mm; }');
   // R：独占一行，药品从下一行开始（与样张一致）
   // 药味超出单页可用高度时整体等比缩小（含字号与行距），保证打印机只剩一页且内容不被截断
@@ -293,19 +307,21 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   html.push('.rx-l4 .n1 { left: 17.1mm; }');
   html.push('.rx-l4 .n2 { left: 24.9mm; }');
   html.push('.rx-empty { padding: 4mm 0 0 12.4mm; color: #000; }');
-  // 页脚：三列 45.2 / 66.9 / 77.3mm，两行 19.3 / 17.4mm
-  html.push('table.rx-foot { width: 189.5mm; border-collapse: collapse; table-layout: fixed; flex: 0 0 auto; }');
-  html.push('table.rx-foot td { border: 1px solid #000; padding: 0; vertical-align: top; font-size: 14pt; line-height: 1.2; }');
-  html.push('table.rx-foot td.c-doc { width: 45.2mm; height: 19.3mm; position: relative; padding: 1.8mm 2mm; }');
-  html.push('table.rx-foot td.c-price { width: 66.9mm; padding: 1.8mm 2mm; white-space: nowrap; }');
-  html.push('table.rx-foot td.c-check { width: 77.3mm; padding: 0; }');
-  html.push('.check-line { position: relative; height: 9.65mm; padding: 2.4mm 2mm 0 3mm; white-space: nowrap; }');
+  // 页脚：三列 171 / 253 / 292px，两行 74 / 65px
+  html.push('table.rx-foot { width: 716px; border-collapse: separate; border-spacing: 0; table-layout: fixed; flex: 0 0 auto; }');
+  html.push('table.rx-foot td { border: 0; border-right: 1px solid #000; border-bottom: 1px solid #000; padding: 0; vertical-align: top; font-size: 14pt; line-height: 1.2; }');
+  html.push('table.rx-foot tr:first-child td { border-top: 1px solid #000; }');
+  html.push('table.rx-foot td:first-child { border-left: 1px solid #000; }');
+  html.push('table.rx-foot td.c-doc { width: 171px; height: 74px; position: relative; padding: 1.8mm 2mm; }');
+  html.push('table.rx-foot td.c-price { width: 253px; padding: 1.8mm 2mm; white-space: nowrap; }');
+  html.push('table.rx-foot td.c-check { width: 292px; height: 74px; padding: 0; }');
+  html.push('.check-line { position: relative; height: 36px; padding: 2.4mm 2mm 0 3mm; white-space: nowrap; }');
   html.push('.check-line + .check-line { border-top: 1px solid #000; }');
-  html.push('table.rx-foot td.c-tip-title { height: 17.4mm; padding: 1.8mm 2mm; white-space: nowrap; }');
-  html.push('table.rx-foot td.c-tips { height: 17.4mm; padding: 1.8mm 2mm; line-height: 6.6mm; white-space: nowrap; }');
+  html.push('table.rx-foot td.c-tip-title { height: 64px; padding: 7px 8px; white-space: nowrap; }');
+  html.push('table.rx-foot td.c-tips { height: 64px; padding: 7px 8px; line-height: 24px; white-space: nowrap; overflow: hidden; }');
   html.push('.sign-name { font-family: "KaiTi", "楷体", serif; font-size: 13pt; }');
   html.push('.doctor-name { position: absolute; left: 2mm; bottom: 1.6mm; }');
-  html.push('.print-time { flex: 0 0 auto; margin-top: 3mm; text-align: right; font-size: 11pt; line-height: 1; }');
+  html.push('.print-time { flex: 0 0 auto; margin-top: 11px; text-align: right; font-size: 11pt; line-height: 15px; }');
   html.push('</style></head><body>');
   html.push('<div class="sheet">');
 
@@ -318,31 +334,33 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   html.push('</div>');
 
   // 四行网格
+  html.push('<div class="rx-line-wrap">');
   html.push('<table class="rx-grid">');
   html.push('<colgroup>');
-  html.push('<col style="width:17.6mm"><col style="width:45.5mm"><col style="width:23.9mm"><col style="width:17.5mm">');
-  html.push('<col style="width:13.7mm"><col style="width:18.5mm"><col style="width:30.2mm"><col style="width:22.6mm">');
+  html.push('<col style="width:66px"><col style="width:172px"><col style="width:90px"><col style="width:66px">');
+  html.push('<col style="width:52px"><col style="width:70px"><col style="width:114px"><col style="width:86px">');
   html.push('</colgroup>');
   html.push('<tbody>');
-  html.push('<tr style="height:8.5mm">');
+  html.push('<tr style="height:32px">');
   html.push(`<td class="lbl" rowspan="2">姓名</td><td class="val-name" rowspan="2">${escapeHtml(opts.patientName || '')}</td>`);
   html.push(`<td class="lbl">性别</td><td class="val-mid">${escapeHtml(opts.gender || '')}</td>`);
   html.push(`<td class="lbl">年龄</td><td class="val-mid">${escapeHtml(opts.age || '')}</td>`);
   html.push(`<td class="lbl">是否皮试</td><td class="val-mid">${escapeHtml(opts.skinTest || '')}</td>`);
   html.push('</tr>');
-  html.push('<tr style="height:7.9mm">');
+  html.push('<tr style="height:30px">');
   html.push(`<td class="lbl">取药地点</td><td class="val-mid" colspan="3">${escapeHtml(takePlace)}</td>`);
   html.push(`<td class="lbl">取药窗口</td><td class="val-mid">${escapeHtml(opts.takeWindow || '')}</td>`);
   html.push('</tr>');
-  html.push('<tr style="height:8.6mm">');
+  html.push('<tr style="height:32px">');
   html.push(`<td class="lbl">科室</td><td class="val-mid">${escapeHtml(opts.department || '')}</td>`);
   html.push(`<td class="lbl">登记号</td><td class="val-mid" colspan="3">${escapeHtml(opts.regNo || '')}</td>`);
   html.push(`<td class="lbl">医保号</td><td class="val-mid">${escapeHtml(opts.insuranceNo || '')}</td>`);
   html.push('</tr>');
-  html.push('<tr style="height:15.9mm">');
+  html.push('<tr style="height:60px">');
   html.push(`<td class="dx" colspan="8">诊断：${escapeHtml(opts.diagnosis || '')}</td>`);
   html.push('</tr>');
   html.push('</tbody></table>');
+  html.push('</div>');
 
   // R 用药区
   html.push('<div class="rx-body">');
@@ -351,8 +369,9 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   html.push('</div>');
 
   // 页脚
+  html.push('<div class="rx-line-wrap">');
   html.push('<table class="rx-foot"><tbody>');
-  html.push('<tr style="height:19.3mm">');
+  html.push('<tr style="height:74px">');
   html.push(`<td class="c-doc">医师签章${doctorSig}</td>`);
   html.push(`<td class="c-price">计价&nbsp;&nbsp;${escapeHtml(priceText)}元</td>`);
   html.push('<td class="c-check">');
@@ -360,11 +379,12 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   html.push(`<div class="check-line">核对\\发药人${checkerSig}</div>`);
   html.push('</td>');
   html.push('</tr>');
-  html.push('<tr style="height:17.4mm">');
+  html.push('<tr style="height:64px">');
   html.push('<td class="c-tip-title">药师提示：</td>');
   html.push('<td class="c-tips" colspan="2">1、请阅读说明书或遵医嘱用药；&nbsp;2、请在窗口点清药品；<br />3、处方当日有效；&nbsp;4、药品一经发出概不退换</td>');
   html.push('</tr>');
   html.push('</tbody></table>');
+  html.push('</div>');
 
   html.push(`<div class="print-time">打印时间：${escapeHtml(printTime)}</div>`);
   html.push('</div></body></html>');
