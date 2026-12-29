@@ -123,6 +123,11 @@ const STRIPPABLE_PACKAGES = new Set([
   'zod',
   'class-validator',
   '@modelcontextprotocol/sdk',
+  '@modelcontextprotocol/client',
+  '@modelcontextprotocol/core',
+  '@modelcontextprotocol/ext-apps',
+  '@modelcontextprotocol/node',
+  '@modelcontextprotocol/server',
   'rxjs',
 ]);
 
