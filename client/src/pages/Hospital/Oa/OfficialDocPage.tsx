@@ -24,6 +24,8 @@ import {
   buildOfficialDocDocument,
   buildOfficialDocWordDocument,
   emptyOfficialDoc,
+  jointIssuersDoc,
+  letterJointDoc,
   sampleOfficialDoc,
   type OaOfficialDoc,
 } from './utils/officialDocTemplate';
@@ -106,8 +108,19 @@ export default function OfficialDocPage() {
     toast.success('已套用「聘用龙嘉倩等十名同志」通知，可直接改日期后打印');
   };
 
-  const handleSave = () => {
-    if (!draft.title.trim()) {
+  /** 信函格式 + 两机关联合行文示例 */
+  const handleLetterPreset = () => {
+    setDraft({ ...letterJointDoc(), issueDate: todayIso(), printDate: todayIso() });
+    toast.success('已套用「信函格式 + 联合行文」示例（GB/T 9704 §10.1）');
+  };
+
+  /** 三机关联合行文（多印章）示例 */
+  const handleJointPreset = () => {
+    setDraft({ ...jointIssuersDoc(), issueDate: todayIso(), printDate: todayIso() });
+    toast.success('已套用「三机关联合行文」示例（多枚印章一一压署名）');
+  };
+
+  const handleSave = () => {    if (!draft.title.trim()) {
       toast.error('请先填写公文标题');
       return;
     }
@@ -168,6 +181,12 @@ export default function OfficialDocPage() {
           </Button>
           <Button variant="outline" onClick={handleAppointmentPreset}>
             <FileText className="w-4 h-4 mr-1" /> 聘用护士公告
+          </Button>
+          <Button variant="outline" onClick={handleLetterPreset} title="GB/T 9704 §10.1 信函格式 + 两机关联合行文">
+            <FileText className="w-4 h-4 mr-1" /> 信函格式（联合）
+          </Button>
+          <Button variant="outline" onClick={handleJointPreset} title="三机关联合行文，多枚印章一一对应下压署名">
+            <FileText className="w-4 h-4 mr-1" /> 联合行文（3章）
           </Button>
           <Button variant="outline" onClick={() => handleNew(false)}>
             <Plus className="w-4 h-4 mr-1" /> 新建空白
@@ -252,6 +271,53 @@ export default function OfficialDocPage() {
                 />
                 机关标志下加英文院名（NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL）
               </label>
+              <div>
+                <Label className="text-xs text-slate-500">版头形式</Label>
+                <div className="flex gap-2">
+                  <Button
+                    variant={draft.letterhead === 'letter' ? 'outline' : 'default'}
+                    className={draft.letterhead === 'letter' ? '' : 'bg-rose-600 hover:bg-rose-700'}
+                    onClick={() => setField('letterhead', 'doc')}
+                    title="文件式版头：发文机关标志＋发文字号＋红色分隔线，带页码与版记"
+                  >
+                    文件式
+                  </Button>
+                  <Button
+                    variant={draft.letterhead === 'letter' ? 'default' : 'outline'}
+                    className={draft.letterhead === 'letter' ? 'bg-rose-600 hover:bg-rose-700' : ''}
+                    onClick={() => setField('letterhead', 'letter')}
+                    title="信函式版头（GB/T 9704 §10.1）：标志距上页边 30mm、红色双线 170mm、首页不显示页码、版记不标印发机关"
+                  >
+                    信函式
+                  </Button>
+                </div>
+                {draft.letterhead === 'letter' && (
+                  <p className="text-[11px] text-slate-400 mt-1">
+                    信函格式：去掉「文件」二字，标志上边缘距上页边 30mm，标志下 4mm 双线（上粗下细）、距下页边 20mm 双线（上细下粗），
+                    线长 170mm 居中；发文字号居版心右边缘；首页不显示页码；版记不加分隔线与印发机关。
+                  </p>
+                )}
+              </div>
+              <div>
+                <Label className="text-xs text-slate-500">联合发文机关（每行一个；首个机关见下方「发文机关署名」）</Label>
+                <Textarea
+                  rows={2}
+                  value={(draft.coIssuers || []).join('\n')}
+                  onChange={(e) =>
+                    setField(
+                      'coIssuers',
+                      e.target.value
+                        .split('\n')
+                        .map((s) => s.trim())
+                        .filter(Boolean),
+                    )
+                  }
+                  placeholder={'奶龙国奶蛙市卫生健康委员会\n奶龙国奶蛙市教育局'}
+                />
+                <p className="text-[11px] text-slate-400 mt-1">
+                  联合行文：各机关署名按行均匀排列（每行最多 3 个），印章一一对应下压各自署名，最后一个印章下压署名和成文日期。
+                </p>
+              </div>
               <div className="flex items-end gap-2">
                 <div className="flex-1">
                   <Label className="text-xs text-slate-500">发文字号</Label>
