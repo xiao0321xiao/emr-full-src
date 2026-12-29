@@ -881,7 +881,8 @@ function buildOfficialDocDocumentInner(doc: OaOfficialDoc, stampUrl: string): st
   .gw-h3{font-family:"仿宋_GB2312","FangSong","仿宋",serif;}
   .gw-sign{position:relative;height:${(LINE_H * 2).toFixed(2)}mm;}
   .gw-sign-org,.gw-sign-date{position:absolute;font-family:"仿宋_GB2312","FangSong","仿宋",serif;font-size:15.8pt;line-height:${LINE_H.toFixed(2)}mm;white-space:nowrap;}
-  .gw-seal{position:absolute;width:${SEAL_SIZE}mm;height:${SEAL_SIZE}mm;transform:translate(-50%,-50%);opacity:.72;}
+  .gw-seal{position:absolute;width:${SEAL_SIZE}mm;height:${SEAL_SIZE}mm;transform:translate(-50%,-50%);opacity:1;mix-blend-mode:multiply;filter:saturate(1.15) contrast(1.08);}
+  @media print{.gw-seal{opacity:1 !important;filter:none;}}
   .gw-registry{position:absolute;left:0;right:0;bottom:0;}
   .gw-reg-line{font-family:"仿宋_GB2312","FangSong","仿宋",serif;font-size:14pt;line-height:6.4mm;padding:0 ${CHAR_W.toFixed(2)}mm;white-space:pre;}
   .gw-reg-print{display:flex;justify-content:space-between;line-height:6.8mm;}
