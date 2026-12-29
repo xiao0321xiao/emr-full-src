@@ -9,6 +9,7 @@ import { buildFactorLines } from '@client/src/utils/scale-factor-report';
 import { getScaleReportTemplate } from '@client/src/utils/scale-report-template';
 import { getScaleClinicalNote } from '@client/src/data/scale-notes';
 import { buildTypeRadarSvg } from '@client/src/utils/type-radar';
+import { buildScoreGaugeModel, type ScoreGaugeModel } from '@client/src/utils/score-gauge';
 
 export interface PortalReportItem {
   id?: string;
@@ -55,6 +56,8 @@ interface ScaleLike {
   scoreRule?: {
     maxScore?: number;
     cutOff?: number;
+    /** 有标准分换算公式时，报告主分数为标准分 */
+    toStandard?: unknown;
     levels?: { min: number; max: number; level: string; color?: string; diagnosis?: string; suggestion?: string; interpretation?: string }[];
   };
 }
@@ -95,34 +98,48 @@ const factorLevel = (avg: number): string => {
   return '无';
 };
 
-const gaugeSvg = (score: number, level: string, color: string): string => {
+/**
+ * 得分梯度仪表盘：每个量表用它自己的满量程与自己的分档阈值画色段，
+ * 严禁所有量表共用 0-100 的通用四段色带。
+ */
+const gaugeSvg = (
+  score: number,
+  level: string,
+  color: string,
+  model: ScoreGaugeModel,
+  scoreCaption: string,
+): string => {
   const parts: string[] = [];
   const cx = 150;
   const cy = 132;
   const r = 96;
+  const max = model.max > 0 ? model.max : 100;
+  const ratioOf = (value: number) => Math.max(0, Math.min(1, value / max));
   const polar = (value: number, radius: number) => {
-    const angle = Math.PI - (value / 100) * Math.PI;
+    const angle = Math.PI - ratioOf(value) * Math.PI;
     return { x: cx + radius * Math.cos(angle), y: cy - radius * Math.sin(angle) };
   };
   const arc = (from: number, to: number, stroke: string) => {
+    if (to - from < 1e-6) return;
     const a = polar(from, r);
     const b = polar(to, r);
-    parts.push(`<path d="M ${a.x.toFixed(2)} ${a.y.toFixed(2)} A ${r} ${r} 0 0 1 ${b.x.toFixed(2)} ${b.y.toFixed(2)}" fill="none" stroke="${stroke}" stroke-width="26"/>`);
+    parts.push(
+      `<path d="M ${a.x.toFixed(2)} ${a.y.toFixed(2)} A ${r} ${r} 0 0 1 ${b.x.toFixed(2)} ${b.y.toFixed(2)}" fill="none" stroke="${stroke}" stroke-width="26"/>`,
+    );
   };
-  arc(0, 52, '#2fbf5c');
-  arc(52, 63, '#f2c200');
-  arc(63, 73, '#ef8a1f');
-  arc(73, 100, '#d92b3a');
-  // 刻度
-  [0, 20, 40, 60, 80, 100].forEach((v) => {
-    const p = polar(v, r + 22);
-    parts.push(`<text x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" font-size="11" fill="#555" text-anchor="middle">${v}</text>`);
+  model.bands.forEach((band) => arc(band.from, band.to, band.color));
+  // 刻度：0、量表自身分档边界、满量程
+  model.ticks.forEach((v) => {
+    const p = polar(v, r + 20);
+    const shown = Number.isInteger(v) ? String(v) : v.toFixed(1);
+    parts.push(`<text x="${p.x.toFixed(1)}" y="${p.y.toFixed(1)}" font-size="11" fill="#555" text-anchor="middle">${shown}</text>`);
   });
   // 指针
-  const needle = polar(Math.max(0, Math.min(100, score)), r - 12);
+  const clamped = Math.max(0, Math.min(max, score));
+  const needle = polar(clamped, r - 20);
   parts.push(`<line x1="${cx}" y1="${cy}" x2="${needle.x.toFixed(1)}" y2="${needle.y.toFixed(1)}" stroke="#333" stroke-width="4" stroke-linecap="round"/>`);
   parts.push(`<circle cx="${cx}" cy="${cy}" r="7" fill="#333"/>`);
-  parts.push(`<text x="${cx}" y="${cy + 34}" font-size="19" font-weight="700" fill="#d92b3a" text-anchor="middle">标准分 ${score} 分</text>`);
+  parts.push(`<text x="${cx}" y="${cy + 34}" font-size="19" font-weight="700" fill="#d92b3a" text-anchor="middle">${scoreCaption} ${score} 分</text>`);
   parts.push(`<text x="${cx}" y="${cy + 56}" font-size="13" fill="${color}" text-anchor="middle">${esc(level)}</text>`);
   return `<svg viewBox="0 0 300 200" width="300" height="200" xmlns="http://www.w3.org/2000/svg">${parts.join('')}</svg>`;
 };
@@ -282,7 +299,9 @@ const buildSingleScale = (options: PortalReportOptions): string => {
   }
   if (scale && standard >= 0) {
     rows.push(sectionTitle('得分梯度'));
-    rows.push(`<div class="gauge">${gaugeSvg(standard, levelName, levelColor)}</div>`);
+    const gaugeModel = buildScoreGaugeModel(levels, standard, scale?.scoreRule?.maxScore);
+    const scoreCaption = scale?.scoreRule?.toStandard ? '标准分' : '总分';
+    rows.push(`<div class="gauge">${gaugeSvg(standard, levelName, levelColor, gaugeModel, scoreCaption)}</div>`);
     if (levels.length) {
       rows.push(sectionTitle(`${tpl.levelLabel}分级说明`));
       const lvRows = levels.map((lv) => {

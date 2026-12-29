@@ -7,6 +7,7 @@ import { getScaleAssessor, type ScaleConfig, type ScaleAssessor, type ScaleFacto
 import { calculateScore, findLevel, isAnswerSetComplete } from '@client/src/utils/scoring';
 import { isTypeScale, buildTypeResult } from '@client/src/utils/scale-type-report';
 import { getScaleReportTemplate } from '@client/src/utils/scale-report-template';
+import { buildScoreGaugeModel } from '@client/src/utils/score-gauge';
 import { getScaleClinicalNote } from '@client/src/data/scale-notes';
 import { generateReportNo } from '@client/src/utils/reportExport';
 /* 院徽必须走打包资源：应用部署在子路径 /app/app_17g2wq2fxk3/ 下，
@@ -1133,6 +1134,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
     // 刻度算法：max = 量表真实满分（或标准分满分）；优先找能整除的整齐步长
     // 刻度数控制在 5-8 档之间
+    // 刻度算法：max = 量表真实满分（或标准分满分）；刻度步长只用于参考，
+    // 实际刻度数与量程一律以量表自身分档为准（见下方 gaugeSplitNumber / gaugeMax）
     const candidates = [10, 5, 20, 4, 8, 25, 15, 2, 1];
     let bestInterval = 10;
     let bestSplitCount = Math.ceil(finalMax / bestInterval);
@@ -1152,20 +1155,18 @@ const ReportContent: React.FC<ReportContentProps> = ({
       bestSplitCount = 6;
       bestInterval = finalMax / bestSplitCount;
     }
-    const splitNumber = bestSplitCount;
     void bestInterval;
+    void bestSplitCount;
 
-    // 分段颜色：严格按 levels 分界值比例划分，铺满整段 225° 弧
-    const axisColors: [number, string][] =
-      gradientLevels.length > 0
-        ? gradientLevels.map((l, idx) => {
-            const levelRawMax = Math.min(l.max, rawMax);
-            const levelRatio = rawMax > 0 ? levelRawMax / rawMax : 0;
-            const isLast = idx === gradientLevels.length - 1;
-            const ratio = isLast ? 1 : Math.min(Math.max(levelRatio, 0.001), 0.999);
-            return [ratio, l.color] as [number, string];
-          })
-        : [[1, '#ddd']];
+    // 分段颜色与量程：每个量表按自身分档阈值生成自己的色段，不再共用 0-100 通用色带
+    const gaugeModel = buildScoreGaugeModel(gradientLevels, score, finalMax);
+    const gaugeMax = gaugeModel.max;
+    const axisColors: [number, string][] = gaugeModel.bands.map((band, idx) => {
+      const ratio = gaugeMax > 0 ? band.to / gaugeMax : 1;
+      const isLast = idx === gaugeModel.bands.length - 1;
+      return [isLast ? 1 : Math.min(Math.max(ratio, 0.001), 0.999), band.color] as [number, string];
+    });
+    const gaugeSplitNumber = Math.max(2, Math.min(10, gaugeModel.ticks.length - 1));
 
     return {
       backgroundColor: 'transparent',
@@ -1179,8 +1180,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
           center: ['50%', '72%'],
           radius: '82%',
           min: 0,
-          max: finalMax,
-          splitNumber,
+          max: gaugeMax,
+          splitNumber: gaugeSplitNumber,
           axisLine: {
             lineStyle: {
               width: 28,
@@ -1229,8 +1230,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
           center: ['50%', '72%'],
           radius: '106%',
           min: 0,
-          max: finalMax,
-          splitNumber,
+          max: gaugeMax,
+          splitNumber: gaugeSplitNumber,
           axisLine: { show: false },
           pointer: { show: false },
           anchor: { show: false },
