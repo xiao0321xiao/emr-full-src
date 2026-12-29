@@ -11034,35 +11034,35 @@ export const scales: Record<string, ScaleConfig> = {
        '指导语：以下是关于你身体发育情况的一些描述，请根据你自己的实际情况选择最符合的答案。本问卷严格保密，请如实填写。',
      options: [],
      scoreRule: {
-       maxScore: 20,
+       maxScore: 32,
        levels: [
          {
-           min: 0,
-           max: 5,
+           min: 8,
+           max: 13,
            level: '青春期前期（Tanner I期）',
            color: '#4299e1',
            diagnosis: '你的身体发育尚处于青春期前期，第二性征尚未开始明显发育，属于正常的发育阶段。',
            suggestion: '青春期尚未正式开始，建议保持规律作息、均衡营养、适量运动，为身体发育做好准备。',
          },
          {
-           min: 6,
-           max: 10,
+           min: 14,
+           max: 18,
            level: '青春期早期（Tanner II期）',
            color: '#38b2ac',
            diagnosis: '你的身体已进入青春期早期，第二性征开始发育，属于正常的青春期发育阶段。',
            suggestion: '青春期已经开始，建议了解青春期生理知识，注意个人卫生，保持良好的生活习惯。',
          },
          {
-           min: 11,
-           max: 15,
+           min: 19,
+           max: 24,
            level: '青春期中期（Tanner III-IV期）',
            color: '#dd6b20',
            diagnosis: '你的身体处于青春期中期，第二性征发育明显，身高增长加速，属于正常发育阶段。',
            suggestion: '青春期发育进入高峰期，建议保证充足睡眠和营养，加强体育锻炼，关注身心变化。',
          },
          {
-           min: 16,
-           max: 20,
+           min: 25,
+           max: 32,
            level: '青春期晚期/发育成熟（Tanner V期）',
            color: '#38a169',
            diagnosis: '你的身体发育已接近或达到成年水平，青春期发育基本完成。',
@@ -16024,9 +16024,9 @@ export const scales: Record<string, ScaleConfig> = {
     options: [],
     scoreRule: {
       cutOff: 69,
-      maxScore: 150,
+      maxScore: 180,
       levels: [
-        { min: 130, max: 150, level: '极超常', color: '#2b6cb0', diagnosis: '记忆商（MQ）极超常，记忆功能非常优秀', suggestion: '您的记忆能力处于优秀水平。建议继续保持良好的用脑习惯和健康的生活方式。' },
+        { min: 130, max: 179, level: '极超常', color: '#2b6cb0', diagnosis: '记忆商（MQ）极超常，记忆功能非常优秀', suggestion: '您的记忆能力处于优秀水平。建议继续保持良好的用脑习惯和健康的生活方式。' },
         { min: 120, max: 129, level: '超常', color: '#38a169', diagnosis: '记忆商（MQ）超常，记忆功能优于常人', suggestion: '您的记忆能力优于大多数同龄人。建议继续保持脑力活动和规律作息。' },
         { min: 110, max: 119, level: '高于平常', color: '#38a169', diagnosis: '记忆商（MQ）高于平常，记忆功能良好', suggestion: '您的记忆功能良好。建议持续进行认知训练，保持健康的生活方式。' },
         { min: 90, max: 109, level: '平常', color: '#6c757d', diagnosis: '记忆商（MQ）处于平常范围，记忆功能正常', suggestion: '您的记忆功能处于正常水平。建议保持规律作息、适度运动和均衡饮食。' },
@@ -17858,7 +17858,7 @@ export const scales: Record<string, ScaleConfig> = {
       maxScore: 108,
       levels: [
         {
-          min: 18,
+          min: 0,
           max: 35,
           level: '无明显精神病性症状',
           color: '#28a745',
@@ -18180,7 +18180,7 @@ export const scales: Record<string, ScaleConfig> = {
       '总体评分：总体痴呆严重程度评定',
     ],
     scoreRule: {
-      maxScore: 18,
+      maxScore: 21,
       levels: [
         {
           min: 0,
@@ -18192,7 +18192,7 @@ export const scales: Record<string, ScaleConfig> = {
         },
         {
           min: 1,
-          max: 4,
+          max: 4.5,
           level: '轻度痴呆',
           color: '#dd6b20',
           diagnosis: '临床痴呆评定量表（CDR）评分提示轻度痴呆。认知功能有明确损害，但日常生活能力基本保留，仍可独立完成大部分日常事务。',
@@ -18200,7 +18200,7 @@ export const scales: Record<string, ScaleConfig> = {
         },
         {
           min: 5,
-          max: 10,
+          max: 10.5,
           level: '中度痴呆',
           color: '#fd7e14',
           diagnosis: '临床痴呆评定量表（CDR）评分提示中度痴呆。多个认知领域明显受损，日常生活能力受到显著影响，需要他人照料和协助。',
@@ -18208,7 +18208,7 @@ export const scales: Record<string, ScaleConfig> = {
         },
         {
           min: 11,
-          max: 18,
+          max: 21,
           level: '重度痴呆',
           color: '#c53030',
           diagnosis: '临床痴呆评定量表（CDR）评分提示重度痴呆。认知功能严重受损，日常生活完全不能自理，需要全面的照料和医疗支持。',
@@ -23714,7 +23714,16 @@ const SUPPLEMENTED_SCALES_BATCH3: Record<string, ScaleConfig> = {
     price: 60,
     scoreRule: {
       cutOff: 84,
+      maxScore: 120,
       levels: [
+        {
+          min: 24,
+          max: 47,
+          level: '职业适应能力很弱',
+          color: '#c53030',
+          diagnosis: '在职业探索、决策与信心等方面明显薄弱，面对职业选择与发展任务时容易感到迷茫和无力。',
+          suggestion: '建议尽快进行系统的生涯咨询，先梳理兴趣与能力方向，再制定可执行的小目标逐步积累成功经验，并主动寻求学校或机构的生涯指导支持。',
+        },
         {
           min: 48,
           max: 71,
