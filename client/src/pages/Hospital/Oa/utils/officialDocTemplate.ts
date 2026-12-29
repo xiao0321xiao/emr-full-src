@@ -9,7 +9,7 @@
 //  · 版记：分记分隔线（首末 0.35mm 粗线、中间 0.25mm 细线）、抄送机关、印发机关和印发日期（4 号仿宋）
 //  · 页码：4 号宋体，数字左右各一条一字线，上距版心下边缘 7mm，单页码居右空一字、双页码居左空一字
 import stampPng from '@client/src/assets/hospital/hospital-stamp.png';
-import { esc, HOSPITAL_NAME_CN } from './contractTemplate';
+import { esc, HOSPITAL_NAME_CN, HOSPITAL_NAME_EN } from './contractTemplate';
 
 /** 公文数据模型 */
 export interface OaOfficialDoc {
@@ -22,6 +22,8 @@ export interface OaOfficialDoc {
   urgency: string;
   /** 发文机关标志，如：奶龙国奶蛙市第一人民医院文件 */
   issuerMark: string;
+  /** 发文机关标志下方显示等长英文院名（医院对外文书习惯，可按需关闭） */
+  headerEn?: boolean;
   /** 发文字号，如：奶一医〔2026〕15号 */
   docNo: string;
   /** 是否上行文（需标注签发人，发文字号居左空一字） */
@@ -203,8 +205,21 @@ function headerBlock(doc: OaOfficialDoc): { html: string; bodyTop: number } {
   parts.push(
     `<div class="gw-mark" style="top:${MARK_TOP}mm;height:${MARK_H}mm;line-height:${MARK_H}mm;font-size:${markSize.toFixed(2)}mm;">${esc(mark)}</div>`,
   );
+  // 医院英文院名：排在红色机关标志正下方，与中文名同宽（字距拉满版心）
+  const headerEn = doc.headerEn !== false;
+  const enH = headerEn ? 6 : 0;
+  if (headerEn) {
+    const enText = HOSPITAL_NAME_EN;
+    const enChars = enText.length || 1;
+    const enSize = 3.1;
+    const rawW = enChars * enSize * 0.55;
+    const enSpace = Math.min(2.2, Math.max(0.05, (TEXT_W - 3 - rawW) / Math.max(1, enChars - 1)));
+    parts.push(
+      `<div class="gw-mark-en" style="top:${(MARK_TOP + MARK_H - 0.2).toFixed(2)}mm;font-size:${enSize}mm;letter-spacing:${enSpace.toFixed(2)}mm;">${esc(enText)}</div>`,
+    );
+  }
   // 发文字号：（上行文居左空一字，与签发人同处一行）
-  const noTop = MARK_TOP + MARK_H + 2 * LINE_H;
+  const noTop = MARK_TOP + MARK_H + enH + 2 * LINE_H;
   const noText = (doc.docNo || '　').trim();
   if (doc.upward) {
     parts.push(
@@ -460,6 +475,7 @@ export function buildOfficialDocDocument(doc: OaOfficialDoc, opt?: { absoluteAss
   .gw-hd{position:absolute;left:0;font-family:"仿宋_GB2312","FangSong","仿宋",serif;font-size:15.8pt;line-height:${LINE_H}mm;color:#000;}
   .gw-hd-hei{font-family:"黑体","SimHei",sans-serif;}
   .gw-mark{position:absolute;left:0;right:0;text-align:center;color:#C8102E;font-family:"方正小标宋简体","FZXiaoBiaoSong-B05S","宋体",SimSun,serif;font-weight:700;white-space:nowrap;}
+  .gw-mark-en{position:absolute;left:0;right:0;text-align:center;color:#C8102E;font-family:"Times New Roman",Georgia,"宋体",serif;font-weight:400;line-height:4.6mm;white-space:nowrap;}
   .gw-no{position:absolute;left:0;right:0;text-align:center;font-family:"仿宋_GB2312","FangSong","仿宋",serif;font-size:15.8pt;line-height:${LINE_H}mm;}
   .gw-no-left{text-align:left;padding-left:${CHAR_W.toFixed(2)}mm;}
   .gw-signer{position:absolute;left:0;right:0;text-align:right;padding-right:${CHAR_W.toFixed(2)}mm;font-family:"仿宋_GB2312","FangSong","仿宋",serif;font-size:15.8pt;line-height:${LINE_H}mm;}

@@ -30,6 +30,9 @@ import {
 
 const STORAGE_KEY = 'official-docs';
 
+/** A4 宽度对应的 CSS 像素（210mm @96dpi） */
+const PAGE_PX = (210 * 96) / 25.4;
+
 function todayIso(): string {
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, '0');
@@ -59,12 +62,10 @@ export default function OfficialDocPage() {
   useEffect(() => {
     const el = previewColRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
-    const pxPerMm = 96 / 25.4;
-    const pagePx = 210 * pxPerMm;
     const calc = () => {
       const w = el.clientWidth;
       if (!w) return;
-      setScale(Math.min(1.35, Math.max(0.3, (w - 96) / pagePx)));
+      setScale(Math.min(1.35, Math.max(0.3, (w - 82) / PAGE_PX)));
     };
     calc();
     const ro = new ResizeObserver(calc);
@@ -197,7 +198,7 @@ export default function OfficialDocPage() {
       `}</style>
 
       <div className="flex items-start gap-4">
-        <div style={{ flex: '0 0 560px', maxWidth: '100%', minWidth: 340 }}>
+        <div style={{ flex: '1 1 0', width: '50%', minWidth: 0 }}>
           <div
             className="oa-hide-scroll space-y-4 pr-1"
             style={{ maxHeight: 'calc(100vh - 170px)', overflowY: 'auto', overflowX: 'hidden' }}
@@ -242,6 +243,15 @@ export default function OfficialDocPage() {
                   placeholder="奶龙国奶蛙市第一人民医院文件"
                 />
               </div>
+              <label className="flex items-center gap-2 text-xs text-slate-600 cursor-pointer select-none">
+                <input
+                  type="checkbox"
+                  className="w-3.5 h-3.5 accent-red-600"
+                  checked={draft.headerEn !== false}
+                  onChange={(e) => setField('headerEn', e.target.checked)}
+                />
+                机关标志下加英文院名（NAILONGGUO NAIWA CITY FIRST PEOPLE'S HOSPITAL）
+              </label>
               <div className="flex items-end gap-2">
                 <div className="flex-1">
                   <Label className="text-xs text-slate-500">发文字号</Label>
@@ -410,7 +420,7 @@ export default function OfficialDocPage() {
           </div>
         </div>
 
-        <div ref={previewColRef} style={{ flex: '1 1 720px', minWidth: 360, display: 'flex', justifyContent: 'center' }}>
+        <div ref={previewColRef} style={{ flex: '1 1 0', width: '50%', minWidth: 0, display: 'flex', justifyContent: 'center' }}>
         <Card style={{ width: 'fit-content', maxWidth: '100%' }}>
           <CardHeader className="pb-2 flex-row items-center justify-between gap-2">
             <CardTitle className="text-sm font-medium text-slate-600">版式预览（A4 实际尺寸，1:1 排版）</CardTitle>
@@ -424,9 +434,20 @@ export default function OfficialDocPage() {
               className="oa-hide-scroll bg-slate-200 rounded-md p-2"
               style={{ maxHeight: 'calc(100vh - 210px)', overflowY: 'auto', overflowX: 'hidden' }}
             >
-              <div style={{ height: `${(contentH * scale).toFixed(1)}px` }}>
+              <div
+                style={{
+                  position: 'relative',
+                  width: `${(PAGE_PX * scale).toFixed(1)}px`,
+                  height: `${(contentH * scale).toFixed(1)}px`,
+                  margin: '0 auto',
+                  overflow: 'hidden',
+                }}
+              >
                 <div
                   style={{
+                    position: 'absolute',
+                    top: 0,
+                    left: 0,
                     width: '210mm',
                     height: `${contentH}px`,
                     transform: `scale(${scale})`,
