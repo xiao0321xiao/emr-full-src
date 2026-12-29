@@ -188,11 +188,16 @@ const getFactorSeverity = (
     return { level: '重度', color: '#dc3545' };
   }
 
+  /* 无临床划界分（factorCutOff）的量表：维度列只给“相对位置”，
+     不能用「正常/轻度/中度/重度」这套症状严重度模板——
+     否则青春期发育（PDS）、职业适应（CAAS）等非症状量表的维度会被标成“重度”。
+     有 factorCutOff 的临床量表（SCL-90、MMPI 等）仍走上方的分级口径。 */
   const ratio = maxScore > 0 ? score / maxScore : 0;
-  if (ratio <= 0.25) return { level: '正常', color: '#28a745' };
-  if (ratio <= 0.5) return { level: '轻度', color: '#f0a020' };
-  if (ratio <= 0.75) return { level: '中度', color: '#dd6b20' };
-  return { level: '重度', color: '#dc3545' };
+  if (ratio <= 0.2) return { level: '很低', color: '#2f855a' };
+  if (ratio <= 0.45) return { level: '偏低', color: '#38a169' };
+  if (ratio <= 0.7) return { level: '中等', color: '#f0a020' };
+  if (ratio <= 0.9) return { level: '偏高', color: '#dd6b20' };
+  return { level: '很高', color: '#dc3545' };
 };
 
 const getOverallMaxScore = (scale: ScaleConfig): number => {
