@@ -22,6 +22,10 @@ export interface OaOfficialDoc {
   urgency: string;
   /** 发文机关标志，如：奶龙国奶蛙市第一人民医院文件 */
   issuerMark: string;
+  /** 版头形式：doc=文件式（默认）；letter=信函式（GB/T 9704 §10.1 信函格式） */
+  letterhead?: 'doc' | 'letter';
+  /** 联合行文的其他发文机关（主办机关写在 signOrg） */
+  coIssuers?: string[];
   /** 发文机关标志下方显示等长英文院名（医院对外文书习惯，可按需关闭） */
   headerEn?: boolean;
   /** 发文字号，如：奶一医〔2026〕15号 */
@@ -76,6 +80,12 @@ const MARK_TOP = 35; // 发文机关标志上边缘距版心上边缘
 const MARK_H = 13; // 发文机关标志行高
 const SEAL_SIZE = 40; // 印章直径
 
+/* 信函格式（GB/T 9704 §10.1）：标志上边缘至上页边 30mm，红色双线长 170mm 居中 */
+const LETTER_MARK_TOP = 30; // 发文机关标志上边缘至上页边
+const LETTER_RULE_W = 170; // 红色双线线长
+const LETTER_RULE_H = 2; // 双线总高（含上下两条线）
+const LETTER_BOTTOM_GAP = 20; // 第二条红线距下页边
+
 type LineKind = 'p' | 'h1' | 'h2' | 'h3' | 'blank';
 
 interface DocLine {
@@ -124,11 +134,20 @@ function wrapUnits(text: string, capacity: number, firstIndent = 0): string[] {
       out[i - 1] = prev.slice(0, -1);
     }
   }
+  // 孤字禁则：某行只剩一两个字（如「道。」）时，从上一行末移一字下来，避免孤字成行
+  for (let i = 1; i < out.length; i += 1) {
+    let guard = 0;
+    while (textUnits(out[i]) <= 2 && textUnits(out[i - 1]) > 4 && guard < 2) {
+      const prev = out[i - 1];
+      out[i] = prev.slice(-1) + out[i];
+      out[i - 1] = prev.slice(0, -1);
+      guard += 1;
+    }
+  }
   return out;
 }
 
-function cnDate(iso: string): string {
-  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '').trim());
+function cnDate(iso: string): string {  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '').trim());
   if (!m) return String(iso || '　　　　');
   return `${m[1]}年${Number(m[2])}月${Number(m[3])}日`;
 }
@@ -176,8 +195,75 @@ function noteLines(doc: OaOfficialDoc): string[] {
   return wrapUnits(`（${note}）`, CHARS, 2);
 }
 
-/** 版头 HTML 与正文起始位置 */
-function headerBlock(doc: OaOfficialDoc): { html: string; bodyTop: number } {
+/** 标题、主送机关与正文起始位置（文件式、信函式共用） */
+function titleBodyBlock(doc: OaOfficialDoc, titleTop: number): { html: string; bodyTop: number } {
+  const parts: string[] = [];
+  const titleText = String(doc.title || '').trim() || '（标题）';
+  const titleLines = wrapUnits(titleText, TITLE_CHARS, 0);
+  titleLines.forEach((ln, i) => {
+    parts.push(
+      `<div class="gw-title" style="top:${(titleTop + i * TITLE_LINE_H).toFixed(2)}mm;height:${TITLE_LINE_H}mm;line-height:${TITLE_LINE_H}mm;">${esc(ln)}</div>`,
+    );
+  });
+  // 主送机关：标题下空一行，居左顶格，最后一个机关名称后标全角冒号
+  const mainTop = titleTop + titleLines.length * TITLE_LINE_H + LINE_H;
+  const mainText = String(doc.mainTo || '').trim();
+  const mainNorm = mainText && !/[：:]$/.test(mainText) ? `${mainText}：` : mainText;
+  const mainLines = mainNorm ? wrapUnits(mainNorm, CHARS, 0) : [];
+  mainLines.forEach((ln, i) => {
+    parts.push(
+      `<div class="gw-line" style="position:absolute;left:0;right:0;top:${(mainTop + i * LINE_H).toFixed(2)}mm;height:${LINE_H.toFixed(2)}mm;line-height:${LINE_H.toFixed(2)}mm;">${esc(ln)}</div>`,
+    );
+  });
+  // 正文：主送机关下一行
+  const bodyTop = mainTop + mainLines.length * LINE_H + LINE_H;
+  return { html: parts.join(''), bodyTop };
+}
+
+/** 信函式版头（GB/T 9704—2012 §10.1）：标志距上页边 30mm、红色双线 170mm、首页不显示页码 */
+function letterHeaderBlock(doc: OaOfficialDoc): { html: string; bodyTop: number; bottomLimit: number } {
+  const parts: string[] = [];
+  const markTop = LETTER_MARK_TOP - TOP_MARGIN; // 相对版心上边缘（负值＝伸入上白边）
+  const mark = (doc.issuerMark || HOSPITAL_NAME_CN).trim().replace(/文件$/, '');
+  const markUnits = Math.max(1, textUnits(mark));
+  const markSize = Math.min(MARK_H * 0.95, (LETTER_RULE_W - 6) / markUnits);
+  parts.push(
+    `<div class="gw-mark" style="top:${markTop.toFixed(2)}mm;height:${MARK_H}mm;line-height:${MARK_H}mm;font-size:${markSize.toFixed(2)}mm;">${esc(mark)}</div>`,
+  );
+  const ruleLeft = (TEXT_W - LETTER_RULE_W) / 2;
+  const ruleTop = markTop + MARK_H + 4; // 标志下 4mm：红色双线（上粗下细）
+  parts.push(
+    `<div class="gw-rule gw-rule-thick" style="left:${ruleLeft.toFixed(2)}mm;width:${LETTER_RULE_W}mm;top:${ruleTop.toFixed(2)}mm;"></div>`,
+  );
+  const bottomRuleTop = PAGE_H - LETTER_BOTTOM_GAP - TOP_MARGIN - LETTER_RULE_H;
+  parts.push(
+    `<div class="gw-rule gw-rule-thin" style="left:${ruleLeft.toFixed(2)}mm;width:${LETTER_RULE_W}mm;top:${bottomRuleTop.toFixed(2)}mm;"></div>`,
+  );
+  // 份号、密级和保密期限、紧急程度顶格居版心左边缘，距第一条红线 3 号汉字高度的 7/8；发文字号顶格居版心右边缘
+  const belowTop = ruleTop + LETTER_RULE_H + 0.875 * CHAR_W;
+  const heads: { text: string; hei: boolean }[] = [];
+  if (doc.copyNo.trim()) heads.push({ text: doc.copyNo.trim(), hei: false });
+  if (doc.secrecy.trim()) heads.push({ text: doc.secrecy.trim(), hei: true });
+  if (doc.urgency.trim()) heads.push({ text: doc.urgency.trim(), hei: true });
+  let lastBottom = belowTop;
+  heads.forEach((h, i) => {
+    parts.push(
+      `<div class="gw-hd${h.hei ? ' gw-hd-hei' : ''}" style="top:${(belowTop + i * LINE_H).toFixed(2)}mm;">${esc(h.text)}</div>`,
+    );
+    lastBottom = belowTop + (i + 1) * LINE_H;
+  });
+  const noText = String(doc.docNo || '').trim();
+  if (noText) {
+    parts.push(`<div class="gw-no" style="top:${belowTop.toFixed(2)}mm;text-align:right;">${esc(noText)}</div>`);
+    lastBottom = Math.max(lastBottom, belowTop + LINE_H);
+  }
+  const tb = titleBodyBlock(doc, lastBottom + 2 * LINE_H);
+  return { html: parts.join('') + tb.html, bodyTop: tb.bodyTop, bottomLimit: bottomRuleTop - 3 };
+}
+
+/** 版头 HTML 与正文起始位置（文件式 / 信函式） */
+function headerBlock(doc: OaOfficialDoc): { html: string; bodyTop: number; bottomLimit: number } {
+  if (doc.letterhead === 'letter') return letterHeaderBlock(doc);
   const parts: string[] = [];
   let line = 0;
   if (doc.copyNo.trim()) {
@@ -239,28 +325,9 @@ function headerBlock(doc: OaOfficialDoc): { html: string; bodyTop: number } {
   parts.push(
     `<div class="gw-rule" style="top:${ruleTop.toFixed(2)}mm;"></div>`,
   );
-  // 标题：红色分隔线下空二行
-  const titleTop = ruleTop + 0.35 + 2 * LINE_H;
-  const titleText = String(doc.title || '').trim() || '（标题）';
-  const titleLines = wrapUnits(titleText, TITLE_CHARS, 0);
-  titleLines.forEach((ln, i) => {
-    parts.push(
-      `<div class="gw-title" style="top:${(titleTop + i * TITLE_LINE_H).toFixed(2)}mm;height:${TITLE_LINE_H}mm;line-height:${TITLE_LINE_H}mm;">${esc(ln)}</div>`,
-    );
-  });
-  // 主送机关：标题下空一行，居左顶格，最后一个机关名称后标全角冒号
-  const mainTop = titleTop + titleLines.length * TITLE_LINE_H + LINE_H;
-  const mainText = String(doc.mainTo || '').trim();
-  const mainNorm = mainText && !/[：:]$/.test(mainText) ? `${mainText}：` : mainText;
-  const mainLines = mainNorm ? wrapUnits(mainNorm, CHARS, 0) : [];
-  mainLines.forEach((ln, i) => {
-    parts.push(
-      `<div class="gw-line" style="position:absolute;left:0;right:0;top:${(mainTop + i * LINE_H).toFixed(2)}mm;height:${LINE_H.toFixed(2)}mm;line-height:${LINE_H.toFixed(2)}mm;">${esc(ln)}</div>`,
-    );
-  });
-  // 正文：主送机关下一行
-  const bodyTop = mainTop + Math.max(mainLines.length, 0) * LINE_H + LINE_H;
-  return { html: parts.join(''), bodyTop };
+  // 标题：红色分隔线下空二行（标题、主送机关、正文见 titleBodyBlock）
+  const tb = titleBodyBlock(doc, ruleTop + 0.35 + 2 * LINE_H);
+  return { html: parts.join('') + tb.html, bodyTop: tb.bodyTop, bottomLimit: TEXT_H };
 }
 
 /** 落款（附件说明 + 发文机关署名 + 成文日期 + 印章 + 附注）与占用高度 */
@@ -280,25 +347,79 @@ function tailBlock(doc: OaOfficialDoc, stampUrl: string): { html: string; height
   }
   const dateText = cnDate(doc.issueDate);
   const signOrg = String(doc.signOrg || '').trim() || HOSPITAL_NAME_CN;
-  // 单一机关行文：成文日期右空四字；发文机关署名以成文日期为准居中；印章端正居中下压署名和日期
+  const issuers = [signOrg, ...(doc.coIssuers || []).map((s) => String(s || '').trim()).filter(Boolean)]
+    .filter((v, i, arr) => !!v && arr.indexOf(v) === i);
   const dateUnits = textUnits(dateText);
-  const orgUnits = textUnits(signOrg);
   const dateLeft = TEXT_W - 4 * CHAR_W - dateUnits * CHAR_W;
   const dateCenter = dateLeft + (dateUnits * CHAR_W) / 2;
-  const orgLeft = dateCenter - (orgUnits * CHAR_W) / 2;
-  const sealTop = LINE_H * 1.05;
   height += LINE_H; // 与正文（或附件说明）空一行，印章顶端上距正文一行之内
   parts.push(`<div style="height:${LINE_H.toFixed(2)}mm;"></div>`);
-  height += LINE_H * 2;
-  parts.push(
-    `<div class="gw-sign">` +
-      `<div class="gw-sign-org" style="left:${orgLeft.toFixed(2)}mm;top:0;">${esc(signOrg)}</div>` +
-      `<div class="gw-sign-date" style="left:${dateLeft.toFixed(2)}mm;top:${LINE_H.toFixed(2)}mm;">${esc(dateText)}</div>` +
-      (doc.withSeal
-        ? `<img class="gw-seal" style="left:${dateCenter.toFixed(2)}mm;top:${sealTop.toFixed(2)}mm;" src="${stampUrl}" alt="" />`
-        : '') +
-      `</div>`,
-  );
+  if (issuers.length <= 1) {
+    // 单一机关行文：署名以成文日期为准居中，印章端正居中下压署名和日期
+    const orgUnits = textUnits(signOrg);
+    const orgLeft = dateCenter - (orgUnits * CHAR_W) / 2;
+    const sealTop = LINE_H * 1.05;
+    height += LINE_H * 2;
+    parts.push(
+      `<div class="gw-sign">` +
+        `<div class="gw-sign-org" style="left:${orgLeft.toFixed(2)}mm;top:0;">${esc(signOrg)}</div>` +
+        `<div class="gw-sign-date" style="left:${dateLeft.toFixed(2)}mm;top:${LINE_H.toFixed(2)}mm;">${esc(dateText)}</div>` +
+        (doc.withSeal
+          ? `<img class="gw-seal" style="left:${dateCenter.toFixed(2)}mm;top:${sealTop.toFixed(2)}mm;" src="${stampUrl}" alt="" />`
+          : '') +
+        `</div>`,
+    );
+  } else {
+    // 联合行文：各机关署名按印发顺序均匀排列（每行最多 3 个、且不超过版心宽），
+    // 印章一一对应居中下压各自署名，最后一个印章下压署名和成文日期
+    const GAP = 2; // 同排机关之间的最小间隔（mm）
+    const widths = issuers.map((n) => textUnits(n) * CHAR_W);
+    const rowList: number[][] = [];
+    let cur: number[] = [];
+    let curW = 0;
+    widths.forEach((w, i) => {
+      const next = cur.length ? curW + GAP + w : w;
+      if (cur.length && (next > TEXT_W || cur.length >= 3)) {
+        rowList.push(cur);
+        cur = [i];
+        curW = w;
+      } else {
+        cur.push(i);
+        curW = next;
+      }
+    });
+    if (cur.length) rowList.push(cur);
+    const rows = rowList.length;
+    // 多行署名时按 3 行高行距，避免上一行印章压住下一行机关名称
+    const rowStep = rows > 1 && doc.withSeal ? LINE_H * 3 : LINE_H;
+    height += rows * rowStep + LINE_H;
+    const body: string[] = [];
+    rowList.forEach((rowIdx, r) => {
+      const cellW = TEXT_W / rowIdx.length;
+      rowIdx.forEach((i, idx) => {
+        const center = cellW * (idx + 0.5);
+        const name = issuers[i];
+        body.push(
+          `<div class="gw-sign-org" style="left:${(center - widths[i] / 2).toFixed(2)}mm;top:${(r * rowStep).toFixed(2)}mm;">${esc(name)}</div>`,
+        );
+        if (doc.withSeal) {
+          const isLast = i === issuers.length - 1;
+          // 非末印只居中下压自己的署名；末印再下压成文日期（日期在最后一个署名行下一行）
+          const lastOffset = rows > 1 ? (rowStep / LINE_H) * 0.5 * LINE_H + LINE_H * 0.5 : LINE_H * 1.05;
+          const sealTop = r * rowStep + (isLast ? lastOffset : LINE_H * 1.05);
+          body.push(
+            `<img class="gw-seal" style="left:${center.toFixed(2)}mm;top:${sealTop.toFixed(2)}mm;" src="${stampUrl}" alt="" />`,
+          );
+        }
+      });
+    });
+    body.push(
+      `<div class="gw-sign-date" style="left:${dateLeft.toFixed(2)}mm;top:${(rows * rowStep).toFixed(2)}mm;">${esc(dateText)}</div>`,
+    );
+    parts.push(
+      `<div class="gw-sign" style="height:${(rows * rowStep + LINE_H).toFixed(2)}mm;">${body.join('')}</div>`,
+    );
+  }
   if (doc.withSeal) height += SEAL_SIZE / 2 - LINE_H; // 印章下半部分压过日期
   const note = noteLines(doc);
   if (note.length && doc.withSeal) {
@@ -317,6 +438,16 @@ function tailBlock(doc: OaOfficialDoc, stampUrl: string): { html: string; height
 
 /** 版记：首条分隔线（0.35mm）→ 抄送 → 细分隔线（0.25mm）→ 印发机关和印发日期 → 末条分隔线（0.35mm） */
 function registryBlock(doc: OaOfficialDoc): { html: string; heightMm: number } {
+  const ccTrim = String(doc.cc || '').trim().replace(/[。；;]$/, '');
+  if (doc.letterhead === 'letter') {
+    // 信函格式版记：不加分隔线、不标印发机关和印发日期，仅抄送机关居版心最下方
+    if (!ccTrim) return { html: '', heightMm: 0 };
+    const ccLines = wrapUnits(`抄送：${ccTrim}。`, 30, 0);
+    return {
+      html: ccLines.map((ln) => `<div class="gw-reg-line">${esc(ln)}</div>`).join(''),
+      heightMm: ccLines.length * 6.4,
+    };
+  }
   const parts: string[] = [];
   let height = 0.35;
   parts.push('<div style="height:0.35mm;background:#000;"></div>');
@@ -347,8 +478,9 @@ function pageHtml(opts: {
   bodyTop: number;
   bodyHtml: string;
   registry?: string;
+  hidePageNo?: boolean;
 }): string {
-  const { pageNo, header, bodyTop, bodyHtml, registry } = opts;
+  const { pageNo, header, bodyTop, bodyHtml, registry, hidePageNo } = opts;
   return (
     `<div class="gw-page">` +
     `<div class="gw-text">` +
@@ -356,7 +488,9 @@ function pageHtml(opts: {
     `<div class="gw-body" style="top:${bodyTop.toFixed(2)}mm;">${bodyHtml}</div>` +
     (registry ? `<div class="gw-registry">${registry}</div>` : '') +
     `</div>` +
-    `<div class="gw-pageno ${pageNo % 2 === 1 ? 'gw-pageno-odd' : 'gw-pageno-even'}">— ${pageNo} —</div>` +
+    (hidePageNo
+      ? ''
+      : `<div class="gw-pageno ${pageNo % 2 === 1 ? 'gw-pageno-odd' : 'gw-pageno-even'}">— ${pageNo} —</div>`) +
     `</div>`
   );
 }
@@ -368,13 +502,19 @@ function linesHtml(lines: DocLine[]): string {
 }
 
 /** 按版心高度分页，返回每页正文行 */
-function paginate(lines: DocLine[], bodyTop: number, tailMm: number, registryMm: number): DocLine[][] {
+function paginate(
+  lines: DocLine[],
+  bodyTop: number,
+  tailMm: number,
+  registryMm: number,
+  firstLimit: number = TEXT_H,
+): DocLine[][] {
   const pages: DocLine[][] = [];
   let cursor = 0;
   let guard = 0;
   while (guard < 200) {
     guard += 1;
-    const available = pages.length === 0 ? TEXT_H - bodyTop : TEXT_H;
+    const available = pages.length === 0 ? firstLimit - bodyTop : TEXT_H;
     const rest = lines.length - cursor;
     if (rest * LINE_H + tailMm + registryMm <= available + 0.01) {
       pages.push(lines.slice(cursor));
@@ -450,7 +590,14 @@ export function buildOfficialDocPages(doc: OaOfficialDoc, stampUrl: string = sta
   const lines = bodyLines(doc.body);
   // 有附件时，版记落在附件末页，故正文分页不再预留版记高度
   const hasAttachment = !!String(doc.attachmentBody || '').trim();
-  const pages = paginate(lines, header.bodyTop, tail.heightMm, hasAttachment ? 0 : registry.heightMm);
+  const letter = doc.letterhead === 'letter';
+  const pages = paginate(
+    lines,
+    header.bodyTop,
+    tail.heightMm,
+    hasAttachment ? 0 : registry.heightMm,
+    header.bottomLimit,
+  );
   const attachPages = attachmentPages(doc, pages.length + 1, registry.html);
   const html = pages.map((pageLines, i) => {
     // 落款（署名、成文日期、印章、附注）固定在正文末页；版记在最后一页（有附件时为附件末页）
@@ -461,6 +608,7 @@ export function buildOfficialDocPages(doc: OaOfficialDoc, stampUrl: string = sta
       bodyTop: i === 0 ? header.bodyTop : 0,
       bodyHtml: linesHtml(pageLines) + (isLastBodyPage ? tail.html : ''),
       registry: isLastBodyPage && !hasAttachment ? registry.html : '',
+      hidePageNo: letter && i === 0, // 信函格式首页不显示页码
     });
   });
   html.push(...attachPages);
@@ -489,6 +637,8 @@ export function buildOfficialDocDocument(doc: OaOfficialDoc, opt?: { absoluteAss
   .gw-signer{position:absolute;left:0;right:0;text-align:right;padding-right:${CHAR_W.toFixed(2)}mm;font-family:"仿宋_GB2312","FangSong","仿宋",serif;font-size:15.8pt;line-height:${LINE_H}mm;}
   .gw-signer-name{font-family:"楷体_GB2312","KaiTi","楷体",serif;}
   .gw-rule{position:absolute;left:0;right:0;height:0.35mm;background:#C8102E;}
+  .gw-rule-thick{height:${LETTER_RULE_H}mm;background:none;border-top:0.35mm solid #C8102E;border-bottom:0.25mm solid #C8102E;}
+  .gw-rule-thin{height:${LETTER_RULE_H}mm;background:none;border-top:0.25mm solid #C8102E;border-bottom:0.35mm solid #C8102E;}
   .gw-title{position:absolute;left:0;right:0;text-align:center;font-family:"方正小标宋简体","FZXiaoBiaoSong-B05S","宋体",SimSun,serif;font-size:22pt;white-space:nowrap;color:#000;}
   .gw-body{position:absolute;left:0;width:${TEXT_W}mm;}
   .gw-line{height:${LINE_H.toFixed(4)}mm;line-height:${LINE_H.toFixed(4)}mm;font-family:"仿宋_GB2312","FangSong","仿宋",serif;font-size:15.8pt;white-space:pre;overflow:hidden;color:#000;}
@@ -542,6 +692,8 @@ export function emptyOfficialDoc(): OaOfficialDoc {
     secrecy: '',
     urgency: '',
     issuerMark: `${HOSPITAL_NAME_CN}文件`,
+    letterhead: 'doc',
+    coIssuers: [],
     docNo: '',
     upward: false,
     signer: '',
@@ -618,6 +770,67 @@ export function appointmentNoticeDoc(): OaOfficialDoc {
     withSeal: true,
     note: '联系人：院办公室，电话：0735-XXXXXXX',
     cc: '护理部、人事科',
+    printOrg: '院办公室',
+    printDate: iso,
+  };
+}
+
+/**
+ * 信函格式 + 联合行文示例（GB/T 9704 §10.1 信函格式；§7.3.5.1 联合行文多印章）
+ * 两个机关联合行文：署名并排、印章一一对应下压各自署名，最后一个印章下压署名和成文日期
+ */
+export function letterJointDoc(): OaOfficialDoc {
+  const iso = todayIso();
+  return {
+    ...emptyOfficialDoc(),
+    letterhead: 'letter',
+    issuerMark: HOSPITAL_NAME_CN,
+    docNo: `奶一医函〔${new Date().getFullYear()}〕1号`,
+    title: '关于联合开展精神卫生服务能力提升工作的函',
+    mainTo: '各科室、各病区：',
+    body: [
+      '为落实《精神卫生法》有关要求，进一步提升我院精神卫生服务能力，经研究，决定联合开展精神卫生服务能力提升工作。现将有关事项函告如下。',
+      '一、工作目标',
+      '（一）健全精神卫生服务网络，规范严重精神障碍患者报告、随访与用药管理。',
+      '（二）完善心理危机干预与转介机制，做到早发现、早干预、早转介。',
+      '二、工作分工',
+      '（一）精神病学科一病区负责病区诊疗、护理与随访台账管理。',
+      '（二）医务科负责组织培训、质量控制与考核评价。',
+      '三、工作要求',
+      '各科室要高度重视，指定专人负责，于2026年12月31日前将工作推进情况报医务科。',
+    ].join('\n'),
+    signOrg: HOSPITAL_NAME_CN,
+    coIssuers: ['奶龙国奶蛙市卫生健康委员会'],
+    issueDate: iso,
+    withSeal: true,
+    cc: '院党委办公室、护理部',
+    printOrg: '院办公室',
+    printDate: iso,
+  };
+}
+
+/** 联合行文多印章示例（3 个机关，文件式版头） */
+export function jointIssuersDoc(): OaOfficialDoc {
+  const iso = todayIso();
+  return {
+    ...emptyOfficialDoc(),
+    docNo: `奶一医〔${new Date().getFullYear()}〕2号`,
+    title: '关于加强精神卫生和心理服务体系建设工作的通知',
+    mainTo: '各科室、各病区：',
+    body: [
+      '为加强我院精神卫生和心理服务体系建设，经三家单位共同研究，现将有关事项通知如下。',
+      '一、健全服务体系',
+      '（一）完善精神科门诊、病区与心理测评中心的协同机制。',
+      '（二）建立严重精神障碍患者院内会诊与转介绿色通道。',
+      '二、强化人员保障',
+      '（一）按床护比配齐精神科护理人员，落实岗前培训与在岗轮训。',
+      '（二）每年组织不少于两次心理危机干预演练。',
+    ].join('\n'),
+    signOrg: HOSPITAL_NAME_CN,
+    coIssuers: ['奶龙国奶蛙市卫生健康委员会', '奶龙国奶蛙市教育局'],
+    issueDate: iso,
+    withSeal: true,
+    cc: '院党委办公室、医务科、护理部',
     printOrg: '院办公室',
     printDate: iso,
   };
