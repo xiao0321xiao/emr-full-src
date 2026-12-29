@@ -20,6 +20,7 @@ import { toast } from 'sonner';
 import { openPrintWindow } from '@client/src/utils/print-window';
 import { loadOaData, saveOaData, genId, formatDateTime } from './utils/storage';
 import {
+  appointmentNoticeDoc,
   buildOfficialDocDocument,
   buildOfficialDocWordDocument,
   emptyOfficialDoc,
@@ -42,7 +43,10 @@ export default function OfficialDocPage() {
     docNo: `奶一医〔${new Date().getFullYear()}〕1号`,
   }));
   const [scale, setScale] = useState(0.72);
+  const [contentH, setContentH] = useState(1123);
   const previewBoxRef = useRef<HTMLDivElement>(null);
+  const previewColRef = useRef<HTMLDivElement>(null);
+  const iframeRef = useRef<HTMLIFrameElement>(null);
 
   useEffect(() => {
     const saved = loadOaData<OaOfficialDoc[]>(STORAGE_KEY, []);
@@ -51,21 +55,31 @@ export default function OfficialDocPage() {
     if (saved.length > 0) setDraft({ ...saved[0] });
   }, []);
 
+  /* 预览列宽度变化时重算缩放；预览列自身滚动，页面整体不再随表单一起滚 */
   useEffect(() => {
-    const el = previewBoxRef.current;
+    const el = previewColRef.current;
     if (!el || typeof ResizeObserver === 'undefined') return;
     const pxPerMm = 96 / 25.4;
     const pagePx = 210 * pxPerMm;
     const calc = () => {
       const w = el.clientWidth;
       if (!w) return;
-      setScale(Math.min(1, Math.max(0.3, (w - 12) / pagePx)));
+      setScale(Math.min(1.35, Math.max(0.3, (w - 96) / pagePx)));
     };
     calc();
     const ro = new ResizeObserver(calc);
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+
+  /* 预览内容变高（多页）时按 iframe 实际高度撑开，预览列可整体上下滚动 */
+  const measurePreview = () => {
+    const el = iframeRef.current;
+    const doc = el?.contentDocument;
+    if (!doc) return;
+    const h = Math.max(doc.documentElement.scrollHeight, doc.body?.scrollHeight || 0);
+    if (h > 0) setContentH(h);
+  };
 
   const persist = (next: OaOfficialDoc[]) => {
     setList(next);
@@ -83,6 +97,12 @@ export default function OfficialDocPage() {
       ? { ...sampleOfficialDoc(), issueDate: todayIso(), printDate: todayIso() }
       : { ...emptyOfficialDoc(), docNo: `奶一医〔${new Date().getFullYear()}〕1号` };
     setDraft(base);
+  };
+
+  /** 一键套用「聘用公告」预设（龙嘉倩任病区护士长、李梦兰任副护士长，共十名护士） */
+  const handleAppointmentPreset = () => {
+    setDraft({ ...appointmentNoticeDoc(), issueDate: todayIso(), printDate: todayIso() });
+    toast.success('已套用「聘用龙嘉倩等十名同志」通知，可直接改日期后打印');
   };
 
   const handleSave = () => {
@@ -145,6 +165,9 @@ export default function OfficialDocPage() {
           <Button variant="outline" onClick={() => handleNew(true)}>
             <Sparkles className="w-4 h-4 mr-1" /> 套用示例
           </Button>
+          <Button variant="outline" onClick={handleAppointmentPreset}>
+            <FileText className="w-4 h-4 mr-1" /> 聘用护士公告
+          </Button>
           <Button variant="outline" onClick={() => handleNew(false)}>
             <Plus className="w-4 h-4 mr-1" /> 新建空白
           </Button>
@@ -168,8 +191,17 @@ export default function OfficialDocPage() {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-4 items-start">
-        <div className="space-y-4" style={{ flex: '0 0 400px', maxWidth: '100%', minWidth: 300 }}>
+      <style>{`
+        .oa-hide-scroll { scrollbar-width: none; -ms-overflow-style: none; }
+        .oa-hide-scroll::-webkit-scrollbar { width: 0 !important; height: 0 !important; display: none !important; }
+      `}</style>
+
+      <div className="flex items-start gap-4">
+        <div style={{ flex: '0 0 560px', maxWidth: '100%', minWidth: 340 }}>
+          <div
+            className="oa-hide-scroll space-y-4 pr-1"
+            style={{ maxHeight: 'calc(100vh - 170px)', overflowY: 'auto', overflowX: 'hidden' }}
+          >
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-slate-600">版头（红线以上）</CardTitle>
@@ -375,38 +407,45 @@ export default function OfficialDocPage() {
               ))}
             </CardContent>
           </Card>
+          </div>
         </div>
 
-        <div style={{ flex: '1 1 480px', minWidth: 320 }}>
-        <Card>
-          <CardHeader className="pb-2 flex-row items-center justify-between">
+        <div ref={previewColRef} style={{ flex: '1 1 720px', minWidth: 360, display: 'flex', justifyContent: 'center' }}>
+        <Card style={{ width: 'fit-content', maxWidth: '100%' }}>
+          <CardHeader className="pb-2 flex-row items-center justify-between gap-2">
             <CardTitle className="text-sm font-medium text-slate-600">版式预览（A4 实际尺寸，1:1 排版）</CardTitle>
-            <Badge variant="secondary" className="text-xs">
+            <Badge variant="secondary" className="text-xs shrink-0">
               天头 37mm · 订口 28mm · 版心 156×225mm
             </Badge>
           </CardHeader>
           <CardContent>
-            <div ref={previewBoxRef} className="bg-slate-200 rounded-md p-2 overflow-hidden">
-              <div style={{ height: `${(1122.52 * scale).toFixed(1)}px` }}>
+            <div
+              ref={previewBoxRef}
+              className="oa-hide-scroll bg-slate-200 rounded-md p-2"
+              style={{ maxHeight: 'calc(100vh - 210px)', overflowY: 'auto', overflowX: 'hidden' }}
+            >
+              <div style={{ height: `${(contentH * scale).toFixed(1)}px` }}>
                 <div
                   style={{
                     width: '210mm',
-                    height: '297mm',
+                    height: `${contentH}px`,
                     transform: `scale(${scale})`,
                     transformOrigin: 'top left',
                   }}
                 >
                   <iframe
+                    ref={iframeRef}
                     title="公文预览"
                     srcDoc={htmlDoc}
-                    style={{ width: '210mm', height: '297mm', border: 'none', background: '#fff' }}
+                    onLoad={measurePreview}
+                    style={{ width: '210mm', height: `${contentH}px`, border: 'none', background: '#fff', display: 'block' }}
                   />
                 </div>
               </div>
             </div>
             <p className="text-xs text-slate-500 mt-2 flex items-start gap-1">
               <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
-              预览按标准色黑、正文 3 号仿宋；预览框只显示第 1 页，点「打印 / 导出 PDF」按实际页数输出，页码自动按单页居右、双页居左编排。
+              预览按标准色黑、正文 3 号仿宋；表单与预览各自独立滚动，预览可上下翻看全部页面，点「打印 / 导出 PDF」按实际页数输出。
             </p>
           </CardContent>
         </Card>
