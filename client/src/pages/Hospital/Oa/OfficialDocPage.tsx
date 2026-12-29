@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   FileText,
   Printer,
@@ -41,9 +41,30 @@ export default function OfficialDocPage() {
     ...emptyOfficialDoc(),
     docNo: `奶一医〔${new Date().getFullYear()}〕1号`,
   }));
+  const [scale, setScale] = useState(0.72);
+  const previewBoxRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    setList(loadOaData<OaOfficialDoc[]>(STORAGE_KEY, []));
+    const saved = loadOaData<OaOfficialDoc[]>(STORAGE_KEY, []);
+    setList(saved);
+    // 打开页面默认载入最近编辑的一份公文，无记录时用空白稿
+    if (saved.length > 0) setDraft({ ...saved[0] });
+  }, []);
+
+  useEffect(() => {
+    const el = previewBoxRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const pxPerMm = 96 / 25.4;
+    const pagePx = 210 * pxPerMm;
+    const calc = () => {
+      const w = el.clientWidth;
+      if (!w) return;
+      setScale(Math.min(1, Math.max(0.3, (w - 12) / pagePx)));
+    };
+    calc();
+    const ro = new ResizeObserver(calc);
+    ro.observe(el);
+    return () => ro.disconnect();
   }, []);
 
   const persist = (next: OaOfficialDoc[]) => {
@@ -147,8 +168,8 @@ export default function OfficialDocPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,460px)_minmax(0,1fr)] gap-4 items-start">
-        <div className="space-y-4">
+      <div className="flex flex-wrap gap-4 items-start">
+        <div className="space-y-4" style={{ flex: '0 0 400px', maxWidth: '100%', minWidth: 300 }}>
           <Card>
             <CardHeader className="pb-2">
               <CardTitle className="text-sm font-medium text-slate-600">版头（红线以上）</CardTitle>
@@ -189,8 +210,8 @@ export default function OfficialDocPage() {
                   placeholder="奶龙国奶蛙市第一人民医院文件"
                 />
               </div>
-              <div className="grid grid-cols-[1fr_auto] gap-2 items-end">
-                <div>
+              <div className="flex items-end gap-2">
+                <div className="flex-1">
                   <Label className="text-xs text-slate-500">发文字号</Label>
                   <Input
                     value={draft.docNo}
@@ -200,7 +221,7 @@ export default function OfficialDocPage() {
                 </div>
                 <Button
                   variant={draft.upward ? 'default' : 'outline'}
-                  className={draft.upward ? 'bg-rose-600 hover:bg-rose-700' : ''}
+                  className={`shrink-0 ${draft.upward ? 'bg-rose-600 hover:bg-rose-700' : ''}`}
                   onClick={() => setField('upward', !draft.upward)}
                   title="上行文（请示、报告）标注签发人，发文字号居左空一字"
                 >
@@ -340,7 +361,7 @@ export default function OfficialDocPage() {
                     title="载入编辑"
                   >
                     <div className="text-xs text-slate-700 truncate">{it.title || '（未命名）'}</div>
-                    <div className="text-[11px] text-slate-400 truncate">
+                    <div className="text-xs text-slate-400 truncate">
                       {it.docNo || '无文号'} · {it.issueDate || ''}
                     </div>
                   </button>
@@ -356,29 +377,40 @@ export default function OfficialDocPage() {
           </Card>
         </div>
 
-        <Card className="sticky top-2">
+        <div style={{ flex: '1 1 480px', minWidth: 320 }}>
+        <Card>
           <CardHeader className="pb-2 flex-row items-center justify-between">
             <CardTitle className="text-sm font-medium text-slate-600">版式预览（A4 实际尺寸，1:1 排版）</CardTitle>
-            <Badge variant="secondary" className="text-[10px]">
+            <Badge variant="secondary" className="text-xs">
               天头 37mm · 订口 28mm · 版心 156×225mm
             </Badge>
           </CardHeader>
           <CardContent>
-            <div className="bg-slate-200 rounded-md p-3 overflow-auto max-h-[calc(100vh-220px)]">
-              <div style={{ width: '210mm', transform: 'scale(0.72)', transformOrigin: 'top left' }}>
-                <iframe
-                  title="公文预览"
-                  srcDoc={htmlDoc}
-                  style={{ width: '210mm', height: '297mm', border: 'none', background: '#fff' }}
-                />
+            <div ref={previewBoxRef} className="bg-slate-200 rounded-md p-2 overflow-hidden">
+              <div style={{ height: `${(1122.52 * scale).toFixed(1)}px` }}>
+                <div
+                  style={{
+                    width: '210mm',
+                    height: '297mm',
+                    transform: `scale(${scale})`,
+                    transformOrigin: 'top left',
+                  }}
+                >
+                  <iframe
+                    title="公文预览"
+                    srcDoc={htmlDoc}
+                    style={{ width: '210mm', height: '297mm', border: 'none', background: '#fff' }}
+                  />
+                </div>
               </div>
             </div>
-            <p className="text-[11px] text-slate-500 mt-2 flex items-start gap-1">
+            <p className="text-xs text-slate-500 mt-2 flex items-start gap-1">
               <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
               预览按标准色黑、正文 3 号仿宋；预览框只显示第 1 页，点「打印 / 导出 PDF」按实际页数输出，页码自动按单页居右、双页居左编排。
             </p>
           </CardContent>
         </Card>
+        </div>
       </div>
     </div>
   );

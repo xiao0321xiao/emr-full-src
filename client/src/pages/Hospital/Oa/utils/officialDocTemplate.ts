@@ -72,7 +72,7 @@ const TITLE_LINE_H = 11.6; // 2 号标题行高
 const TITLE_CHARS = 20; // 2 号字每行约 20 字
 const MARK_TOP = 35; // 发文机关标志上边缘距版心上边缘
 const MARK_H = 13; // 发文机关标志行高
-const SEAL_SIZE = 42; // 印章直径
+const SEAL_SIZE = 40; // 印章直径
 
 type LineKind = 'p' | 'h1' | 'h2' | 'h3' | 'blank';
 
@@ -113,6 +113,15 @@ function wrapUnits(text: string, capacity: number, firstIndent = 0): string[] {
     used += w;
   });
   out.push(cur);
+  // 标点禁则：行首不得出现句读、右括号等，把上一行末字一并移下
+  const NO_LINE_START = /^[，。、；：？！）】》」』”’…—%.,;:!?)\]}]/;
+  for (let i = 1; i < out.length; i += 1) {
+    if (NO_LINE_START.test(out[i]) && out[i - 1].length > 0) {
+      const prev = out[i - 1];
+      out[i] = prev.slice(-1) + out[i];
+      out[i - 1] = prev.slice(0, -1);
+    }
+  }
   return out;
 }
 
@@ -281,9 +290,9 @@ function tailBlock(doc: OaOfficialDoc, stampUrl: string): { html: string; height
   }
   const note = noteLines(doc);
   if (note.length && doc.withSeal) {
-    // 附注在成文日期下一行；加盖印章时避开印章下缘，保证印章不压附注
-    height += LINE_H;
-    parts.push(`<div style="height:${LINE_H.toFixed(2)}mm;"></div>`);
+    // 附注在成文日期下一行；加盖印章时避开印章下缘（再留 4mm 间隙），保证印章不压附注
+    height += LINE_H + 4;
+    parts.push(`<div style="height:${(LINE_H + 4).toFixed(2)}mm;"></div>`);
   }
   note.forEach((ln) => {
     height += LINE_H;
@@ -466,7 +475,7 @@ export function buildOfficialDocDocument(doc: OaOfficialDoc, opt?: { absoluteAss
   .gw-sign-box{position:relative;margin-left:auto;width:max-content;text-align:center;line-height:${LINE_H}mm;}
   .gw-sign-noseal{margin-right:${(2 * CHAR_W).toFixed(2)}mm;}
   .gw-sign-org,.gw-sign-date{font-family:"仿宋_GB2312","FangSong","仿宋",serif;font-size:15.8pt;line-height:${LINE_H.toFixed(2)}mm;white-space:nowrap;}
-  .gw-seal{position:absolute;left:50%;top:50%;width:${SEAL_SIZE}mm;height:${SEAL_SIZE}mm;transform:translate(-50%,-50%);opacity:.92;}
+  .gw-seal{position:absolute;left:50%;top:50%;width:${SEAL_SIZE}mm;height:${SEAL_SIZE}mm;transform:translate(-50%,-50%);opacity:.82;}
   .gw-registry{position:absolute;left:0;right:0;bottom:0;}
   .gw-reg-line{font-family:"仿宋_GB2312","FangSong","仿宋",serif;font-size:14pt;line-height:6.4mm;padding:0 ${CHAR_W.toFixed(2)}mm;white-space:pre;}
   .gw-reg-print{display:flex;justify-content:space-between;line-height:6.8mm;}
