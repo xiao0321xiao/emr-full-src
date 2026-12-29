@@ -13,6 +13,7 @@ import {
   Building2,
   Award,
   Mail,
+  Stamp,
 } from 'lucide-react';
 import OaUserSwitcher from './OaUserSwitcher';
 
@@ -26,6 +27,7 @@ interface MenuItem {
 const menuItems: MenuItem[] = [
   { key: 'dashboard', label: 'OA首页', icon: <LayoutDashboard size={18} />, path: '/hospital/oa/dashboard' },
   { key: 'document', label: '公文流转', icon: <FileText size={18} />, path: '/hospital/oa/document' },
+  { key: 'official-doc', label: '公文生成器', icon: <Stamp size={18} />, path: '/hospital/oa/official-doc' },
   { key: 'contract', label: '合同管理', icon: <FileSignature size={18} />, path: '/hospital/oa/contract' },
   { key: 'invite', label: '职位邀请函', icon: <Mail size={18} />, path: '/hospital/oa/invite' },
   { key: 'award', label: '奖状生成器', icon: <Award size={18} />, path: '/hospital/oa/award' },

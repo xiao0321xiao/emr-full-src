@@ -600,14 +600,93 @@ export const POSITION_NAMES: string[] = HOSPITAL_POSITIONS.map((p) => p.name);
 
 const POSITION_MAP = new Map(HOSPITAL_POSITIONS.map((p) => [p.name, p]));
 
-/** 按名称查职位；命中不到时按关键字兜底推断序列 */
+/** 按名称查职位；命中不到时按「最长命中」兜底，避免「主任护师」被「护师」抢先匹配成初级 */
 export function findPosition(name: string | undefined): PositionDef | undefined {
   if (!name) return undefined;
-  const exact = POSITION_MAP.get(name.trim());
+  const key = String(name).trim();
+  if (!key) return undefined;
+  const exact = POSITION_MAP.get(key);
   if (exact) return exact;
-  const key = name.trim();
-  const partial = HOSPITAL_POSITIONS.find((p) => key.includes(p.name) || p.name.includes(key));
-  return partial;
+  const hits = HOSPITAL_POSITIONS.filter((p) => key.includes(p.name) || p.name.includes(key));
+  if (hits.length === 0) return undefined;
+  return hits.reduce((best, cur) => (cur.name.length > best.name.length ? cur : best), hits[0]);
+}
+
+/** 职级中文表述（写进邀请函、合同与公文） */
+export const LEVEL_LABELS: Record<string, string> = {
+  正高: '正高级职称',
+  副高: '副高级职称',
+  中级: '中级职称',
+  初级: '初级职称',
+  员级: '员级',
+  管理岗: '管理岗',
+  工勤岗: '工勤岗',
+};
+
+const LEVEL_KEYS = ['正高', '副高', '中级', '初级', '员级', '管理岗', '工勤岗'];
+
+/**
+ * 按职称名称推断职级：
+ * 主任X（主任护师、主任医师、主任药师、主任技师）→ 正高（高级职称）
+ * 副主任X → 副高；主管X → 中级；其余 X师／X士／护士 → 初级。
+ * 传入本身就是职级词（正高/副高/中级…）时原样返回。
+ */
+export function levelOfTitle(title: string | undefined): string {
+  const t = String(title || '').trim();
+  if (!t) return '';
+  if (LEVEL_KEYS.includes(t)) return t;
+  if (/^正高/.test(t) || /^高级职称/.test(t) || /^正高级/.test(t)) return '正高';
+  if (/^副高/.test(t) || /^副高级/.test(t)) return '副高';
+  if (/^中级/.test(t)) return '中级';
+  if (/^初级/.test(t)) return '初级';
+  if (/^员级/.test(t)) return '员级';
+  if (/^管理岗/.test(t)) return '管理岗';
+  if (/^工勤岗/.test(t)) return '工勤岗';
+  if (/^副主任/.test(t)) return '副高';
+  if (/^主任/.test(t)) return '正高';
+  if (/^主管/.test(t)) return '中级';
+  if (/长$/.test(t)) return '管理岗';
+  if (/(师|士)$/.test(t)) return '初级';
+  if (/员$/.test(t)) return '员级';
+  return '';
+}
+
+/** 聘任岗位解析结果：邀请函/合同正文统一用它，保证职称、序列、职级三处口径一致 */
+export interface Appointment {
+  /** 正文里显示的职称（如「主任护师」） */
+  name: string;
+  series: PositionSeries;
+  /** 职级代码：正高/副高/中级/初级/员级/管理岗/工勤岗 */
+  level: string;
+  /** 职级中文：正高级职称… */
+  levelLabel: string;
+  /** 对照到的职位目录（资质、职责取它） */
+  def?: PositionDef;
+}
+
+/**
+ * 解析「职位 + 拟聘职称」：
+ * 职称栏填的是具体职称（主任护师）时以职称为准，职级由职称推断（正高）；
+ * 职称栏填的是职级词（正高）或空时，以职位目录为准。
+ */
+export function resolveAppointment(position?: string, title?: string): Appointment {
+  const posName = String(position || '').trim();
+  const t = String(title || '').trim();
+  const posDef = findPosition(posName);
+  const titleDef = t ? findPosition(t) : undefined;
+  const titleIsLevelOnly = !!t && !titleDef && !!levelOfTitle(t) && !/(师|士|员|长)$/.test(t);
+  const useTitle = !!t && !titleIsLevelOnly;
+  const name = (useTitle ? t : posName) || '＿＿＿＿';
+  const def = useTitle ? (titleDef || posDef) : posDef;
+  // 职称与职位目录同名时以目录职级为准（目录是该职称的权威口径），否则按职称名称推断
+  const level =
+    (titleDef ? titleDef.level : '') ||
+    (t ? levelOfTitle(t) : '') ||
+    def?.level ||
+    levelOfTitle(name) ||
+    '';
+  const series = def?.series || seriesOfPosition(name);
+  return { name, series, level, levelLabel: LEVEL_LABELS[level] || level || '职级待定', def };
 }
 
 export function seriesOfPosition(name: string | undefined): PositionSeries {
