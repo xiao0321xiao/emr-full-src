@@ -1,7 +1,7 @@
 // OA 职位邀请函 —— 按职位目录为每个职位生成专属邀请函（红头文件版式，可盖章、可打印/导出）
 import emblemPng from '@client/src/assets/hospital/nailong-emblem.png';
 import { esc, HOSPITAL_NAME_CN, HOSPITAL_NAME_EN } from './contractTemplate';
-import { findPosition, seriesOfPosition, SERIES_LABELS } from './positionCatalog';
+import { findPosition, resolveAppointment, SERIES_LABELS } from './positionCatalog';
 
 export interface OaInvitation {
   id: string;
@@ -53,12 +53,12 @@ function honorific(gender: string): string {
 
 /** 邀请函正文段落（按职位动态生成） */
 export function inviteParagraphs(inv: OaInvitation): string[] {
-  const def = findPosition(inv.position);
-  const series = seriesOfPosition(inv.position);
-  const seriesLabel = SERIES_LABELS[series];
-  const position = inv.position || '＿＿＿＿';
+  // 职称与职级以「拟聘职称」为准：主任护师＝正高级职称，不再按职位默认值显示成初级
+  const appt = resolveAppointment(inv.position, inv.title);
+  const posDef = findPosition(inv.position);
+  const def = appt.def || posDef;
+  const seriesLabel = SERIES_LABELS[appt.series];
   const dept = inv.dept || def?.dept || '＿＿＿＿';
-  const level = def?.level || '＿＿';
   const duties = (def?.duties || []).slice(0, 4);
   const cert = def?.cert || '';
   const pay = String(inv.payAmount || '').trim();
@@ -67,7 +67,7 @@ export function inviteParagraphs(inv: OaInvitation): string[] {
   const paras: string[] = [];
 
   paras.push(
-    `经研究，我院拟聘用您担任${position}（${seriesLabel}序列·${level}）一职，工作部门为${dept}。现将有关事项函告如下，诚邀您加入我院。`,
+    `经研究，我院拟聘用您担任${appt.name}（${seriesLabel}序列·${appt.levelLabel}）一职，工作部门为${dept}。现将有关事项函告如下，诚邀您加入我院。`,
   );
 
   if (duties.length) {

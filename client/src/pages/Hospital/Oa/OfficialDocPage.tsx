@@ -1,0 +1,417 @@
+import { useEffect, useMemo, useRef, useState } from 'react';
+import {
+  FileText,
+  Printer,
+  Download,
+  Save,
+  Plus,
+  Trash2,
+  Sparkles,
+  Info,
+  Stamp,
+} from 'lucide-react';
+import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
+import { Button } from '@client/src/components/ui/button';
+import { Input } from '@client/src/components/ui/input';
+import { Label } from '@client/src/components/ui/label';
+import { Textarea } from '@client/src/components/ui/textarea';
+import { Badge } from '@client/src/components/ui/badge';
+import { toast } from 'sonner';
+import { openPrintWindow } from '@client/src/utils/print-window';
+import { loadOaData, saveOaData, genId, formatDateTime } from './utils/storage';
+import {
+  buildOfficialDocDocument,
+  buildOfficialDocWordDocument,
+  emptyOfficialDoc,
+  sampleOfficialDoc,
+  type OaOfficialDoc,
+} from './utils/officialDocTemplate';
+
+const STORAGE_KEY = 'official-docs';
+
+function todayIso(): string {
+  const d = new Date();
+  const p = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
+}
+
+export default function OfficialDocPage() {
+  const [list, setList] = useState<OaOfficialDoc[]>([]);
+  const [draft, setDraft] = useState<OaOfficialDoc>(() => ({
+    ...emptyOfficialDoc(),
+    docNo: `奶一医〔${new Date().getFullYear()}〕1号`,
+  }));
+  const [scale, setScale] = useState(0.72);
+  const previewBoxRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const saved = loadOaData<OaOfficialDoc[]>(STORAGE_KEY, []);
+    setList(saved);
+    // 打开页面默认载入最近编辑的一份公文，无记录时用空白稿
+    if (saved.length > 0) setDraft({ ...saved[0] });
+  }, []);
+
+  useEffect(() => {
+    const el = previewBoxRef.current;
+    if (!el || typeof ResizeObserver === 'undefined') return;
+    const pxPerMm = 96 / 25.4;
+    const pagePx = 210 * pxPerMm;
+    const calc = () => {
+      const w = el.clientWidth;
+      if (!w) return;
+      setScale(Math.min(1, Math.max(0.3, (w - 12) / pagePx)));
+    };
+    calc();
+    const ro = new ResizeObserver(calc);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  const persist = (next: OaOfficialDoc[]) => {
+    setList(next);
+    saveOaData(STORAGE_KEY, next);
+  };
+
+  const setField = <K extends keyof OaOfficialDoc>(key: K, value: OaOfficialDoc[K]) => {
+    setDraft((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const htmlDoc = useMemo(() => buildOfficialDocDocument(draft), [draft]);
+
+  const handleNew = (sample: boolean) => {
+    const base = sample
+      ? { ...sampleOfficialDoc(), issueDate: todayIso(), printDate: todayIso() }
+      : { ...emptyOfficialDoc(), docNo: `奶一医〔${new Date().getFullYear()}〕1号` };
+    setDraft(base);
+  };
+
+  const handleSave = () => {
+    if (!draft.title.trim()) {
+      toast.error('请先填写公文标题');
+      return;
+    }
+    const now = formatDateTime(new Date());
+    if (draft.id) {
+      persist(list.map((it) => (it.id === draft.id ? { ...draft, updatedAt: now } : it)));
+      toast.success('公文已更新');
+    } else {
+      const item: OaOfficialDoc = { ...draft, id: genId('doc'), createdAt: now, updatedAt: now };
+      setDraft(item);
+      persist([item, ...list]);
+      toast.success('公文已保存');
+    }
+  };
+
+  const handlePrint = (doc: OaOfficialDoc = draft) => {
+    openPrintWindow(buildOfficialDocDocument(doc), doc.title || '公文', {
+      pageSize: 'A4',
+      pageMargin: '0',
+    });
+  };
+
+  const handleExportWord = (doc: OaOfficialDoc = draft) => {
+    const html = buildOfficialDocWordDocument(doc);
+    const blob = new Blob(['\ufeff', html], { type: 'application/msword;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${doc.title || '公文'}.doc`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    toast.success('已导出 Word 文档');
+  };
+
+  const handleDelete = (id: string) => {
+    persist(list.filter((it) => it.id !== id));
+    if (draft.id === id) handleNew(false);
+    toast.success('已删除');
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold text-slate-800 flex items-center gap-2">
+            <Stamp className="w-5 h-5 text-rose-600" /> 医院公文生成器
+          </h1>
+          <p className="text-xs text-slate-500 mt-1">
+            依据《党政机关公文处理工作条例》（中办发〔2012〕14号）与 GB/T 9704—2012《党政机关公文格式》排版：A4、
+            天头 37mm、订口 28mm、版心 156mm×225mm、每面 22 行×每行 28 字、正文 3 号仿宋
+          </p>
+        </div>
+        <div className="flex items-center gap-2 shrink-0">
+          <Button variant="outline" onClick={() => handleNew(true)}>
+            <Sparkles className="w-4 h-4 mr-1" /> 套用示例
+          </Button>
+          <Button variant="outline" onClick={() => handleNew(false)}>
+            <Plus className="w-4 h-4 mr-1" /> 新建空白
+          </Button>
+          <Button variant="outline" onClick={handleSave}>
+            <Save className="w-4 h-4 mr-1" /> 保存
+          </Button>
+          <Button variant="outline" onClick={() => handleExportWord()}>
+            <Download className="w-4 h-4 mr-1" /> 导出 Word
+          </Button>
+          <Button
+            variant={draft.withSeal ? 'default' : 'outline'}
+            className={draft.withSeal ? 'bg-rose-600 hover:bg-rose-700' : ''}
+            onClick={() => setField('withSeal', !draft.withSeal)}
+            title="显示/隐藏发文机关公章（印章端正居中下压署名和成文日期）"
+          >
+            <Stamp className="w-4 h-4 mr-1" /> {draft.withSeal ? '隐藏公章' : '显示公章'}
+          </Button>
+          <Button className="bg-rose-600 hover:bg-rose-700" onClick={() => handlePrint()}>
+            <Printer className="w-4 h-4 mr-1" /> 打印 / 导出 PDF
+          </Button>
+        </div>
+      </div>
+
+      <div className="flex flex-wrap gap-4 items-start">
+        <div className="space-y-4" style={{ flex: '0 0 400px', maxWidth: '100%', minWidth: 300 }}>
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-slate-600">版头（红线以上）</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div className="grid grid-cols-3 gap-2">
+                <div>
+                  <Label className="text-xs text-slate-500">份号（6 位）</Label>
+                  <Input
+                    value={draft.copyNo}
+                    maxLength={6}
+                    placeholder="000001"
+                    onChange={(e) => setField('copyNo', e.target.value.replace(/\D/g, ''))}
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs text-slate-500">密级和期限</Label>
+                  <Input
+                    value={draft.secrecy}
+                    placeholder="秘密★1年"
+                    onChange={(e) => setField('secrecy', e.target.value)}
+                  />
+                </div>
+                <div>
+                  <Label className="text-xs text-slate-500">紧急程度</Label>
+                  <Input
+                    value={draft.urgency}
+                    placeholder="特急 / 加急"
+                    onChange={(e) => setField('urgency', e.target.value)}
+                  />
+                </div>
+              </div>
+              <div>
+                <Label className="text-xs text-slate-500">发文机关标志（红色小标宋）</Label>
+                <Input
+                  value={draft.issuerMark}
+                  onChange={(e) => setField('issuerMark', e.target.value)}
+                  placeholder="奶龙国奶蛙市第一人民医院文件"
+                />
+              </div>
+              <div className="flex items-end gap-2">
+                <div className="flex-1">
+                  <Label className="text-xs text-slate-500">发文字号</Label>
+                  <Input
+                    value={draft.docNo}
+                    onChange={(e) => setField('docNo', e.target.value)}
+                    placeholder={`奶一医〔${new Date().getFullYear()}〕1号`}
+                  />
+                </div>
+                <Button
+                  variant={draft.upward ? 'default' : 'outline'}
+                  className={`shrink-0 ${draft.upward ? 'bg-rose-600 hover:bg-rose-700' : ''}`}
+                  onClick={() => setField('upward', !draft.upward)}
+                  title="上行文（请示、报告）标注签发人，发文字号居左空一字"
+                >
+                  {draft.upward ? '上行文' : '下行文'}
+                </Button>
+              </div>
+              {draft.upward && (
+                <div>
+                  <Label className="text-xs text-slate-500">签发人（上行文必填，3 号楷体）</Label>
+                  <Input value={draft.signer} onChange={(e) => setField('signer', e.target.value)} />
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-slate-600">主体</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div>
+                <Label className="text-xs text-slate-500">标题（2 号小标宋，居中）</Label>
+                <Input
+                  value={draft.title}
+                  onChange={(e) => setField('title', e.target.value)}
+                  placeholder="关于印发《……》的通知"
+                />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-500">主送机关（顶格，末尾自动补全角冒号）</Label>
+                <Input
+                  value={draft.mainTo}
+                  onChange={(e) => setField('mainTo', e.target.value)}
+                  placeholder="各科室、各病区："
+                />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-500">
+                  正文（每行一段；「一、」黑体一级标题，「（一）」楷体二级标题，「1.」仿宋三级）
+                </Label>
+                <Textarea
+                  rows={12}
+                  value={draft.body}
+                  onChange={(e) => setField('body', e.target.value)}
+                  placeholder={'开头段落……\n一、一级标题\n（一）二级标题\n1. 三级条目'}
+                />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-500">附件说明（每行一个，自动加“附件：”“1.”）</Label>
+                <Textarea
+                  rows={2}
+                  value={draft.attachments}
+                  onChange={(e) => setField('attachments', e.target.value)}
+                  placeholder={'1. 岗位设置一览表'}
+                />
+              </div>
+              <div>
+                <Label className="text-xs text-slate-500">附件正文（可空；首行为附件标题，另面编排在版记之前）</Label>
+                <Textarea
+                  rows={3}
+                  value={draft.attachmentBody}
+                  onChange={(e) => setField('attachmentBody', e.target.value)}
+                  placeholder={'岗位设置一览表\n（附件正文……）'}
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label className="text-xs text-slate-500">发文机关署名</Label>
+                  <Input value={draft.signOrg} onChange={(e) => setField('signOrg', e.target.value)} />
+                </div>
+                <div>
+                  <Label className="text-xs text-slate-500">成文日期</Label>
+                  <Input type="date" value={draft.issueDate} onChange={(e) => setField('issueDate', e.target.value)} />
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                <input
+                  id="gw-seal"
+                  type="checkbox"
+                  className="w-4 h-4 accent-rose-600"
+                  checked={draft.withSeal}
+                  onChange={(e) => setField('withSeal', e.target.checked)}
+                />
+                <label htmlFor="gw-seal" className="text-xs text-slate-600">
+                  加盖发文机关印章（印章端正居中下压署名和成文日期）
+                </label>
+              </div>
+              <div>
+                <Label className="text-xs text-slate-500">附注（居左空二字加圆括号）</Label>
+                <Input
+                  value={draft.note}
+                  onChange={(e) => setField('note', e.target.value)}
+                  placeholder="联系人及联系电话"
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-slate-600">版记（末页版心下边缘）</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              <div>
+                <Label className="text-xs text-slate-500">抄送机关（逗号分隔，自动补句号）</Label>
+                <Input value={draft.cc} onChange={(e) => setField('cc', e.target.value)} placeholder="院党委办公室，医务科" />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <Label className="text-xs text-slate-500">印发机关</Label>
+                  <Input value={draft.printOrg} onChange={(e) => setField('printOrg', e.target.value)} />
+                </div>
+                <div>
+                  <Label className="text-xs text-slate-500">印发日期</Label>
+                  <Input type="date" value={draft.printDate} onChange={(e) => setField('printDate', e.target.value)} />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader className="pb-2">
+              <CardTitle className="text-sm font-medium text-slate-600">已保存公文（{list.length}）</CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-2">
+              {list.length === 0 && <p className="text-xs text-slate-400">暂无保存记录，编辑好点右上角「保存」</p>}
+              {list.map((it) => (
+                <div
+                  key={it.id}
+                  className="flex items-center gap-2 rounded-md border border-slate-200 px-2 py-1.5"
+                >
+                  <FileText className="w-4 h-4 text-slate-400 shrink-0" />
+                  <button
+                    type="button"
+                    className="text-left flex-1 min-w-0"
+                    onClick={() => setDraft({ ...it })}
+                    title="载入编辑"
+                  >
+                    <div className="text-xs text-slate-700 truncate">{it.title || '（未命名）'}</div>
+                    <div className="text-xs text-slate-400 truncate">
+                      {it.docNo || '无文号'} · {it.issueDate || ''}
+                    </div>
+                  </button>
+                  <Button size="sm" variant="ghost" onClick={() => handlePrint(it)} title="打印">
+                    <Printer className="w-3.5 h-3.5" />
+                  </Button>
+                  <Button size="sm" variant="ghost" className="text-rose-600" onClick={() => handleDelete(it.id)} title="删除">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </Button>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div style={{ flex: '1 1 480px', minWidth: 320 }}>
+        <Card>
+          <CardHeader className="pb-2 flex-row items-center justify-between">
+            <CardTitle className="text-sm font-medium text-slate-600">版式预览（A4 实际尺寸，1:1 排版）</CardTitle>
+            <Badge variant="secondary" className="text-xs">
+              天头 37mm · 订口 28mm · 版心 156×225mm
+            </Badge>
+          </CardHeader>
+          <CardContent>
+            <div ref={previewBoxRef} className="bg-slate-200 rounded-md p-2 overflow-hidden">
+              <div style={{ height: `${(1122.52 * scale).toFixed(1)}px` }}>
+                <div
+                  style={{
+                    width: '210mm',
+                    height: '297mm',
+                    transform: `scale(${scale})`,
+                    transformOrigin: 'top left',
+                  }}
+                >
+                  <iframe
+                    title="公文预览"
+                    srcDoc={htmlDoc}
+                    style={{ width: '210mm', height: '297mm', border: 'none', background: '#fff' }}
+                  />
+                </div>
+              </div>
+            </div>
+            <p className="text-xs text-slate-500 mt-2 flex items-start gap-1">
+              <Info className="w-3.5 h-3.5 mt-0.5 shrink-0" />
+              预览按标准色黑、正文 3 号仿宋；预览框只显示第 1 页，点「打印 / 导出 PDF」按实际页数输出，页码自动按单页居右、双页居左编排。
+            </p>
+          </CardContent>
+        </Card>
+        </div>
+      </div>
+    </div>
+  );
+}

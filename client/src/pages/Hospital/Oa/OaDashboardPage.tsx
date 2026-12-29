@@ -14,6 +14,7 @@ import {
   Pin,
   Award,
   Mail,
+  Stamp,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Badge } from '@client/src/components/ui/badge';
@@ -21,6 +22,7 @@ import { loadOaData, type OaDocument, type OaApproval, type OaNotice } from './u
 
 const quickEntries = [
   { icon: FileText, label: '公文流转', color: 'bg-blue-500', path: '/hospital/oa/document' },
+  { icon: Stamp, label: '公文生成器', color: 'bg-rose-600', path: '/hospital/oa/official-doc' },
   { icon: FileSignature, label: '合同管理', color: 'bg-indigo-500', path: '/hospital/oa/contract' },
   { icon: Award, label: '奖状生成器', color: 'bg-amber-600', path: '/hospital/oa/award' },
   { icon: Mail, label: '职位邀请函', color: 'bg-sky-600', path: '/hospital/oa/invite' },

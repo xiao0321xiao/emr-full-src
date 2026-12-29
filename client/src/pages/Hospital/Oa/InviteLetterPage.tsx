@@ -36,7 +36,7 @@ import { Textarea } from '@client/src/components/ui/textarea';
 import { toast } from 'sonner';
 import { openPrintWindow } from '@client/src/utils/print-window';
 import { loadOaData, saveOaData, genId, formatDateTime } from './utils/storage';
-import { HOSPITAL_POSITIONS, findPosition, seriesOfPosition, SERIES_LABELS } from './utils/positionCatalog';
+import { HOSPITAL_POSITIONS, findPosition, seriesOfPosition, resolveAppointment, SERIES_LABELS } from './utils/positionCatalog';
 import {
   buildInviteLetterHtml,
   buildInvitePrintDocument,
@@ -145,7 +145,7 @@ export default function InviteLetterPage() {
     setFormOpen(true);
   };
 
-  /** 选择职位后自动带出科室、报酬、工时与该职位的资质提示 */
+  /** 选择职位后自动带出科室、报酬、工时与该职位的资质提示；拟聘职称默认填职称名（如主任护师），职级由职称推断 */
   const applyPosition = (value: string) => {
     const def = findPosition(value);
     setForm((prev) => ({
@@ -154,7 +154,7 @@ export default function InviteLetterPage() {
       dept: prev.dept && prev.dept !== '人事科' ? prev.dept : def?.dept || prev.dept,
       payAmount: prev.payAmount || (def ? String(def.payBase) : ''),
       weeklyHours: prev.weeklyHours || (def ? String(def.hours) : ''),
-      title: prev.title || (def ? def.level : ''),
+      title: prev.title || (def ? def.name : ''),
     }));
   };
 
@@ -233,7 +233,7 @@ export default function InviteLetterPage() {
       position: batch.position,
       gender: batch.gender,
       dept: batch.dept || (def ? def.dept : ''),
-      title: batch.title || (def ? def.level : ''),
+      title: batch.title || (def ? def.name : ''),
       startDate: batch.startDate,
       endDate: batch.endDate,
       probationMonths: batch.probationMonths,
@@ -330,7 +330,10 @@ export default function InviteLetterPage() {
   };
 
   const positionHint = form.position
-    ? `${SERIES_LABELS[seriesOfPosition(form.position)]}序列 · ${findPosition(form.position)?.level || '职级待定'} · ${findPosition(form.position)?.cert ? '需资质：' + findPosition(form.position)?.cert : '无特殊资质要求'}`
+    ? (() => {
+        const appt = resolveAppointment(form.position, form.title);
+        return `${SERIES_LABELS[appt.series]}序列 · ${appt.name} · ${appt.levelLabel}${appt.def?.cert ? ' · 需资质：' + appt.def.cert : ''}`;
+      })()
     : '先从职位库选择职位，邀请函正文的职责、资质、待遇段落会自动套用该职位模板';
 
   return (
