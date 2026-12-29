@@ -280,29 +280,26 @@ function tailBlock(doc: OaOfficialDoc, stampUrl: string): { html: string; height
   }
   const dateText = cnDate(doc.issueDate);
   const signOrg = String(doc.signOrg || '').trim() || HOSPITAL_NAME_CN;
-  if (doc.withSeal) {
-    // 加盖印章：成文日期右空四字，署名以成文日期为准居中，印章端正居中下压署名和日期
-    height += LINE_H; // 与正文空一行
-    parts.push(`<div style="height:${LINE_H.toFixed(2)}mm;"></div>`);
-    height += LINE_H * 2;
-    parts.push(
-      `<div class="gw-sign"><div class="gw-sign-box" style="margin-right:${(4 * CHAR_W).toFixed(2)}mm;">` +
-        `<div class="gw-sign-org">${esc(signOrg)}</div>` +
-        `<div class="gw-sign-date">${esc(dateText)}</div>` +
-        `<img class="gw-seal" src="${stampUrl}" alt="" /></div></div>`,
-    );
-    height += SEAL_SIZE / 2 - LINE_H; // 印章下半部分压过日期
-  } else {
-    // 不加盖印章：署名右空二字，成文日期首字比署名首字右移二字
-    height += LINE_H;
-    parts.push(`<div style="height:${LINE_H.toFixed(2)}mm;"></div>`);
-    height += LINE_H * 2;
-    parts.push(
-      `<div class="gw-sign"><div class="gw-sign-box gw-sign-noseal">` +
-        `<div class="gw-sign-org">${esc(signOrg)}</div>` +
-        `<div class="gw-sign-date">${esc(dateText)}</div></div></div>`,
-    );
-  }
+  // 单一机关行文：成文日期右空四字；发文机关署名以成文日期为准居中；印章端正居中下压署名和日期
+  const dateUnits = textUnits(dateText);
+  const orgUnits = textUnits(signOrg);
+  const dateLeft = TEXT_W - 4 * CHAR_W - dateUnits * CHAR_W;
+  const dateCenter = dateLeft + (dateUnits * CHAR_W) / 2;
+  const orgLeft = dateCenter - (orgUnits * CHAR_W) / 2;
+  const sealTop = LINE_H * 1.05;
+  height += LINE_H; // 与正文（或附件说明）空一行，印章顶端上距正文一行之内
+  parts.push(`<div style="height:${LINE_H.toFixed(2)}mm;"></div>`);
+  height += LINE_H * 2;
+  parts.push(
+    `<div class="gw-sign">` +
+      `<div class="gw-sign-org" style="left:${orgLeft.toFixed(2)}mm;top:0;">${esc(signOrg)}</div>` +
+      `<div class="gw-sign-date" style="left:${dateLeft.toFixed(2)}mm;top:${LINE_H.toFixed(2)}mm;">${esc(dateText)}</div>` +
+      (doc.withSeal
+        ? `<img class="gw-seal" style="left:${dateCenter.toFixed(2)}mm;top:${sealTop.toFixed(2)}mm;" src="${stampUrl}" alt="" />`
+        : '') +
+      `</div>`,
+  );
+  if (doc.withSeal) height += SEAL_SIZE / 2 - LINE_H; // 印章下半部分压过日期
   const note = noteLines(doc);
   if (note.length && doc.withSeal) {
     // 附注在成文日期下一行；加盖印章时避开印章下缘（再留 4mm 间隙），保证印章不压附注
@@ -409,10 +406,13 @@ function attachmentPages(
   const attachTitle = rows[titleIdx].trim();
   const bodyText = rows.slice(titleIdx + 1).join('\n');
   const lines = bodyLines(bodyText);
+  // 「附件」占第一行（3 号黑体顶格），标题居中排第三行，标题下空一行后接排附件正文
+  const firstTop = 2 * LINE_H + TITLE_LINE_H + LINE_H;
+  const firstCapacity = Math.max(1, Math.floor((TEXT_H - firstTop) / LINE_H));
   const pageLines: DocLine[][] = [];
   let cursor = 0;
   do {
-    const capacity = pageLines.length === 0 ? LINES - 3 : LINES;
+    const capacity = pageLines.length === 0 ? firstCapacity : LINES;
     pageLines.push(lines.slice(cursor, cursor + capacity));
     cursor += capacity;
   } while (cursor < lines.length);
@@ -424,11 +424,19 @@ function attachmentPages(
       ? `<div class="gw-line gw-h1" style="position:absolute;left:0;top:0;">附件</div>` +
         `<div class="gw-title" style="position:absolute;left:0;right:0;top:${(2 * LINE_H).toFixed(2)}mm;height:${TITLE_LINE_H}mm;line-height:${TITLE_LINE_H}mm;">${esc(attachTitle)}</div>`
       : '';
+    // 附件正文统一 3 号仿宋、每段左空二字（名单条目不作标题处理）
+    const attachHtml = linesOfPage
+      .map((ln) => {
+        const t = ln.text.replace(/^[　\s]+/, '');
+        const text = t ? `　　${t}` : '';
+        return `<div class="gw-line" style="height:${LINE_H.toFixed(2)}mm;line-height:${LINE_H.toFixed(2)}mm;">${esc(text)}</div>`;
+      })
+      .join('');
     return pageHtml({
       pageNo: startNo + i,
       header: head,
-      bodyTop: isFirst ? 3 * LINE_H : 0,
-      bodyHtml: linesHtml(linesOfPage),
+      bodyTop: isFirst ? firstTop : 0,
+      bodyHtml: attachHtml,
       registry: isLast ? registryHtml : '',
     });
   });
@@ -487,11 +495,9 @@ export function buildOfficialDocDocument(doc: OaOfficialDoc, opt?: { absoluteAss
   .gw-h1{font-family:"黑体","SimHei",sans-serif;}
   .gw-h2{font-family:"楷体_GB2312","KaiTi","楷体",serif;}
   .gw-h3{font-family:"仿宋_GB2312","FangSong","仿宋",serif;}
-  .gw-sign{margin-top:0;position:relative;height:${(LINE_H * 2).toFixed(2)}mm;}
-  .gw-sign-box{position:relative;margin-left:auto;width:max-content;text-align:center;line-height:${LINE_H}mm;}
-  .gw-sign-noseal{margin-right:${(2 * CHAR_W).toFixed(2)}mm;}
-  .gw-sign-org,.gw-sign-date{font-family:"仿宋_GB2312","FangSong","仿宋",serif;font-size:15.8pt;line-height:${LINE_H.toFixed(2)}mm;white-space:nowrap;}
-  .gw-seal{position:absolute;left:50%;top:50%;width:${SEAL_SIZE}mm;height:${SEAL_SIZE}mm;transform:translate(-50%,-50%);opacity:.82;}
+  .gw-sign{position:relative;height:${(LINE_H * 2).toFixed(2)}mm;}
+  .gw-sign-org,.gw-sign-date{position:absolute;font-family:"仿宋_GB2312","FangSong","仿宋",serif;font-size:15.8pt;line-height:${LINE_H.toFixed(2)}mm;white-space:nowrap;}
+  .gw-seal{position:absolute;width:${SEAL_SIZE}mm;height:${SEAL_SIZE}mm;transform:translate(-50%,-50%);opacity:.82;}
   .gw-registry{position:absolute;left:0;right:0;bottom:0;}
   .gw-reg-line{font-family:"仿宋_GB2312","FangSong","仿宋",serif;font-size:14pt;line-height:6.4mm;padding:0 ${CHAR_W.toFixed(2)}mm;white-space:pre;}
   .gw-reg-print{display:flex;justify-content:space-between;line-height:6.8mm;}
@@ -576,25 +582,25 @@ export function sampleOfficialDoc(): OaOfficialDoc {
       '执行中如有问题，请及时反馈院办公室。',
     ].join('\n'),
     note: '联系人：院办公室，电话：0735-XXXXXXX',
-    cc: '院党委办公室，医务科，护理部',
+    cc: '院党委办公室、医务科、护理部',
   };
 }
 
-/** 聘用公告预设：关于聘用龙嘉倩等十名同志的通知（龙嘉倩任病区护士长、李梦兰任副护士长） */
+/** 聘用公告预设：关于聘用龙嘉倩等11名同志的通知（精神病学科一病区；龙嘉倩任病区护士长、李梦兰任副护士长） */
 export function appointmentNoticeDoc(): OaOfficialDoc {
   const iso = todayIso();
   return {
     ...emptyOfficialDoc(),
     docNo: `奶一医人字〔${new Date().getFullYear()}〕1号`,
     issuerMark: `${HOSPITAL_NAME_CN}文件`,
-    title: '关于聘用龙嘉倩等十名同志的通知',
+    title: '关于聘用龙嘉倩等11名同志的通知',
     mainTo: '各科室、各病区：',
     body: [
-      '为加强临床护理力量，优化病区护理管理，经院长办公会研究决定，聘用龙嘉倩等十名同志为我院护理岗位工作人员。现将有关事项通知如下。',
+      '为加强精神病学科一病区护理力量，优化病区护理管理，经院长办公会研究决定，聘用龙嘉倩等11名同志为我院护理岗位工作人员。现将有关事项通知如下。',
       '一、任职安排',
       '（一）龙嘉倩同志任病区护士长，负责病区护理管理、护理质量与安全管理、护理排班及护理文书审核工作。',
       '（二）李梦兰同志任病区副护士长，协助护士长开展病区护理管理，负责护理教学、护理查房及护理不良事件上报工作。',
-      '（三）向梦思、汤静、张婷、刘丽、周蓉、朱雅倩、沈艳、王倩等八名同志为病区护理岗位人员，按护理岗位职责开展临床护理工作。',
+      '（三）向梦思、汤静、张婷、刘丽、周蓉、朱雅倩、沈艳、王倩、张艳等9名同志为病区护理岗位人员，按护理岗位职责开展临床护理工作，工作科室为精神病学科一病区。',
       '二、有关要求',
       '（一）以上同志请于2026年12月29日到护理部报到，办理入职及执业注册变更手续。',
       '（二）聘用人员应严格遵守医院各项规章制度，服从科室工作安排，认真履行岗位职责。',
@@ -605,13 +611,13 @@ export function appointmentNoticeDoc(): OaOfficialDoc {
       '聘用人员名单',
       '一、病区护士长：龙嘉倩',
       '二、病区副护士长：李梦兰',
-      '三、病区护理岗位人员：向梦思、汤静、张婷、刘丽、周蓉、朱雅倩、沈艳、王倩',
+      '三、病区护理岗位人员：向梦思、汤静、张婷、刘丽、周蓉、朱雅倩、沈艳、王倩、张艳',
     ].join('\n'),
     signOrg: HOSPITAL_NAME_CN,
     issueDate: iso,
     withSeal: true,
     note: '联系人：院办公室，电话：0735-XXXXXXX',
-    cc: '护理部，人事科',
+    cc: '护理部、人事科',
     printOrg: '院办公室',
     printDate: iso,
   };
