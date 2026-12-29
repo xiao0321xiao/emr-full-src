@@ -9,6 +9,8 @@ import {
   Sparkles,
   Info,
   Stamp,
+  ChevronDown,
+  X,
 } from 'lucide-react';
 import { Card, CardContent, CardHeader, CardTitle } from '@client/src/components/ui/card';
 import { Button } from '@client/src/components/ui/button';
@@ -64,6 +66,8 @@ export default function OfficialDocPage() {
     docNo: `奶一医〔${new Date().getFullYear()}〕1号`,
   }));
   const [scale, setScale] = useState(0.72);
+  const [orgPickerOpen, setOrgPickerOpen] = useState(false);
+  const orgPickerRef = useRef<HTMLDivElement>(null);
   const [contentH, setContentH] = useState(1123);
   const previewBoxRef = useRef<HTMLDivElement>(null);
   const previewColRef = useRef<HTMLDivElement>(null);
@@ -108,6 +112,26 @@ export default function OfficialDocPage() {
   const setField = <K extends keyof OaOfficialDoc>(key: K, value: OaOfficialDoc[K]) => {
     setDraft((prev) => ({ ...prev, [key]: value }));
   };
+
+  /* 联合发文机关：下拉表格多选（按点选顺序进入 coIssuers） */
+  const toggleCoIssuer = (org: string) => {
+    setDraft((prev) => {
+      const cur = prev.coIssuers || [];
+      const next = cur.includes(org) ? cur.filter((x) => x !== org) : [...cur, org];
+      return { ...prev, coIssuers: next };
+    });
+  };
+
+  useEffect(() => {
+    if (!orgPickerOpen) return;
+    const onDocDown = (e: MouseEvent) => {
+      if (orgPickerRef.current && !orgPickerRef.current.contains(e.target as Node)) {
+        setOrgPickerOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocDown);
+    return () => document.removeEventListener('mousedown', onDocDown);
+  }, [orgPickerOpen]);
 
   const htmlDoc = useMemo(() => buildOfficialDocDocument(draft), [draft]);
 
@@ -314,22 +338,90 @@ export default function OfficialDocPage() {
                   </p>
                 )}
               </div>
-              <div>
-                <Label className="text-xs text-slate-500">联合发文机关（每行一个；首个机关见下方「发文机关署名」）</Label>
-                <Textarea
-                  rows={2}
-                  value={(draft.coIssuers || []).join('\n')}
-                  onChange={(e) =>
-                    setField(
-                      'coIssuers',
-                      e.target.value
-                        .split('\n')
-                        .map((s) => s.trim())
-                        .filter(Boolean),
-                    )
-                  }
-                  placeholder={'奶龙国奶蛙市卫生健康委员会\n奶龙国奶蛙市教育局'}
-                />
+              <div className="relative" ref={orgPickerRef}>
+                <Label className="text-xs text-slate-500">联合发文机关（下拉表格多选；首个机关见下方「发文机关署名」）</Label>
+                <button
+                  type="button"
+                  onClick={() => setOrgPickerOpen((v) => !v)}
+                  className="mt-1 flex min-h-[38px] w-full flex-wrap items-center gap-1 rounded-md border border-input bg-white px-2 py-1.5 text-left text-sm shadow-sm transition-colors hover:border-slate-300"
+                >
+                  {(draft.coIssuers || []).length === 0 ? (
+                    <span className="text-slate-400">请选择联合发文机关（可多选）</span>
+                  ) : (
+                    (draft.coIssuers || []).map((o) => (
+                      <span
+                        key={o}
+                        className="inline-flex items-center gap-1 rounded bg-slate-100 px-1.5 py-0.5 text-[12px] text-slate-700"
+                      >
+                        {o.replace(/^奶龙国奶蛙市/, '')}
+                        <X
+                          className="h-3 w-3 cursor-pointer text-slate-400 hover:text-rose-600"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            toggleCoIssuer(o);
+                          }}
+                        />
+                      </span>
+                    ))
+                  )}
+                  <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-slate-400" />
+                </button>
+                {orgPickerOpen && (
+                  <div className="absolute z-40 mt-1 w-full overflow-hidden rounded-md border border-slate-200 bg-white shadow-xl">
+                    <table className="w-full text-[12.5px]">
+                      <thead className="bg-slate-50 text-slate-500">
+                        <tr>
+                          <th className="w-12 px-2 py-1.5 text-left font-medium">选择</th>
+                          <th className="px-2 py-1.5 text-left font-medium">发文机关</th>
+                          <th className="w-16 px-2 py-1.5 text-left font-medium">公章</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {ORG_PRESETS.map((o) => {
+                          const checked = (draft.coIssuers || []).includes(o);
+                          return (
+                            <tr
+                              key={o}
+                              className={checked ? 'bg-rose-50/70' : 'hover:bg-slate-50'}
+                              onClick={() => toggleCoIssuer(o)}
+                            >
+                              <td className="px-2 py-1.5">
+                                <input
+                                  type="checkbox"
+                                  checked={checked}
+                                  onChange={() => toggleCoIssuer(o)}
+                                  className="h-4 w-4 cursor-pointer accent-rose-600"
+                                />
+                              </td>
+                              <td className="cursor-pointer px-2 py-1.5 text-slate-700">{o}</td>
+                              <td className="px-2 py-1.5 text-[11px] text-emerald-600">已配</td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                    <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50 px-2 py-1.5">
+                      <span className="text-[11px] text-slate-500">已选 {(draft.coIssuers || []).length} 个（按点选顺序排列）</span>
+                      <div className="flex gap-1">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          className="h-7 px-2 text-[12px]"
+                          onClick={() => setField('coIssuers', [])}
+                        >
+                          清空
+                        </Button>
+                        <Button
+                          size="sm"
+                          className="h-7 px-2 text-[12px] bg-rose-600 hover:bg-rose-700"
+                          onClick={() => setOrgPickerOpen(false)}
+                        >
+                          确定
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                )}
                 <p className="text-[11px] text-slate-400 mt-1">
                   联合行文：各机关署名按行均匀排列（每行最多 3 个），印章一一对应下压各自署名，最后一个印章下压署名和成文日期。
                 </p>
