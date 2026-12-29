@@ -275,7 +275,7 @@ function bodyLines(body: string): DocLine[] {
 function attachmentsLines(doc: OaOfficialDoc): string[] {
   const items = String(doc.attachments || '')
     .split('\n')
-    .map((s) => s.trim())
+    .map((s) => s.trim().replace(/^附件\s*[：:]\s*/, ''))
     .filter(Boolean);
   if (!items.length) return [];
   const out: string[] = [];
@@ -431,21 +431,28 @@ function headerBlock(doc: OaOfficialDoc): { html: string; bodyTop: number; botto
   return { html: parts.join('') + tb.html, bodyTop: tb.bodyTop, bottomLimit: TEXT_H };
 }
 
-/** 落款（附件说明 + 发文机关署名 + 成文日期 + 印章 + 附注）与占用高度 */
-function tailBlock(doc: OaOfficialDoc, stampUrl: string): { html: string; heightMm: number } {
-  const parts: string[] = [];
-  let height = 0;
+/** 落款（附件说明 + 发文机关署名 + 成文日期 + 印章 + 附注）
+ *  返回可能跨页的多块：首块接在正文末页，其余每块单独成页。
+ *  印章直径随联合机关数量收缩，行距按印章直径推导，保证署名不被相邻印章压住。 */
+function tailBlocks(
+  doc: OaOfficialDoc,
+  stampUrl: string,
+  reserveLast: number = 0,
+): { html: string; heightMm: number }[] {
+  const preParts: string[] = [];
+  let preH = 0;
   const attach = attachmentsLines(doc);
   if (attach.length) {
-    height += LINE_H; // 正文下空一行
-    parts.push(`<div style="height:${LINE_H.toFixed(2)}mm;"></div>`);
+    preH += LINE_H; // 正文下空一行
+    preParts.push(`<div style="height:${LINE_H.toFixed(2)}mm;"></div>`);
     attach.forEach((ln) => {
-      height += LINE_H;
-      parts.push(
+      preH += LINE_H;
+      preParts.push(
         `<div class="gw-line" style="height:${LINE_H.toFixed(2)}mm;line-height:${LINE_H.toFixed(2)}mm;">${esc(ln)}</div>`,
       );
     });
   }
+
   const dateText = cnDate(doc.issueDate);
   const signOrg = String(doc.signOrg || '').trim() || HOSPITAL_NAME_CN;
   const issuers = [signOrg, ...(doc.coIssuers || []).map((s) => String(s || '').trim()).filter(Boolean)]
@@ -453,98 +460,170 @@ function tailBlock(doc: OaOfficialDoc, stampUrl: string): { html: string; height
   const dateUnits = textUnits(dateText);
   const dateLeft = TEXT_W - 4 * CHAR_W - dateUnits * CHAR_W;
   const dateCenter = dateLeft + (dateUnits * CHAR_W) / 2;
-  height += LINE_H; // 与正文（或附件说明）空一行，印章顶端上距正文一行之内
-  parts.push(`<div style="height:${LINE_H.toFixed(2)}mm;"></div>`);
+
+  // 印章直径：机关越多越小，保证版心内排得下且不压住相邻行
+  const sealMm = !doc.withSeal
+    ? 0
+    : issuers.length <= 1
+      ? SEAL_SIZE
+      : issuers.length <= 3
+        ? 38
+        : issuers.length <= 6
+          ? 32
+          : issuers.length <= 9
+            ? 26
+            : 20;
+  // 同一页内相邻署名行的行距：必须整枚印章高度再留 2mm，否则上一行印章会压住下一行机关名
+  const rowStep = Math.max(LINE_H * 1.8, sealMm ? sealMm + 2 : 0);
+  // 印章顶边压住署名下沿 2mm，既不盖住机关名主体，也不下探到下一行
+  const sealOverName = LINE_H + sealMm / 2 - 2;
+  const dateDrop = sealOverName + sealMm / 2 + 1; // 成文日期排在末行印章正下方
+
+  const note = noteLines(doc);
+  const noteHtml = () => {
+    const out: string[] = [];
+    let h = 0;
+    if (note.length) {
+      const gap = doc.withSeal ? LINE_H + 4 : 0;
+      h += gap;
+      out.push(`<div style="height:${gap.toFixed(2)}mm;"></div>`);
+      note.forEach((ln) => {
+        h += LINE_H;
+        out.push(
+          `<div class="gw-line" style="height:${LINE_H.toFixed(2)}mm;line-height:${LINE_H.toFixed(2)}mm;">${esc(ln)}</div>`,
+        );
+      });
+    }
+    return { html: out.join(''), heightMm: h };
+  };
+
+  /* 单一机关行文：署名以成文日期为准居中，印章端正居中下压署名和日期 */
   if (issuers.length <= 1) {
-    // 单一机关行文：署名以成文日期为准居中，印章端正居中下压署名和日期
     const orgUnits = textUnits(signOrg);
     const orgLeft = dateCenter - (orgUnits * CHAR_W) / 2;
     const sealTop = LINE_H * 1.05;
-    height += LINE_H * 2;
-    parts.push(
-      `<div class="gw-sign">` +
-        `<div class="gw-sign-org" style="left:${orgLeft.toFixed(2)}mm;top:0;">${esc(signOrg)}</div>` +
-        `<div class="gw-sign-date" style="left:${dateLeft.toFixed(2)}mm;top:${LINE_H.toFixed(2)}mm;">${esc(dateText)}</div>` +
-        (doc.withSeal
-          ? (() => {
-              const src = stampResolver ? stampResolver(signOrg, stampUrl) : stampForIssuer(signOrg, stampUrl);
-              return src
-                ? `<img class="gw-seal" style="left:${dateCenter.toFixed(2)}mm;top:${sealTop.toFixed(2)}mm;" src="${src}" alt="" />`
-                : '';
-            })()
-          : '') +
-        `</div>`,
-    );
-  } else {
-    // 联合行文：各机关署名按印发顺序均匀排列（每行最多 3 个、且不超过版心宽），
-    // 印章一一对应居中下压各自署名，最后一个印章下压署名和成文日期
-    const GAP = 2; // 同排机关之间的最小间隔（mm）
-    const widths = issuers.map((n) => textUnits(n) * CHAR_W);
-    const rowList: number[][] = [];
-    let cur: number[] = [];
-    let curW = 0;
-    widths.forEach((w, i) => {
-      const next = cur.length ? curW + GAP + w : w;
-      if (cur.length && (next > TEXT_W || cur.length >= 3)) {
-        rowList.push(cur);
-        cur = [i];
-        curW = w;
-      } else {
-        cur.push(i);
-        curW = next;
-      }
-    });
-    if (cur.length) rowList.push(cur);
-    const rows = rowList.length;
-    // 多行署名时按 3 行高行距，避免上一行印章压住下一行机关名称
-    const rowStep = rows > 1 && doc.withSeal ? LINE_H * 3 : LINE_H;
-    height += rows * rowStep + LINE_H;
+    const n = noteHtml();
+    const blockH = LINE_H * 2 + (doc.withSeal ? SEAL_SIZE / 2 - LINE_H : 0) + n.heightMm + 2;
+    const src = doc.withSeal
+      ? stampResolver
+        ? stampResolver(signOrg, stampUrl)
+        : stampForIssuer(signOrg, stampUrl)
+      : '';
+    const html =
+      preParts.join('') +
+      `<div style="height:${LINE_H.toFixed(2)}mm;"></div>` +
+      `<div class="gw-sign" style="height:${(LINE_H * 2).toFixed(2)}mm;">` +
+      `<div class="gw-sign-org" style="left:${orgLeft.toFixed(2)}mm;top:0;">${esc(signOrg)}</div>` +
+      `<div class="gw-sign-date" style="left:${dateLeft.toFixed(2)}mm;top:${LINE_H.toFixed(2)}mm;">${esc(dateText)}</div>` +
+      (src ? `<img class="gw-seal" style="width:${SEAL_SIZE}mm;height:${SEAL_SIZE}mm;left:${dateCenter.toFixed(2)}mm;top:${sealTop.toFixed(2)}mm;" src="${src}" alt="" />` : '') +
+      `</div>` +
+      n.html;
+    return [{ html, heightMm: preH + LINE_H + blockH }];
+  }
+
+  /* 联合行文：各机关署名按印发顺序排列，每行按版心宽自适应（不超过 3 个） */
+  const GAP_ORG = 2; // 同排机关之间的最小间隔（mm）
+  const widths = issuers.map((n) => textUnits(n) * CHAR_W);
+  const rowList: number[][] = [];
+  let cur: number[] = [];
+  let curW = 0;
+  widths.forEach((w, i) => {
+    const next = cur.length ? curW + GAP_ORG + w : w;
+    if (cur.length && (next > TEXT_W || cur.length >= 3)) {
+      rowList.push(cur);
+      cur = [i];
+      curW = w;
+    } else {
+      cur.push(i);
+      curW = next;
+    }
+  });
+  if (cur.length) rowList.push(cur);
+
+  const chunkHeight = (rows: number, isLast: boolean) => {
+    const lastSealY = (rows - 1) * rowStep + sealOverName;
+    let h = lastSealY + sealMm / 2 + 2;
+    if (isLast) h = Math.max(h, (rows - 1) * rowStep + dateDrop + LINE_H + 2);
+    return h;
+  };
+
+  // 每页可容纳的署名行数（首块还要让出附件说明的高度）
+  const rowsPerPage = (reserve: number, remain: number) => {
+    let k = 1;
+    for (let n = 1; n <= remain; n += 1) {
+      const isLast = n === remain;
+      const need = chunkHeight(n, isLast) + reserve + (isLast ? reserveLast : 0);
+      if (need > TEXT_H - 4) break;
+      k = n;
+    }
+    return k;
+  };
+
+  const blocks: { html: string; heightMm: number }[] = [];
+  let idx = 0;
+  let first = true;
+  while (idx < rowList.length) {
+    const reserve = first ? preH + LINE_H : 0;
+    const capacity = rowsPerPage(reserve, rowList.length - idx);
+    const slice = rowList.slice(idx, idx + capacity);
+    idx += slice.length;
+    const isLastChunk = idx >= rowList.length;
+    const rows = slice.length;
     const body: string[] = [];
-    rowList.forEach((rowIdx, r) => {
-      const cellW = TEXT_W / rowIdx.length;
-      rowIdx.forEach((i, idx) => {
-        const center = cellW * (idx + 0.5);
+    slice.forEach((rowIdx, r) => {
+      // 同一排机关整体居中，机关之间按剩余空间均分间隔，避免长机关名贴在一起
+      const totalW = rowIdx.reduce((sum, i) => sum + widths[i], 0);
+      const gap =
+        rowIdx.length > 1
+          ? Math.max(GAP_ORG, Math.min(14, (TEXT_W - totalW) / (rowIdx.length - 1)))
+          : 0;
+      const rowW = totalW + gap * (rowIdx.length - 1);
+      let cursor = (TEXT_W - rowW) / 2;
+      rowIdx.forEach((i) => {
+        const center = cursor + widths[i] / 2;
+        cursor += widths[i] + gap;
         const name = issuers[i];
         body.push(
           `<div class="gw-sign-org" style="left:${(center - widths[i] / 2).toFixed(2)}mm;top:${(r * rowStep).toFixed(2)}mm;">${esc(name)}</div>`,
         );
         if (doc.withSeal) {
-          const isLast = i === issuers.length - 1;
-          // 非末印只居中下压自己的署名；末印再下压成文日期（日期在最后一个署名行下一行）
-          const lastOffset = rows > 1 ? (rowStep / LINE_H) * 0.5 * LINE_H + LINE_H * 0.5 : LINE_H * 1.05;
-          const sealTop = r * rowStep + (isLast ? lastOffset : LINE_H * 1.05);
-          // 每个机关用自己的章：首个机关默认发文机关章，其余机关未配置印章则不盖章（避免盖错章）
           const fallbackSrc = i === 0 ? stampUrl : null;
-          const sealSrc = stampResolver ? stampResolver(name, fallbackSrc) : stampForIssuer(name, fallbackSrc);
-          if (sealSrc) {
+          const src = stampResolver ? stampResolver(name, fallbackSrc) : stampForIssuer(name, fallbackSrc);
+          if (src) {
             body.push(
-              `<img class="gw-seal" style="left:${center.toFixed(2)}mm;top:${sealTop.toFixed(2)}mm;" src="${sealSrc}" alt="" />`,
+              `<img class="gw-seal" style="width:${sealMm}mm;height:${sealMm}mm;left:${center.toFixed(2)}mm;top:${(r * rowStep + sealOverName).toFixed(2)}mm;" src="${src}" alt="" />`,
             );
           }
         }
       });
     });
-    body.push(
-      `<div class="gw-sign-date" style="left:${dateLeft.toFixed(2)}mm;top:${(rows * rowStep).toFixed(2)}mm;">${esc(dateText)}</div>`,
-    );
-    parts.push(
-      `<div class="gw-sign" style="height:${(rows * rowStep + LINE_H).toFixed(2)}mm;">${body.join('')}</div>`,
-    );
+    if (isLastChunk) {
+      body.push(
+        `<div class="gw-sign-date" style="left:${dateLeft.toFixed(2)}mm;top:${((rows - 1) * rowStep + dateDrop).toFixed(2)}mm;">${esc(dateText)}</div>`,
+      );
+    }
+    const signHtml = `<div class="gw-sign" style="height:${chunkHeight(rows, isLastChunk).toFixed(2)}mm;">${body.join('')}</div>`;
+    if (first) {
+      const n = isLastChunk ? noteHtml() : { html: '', heightMm: 0 };
+      const spacer = preH ? 0 : LINE_H;
+      blocks.push({
+        html:
+          preParts.join('') +
+          (spacer ? `<div style="height:${spacer.toFixed(2)}mm;"></div>` : '') +
+          signHtml +
+          n.html,
+        heightMm: preH + spacer + chunkHeight(rows, isLastChunk) + n.heightMm,
+      });
+      first = false;
+    } else {
+      const n = isLastChunk ? noteHtml() : { html: '', heightMm: 0 };
+      blocks.push({
+        html: signHtml + n.html,
+        heightMm: chunkHeight(rows, isLastChunk) + n.heightMm + LINE_H,
+      });
+    }
   }
-  if (doc.withSeal) height += SEAL_SIZE / 2 - LINE_H; // 印章下半部分压过日期
-  const note = noteLines(doc);
-  if (note.length && doc.withSeal) {
-    // 附注在成文日期下一行；加盖印章时避开印章下缘（再留 4mm 间隙），保证印章不压附注
-    height += LINE_H + 4;
-    parts.push(`<div style="height:${(LINE_H + 4).toFixed(2)}mm;"></div>`);
-  }
-  note.forEach((ln) => {
-    height += LINE_H;
-    parts.push(
-      `<div class="gw-line" style="height:${LINE_H.toFixed(2)}mm;line-height:${LINE_H.toFixed(2)}mm;">${esc(ln)}</div>`,
-    );
-  });
-  return { html: parts.join(''), heightMm: height };
+  return blocks.length ? blocks : [{ html: preParts.join(''), heightMm: preH }];
 }
 
 /** 版记：首条分隔线（0.35mm）→ 抄送 → 细分隔线（0.25mm）→ 印发机关和印发日期 → 末条分隔线（0.35mm） */
@@ -696,31 +775,45 @@ function attachmentPages(
 /** 生成全部页面 HTML（预览与打印共用） */
 export function buildOfficialDocPages(doc: OaOfficialDoc, stampUrl: string = stampPng): string[] {
   const header = headerBlock(doc);
-  const tail = tailBlock(doc, stampUrl);
   const registry = registryBlock(doc);
-  const lines = bodyLines(doc.body);
   // 有附件时，版记落在附件末页，故正文分页不再预留版记高度
   const hasAttachment = !!String(doc.attachmentBody || '').trim();
+  const tails = tailBlocks(doc, stampUrl, hasAttachment ? 0 : registry.heightMm);
+  const lines = bodyLines(doc.body);
   const letter = doc.letterhead === 'letter';
   const pages = paginate(
     lines,
     header.bodyTop,
-    tail.heightMm,
+    tails[0].heightMm,
     hasAttachment ? 0 : registry.heightMm,
     header.bottomLimit,
   );
-  const attachPages = attachmentPages(doc, pages.length + 1, registry.html);
+  const tailRest = tails.slice(1);
+  const attachPages = attachmentPages(doc, pages.length + tailRest.length + 1, registry.html);
   const html = pages.map((pageLines, i) => {
-    // 落款（署名、成文日期、印章、附注）固定在正文末页；版记在最后一页（有附件时为附件末页）
+    // 落款（署名、成文日期、印章、附注）从正文末页开始；机关太多时续排在后续页
     const isLastBodyPage = i === pages.length - 1;
+    const isFinalTail = isLastBodyPage && tailRest.length === 0;
     return pageHtml({
       pageNo: i + 1,
       header: i === 0 ? header.html : '',
       bodyTop: i === 0 ? header.bodyTop : 0,
-      bodyHtml: linesHtml(pageLines) + (isLastBodyPage ? tail.html : ''),
-      registry: isLastBodyPage && !hasAttachment ? registry.html : '',
+      bodyHtml: linesHtml(pageLines) + (isLastBodyPage ? tails[0].html : ''),
+      registry: isFinalTail && !hasAttachment ? registry.html : '',
       hidePageNo: letter && i === 0, // 信函格式首页不显示页码
     });
+  });
+  tailRest.forEach((blk, i) => {
+    const isFinalTail = i === tailRest.length - 1;
+    html.push(
+      pageHtml({
+        pageNo: pages.length + i + 1,
+        header: '',
+        bodyTop: 0,
+        bodyHtml: blk.html,
+        registry: isFinalTail && !hasAttachment ? registry.html : '',
+      }),
+    );
   });
   html.push(...attachPages);
   return html;
