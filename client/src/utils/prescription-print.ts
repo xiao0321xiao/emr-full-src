@@ -264,6 +264,13 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   html.push('table.rx-grid td.val-name { font-family: "SimHei", "黑体", sans-serif; font-size: 20pt; font-weight: bold; letter-spacing: 1px; }');
   html.push('table.rx-grid td.val-mid { text-align: center; }');
   html.push('table.rx-grid td.dx { vertical-align: top; padding-top: 2.2mm; padding-bottom: 2.2mm; font-size: 14pt; white-space: normal; word-break: break-word; overflow: visible; line-height: 1.35; }');
+  // 表格外框线：单元格设了 overflow:hidden 后，打印（Chrome 打印预览/PDF）会把最后一列的右边框连同裁剪盒一起裁掉，
+  // 且 table 实际会比 .sheet 多出 1px（边框记宽），右框线正好落在可打印区边界被裁。
+  // 这里用外层容器的伪元素单独把左右外框线画出来，不依赖单元格边框，打印必留。
+  html.push('.rx-line-wrap { position: relative; flex: 0 0 auto; }');
+  html.push('.rx-line-wrap::before, .rx-line-wrap::after { content: ""; position: absolute; top: 0; bottom: 0; width: 0.32mm; background: #000; z-index: 2; }');
+  html.push('.rx-line-wrap::before { left: 0; }');
+  html.push('.rx-line-wrap::after { right: 0; }');
   // R 区：弹性填满，保证页脚贴底
   html.push('.rx-body { position: relative; flex: 1 1 auto; min-height: 120mm; border: 1px solid #000; border-top: 0; overflow: hidden; }');
   html.push('.rx-body .rx-mark { position: absolute; left: 4.4mm; top: 2.3mm; width: 8.75mm; height: 7.58mm; }');
@@ -318,6 +325,7 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   html.push('</div>');
 
   // 四行网格
+  html.push('<div class="rx-line-wrap">');
   html.push('<table class="rx-grid">');
   html.push('<colgroup>');
   html.push('<col style="width:17.6mm"><col style="width:45.5mm"><col style="width:23.9mm"><col style="width:17.5mm">');
@@ -343,6 +351,7 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   html.push(`<td class="dx" colspan="8">诊断：${escapeHtml(opts.diagnosis || '')}</td>`);
   html.push('</tr>');
   html.push('</tbody></table>');
+  html.push('</div>');
 
   // R 用药区
   html.push('<div class="rx-body">');
@@ -351,6 +360,7 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   html.push('</div>');
 
   // 页脚
+  html.push('<div class="rx-line-wrap">');
   html.push('<table class="rx-foot"><tbody>');
   html.push('<tr style="height:19.3mm">');
   html.push(`<td class="c-doc">医师签章${doctorSig}</td>`);
@@ -365,6 +375,7 @@ export function buildPrescriptionSheetHtml(opts: PrescriptionSheetOptions): stri
   html.push('<td class="c-tips" colspan="2">1、请阅读说明书或遵医嘱用药；&nbsp;2、请在窗口点清药品；<br />3、处方当日有效；&nbsp;4、药品一经发出概不退换</td>');
   html.push('</tr>');
   html.push('</tbody></table>');
+  html.push('</div>');
 
   html.push(`<div class="print-time">打印时间：${escapeHtml(printTime)}</div>`);
   html.push('</div></body></html>');
