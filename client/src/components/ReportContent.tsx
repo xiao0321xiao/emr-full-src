@@ -1458,6 +1458,10 @@ const ReportContent: React.FC<ReportContentProps> = ({
       let score: number;
       if (scale.optionType === 'yesno') {
         score = answers[i] === 1 ? 1 : 0;
+      } else if (scale.optionType === 'item' && scale.items?.[i]) {
+        // item 类型（瑞文等能力题）：每题选项自带分值，必须取选项定义的分，不能用选项下标
+        const opt = scale.items[i].options?.[answers[i]];
+        score = typeof opt?.score === 'number' ? opt.score : 0;
       } else if (typeof scale.optionType === 'number') {
         score = isOneBased ? answers[i] + 1 : answers[i];
         if (reverseSet.has(i)) {
@@ -1472,6 +1476,33 @@ const ReportContent: React.FC<ReportContentProps> = ({
     return result;
   };
 
+  /* 每题理论最高分（条目分布口径判定用）：
+     - yesno：1 分
+     - item（每题独立选项，如瑞文/智力题）：取所有选项里定义的最高分值，通常是 1 分（答对/答错）
+     - 数字 Likert：按 0-based / 1-based 折算的理论满分 */
+  const computeItemMaxScore = (): number => {
+    if (scale.optionType === 'yesno') return 1;
+    if (scale.optionType === 'item') {
+      let m = 0;
+      (scale.items ?? []).forEach((it) => {
+        (it.options ?? []).forEach((o) => {
+          const s = typeof o.score === 'number' ? o.score : 0;
+          if (s > m) m = s;
+        });
+      });
+      return m > 0 ? m : 1;
+    }
+    if (typeof scale.optionType === 'number') {
+      const isOneBased =
+        scale.optionType === 4 &&
+        scale.reverse &&
+        scale.reverse.length > 0 &&
+        !!scale.scoreRule.toStandard;
+      return isOneBased ? scale.optionType : scale.optionType - 1;
+    }
+    return 3;
+  };
+
   // 条目得分分布解读文字（填充图表下方空白区域）
   const itemDistributionInterpretation = useMemo<string | null>(() => {
     if (!showItemDistribution) return null;
@@ -1479,19 +1510,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
     const itemScores = computeItemScoresForChart();
     if (itemScores.length === 0) return null;
 
-    let maxVal: number;
-    if (scale.optionType === 'yesno') {
-      maxVal = 1;
-    } else if (typeof scale.optionType === 'number') {
-      const isOneBased =
-        scale.optionType === 4 &&
-        scale.reverse &&
-        scale.reverse.length > 0 &&
-        !!scale.scoreRule.toStandard;
-      maxVal = isOneBased ? scale.optionType : scale.optionType - 1;
-    } else {
-      maxVal = 3;
-    }
+    const maxVal = computeItemMaxScore();
 
     const total = itemScores.length;
     const avg = itemScores.reduce((s: number, v: number) => s + v, 0) / total;
@@ -1579,18 +1598,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
   }, [scale.questions]);
 
   // 每题满分（用于判断条目图口径：0/1 二值题 还是 多级量表题）
-  const itemMaxScore = useMemo<number>(() => {
-    if (scale.optionType === 'yesno') return 1;
-    if (typeof scale.optionType === 'number') {
-      const isOneBased =
-        scale.optionType === 4 &&
-        scale.reverse &&
-        scale.reverse.length > 0 &&
-        !!scale.scoreRule.toStandard;
-      return isOneBased ? scale.optionType : scale.optionType - 1;
-    }
-    return 3;
-  }, [scale]);
+  const itemMaxScore = useMemo<number>(() => computeItemMaxScore(), [scale]);
   // 二值题（能力/知识类，答对 1 分、答错 0 分）：不能用轻/中/重口径
   const isBinaryItemScale = itemMaxScore <= 1 && scale.optionType !== 'yesno';
 
@@ -1603,19 +1611,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
     if (itemScores.length === 0) return null;
 
     // 计算 y 轴最大值
-    let maxVal: number;
-    if (scale.optionType === 'yesno') {
-      maxVal = 1;
-    } else if (typeof scale.optionType === 'number') {
-      const isOneBased =
-        scale.optionType === 4 &&
-        scale.reverse &&
-        scale.reverse.length > 0 &&
-        !!scale.scoreRule.toStandard;
-      maxVal = isOneBased ? scale.optionType : scale.optionType - 1;
-    } else {
-      maxVal = 3;
-    }
+    const maxVal = computeItemMaxScore();
 
     const qCount = scale.questions.length;
     const labels = scale.questions.map((_, idx: number) => `${idx + 1}`);
@@ -1723,19 +1719,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
     if (itemScores.length === 0) return null;
 
     // 计算最高分值
-    let maxVal: number;
-    if (scale.optionType === 'yesno') {
-      maxVal = 1;
-    } else if (typeof scale.optionType === 'number') {
-      const isOneBased =
-        scale.optionType === 4 &&
-        scale.reverse &&
-        scale.reverse.length > 0 &&
-        !!scale.scoreRule.toStandard;
-      maxVal = isOneBased ? scale.optionType : scale.optionType - 1;
-    } else {
-      maxVal = 3;
-    }
+    const maxVal = computeItemMaxScore();
 
     // 按得分区间分档：低分 / 中等 / 高分（yesno 为阴性 / 阳性；每题 0/1 的能力类为答错 / 答对）
     const isBinary = maxVal <= 1 && scale.optionType !== 'yesno';
