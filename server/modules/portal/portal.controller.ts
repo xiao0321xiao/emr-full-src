@@ -82,6 +82,14 @@ export class PortalController {
     return this.portalService.grantConsultMessages(id, body || {});
   }
 
+  @Post('consult-threads/:id/cancel-reject')
+  cancelRejectConsult(
+    @Param('id') id: string,
+    @Body() body: { doctorName?: string },
+  ) {
+    return this.portalService.cancelConsultReject(id, body || {});
+  }
+
   @Get('consult-threads')
   listConsults(@Query('patientName') patientName?: string) {
     return this.portalService.listConsults(patientName);

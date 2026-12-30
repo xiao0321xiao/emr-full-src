@@ -52,6 +52,10 @@ export interface PortalConsultThread {
   rejectedAt?: string;
   rejectReason?: string;
   refundStatus?: string;
+  refundAmount?: number;
+  /** 取消拒诊：恢复时间与操作医生 */
+  restoredAt?: string;
+  restoredBy?: string;
   /** 患者可发送消息条数：不设上限，此字段仅记录医生赠送的累计条数 */
   messageLimit?: number;
   /** 医生累计赠送的条数 */
@@ -62,6 +66,8 @@ export interface PortalConsultThread {
 
 const STORAGE_KEY = 'portal_service_requests';
 const CONSULT_KEY = 'portal_consult_threads';
+/* 图文咨询默认允许患者发送的条数；赠送次数在此基础上累加，不会被覆盖 */
+const CONSULT_DEFAULT_LIMIT = 20;
 /* 图文咨询建单互斥链：进程内串行化 createConsult，避免并发重复建单 */
 let consultCreateChain: Promise<unknown> = Promise.resolve();
 const SERVICE_STATUS_KEY = 'portal_service_status';
@@ -546,12 +552,35 @@ export class PortalService {
     const rows = patientName
       ? all.filter((item) => String(item.patientName || '') === String(patientName))
       : all;
-    return rows.slice().sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
+    return rows
+      .slice()
+      .map((item) => this.withConsultLimit(item))
+      .sort((a, b) => String(b.updatedAt || b.createdAt || '').localeCompare(String(a.updatedAt || a.createdAt || '')));
   }
 
   async getConsult(id: string): Promise<PortalConsultThread | null> {
     const all = await this.readStore<PortalConsultThread>(CONSULT_KEY);
-    return all.find((item) => String(item.id) === String(id)) || null;
+    const row = all.find((item) => String(item.id) === String(id)) || null;
+    return row ? this.withConsultLimit(row) : null;
+  }
+
+  /**
+   * 统一解析会话的「可发条数上限 = 默认 20 + 累计赠送」。
+   * 旧版本赠送时把「赠送条数」直接当成总上限写进了 messageLimit（20 条被写成 1、11 这种），
+   * 这里按新口径纠正显示值，避免医生端出现「赠送后总数反而变小」。
+   */
+  private consultLimitOf(thread: { messageLimit?: number; giftMessages?: number } | null | undefined): number {
+    const gift = Number(thread?.giftMessages) || 0;
+    const raw = Number(thread?.messageLimit) || 0;
+    const base = CONSULT_DEFAULT_LIMIT + gift;
+    if (raw <= 0) return base;
+    return raw < base ? base : raw;
+  }
+
+  private withConsultLimit(thread: PortalConsultThread): PortalConsultThread {
+    const limit = this.consultLimitOf(thread);
+    if (Number(thread.messageLimit) === limit) return thread;
+    return { ...thread, messageLimit: limit };
   }
 
   /* ---------------- 全科停诊开关（停诊期间患者端不可预约、不可发起图文咨询） ---------------- */
@@ -743,6 +772,9 @@ export class PortalService {
       createdAt: now,
       updatedAt: now,
       reply: '',
+      /* 新建会话即固化默认上限，后续赠送在此之上累加 */
+      messageLimit: CONSULT_DEFAULT_LIMIT,
+      giftMessages: 0,
       messages: symptom
         ? [{ id: `msg_${Date.now()}_1`, sender: 'patient', senderName: String(dto.patientName || ''), text: symptom, at: now }]
         : [],
@@ -924,7 +956,7 @@ export class PortalService {
     const extra = Math.min(200, Math.floor(Number(dto.extra) || 0));
     if (extra <= 0) throw new BadRequestException('赠送次数必须大于 0');
     const at = new Date().toISOString();
-    const prevLimit = Number(current.messageLimit) > 0 ? Number(current.messageLimit) : 0;
+    const prevLimit = this.consultLimitOf(current);
     const messages = Array.isArray(current.messages) ? current.messages.slice() : [];
     const doctorName = String(dto.doctorName || current.doctorName || '医生');
     const note = String(dto.note || '').trim();
@@ -1040,6 +1072,86 @@ ${refundText}`,
       this.logger.warn(`拒诊邮件通知异常: ${err instanceof Error ? err.message : String(err)}`);
     }
     return { thread: next, refunded, fee, regNo };
+  }
+
+  /** 医生取消拒诊：会话恢复可对话，并撤回该次拒诊自动做的退号 */
+  async cancelConsultReject(
+    id: string,
+    dto: { doctorName?: string } = {},
+  ): Promise<{ thread: PortalConsultThread | null; restored: boolean; regNo: string }> {
+    const list = await this.readStore<PortalConsultThread>(CONSULT_KEY);
+    const idx = list.findIndex((item) => String(item.id) === String(id));
+    if (idx < 0) return { thread: null, restored: false, regNo: '' };
+    const current = list[idx];
+    if (String(current.status || '') !== '已拒诊') throw new BadRequestException('该会话当前不是已拒诊状态，无需取消');
+    const at = new Date().toISOString();
+    const doctorName = String(dto.doctorName || current.doctorName || '医生').trim();
+
+    /* 撤回退号：只动「同患者 + 来源为医生拒诊 + 当前已退号」的最新一条 */
+    let restored = false;
+    let regNo = '';
+    try {
+      const rows = await this.db
+        .select({ settingKey: appSettings.settingKey, settingValue: appSettings.settingValue })
+        .from(appSettings)
+        .where(sql`${appSettings.settingKey} LIKE ${'his_registration:%'}`);
+      const no = String(current.patientNo || '').trim();
+      const name = String(current.patientName || '').trim();
+      const hit = rows
+        .map((row) => {
+          try {
+            return { key: row.settingKey, record: JSON.parse(row.settingValue) as Record<string, unknown> };
+          } catch {
+            return null;
+          }
+        })
+        .filter((item): item is { key: string; record: Record<string, unknown> } => Boolean(item))
+        .filter((item) => String(item.record.status ?? '') === '已退号' && String(item.record.refundSource ?? '') === '医生拒诊')
+        .filter((item) => (no && String(item.record.patientNo ?? '').trim() === no)
+          || (!no && name && String(item.record.patientName ?? '').trim() === name))
+        .sort((a, b) => String(b.record.refundedAt ?? '').localeCompare(String(a.record.refundedAt ?? '')))[0];
+      if (hit) {
+        const record: Record<string, unknown> = { ...hit.record, status: '已挂号', restoredAt: at, restoredReason: '医生取消拒诊' };
+        delete record.refundedAt;
+        delete record.refundReason;
+        delete record.refundAmount;
+        delete record.refundSource;
+        regNo = String(record.regNo ?? record.id ?? '');
+        await this.db
+          .update(appSettings)
+          .set({ settingValue: JSON.stringify(record) })
+          .where(eq(appSettings.settingKey, hit.key));
+        restored = true;
+      }
+    } catch (err) {
+      this.logger.warn(`取消拒诊恢复挂号单失败: ${err instanceof Error ? err.message : String(err)}`);
+    }
+
+    const messages = Array.isArray(current.messages) ? current.messages.slice() : [];
+    const hadDoctorChat = messages.some((msg) => msg && msg.sender === 'doctor' && !('system' in msg));
+    messages.push({
+      id: `msg_${Date.now()}_${messages.length + 1}`,
+      sender: 'doctor',
+      senderName: doctorName,
+      text: `【系统提示】医生已取消拒诊，本次图文咨询恢复进行。${restored ? `该次拒诊自动退回的挂号单已恢复为「已挂号」（挂号单 ${regNo}），请到挂号处核对缴费。` : ''}`,
+      at,
+    });
+    const next: PortalConsultThread = {
+      ...current,
+      messages,
+      updatedAt: at,
+      status: hadDoctorChat ? '已回复' : '待回复',
+      reply: hadDoctorChat ? (current.reply || '') : '',
+      rejectedAt: undefined,
+      rejectReason: undefined,
+      refundStatus: restored ? '已撤销退费' : (current.refundStatus || ''),
+      refundAmount: undefined,
+      restoredAt: at,
+      restoredBy: doctorName,
+    };
+    list[idx] = next;
+    await this.writeStore(CONSULT_KEY, list);
+    return { thread: next, restored, regNo };
   }
 }
 

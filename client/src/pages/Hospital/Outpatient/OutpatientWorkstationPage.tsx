@@ -32,6 +32,7 @@ import PortalConfigPage from '@client/src/pages/Hospital/Appointment/PortalConfi
 import { portalFieldLabel } from '@client/src/utils/portal-field-labels';
 import PortalAccountsPage from '@client/src/pages/Hospital/Appointment/PortalAccountsPage';
 import {
+  cancelConsultReject,
   getReplyNotifyStatus,
   grantConsultMessages,
   listConsultThreads,
@@ -684,6 +685,22 @@ export default function OutpatientWorkstationPage() {
     }
   };
 
+  const submitCancelReject = async () => {
+    if (!activeThread) return;
+    if (!window.confirm('确定取消拒诊吗？会话将恢复为可继续对话，拒诊时自动退回的挂号单也会恢复为「已挂号」，请到挂号处核对缴费。')) return;
+    setRejecting(true);
+    try {
+      const res = await cancelConsultReject(activeThread.id, { doctorName: activeThread.doctorName || '' });
+      if (res.thread) setActiveThread(res.thread);
+      await loadThreads();
+      toast.success(res.restored ? '已取消拒诊，挂号单已恢复为已挂号' : '已取消拒诊，会话恢复对话');
+    } catch {
+      toast.error('取消拒诊失败，请稍后重试');
+    } finally {
+      setRejecting(false);
+    }
+  };
+
   const load = useCallback(async () => {
     setLoading(true);
     try {
@@ -1048,6 +1065,16 @@ export default function OutpatientWorkstationPage() {
                           className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-1 text-[12.5px] text-rose-600 hover:bg-rose-100"
                         >
                           拒诊患者
+                        </button>
+                      )}
+                      {(activeThread.status || '') === '已拒诊' && (
+                        <button
+                          type="button"
+                          disabled={rejecting}
+                          onClick={submitCancelReject}
+                          className="rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-1 text-[12.5px] text-emerald-700 hover:bg-emerald-100 disabled:opacity-60"
+                        >
+                          {rejecting ? '处理中…' : '取消拒诊'}
                         </button>
                       )}
                       {(activeThread.status || '') !== '已拒诊' && (
