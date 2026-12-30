@@ -389,6 +389,11 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
   const [activeDoctor, setActiveDoctor] = useState<IhDoctor | null>(null);
   const [deptIntroOpen, setDeptIntroOpen] = useState(false);
   const [keyword, setKeyword] = useState('');
+  /* 科室列表右侧「门诊」折叠：默认展开，点大类标题可收起，收起状态按大类名分别记录 */
+  const [collapsedGroups, setCollapsedGroups] = useState<string[]>([]);
+  const toggleGroupFolder = (name: string) => {
+    setCollapsedGroups((prev) => (prev.includes(name) ? prev.filter((item) => item !== name) : [...prev, name]));
+  };
   const [toast, setToast] = useState('');
   const [records, setRecords] = useState<ConsultRecord[]>(() => loadConsultRecords());
   /* 图文咨询会话：与门诊工作站共用后端线程，医生回复后在患者端「就诊记录 → 线上问诊」里直接看对话 */
@@ -1930,6 +1935,8 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
     /* activeDept 既可能是大类名（左侧灰栏），也可能是子门诊名（右侧列表点进来的），
        两种都要能定位到所属大类，否则回到科室列表时会错跳到第一个大类 */
     const currentGroup = groups.find((item) => item.name === activeDept || item.children.includes(activeDept)) || groups[0];
+    /* 右侧大类默认展开（直接能看到门诊），点大类标题可收起；收起后只剩标题条 */
+    const groupExpanded = !collapsedGroups.includes(currentGroup?.name || '');
     return (
       <div className="patient-portal flex flex-col overflow-hidden bg-white text-slate-800" style={{ height: '100vh' }}>
         <div className="mx-auto flex min-h-0 w-full flex-1 flex-col overflow-hidden bg-white" style={{ maxWidth: 460, margin: '0 auto' }}>
@@ -1988,11 +1995,20 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
             <div className="flex min-h-0 min-w-0 flex-1 flex-col bg-white">
               {currentGroup ? (
                 <div className="flex min-h-0 flex-1 flex-col">
-                  <div className="flex w-full shrink-0 items-center justify-between px-4" style={{ height: 52 }}>
-                    <span style={{ fontSize: 15.5, color: '#1a1a1a' }}>{currentGroup.children[0] || currentGroup.name}</span>
-                    <ChevronDown size={17} style={{ color: '#c2cad4' }} />
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => toggleGroupFolder(currentGroup.name)}
+                    className="flex w-full shrink-0 items-center justify-between px-4 text-left"
+                    style={{ height: 52 }}
+                  >
+                    <span style={{ fontSize: 15.5, color: '#1a1a1a' }}>{currentGroup.name}</span>
+                    <ChevronDown
+                      size={17}
+                      style={{ color: '#c2cad4', transform: groupExpanded ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }}
+                    />
+                  </button>
                   <div className="shrink-0" style={{ height: 1, background: '#eef1f4' }} />
+                  {groupExpanded && (
                   <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto">
                     {currentGroup.children.map((child) => (
                       <button
@@ -2010,6 +2026,7 @@ export default function InternetHospitalPage({ patient, onBack, onOpenReports, o
                       <div className="px-4 py-14 text-center" style={{ fontSize: 12.5, color: '#9aa4b2' }}>该大类暂未开通门诊</div>
                     )}
                   </div>
+                  )}
                 </div>
               ) : (
                 <div className="px-4 py-16 text-center" style={{ fontSize: 12.5, color: '#9aa4b2' }}>请选择科室</div>
