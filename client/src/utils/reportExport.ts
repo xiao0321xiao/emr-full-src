@@ -9,6 +9,7 @@ import { getDoctorSignature } from './doctor-signature';
 import hospitalEmblem from '@client/src/assets/hospital/nailong-emblem.png?inline';
 import { buildTypeResult, isTypeScale } from './scale-type-report';
 import { getScaleReportTemplate } from './scale-report-template';
+import { buildSingleDimensionRow } from './single-dimension-report';
 import { getScaleClinicalNote } from '@client/src/data/scale-notes';
 
 /**
@@ -820,6 +821,12 @@ export function buildReportPrintHtml(
       )
     : factorEntries;
 
+  /* 单维度量表（没有 ≥2 个可计分维度）：补一行「量表总分」维度明细，
+     与报告页保持一致，避免导出件里只剩总分没有维度。 */
+  const singleDimRow = epqFactorEntries.length === 0
+    ? buildSingleDimensionRow(scale, { __total__: rawTotalScore })
+    : null;
+
   const sigHeight = 44;
   const sigHtmlFor = (raw: string) => {
     const name = (raw || '').trim() || '未签';
@@ -923,7 +930,14 @@ export function buildReportPrintHtml(
           <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:left;font-size:${isSds ? '10.5px' : '12px'};color:#555;">${factor?.desc || '-'}</td>
         </tr>`;
       }).join('')
-    : '';
+    : singleDimRow
+      ? `<tr>
+          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;">${singleDimRow.name}</td>
+          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;white-space:nowrap;">${Number.isInteger(singleDimRow.raw) ? singleDimRow.raw : singleDimRow.raw.toFixed(1)}</td>
+          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:center;color:${singleDimRow.color};white-space:nowrap;">${singleDimRow.level}</td>
+          <td style="border:1px solid #a0aec0;padding:${isEpq ? '4px 8px' : isSds ? '1px 4px' : '2px 6px'};text-align:left;font-size:${isSds ? '10.5px' : '12px'};color:#555;">${singleDimRow.count > 0 ? `共 ${singleDimRow.count} 题，均分 ${singleDimRow.avg === null ? '-' : singleDimRow.avg.toFixed(2)}，定为「${singleDimRow.level}」` : '-'}</td>
+        </tr>`
+      : '';
 
   const nameWidthPt = 220;
   const cnNameChars: string[] = [];
@@ -1043,7 +1057,7 @@ export function buildReportPrintHtml(
     </table>
   </div>` : ''}
 
-  ${epqFactorEntries.length > 0 && !reportTpl.isType ? `
+  ${(epqFactorEntries.length > 0 || singleDimRow) && !reportTpl.isType ? `
   ${keepDimensionTogether ? '<table border="0" style="width:100%;border:none;border-collapse:collapse;page-break-inside:avoid;"><tr><td style="border:none;padding:0;">' : ''}
   <div style="margin-bottom:6px;">
     <div style="font-size:15px;font-weight:700;color:#2b6cb0;margin-bottom:6px;padding-left:8px;border-left:4px solid #2b6cb0;">${reportTpl.factorSectionTitle}</div>

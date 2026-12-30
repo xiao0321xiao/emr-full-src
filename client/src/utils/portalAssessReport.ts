@@ -6,6 +6,7 @@ import { scales } from '@client/src/data/scales';
 import { EMBLEM_SRC } from '@client/src/utils/hospital-assets';
 import { buildTypeResult, isTypeScale } from '@client/src/utils/scale-type-report';
 import { buildFactorLines } from '@client/src/utils/scale-factor-report';
+import { buildSingleDimensionRow } from '@client/src/utils/single-dimension-report';
 import { getScaleReportTemplate } from '@client/src/utils/scale-report-template';
 import { getScaleClinicalNote } from '@client/src/data/scale-notes';
 import { buildTypeRadarSvg } from '@client/src/utils/type-radar';
@@ -319,6 +320,15 @@ const buildSingleScale = (options: PortalReportOptions): string => {
     );
     rows.push(sectionTitle(tpl.factorSectionTitle));
     rows.push(`<table class="rtable"><thead><tr><th style="width:24%">维度</th><th style="width:14%">得分</th><th style="width:14%">相对位置</th><th style="width:48%">维度含义</th></tr></thead><tbody>${rowsHtml.join('')}</tbody></table>`);
+  } else if (scale) {
+    /* 单维度量表（没有 ≥2 个可计分维度）：补一行「量表总分」维度明细，
+       与页面报告口径一致，分数与分档取该量表自身 levels。 */
+    const singleDimRow = buildSingleDimensionRow(scale, { __total__: raw });
+    if (singleDimRow) {
+      const singleRowHtml = `<tr><td>${esc(singleDimRow.name)}</td><td>${Number.isInteger(singleDimRow.raw) ? singleDimRow.raw : singleDimRow.raw.toFixed(1)}</td><td style="color:${singleDimRow.color};font-weight:700">${esc(singleDimRow.level)}</td><td style="text-align:left">${esc(singleDimRow.count > 0 ? `共 ${singleDimRow.count} 题，条目均分 ${singleDimRow.avg === null ? '-' : singleDimRow.avg.toFixed(2)}，按本量表分级属「${singleDimRow.level}」。` : '')}</td></tr>`;
+      rows.push(sectionTitle(tpl.factorSectionTitle));
+      rows.push(`<table class="rtable"><thead><tr><th style="width:24%">维度</th><th style="width:14%">得分</th><th style="width:14%">结果等级</th><th style="width:48%">说明</th></tr></thead><tbody>${singleRowHtml}</tbody></table>`);
+    }
   }
   return finishSingleScale(rows, item, options);
 };

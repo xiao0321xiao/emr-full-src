@@ -7,6 +7,7 @@ import { getScaleAssessor, type ScaleConfig, type ScaleAssessor, type ScaleFacto
 import { calculateScore, findLevel, isAnswerSetComplete } from '@client/src/utils/scoring';
 import { isTypeScale, buildTypeResult } from '@client/src/utils/scale-type-report';
 import { getScaleReportTemplate } from '@client/src/utils/scale-report-template';
+import { buildSingleDimensionRow } from '@client/src/utils/single-dimension-report';
 import { buildScoreGaugeModel } from '@client/src/utils/score-gauge';
 import { getScaleClinicalNote } from '@client/src/data/scale-notes';
 import { generateReportNo } from '@client/src/utils/reportExport';
@@ -408,6 +409,17 @@ const ReportContent: React.FC<ReportContentProps> = ({
 
   // 是否展示维度分析表+图：至少有 2 个有分的维度
   const hasValidFactors = displayFactorEntries.length >= 2;
+
+  /* 单维度量表：只有 1 个（或 0 个）维度时，报告里补一行「量表总分」维度行，
+     保证任何量表的报告都有维度明细，且分数/分档全部取该量表自身口径。 */
+  const singleDimensionRow = hasValidFactors
+    ? null
+    : buildSingleDimensionRow(
+        scale,
+        displayFactorEntries.length === 1
+          ? { ...factorScores }
+          : { __total__: safeRawScore },
+      );
 
   /* 人格剖析图：类型型量表用雷达图呈现各维度的偏好强度（百分比），替代症状严重度的柱状图 */
   const typeRadarOption = useMemo<EChartsOption | null>(() => {
@@ -3446,7 +3458,7 @@ const ReportContent: React.FC<ReportContentProps> = ({
       )}
 
       {/* 7. 维度分析：表格 + 柱状图（EPQ/Kinsey/VIA 有专用报告，跳过通用维度分析） */}
-      {hasValidFactors && !epqData && !kinseyData && !viaData && (
+      {(hasValidFactors || singleDimensionRow) && !epqData && !kinseyData && !viaData && (
         <div className="report-section report-section-factors">
           <div className="report-keep-together">
           <div style={sectionTitleStyle}>{reportTpl.factorSectionTitle}</div>
@@ -3553,7 +3565,74 @@ const ReportContent: React.FC<ReportContentProps> = ({
               </tr>
             </thead>
             <tbody>
-              {displayFactorEntries.map(([name, factor], idx: number) => {
+              {!hasValidFactors && singleDimensionRow && (
+                <tr>
+                  <td
+                    style={{
+                      border: `1px solid ${BORDER_COLOR}`,
+                      padding: '4px 4px',
+                      textAlign: 'center',
+                    }}
+                  >
+                    1
+                  </td>
+                  <td
+                    style={{
+                      border: `1px solid ${BORDER_COLOR}`,
+                      padding: '4px 6px',
+                      textAlign: 'left',
+                    }}
+                  >
+                    {singleDimensionRow.name}
+                  </td>
+                  <td
+                    style={{
+                      border: `1px solid ${BORDER_COLOR}`,
+                      padding: '4px 4px',
+                      textAlign: 'center',
+                      fontWeight: 'bold',
+                    }}
+                  >
+                    {Number.isInteger(singleDimensionRow.raw)
+                      ? singleDimensionRow.raw
+                      : singleDimensionRow.raw.toFixed(1)}
+                  </td>
+                  <td
+                    style={{
+                      border: `1px solid ${BORDER_COLOR}`,
+                      padding: '4px 4px',
+                      textAlign: 'center',
+                      fontWeight: 'bold',
+                    }}
+                  >
+                    {singleDimensionRow.avg === null ? '—' : singleDimensionRow.avg.toFixed(2)}
+                  </td>
+                  {hasFactorNormText && (
+                    <td
+                      style={{
+                        border: `1px solid ${BORDER_COLOR}`,
+                        padding: '4px 4px',
+                        textAlign: 'center',
+                        color: '#666',
+                      }}
+                    >
+                      -
+                    </td>
+                  )}
+                  <td
+                    style={{
+                      border: `1px solid ${BORDER_COLOR}`,
+                      padding: '4px 4px',
+                      textAlign: 'center',
+                      color: singleDimensionRow.color,
+                      fontWeight: 'bold',
+                    }}
+                  >
+                    {singleDimensionRow.level}
+                  </td>
+                </tr>
+              )}
+              {hasValidFactors && displayFactorEntries.map(([name, factor], idx: number) => {
                 const rawScore = factorScores[name] ?? 0;
                 const count = factor?.count || 1;
                 // SCL-90 的 factorScores 存的是各因子均分（原始分/题目数），
