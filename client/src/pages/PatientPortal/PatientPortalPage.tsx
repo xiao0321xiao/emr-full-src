@@ -4158,14 +4158,26 @@ export default function PatientPortalPage() {
         .map((dept) => String(dept.name || '').trim())
         .filter((name) => Boolean(name) && portalDeptCategory(name) === currentDept.name)
       : [];
-    const clinicTree = currentDept
-      ? (categoryDeptNames.length ? categoryDeptNames : [currentDept.name])
-        .flatMap((name) => clinicTreeForDepartment(name))
-        .filter((clinic, index, list) => Boolean(clinic.name) && list.findIndex((item) => item.name === clinic.name) === index)
-        .filter((clinic) => !keyword
-          || clinic.name.includes(keyword)
-          || (clinic.children || []).some((child) => child.includes(keyword)))
-      : [];
+    /* 右侧结构：大类下面每个专科科室是一个黑色文件夹，展开后是它的绿色门诊；
+       精神科沿用精神科自己的门诊分组（精神科门诊/焦虑抑郁专科门诊…） */
+    const buildClinicFolders = (): PortalClinic[] => {
+      if (!currentDept) return [];
+      if (/精神/.test(currentDept.name)) return PSY_CLINIC_TREE;
+      const deptNames = categoryDeptNames.length ? categoryDeptNames : [currentDept.name];
+      return deptNames
+        .map((deptName) => {
+          const children = Array.from(new Set(
+            clinicTreeForDepartment(deptName)
+              .flatMap((node) => [node.name, ...(node.children || [])])
+              .filter(Boolean),
+          ));
+          return { name: deptName, children };
+        })
+        .filter((folder) => folder.children.length > 0);
+    };
+    const clinicTree = buildClinicFolders().filter((clinic) => !keyword
+      || clinic.name.includes(keyword)
+      || (clinic.children || []).some((child) => child.includes(keyword)));
     const openClinicDoctors = (childClinic?: string) => {
       if (!currentDept) return;
       /* 从二级门诊点进来时，抬头必须是这个二级门诊（如“焦虑抑郁专科门诊”），不能退回一级科室 */
@@ -4431,8 +4443,15 @@ export default function PatientPortalPage() {
       .map((dept) => String(dept.name || '').trim())
       .filter((name) => Boolean(name) && portalDeptCategory(name) === activeDept);
     const clinicNodes = (activeMemberDepts.length ? activeMemberDepts : [activeDept])
-      .flatMap((name) => clinicTreeForDepartment(name))
-      .filter((node, index, list) => Boolean(node.name) && list.findIndex((item) => item.name === node.name) === index);
+      .map((name) => ({
+        name,
+        children: Array.from(new Set(
+          clinicTreeForDepartment(name)
+            .flatMap((node) => [node.name, ...(node.children || [])])
+            .filter(Boolean),
+        )),
+      }))
+      .filter((node) => node.children.length > 0);
     /* 右栏按「文件夹」分组：有子门诊的作为可折叠文件夹；平铺门诊归入同一个文件夹 */
     type ClinicFolder = { title: string; items: string[] };
     const folders: ClinicFolder[] = [];
