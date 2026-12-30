@@ -65,6 +65,10 @@ RESOURCE_TO_TABLE['his/emr-templates'] = 'emr_templates';
 /* 前端病历库走 /api/emr-docs（连字符），同步内部资源名是 emr/docs；两者都要映射到 emr_docs。 */
 RESOURCE_TO_TABLE['emr-docs'] = 'emr_docs';
 RESOURCE_TO_TABLE['emr/docs'] = 'emr_docs';
+/* 自定义诊断：本地文件 clinic_custom_diagnoses.json 就是云端 custom_diagnoses。
+   两种写法都映射到 icd，本地新增/改编码/删除才会真的推到云端。 */
+RESOURCE_TO_TABLE['clinic/custom-diagnoses'] = 'icd';
+RESOURCE_TO_TABLE['clinic_custom_diagnoses'] = 'icd';
 /* 前端住院证走 /api/his/hospital-certificates（连字符），同步内部资源名是下划线版 */
 RESOURCE_TO_TABLE['his/hospital-certificates'] = 'hospital_certificates';
 
@@ -300,6 +304,64 @@ function mergeLocalDocs_(cloudDocs) {
   return merged.length;
 }
 
+/* ---------- 自定义诊断：云端 → 本地 ----------
+   云端 custom_diagnoses 里混着 1 万多条历史批量导入的 ICD 名称（没有添加人），
+   这些在本地 ICD 字典里已经有了，不再往"自定义诊断"里灌，否则下拉框被撑爆。
+   只接收：①本地已有的同名记录（按名字回填编码/添加人）；②有添加人的自定义诊断。 */
+function mergeCustomDiagnoses_(cloudRows) {
+  const file = fileFor('clinic_custom_diagnoses');
+  const list = readJson(file, []);
+  const rows = Array.isArray(list) ? list : [];
+  const idxByName = new Map();
+  rows.forEach((r, i) => {
+    if (r && r.name) idxByName.set(String(r.name).trim(), i);
+  });
+  let added = 0;
+  let updated = 0;
+  (Array.isArray(cloudRows) ? cloudRows : []).forEach((c) => {
+    if (!c || !c.name) return;
+    const name = String(c.name).trim();
+    if (!name || /^测试/.test(name)) return;
+    const code = c.code != null ? String(c.code).trim() : '';
+    const creator = String(c.created_by_name || c.createdByName || '').trim();
+    const i = idxByName.has(name) ? idxByName.get(name) : -1;
+    if (i < 0) {
+      /* 历史批量导入的 ICD 名称有 1 万多条（创建时间集中在 2026-11-16），
+         不能一股脑灌进本地自定义诊断；但医生后来在云端新增的诊断
+         （创建时间晚于批量导入日）必须落到本地，即使它还没有添加人。 */
+      const created = String(c._created_at || c.createdAt || '');
+      const isHistoricalImport = !created || created < '2026-11-17';
+      if (!creator && isHistoricalImport) return;
+      rows.push({
+        id: 'cd_' + Date.now().toString(36) + '_' + added,
+        cloudId: c.id || '',
+        name,
+        department: c.department || '',
+        code,
+        createdBy: c._created_by || '',
+        createdByName: creator,
+        createdAt: c._created_at || c.createdAt || new Date().toISOString(),
+        _cloud: true,
+      });
+      idxByName.set(name, rows.length - 1);
+      added += 1;
+      return;
+    }
+    const cur = rows[i] || {};
+    const patch = {};
+    if (code && code !== String(cur.code || '')) patch.code = code;
+    if (creator && creator !== String(cur.createdByName || '')) patch.createdByName = creator;
+    if (c.id && !cur.cloudId) patch.cloudId = c.id;
+    if (Object.keys(patch).length) {
+      rows[i] = Object.assign({}, cur, patch, { _cloud: true });
+      updated += 1;
+    }
+  });
+  if (added || updated) writeJson(file, rows);
+  if (added || updated) console.log('[sync] 自定义诊断合并：新增 ' + added + '，更新 ' + updated + '，本地共 ' + rows.length);
+  return { added, updated, total: rows.length };
+}
+
 async function pullAll(silent) {
   const data = await request('GET', ONLINE_BASE + '/api/sync/export-all');
   const tables = data.tables || {};
@@ -468,6 +530,7 @@ async function pullAll(silent) {
       rows = mergeInpatientRows_(localInp, rows);
     }
     writeJson(fileFor(resource), rows);
+    if (key === 'icd') mergeCustomDiagnoses_(rows);
     stat[key] = rows.length;
     /* 落盘的线上快照缓存也要同步去掉测试行，避免本地磁盘保留测试患者/文书/账号副本。 */
     if (Array.isArray(payload)) tables[key] = rows;
@@ -549,6 +612,12 @@ async function pullChanges() {
     }
     if (ch.table === 'prescriptions' || ch.table === 'prescription_items' || ch.table === 'hospital_certificates') {
       applyRxIncrementalChange_(ch);
+      applied[ch.table] = (ch.rows || []).length;
+      return;
+    }
+    /* 线上增量把 custom_diagnoses 作为表名返回，本地要落到 clinic_custom_diagnoses.json */
+    if (ch.table === 'custom_diagnoses') {
+      mergeCustomDiagnoses_(ch.rows || []);
       applied[ch.table] = (ch.rows || []).length;
       return;
     }
