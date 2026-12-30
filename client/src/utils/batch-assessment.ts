@@ -1,9 +1,20 @@
 const STORAGE_KEY = 'scaleBatch';
 
+/** 批量测评中第一步填写的本人信息，后续量表直接沿用，不再重复填写 */
+export interface BatchPatientInfo {
+  userName: string;
+  gender: string;
+  age: string;
+  education: string;
+  maritalStatus: string;
+  isAnonymous: boolean;
+}
+
 export interface BatchState {
   scales: string[];
   currentIndex: number;
   recordIds: string[];
+  patientInfo?: BatchPatientInfo;
 }
 
 /**
@@ -74,15 +85,27 @@ export function initBatchState(
 ): BatchState | null {
   const urlScales = parseBatchFromUrl(searchParams);
   if (urlScales.length > 1) {
+    const saved = loadBatchState();
     const state: BatchState = {
       scales: urlScales,
       currentIndex: 0,
       recordIds: [],
+      ...(saved?.patientInfo ? { patientInfo: saved.patientInfo } : {}),
     };
     saveBatchState(state);
     return state;
   }
   return null;
+}
+
+/** 记下第一步填写的本人信息，供批量里后续量表直接沿用 */
+export function saveBatchPatientInfo(
+  state: BatchState,
+  info: BatchPatientInfo,
+): BatchState {
+  const next: BatchState = { ...state, patientInfo: { ...info } };
+  saveBatchState(next);
+  return next;
 }
 
 /**
@@ -124,6 +147,7 @@ export function restoreBatchState(
         scales: urlScales,
         currentIndex: idx,
         recordIds: Array.isArray(saved.recordIds) ? saved.recordIds.slice(0, idx) : [],
+        ...(saved.patientInfo ? { patientInfo: saved.patientInfo } : {}),
       };
       saveBatchState(state);
       return state;
@@ -134,6 +158,7 @@ export function restoreBatchState(
       scales: urlScales,
       currentIndex: idx >= 0 ? idx : 0,
       recordIds: [],
+      ...(saved?.patientInfo ? { patientInfo: saved.patientInfo } : {}),
     };
     saveBatchState(state);
     return state;
@@ -169,6 +194,7 @@ export function advanceBatch(
     scales: state.scales,
     currentIndex: nextIndex,
     recordIds: newRecordIds,
+    ...(state.patientInfo ? { patientInfo: state.patientInfo } : {}),
   };
 
   return { state: newState, hasNext, nextScale };

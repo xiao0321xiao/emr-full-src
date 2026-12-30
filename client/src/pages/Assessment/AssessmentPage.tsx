@@ -25,6 +25,7 @@ import {
   advanceBatch,
   saveBatchState,
   clearBatchState,
+  saveBatchPatientInfo,
   type BatchState,
 } from '@client/src/utils/batch-assessment';
 
@@ -115,6 +116,8 @@ export const AssessmentPage: React.FC = () => {
   const [clinicRecordNo, setClinicRecordNo] = useState(clinicRecordNoParam);
   const [infoReadOnly, setInfoReadOnly] = useState(false);
   const [batchState, setBatchState] = useState<BatchState | null>(null);
+  const batchStateRef = useRef<BatchState | null>(null);
+  const batchAutoInfoRef = useRef<string | null>(null);
 
   /* 单量表作答草稿：手机答长量表时刷新/误关会丢全部进度（批量模式本身已有 batchState 持久化）。
      草稿含本人身份信息，只落在本机 localStorage，提交成功后立即删除。 */
@@ -263,8 +266,39 @@ export const AssessmentPage: React.FC = () => {
   useEffect(() => {
     if (!scaleKey) return;
     const restored = restoreBatchState(searchParams, scaleKey);
+    batchStateRef.current = restored;
     setBatchState(restored);
   }, [searchParams, scaleKey]);
+
+  /* 批量测评第 2 个量表起：第一步已填过姓名/性别/年龄/文化程度/婚姻状况，
+     这里直接沿用并跳过信息页进入答题，不再让人重复填写一遍。 */
+  useEffect(() => {
+    if (staffMode) return;
+    if (!batchState || batchState.scales.length <= 1) return;
+    if (batchState.currentIndex <= 0) return;
+    const info = batchState.patientInfo;
+    if (!info || !info.gender || !info.age) return;
+    const stamp = `${batchState.currentIndex}|${info.userName}|${info.gender}|${info.age}`;
+    if (batchAutoInfoRef.current === stamp) return;
+    batchAutoInfoRef.current = stamp;
+
+    const merged: UserInfo = {
+      ...userInfoRef.current,
+      userName: info.isAnonymous ? '匿名' : info.userName || userInfoRef.current.userName,
+      gender: info.gender || userInfoRef.current.gender,
+      age: info.age || userInfoRef.current.age,
+      education: info.education || userInfoRef.current.education,
+      maritalStatus: info.maritalStatus || userInfoRef.current.maritalStatus,
+      isAnonymous: info.isAnonymous ?? userInfoRef.current.isAnonymous,
+    };
+    setUserInfo(merged);
+    userInfoRef.current = merged;
+    setInfoReadOnly(true);
+    setAnswers([]);
+    setAnswerTimestamps([]);
+    setQuizIndex(0);
+    setPhase('quiz');
+  }, [batchState, staffMode]);
 
   // 加载测评码信息
   useEffect(() => {
@@ -403,11 +437,25 @@ export const AssessmentPage: React.FC = () => {
 
   const handleStart = useCallback((info: UserInfo) => {
     setUserInfo(info);
+    userInfoRef.current = info;
     setAnswers([]);
     setAnswerTimestamps([]);
     setQuizIndex(0);
+    /* 批量测评：把第一步填的本人信息记进批次状态，后续量表直接沿用，不再重复填写 */
+    if (batchState) {
+      const next = saveBatchPatientInfo(batchState, {
+        userName: info.userName,
+        gender: info.gender,
+        age: info.age,
+        education: info.education,
+        maritalStatus: info.maritalStatus,
+        isAnonymous: info.isAnonymous,
+      });
+      batchStateRef.current = next;
+      setBatchState(next);
+    }
     setPhase('quiz');
-  }, []);
+  }, [batchState]);
 
   const submitAssessment = useCallback(
     async (finalAnswers: number[], timestamps: number[]) => {
@@ -765,6 +813,26 @@ export const AssessmentPage: React.FC = () => {
           }}
         >
           批量测评 第 {batchState.currentIndex + 1}/{batchState.scales.length} 个：{scale?.name ?? ''}
+          {batchState.currentIndex > 0 && batchState.patientInfo && (
+            <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-[#2c5282]">
+              <span>
+                受测人：{batchState.patientInfo.isAnonymous ? '匿名' : batchState.patientInfo.userName}
+                {batchState.patientInfo.gender ? ` · ${batchState.patientInfo.gender}` : ''}
+                {batchState.patientInfo.age ? ` · ${batchState.patientInfo.age}岁` : ''}
+                （沿用第一步填写，无需重复填写）
+              </span>
+              <button
+                type="button"
+                className="rounded border border-[#90cdf4] bg-white px-2 py-0.5 text-[12px] text-[#2c5282]"
+                onClick={() => {
+                  setInfoReadOnly(false);
+                  setPhase('info');
+                }}
+              >
+                修改信息
+              </button>
+            </div>
+          )}
         </div>
       )}
       {staffMode && phase !== 'done' && (
