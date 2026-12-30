@@ -18,6 +18,11 @@ export const TABLE_WHITELIST = [
   'app_settings',
   'assessment_codes',
   'his_nurse_schedules',
+  /* 门诊/住院开出的处方（含药品明细）与电子住院证：本地医生工作站开的单子必须能上云，
+     患者端「我的处方」「电子住院证」才看得到；云端开的也要能拉到本地各台电脑。 */
+  'his_prescriptions',
+  'his_prescription_items',
+  'hospital_certificates',
 ] as const;
 
 /**
@@ -112,6 +117,32 @@ const CATEGORIES: Record<string, CategoryConfig> = {
     tableLabel: 'his_inpatients',
     importTableName: 'his_inpatients',
     buildQuery: () => sql`SELECT * FROM his_inpatients`,
+  },
+  /* 处方主表与药品明细：tableLabel 用业务名，本地同步层据此落到 his_prescriptions.json；
+     importTableName 才是真实物理表，import 时用它写入。 */
+  prescriptions: {
+    tableLabel: 'prescriptions',
+    importTableName: 'his_prescriptions',
+    buildQuery: (sinceIso) =>
+      sinceIso
+        ? sql`SELECT * FROM his_prescriptions WHERE _updated_at > ${sinceIso} ORDER BY _created_at`
+        : sql`SELECT * FROM his_prescriptions ORDER BY _created_at`,
+  },
+  prescription_items: {
+    tableLabel: 'prescription_items',
+    importTableName: 'his_prescription_items',
+    buildQuery: (sinceIso) =>
+      sinceIso
+        ? sql`SELECT * FROM his_prescription_items WHERE _updated_at > ${sinceIso} ORDER BY _created_at`
+        : sql`SELECT * FROM his_prescription_items ORDER BY _created_at`,
+  },
+  hospital_certificates: {
+    tableLabel: 'hospital_certificates',
+    importTableName: 'hospital_certificates',
+    buildQuery: (sinceIso) =>
+      sinceIso
+        ? sql`SELECT * FROM hospital_certificates WHERE _updated_at > ${sinceIso} ORDER BY _created_at`
+        : sql`SELECT * FROM hospital_certificates ORDER BY _created_at`,
   },
   emr_templates: {
     tableLabel: 'doc_records',
@@ -466,7 +497,13 @@ export class SyncService {
    * 所有值通过参数化传入。
    */
   private async upsertRowsById(table: WhitelistedTable, rows: Record<string, unknown>[]): Promise<void> {
-    const columns = Object.keys(rows[0]);
+    /* 列名取整批所有行的并集：只按 rows[0] 取列时，后面行多出来的字段（如某张处方
+       有 paid_at、第一张没有）会被静默丢成 NULL，表现为“推成功但云端少字段”。 */
+    const columnSet = new Set<string>();
+    for (const row of rows) {
+      Object.keys(row || {}).forEach((col) => columnSet.add(col));
+    }
+    const columns = Array.from(columnSet);
     if (columns.length === 0) return;
 
     // 为每一行构造一组参数占位：($1, $2, ...), ($n, $n+1, ...), ...

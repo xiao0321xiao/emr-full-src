@@ -49,6 +49,13 @@ const TABLE_TO_RESOURCE = {
      线上那份另存一份副本，合并结果由 merge-icd.js 生成 dict_icd.json */
   icd: 'sync/icd-online',
   inpatients: 'his/inpatients',
+  /* 处方（含药品明细，本地以 items 嵌套保存）与电子住院证：本地开的要上云给患者端看，
+     云端（网页版/患者端）开的也要拉到各台电脑。 */
+  prescriptions: 'his/prescriptions',
+  prescription_items: 'his/prescription-items',
+  /* 数据文件名是 his_hospital_certificates.json（下划线），前端资源名是连字符版，
+     同步内部统一用下划线版，避免读写到另一个文件。 */
+  hospital_certificates: 'his/hospital_certificates',
 };
 const RESOURCE_TO_TABLE = {};
 Object.keys(TABLE_TO_RESOURCE).forEach((t) => { RESOURCE_TO_TABLE[TABLE_TO_RESOURCE[t]] = t; });
@@ -58,6 +65,8 @@ RESOURCE_TO_TABLE['his/emr-templates'] = 'emr_templates';
 /* 前端病历库走 /api/emr-docs（连字符），同步内部资源名是 emr/docs；两者都要映射到 emr_docs。 */
 RESOURCE_TO_TABLE['emr-docs'] = 'emr_docs';
 RESOURCE_TO_TABLE['emr/docs'] = 'emr_docs';
+/* 前端住院证走 /api/his/hospital-certificates（连字符），同步内部资源名是下划线版 */
+RESOURCE_TO_TABLE['his/hospital-certificates'] = 'hospital_certificates';
 
 /* 线上 import 只认物理表名，逻辑名 → 物理名映射（取自 export-all 的 tables[].table） */
 const ONLINE_TABLE = {
@@ -75,6 +84,9 @@ const ONLINE_TABLE = {
   settings: 'app_settings',
   assessment_codes: 'assessment_codes',
   inpatients: 'his_inpatients',
+  prescriptions: 'his_prescriptions',
+  prescription_items: 'his_prescription_items',
+  hospital_certificates: 'hospital_certificates',
 };
 
 function ensureDir(d) { if (!fs.existsSync(d)) fs.mkdirSync(d, { recursive: true }); }
@@ -332,6 +344,9 @@ async function pullAll(silent) {
   const rawDocRows = Array.isArray(docPayload)
     ? docPayload
     : (docPayload && Array.isArray(docPayload.rows) ? docPayload.rows : []);
+  let cloudRxRows = [];
+  let cloudRxItemRows = [];
+  let cloudCertRows = [];
   Object.keys(tables).forEach((key) => {
     let payload = tables[key];
     let rows = payload && payload.rows ? payload.rows : [];
@@ -340,6 +355,11 @@ async function pullAll(silent) {
       if (alt && alt.length) rows = alt;
     }
     const resource = TABLE_TO_RESOURCE[key] || ('sync/' + key);
+    /* 处方与明细、住院证单独合并（明细要嵌回处方、本地未推送的行不能被快照冲掉），
+       这里先收集原始行，循环结束后统一处理。 */
+    if (key === 'prescriptions') { cloudRxRows = rows; return; }
+    if (key === 'prescription_items') { cloudRxItemRows = rows; return; }
+    if (key === 'hospital_certificates') { cloudCertRows = rows; return; }
     if (key === 'emr_docs') rows = normalizeDocRows_(rows);
     else rows = normalizeTemplateRows(resource, rows).filter((item) => !isTestSyncRow_(key, item));
     if (resource === 'assessments') {
@@ -453,6 +473,16 @@ async function pullAll(silent) {
     if (Array.isArray(payload)) tables[key] = rows;
     else if (payload && Array.isArray(payload.rows)) payload.rows = rows;
   });
+  /* 处方（含明细）与住院证：云端行还原成本地驼峰结构，明细嵌回 items；
+     本地还没推上去的行保留，已被云端确认却消失的行随云端删除。 */
+  const localRx = readJson(fileFor('his/prescriptions'), []);
+  const mergedRx = mergePrescriptionRows_(cloudRxRows, cloudRxItemRows, localRx);
+  writeJson(fileFor('his/prescriptions'), mergedRx);
+  stat.prescriptions = mergedRx.length;
+  const localCert = readJson(fileFor('his/hospital_certificates'), []);
+  const mergedCert = mergeCertificateRows_(cloudCertRows, localCert);
+  writeJson(fileFor('his/hospital_certificates'), mergedCert);
+  stat.hospital_certificates = mergedCert.length;
   /* 患者文书（非 EMRTPL_）单独落 emr/docs：所有医生、所有电脑都从同一张
      云端 doc_records 拉取；本机较新的记录不会被旧快照覆盖。 */
   const cloudDocs = patientDocsFromDocRows_(rawDocRows);
@@ -515,6 +545,11 @@ async function pullChanges() {
         writeJson(fileFor('emr/templates'), merged);
       }
       applied[ch.table] = rawRows.length;
+      return;
+    }
+    if (ch.table === 'prescriptions' || ch.table === 'prescription_items' || ch.table === 'hospital_certificates') {
+      applyRxIncrementalChange_(ch);
+      applied[ch.table] = (ch.rows || []).length;
       return;
     }
     const resource = TABLE_TO_RESOURCE[ch.table] || ('sync/' + ch.table);
@@ -582,7 +617,51 @@ const FALLBACK_ONLINE_COLUMNS = {
     'education', 'preliminary_impressions', 'auxiliary_exam_specialty_exams',
     'qc_status', 'qc_comment',
   ],
+  /* 处方主表（取自云端 schema.ts 的 hisPrescriptions）：本地驼峰字段按下面的
+     蛇形列名映射过去，本地多出来的 patientNo/outpatientNo 这类字段不推送。 */
+  prescriptions: [
+    'id', 'prescription_no', 'prescription_type', 'clinic_record_id', 'inpatient_id',
+    'patient_name', 'patient_gender', 'patient_age', 'department', 'diagnosis',
+    'prescribing_doctor', 'prescribing_doctor_id', 'total_amount', 'status',
+    'billing_status', 'paid_at', 'cashier_name', 'payment_method', 'dispensed_at',
+    'pharmacist_name', 'remark',
+  ],
+  prescription_items: [
+    'id', 'prescription_id', 'drug_key', 'drug_name', 'spec_label', 'dosage',
+    'frequency', 'route', 'quantity', 'unit', 'unit_price', 'subtotal',
+    'duration_days', 'remark', 'sort_order',
+  ],
+  /* 电子住院证：doctor_signature 云端只有 varchar(500)，本地存的是整张签名图
+     base64（单条约 190KB），推送时一律不带，避免整条被拒。 */
+  hospital_certificates: [
+    'id', 'clinic_record_id', 'patient_name', 'patient_gender', 'patient_age',
+    'contact_phone', 'contact_person', 'contact_person_phone', 'preliminary_diagnosis',
+    'appointment_department', 'appointment_ward', 'outpatient_date', 'condition',
+    'is_daycare', 'deposit_amount', 'apply_department', 'prescribing_doctor_id',
+    'prescribing_doctor_name', 'registration_no', 'appointment_bed', 'deleted_at',
+  ],
 };
+
+/* 云端这些列是 uuid 类型：本地空串、姓名或非 uuid 的旧值直接送上去会整条报错，
+   统一转成 null。 */
+const ONLINE_UUID_COLUMNS = {
+  his_prescriptions: ['id', 'clinic_record_id', 'inpatient_id', 'prescribing_doctor_id'],
+  his_prescription_items: ['id', 'prescription_id'],
+  hospital_certificates: ['id', 'clinic_record_id', 'prescribing_doctor_id'],
+};
+
+function normalizeUuidColumns_(table, row) {
+  if (!row || typeof row !== 'object') return row;
+  const cols = ONLINE_UUID_COLUMNS[table];
+  if (!cols) return row;
+  cols.forEach((col) => {
+    if (row[col] === undefined) return;
+    const v = row[col];
+    if (v === null) return;
+    if (!isUuid_(String(v))) row[col] = null;
+  });
+  return row;
+}
 
 /* 线上 text[] 列不能直接传 JS 数组：postgres.js 会把数组展开成多个参数，
    报“参数格式错误”。这里按 PostgreSQL 数组字面量 `{...}` 发送，服务端能
@@ -1007,8 +1086,243 @@ function normalizeInpatientForOnline_(row) {
   return out;
 }
 
-function sanitizeChanges_(changes, schema) {
-  const onlineClinicIds = onlineClinicRecordIds_();
+/* 电子住院证的登记号：云端 required + unique。本地住院证没有这个号，
+   按「ZY + 开单日期 + id 哈希 4 位」生成，同一张证每次推送都是同一个号，重试不会变。 */
+function stableRegistrationNo_(id, createdAt) {
+  const day = String(createdAt || '').slice(0, 10).replace(/-/g, '') || new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const seed = String(id || '') + day;
+  let h = 0;
+  for (let i = 0; i < seed.length; i += 1) h = (h * 31 + seed.charCodeAt(i)) % 10000;
+  return 'ZY' + day + String(h).padStart(4, '0');
+}
+
+/* 本地处方把药品明细嵌套在 items 里，云端是独立子表 his_prescription_items。
+   推送前拆成两条 change：主表（去掉 items）+ 明细表（prescription_id 指回主表）。 */
+function expandNestedPrescriptionRows_(changes) {
+  const out = [];
+  (Array.isArray(changes) ? changes : []).forEach((ch) => {
+    if (!ch || ch.table !== 'prescriptions') { if (ch) out.push(ch); return; }
+    const itemRows = [];
+    const rows = (ch.rows || []).map((r) => {
+      if (!r || typeof r !== 'object') return r;
+      const copy = Object.assign({}, r);
+      const list = Array.isArray(copy.items)
+        ? copy.items
+        : (Array.isArray(copy.prescriptionItems) ? copy.prescriptionItems : []);
+      delete copy.items;
+      delete copy.prescriptionItems;
+      list.forEach((it, idx) => {
+        if (!it || typeof it !== 'object') return;
+        itemRows.push(Object.assign({}, it, {
+          prescription_id: it.prescriptionId || it.prescription_id || copy.id,
+          sort_order: it.sortOrder != null ? it.sortOrder : idx,
+        }));
+      });
+      return copy;
+    });
+    out.push(Object.assign({}, ch, { rows }));
+    if (itemRows.length && (ch.action || 'upsert') === 'upsert') {
+      out.push({ table: 'prescription_items', action: 'upsert', rows: itemRows, at: ch.at });
+    }
+  });
+  return out;
+}
+
+/* 云端 → 本地的字段还原（云端是蛇形、本地是驼峰、金额是数字） */
+function numOf_(v, def) {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : (def === undefined ? 0 : def);
+}
+
+function cloudPrescriptionToLocal_(row) {
+  if (!row) return null;
+  const id = String(row.id || '');
+  if (!id) return null;
+  return {
+    id,
+    prescriptionNo: row.prescription_no || row.prescriptionNo || '',
+    prescriptionType: row.prescription_type || row.prescriptionType || 'outpatient',
+    clinicRecordId: row.clinic_record_id || row.clinicRecordId || '',
+    inpatientId: row.inpatient_id || row.inpatientId || '',
+    patientName: row.patient_name || row.patientName || '',
+    patientGender: row.patient_gender || row.patientGender || '',
+    patientAge: row.patient_age || row.patientAge || '',
+    department: row.department || '',
+    diagnosis: row.diagnosis || '',
+    prescribingDoctor: row.prescribing_doctor || row.prescribingDoctor || '',
+    totalAmount: numOf_(row.total_amount != null ? row.total_amount : row.totalAmount, 0),
+    status: row.status || 'draft',
+    billingStatus: row.billing_status || row.billingStatus || 'unbilled',
+    paidAt: row.paid_at || row.paidAt || '',
+    cashierName: row.cashier_name || row.cashierName || '',
+    paymentMethod: row.payment_method || row.paymentMethod || 'self_pay',
+    dispensedAt: row.dispensed_at || row.dispensedAt || '',
+    pharmacistName: row.pharmacist_name || row.pharmacistName || '',
+    remark: row.remark || '',
+    items: [],
+    createdAt: row._created_at || row.createdAt || '',
+    updatedAt: row._updated_at || row.updatedAt || '',
+    _cloud_synced: true,
+  };
+}
+
+function cloudPrescriptionItemToLocal_(row) {
+  if (!row) return null;
+  const id = String(row.id || '');
+  if (!id) return null;
+  return {
+    id,
+    prescriptionId: row.prescription_id || row.prescriptionId || '',
+    drugKey: row.drug_key || row.drugKey || '',
+    drugName: row.drug_name || row.drugName || '',
+    specLabel: row.spec_label || row.specLabel || '',
+    dosage: row.dosage || '',
+    frequency: row.frequency || '',
+    route: row.route || '',
+    quantity: numOf_(row.quantity, 1),
+    unit: row.unit || '',
+    unitPrice: numOf_(row.unit_price != null ? row.unit_price : row.unitPrice, 0),
+    subtotal: numOf_(row.subtotal, 0),
+    durationDays: numOf_(row.duration_days != null ? row.duration_days : row.durationDays, 0),
+    remark: row.remark || '',
+    sortOrder: numOf_(row.sort_order != null ? row.sort_order : row.sortOrder, 0),
+  };
+}
+
+function cloudCertificateToLocal_(row) {
+  if (!row) return null;
+  const id = String(row.id || '');
+  if (!id) return null;
+  return {
+    id,
+    createdAt: row._created_at || row.createdAt || '',
+    updatedAt: row._updated_at || row.updatedAt || '',
+    registrationNo: row.registration_no || row.registrationNo || '',
+    clinicRecordId: row.clinic_record_id || row.clinicRecordId || '',
+    patientName: row.patient_name || row.patientName || '',
+    patientGender: row.patient_gender || row.patientGender || '',
+    patientAge: row.patient_age || row.patientAge || '',
+    contactPhone: row.contact_phone || row.contactPhone || '',
+    contactPerson: row.contact_person || row.contactPerson || '',
+    contactPersonPhone: row.contact_person_phone || row.contactPersonPhone || '',
+    preliminaryDiagnosis: row.preliminary_diagnosis || row.preliminaryDiagnosis || '',
+    appointmentDepartment: row.appointment_department || row.appointmentDepartment || '',
+    appointmentWard: row.appointment_ward || row.appointmentWard || '',
+    outpatientDate: row.outpatient_date || row.outpatientDate || '',
+    condition: row.condition || 'normal',
+    isDaycare: row.is_daycare === true || row.isDaycare === true,
+    depositAmount: numOf_(row.deposit_amount != null ? row.deposit_amount : row.depositAmount, 0),
+    applyDepartment: row.apply_department || row.applyDepartment || '',
+    prescribingDoctorId: row.prescribing_doctor_id || row.prescribingDoctorId || '',
+    prescribingDoctorName: row.prescribing_doctor_name || row.prescribingDoctorName || '',
+    appointmentBed: row.appointment_bed || row.appointmentBed || '',
+    _cloud_synced: true,
+  };
+}
+
+/* 处方合并：云端行 + 本地行（本地还没有推上去的不能被快照冲掉），明细按 prescription_id 归并 */
+function mergePrescriptionRows_(cloudRows, cloudItemRows, localRows) {
+  const itemsByRx = new Map();
+  (Array.isArray(cloudItemRows) ? cloudItemRows : []).forEach((raw) => {
+    const it = cloudPrescriptionItemToLocal_(raw);
+    if (!it) return;
+    const list = itemsByRx.get(String(it.prescriptionId)) || [];
+    list.push(it);
+    itemsByRx.set(String(it.prescriptionId), list);
+  });
+  const list = [];
+  const seen = new Set();
+  (Array.isArray(cloudRows) ? cloudRows : []).forEach((raw) => {
+    const rx = cloudPrescriptionToLocal_(raw);
+    if (!rx) return;
+    rx.items = itemsByRx.get(String(rx.id)) || [];
+    seen.add(String(rx.id));
+    list.push(rx);
+  });
+  (Array.isArray(localRows) ? localRows : []).forEach((r) => {
+    if (!r || !r.id) return;
+    const id = String(r.id);
+    if (seen.has(id)) return;
+    /* 云端确认过（_cloud_synced）却从线上消失 → 云端已删，本地同步移除 */
+    if (r._cloud_synced === true) return;
+    list.push(r);
+    seen.add(id);
+  });
+  return list;
+}
+
+function mergeCertificateRows_(cloudRows, localRows) {
+  const list = [];
+  const seen = new Set();
+  (Array.isArray(cloudRows) ? cloudRows : []).forEach((raw) => {
+    const cert = cloudCertificateToLocal_(raw);
+    if (!cert) return;
+    seen.add(String(cert.id));
+    list.push(cert);
+  });
+  (Array.isArray(localRows) ? localRows : []).forEach((r) => {
+    if (!r || !r.id) return;
+    const id = String(r.id);
+    if (seen.has(id)) return;
+    if (r._cloud_synced === true) return;
+    list.push(r);
+    seen.add(id);
+  });
+  return list;
+}
+
+/* 增量拉取里的处方/明细/住院证：还原字段后按 id 合并进本地文件 */
+function applyRxIncrementalChange_(ch) {
+  const rows = Array.isArray(ch.rows) ? ch.rows : [];
+  if (ch.table === 'prescriptions') {
+    const list = readJson(fileFor('his/prescriptions'), []);
+    rows.forEach((raw) => {
+      const rx = cloudPrescriptionToLocal_(raw);
+      if (!rx) return;
+      const i = list.findIndex((x) => String(x && x.id) === String(rx.id));
+      if (ch.action === 'delete') { if (i >= 0) list.splice(i, 1); return; }
+      if (i >= 0) {
+        const keepItems = Array.isArray(list[i].items) ? list[i].items : [];
+        list[i] = Object.assign(rx, { items: keepItems.length ? keepItems : rx.items });
+      } else {
+        list.push(rx);
+      }
+    });
+    writeJson(fileFor('his/prescriptions'), list);
+    return;
+  }
+  if (ch.table === 'prescription_items') {
+    const list = readJson(fileFor('his/prescriptions'), []);
+    const deleted = new Set(rows.map((r) => String((r && r.id) || '')).filter(Boolean));
+    rows.forEach((raw) => {
+      const it = cloudPrescriptionItemToLocal_(raw);
+      if (!it) return;
+      const rx = list.find((x) => String(x && x.id) === String(it.prescriptionId));
+      if (!rx) return;
+      const items = Array.isArray(rx.items) ? rx.items : [];
+      if (ch.action === 'delete') { rx.items = items.filter((x) => !deleted.has(String(x && x.id))); return; }
+      const k = items.findIndex((x) => String(x && x.id) === String(it.id));
+      if (k >= 0) items[k] = it; else items.push(it);
+      items.sort((a, b) => numOf_(a && a.sortOrder, 0) - numOf_(b && b.sortOrder, 0));
+      rx.items = items;
+    });
+    writeJson(fileFor('his/prescriptions'), list);
+    return;
+  }
+  if (ch.table === 'hospital_certificates') {
+    const list = readJson(fileFor('his/hospital_certificates'), []);
+    rows.forEach((raw) => {
+      const cert = cloudCertificateToLocal_(raw);
+      if (!cert) return;
+      const i = list.findIndex((x) => String(x && x.id) === String(cert.id));
+      if (ch.action === 'delete') { if (i >= 0) list.splice(i, 1); return; }
+      if (i >= 0) list[i] = Object.assign({}, list[i], cert); else list.push(cert);
+    });
+    writeJson(fileFor('his/hospital_certificates'), list);
+  }
+}
+
+function sanitizeChanges_(changes, schema) {  const onlineClinicIds = onlineClinicRecordIds_();
   return changes.map((ch) => {
     const columns = (ch.table === 'inpatients' ? FALLBACK_ONLINE_COLUMNS.inpatients : null)
       || FALLBACK_ONLINE_COLUMNS[ch.table]
@@ -1034,6 +1348,23 @@ function sanitizeChanges_(changes, schema) {
 
       .map((r) => {
         if (ch.table === 'inpatients' && ch.action !== 'delete') return normalizeInpatientForOnline_(r);
+        /* 住院证：登记号云端必填唯一，本地没有就按 id 稳定生成；病历号在云端不存在时
+           该外键会让整条被拒，改成 null（住院证本身不依赖病历号也能上云）。 */
+        if (ch.table === 'hospital_certificates' && ch.action !== 'delete' && r) {
+          const out = Object.assign({}, r);
+          if (!String(out.registration_no || out.registrationNo || '').trim()) {
+            out.registration_no = stableRegistrationNo_(out.id, out.created_at || out.createdAt);
+          }
+          const link = String(out.clinic_record_id || out.clinicRecordId || '').trim();
+          if (link && !onlineClinicIds.has(link)) out.clinic_record_id = null;
+          return out;
+        }
+        if (ch.table === 'prescriptions' && ch.action !== 'delete' && r) {
+          const out = Object.assign({}, r);
+          const link = String(out.clinic_record_id || out.clinicRecordId || '').trim();
+          if (link && !onlineClinicIds.has(link)) out.clinic_record_id = null;
+          return out;
+        }
         /* 病历号/就诊日期/医师名是线上必填，本地历史病历可能缺；
            这里按规则补齐而不是整条丢弃，避免本地 5 条门诊病历永远上不了云。 */
         if (ch.table === 'clinic_records' && ch.action !== 'delete' && r) {
@@ -1065,6 +1396,12 @@ function sanitizeChanges_(changes, schema) {
           (Array.isArray(r.prescriptions) ? r.prescriptions.length > 0 : false);
         return hasContent;
       })
+      /* 处方/住院证的患者姓名在云端都是 NOT NULL：没有姓名的本地草稿只留本地，不推。 */
+      .filter((r) => {
+        if (ch.action === 'delete') return true;
+        if (ch.table !== 'prescriptions' && ch.table !== 'hospital_certificates') return true;
+        return Boolean(String(r.patient_name || r.patientName || '').trim());
+      })
       .map((r) => {
         const clean = sanitizeRowForOnline_(r, columns);
         /* app_users 的 username 是 NOT NULL。云端快照缺少该列时，
@@ -1087,7 +1424,7 @@ function sanitizeChanges_(changes, schema) {
           const extra = buildPatientExtra_(r, clean.extra);
           if (Object.keys(extra).length) clean.extra = extra;
         }
-        return normalizeJsonColumns_(onlineTable, normalizeArrayColumns_(onlineTable, clean));
+        return normalizeJsonColumns_(onlineTable, normalizeArrayColumns_(onlineTable, normalizeUuidColumns_(onlineTable, clean)));
       })
       .map((r) => {
         /* 线上 doc_records 的 qc_status 是 NOT NULL；本地同意书/病程老记录
@@ -1185,7 +1522,7 @@ async function flush() {
     const schema = onlineSchema_();
     /* 先用线上快照的列白名单清洗，再按 500 行分片；否则一条带
        `_created_at` 或 camelCase 多余字段的行会让整批 400。 */
-    const changes = sanitizeChanges_(Object.keys(byKey).map((k) => byKey[k]), schema);
+    const changes = sanitizeChanges_(expandNestedPrescriptionRows_(Object.keys(byKey).map((k) => byKey[k])), schema);
     if (!changes.length) {
       writeJson(QUEUE_FILE, []);
       console.log('[sync] flush skipped: no importable rows');
@@ -1287,6 +1624,10 @@ const WATCHED_TABLES = [
   /* 文书保存后即使某些页面没走 writeStore，也能按文件指纹补推云端，
      其他医生电脑下一轮就能拉到。 */
   ['emr/docs', 'emr_docs.json'],
+  /* 处方/住院证：门诊、收费、药房几条保存路径不完全走 writeStore，
+     按文件指纹整表兜底补推，云端患者端才不会漏看单子。 */
+  ['his/prescriptions', 'his_prescriptions.json'],
+  ['his/hospital_certificates', 'his_hospital_certificates.json'],
 ];
 const WATCH_HASH_FILE = path.join(SYNC_DIR, 'watched-fingerprint.json');
 let pendingFingerprint_ = null;
@@ -1406,7 +1747,16 @@ function exportAll() {
 function importAll(payload) {
   const tables = (payload && payload.tables) || {};
   const written = {};
+  /* 处方/明细/住院证要还原字段并合并（明细嵌回处方），不能按原样落盘 */
+  const rxRaw = [];
+  const rxItemRaw = [];
+  const certRaw = [];
   Object.keys(tables).forEach((key) => {
+    const raw0 = tables[key];
+    const list0 = Array.isArray(raw0) ? raw0 : ((raw0 && Array.isArray(raw0.items)) ? raw0.items : []);
+    if (key === 'prescriptions') { list0.forEach((r) => rxRaw.push(r)); return; }
+    if (key === 'prescription_items') { list0.forEach((r) => rxItemRaw.push(r)); return; }
+    if (key === 'hospital_certificates') { list0.forEach((r) => certRaw.push(r)); return; }
     const logical = RESOURCE_TO_TABLE[key] ? key : Object.keys(TABLE_TO_RESOURCE).find((k) => ONLINE_TABLE[k] === key || k === key);
     if (!logical) return;
     const res = TABLE_TO_RESOURCE[logical];
@@ -1417,6 +1767,16 @@ function importAll(payload) {
     fs.writeFileSync(f, JSON.stringify(items, null, 2), 'utf8');
     written[logical] = items.length;
   });
+  if (rxRaw.length || rxItemRaw.length) {
+    const merged = mergePrescriptionRows_(rxRaw, rxItemRaw, readJson(fileFor('his/prescriptions'), []));
+    writeJson(fileFor('his/prescriptions'), merged);
+    written.prescriptions = merged.length;
+  }
+  if (certRaw.length) {
+    const merged = mergeCertificateRows_(certRaw, readJson(fileFor('his/hospital_certificates'), []));
+    writeJson(fileFor('his/hospital_certificates'), merged);
+    written.hospital_certificates = merged.length;
+  }
   return { ok: true, written };
 }
 
