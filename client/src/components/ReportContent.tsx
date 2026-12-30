@@ -1503,6 +1503,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
     const topItems = indexed.filter((it) => it.score > 0).slice(0, 3);
 
     // 程度分布
+    // isBinary：每题只有 0/1 两档（能力/知识类测验，答对得 1 分、答错得 0 分），
+    // 不能用「轻/中/重」症状口径描述，改用正确/错误口径。
+    const isBinary = maxVal <= 1 && scale.optionType !== 'yesno';
     let highCount: number;
     let midCount: number;
     let lowCount: number;
@@ -1523,30 +1526,47 @@ const ReportContent: React.FC<ReportContentProps> = ({
     const lowPct = total > 0 ? ((lowCount / total) * 100).toFixed(0) : '0';
 
     let levelText = '';
-    if (avgPct <= 33) {
-      levelText = '整体症状水平较轻，大部分条目得分处于低区间';
+    if (isBinary) {
+      // 能力/知识类：按正确率描述
+      levelText = `本次共 ${total} 题，答对 ${highCount} 题（${highPct}%）、答错 ${lowCount} 题（${lowPct}%），整体正确率${avgPct >= 66 ? '较高' : avgPct >= 40 ? '中等' : '偏低'}`;
+    } else if (avgPct <= 33) {
+      levelText = '整体得分水平偏低，大部分条目处于低分区间';
     } else if (avgPct <= 66) {
-      levelText = '整体症状处于中等水平，部分条目得分偏高';
+      levelText = '整体得分水平中等，高低分条目兼有';
     } else {
-      levelText = '整体症状水平偏重，多数条目得分处于较高区间';
+      levelText = '整体得分水平偏高，多数条目处于高分区间';
     }
 
     let topItemsText = '';
-    if (topItems.length > 0 && topItems[0].score > maxVal / 3) {
+    if (isBinary) {
+      const wrongItems = itemScores
+        .map((v: number, i: number) => ({ idx: i, score: v }))
+        .filter((it) => it.score < 1)
+        .slice(0, 3);
+      if (wrongItems.length > 0) {
+        const names = wrongItems
+          .map((it) => `第${it.idx + 1}题`)
+          .join('、');
+        topItemsText = `答错题目为：${names}${wrongItems.length < lowCount ? ' 等' : ''}。`;
+      } else {
+        topItemsText = '全部题目均作答正确。';
+      }
+    } else if (topItems.length > 0 && topItems[0].score > maxVal / 3) {
       const names = topItems
         .map((it) => `第${it.idx + 1}题（${scale.questions?.[it.idx]?.slice(0, 12) ?? ''}${(scale.questions?.[it.idx]?.length ?? 0) > 12 ? '…' : ''}）`)
         .join('、');
-      topItemsText = `得分较高的条目主要包括：${names}，提示这些方面的症状表现相对突出，建议重点关注。`;
+      topItemsText = `得分较高的条目主要包括：${names}，这些条目相对突出，建议重点关注。`;
     } else {
-      topItemsText = '各条目得分普遍较低，未发现明显突出的症状条目。';
+      topItemsText = '各条目得分普遍较低，未发现明显突出的条目。';
     }
 
-    const distText =
-      scale.optionType === 'yesno'
-        ? `条目阳性占比 ${highPct}%，阴性占比 ${lowPct}%。`
-        : `各条目得分分布：轻度 ${lowCount} 题（${lowPct}%）、中度 ${midCount} 题（${midPct}%）、重度 ${highCount} 题（${highPct}%）。`;
+    const distText = isBinary
+      ? ''
+      : scale.optionType === 'yesno'
+        ? `条目阳性 ${highCount} 条（${highPct}%）、阴性 ${lowCount} 条（${lowPct}%）。`
+        : `各条目得分分布：低分 ${lowCount} 题（${lowPct}%）、中等 ${midCount} 题（${midPct}%）、高分 ${highCount} 题（${highPct}%）。`;
 
-    return `${levelText}。${distText}${topItemsText}`;
+    return isBinary ? `${levelText}。${topItemsText}` : `${levelText}。${distText}${topItemsText}`;
   }, [showItemDistribution, safeAnswers, scale]);
 
   // 各条目得分分布柱状图高度（根据题量动态调整，题少则更高以充分利用空间）
@@ -1557,6 +1577,22 @@ const ReportContent: React.FC<ReportContentProps> = ({
     if (qCount <= 12) return 300;
     return 280;
   }, [scale.questions]);
+
+  // 每题满分（用于判断条目图口径：0/1 二值题 还是 多级量表题）
+  const itemMaxScore = useMemo<number>(() => {
+    if (scale.optionType === 'yesno') return 1;
+    if (typeof scale.optionType === 'number') {
+      const isOneBased =
+        scale.optionType === 4 &&
+        scale.reverse &&
+        scale.reverse.length > 0 &&
+        !!scale.scoreRule.toStandard;
+      return isOneBased ? scale.optionType : scale.optionType - 1;
+    }
+    return 3;
+  }, [scale]);
+  // 二值题（能力/知识类，答对 1 分、答错 0 分）：不能用轻/中/重口径
+  const isBinaryItemScale = itemMaxScore <= 1 && scale.optionType !== 'yesno';
 
   // 各条目得分分布柱状图（单因子/小题量量表用）
   const itemScoreOption = useMemo<EChartsOption | null>(() => {
@@ -1659,8 +1695,11 @@ const ReportContent: React.FC<ReportContentProps> = ({
           data: itemScores.map((v: number) => ({
             value: v,
             itemStyle: {
-              color:
-                v <= maxVal / 3
+              color: isBinaryItemScale
+                ? v >= 1
+                  ? '#28a745'
+                  : '#dc3545'
+                : v <= maxVal / 3
                   ? '#28a745'
                   : v <= (maxVal * 2) / 3
                     ? '#ffc107'
@@ -1698,7 +1737,8 @@ const ReportContent: React.FC<ReportContentProps> = ({
       maxVal = 3;
     }
 
-    // 按得分区间分档：轻度 / 中度 / 重度（yesno 则为 阴性 / 阳性）
+    // 按得分区间分档：低分 / 中等 / 高分（yesno 为阴性 / 阳性；每题 0/1 的能力类为答错 / 答对）
+    const isBinary = maxVal <= 1 && scale.optionType !== 'yesno';
     let levels: Array<{ name: string; count: number; color: string }>;
     if (scale.optionType === 'yesno') {
       const positive = itemScores.filter((v: number) => v >= 1).length;
@@ -1707,6 +1747,13 @@ const ReportContent: React.FC<ReportContentProps> = ({
         { name: '阴性', count: negative, color: '#28a745' },
         { name: '阳性', count: positive, color: '#dc3545' },
       ];
+    } else if (isBinary) {
+      const wrong = itemScores.filter((v: number) => v < 1).length;
+      const right = itemScores.length - wrong;
+      levels = [
+        { name: '答错', count: wrong, color: '#dc3545' },
+        { name: '答对', count: right, color: '#28a745' },
+      ];
     } else {
       const low = itemScores.filter((v: number) => v <= maxVal / 3).length;
       const mid = itemScores.filter(
@@ -1714,9 +1761,9 @@ const ReportContent: React.FC<ReportContentProps> = ({
       ).length;
       const high = itemScores.filter((v: number) => v > (maxVal * 2) / 3).length;
       levels = [
-        { name: '轻度', count: low, color: '#28a745' },
-        { name: '中度', count: mid, color: '#ffc107' },
-        { name: '重度', count: high, color: '#dc3545' },
+        { name: '低分', count: low, color: '#28a745' },
+        { name: '中等', count: mid, color: '#ffc107' },
+        { name: '高分', count: high, color: '#dc3545' },
       ];
     }
 
@@ -3687,7 +3734,11 @@ const ReportContent: React.FC<ReportContentProps> = ({
                    marginTop: '2px',
                  }}
                >
-                 虚线为中等程度参考线；柱色：绿-轻 / 黄-中 / 红-重
+                 {isBinaryItemScale
+                   ? '柱色：绿-答对 / 红-答错'
+                   : scale.optionType === 'yesno'
+                     ? '虚线为中等分参考线；柱色：绿-阴性 / 红-阳性'
+                     : '虚线为中等分参考线；柱色：绿-低分 / 黄-中等 / 红-高分'}
                </div>
              </div>
             {itemSeverityOption && (
