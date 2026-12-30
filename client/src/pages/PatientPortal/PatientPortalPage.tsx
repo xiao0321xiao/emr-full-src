@@ -472,6 +472,34 @@ const CLINIC_LIBRARY: Array<[RegExp, string[]]> = [
   [/##PLACEHOLDER##/, []],
 ];
 
+/* 科室归口：像湘雅一样，把同类专科集中到一个大类下面（内科、外科等），
+   左侧只显示大类，右侧显示该大类下所有门诊 */
+const DEPT_CATEGORY_RULES: Array<[RegExp, string]> = [
+  [/精神|心理|成瘾|睡眠医学|精神药理|情感障碍|焦虑障碍|进食障碍|精神康复/, '精神病学科'],
+  [/神经内科|心血管|呼吸|消化|内分泌|糖尿病|肾内科|肾脏|血液|风湿|感染|肝病|肿瘤内科|胃肠肿瘤内科|老年医学|全科医学|^内科$|综合内科/, '内科'],
+  [/外科|骨科|关节|脊柱|创伤骨|普外|胃肠|肝胆|胰脾|甲乳|甲状腺乳腺|肛肠|疝|血管外科|泌尿|心胸|胸外科|神经外科|烧伤|整形|美容|手术室|麻醉/, '外科'],
+  [/妇|产|生殖/, '妇科、产科、生殖医学中心'],
+  [/儿/, '儿科'],
+  [/康复/, '康复医学科'],
+  [/皮肤/, '皮肤科'],
+  [/眼科/, '眼科'],
+  [/耳鼻喉/, '耳鼻喉科'],
+  [/口腔/, '口腔科'],
+  [/中医|针灸|中西医/, '中医科'],
+  [/肿瘤/, '肿瘤科'],
+  [/急诊/, '急诊科'],
+  [/重症|ICU/, '重症医学科'],
+  [/体检|健康管理/, '健康管理中心'],
+  [/检验|病理|影像|放射|超声|心电|药剂|核医学|PET|内镜|输血|消毒供应/, '医技科室'],
+];
+
+function portalDeptCategory(name: string): string {
+  const raw = String(name || '').trim();
+  if (!raw) return raw;
+  const matched = DEPT_CATEGORY_RULES.find(([pattern]) => pattern.test(raw));
+  return matched ? matched[1] : raw;
+}
+
 function clinicTreeForDepartment(name: string): PortalClinic[] {
   if (/精神|临床心理/.test(name)) return PSY_CLINIC_TREE;
   const matched = CLINIC_LIBRARY.find(([pattern]) => pattern.test(name));
@@ -1603,7 +1631,11 @@ export default function PatientPortalPage() {
   const [departments, setDepartments] = useState<PortalDepartment[]>([]);
   const [departmentKeyword, setDepartmentKeyword] = useState('');
   const [activeDept, setActiveDept] = useState<PortalDepartment | null>(null);
-  const [expandedClinic, setExpandedClinic] = useState<string | null>('焦虑抑郁专科门诊');
+  /* 门诊文件夹可同时展开多个：用数组记录已展开的文件夹名 */
+  const [expandedClinics, setExpandedClinics] = useState<string[]>(['焦虑抑郁专科门诊']);
+  const toggleClinicFolder = (name: string) => {
+    setExpandedClinics((prev) => (prev.includes(name) ? prev.filter((item) => item !== name) : [...prev, name]));
+  };
   const [regDept, setRegDept] = useState<PortalDepartment | null>(null);
   const [regDoctor, setRegDoctor] = useState<Doctor | null>(null);
   const [selectedDate, setSelectedDate] = useState(() => {
@@ -2201,7 +2233,7 @@ export default function PatientPortalPage() {
     setRegDoctor(null);
     setDepartmentKeyword('');
     setActiveDept(null);
-    setExpandedClinic('焦虑抑郁专科门诊');
+    setExpandedClinics(['焦虑抑郁专科门诊']);
     setNoticeStage(1);
     setFreeTestChecked(false);
     /* 只默认放主诊医生（乐可），患者挂过谁的号才把那位医生加进可选列表 */
@@ -4108,8 +4140,9 @@ export default function PatientPortalPage() {
     departments.forEach((dept) => {
       const rawName = String(dept.name || '').trim();
       if (!rawName) return;
-      /* 精神科各亚专科与各病区统一归并到「精神病学科」一个入口；其余科室按原名全部保留 */
-      const name = /精神|心理/.test(rawName) ? '精神病学科' : rawName;
+      /* 按大类归口：精神科各亚专科与病区统一进「精神病学科」，心血管/呼吸/消化等统一进「内科」……
+         其余没有归口规则的科室按原名保留 */
+      const name = portalDeptCategory(rawName);
       if (!groupedDepartments.has(name)) groupedDepartments.set(name, { ...dept, name });
     });
     const allDepartments = Array.from(groupedDepartments.values());
@@ -4119,10 +4152,19 @@ export default function PatientPortalPage() {
     const currentDept = activeDept && leftDepts.some((dept) => dept.name === activeDept.name)
       ? activeDept
       : leftDepts.find((dept) => /精神/.test(dept.name)) || leftDepts[0] || null;
+    /* 大类下收纳它所有的专科科室，右侧把它们的门诊合并去重后一起列出 */
+    const categoryDeptNames = currentDept
+      ? departments
+        .map((dept) => String(dept.name || '').trim())
+        .filter((name) => Boolean(name) && portalDeptCategory(name) === currentDept.name)
+      : [];
     const clinicTree = currentDept
-      ? clinicTreeForDepartment(currentDept.name).filter((clinic) => !keyword
-        || clinic.name.includes(keyword)
-        || (clinic.children || []).some((child) => child.includes(keyword)))
+      ? (categoryDeptNames.length ? categoryDeptNames : [currentDept.name])
+        .flatMap((name) => clinicTreeForDepartment(name))
+        .filter((clinic, index, list) => Boolean(clinic.name) && list.findIndex((item) => item.name === clinic.name) === index)
+        .filter((clinic) => !keyword
+          || clinic.name.includes(keyword)
+          || (clinic.children || []).some((child) => child.includes(keyword)))
       : [];
     const openClinicDoctors = (childClinic?: string) => {
       if (!currentDept) return;
@@ -4171,7 +4213,7 @@ export default function PatientPortalPage() {
                   <button
                     key={`${dept.id}-${dept.name}`}
                     type="button"
-                    onClick={() => { setDeptSideMode('dept'); setActiveDept(dept); setExpandedClinic(null); setDepartmentKeyword(''); }}
+                    onClick={() => { setDeptSideMode('dept'); setActiveDept(dept); setExpandedClinics([]); setDepartmentKeyword(''); }}
                     className={`w-full px-3 py-[9px] text-left text-[13.5px] leading-[1.45] ${selected ? 'bg-white font-medium text-[#333]' : 'text-[#999] active:bg-white'}`}
                   >
                     {dept.name}
@@ -4251,27 +4293,35 @@ export default function PatientPortalPage() {
               )}
               {deptSideMode === 'dept' && (<>
               {clinicTree.map((clinic) => {
-                const expanded = expandedClinic === clinic.name;
-                const hasChildren = Boolean(clinic.children?.length);
+                /* 有子门诊的必须作为「文件夹」：点标题只展开/收起，哪怕只有一个子门诊也不直接进挂号页；
+                   只有绿色的子门诊才能进挂号页。没有子门诊的本身就是门诊，直接显示为绿色可点行。 */
+                const children = (clinic.children || []).filter((item, index, list) => Boolean(item) && list.indexOf(item) === index);
+                if (children.length === 0) {
+                  return (
+                    <button
+                      key={clinic.name}
+                      type="button"
+                      onClick={() => openClinicDoctors(clinic.name)}
+                      className="flex min-h-[48px] w-full items-center gap-2 border-b border-[#ececec] px-4 py-2 text-left text-[15px] active:bg-[#fafafa]"
+                      style={{ color: '#35c6b1' }}
+                    >
+                      <span className="min-w-0 flex-1 leading-[1.45]">{clinic.name}</span>
+                      <ChevronRight size={15} className="shrink-0 text-[#c9c9c9]" />
+                    </button>
+                  );
+                }
+                const expanded = expandedClinics.includes(clinic.name);
                 return (
                   <div key={clinic.name}>
                     <button
                       type="button"
-                      onClick={() => {
-                        if (hasChildren) {
-                          setExpandedClinic(expanded ? null : clinic.name);
-                        } else {
-                          openClinicDoctors();
-                        }
-                      }}
+                      onClick={() => toggleClinicFolder(clinic.name)}
                       className="flex min-h-[48px] w-full items-center gap-2 border-b border-[#ececec] px-4 py-2 text-left text-[15px] text-[#333] active:bg-[#fafafa]"
                     >
                       <span className="min-w-0 flex-1 leading-[1.45]">{clinic.name}</span>
-                      {hasChildren
-                        ? <ChevronDown size={15} className={`shrink-0 text-[#b8b8b8] transition-transform ${expanded ? 'rotate-180' : ''}`} />
-                        : <ChevronRight size={15} className="shrink-0 text-[#b8b8b8]" />}
+                      <ChevronDown size={15} className={`shrink-0 text-[#b8b8b8] transition-transform ${expanded ? 'rotate-180' : ''}`} />
                     </button>
-                    {expanded && clinic.children?.map((child) => (
+                    {expanded && children.map((child) => (
                       <button
                         key={child}
                         type="button"
@@ -4359,17 +4409,30 @@ export default function PatientPortalPage() {
 
   /* 排班查询：左「科室列表」+ 右「该科室门诊列表」，点门诊才进排班时间表 */
   if (view === 'schedule-dept' || view === 'schedule-clinic') {
-    const deptRows = [...departments]
-      .filter((dept) => String(dept.name || '').trim())
-      .sort((a, b) => {
+    const deptRows = (() => {
+      const merged = new Map<string, PortalDepartment>();
+      [...departments]
+        .filter((dept) => String(dept.name || '').trim())
+        .forEach((dept) => {
+          /* 与挂号页一致：同类专科归到一个大类（内科/外科等）下面 */
+          const name = portalDeptCategory(dept.name);
+          if (!merged.has(name)) merged.set(name, { ...dept, name });
+        });
+      return Array.from(merged.values()).sort((a, b) => {
         const rank = (name: string) => (/精神/.test(name) ? 0 : /心理|心身/.test(name) ? 1 : 2);
         const diff = rank(a.name) - rank(b.name);
         return diff !== 0 ? diff : a.name.localeCompare(b.name, 'zh-CN');
       });
+    })();
     const activeDept = scheduleDept && deptRows.some((dept) => dept.name === scheduleDept)
       ? scheduleDept
       : (deptRows[0]?.name || '');
-    const clinicNodes = clinicTreeForDepartment(activeDept) || [];
+    const activeMemberDepts = departments
+      .map((dept) => String(dept.name || '').trim())
+      .filter((name) => Boolean(name) && portalDeptCategory(name) === activeDept);
+    const clinicNodes = (activeMemberDepts.length ? activeMemberDepts : [activeDept])
+      .flatMap((name) => clinicTreeForDepartment(name))
+      .filter((node, index, list) => Boolean(node.name) && list.findIndex((item) => item.name === node.name) === index);
     /* 右栏按「文件夹」分组：有子门诊的作为可折叠文件夹；平铺门诊归入同一个文件夹 */
     type ClinicFolder = { title: string; items: string[] };
     const folders: ClinicFolder[] = [];
