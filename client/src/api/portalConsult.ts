@@ -122,6 +122,15 @@ export async function rejectConsultThread(
   return res.data;
 }
 
+/** 医生取消拒诊：会话恢复对话，并撤回该次拒诊自动做的退号 */
+export async function cancelConsultReject(
+  id: string,
+  payload: { doctorName?: string } = {},
+): Promise<{ thread: ConsultThread | null; restored: boolean; regNo: string }> {
+  const res = await http.post(`/api/portal/consult-threads/${encodeURIComponent(id)}/cancel-reject`, payload);
+  return res.data;
+}
+
 /** 医生撤回自己发出的消息 */
 export async function recallConsultMessage(threadId: string, messageId: string): Promise<ConsultThread | null> {
   const res = await http.post(

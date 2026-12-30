@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import type { HisUser } from '@shared/api.interface';
 import * as hisApi from '@client/src/api/his';
 import {
+  cancelConsultReject,
   getConsultThread,
   getDoctorNotifyEmail,
   grantConsultMessages,
@@ -214,6 +215,9 @@ export default function DoctorConsultMobilePage() {
   const [rejecting, setRejecting] = useState(false);
   const [toast, setToast] = useState('');
   const [notifyEmail, setNotifyEmail] = useState('');
+  /* 对话图片查看大图（不依赖新窗口，桌面壳/手机壳里都能打开） */
+  const [viewer, setViewer] = useState<{ list: string[]; index: number } | null>(null);
+  const [viewerZoom, setViewerZoom] = useState(1);
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const chatRef = useRef<HTMLDivElement | null>(null);
   const lastMsgCountRef = useRef(0);
@@ -552,6 +556,23 @@ export default function DoctorConsultMobilePage() {
     }
   };
 
+  /* 取消拒诊：把已拒诊会话恢复为可继续对话，并撤回该次拒诊自动做的退号 */
+  const submitCancelReject = async () => {
+    if (!active) return;
+    if (!window.confirm('确定取消拒诊吗？会话将恢复为可继续对话，拒诊时自动退回的挂号单也会恢复为「已挂号」，请到挂号处核对缴费。')) return;
+    setRejecting(true);
+    try {
+      const res = await cancelConsultReject(active.id, { doctorName: doctorName || active.doctorName || '' });
+      if (res.thread) setActive(res.thread);
+      showToast(res.restored ? '已取消拒诊，挂号单已恢复为已挂号' : '已取消拒诊，会话恢复对话');
+      void loadList();
+    } catch {
+      showToast('取消拒诊失败，请稍后重试');
+    } finally {
+      setRejecting(false);
+    }
+  };
+
   /* 开单：开药 / 开医嘱 / 开治疗 / 开手术 / 开检查 / 开量表 / 开住院证，与电脑端同一套口径 */
   const handleOrderSubmit = async (text: string, payload: Record<string, unknown>) => {
     if (!active) return;
@@ -774,17 +795,27 @@ export default function DoctorConsultMobilePage() {
                 赠送次数
                 {Number(active?.giftMessages) > 0 ? ` · 已赠${Number(active?.giftMessages)}` : ''}
               </button>
-              <button
-                type="button"
-                className="dm-tool dm-tool-danger"
-                disabled={String(active?.status || '') === '已拒诊'}
-                onClick={() => {
-                  setRejectReason('');
-                  setRejectOpen(true);
-                }}
-              >
-                拒诊
-              </button>
+              {String(active?.status || '') === '已拒诊' ? (
+                <button
+                  type="button"
+                  className="dm-tool"
+                  disabled={rejecting}
+                  onClick={submitCancelReject}
+                >
+                  {rejecting ? '处理中…' : '取消拒诊'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="dm-tool dm-tool-danger"
+                  onClick={() => {
+                    setRejectReason('');
+                    setRejectOpen(true);
+                  }}
+                >
+                  拒诊
+                </button>
+              )}
             </div>
 
             <div className={`dm-quota${quota.remain <= 3 ? ' low' : ''}`}>
@@ -808,16 +839,33 @@ export default function DoctorConsultMobilePage() {
                         {msg.text}
                         {msg.images?.length ? (
                           <div className="dm-imgs">
-                            {msg.images.map((src) => (
-                              <a key={src} href={src} target="_blank" rel="noreferrer">
+                            {msg.images.map((src, imgIdx) => (
+                              <button
+                                key={src}
+                                type="button"
+                                className="dm-img-btn"
+                                onClick={() => {
+                                  setViewerZoom(1);
+                                  setViewer({ list: msg.images || [], index: imgIdx });
+                                }}
+                                title="点击查看大图"
+                              >
                                 <img src={src} alt="对话图片" />
-                              </a>
+                              </button>
                             ))}
                           </div>
                         ) : msg.image ? (
-                          <a href={msg.image} target="_blank" rel="noreferrer">
+                          <button
+                            type="button"
+                            className="dm-img-btn dm-img-btn-single"
+                            onClick={() => {
+                              setViewerZoom(1);
+                              setViewer({ list: [msg.image as string], index: 0 });
+                            }}
+                            title="点击查看大图"
+                          >
                             <img src={msg.image} alt="对话图片" className="dm-single-img" />
-                          </a>
+                          </button>
                         ) : null}
                         {msg.videos?.map((src) => (
                           <video key={src} src={src} controls className="dm-video" />
@@ -1038,6 +1086,67 @@ export default function DoctorConsultMobilePage() {
           />
         </div>
       </div>
+
+      {viewer ? (
+        <div className="dm-viewer" onClick={() => setViewer(null)} role="dialog" aria-label="查看大图">
+          <button
+            type="button"
+            className="dm-viewer-close"
+            aria-label="关闭"
+            onClick={(event) => {
+              event.stopPropagation();
+              setViewer(null);
+            }}
+          >
+            ×
+          </button>
+          {viewer.list.length > 1 ? (
+            <>
+              <button
+                type="button"
+                className="dm-viewer-nav dm-viewer-prev"
+                aria-label="上一张"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setViewerZoom(1);
+                  setViewer((prev) =>
+                    prev ? { ...prev, index: (prev.index - 1 + prev.list.length) % prev.list.length } : prev,
+                  );
+                }}
+              >
+                ‹
+              </button>
+              <button
+                type="button"
+                className="dm-viewer-nav dm-viewer-next"
+                aria-label="下一张"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  setViewerZoom(1);
+                  setViewer((prev) => (prev ? { ...prev, index: (prev.index + 1) % prev.list.length } : prev));
+                }}
+              >
+                ›
+              </button>
+              <div className="dm-viewer-count">
+                {viewer.index + 1}/{viewer.list.length}
+              </div>
+            </>
+          ) : null}
+          <div className="dm-viewer-stage">
+            <img
+              src={viewer.list[viewer.index]}
+              alt="查看大图"
+              className={viewerZoom > 1 ? 'is-zoomed' : ''}
+              onClick={(event) => {
+                event.stopPropagation();
+                setViewerZoom((prev) => (prev > 1 ? 1 : 2));
+              }}
+            />
+          </div>
+          <div className="dm-viewer-tip">点图片放大，再点还原；点空白处关闭</div>
+        </div>
+      ) : null}
     </div>
   );
 }
