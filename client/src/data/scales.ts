@@ -1,5 +1,8 @@
 import { RECOVERED_SCALE_BANKS } from './scales-recovered';
 import { PUBLIC_SCALE_BANKS } from './scales-public-banks';
+import { SUPPLEMENTED_BATCH12_COGNITIVE } from './scales-batch12-cognitive';
+import { SUPPLEMENTED_BATCH12_CLINICAL } from './scales-batch12-clinical';
+import { SUPPLEMENTED_BATCH12_PERSONALITY } from './scales-batch12-personality';
 
 export interface ScaleFactor {
   index?: number[];
@@ -25244,6 +25247,28 @@ const SUPPLEMENTED_SCALES_BATCH11: Record<string, ScaleConfig> = {
 };
 
 Object.assign(scales, SUPPLEMENTED_SCALES_BATCH11);
+
+/**
+ * 题本补录第十二批：此前只有目录条目、没有题本的量表（saps-cn / sans-cn / caps-5 /
+ * adas-cog / adhd-rs / psp / htq / cpi / ede / cgi-sch / mcmi-4 / pcrt / gds-reisberg /
+ * pai / npi-q / avlt / rbans / raven-spm / tat / barthel-index）补齐条目，
+ * 以及 spm（声明 60 题但题本为空）补题本。补齐后这些量表可作答、可计分、可出报告。
+ */
+const BATCH12_SOURCES: Array<Record<string, ScaleConfig>> = [
+  SUPPLEMENTED_BATCH12_COGNITIVE,
+  SUPPLEMENTED_BATCH12_CLINICAL,
+  SUPPLEMENTED_BATCH12_PERSONALITY,
+];
+for (const src of BATCH12_SOURCES) {
+  for (const [key, cfg] of Object.entries(src)) {
+    const meta = EXTRA_EXAM_SCALES.find((s) => s.key === key);
+    const current = scales[key];
+    scales[key] = {
+      ...cfg,
+      coverImage: cfg.coverImage || current?.coverImage || meta?.coverImage || '',
+    } as ScaleConfig;
+  }
+}
 
 export const SCALE_LIST_FOR_EXAM: ScaleForExam[] = [
   ...Object.values(scales)
