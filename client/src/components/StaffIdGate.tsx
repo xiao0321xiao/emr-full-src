@@ -149,6 +149,13 @@ const StaffIdGate: React.FC<StaffIdGateProps> = ({ children }) => {
             返回 HIS 系统
           </Link>
         </div>
+
+        <Link
+          to="/patient"
+          className="mt-3 block w-full rounded-lg border border-slate-200 bg-slate-50 py-2 text-center text-xs text-slate-500 transition hover:border-[#3182ce] hover:text-[#3182ce]"
+        >
+          返回互联网医院首页
+        </Link>
       </div>
     </div>
   );
